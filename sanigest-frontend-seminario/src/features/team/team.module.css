@@ -1,4 +1,4 @@
-/* `.sg-equipo > .sg-panel` de la maqueta. */
+/* `.sg-equipo > .sg-panel` of the mockup. */
 .panel {
   margin: 16px 0;
   padding: 26px;
@@ -21,7 +21,7 @@
   place-items: center;
   background: var(--color-primary);
   color: var(--color-white);
-  border-radius: 12px;
+  border-radius: var(--radius);
   font-size: 22px;
   font-weight: 700;
 }
@@ -37,7 +37,7 @@
   color: var(--color-text-muted);
   margin: 0 0 24px;
 }
-/* `.panel-title` de la maqueta. */
+/* `.panel-title` of the mockup. */
 .panelTitle {
   display: flex;
   justify-content: space-between;
@@ -48,7 +48,7 @@
 .panelTitle h2 {
   margin: 0 0 6px;
 }
-/* Los selects ocupan el sitio de `[data-buscar]` (`.sg-equipo [data-buscar]`). */
+/* The selects take the place of `[data-buscar]` (`.sg-equipo [data-buscar]`). */
 .filters {
   display: flex;
   gap: 12px;
@@ -57,11 +57,6 @@
 .filters select {
   width: 100%;
   max-width: 360px;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-white);
-  color: var(--color-text);
 }
 .muted {
   color: var(--color-text-muted);
@@ -88,11 +83,11 @@
   }
 }
 
-/* `.sg-equipo article.sg-panel` de la maqueta: una tarjeta por invitación. */
+/* `.sg-equipo article.sg-panel` of the mockup: one card per invitation. */
 .invitation {
   padding: 20px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--color-bg-subtle);
   margin: 16px 0;
 }
@@ -122,9 +117,4 @@
 .filters input {
   width: 100%;
   max-width: 360px;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-white);
-  color: var(--color-text);
 }

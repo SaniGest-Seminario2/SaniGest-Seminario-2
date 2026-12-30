@@ -5,15 +5,15 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Evento reclamado para publicación: copia inmutable de la fila, sin entidades JPA ni proxies, que puede
- * usarse fuera de la transacción mientras se espera a Kafka.
+ * Event claimed for publication: an immutable copy of the row, without JPA entities or proxies, that can
+ * be used outside the transaction while waiting for Kafka.
  *
- * @param eventId              identificador estable del evento (igual en todos los intentos)
- * @param claimId              identificador de esta reclamación; fencing token de las actualizaciones
- * @param payload              JSON almacenado; puede contener datos personales y material cifrado
- * @param attempts             intentos contados, incluido el actual
- * @param lockedUntil          fin del lease
- * @param reclaimedAfterExpiry {@code true} si el evento estaba PROCESSING con lease vencido
+ * @param eventId              the event's stable identifier (the same on every attempt)
+ * @param claimId              identifier of this claim; fencing token of the updates
+ * @param payload              stored JSON; it may contain personal data and encrypted material
+ * @param attempts             attempts counted, including the current one
+ * @param lockedUntil          end of the lease
+ * @param reclaimedAfterExpiry {@code true} if the event was PROCESSING with an expired lease
  */
 public record OutboxClaimedEvent(
     UUID eventId,
@@ -39,11 +39,11 @@ public record OutboxClaimedEvent(
         Objects.requireNonNull(payload, "payload");
         Objects.requireNonNull(lockedUntil, "lockedUntil");
         if (attempts < 1) {
-            throw new IllegalArgumentException("attempts debe ser al menos 1 en un evento reclamado");
+            throw new IllegalArgumentException("attempts must be at least 1 on a claimed event");
         }
     }
 
-    /** Sin payload ni clave de partición. */
+    /** Without payload or partition key. */
     @Override
     public String toString() {
         return "OutboxClaimedEvent[eventId=" + eventId + ", claimId=" + claimId + ", eventType=" + eventType

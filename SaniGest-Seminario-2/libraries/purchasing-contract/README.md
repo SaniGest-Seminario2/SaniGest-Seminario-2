@@ -1,13 +1,13 @@
-# Contrato gRPC de compras
+# Purchasing gRPC contract
 
-`src/main/proto/supplier.proto` define el servicio `sanigest.purchasing.v1.SupplierService` que implementa
-purchasing-service y consume el gateway. Maven genera las clases Java y los stubs durante `generate-sources`; no se
-editan a mano.
+`src/main/proto/supplier.proto` defines the `sanigest.purchasing.v1.SupplierService` service, implemented by
+purchasing-service and consumed by the gateway. Maven generates the Java classes and the stubs during
+`generate-sources`; they are not edited by hand.
 
-Después de cambiar el `.proto`:
+After changing the `.proto`:
 
 ```sh
 mvn -pl libraries/purchasing-contract install -DskipTests
 ```
 
-Los mensajes con datos de contacto están marcados como `SENSIBLE`: no se registran ni se usa su `toString()`.
+The messages with contact data are marked as `SENSITIVE`: they are not logged and their `toString()` is not used.

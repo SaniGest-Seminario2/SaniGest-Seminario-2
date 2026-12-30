@@ -18,11 +18,11 @@ import com.sanigest.company.repository.OutboxEventRepository;
 import com.sanigest.company.mappers.OutboxPayloadSerializer;
 
 /**
- * Registra eventos en el outbox dentro de la transacción de negocio en curso.
+ * Records events in the outbox within the current business transaction.
  * <p>
- * {@link Propagation#MANDATORY}: si no hay transacción activa, falla en lugar de guardar el evento por
- * separado. No usa REQUIRES_NEW, @Async ni AFTER_COMMIT, y no habla con Kafka: el evento queda PENDING
- * para el futuro publicador.
+ * {@link Propagation#MANDATORY}: if there is no active transaction, it fails instead of saving the
+ * event separately. It uses neither REQUIRES_NEW, @Async nor AFTER_COMMIT, and does not talk to Kafka:
+ * the event stays PENDING for the future publisher.
  */
 @Service
 public class OutboxEventService {
@@ -40,16 +40,16 @@ public class OutboxEventService {
     }
 
     /**
-     * Serializa y guarda el evento (con flush, para que cualquier violación aparezca aquí y revierta la
-     * transacción completa).
+     * Serializes and saves the event (with a flush, so that any violation appears here and rolls back
+     * the whole transaction).
      *
-     * @throws ServiceException INTERNAL si el payload no puede serializarse
+     * @throws ServiceException INTERNAL if the payload cannot be serialized
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public OutboxEvent append(OutboxMessage message) {
         Objects.requireNonNull(message, "message");
         if (!message.eventId().toString().equals(message.payload().id())) {
-            throw new IllegalArgumentException("El id del payload no coincide con eventId");
+            throw new IllegalArgumentException("The payload id does not match eventId");
         }
         String json;
         try {
@@ -60,7 +60,7 @@ public class OutboxEventService {
         var event = new OutboxEvent(message.eventId(), message.aggregateType(), message.aggregateId(),
             message.eventType(), message.eventVersion(), message.topic(), message.partitionKey(), json, clock.instant());
         var saved = repository.saveAndFlush(event);
-        log.info("Evento registrado en outbox: eventId={}, eventType={}, aggregateType={}, aggregateId={}, status={}",
+        log.info("Event recorded in the outbox: eventId={}, eventType={}, aggregateType={}, aggregateId={}, status={}",
             saved.getId(), saved.getEventType(), saved.getAggregateType(), saved.getAggregateId(), saved.getStatus());
         return saved;
     }

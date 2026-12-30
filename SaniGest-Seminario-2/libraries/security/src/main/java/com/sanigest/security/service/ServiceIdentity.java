@@ -4,8 +4,9 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Identidad de un servicio que llama por gRPC, obtenida de un token client credentials ya validado. {@code clientId}
- * es el claim {@code azp}: el cliente confidencial de Keycloak de ese servicio. Nunca contiene el token.
+ * Identity of a service calling over gRPC, obtained from an already validated client credentials token.
+ * {@code clientId} is the {@code azp} claim: that service's confidential Keycloak client. It never contains the
+ * token.
  */
 public record ServiceIdentity(String clientId, Set<String> scopes) {
 

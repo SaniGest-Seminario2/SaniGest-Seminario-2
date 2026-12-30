@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { locale, translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import { segment, useWidth } from './chartParts'
 import { MONTHLY_SERIES, monthLabel } from './chartSeries'
@@ -6,15 +7,17 @@ import { niceMax } from './model/days'
 import type { MonthBalance } from './model/months'
 import styles from './Dashboard.module.css'
 
+const t = translator('dashboard')
+
 const H = 260
 const PAD = { top: 12, right: 12, bottom: 28, left: 56 }
 const MAX_BAR = 24
 const GAP = 2
-const compact = new Intl.NumberFormat('es-DO', { notation: 'compact', maximumFractionDigits: 1 })
+const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })
 
 /**
- * Dos columnas por mes: ventas y compras + gastos. Tooltip con el desglose al pasar el mouse o con el teclado (Tab y
- * flechas). La tabla equivalente la ofrece la tarjeta.
+ * Two columns per month: sales and purchases + expenses. Tooltip with the breakdown on hover or with the keyboard
+ * (Tab and arrows). The card offers the equivalent table.
  */
 export function MonthlyChart({ months }: { months: readonly MonthBalance[] }) {
   const [ref, W] = useWidth<HTMLDivElement>(720)
@@ -35,7 +38,7 @@ export function MonthlyChart({ months }: { months: readonly MonthBalance[] }) {
 
   return (
     <div ref={ref} className={styles.chart} onMouseLeave={() => setActive(null)}>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Ventas contra compras y gastos, por mes"
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('monthlyAria')}
         tabIndex={0} onKeyDown={onKey} onFocus={() => setActive((a) => a ?? months.length - 1)} onBlur={() => setActive(null)}>
         <g className={styles.gridLines}>
           {[0, 0.25, 0.5, 0.75, 1].map((t) => (
@@ -69,11 +72,11 @@ export function MonthlyChart({ months }: { months: readonly MonthBalance[] }) {
           }}>
           <strong>{monthLabel(current.from)}</strong>
           <dl>
-            <dt><i className={MONTHLY_SERIES[0].swatch} />Ventas</dt><dd>{formatMoney(current.sales)}</dd>
-            <dt><i className={MONTHLY_SERIES[1].swatch} />Compras y gastos</dt><dd>{formatMoney(current.costs)}</dd>
-            <dt>Mercancía</dt><dd>{formatMoney(current.merchandise)}</dd>
-            <dt>Gastos</dt><dd>{formatMoney(current.expenses)}</dd>
-            <dt>Diferencia</dt><dd><b>{formatMoney(current.difference)}</b></dd>
+            <dt><i className={MONTHLY_SERIES[0].swatch} />{t('sales')}</dt><dd>{formatMoney(current.sales)}</dd>
+            <dt><i className={MONTHLY_SERIES[1].swatch} />{t('costs')}</dt><dd>{formatMoney(current.costs)}</dd>
+            <dt>{t('goods')}</dt><dd>{formatMoney(current.merchandise)}</dd>
+            <dt>{t('expenses')}</dt><dd>{formatMoney(current.expenses)}</dd>
+            <dt>{t('difference')}</dt><dd><b>{formatMoney(current.difference)}</b></dd>
           </dl>
         </div>
       )}

@@ -23,7 +23,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.sanigest.notification.dtos.TemplateIdentifier;
 
-/** §32. Plantillas reales del classpath; sin servicios externos ni esperas. */
+/** §32. Real templates from the classpath; without external services or waits. */
 class NotificationTemplateEngineTest {
 
     SimpleMeterRegistry registry;
@@ -37,7 +37,7 @@ class NotificationTemplateEngineTest {
         engine = TemplateTestSupport.engine(catalog, registry);
     }
 
-    // ---------- 1-2: HTML y texto ----------
+    // ---------- 1-2: HTML and text ----------
 
     @Test
     void tc01RendersTheHtmlTemplate() {
@@ -50,26 +50,26 @@ class NotificationTemplateEngineTest {
         assertTrue(html.contains("href=\"" + DEMO_LINK.replace("&", "&amp;") + "\""));
         assertTrue(html.contains("demo@example.com"));
         assertFalse(java.util.regex.Pattern.compile("\\sth:[a-z]+=|xmlns:th").matcher(html).find(),
-            "sin atributos de Thymeleaf en la salida");
-        assertFalse(html.contains("company-invitation v1"), "los comentarios internos no llegan al correo");
-        assertFalse(html.contains("/invitations/accept\""), "el enlace de ejemplo de la plantilla se sustituye");
+            "no Thymeleaf attributes in the output");
+        assertFalse(html.contains("company-invitation v1"), "internal comments do not reach the email");
+        assertFalse(html.contains("/invitations/accept\""), "the template's sample link is replaced");
         assertFalse(html.contains("<script") || html.contains("<img") || html.contains("<form") || html.contains("<iframe"),
-            "sin scripts, imágenes, formularios ni iframes");
+            "no scripts, images, forms or iframes");
     }
 
     @Test
     void tc02RendersTheTextTemplateWithoutHtml() {
         String text = engine.renderText(COMPANY_INVITATION_V1, variables("Comercial del Caribe SRL"));
-        assertTrue(text.startsWith("SaniGest\n"), "sin comentario de cabecera");
+        assertTrue(text.startsWith("SaniGest\n"), "no header comment");
         assertTrue(text.contains("Comercial del Caribe SRL en SaniGest."));
         assertTrue(text.contains("Rol asignado: Contador"));
-        assertTrue(text.contains("\n" + DEMO_LINK + "\n"), "enlace literal, en su propia línea");
+        assertTrue(text.contains("\n" + DEMO_LINK + "\n"), "literal link, on its own line");
         assertTrue(text.contains("16 de diciembre de 2026"));
-        assertFalse(text.contains("<"), "sin etiquetas");
-        assertFalse(text.contains("&amp;"), "sin escapado HTML en texto plano");
+        assertFalse(text.contains("<"), "no tags");
+        assertFalse(text.contains("&amp;"), "no HTML escaping in plain text");
     }
 
-    // ---------- 3-5: versión e idioma ----------
+    // ---------- 3-5: version and language ----------
 
     @Test
     void tc03Tc04SelectsVersionAndLanguageFromTheCatalog() {
@@ -82,17 +82,19 @@ class NotificationTemplateEngineTest {
     @Test
     void tc05LanguageFallbackIsDocumentedAndVersionIsNeverSubstituted() {
         var esDo = catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, ES_DO);
-        assertEquals(ES_DO, esDo.locale(), "es-DO → plantillas es, fechas es-DO");
+        assertEquals(ES_DO, esDo.locale(), "es-DO → es templates, es-DO dates");
         assertEquals("es", esDo.language());
-        var enUs = catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.US);
-        assertEquals(Locale.forLanguageTag("es"), enUs.locale(), "en-US sin plantilla en → idioma predeterminado es");
-        assertEquals(1, enUs.version());
-        // Con un idioma adicional en el catálogo se elegiría ese idioma.
-        var withEn = TemplateTestSupport.catalogWith(Set.of(1), Set.of("es", "en"));
-        assertEquals(Locale.US, withEn.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.US).locale());
+        var french = catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.FRANCE);
+        assertEquals(Locale.forLanguageTag("es"), french.locale(), "fr-FR without an fr template → default language es");
+        assertEquals(1, french.version());
+        assertEquals(Locale.US, catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.US).locale());
+        assertEquals(Locale.US, catalog.identify(NotificationType.SUBSCRIPTION_NOTICE, "subscription-notice", 1, Locale.US).locale());
+        // What a company's customer receives always goes out in Spanish.
+        assertEquals("es", catalog.identify(NotificationType.INVOICE_ISSUED, "invoice-issued", 1, Locale.US).language());
+        assertEquals("es", catalog.identify(NotificationType.COLLECTION_REMINDER, "collection-reminder", 1, Locale.US).language());
     }
 
-    // ---------- 6-8: plantilla, versión o clave inexistentes ----------
+    // ---------- 6-8: nonexistent template, version or key ----------
 
     @Test
     void tc06MissingTemplateResourceFailsAndNeverYieldsAnEmptyEmail() {
@@ -103,7 +105,7 @@ class NotificationTemplateEngineTest {
         assertFailure(RenderingFailure.TEMPLATE_NOT_FOUND, () -> e2.renderText(v2, variables("X")));
         assertEquals(2.0, registry.get("sanigest.notification.template.not_found").tag("templateKey", "company-invitation")
             .counter().count());
-        // El arranque detecta el recurso ausente.
+        // Startup detects the missing resource.
         var startup = assertThrows(IllegalStateException.class, () -> catalogV2.verifyResources(getClass().getClassLoader()));
         assertTrue(startup.getMessage().contains("company-invitation/v2/es/email."));
         assertDoesNotThrow(() -> catalog.verifyResources(getClass().getClassLoader()));
@@ -156,7 +158,7 @@ class NotificationTemplateEngineTest {
         assertFailure(RenderingFailure.INVALID_TEMPLATE_DATA, () -> engine.renderHtml(COMPANY_INVITATION_V1, null));
     }
 
-    // ---------- 10-12: Unicode, acentos y escapado ----------
+    // ---------- 10-12: Unicode, accents and escaping ----------
 
     @Test
     void tc10Tc11UnicodeAndAccentsArePreserved() {
@@ -164,8 +166,8 @@ class NotificationTemplateEngineTest {
         String html = engine.renderHtml(COMPANY_INVITATION_V1, variables(name));
         String text = engine.renderText(COMPANY_INVITATION_V1, variables(name));
         assertTrue(html.contains("Panadería Ñandú &amp; Cía. — 東京 😀"));
-        assertTrue(text.contains(name), "texto plano literal");
-        assertTrue(html.contains("Invitación") && html.contains("dirección"), "UTF-8 de la propia plantilla");
+        assertTrue(text.contains(name), "literal plain text");
+        assertTrue(html.contains("Invitación") && html.contains("dirección"), "UTF-8 of the template itself");
     }
 
     @Test
@@ -175,7 +177,7 @@ class NotificationTemplateEngineTest {
         assertFalse(html.contains("<b>A</b>"));
     }
 
-    // ---------- 13-15: rutas arbitrarias, traversal y URLs ----------
+    // ---------- 13-15: arbitrary paths, traversal and URLs ----------
 
     @ParameterizedTest
     @ValueSource(strings = {"../company-invitation", "../../application", "company-invitation/../../x", "/etc/passwd",
@@ -193,14 +195,15 @@ class NotificationTemplateEngineTest {
         var html = com.sanigest.notification.config.NotificationTemplateConfiguration.engine(
             org.thymeleaf.templatemode.TemplateMode.HTML, "*.html", false, cl);
         var ctx = new org.thymeleaf.context.Context(ES_DO);
-        // Plantilla de texto pedida al motor HTML, recursos fuera de la raíz y configuración del servicio: nada se resuelve.
+        // Text template requested from the HTML engine, resources outside the root and the service's configuration: nothing
+        // resolves.
         for (String name : new String[] {"company-invitation/v1/es/email.txt", "../application.yml",
             "../../application.yml", "../../db/notifications.sql"}) {
             assertThrows(org.thymeleaf.exceptions.TemplateInputException.class, () -> html.process(name, ctx), name);
         }
     }
 
-    // ---------- 16-17: determinismo y ausencia de efectos ----------
+    // ---------- 16-17: determinism and absence of effects ----------
 
     @Test
     void tc16RenderingIsDeterministic() {

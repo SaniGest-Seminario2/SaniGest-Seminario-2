@@ -4,9 +4,9 @@ import java.time.Instant;
 import com.sanigest.notification.dtos.ValidatedEvent;
 
 /**
- * Aplica los efectos de negocio de un tipo/versión de evento dentro de la transacción del Inbox. No debe hacer
- * llamadas externas (SMTP, HTTP, gRPC, Kafka): solo persistir en Notification DB. Si falla, lanza una excepción
- * y la transacción completa (incluido el registro Inbox) se revierte.
+ * Applies the business effects of an event type/version within the Inbox's transaction. It must not make
+ * external calls (SMTP, HTTP, gRPC, Kafka): only persist in Notification DB. If it fails, it throws an
+ * exception and the full transaction (including the Inbox record) is rolled back.
  */
 public interface IncomingEventHandler {
 

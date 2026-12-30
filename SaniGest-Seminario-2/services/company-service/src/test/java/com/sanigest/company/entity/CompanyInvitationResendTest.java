@@ -14,7 +14,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
-/** Rotación del token al reenviar y estado efectivo de consulta. */
+/** Token rotation when resending and effective query status. */
 class CompanyInvitationResendTest {
 
     private static final Instant CREATED = Instant.parse("2026-01-10T12:00:00Z");
@@ -38,7 +38,7 @@ class CompanyInvitationResendTest {
 
         invitation.rotateToken(NEW_HASH, now, renewed);
 
-        assertEquals(NEW_HASH, invitation.getTokenHash(), "El enlace anterior deja de servir");
+        assertEquals(NEW_HASH, invitation.getTokenHash(), "The previous link stops working");
         assertEquals(renewed, invitation.getExpiresAt());
         assertEquals(1, invitation.getResendCount());
         assertEquals(now, invitation.getLastSentAt());

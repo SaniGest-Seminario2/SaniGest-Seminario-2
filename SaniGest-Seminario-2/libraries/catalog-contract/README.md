@@ -1,10 +1,10 @@
-# Contrato gRPC del catálogo
+# Catalog gRPC contract
 
-`src/main/proto/product.proto` define el servicio `sanigest.catalog.v1.ProductService` que implementa
-catalog-service y consume el gateway. Maven genera las clases Java y los stubs durante `generate-sources`; no se
-editan a mano.
+`src/main/proto/product.proto` defines the `sanigest.catalog.v1.ProductService` service, implemented by catalog-service
+and consumed by the gateway. Maven generates the Java classes and the stubs during `generate-sources`; they are not
+edited by hand.
 
-Después de cambiar el `.proto`:
+After changing the `.proto`:
 
 ```sh
 mvn -pl libraries/catalog-contract install -DskipTests

@@ -2,16 +2,17 @@ import { useActivePermissions, usePermission } from '@/features/company/usePermi
 import { featureFlags } from '@/shared/config/env'
 
 export type CompanySettingsAccess = {
-  /** El flag está activo y la membresía puede ver la configuración. */
+  /** The flag is active and the membership can see the settings. */
   canRead: boolean
   canUpdate: boolean
-  /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
+  /** Permissions still loading: do not show "Sin acceso" yet. */
   isLoading: boolean
 }
 
 /**
- * Único lugar que decide el acceso a la configuración (permisos de Company Service: OWNER y ADMIN leen y editan;
- * ACCOUNTANT solo lee). Solo oculta: el backend es la autoridad.
+ * Only place that decides the access to the settings (Company Service permissions: OWNER and ADMIN read and
+ * edit;
+ * ACCOUNTANT only reads). It only hides: the backend is the authority.
  */
 export function useCompanySettingsAccess(): CompanySettingsAccess {
   const canReadSettings = usePermission('COMPANY_SETTINGS_READ')

@@ -1,7 +1,7 @@
 import { HttpResponse } from 'msw'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 
-/** Utilidades comunes de los backends simulados: las mismas reglas de forma que el gateway. */
+/** Common utilities of the simulated backends: the same shape rules as the gateway. */
 
 export const MOCK_LATENCY_MS = 400
 export const NOT_FOUND = 'No se encontró el recurso solicitado'
@@ -9,7 +9,7 @@ export const NOT_FOUND = 'No se encontró el recurso solicitado'
 export const respond = (status: number, success: boolean, message: string, data: unknown) =>
   HttpResponse.json({ success, message, data }, { status })
 
-/** El gateway enmascara el motivo de los 409: versión y documento duplicado responden igual. */
+/** The gateway masks the reason of the 409s: version and duplicate document answer the same. */
 export const maskedConflict = () =>
   respond(409, false, 'La operación entra en conflicto con el estado actual de los datos', null)
 
@@ -19,7 +19,7 @@ export function parseCompanyId(raw: unknown): number | null {
 }
 
 /**
- * Comprobaciones previas de toda petición (token y empresa): devuelve el id de empresa o la respuesta de error.
+ * Preliminary checks of every request (token and company): it returns the company id or the error response.
  */
 export function companyOf(request: Request, rawCompanyId: unknown): number | ReturnType<typeof respond> {
   if (!request.headers.get('Authorization')) return respond(401, false, 'No autenticado', null)
@@ -27,7 +27,7 @@ export function companyOf(request: Request, rawCompanyId: unknown): number | Ret
     ?? respond(400, false, 'Error de validación', 'companyId: Debe ser un entero positivo')
 }
 
-/** Minúsculas y sin acentos. */
+/** Lowercase and without accents. */
 export const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 function intParam(errors: string[], field: string, raw: string | null, min: number, max: number, fallback: number) {
@@ -38,7 +38,7 @@ function intParam(errors: string[], field: string, raw: string | null, min: numb
   return fallback
 }
 
-/** Parámetros comunes de los listados paginados; agrega a `errors` los que no cumplen el contrato. */
+/** Common parameters of the paginated lists; it adds to `errors` the ones that do not comply with the contract. */
 export function listParams(url: URL, errors: string[]) {
   const q = (url.searchParams.get('q') ?? '').trim()
   if (q.length > 100) errors.push('q: No debe superar 100 caracteres')
@@ -55,7 +55,7 @@ export function listParams(url: URL, errors: string[]) {
 
 type Sortable = { id: string; createdAt: string | null }
 
-/** Ordena y corta una página como el servidor; `nameOf` es el campo por el que ordena `name,asc`. */
+/** Sorts and cuts a page like the server; `nameOf` is the field `name,asc` sorts by. */
 export function pageOf<T extends Sortable, R>(
   rows: readonly T[], { page, size, sort }: { page: number; size: number; sort: string }, nameOf: (row: T) => string, toItem: (row: T) => R,
 ) {
@@ -68,7 +68,7 @@ export function pageOf<T extends Sortable, R>(
   }
 }
 
-/** Separa `version` del resto del cuerpo del `PUT`, que se valida como el alta. */
+/** Separates `version` from the rest of the `PUT`'s body, which is validated like the creation. */
 export function splitVersion(raw: unknown): { version: number; rest: unknown; errors: string[] } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { version: -1, rest: raw, errors: [] }
   const { version, ...rest } = raw as Record<string, unknown>
@@ -79,7 +79,7 @@ export function splitVersion(raw: unknown): { version: number; rest: unknown; er
   return { version, rest, errors: [] }
 }
 
-/** RNC ficticio válido: prefijo 9 (no choca con los documentos de los tests) y su dígito verificador. */
+/** Valid fictitious RNC: prefix 9 (it does not clash with the tests' documents) and its check digit. */
 export function seedRnc(index: number): string {
   const base = `9${String(index).padStart(7, '0')}`
   const sum = [7, 9, 8, 6, 5, 4, 3, 2].reduce((total, weight, i) => total + weight * Number(base[i]), 0)
@@ -87,7 +87,7 @@ export function seedRnc(index: number): string {
   return `${base}${remainder === 0 ? 2 : remainder === 1 ? 1 : 11 - remainder}`
 }
 
-// === Parámetros de los listados de documentos (compras, facturas) ===
+// === Parameters of the document lists (purchases, invoices) ===
 
 export function enumParam<T extends string>(url: URL, name: string, values: readonly T[], errors: string[]): T | undefined {
   const raw = url.searchParams.get(name)

@@ -1,11 +1,11 @@
 package com.sanigest.customer.utils;
 
-/** Normalización de textos opcionales que llegan por gRPC, donde "ausente" se representa como cadena vacía. */
+/** Normalization of optional texts that arrive over gRPC, where "absent" is represented as an empty string. */
 public final class Texts {
 
     private Texts() {}
 
-    /** {@code null} si el valor es nulo o solo espacios; en otro caso, sin espacios en los extremos. */
+    /** {@code null} if the value is null or only spaces; otherwise, without leading or trailing spaces. */
     public static String blankToNull(String value) {
         if (value == null) return null;
         String stripped = value.strip();

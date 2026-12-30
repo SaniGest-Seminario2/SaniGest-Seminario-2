@@ -4,12 +4,16 @@ import static com.sanigest.customer.support.CustomerCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.customer.config.PostgreSqlTestConfig;
+import com.sanigest.customer.dtos.ImportResult;
 import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.customer.repository.CustomerRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,7 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Persistencia real en PostgreSQL con el esquema de Hibernate más db/customers.sql. */
+/** Real persistence in PostgreSQL with Hibernate's schema plus db/customers.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -77,7 +81,7 @@ class CustomerServiceIntegrationTest {
         assertEquals(created.getVersion() + 1, updated.getVersion());
         var stale = new UpdateCustomerCommand(created.getId(), created.getVersion(), individual(10, null));
         assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(stale)).getCode());
-        // Guardar otra vez con su propio documento no es un duplicado.
+        // Saving again with its own document is not a duplicate.
         service.update(new UpdateCustomerCommand(created.getId(), updated.getVersion(), individual(10, CEDULA)));
     }
 
@@ -90,6 +94,54 @@ class CustomerServiceIntegrationTest {
         assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(duplicate)).getCode());
         var foreign = new UpdateCustomerCommand(other.getId(), other.getVersion(), individual(20, null));
         assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, () -> service.update(foreign)).getCode());
+    }
+
+    @Test
+    void importSkipsExistingCustomersSoRepeatingItNeverDuplicates() {
+        service.create(individual(10, CEDULA), ACTOR);
+        service.create(individual(20, RNC), ACTOR);
+        // The RNC only exists in another company; the national ID is already there; without a document, the name matches.
+        var rows = List.of(individual(10, RNC), individual(10, CEDULA), individual(10, null));
+
+        var check = service.importAll(10, rows, ACTOR, true);
+        assertEquals(new ImportResult(1, List.of(1, 2)), check);
+        assertEquals(2, repository.count());
+
+        assertEquals(check, service.importAll(10, rows, ACTOR, false));
+        assertEquals(3, repository.count());
+        assertEquals(new ImportResult(0, List.of(0, 1, 2)), service.importAll(10, rows, ACTOR, false));
+        assertEquals(3, repository.count());
+    }
+
+    @Test
+    void importRegistersACustomerRepeatedInTheFileOnce() {
+        var rows = List.of(individual(10, null), individual(10, null), individual(10, CEDULA), individual(10, CEDULA));
+        assertEquals(new ImportResult(2, List.of(1, 3)), service.importAll(10, rows, ACTOR, false));
+        assertEquals(2, repository.count());
+    }
+
+    @Test
+    void findsByDocumentOrByNameWithinTheCompany() {
+        var withTaxId = service.create(individual(10, CEDULA), ACTOR);
+        var named = service.create(individual(10, null), ACTOR);
+        service.create(individual(20, CEDULA), ACTOR);
+
+        assertEquals(List.of(withTaxId.getId()), service.find(10, List.of(CEDULA, RNC), List.of()).stream().map(c -> c.getId()).toList());
+        var byName = service.find(10, List.of(), List.of(named.getFullName().toUpperCase(java.util.Locale.ROOT)));
+        assertEquals(java.util.Set.of(withTaxId.getId(), named.getId()),
+            byName.stream().map(c -> c.getId()).collect(java.util.stream.Collectors.toSet()));
+        assertTrue(service.find(10, List.of(), List.of()).isEmpty());
+    }
+
+    @Test
+    void simultaneousImportsOfTheSameFileDoNotDuplicate() throws Exception {
+        var rows = List.of(individual(10, null), individual(10, CEDULA));
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Callable<ImportResult> task = () -> service.importAll(10, rows, ACTOR, false);
+            var results = pool.invokeAll(List.of(task, task));
+            assertEquals(2, results.get(0).get().newCount() + results.get(1).get().newCount());
+        }
+        assertEquals(2, repository.count());
     }
 
     @Test

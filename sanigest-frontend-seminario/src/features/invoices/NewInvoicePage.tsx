@@ -7,20 +7,22 @@ import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { LEAVE_CONFIRMED } from '@/shared/lib/unsavedChanges'
 import { Alert, Button, LinkButton, PageHeader } from '@/shared/ui'
 import { useCreateInvoiceMutation } from './api/invoicesApi'
 import { InvoiceForm, type InvoiceSubmit } from './InvoiceForm'
 import { InvoicesGuard } from './InvoicesGuard'
-import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
+import { UNCERTAIN, INVOICES_TITLE } from './model/texts'
 import { toInvoiceRequest } from './model/mappers'
 import { INVOICE_FORM_FIELDS, type InvoiceFormValues } from './model/schemas'
 
-const FORBIDDEN = 'No tienes permiso para crear facturas en esta empresa.'
-const NOT_AVAILABLE = 'La facturación aún no está disponible.'
-export const UNCERTAIN = 'No sabemos si se guardó la factura: el servidor no respondió a tiempo. Reintenta (no se duplicará) o '
-  + 'revisa el listado.'
+const t = translator('invoices')
+const common = translator('common')
+
+const FORBIDDEN = t('forbidden')
+const NOT_AVAILABLE = t('unavailable')
 
 export function NewInvoiceRoute() {
   return <InvoicesGuard need="create"><NewInvoicePage /></InvoicesGuard>
@@ -41,16 +43,16 @@ function NewInvoicePage() {
     const body = toInvoiceRequest(input.values, input.status)
     try {
       const created = await createInvoice({ companyId, body, idempotencyKey: idempotency.keyFor(body) }).unwrap()
-      // Reemplaza el alta: "atrás" desde la ficha no vuelve a un formulario ya guardado.
+      // Replaces the creation: "back" from the record does not return to an already saved form.
       void navigate(`/invoices/${created.id}`, { replace: true, state: { from: listPath, ...LEAVE_CONFIRMED, saved: true } })
     } catch (error) {
-      // Sin reintentos automáticos: tras un 504 pudo haberse guardado. El manual usa la misma clave.
+      // Without automatic retries: after a 504 it may have been saved. The manual one uses the same key.
       if (isUncertainWrite(error)) {
         setNotice(
           <Alert variant="error">
             <p>{UNCERTAIN}</p>
-            <Button onClick={() => void submit(input, setError)}>Reintentar</Button>
-            <LinkButton to={listPath}>Revisar el listado</LinkButton>
+            <Button onClick={() => void submit(input, setError)}>{common('retry')}</Button>
+            <LinkButton to={listPath}>{common('checkList')}</LinkButton>
           </Alert>,
         )
         return
@@ -66,7 +68,7 @@ function NewInvoicePage() {
 
   return (
     <>
-      <PageHeader title={INVOICES_TITLE} description={INVOICES_DESCRIPTION} />
+      <PageHeader nested title={INVOICES_TITLE} />
       <InvoiceForm companyId={companyId} onSubmit={submit} onCancel={leave} notice={notice} />
     </>
   )

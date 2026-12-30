@@ -12,8 +12,8 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta la consulta de ventas: autorización en Company Service ({@code SALES_READ}: OWNER, ADMIN, BILLER,
- * ACCOUNTANT y VIEWER) <b>fuera</b> de la transacción; después delega en {@link SaleService}.
+ * Orchestrates the sales query: authorization in Company Service ({@code SALES_READ}: OWNER, ADMIN, BILLER,
+ * ACCOUNTANT and VIEWER) <b>outside</b> the transaction; then it delegates to {@link SaleService}.
  */
 @Component
 public class SaleFacade {

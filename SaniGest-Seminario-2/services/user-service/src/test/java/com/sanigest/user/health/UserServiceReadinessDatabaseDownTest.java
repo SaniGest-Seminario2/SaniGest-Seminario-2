@@ -14,9 +14,9 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Con PostgreSQL detenido la readiness pasa a DOWN (503) y la liveness sigue UP: Docker deja de considerar
- * disponible el servicio sin que una caída temporal de la base de datos provoque reinicios.
- * El contenedor se detiene durante la prueba: contexto propio y descartado al terminar.
+ * With PostgreSQL stopped readiness goes DOWN (503) and liveness stays UP: Docker stops considering the
+ * service available without a temporary database outage causing restarts.
+ * The container is stopped during the test: its own context, discarded at the end.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     UserServiceHealthEndpointsTest.GRPC_PORT,
@@ -27,7 +27,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     "management.endpoint.health.group.readiness.include=readinessState,db",
     "management.endpoint.health.show-details=never",
     "management.endpoint.health.show-components=never",
-    // Sin esperar los 30 s por defecto de Hikari al comprobar una base de datos caída.
+    // Without waiting Hikari's default 30 s when checking a database that is down.
     "spring.datasource.hikari.connection-timeout=2000"
 })
 @Import(PostgreSqlTestConfig.class)
@@ -39,7 +39,7 @@ class UserServiceReadinessDatabaseDownTest {
 
     @Test
     void readinessFollowsDatabaseWhileLivenessIgnoresIt() throws Exception {
-        assertEquals(200, get(port, "/actuator/health/readiness").statusCode(), "UP con PostgreSQL disponible");
+        assertEquals(200, get(port, "/actuator/health/readiness").statusCode(), "UP with PostgreSQL available");
 
         postgres.stop();
 
@@ -48,7 +48,7 @@ class UserServiceReadinessDatabaseDownTest {
         assertTrue(readiness.body().contains("\"status\":\"DOWN\""), readiness.body());
         String body = readiness.body().toLowerCase();
         assertFalse(body.contains("jdbc") || body.contains("exception") || body.contains("postgres"),
-            "sin detalles del fallo: " + readiness.body());
+            "no failure details: " + readiness.body());
 
         var liveness = get(port, "/actuator/health/liveness");
         assertEquals(200, liveness.statusCode(), liveness.body());

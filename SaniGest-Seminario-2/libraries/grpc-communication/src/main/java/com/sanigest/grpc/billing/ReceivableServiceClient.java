@@ -1,12 +1,23 @@
 package com.sanigest.grpc.billing;
 
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
+import com.sanigest.contract.billing.v1.DeleteOpeningReceivableRequest;
+import com.sanigest.contract.billing.v1.DeleteOpeningReceivableResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.GetReceivableRequest;
+import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
+import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
+import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
+import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
 import com.sanigest.contract.billing.v1.ReceivableResponse;
 import com.sanigest.contract.billing.v1.ReceivableServiceGrpc;
+import com.sanigest.contract.billing.v1.GetReminderScheduleRequest;
+import com.sanigest.contract.billing.v1.ReminderScheduleResponse;
+import com.sanigest.contract.billing.v1.UpdateReminderScheduleRequest;
+import com.sanigest.contract.billing.v1.SendCollectionReminderRequest;
+import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
 import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
 import com.sanigest.grpc.CorrelationId;
@@ -21,12 +32,12 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente reutilizable del contrato gRPC de cuentas por cobrar y cobros (billing-service). El canal pertenece al
- * llamador; cada llamada lleva el deadline configurado, el header {@code authorization} del usuario y el identificador
- * de correlación.
+ * Reusable client of the accounts receivable and collections gRPC contract (billing-service). The channel belongs to the
+ * caller; each call carries the configured deadline, the user's {@code authorization} header and the correlation
+ * identifier.
  * <p>
- * No reintenta. El cobro es idempotente por {@code idempotency_key}: un reintento <b>manual</b> con la misma clave tras un
- * {@code DEADLINE_EXCEEDED} devuelve el cobro ya registrado, sin duplicarlo.
+ * It does not retry. A collection is idempotent by {@code idempotency_key}: a <b>manual</b> retry with the same key after
+ * a {@code DEADLINE_EXCEEDED} returns the collection already recorded, without duplicating it.
  */
 public class ReceivableServiceClient {
 
@@ -44,28 +55,63 @@ public class ReceivableServiceClient {
         }
     }
 
-    /** Lectura. {@code request} puede llevar texto de búsqueda: no se registra aquí. */
+    /** Read. {@code request} may carry search text: it is not logged here. */
     public void listReceivables(ListReceivablesRequest request, String authorization,
             StreamObserver<ListReceivablesResponse> observer) {
         authenticatedStub(authorization).listReceivables(request, observer);
     }
 
-    /** Lectura de la ficha con el historial de cobros. */
+    /** Reads the aging of balances per customer. */
+    public void listReceivablesByCustomer(ListReceivablesByCustomerRequest request, String authorization,
+            StreamObserver<ListReceivablesByCustomerResponse> observer) {
+        authenticatedStub(authorization).listReceivablesByCustomer(request, observer);
+    }
+
+    /** Reads the record with the collection history. */
     public void getReceivable(GetReceivableRequest request, String authorization,
             StreamObserver<ReceivableResponse> observer) {
         authenticatedStub(authorization).getReceivable(request, observer);
     }
 
-    /** Lectura del saldo pendiente de varios clientes. */
+    /** Reads the outstanding balance of several customers. */
     public void getCustomerBalances(GetCustomerBalancesRequest request, String authorization,
             StreamObserver<CustomerBalancesResponse> observer) {
         authenticatedStub(authorization).getCustomerBalances(request, observer);
     }
 
-    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    /** Write idempotent by key: it is never retried automatically. */
     public void registerPayment(RegisterPaymentRequest request, String authorization,
             StreamObserver<RegisterPaymentResponse> observer) {
         authenticatedStub(authorization).registerPayment(request, observer);
+    }
+
+    /** Write: it is never retried automatically. {@code request} is SENSITIVE and is not logged here. */
+    public void importOpeningReceivables(ImportOpeningReceivablesRequest request, String authorization,
+            StreamObserver<ImportOpeningReceivablesResponse> observer) {
+        authenticatedStub(authorization).importOpeningReceivables(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void deleteOpeningReceivable(DeleteOpeningReceivableRequest request, String authorization,
+            StreamObserver<DeleteOpeningReceivableResponse> observer) {
+        authenticatedStub(authorization).deleteOpeningReceivable(request, observer);
+    }
+
+    /** Write: it is never retried automatically. The response is SENSITIVE and is not logged here. */
+    public void sendCollectionReminder(SendCollectionReminderRequest request, String authorization,
+            StreamObserver<SendCollectionReminderResponse> observer) {
+        authenticatedStub(authorization).sendCollectionReminder(request, observer);
+    }
+
+    public void getReminderSchedule(GetReminderScheduleRequest request, String authorization,
+            StreamObserver<ReminderScheduleResponse> observer) {
+        authenticatedStub(authorization).getReminderSchedule(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void updateReminderSchedule(UpdateReminderScheduleRequest request, String authorization,
+            StreamObserver<ReminderScheduleResponse> observer) {
+        authenticatedStub(authorization).updateReminderSchedule(request, observer);
     }
 
     private ReceivableServiceGrpc.ReceivableServiceStub authenticatedStub(String authorization) {

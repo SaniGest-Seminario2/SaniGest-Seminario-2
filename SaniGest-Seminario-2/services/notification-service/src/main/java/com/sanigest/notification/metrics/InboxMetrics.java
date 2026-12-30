@@ -10,9 +10,9 @@ import org.springframework.stereotype.Component;
 import com.sanigest.notification.enums.InboxProcessingResult;
 
 /**
- * Métricas del Inbox y del consumidor. Etiquetas de baja cardinalidad: {@code result}, {@code reason} (prefijo del
- * código de error, antes de ':') y {@code exception} (nombre simple de la clase). Nunca eventId, notificationId,
- * invitationId, companyId ni correos.
+ * Metrics of the Inbox and of the consumer. Low-cardinality labels: {@code result}, {@code reason} (prefix of the
+ * error code, before ':') and {@code exception} (simple name of the class). Never eventId, notificationId,
+ * invitationId, companyId or emails.
  */
 @Component
 public class InboxMetrics {
@@ -29,10 +29,10 @@ public class InboxMetrics {
         this.registry = registry;
         this.received = Counter.builder("sanigest.inbox.events.received").description("Registros recibidos").register(registry);
         this.processed = Counter.builder("sanigest.inbox.events.processed").description("Eventos nuevos procesados").register(registry);
-        this.duplicate = Counter.builder("sanigest.inbox.events.duplicate").description("Duplicados sin efectos").register(registry);
-        this.conflict = Counter.builder("sanigest.inbox.events.conflict").description("Mismo eventId con otro contenido").register(registry);
+        this.duplicate = Counter.builder("sanigest.inbox.events.duplicate").description("Duplicates without effects").register(registry);
+        this.conflict = Counter.builder("sanigest.inbox.events.conflict").description("Same eventId with different content").register(registry);
         this.notificationCreated = Counter.builder("sanigest.notification.created").description("Notificaciones PENDING creadas").register(registry);
-        this.notificationExpired = Counter.builder("sanigest.notification.expired").description("Notificaciones registradas ya vencidas").register(registry);
+        this.notificationExpired = Counter.builder("sanigest.notification.expired").description("Notifications recorded already expired").register(registry);
     }
 
     public void received() { received.increment(); }
@@ -50,13 +50,13 @@ public class InboxMetrics {
     }
 
     public void rejected(String errorCode) {
-        Counter.builder("sanigest.inbox.events.rejected").description("Mensajes en cuarentena")
+        Counter.builder("sanigest.inbox.events.rejected").description("Messages in quarantine")
             .tag("reason", reason(errorCode)).register(registry).increment();
     }
 
-    /** Fallo transitorio: no se confirma el offset y el registro se reintentará. */
+    /** Transient failure: the offset is not committed and the record will be retried. */
     public void failure(Throwable error) {
-        Counter.builder("sanigest.inbox.processing.failure").description("Fallos de procesamiento reintentables")
+        Counter.builder("sanigest.inbox.processing.failure").description("Retryable processing failures")
             .tag("exception", error.getClass().getSimpleName()).register(registry).increment();
     }
 

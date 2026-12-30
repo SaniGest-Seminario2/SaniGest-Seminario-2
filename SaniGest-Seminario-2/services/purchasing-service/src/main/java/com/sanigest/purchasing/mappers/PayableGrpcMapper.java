@@ -12,9 +12,17 @@ import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.toDomain;
 import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.uuid;
 import static com.sanigest.purchasing.utils.Texts.blankToNull;
 
+import com.sanigest.contract.purchasing.v1.DeleteOpeningPayableRequest;
 import com.sanigest.contract.purchasing.v1.GetPayableRequest;
+import com.sanigest.contract.purchasing.v1.ImportOpeningPayablesRequest;
+import com.sanigest.contract.purchasing.v1.ImportOpeningPayablesResponse;
+import com.sanigest.contract.purchasing.v1.AgingAmounts;
+import com.sanigest.contract.purchasing.v1.SupplierAgingRow;
+import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
+import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierResponse;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesResponse;
+import com.sanigest.contract.purchasing.v1.ListWithholdingRatesResponse;
 import com.sanigest.contract.purchasing.v1.PageInfo;
 import com.sanigest.contract.purchasing.v1.PayableResponse;
 import com.sanigest.contract.purchasing.v1.PayableSummary;
@@ -22,34 +30,44 @@ import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentRequest;
 import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentResponse;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.config.BusinessCalendar;
+import com.sanigest.purchasing.dtos.AgingBalances;
+import com.sanigest.purchasing.dtos.ImportResult;
+import com.sanigest.purchasing.dtos.OpeningPayable;
 import com.sanigest.purchasing.dtos.PayableDetail;
 import com.sanigest.purchasing.dtos.PayablePage;
 import com.sanigest.purchasing.dtos.PayableQuery;
 import com.sanigest.purchasing.dtos.PayableTotals;
 import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.SupplierAgingPage;
 import com.sanigest.purchasing.dtos.SupplierPaymentResult;
+import com.sanigest.purchasing.dtos.Withholdable;
+import com.sanigest.purchasing.dtos.WithholdingRate;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.SupplierPayment;
+import com.sanigest.purchasing.entity.Withholding;
 import com.sanigest.purchasing.enums.PayableAging;
 import com.sanigest.purchasing.enums.PayableSort;
 import com.sanigest.purchasing.enums.PayableStatusFilter;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.enums.WithholdingConcept;
 import com.sanigest.purchasing.policy.SupplierPaymentPolicy;
 import com.sanigest.purchasing.service.PayableService;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
 /**
- * Traduce entre el contrato gRPC de cuentas por pagar y el dominio, con las mismas reglas de forma que
- * {@link PurchaseGrpcMapper} (UUID canónico, fechas AAAA-MM-DD, decimales sin signo ni exponente, enums con prefijo) y
- * después {@link SupplierPaymentPolicy}. Un único INVALID_ARGUMENT con todos los errores ({@code campo: mensaje; ...}).
+ * Translates between the accounts payable gRPC contract and the domain, with the same form rules as
+ * {@link PurchaseGrpcMapper} (canonical UUID, YYYY-MM-DD dates, decimals without sign or exponent, enums with a prefix)
+ * and then {@link SupplierPaymentPolicy}. A single INVALID_ARGUMENT with all the errors ({@code campo: mensaje; ...}).
  */
 @Component
 public class PayableGrpcMapper {
@@ -71,7 +89,7 @@ public class PayableGrpcMapper {
         this.calendar = calendar;
     }
 
-    /** "Hoy" se fija aquí, una vez por solicitud: el mismo para filtrar, sumar y calcular {@code days_overdue}. */
+    /** "Today" is fixed here, once per request: the same one for filtering, adding up and calculating {@code days_overdue}. */
     public PayableQuery toQuery(ListPayablesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
@@ -97,7 +115,7 @@ public class PayableGrpcMapper {
         return query;
     }
 
-    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException NOT_FOUND if the id is not a UUID; INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public RegisterSupplierPaymentCommand toCommand(RegisterSupplierPaymentRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         UUID purchaseId = toPurchaseId(request.getPurchaseId());
@@ -106,13 +124,39 @@ public class PayableGrpcMapper {
             decimal(request.getAmount(), "amount", errors),
             date(request.getPaymentDate(), "paymentDate", errors),
             toDomain(SupplierPaymentMethod.class, request.getMethod(), METHOD, null, "method", errors),
+            uuid(request.getAccountId(), "account", errors),
             blankToNull(request.getReference()),
             blankToNull(request.getNotes()),
             request.getPurchaseVersion(),
-            uuid(request.getIdempotencyKey(), "idempotencyKey", errors));
+            uuid(request.getIdempotencyKey(), "idempotencyKey", errors),
+            PurchaseGrpcMapper.withholding(request.getWithholding(), errors));
         SupplierPaymentPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT with {@code rows[i].campo: mensaje; ...} */
+    public List<OpeningPayable> toOpeningPayables(ImportOpeningPayablesRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        return ImportRows.map(request.getRowsList(), row -> {
+            var errors = new ValidationErrors();
+            var opening = new OpeningPayable(row.getSupplierTaxId(), row.getSupplierName(),
+                toDomain(PurchaseType.class, row.getType(), TYPE, null, "type", errors), row.getNumber(),
+                date(row.getDocumentDate(), "documentDate", errors), date(row.getDueDate(), "dueDate", errors),
+                decimal(row.getBalance(), "balance", errors), decimal(row.getItbis(), "itbis", errors));
+            throwIfInvalid(errors);
+            return opening;
+        });
+    }
+
+    public ImportOpeningPayablesResponse toResponse(ImportResult result) {
+        return ImportOpeningPayablesResponse.newBuilder().setNewCount(result.newCount())
+            .addAllExistingRows(result.existing()).build();
+    }
+
+    public UUID toPurchaseId(DeleteOpeningPayableRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        return toPurchaseId(request.getPurchaseId());
     }
 
     public UUID toPurchaseId(GetPayableRequest request) {
@@ -120,12 +164,37 @@ public class PayableGrpcMapper {
         return toPurchaseId(request.getPurchaseId());
     }
 
-    /** Un id que no es un UUID canónico no identifica a ninguna cuenta: NOT_FOUND. */
+    /** An id that is not a canonical UUID does not identify any receivable: NOT_FOUND. */
     UUID toPurchaseId(String value) {
         var errors = new ValidationErrors();
         UUID id = value == null || value.isBlank() ? null : uuid(value, "purchaseId", errors);
         if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, PayableService.NOT_FOUND);
         return id;
+    }
+
+    /** Same page rules as the list; without other filters: the open receivables. */
+    public PayableQuery toQuery(ListPayablesBySupplierRequest request) {
+        return toQuery(ListPayablesRequest.newBuilder().setCompanyId(request.getCompanyId()).setPage(request.getPage())
+            .setSize(request.getSize()).build());
+    }
+
+    public ListPayablesBySupplierResponse toResponse(SupplierAgingPage result) {
+        var page = result.page();
+        var response = ListPayablesBySupplierResponse.newBuilder()
+            .setPage(PageInfo.newBuilder().setPage(page.page()).setSize(page.size())
+                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
+            .setSummary(amounts(result.totals()))
+            .setAsOf(result.asOf().toString());
+        page.items().forEach(row -> response.addSuppliers(SupplierAgingRow.newBuilder()
+            .setSupplierId(row.supplierId().toString()).setSupplierName(row.supplierName())
+            .setAmounts(amounts(row.balances()))));
+        return response.build();
+    }
+
+    private static AgingAmounts amounts(AgingBalances b) {
+        return AgingAmounts.newBuilder().setOutstanding(money(b.outstanding())).setOverdue(money(b.overdue()))
+            .setCurrent(money(b.current())).setD130(money(b.d1To30())).setD3160(money(b.d31To60()))
+            .setD6190(money(b.d61To90())).setD90Plus(money(b.d90Plus())).build();
     }
 
     public PayableSummary toSummary(Purchase p, LocalDate today) {
@@ -142,9 +211,14 @@ public class PayableGrpcMapper {
             .setDocumentDate(p.getDocumentDate().toString())
             .setDueDate(p.getDueDate().toString())
             .setTotal(money(p.getTotal()))
-            .setPaid(money(p.getTotal().subtract(p.getBalance())))
+            .setCredited(money(p.getCredited()))
+            .setDebited(money(p.getDebited()))
+            .setIsrWithheld(money(p.getIsrWithheld()))
+            .setItbisWithheld(money(p.getItbisWithheld()))
+            .setPaid(money(p.getNetTotal().subtract(p.getBalance())))
             .setBalance(money(p.getBalance()))
             .setPaymentStatus(paymentStatus(p))
+            .setOpeningBalance(p.isOpeningBalance())
             .setDaysOverdue(p.getBalance().signum() > 0 ? BusinessCalendar.daysOverdue(p.getDueDate(), today) : 0)
             .build();
     }
@@ -171,7 +245,8 @@ public class PayableGrpcMapper {
     public PayableResponse toResponse(PayableDetail detail) {
         var builder = PayableResponse.newBuilder()
             .setPayable(toSummary(detail.purchase(), detail.today()))
-            .setPurchaseVersion(detail.purchase().getVersion());
+            .setPurchaseVersion(detail.purchase().getVersion())
+            .setWithholdable(withholdable(detail.withholdable()));
         detail.payments().forEach(p -> builder.addPayments(payment(p)));
         return builder.build();
     }
@@ -183,6 +258,9 @@ public class PayableGrpcMapper {
             .setBalance(money(purchase.getBalance()))
             .setPaymentStatus(paymentStatus(purchase))
             .setPurchaseVersion(purchase.getVersion())
+            .setIsrWithheld(money(purchase.getIsrWithheld()))
+            .setItbisWithheld(money(purchase.getItbisWithheld()))
+            .setWithholdable(withholdable(result.withholdable()))
             .build();
     }
 
@@ -191,12 +269,44 @@ public class PayableGrpcMapper {
             .setId(p.getId().toString())
             .setNumber(p.getNumber())
             .setAmount(money(p.getAmount()))
+            .setPaidOut(money(p.getPaidOut()))
             .setPaymentDate(p.getPaymentDate().toString())
             .setMethod(proto(com.sanigest.contract.purchasing.v1.SupplierPaymentMethod.class, METHOD, p.getMethod()))
             .setReference(orEmpty(p.getReference()))
             .setNotes(orEmpty(p.getNotes()))
             .setCreatedBy(p.getCreatedByName());
         if (p.getCreatedAt() != null) builder.setCreatedAt(timestamp(p.getCreatedAt()));
+        if (p.getWithholding().getTotal().signum() > 0) builder.setWithholding(withholding(p.getWithholding()));
         return builder.build();
+    }
+
+    private static com.sanigest.contract.purchasing.v1.Withholding withholding(Withholding w) {
+        var builder = com.sanigest.contract.purchasing.v1.Withholding.newBuilder()
+            .setIsrBase(money(w.getIsrBase())).setIsrAmount(money(w.getIsrAmount()))
+            .setItbisBase(money(w.getItbisBase())).setItbisAmount(money(w.getItbisAmount()));
+        if (w.getIsrConcept() != null) builder.setIsrConcept(concept(w.getIsrConcept())).setIsrRate(money(w.getIsrRate()));
+        if (w.getItbisConcept() != null) {
+            builder.setItbisConcept(concept(w.getItbisConcept())).setItbisRate(money(w.getItbisRate()));
+        }
+        return builder.build();
+    }
+
+    private static com.sanigest.contract.purchasing.v1.Withholdable withholdable(Withholdable w) {
+        var builder = com.sanigest.contract.purchasing.v1.Withholdable.newBuilder()
+            .setIsrBase(money(w.isrBase())).setItbisBase(money(w.itbisBase()))
+            .setSupplierTaxId(orEmpty(w.supplierTaxId()));
+        if (w.isrConcept() != null) builder.setIsrConcept(concept(w.isrConcept()));
+        return builder.build();
+    }
+
+    public ListWithholdingRatesResponse toRatesResponse(List<WithholdingRate> rates) {
+        var response = ListWithholdingRatesResponse.newBuilder();
+        rates.forEach(r -> response.addRates(com.sanigest.contract.purchasing.v1.WithholdingRate.newBuilder()
+            .setConcept(concept(r.concept())).setValidFrom(r.validFrom().toString()).setRate(money(r.rate()))));
+        return response.build();
+    }
+
+    private static com.sanigest.contract.purchasing.v1.WithholdingConcept concept(WithholdingConcept value) {
+        return proto(com.sanigest.contract.purchasing.v1.WithholdingConcept.class, PurchaseGrpcMapper.CONCEPT, value);
     }
 }

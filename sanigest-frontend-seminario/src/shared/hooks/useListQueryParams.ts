@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
-/** Igual que el gateway: `page` 0..10000 y `q` de hasta 100 caracteres. */
+/** Same as the gateway: `page` 0..10000 and `q` of up to 100 characters. */
 export const LIST_MAX_PAGE = 10_000
 export const LIST_SEARCH_MAX = 100
 export const LIST_SEARCH_DEBOUNCE_MS = 400
 
 type Filters = Record<string, string>
 
-/** `AAAA-MM-DD` que existe en el calendario (no `2026-02-30`). */
+/** `YYYY-MM-DD` that exists in the calendar (not `2026-02-30`). */
 export function isIsoDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (!match) return false
@@ -17,38 +17,38 @@ export function isIsoDate(value: string): boolean {
 }
 
 type Options<S extends string, F extends Filters, D extends string = never> = {
-  /** Valores admitidos para `status`; cualquier otro en la URL se ignora (equivale a "Todos"). */
+  /** Values accepted for `status`; any other in the URL is ignored (it is the same as "Todos"). */
   statuses?: readonly S[]
-  /** Otros filtros del listado: nombre del parámetro y sus valores admitidos, con la misma regla que `status`. */
+  /** Other filters of the list: name of the parameter and its accepted values, with the same rule as `status`. */
   filters?: { readonly [K in keyof F]: readonly F[K][] }
-  /** Filtros de fecha (`from`, `to`): solo se admiten fechas `AAAA-MM-DD` válidas. */
+  /** Date filters (`from`, `to`): only valid `YYYY-MM-DD` dates are accepted. */
   dates?: readonly D[]
   debounceMs?: number
 }
 
 export type ListQueryParams<S extends string, F extends Filters = Record<never, string>, D extends string = never> = {
-  /** Búsqueda aplicada (la de la URL, ya recortada): es la que se envía al servidor. */
+  /** Applied search (the URL's, already trimmed): it is the one sent to the server. */
   q: string
   status: S | undefined
   filters: Partial<F>
   dates: Partial<Record<D, string>>
   page: number
-  /** Texto del buscador mientras se escribe; se aplica a `q` tras el debounce. */
+  /** Text of the search box while typing; it is applied to `q` after the debounce. */
   searchText: string
   setSearchText: (text: string) => void
   setStatus: (status: S | undefined) => void
   setFilter: <K extends keyof F & string>(name: K, value: F[K] | undefined) => void
   setDate: (name: D, value: string | undefined) => void
   setPage: (page: number) => void
-  /** Hay búsqueda o algún filtro: decide entre "No hay resultados" y el vacío inicial. */
+  /** There is a search or some filter: it decides between "No hay resultados" and the initial empty state. */
   hasFilters: boolean
 }
 
 /**
- * Estado de un listado paginado en la URL (`q`, `status`, `page` y los filtros propios): sobrevive al recargar, se puede compartir y
- * atrás/adelante funcionan. La búsqueda es del servidor, por eso se aplica con debounce (una consulta, no una por
- * tecla) y reemplaza la entrada del historial en vez de apilar una por palabra. Cambiar un filtro vuelve a la
- * primera página. Los valores inválidos de la URL se ignoran en vez de provocar un 400.
+ * State of a paginated list in the URL (`q`, `status`, `page` and its own filters): it survives reloading, can be shared and
+ * back/forward work. The search belongs to the server, which is why it is applied with debounce (one query, not one per keystroke)
+ * and replaces the history entry instead of stacking one per word. Changing a filter returns to the first page. Invalid values in
+ * the URL are ignored instead of causing a 400.
  */
 export function useListQueryParams<S extends string = never, F extends Filters = Record<never, string>, D extends string = never>({
   statuses = [], filters: allowed, dates: dateNames = [], debounceMs = LIST_SEARCH_DEBOUNCE_MS,
@@ -83,7 +83,7 @@ export function useListQueryParams<S extends string = never, F extends Filters =
   }, [setParams])
 
   const [searchText, setSearchText] = useState(q)
-  // Si la URL cambia desde fuera (atrás/adelante, un enlace), el buscador se sincroniza con ella.
+  // If the URL changes from outside (back/forward, a link), the search box is synchronized with it.
   const [appliedQ, setAppliedQ] = useState(q)
   if (q !== appliedQ) {
     setAppliedQ(q)

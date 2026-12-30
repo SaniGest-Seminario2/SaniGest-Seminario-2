@@ -5,8 +5,11 @@ import com.sanigest.billing.dtos.ElectronicInvoiceDocument;
 import com.sanigest.billing.dtos.ElectronicInvoiceResult;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.entity.ElectronicInvoice;
+import com.sanigest.billing.entity.CreditNote;
+import com.sanigest.billing.entity.FiscalDocument;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.messaging.InvoiceMailOutbox;
+import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.ElectronicInvoiceRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
 
@@ -29,18 +32,19 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cola de envíos a la DGII en {@code electronic_invoices}. Cada método es una transacción corta; la llamada al proveedor
- * la hace {@link ElectronicInvoiceSender} entre {@link #claim} y {@link #record}, fuera de ellas.
+ * Queue of submissions to the DGII in {@code electronic_invoices}. Each method is a short transaction;
+ * {@link ElectronicInvoiceSender} calls the provider between {@link #claim} and {@link #record}, outside them.
  */
 @Service
 public class ElectronicInvoiceService {
 
     static final String WAITING = "La DGII no responde. Se reintenta automáticamente";
-    /** Más que el tiempo máximo de una llamada al proveedor. */
+    /** Longer than the maximum time of a call to the provider. */
     private static final Duration LEASE = Duration.ofMinutes(2);
 
     private final ElectronicInvoiceRepository repository;
     private final InvoiceRepository invoices;
+    private final CreditNoteRepository creditNotes;
     private final InvoiceMailOutbox mailOutbox;
     private final ElectronicInvoicing electronic;
     private final Clock clock;
@@ -49,12 +53,13 @@ public class ElectronicInvoiceService {
     private final Duration maxBackoff;
 
     public ElectronicInvoiceService(ElectronicInvoiceRepository repository, InvoiceRepository invoices,
-            InvoiceMailOutbox mailOutbox, ElectronicInvoicing electronic, Clock clock,
+            CreditNoteRepository creditNotes, InvoiceMailOutbox mailOutbox, ElectronicInvoicing electronic, Clock clock,
             @Value("${billing.electronic.check-interval:10s}") Duration checkInterval,
             @Value("${billing.electronic.initial-backoff:15s}") Duration initialBackoff,
             @Value("${billing.electronic.max-backoff:30m}") Duration maxBackoff) {
         this.repository = repository;
         this.invoices = invoices;
+        this.creditNotes = creditNotes;
         this.mailOutbox = mailOutbox;
         this.electronic = electronic;
         this.clock = clock;
@@ -63,13 +68,19 @@ public class ElectronicInvoiceService {
         this.maxBackoff = maxBackoff;
     }
 
-    /** En la transacción de la emisión: una factura electrónica nunca queda sin enviar. */
+    /** In the issue's transaction: an electronic invoice is never left unsent. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void issued(Invoice invoice, String issuerTaxId, InvoiceMailing mailing) {
         repository.save(new ElectronicInvoice(invoice, issuerTaxId, electronic.simulated(), mailing, now()));
     }
 
-    /** Las de {@code invoiceIds} que son electrónicas. Los ids deben venir de una consulta ya filtrada por empresa. */
+    /** The same for a credit note. It sends no email. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void issued(CreditNote note, String issuerTaxId) {
+        repository.save(new ElectronicInvoice(note, issuerTaxId, electronic.simulated(), null, now()));
+    }
+
+    /** Those in {@code invoiceIds} (invoices or credit notes) that are electronic. The ids must come from a query already filtered by company. */
     @Transactional(readOnly = true)
     public Map<UUID, ElectronicInvoice> find(Collection<UUID> invoiceIds) {
         return repository.findAllById(invoiceIds).stream()
@@ -81,20 +92,30 @@ public class ElectronicInvoiceService {
         return repository.findDue(now(), Limit.of(limit));
     }
 
-    /** Toma el envío si sigue pendiente; vacío si otro proceso se adelantó. */
+    /** Takes the submission if it is still pending; empty if another process got there first. */
     @Transactional
     public Optional<ElectronicInvoiceDocument> claim(UUID invoiceId) {
         var row = repository.findForUpdate(invoiceId)
             .filter(e -> e.getNextAttemptAt() != null && !e.getNextAttemptAt().isAfter(now()));
         return row.map(e -> {
             e.claim(now().plus(LEASE));
-            var invoice = invoices.findByCompanyIdAndId(e.getCompanyId(), invoiceId).orElseThrow();
-            invoice.getLines().size();
-            return new ElectronicInvoiceDocument(e.getIssuerTaxId(), invoice, e.getTrackId());
+            return new ElectronicInvoiceDocument(e.getIssuerTaxId(), document(e), e.getTrackId());
         });
     }
 
-    /** Guarda la respuesta y, si la DGII la aceptó, deja en el outbox el correo del cliente. */
+    /** With the lines loaded: it is used outside the transaction. */
+    private FiscalDocument document(ElectronicInvoice row) {
+        if (row.isCreditNote()) {
+            var note = creditNotes.findByCompanyIdAndId(row.getCompanyId(), row.getInvoiceId()).orElseThrow();
+            note.getLines().size();
+            return note;
+        }
+        var invoice = invoices.findByCompanyIdAndId(row.getCompanyId(), row.getInvoiceId()).orElseThrow();
+        invoice.getLines().size();
+        return invoice;
+    }
+
+    /** Saves the response and, if the DGII accepted it, leaves the customer's email in the outbox. */
     @Transactional
     public void record(UUID invoiceId, ElectronicInvoiceResult result) {
         var row = repository.findForUpdate(invoiceId).orElseThrow();
@@ -105,12 +126,12 @@ public class ElectronicInvoiceService {
         if (row.getStatus().isAccepted()) {
             var mailing = row.takeMailing();
             if (mailing != null) {
-                mailOutbox.issued(invoices.findByCompanyIdAndId(row.getCompanyId(), invoiceId).orElseThrow(), mailing);
+                mailOutbox.issued(invoices.findByCompanyIdAndId(row.getCompanyId(), invoiceId).orElseThrow(), mailing, row);
             }
         }
     }
 
-    /** Sin respuesta: espera el doble cada vez, hasta {@code max-backoff}. */
+    /** No answer: it waits twice as long each time, up to {@code max-backoff}. */
     @Transactional
     public void postpone(UUID invoiceId) {
         var row = repository.findForUpdate(invoiceId).orElseThrow();
@@ -122,7 +143,7 @@ public class ElectronicInvoiceService {
         row.postpone(WAITING, now().plus(wait.compareTo(maxBackoff) > 0 ? maxBackoff : wait));
     }
 
-    /** PostgreSQL guarda microsegundos. */
+    /** PostgreSQL stores microseconds. */
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }

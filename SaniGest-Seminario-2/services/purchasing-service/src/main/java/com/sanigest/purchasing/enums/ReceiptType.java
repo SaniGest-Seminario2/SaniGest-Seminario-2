@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Tipo de comprobante fiscal recibido del proveedor (DGII). Con {@code OTRO} no se admite NCF. */
+/** Type of tax receipt received from the supplier (DGII). With {@code OTRO} no NCF is accepted. */
 public enum ReceiptType {
     CREDITO_FISCAL, CONSUMO, COMPRAS, GASTOS_MENORES, OTRO
 }

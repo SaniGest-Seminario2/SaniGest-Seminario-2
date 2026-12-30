@@ -3,13 +3,13 @@ package com.sanigest.catalog.enums;
 import java.math.BigDecimal;
 
 /**
- * Existencias frente al mínimo. {@code ProductSpecifications} aplica la misma regla en SQL para filtrar: cambiar ambas
- * a la vez.
+ * Stock compared with the minimum. {@code ProductSpecifications} applies the same rule in SQL to filter: change both
+ * at once.
  */
 public enum StockStatus {
     AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK;
 
-    /** @param minStock {@code null} equivale a 0 */
+    /** @param minStock {@code null} is the same as 0 */
     public static StockStatus of(BigDecimal currentStock, BigDecimal minStock) {
         if (currentStock.signum() == 0) return OUT_OF_STOCK;
         int comparison = currentStock.compareTo(minStock == null ? BigDecimal.ZERO : minStock);

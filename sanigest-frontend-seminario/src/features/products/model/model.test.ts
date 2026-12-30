@@ -9,14 +9,14 @@ import type { ProductDetail } from './types'
 describe('pricing', () => {
   const pricing = (price: string, cost: string, taxRate = '18.00') => calculatePricing({ price, cost, taxRate })
 
-  it('18%, 16% y exento', () => {
+  it('18%, 16% and exempt', () => {
     expect(pricing('350.00', '250.00')).toEqual({ finalPrice: '413.00', grossProfit: '100.00', grossMargin: '28.57' })
     expect(pricing('350.00', '250.00', '16.00').finalPrice).toBe('406.00')
     expect(pricing('350.00', '250.00', '0.00').finalPrice).toBe('350.00')
   })
 
-  it('medio centavo: HALF_UP, también en negativo', () => {
-    // 0.25 × 1.18 = 0.295; 1.25 × 1.18 = 1.475 (en coma flotante daría 1.47).
+  it('half a cent: HALF_UP, also for negatives', () => {
+    // 0.25 × 1.18 = 0.295; 1.25 × 1.18 = 1.475 (in floating point it would give 1.47).
     expect(pricing('0.25', '0').finalPrice).toBe('0.30')
     expect(pricing('1.25', '0').finalPrice).toBe('1.48')
     // 0.01 / 8.00 = 0.125%.
@@ -24,35 +24,35 @@ describe('pricing', () => {
     expect(pricing('8.00', '8.01').grossMargin).toBe('-0.13')
   })
 
-  it('precio 0 o vacío: sin margen', () => {
+  it('price 0 or empty: no margin', () => {
     expect(pricing('0.00', '10.00')).toEqual({ finalPrice: '0.00', grossProfit: '-10.00', grossMargin: null })
     expect(pricing('', '0.00')).toEqual({ finalPrice: '0.00', grossProfit: '0.00', grossMargin: null })
     expect(formatMargin(null)).toBe('—')
     expect(formatMargin('28.57')).toBe('28.57%')
   })
 
-  it('pérdida', () => {
+  it('loss', () => {
     expect(pricing('100.00', '1250.50')).toMatchObject({ grossProfit: '-1150.50', grossMargin: '-1150.50' })
     expect(formatMoney('-1150.5')).toBe('RD$ -1,150.50')
     expect(isBelowCost('100.00', '100.01')).toBe(true)
     expect(isBelowCost('100.00', '100.00')).toBe(false)
   })
 
-  it('importes grandes sin perder centavos', () => {
+  it('large amounts without losing cents', () => {
     expect(pricing('9999999999999.99', '0.01')).toEqual({
       finalPrice: '11799999999999.99', grossProfit: '9999999999999.98', grossMargin: '100.00',
     })
   })
 
-  it('valor de las existencias con cantidades decimales', () => {
+  it('stock value with decimal quantities', () => {
     expect(calculateStockValue('120', '250.00')).toBe('30000.00')
     expect(calculateStockValue('0.5', '0.01')).toBe('0.01')
     expect(calculateStockValue('0', '99.99')).toBe('0.00')
   })
 })
 
-describe('cantidades', () => {
-  it('normaliza, compara y da formato sin coma flotante', () => {
+describe('quantities', () => {
+  it('normalizes, compares and formats without floating point', () => {
     expect(normalizeQuantity(' 1,250.50 ')).toBe('1250.5')
     expect(normalizeQuantity('007.00')).toBe('7')
     for (const invalid of ['', '-1', 'abc', '1.2.3', '.5', '1e3', '1234567890123']) expect(normalizeQuantity(invalid)).toBeNull()
@@ -74,26 +74,26 @@ function errorsOf(overrides: Partial<ProductFormInput>, decimals = 2): Record<st
 }
 
 describe('productSchema', () => {
-  it('nombre, categoría y precio obligatorios; el precio debe ser mayor que 0', () => {
+  it('name, category and price required; the price must be greater than 0', () => {
     expect(errorsOf({ name: ' ', price: '' })).toEqual({ name: 'Es obligatorio', price: 'Es obligatorio' })
     expect(errorsOf({ price: '0.00' })).toEqual({ price: PRICE_POSITIVE })
     expect(Object.keys(errorsOf({ category: '' }))).toEqual(['category'])
   })
 
-  it('longitudes', () => {
+  it('lengths', () => {
     expect(errorsOf({ name: 'a'.repeat(201) }).name).toMatch(/200/)
     expect(errorsOf({ sku: 'a'.repeat(51) }).sku).toMatch(/50/)
     expect(errorsOf({ barcode: '1'.repeat(51) }).barcode).toMatch(/50/)
     expect(errorsOf({ description: 'a'.repeat(1001) }).description).toMatch(/1000/)
   })
 
-  it('formato del SKU y del código de barras; ambos opcionales', () => {
+  it('SKU and barcode format; both optional', () => {
     expect(errorsOf({ sku: 'PAP A4', barcode: '746#1' })).toEqual({ sku: SKU_MESSAGE, barcode: BARCODE_MESSAGE })
     expect(errorsOf({ sku: 'PAP-A4_1.0/B', barcode: '7460-001' })).toEqual({})
     expect(errorsOf({ sku: '', barcode: '' })).toEqual({})
   })
 
-  it('categoría y unidad según el tipo', () => {
+  it('category and unit depending on the type', () => {
     expect(errorsOf({ category: 'CONSULTING', unit: 'HOUR' })).toEqual({
       category: 'No corresponde al tipo de artículo', unit: 'No corresponde al tipo de artículo',
     })
@@ -101,21 +101,21 @@ describe('productSchema', () => {
     expect(errorsOf({ type: 'SERVICE', category: 'OTHER', unit: 'UNIT' })).toEqual({ unit: 'No corresponde al tipo de artículo' })
   })
 
-  it('máximo menor que el mínimo (comparado como número, no como texto)', () => {
+  it('maximum lower than the minimum (compared as a number, not as text)', () => {
     expect(errorsOf({ minStock: '10', maxStock: '9' }).maxStock).toBe('Debe ser mayor o igual que el stock mínimo')
     expect(errorsOf({ minStock: '9', maxStock: '10' })).toEqual({})
     expect(errorsOf({ minStock: '9', maxStock: '9.00' })).toEqual({})
     expect(errorsOf({ minStock: '', maxStock: '1' })).toEqual({ minStock: 'Es obligatorio' })
   })
 
-  it('cantidades con los decimales de la configuración', () => {
+  it('quantities with the decimals from the settings', () => {
     expect(errorsOf({ minStock: '1.255' }).minStock).toBe('Debe tener como máximo 2 decimales')
     expect(errorsOf({ minStock: '1.255' }, 3)).toEqual({})
     expect(errorsOf({ minStock: '1.5' }, 0).minStock).toBe('Debe ser un número entero')
     expect(errorsOf({ initialStock: '-1' }).initialStock).toBe('Debe ser una cantidad válida, mayor o igual que 0')
   })
 
-  it('no valida lo que no está a la vista', () => {
+  it('does not validate what is not in view', () => {
     const hidden = { minStock: 'x', maxStock: '-1', location: 'a'.repeat(500) }
     expect(errorsOf({ ...hidden, trackInventory: false })).toEqual({})
     expect(errorsOf({ ...hidden, type: 'SERVICE', unit: 'HOUR', barcode: '1'.repeat(99) })).toEqual({})
@@ -125,18 +125,18 @@ describe('productSchema', () => {
 const parse = (overrides: Partial<ProductFormInput>) => productSchema(2).parse({ ...valid, ...overrides })
 
 describe('mappers', () => {
-  it('alta de producto: solo lo que tiene valor, con la existencia inicial', () => {
+  it('product creation: only what has a value, with the initial stock', () => {
     expect(toCreateProductRequest(parse({ name: ' Papel ', initialStock: '1,200.50', minStock: '05', location: ' A1 ' }))).toEqual({
       type: 'PRODUCT', name: 'Papel', category: 'OTHER', unit: 'UNIT', cost: '0.00', price: '350.00', taxRate: '18.00', trackInventory: true,
       status: 'ACTIVE', availableForSale: true, availableForPurchase: true, initialStock: '1200.5', minStock: '5', location: 'A1',
     })
   })
 
-  it('`initialStock` solo en el alta', () => {
+  it('`initialStock` only on creation', () => {
     expect(toProductInput(parse({ initialStock: '10' }))).not.toHaveProperty('initialStock')
   })
 
-  it('sin control de inventario y en servicios no se envían sus campos', () => {
+  it('without inventory tracking and on services their fields are not sent', () => {
     const stock = { initialStock: '10', minStock: '5', maxStock: '20', location: 'A1', barcode: '746' }
     const untracked = toCreateProductRequest(parse({ ...stock, trackInventory: false }))
     const service = toCreateProductRequest(parse({ ...stock, type: 'SERVICE', unit: 'HOUR' }))
@@ -148,17 +148,20 @@ describe('mappers', () => {
     expect(service).not.toHaveProperty('barcode')
   })
 
-  it('detalle → formulario → PUT conserva los datos', () => {
+  it('detail → form → PUT keeps the data', () => {
     const detail: ProductDetail = {
       id: 'p', companyId: 1, version: 3, type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: 'OTHER', barcode: null,
-      unit: 'BOX', description: null, cost: '1.00', price: '2.00', taxRate: '0.00', trackInventory: true, minStock: '5.00',
+      unit: 'BOX', description: null, cost: '1.00', price: '2.00', taxRate: '0.00', taxExempt: true, trackInventory: true, minStock: '5.00',
       maxStock: null, location: null, mainSupplierId: 's-1', mainSupplierName: null, status: 'INACTIVE',
       availableForSale: false, availableForPurchase: true, finalPrice: '2.00', grossProfit: '1.00', grossMargin: '50.00',
       currentStock: '7', stockStatus: 'AVAILABLE', stockValue: '7.00', createdBy: 'u', createdAt: null, updatedAt: null,
     }
     expect(toProductInput(productSchema(2).parse(toProductFormValues(detail)))).toEqual({
-      type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: 'OTHER', unit: 'BOX', cost: '1.00', price: '2.00', taxRate: '0.00',
+      type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: 'OTHER', unit: 'BOX', cost: '1.00', price: '2.00', taxRate: '0.00', taxExempt: true,
       trackInventory: true, minStock: '5', mainSupplierId: 's-1', status: 'INACTIVE', availableForSale: false, availableForPurchase: true,
     })
+    const zeroRated = toProductInput(productSchema(2).parse(toProductFormValues({ ...detail, taxExempt: false })))
+    expect(zeroRated.taxRate).toBe('0.00')
+    expect(zeroRated).not.toHaveProperty('taxExempt')
   })
 })

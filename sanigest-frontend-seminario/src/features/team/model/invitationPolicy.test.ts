@@ -16,30 +16,30 @@ function invitation(overrides: Partial<InvitationDetailBody> = {}): InvitationDe
 
 describe('getInvitationActions', () => {
   it.each([
-    ['pendiente y vigente, con permisos', 'OWNER', ALL, {}, { canRevoke: true, canResend: true }],
-    ['aceptada', 'OWNER', ALL, { status: 'ACCEPTED' }, { canRevoke: false, canResend: false }],
-    ['revocada', 'OWNER', ALL, { status: 'REVOKED' }, { canRevoke: false, canResend: false }],
-    ['vencida por fecha aunque siga PENDING', 'OWNER', ALL, { expiresAt: ago(1) }, { canRevoke: false, canResend: false }],
-    ['sin permisos', 'OWNER', [], {}, { canRevoke: false, canResend: false }],
-    ['solo revocar', 'OWNER', ['INVITATIONS_REVOKE'], {}, { canRevoke: true, canResend: false }],
-    ['solo reenviar', 'OWNER', ['INVITATIONS_RESEND'], {}, { canRevoke: false, canResend: true }],
-    ['ADMIN frente a invitación de ADMIN', 'ADMIN', ALL, { role: 'ADMIN' }, { canRevoke: false, canResend: false }],
-    ['ADMIN frente a rol operativo', 'ADMIN', ALL, {}, { canRevoke: true, canResend: true }],
-    ['rol sin delegación (VIEWER)', 'VIEWER', ALL, {}, { canRevoke: false, canResend: false }],
+    ['pending and valid, with permissions', 'OWNER', ALL, {}, { canRevoke: true, canResend: true }],
+    ['accepted', 'OWNER', ALL, { status: 'ACCEPTED' }, { canRevoke: false, canResend: false }],
+    ['revoked', 'OWNER', ALL, { status: 'REVOKED' }, { canRevoke: false, canResend: false }],
+    ['expired by date even if still PENDING', 'OWNER', ALL, { expiresAt: ago(1) }, { canRevoke: false, canResend: false }],
+    ['without permissions', 'OWNER', [], {}, { canRevoke: false, canResend: false }],
+    ['only revoke', 'OWNER', ['INVITATIONS_REVOKE'], {}, { canRevoke: true, canResend: false }],
+    ['only resend', 'OWNER', ['INVITATIONS_RESEND'], {}, { canRevoke: false, canResend: true }],
+    ['ADMIN facing an ADMIN invitation', 'ADMIN', ALL, { role: 'ADMIN' }, { canRevoke: false, canResend: false }],
+    ['ADMIN facing an operational role', 'ADMIN', ALL, {}, { canRevoke: true, canResend: true }],
+    ['role without delegation (VIEWER)', 'VIEWER', ALL, {}, { canRevoke: false, canResend: false }],
     ['resendCount 4', 'OWNER', ALL, { resendCount: 4 }, { canRevoke: true, canResend: true }],
     ['resendCount 5', 'OWNER', ALL, { resendCount: 5 }, { canRevoke: true, canResend: false, resendBlockedReason: 'max' }],
-    ['espera de 59 s', 'OWNER', ALL, { lastSentAt: ago(59) }, { canRevoke: true, canResend: false, resendBlockedReason: 'cooldown', cooldownSeconds: 1 }],
-    ['espera de 60 s', 'OWNER', ALL, { lastSentAt: ago(60) }, { canRevoke: true, canResend: true }],
-    ['lastSentAt null: cuenta desde createdAt (30 s)', 'OWNER', ALL, { lastSentAt: null, createdAt: ago(30) },
+    ['59 s wait', 'OWNER', ALL, { lastSentAt: ago(59) }, { canRevoke: true, canResend: false, resendBlockedReason: 'cooldown', cooldownSeconds: 1 }],
+    ['60 s wait', 'OWNER', ALL, { lastSentAt: ago(60) }, { canRevoke: true, canResend: true }],
+    ['lastSentAt null: counts from createdAt (30 s)', 'OWNER', ALL, { lastSentAt: null, createdAt: ago(30) },
       { canRevoke: true, canResend: false, resendBlockedReason: 'cooldown', cooldownSeconds: 30 }],
-    ['lastSentAt null y creada hace 1 h', 'OWNER', ALL, { lastSentAt: null }, { canRevoke: true, canResend: true }],
+    ['lastSentAt null and created 1 h ago', 'OWNER', ALL, { lastSentAt: null }, { canRevoke: true, canResend: true }],
   ] as const)('%s', (_name, role, permissions, overrides, expected) => {
     expect(getInvitationActions({ role, permissions }, invitation(overrides as Partial<InvitationDetailBody>), NOW)).toEqual(expected)
   })
 })
 
 describe('resendAvailableAt', () => {
-  it('60 s después del último envío, o de la creación', () => {
+  it('60 s after the last send, or after creation', () => {
     expect(resendAvailableAt({ lastSentAt: '2026-12-16T12:00:00Z', createdAt: '2026-12-16T11:00:00Z' }).toISOString()).toBe('2026-12-16T12:01:00.000Z')
     expect(resendAvailableAt({ lastSentAt: null, createdAt: '2026-12-16T11:00:00Z' }).toISOString()).toBe('2026-12-16T11:01:00.000Z')
   })

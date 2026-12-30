@@ -9,23 +9,23 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Metadatos inmutables a los que se vincula el token cifrado (AAD de AES-GCM). Si cualquiera cambia, el
- * descifrado falla.
+ * Immutable metadata the encrypted token is bound to (AES-GCM's AAD). If any of it changes, decryption
+ * fails.
  * <p>
- * <b>Codificación canónica v1</b> ({@link #toAad()}): una secuencia de campos, cada uno como
- * <i>longitud (entero de 4 bytes, big-endian)</i> seguida de sus <i>bytes UTF-8</i>, en este orden:
+ * <b>Canonical encoding v1</b> ({@link #toAad()}): a sequence of fields, each one as <i>length (4-byte
+ * integer, big-endian)</i> followed by its <i>UTF-8 bytes</i>, in this order:
  * <ol>
- *   <li>la etiqueta {@value #AAD_LABEL}</li>
- *   <li>{@code eventId} (UUID en minúsculas, forma canónica de 36 caracteres)</li>
- *   <li>{@code invitationId} (ídem)</li>
- *   <li>{@code companyId} (decimal, sin ceros a la izquierda)</li>
- *   <li>{@code recipientEmail} (tal como viaja en el evento, ya normalizado)</li>
+ *   <li>the label {@value #AAD_LABEL}</li>
+ *   <li>{@code eventId} (lowercase UUID, canonical 36-character form)</li>
+ *   <li>{@code invitationId} (same)</li>
+ *   <li>{@code companyId} (decimal, no leading zeros)</li>
+ *   <li>{@code recipientEmail} (as it travels in the event, already normalized)</li>
  *   <li>{@code eventType}</li>
  *   <li>{@code eventVersion} (decimal)</li>
  *   <li>{@code role}</li>
  *   <li>{@code expiresAt} ({@link DateTimeFormatter#ISO_INSTANT}, UTC)</li>
  * </ol>
- * El prefijo de longitud evita ambigüedades entre campos (no hay separadores que escapar).
+ * The length prefix avoids ambiguities between fields (there are no separators to escape).
  */
 public record InvitationEncryptionContext(
     UUID eventId,
@@ -49,21 +49,21 @@ public record InvitationEncryptionContext(
         Objects.requireNonNull(expiresAt, "expiresAt");
     }
 
-    /** Contexto del evento v1 que se va a crear. */
+    /** Context of the v1 event about to be created. */
     public static InvitationEncryptionContext forCreatedEvent(UUID eventId, CompanyInvitationCreatedEvent.Data data) {
         return new InvitationEncryptionContext(eventId, data.invitationId(), data.companyId(), data.recipientEmail(),
             CompanyInvitationCreatedEvent.EVENT_TYPE, CompanyInvitationCreatedEvent.EVENT_VERSION, data.role(),
             data.expiresAt());
     }
 
-    /** Contexto reconstruido por el consumidor a partir del evento recibido. */
+    /** Context rebuilt by the consumer from the received event. */
     public static InvitationEncryptionContext of(CompanyInvitationCreatedEvent event) {
         var data = event.data();
         return new InvitationEncryptionContext(event.eventId(), data.invitationId(), data.companyId(),
             data.recipientEmail(), event.eventType(), event.eventVersion(), data.role(), data.expiresAt());
     }
 
-    /** Bytes AAD según la codificación canónica v1. */
+    /** AAD bytes according to the canonical encoding v1. */
     public byte[] toAad() {
         var out = new ByteArrayOutputStream();
         field(out, AAD_LABEL);
@@ -84,7 +84,7 @@ public record InvitationEncryptionContext(
         out.writeBytes(bytes);
     }
 
-    /** Sin el correo del destinatario. */
+    /** Without the recipient's email. */
     @Override
     public String toString() {
         return "InvitationEncryptionContext[eventId=" + eventId + ", invitationId=" + invitationId + ", companyId="

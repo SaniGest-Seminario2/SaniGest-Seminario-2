@@ -17,12 +17,12 @@ beforeEach(() => vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true'))
 afterEach(() => { server.resetHandlers(); resetSuppliersMock(); vi.unstubAllEnvs() })
 afterAll(() => server.close())
 
-/** Membresía activa con sus permisos efectivos: el acceso lo decide `SUPPLIERS_CREATE`. */
+/** Active membership with its effective permissions: `SUPPLIERS_CREATE` decides the access. */
 function membership(role: string, permissions: string[] = ['SUPPLIERS_CREATE']) {
   return http.get(apiUrl('/companies/:id/permissions/me'), () => ok({ companyId: 1, membershipId: 'm-1', role, permissions }))
 }
 
-/** Handlers del mock (sin latencia) que además cuentan las peticiones. */
+/** Handlers of the mock (without latency) that also count the requests. */
 function useMock(latencyMs = 0) {
   const state = { calls: 0 }
   server.use(
@@ -49,7 +49,7 @@ const field = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElemen
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar proveedor' }))
 const name = () => screen.findByLabelText(/^Nombre comercial o razón social/) as Promise<HTMLInputElement>
 
-/** Nombre, documento y categoría: lo que siempre se pide. */
+/** Name, document and category: what is always asked for. */
 const fillRequired = async (text = 'Sol') => {
   await userEvent.type(await name(), text)
   await userEvent.type(field(/RNC o cédula/), '401007551')
@@ -57,7 +57,7 @@ const fillRequired = async (text = 'Sol') => {
 }
 
 describe('NewSupplierPage', () => {
-  it('muestra la maqueta sin suministros ni administración de categorías', async () => {
+  it('shows the mockup without supplies or category management', async () => {
     useMock()
     renderPage()
     await name()
@@ -74,7 +74,7 @@ describe('NewSupplierPage', () => {
     expect(field(/Observaciones/).getAttribute('placeholder')).toBe('Condiciones comerciales, información adicional...')
   })
 
-  it('el plazo se deshabilita y vuelve a "No aplica" con Contado', async () => {
+  it('the term is disabled and goes back to "No aplica" with Contado', async () => {
     useMock()
     renderPage()
     await name()
@@ -90,7 +90,7 @@ describe('NewSupplierPage', () => {
     expect(field(/Plazo de crédito/).value).toBe('')
   })
 
-  it('a crédito pide teléfono o correo; el error se quita al escribir el correo o pasar a Contado', async () => {
+  it('on credit it asks for a phone or email; the error clears on typing the email or switching to Contado', async () => {
     useMock()
     renderPage()
     await fillRequired()
@@ -107,7 +107,7 @@ describe('NewSupplierPage', () => {
     await waitFor(() => expect(screen.queryByText('Con crédito, indica un teléfono o un correo')).toBeNull())
   })
 
-  it('sin nombre, documento ni categoría no se envía', async () => {
+  it('without name, document or category it is not sent', async () => {
     const state = useMock()
     renderPage()
     await name()
@@ -116,7 +116,7 @@ describe('NewSupplierPage', () => {
     expect(state.calls).toBe(0)
   })
 
-  it('formatea el documento al salir del campo', async () => {
+  it('formats the document on leaving the field', async () => {
     useMock()
     renderPage()
     await name()
@@ -125,7 +125,7 @@ describe('NewSupplierPage', () => {
     expect(field(/RNC o cédula/).value).toBe('401-00755-1')
   })
 
-  it('201: resumen y "Registrar otro proveedor" con el formulario vacío', async () => {
+  it('201: summary and "Registrar otro proveedor" with the form empty', async () => {
     useMock()
     renderPage()
     await userEvent.type(await name(), 'Distribuidora Sol')
@@ -149,7 +149,7 @@ describe('NewSupplierPage', () => {
     expect((await name()).value).toBe('')
   })
 
-  it('400: errores por campo del servidor', async () => {
+  it('400: server errors per field', async () => {
     useMock()
     server.use(http.post(apiUrl('/companies/1/suppliers'), () =>
       fail(400, 'Error de validación', 'phone: Rechazado por el servidor; body: Propiedad no permitida')))
@@ -158,10 +158,10 @@ describe('NewSupplierPage', () => {
     await save()
     expect(await screen.findByText('Rechazado por el servidor')).toBeTruthy()
     expect(field(/^Teléfono/).getAttribute('aria-invalid')).toBe('true')
-    expect(screen.getByText('body: Propiedad no permitida')).toBeTruthy()
+    expect(screen.getByText(/esta pantalla no coincide/)).toBeTruthy()
   })
 
-  it('409: documento duplicado en el campo', async () => {
+  it('409: duplicate document shown in the field', async () => {
     useMock()
     renderPage()
     await fillRequired()
@@ -173,7 +173,7 @@ describe('NewSupplierPage', () => {
     expect(field(/RNC o cédula/).getAttribute('aria-invalid')).toBe('true')
   })
 
-  it('403, 404 (sin backend) y 504 sin reintento', async () => {
+  it('403, 404 (without backend) and 504 without retry', async () => {
     const state = useMock()
     renderPage()
     await fillRequired()
@@ -182,7 +182,7 @@ describe('NewSupplierPage', () => {
     expect(await screen.findByText('No tienes permiso para registrar proveedores en esta empresa.')).toBeTruthy()
     server.use(http.post(apiUrl('/companies/1/suppliers'), () => fail(404, 'No encontrado')))
     await save()
-    expect(await screen.findByText('El registro de proveedores aún no está disponible.')).toBeTruthy()
+    expect(await screen.findByText('El registro de proveedores no está disponible en este momento.')).toBeTruthy()
     let timeouts = 0
     server.use(http.post(apiUrl('/companies/1/suppliers'), () => { timeouts++; return fail(504, 'Tiempo agotado') }))
     await save()
@@ -192,7 +192,7 @@ describe('NewSupplierPage', () => {
     expect(state.calls).toBe(0)
   })
 
-  it('doble envío: una sola petición', async () => {
+  it('double submit: a single request', async () => {
     const state = useMock(50)
     renderPage()
     await fillRequired()
@@ -203,7 +203,7 @@ describe('NewSupplierPage', () => {
     expect(state.calls).toBe(1)
   })
 
-  it('Cancelar con cambios pide confirmación; sin cambios, sale', async () => {
+  it('Cancelar with changes asks for confirmation; without changes, leaves', async () => {
     useMock()
     const router = renderPage()
     await fillRequired()
@@ -218,14 +218,14 @@ describe('NewSupplierPage', () => {
 })
 
 describe('SuppliersRoute', () => {
-  it('sin el flag: Página no encontrada', async () => {
+  it('without the flag: Página no encontrada', async () => {
     vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'false')
     server.use(membership('OWNER'))
     renderPage()
     expect(await screen.findByText('Página no encontrada')).toBeTruthy()
   })
 
-  it('sin SUPPLIERS_CREATE ve "Sin acceso"', async () => {
+  it('without SUPPLIERS_CREATE it shows "Sin acceso"', async () => {
     server.use(membership('CASHIER', ['CUSTOMERS_READ']))
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Sin acceso' })).toBeTruthy()

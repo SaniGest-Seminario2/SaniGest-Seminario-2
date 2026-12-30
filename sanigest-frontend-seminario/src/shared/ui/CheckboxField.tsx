@@ -8,7 +8,7 @@ type CheckboxFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & 
   ref?: Ref<HTMLInputElement>
 }
 
-/** Casilla con su texto en línea (`sg-check`), compatible con `register` de react-hook-form. */
+/** Checkbox with its text inline (`sg-check`), compatible with react-hook-form's `register`. */
 export function CheckboxField({ label, error, hint, ref, className, ...rest }: CheckboxFieldProps) {
   const id = useId()
   const describedBy = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined

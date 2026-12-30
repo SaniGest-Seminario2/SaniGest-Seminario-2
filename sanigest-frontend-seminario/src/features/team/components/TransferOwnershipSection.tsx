@@ -1,12 +1,15 @@
 import { useId, useState } from 'react'
 import { useGetMeQuery } from '@/features/session/sessionApi'
+import { translator } from '@/shared/i18n'
 import { Alert, Button, Panel, SelectField } from '@/shared/ui'
 import { useGetMembersQuery } from '../api/teamApi'
 import { memberDisplayName } from '../model/memberDisplayName'
 import { TransferOwnershipDialog } from './TransferOwnershipDialog'
 import styles from '../team.module.css'
 
-/** Máximo que admite el backend por página; una empresa pyme no debería tener más miembros activos que esto. */
+const t = translator('team')
+
+/** Maximum the backend accepts per page; a small company should not have more active members than this. */
 const MAX_PAGE_SIZE = 100
 
 export function TransferOwnershipSection({ companyId, companyName }: { companyId: number; companyName: string }) {
@@ -26,16 +29,16 @@ export function TransferOwnershipSection({ companyId, companyName }: { companyId
 
   return (
     <Panel aria-labelledby={headingId} className={styles.panel}>
-      <h3 id={headingId} className={styles.sectionTitleFirst}>Transferir propiedad</h3>
-      <p className={styles.intro}>El nuevo propietario debe ser un miembro activo. Tú pasarás a ser Administrador.</p>
-      {done && <Alert variant="success">Propiedad transferida</Alert>}
-      {!done && (isLoading ? <p>Cargando miembros…</p> : candidates.length === 0 ? (
-        <p>No hay otros miembros activos a quien transferir la empresa.</p>
+      <h3 id={headingId} className={styles.sectionTitleFirst}>{t('transferOwnership')}</h3>
+      <p className={styles.intro}>{t('transferIntro')}</p>
+      {done && <Alert variant="success">{t('transferred')}</Alert>}
+      {!done && (isLoading ? <p>{t('loadingMembers')}</p> : candidates.length === 0 ? (
+        <p>{t('noCandidates')}</p>
       ) : (
         <form onSubmit={(event) => { event.preventDefault(); if (target) setConfirming(true) }} style={{ display: 'grid', gap: 16, maxWidth: 420 }}>
-          <SelectField label="Nuevo propietario" required value={selected} onChange={(event) => setSelected(event.target.value)}
-            options={[{ value: '', label: 'Elige un miembro' }, ...candidates.map((m) => ({ value: m.userId, label: memberDisplayName(m, me?.id).name }))]} />
-          <div><Button type="submit" variant="danger" disabled={!target}>Transferir propiedad</Button></div>
+          <SelectField label={t('newOwner')} required value={selected} onChange={(event) => setSelected(event.target.value)}
+            options={[{ value: '', label: t('chooseMember') }, ...candidates.map((m) => ({ value: m.userId, label: memberDisplayName(m, me?.id).name }))]} />
+          <div><Button type="submit" variant="danger" disabled={!target}>{t('transferOwnership')}</Button></div>
         </form>
       ))}
       {target && (

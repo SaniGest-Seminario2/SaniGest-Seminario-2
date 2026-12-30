@@ -22,7 +22,7 @@ gateway-service (:8082, WebFlux)
    ├──► company-service   (:50051) ──► Kafka ──► notification-service ──► SMTP (Mailpit)
    └──► customer-service  (:50053)
 
-config-service (:8081) · eureka-service (:8761) · Keycloak (:8080) · PostgreSQL 17 (una BD por servicio)
+config-service (:8081) · Keycloak (:8080) · PostgreSQL 17 (una BD por servicio)
 ```
 
 - **Keycloak** emite el JWT; cada servicio lo vuelve a validar. Los roles y permisos por empresa viven en company-service (RBAC).
@@ -38,7 +38,7 @@ config-service (:8081) · eureka-service (:8761) · Keycloak (:8080) · PostgreS
 | Persistencia | PostgreSQL 17, Spring Data JPA, Hibernate |
 | Seguridad | Keycloak, OAuth 2.0, OpenID Connect, JWT, JWKS |
 | Comunicación | REST API, gRPC, Apache Kafka |
-| Infraestructura | Docker, Docker Compose, Eureka, Config Server |
+| Infraestructura | Docker, Docker Compose, Config Server |
 | Notificaciones | SMTP, Mailpit |
 | Pruebas | JUnit, Testcontainers, Vitest, Testing Library |
 | Integración continua | GitHub Actions |
@@ -67,7 +67,6 @@ npm run dev          # http://localhost:3000
 | Gateway (API REST) | http://localhost:8082 |
 | Keycloak | http://localhost:8080 |
 | Mailpit (correos de desarrollo) | http://localhost:8025 |
-| Eureka | http://localhost:8761 |
 
 Antes del primer `docker compose up` hay que rellenar los secretos obligatorios de `.env`. Detalles, contenedores y comandos en la [guía de Docker](SaniGest-Seminario-2/docs/docker.md).
 
@@ -98,5 +97,5 @@ Antes del primer `docker compose up` hay que rellenar los secretos obligatorios 
 ## Contribuir
 
 - Ramas `feat/<area>`, `fix/<area>`, `docs/<area>`; PR contra `main`. La CI compila y ejecuta las pruebas del backend y el lint del frontend.
-- Código y endpoints en inglés; mensajes al usuario, comentarios, documentación y commits en español.
+- Código, comentarios y endpoints en inglés; mensajes al usuario, documentación y commits en español. Las migraciones ya aplicadas de analytics-service conservan sus comentarios en español: no se modifican.
 - No commitear `.env`, `target/`, `node_modules/`, `.maven-cache/` ni secretos.

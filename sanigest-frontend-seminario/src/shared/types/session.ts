@@ -1,6 +1,10 @@
-/** Tipos del contrato REST del gateway (ver docs/api-reference.md del backend). */
+import { translator } from '@/shared/i18n'
 
-export type Role = 'OWNER' | 'ADMIN' | 'BILLER' | 'CASHIER' | 'PURCHASING_MANAGER' | 'ACCOUNTANT' | 'VIEWER'
+const t = translator('common')
+
+/** Types of the gateway's REST contract (see the backend's docs/api-reference.md). */
+
+export type Role = 'OWNER' | 'ADMIN' | 'BILLER' | 'CASHIER' | 'SELLER' | 'PURCHASING_MANAGER' | 'ACCOUNTANT' | 'VIEWER'
 
 export type MembershipStatus = 'ACTIVE' | 'SUSPENDED' | 'INACTIVE'
 
@@ -12,6 +16,7 @@ export type UserBody = {
   phone: string | null
   avatarUrl: string | null
   emailVerified: boolean
+  /** `es-DO` or `en-US`; empty if they have not chosen a language yet. */
   locale: string
   timezone: string
   status: 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
@@ -37,24 +42,25 @@ export type MyInvitationBody = {
   expiresAt: string | null
 }
 
-/** Orientativos para la UI: el backend sigue siendo la autoridad. */
+/** Indicative for the UI: the backend is still the authority. */
 export type EffectivePermissionsBody = {
   companyId: number
   membershipId: string
   role: Role
   permissions: string[]
-  /** La suscripción venció: `permissions` ya no incluye las escrituras. */
+  /** The subscription expired: `permissions` no longer includes the writes. */
   readOnly?: boolean
 }
 
 export const ROLE_LABELS: Readonly<Record<Role, string>> = {
-  OWNER: 'Propietario',
-  ADMIN: 'Administrador',
-  BILLER: 'Facturador',
-  CASHIER: 'Cajero',
-  PURCHASING_MANAGER: 'Encargado de compras',
-  ACCOUNTANT: 'Contador',
-  VIEWER: 'Consulta',
+  OWNER: t('roleOwner'),
+  ADMIN: t('roleAdmin'),
+  BILLER: t('roleBiller'),
+  CASHIER: t('roleCashier'),
+  SELLER: t('roleSeller'),
+  PURCHASING_MANAGER: t('rolePurchasingManager'),
+  ACCOUNTANT: t('roleAccountant'),
+  VIEWER: t('roleViewer'),
 }
 
 export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED' | 'DECLINED'
@@ -78,7 +84,7 @@ export type DeclinedInvitationBody = {
 }
 
 export const MEMBERSHIP_STATUS_LABELS: Readonly<Record<MembershipStatus, string>> = {
-  ACTIVE: 'Activo',
-  SUSPENDED: 'Suspendido',
-  INACTIVE: 'De baja',
+  ACTIVE: t('membershipActive'),
+  SUSPENDED: t('membershipSuspended'),
+  INACTIVE: t('membershipInactive'),
 }

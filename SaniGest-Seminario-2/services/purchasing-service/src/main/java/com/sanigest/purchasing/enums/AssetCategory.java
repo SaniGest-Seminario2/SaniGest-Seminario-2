@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Categoría de un activo fijo. Lista fija por ahora. */
+/** Category of a fixed asset. Fixed list for now. */
 public enum AssetCategory {
     IT_EQUIPMENT, FURNITURE, MACHINERY, VEHICLES, OTHER
 }

@@ -9,12 +9,13 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.thymeleaf.templatemode.TemplateMode;
 import com.sanigest.notification.dtos.TemplateIdentifier;
 import com.sanigest.notification.metrics.RenderingMetrics;
 
-/** Motor y catálogo reales (plantillas del classpath), sin contexto Spring. Datos SOLO ficticios. */
+/** Real engine and catalog (templates from the classpath), without a Spring context. ONLY dummy data. */
 final class TemplateTestSupport {
 
     static final Locale ES_DO = Locale.forLanguageTag("es-DO");
@@ -35,11 +36,11 @@ final class TemplateTestSupport {
             cl, new RenderingMetrics(registry));
     }
 
-    /** Catálogo con una definición alternativa para company-invitation (versiones o idiomas sin recursos). */
+    /** Catalog with an alternative definition for company-invitation (versions or languages without resources). */
     static NotificationTemplateCatalog catalogWith(java.util.Set<Integer> versions, java.util.Set<String> languages) {
         return new NotificationTemplateCatalog(Map.of(NotificationType.COMPANY_INVITATION,
             new NotificationTemplateCatalog.Definition(NotificationType.COMPANY_INVITATION, "company-invitation", versions,
-                languages, "es", NotificationTemplateCatalog.COMPANY_INVITATION_VARIABLES)));
+                languages, "es", NotificationTemplateCatalog.COMPANY_INVITATION_VARIABLES, Set.of())));
     }
 
     static Map<String, Object> variables(String companyName) {

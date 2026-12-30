@@ -15,8 +15,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /**
- * §23: habilitado con configuración inválida → el contexto arranca (el Inbox no se ve afectado), el motivo se
- * registra una vez sin valores y la readiness queda DOWN; nunca se comporta como disponible.
+ * §23: enabled with an invalid configuration → the context starts (the Inbox is not affected), the reason is
+ * logged once without values and readiness stays DOWN; it never behaves as if it were available.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class InvitationDecryptionConfigurationTest {
@@ -43,12 +43,12 @@ class InvitationDecryptionConfigurationTest {
                 "notification.invitation.decryption.key-id=invitation-key-v1",
                 "notification.invitation.decryption.key=" + almostKey)
             .run(ctx -> {
-                assertNull(ctx.getStartupFailure(), "el servicio arranca");
+                assertNull(ctx.getStartupFailure(), "the service starts");
                 assertEquals(ConfiguredDecryptionKeyProvider.State.MISCONFIGURED, ctx.getBean(ConfiguredDecryptionKeyProvider.class).state());
                 assertEquals(Status.DOWN, health(ctx));
             });
         String logs = output.getAll();
-        assertEquals(1, logs.split("NO disponible por configuración inválida", -1).length - 1, "un solo registro");
+        assertEquals(1, logs.split("NOT available due to invalid configuration", -1).length - 1, "a single record");
         assertFalse(logs.contains(almostKey));
     }
 

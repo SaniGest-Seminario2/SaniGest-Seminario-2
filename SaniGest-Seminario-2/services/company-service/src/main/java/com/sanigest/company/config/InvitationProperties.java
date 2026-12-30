@@ -9,15 +9,16 @@ import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Configuración de invitaciones empresariales ({@code company.invitation.*}).
+ * Configuration of company invitations ({@code company.invitation.*}).
  *
- * @param ttl            vigencia de una invitación nueva (y de cada reenvío). Por defecto 48 h. Debe estar entre
- *                       {@link #MIN_TTL} y {@link #MAX_TTL}: el mínimo detecta valores sin unidad (Spring interpreta
- *                       "48" como 48 ms) y el máximo evita invitaciones prácticamente permanentes por error.
- * @param resendCooldown espera mínima entre dos envíos de la misma invitación (creación o reenvío). Limita el abuso
- *                       del buzón del destinatario y absorbe dobles clics; un reintento dentro de la espera recibe
- *                       {@code RESOURCE_EXHAUSTED} sin efectos.
- * @param maxResends     reenvíos permitidos por invitación. Superado el máximo hay que revocarla y crear otra.
+ * @param ttl            validity of a new invitation (and of each resend). 48 h by default. It must be between
+ *                       {@link #MIN_TTL} and {@link #MAX_TTL}: the minimum detects values without a unit (Spring
+ *                       interprets
+ *                       "48" as 48 ms) and the maximum avoids practically permanent invitations by mistake.
+ * @param resendCooldown minimum wait between two sends of the same invitation (creation or resend). It limits abuse
+ * of the recipient's mailbox and absorbs double clicks; a retry within the wait gets
+ *                       {@code RESOURCE_EXHAUSTED} with no effects.
+ * @param maxResends resends allowed per invitation. Past the maximum it has to be revoked and another one created.
  */
 @ConfigurationProperties("company.invitation")
 public record InvitationProperties(
@@ -43,28 +44,28 @@ public record InvitationProperties(
         }
         if (ttl.compareTo(MIN_TTL) < 0 || ttl.compareTo(MAX_TTL) > 0) {
             throw new IllegalArgumentException(
-                "company.invitation.ttl debe estar entre " + MIN_TTL + " y " + MAX_TTL + ": " + ttl);
+                "company.invitation.ttl must be between " + MIN_TTL + " y " + MAX_TTL + ": " + ttl);
         }
         if (resendCooldown == null) {
             resendCooldown = DEFAULT_RESEND_COOLDOWN;
         }
         if (resendCooldown.isNegative() || resendCooldown.compareTo(ttl) > 0) {
-            throw new IllegalArgumentException("company.invitation.resend-cooldown debe ser >= 0 y no mayor que ttl");
+            throw new IllegalArgumentException("company.invitation.resend-cooldown must be >= 0 and not greater than ttl");
         }
         if (maxResends < 0 || maxResends > 20) {
-            throw new IllegalArgumentException("company.invitation.max-resends debe estar entre 0 y 20");
+            throw new IllegalArgumentException("company.invitation.max-resends must be between 0 and 20");
         }
         this.ttl = ttl;
         this.resendCooldown = resendCooldown;
         this.maxResends = maxResends;
     }
 
-    /** Solo vigencia; reenvíos con los valores por defecto. */
+    /** Validity only; resends with the default values. */
     public InvitationProperties(Duration ttl) {
         this(ttl, DEFAULT_RESEND_COOLDOWN, DEFAULT_MAX_RESENDS);
     }
 
-    /** Fecha de expiración de una invitación creada (o reenviada) en {@code createdAt}. */
+    /** Expiry date of an invitation created (or resent) at {@code createdAt}. */
     public Instant expirationFrom(Instant createdAt) {
         return Objects.requireNonNull(createdAt, "createdAt").plus(ttl);
     }

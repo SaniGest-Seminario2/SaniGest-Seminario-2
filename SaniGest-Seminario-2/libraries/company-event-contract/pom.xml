@@ -5,13 +5,13 @@
     <groupId>com.sanigest</groupId>
     <artifactId>company-event-contract</artifactId>
     <version>0.1.0-SNAPSHOT</version>
-    <description>Contratos de eventos publicados por Company Service (sin Spring, JPA ni dominio interno).</description>
+    <description>Contracts of the events published by Company Service (no Spring, JPA or internal domain).</description>
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
     <dependencies>
-        <!-- Solo para la interfaz DomainEvent compartida. -->
+        <!-- Only for the shared DomainEvent interface. -->
         <dependency>
             <groupId>com.sanigest</groupId>
             <artifactId>kafka-messaging</artifactId>

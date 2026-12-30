@@ -7,10 +7,13 @@ import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.policy.InvoiceCalculator;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Root;
 
 import java.math.BigDecimal;
 
-/** Implementación del fragmento: {@code SELECT SUM(total), SUM(balance), COUNT(*) ... WHERE status = 'ISSUED'}. */
+/** Fragment implementation: {@code SELECT SUM(total − credited), SUM(balance), COUNT(*) ... WHERE status = 'ISSUED'}. */
 class InvoiceTotalsRepositoryImpl implements InvoiceTotalsRepository {
 
     private final EntityManager entityManager;
@@ -27,14 +30,20 @@ class InvoiceTotalsRepositoryImpl implements InvoiceTotalsRepository {
         var predicate = cb.and(
             InvoiceSpecifications.matching(query).toPredicate(root, criteria, cb),
             cb.equal(root.get("status"), InvoiceStatus.ISSUED));
-        criteria.multiselect(cb.sum(root.<BigDecimal>get("total")), cb.sum(root.<BigDecimal>get("balance")),
-                cb.count(root))
+        criteria.select(cb.tuple(cb.sum(net(root, cb)), cb.sum(root.<BigDecimal>get("balance")),
+                cb.count(root)))
             .where(predicate);
         var row = entityManager.createQuery(criteria).getSingleResult();
         BigDecimal invoiced = money(row.get(0, BigDecimal.class));
         BigDecimal outstanding = money(row.get(1, BigDecimal.class));
         Long count = row.get(2, Long.class);
         return new InvoiceTotals(invoiced, invoiced.subtract(outstanding), outstanding, count == null ? 0 : count);
+    }
+
+    /** The invoice's total minus its credit notes. */
+    static Expression<BigDecimal> net(Root<Invoice> invoice, CriteriaBuilder cb) {
+        return cb.diff(invoice.<BigDecimal>get("total"),
+            cb.coalesce(invoice.<BigDecimal>get("credited"), BigDecimal.ZERO));
     }
 
     private static BigDecimal money(BigDecimal value) {

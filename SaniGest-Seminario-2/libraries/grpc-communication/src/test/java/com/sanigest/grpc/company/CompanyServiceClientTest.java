@@ -27,7 +27,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** CreateInvitation contra un servidor gRPC local: metadata, deadline, canal compartido y sin reintentos. */
+/** CreateInvitation against a local gRPC server: metadata, deadline, shared channel and no retries. */
 class CompanyServiceClientTest {
 
     private static final Metadata.Key<String> AUTHORIZATION =
@@ -79,7 +79,7 @@ class CompanyServiceClientTest {
         assertEquals(InvitationStatus.INVITATION_STATUS_PENDING, response.getStatus());
         assertEquals(List.of("Bearer token-1"), receivedAuthorization);
         long remaining = receivedDeadlineMillis.get(0);
-        assertTrue(remaining > 0 && remaining <= 5_000, "Debe aplicar el deadline configurado: " + remaining);
+        assertTrue(remaining > 0 && remaining <= 5_000, "It must apply the configured deadline: " + remaining);
     }
 
     @Test
@@ -91,7 +91,7 @@ class CompanyServiceClientTest {
         call(client, CreateInvitationRequest.newBuilder().setCompanyId(2).build(), "Bearer b").get(5, TimeUnit.SECONDS);
 
         assertSame(channel, channelOwner.channel());
-        assertEquals(List.of("Bearer a", "Bearer b"), receivedAuthorization, "Cada llamada lleva su propio JWT");
+        assertEquals(List.of("Bearer a", "Bearer b"), receivedAuthorization, "Each call carries its own JWT");
     }
 
     @Test
@@ -105,7 +105,7 @@ class CompanyServiceClientTest {
         var status = Status.fromThrowable(error.getCause());
         assertEquals(Status.Code.ALREADY_EXISTS, status.getCode());
         assertEquals("duplicada", status.getDescription());
-        assertEquals(1, invitationCalls.get(), "Una escritura no se reintenta");
+        assertEquals(1, invitationCalls.get(), "A write is not retried");
     }
 
     @Test

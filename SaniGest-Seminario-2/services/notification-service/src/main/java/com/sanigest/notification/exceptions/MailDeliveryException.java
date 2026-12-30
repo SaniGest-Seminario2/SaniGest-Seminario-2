@@ -5,14 +5,14 @@ import java.util.OptionalInt;
 import com.sanigest.notification.enums.MailDeliveryFailure;
 
 /**
- * El correo no quedó aceptado por el servidor SMTP, o el resultado es desconocido. Uso interno: nunca se expone por
- * HTTP ni gRPC.
+ * The email was not accepted by the SMTP server, or the result is unknown. Internal use: it is never exposed over
+ * HTTP or gRPC.
  * <p>
- * El mensaje es fijo por {@link MailDeliveryFailure}: no incluye destinatario, asunto, cuerpos, enlace, token, host
- * ni credenciales. <b>No se encadena la causa</b>: las excepciones de Jakarta Mail citan direcciones y respuestas del
- * servidor. Solo se conservan el código de respuesta SMTP (si lo hubo) y el tipo de la causa raíz
- * (p. ej. {@code SocketTimeoutException}) para diagnóstico. Sin traza de pila de los llamadores, como el resto de
- * excepciones controladas del servicio.
+ * The message is fixed per {@link MailDeliveryFailure}: it does not include recipient, subject, bodies, link, token,
+ * host or credentials. <b>The cause is not chained</b>: Jakarta Mail's exceptions quote addresses and server
+ * responses. Only the SMTP response code (if there was one) and the root cause's type (e.g.
+ * {@code SocketTimeoutException}) are kept for diagnosis. Without the callers' stack trace, like the rest of the
+ * service's controlled exceptions.
  */
 public class MailDeliveryException extends RuntimeException {
 
@@ -25,7 +25,7 @@ public class MailDeliveryException extends RuntimeException {
     }
 
     public MailDeliveryException(MailDeliveryFailure failure, Integer smtpReplyCode, String causeType) {
-        super("No se pudo entregar el correo al servidor SMTP: " + Objects.requireNonNull(failure, "failure").name()
+        super("Could not deliver the email to the SMTP server: " + Objects.requireNonNull(failure, "failure").name()
             + (smtpReplyCode == null ? "" : " (SMTP " + smtpReplyCode + ")"), null, false, false);
         this.failure = failure;
         this.smtpReplyCode = smtpReplyCode;
@@ -44,12 +44,12 @@ public class MailDeliveryException extends RuntimeException {
         return failure.retryable();
     }
 
-    /** Código de respuesta SMTP (p. ej. 451, 550) cuando el servidor respondió con uno. */
+    /** SMTP response code (e.g. 451, 550) when the server answered with one. */
     public OptionalInt smtpReplyCode() {
         return smtpReplyCode == null ? OptionalInt.empty() : OptionalInt.of(smtpReplyCode);
     }
 
-    /** Nombre simple de la clase de la causa raíz, o {@code null}. Nunca su mensaje. */
+    /** Simple name of the root cause's class, or {@code null}. Never its message. */
     public String causeType() {
         return causeType;
     }

@@ -22,19 +22,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Aplica movimientos de existencias a {@code products.current_stock}, cada uno una sola vez.
+ * Applies stock movements to {@code products.current_stock}, each one only once.
  * <ul>
- *   <li>El registro en {@code processed_stock_movements}, la actualización de stock y el historial del producto
- *       ({@link StockHistory}) van en la misma transacción: una reentrega del mismo {@code eventId} no cambia nada.</li>
- *   <li>Solo se mueven productos de la empresa del evento que controlan inventario; los demás (servicios, productos
- *       sin control, ids desconocidos) se omiten y se cuentan.</li>
- *   <li>Una salida mayor que las existencias deja el stock en 0 ({@code current_stock >= 0} es una restricción de la
- *       tabla) y se registra como {@code clamped}: la venta ya ocurrió y no se puede rechazar aquí. Es una red de
- *       seguridad: la emisión reserva antes las existencias ({@link StockReservationService}).</li>
- *   <li>La reserva de la factura, si la hay, se borra en la misma transacción.</li>
- *   <li>Cada fila se bloquea en orden de id (sin interbloqueos entre movimientos) y la actualización incrementa
- *       {@code version}, así que una edición concurrente desde la ficha falla por concurrencia optimista en lugar de
- *       pisar las existencias.</li>
+ *   <li>The record in {@code processed_stock_movements}, the stock update and the product's history
+ *       ({@link StockHistory}) go in the same transaction: a redelivery of the same {@code eventId} changes
+ *       nothing.</li>
+ *   <li>Only products of the event's company that track inventory are moved; the others (services, products
+ *       without tracking, unknown ids) are skipped and counted.</li>
+ *   <li>One going out that exceeds the stock leaves it at 0 ({@code current_stock >= 0} is a constraint of the
+ *       table) and is recorded as {@code clamped}: the sale already happened and cannot be rejected here. It is a safety
+ *       net: issuing reserves the stock first ({@link StockReservationService}).</li>
+ *   <li>The invoice's reservation, if any, is deleted in the same transaction.</li>
+ *   <li>Each row is locked in id order (no deadlocks between movements) and the update increments
+ *       {@code version}, so a concurrent edit from the record fails through optimistic concurrency instead of
+ *       overwriting the stock.</li>
  * </ul>
  */
 @Service
@@ -111,7 +112,7 @@ public class StockMovementService {
                 event.source().documentId(), event.source().documentNumber(), event.occurredAt());
             applied++;
         }
-        // La salida ya está descontada: su reserva deja de contar en la misma transacción.
+        // The units going out are already deducted: their reservation stops counting in the same transaction.
         jdbc.sql("DELETE FROM stock_reservations WHERE reservation_id = :id AND company_id = :companyId")
             .param("id", event.eventId()).param("companyId", event.companyId()).update();
         jdbc.sql("""
@@ -123,10 +124,10 @@ public class StockMovementService {
             .param("id", event.eventId())
             .update();
         if (clamped > 0) {
-            log.warn("Movimiento {} ({} {}): {} productos con salida mayor que sus existencias; quedaron en 0",
+            log.warn("Movement {} ({} {}): {} products with more units going out than in stock; left at 0",
                 event.eventId(), event.source().type(), event.source().documentId(), clamped);
         }
-        log.info("Movimiento de stock aplicado: eventId={} source={} {} direction={} aplicadas={} omitidas={}",
+        log.info("Stock movement applied: eventId={} source={} {} direction={} applied={} skipped={}",
             event.eventId(), event.source().type(), event.source().documentId(), event.direction(), applied, skipped);
         return Result.APPLIED;
     }
@@ -138,7 +139,7 @@ public class StockMovementService {
         };
     }
 
-    /** Guarda un mensaje inválido para revisión. Repetirlo para las mismas coordenadas no hace nada. */
+    /** Stores an invalid message for review. Repeating it for the same coordinates does nothing. */
     @Transactional
     public void quarantine(String topic, int partition, long offset, String eventId, String reason) {
         jdbc.sql("""

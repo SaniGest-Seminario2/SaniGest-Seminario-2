@@ -11,7 +11,7 @@ from tests.fakes import access
                           "mes pasado completo: desde 2026-11-01 hasta 2026-11-30",
                           "con este mes: desde 2026-11-01 hasta 2026-11-24",
                           "esta semana: desde 2026-12-21 hasta 2026-12-24"]),
-    # Enero cruza de año y marzo 31 no existe en febrero.
+    # January crosses the year and March 31 does not exist in February.
     (date(2027, 1, 1), ["ayer: desde 2026-12-31 hasta 2026-12-31", "completo: desde 2026-12-01 hasta 2026-12-31"]),
     (date(2027, 3, 31), ["con este mes: desde 2027-02-01 hasta 2027-02-28"]),
 ])

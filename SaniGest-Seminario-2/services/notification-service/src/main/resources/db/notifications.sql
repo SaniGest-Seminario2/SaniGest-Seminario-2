@@ -1,19 +1,19 @@
--- notifications: restricciones e indices que Hibernate (ddl-auto: update) no puede expresar.
--- Mismo mecanismo que Company Service: spring.sql.init lo ejecuta tras la DDL de Hibernate en cada arranque.
--- Es idempotente (IF NOT EXISTS / DROP IF EXISTS + ADD). Ninguna condicion de indice parcial usa la hora actual.
--- No hay claves foraneas: company_id y reference_id son referencias logicas a otros servicios.
+-- notifications: constraints and indexes Hibernate (ddl-auto: update) cannot express.
+-- Same mechanism as Company Service: spring.sql.init runs it after Hibernate's DDL on each startup.
+-- It is idempotent (IF NOT EXISTS / DROP IF EXISTS + ADD). No partial index condition uses the current time.
+-- There are no foreign keys: company_id and reference_id are logical references to other services.
 
--- Identidad de la entrega: un mismo evento no puede generar dos entregas equivalentes (mismo tipo, canal y
--- destinatario normalizado). Su columna inicial tambien sirve a las busquedas por source_event_id.
+-- Identity of the delivery: the same event cannot generate two equivalent deliveries (same type, channel
+-- and normalized recipient). Its first column also serves the searches by source_event_id.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_notifications_source_delivery
     ON notifications (source_event_id, type, channel, recipient);
 
--- Delivery Worker: notificaciones PENDING elegibles, en el orden de reclamacion (next_attempt_at, created_at, id).
+-- Delivery Worker: eligible PENDING notifications, in claiming order (next_attempt_at, created_at, id).
 CREATE INDEX IF NOT EXISTS idx_notifications_pending
     ON notifications (next_attempt_at, created_at, id)
     WHERE status = 'PENDING';
 
--- Delivery Worker: recuperacion de leases vencidos.
+-- Delivery Worker: recovery of expired leases.
 CREATE INDEX IF NOT EXISTS idx_notifications_processing_lease
     ON notifications (locked_until)
     WHERE status = 'PROCESSING';
@@ -37,9 +37,9 @@ ALTER TABLE notifications
     DROP CONSTRAINT IF EXISTS ck_notifications_company_id,
     ADD CONSTRAINT ck_notifications_company_id CHECK (company_id IS NULL OR company_id > 0);
 
--- expires_at > created_at salvo en una notificacion registrada ya vencida (Inbox: el evento llego despues de
--- expirar), que nace EXPIRED y nunca queda disponible para envio. Relaja la version anterior de esta regla,
--- asi que el DROP + ADD de cada arranque es compatible con las filas existentes.
+-- expires_at > created_at except in a notification recorded already expired (Inbox: the event arrived after
+-- expiring), which is born EXPIRED and never becomes available for sending. It relaxes the previous version
+-- of this rule, so the DROP + ADD of each startup is compatible with the existing rows.
 ALTER TABLE notifications
     DROP CONSTRAINT IF EXISTS ck_notifications_dates,
     ADD CONSTRAINT ck_notifications_dates
@@ -47,37 +47,38 @@ ALTER TABLE notifications
             AND (expires_at IS NULL OR expires_at > created_at OR status = 'EXPIRED')
             AND (sent_at IS NULL OR sent_at >= created_at));
 
--- SENT <=> sent_at informado.
+-- SENT <=> sent_at set.
 ALTER TABLE notifications
     DROP CONSTRAINT IF EXISTS ck_notifications_sent,
     ADD CONSTRAINT ck_notifications_sent
         CHECK ((status = 'SENT') = (sent_at IS NOT NULL));
 
--- PROCESSING <=> lease completo (locked_by, locked_until y claim_id); fuera de PROCESSING no hay lease.
+-- PROCESSING <=> complete lease (locked_by, locked_until and claim_id); outside PROCESSING there is no lease.
 ALTER TABLE notifications
     DROP CONSTRAINT IF EXISTS ck_notifications_claim,
     ADD CONSTRAINT ck_notifications_claim
         CHECK ((status = 'PROCESSING' AND locked_by IS NOT NULL AND locked_until IS NOT NULL AND claim_id IS NOT NULL)
             OR (status <> 'PROCESSING' AND locked_by IS NULL AND locked_until IS NULL AND claim_id IS NULL));
 
--- Una notificacion reclamada, enviada o con entrega desconocida ha consumido al menos un intento.
+-- A notification claimed, sent or with an unknown delivery has used up at least one attempt.
 ALTER TABLE notifications
     DROP CONSTRAINT IF EXISTS ck_notifications_claimed_attempts,
     ADD CONSTRAINT ck_notifications_claimed_attempts
         CHECK (status NOT IN ('PROCESSING', 'SENT', 'DELIVERY_UNKNOWN') OR attempts > 0);
 
 -- ===== Delivery Worker =====
--- Valores del enum NotificationStatus. Hibernate (ddl-auto: update) crea notifications_status_check al crear la tabla,
--- pero no la amplia al anadir valores: se recrea aqui con DELIVERY_UNKNOWN. Compatible con las filas existentes.
+-- Values of the NotificationStatus enum. Hibernate (ddl-auto: update) creates notifications_status_check when creating
+-- the table, but does not extend it when values are added: it is recreated here with DELIVERY_UNKNOWN. Compatible with
+-- the existing rows.
 ALTER TABLE notifications
     DROP CONSTRAINT IF EXISTS notifications_status_check,
     ADD CONSTRAINT notifications_status_check
         CHECK (status IN ('PENDING', 'PROCESSING', 'SENT', 'FAILED', 'CANCELLED', 'EXPIRED', 'DELIVERY_UNKNOWN'));
 
--- delivery_started_at: inicio confirmado de la operacion SMTP. Solo puede quedar informado mientras se procesa o
--- cuando el resultado lo necesita para trazabilidad (SENT, DELIVERY_UNKNOWN, FAILED tras un rechazo SMTP). PENDING
--- (reintento por no aceptacion cierta), EXPIRED y CANCELLED nunca lo conservan. DELIVERY_UNKNOWN siempre lo tiene:
--- solo hay ambiguedad si el envio pudo empezar.
+-- delivery_started_at: confirmed start of the SMTP operation. It can only stay set while it is being processed or
+-- when the result needs it for traceability (SENT, DELIVERY_UNKNOWN, FAILED after an SMTP rejection). PENDING
+-- (retry because of a certain non-acceptance), EXPIRED and CANCELLED never keep it. DELIVERY_UNKNOWN always has
+-- it: there is only ambiguity if the sending could have started.
 ALTER TABLE notifications
     DROP CONSTRAINT IF EXISTS ck_notifications_delivery_started,
     ADD CONSTRAINT ck_notifications_delivery_started
@@ -85,15 +86,17 @@ ALTER TABLE notifications
             AND (status <> 'DELIVERY_UNKNOWN' OR delivery_started_at IS NOT NULL)
             AND (delivery_started_at IS NULL OR delivery_started_at >= created_at));
 
--- smtp_message_id solo tras una aceptacion SMTP (SENT) o como evidencia tardia de una entrega desconocida.
+-- smtp_message_id only after an SMTP acceptance (SENT) or as late evidence of an unknown delivery.
 ALTER TABLE notifications
     DROP CONSTRAINT IF EXISTS ck_notifications_smtp_message_id,
     ADD CONSTRAINT ck_notifications_smtp_message_id
         CHECK (smtp_message_id IS NULL OR (status IN ('SENT', 'DELIVERY_UNKNOWN') AND btrim(smtp_message_id) <> ''));
 
--- Tipos de notificacion. Hibernate genera notifications_type_check al crear la tabla con los valores del enum de ese
--- momento y ddl-auto: update nunca lo actualiza: una base creada antes de INVOICE_ISSUED rechazaria esas filas.
--- Al anadir un valor a NotificationType, anadirlo tambien aqui.
+-- Notification types. Hibernate generates notifications_type_check when creating the table with the enum's values at
+-- that moment and ddl-auto: update never updates it: a database created before INVOICE_ISSUED would reject those
+-- rows.
+-- When adding a value to NotificationType, add it here too.
 ALTER TABLE notifications
     DROP CONSTRAINT IF EXISTS notifications_type_check,
-    ADD CONSTRAINT notifications_type_check CHECK (type IN ('COMPANY_INVITATION', 'INVOICE_ISSUED'));
+    ADD CONSTRAINT notifications_type_check CHECK (type IN ('COMPANY_INVITATION', 'INVOICE_ISSUED', 'SUBSCRIPTION_NOTICE',
+        'COLLECTION_REMINDER'));

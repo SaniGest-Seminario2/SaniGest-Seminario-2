@@ -27,8 +27,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@code db/identity-audit-events.sql} contra PostgreSQL real: la auditoría de identidad es de solo inserción, el
- * script es idempotente (se ejecuta en cada arranque) y solo admite las acciones conocidas.
+ * {@code db/identity-audit-events.sql} against a real PostgreSQL: the identity audit is insert-only, the script
+ * is idempotent (it runs on each startup) and only accepts the known actions.
  */
 @DataJpaTest
 @ContextConfiguration(classes = UserJpaTestConfig.class)
@@ -59,11 +59,11 @@ class IdentityAuditEventsSqlIntegrationTest {
             IdentityAuditAction.EMAIL_CHANGED, UUID.randomUUID(), "email", Instant.parse("2026-01-01T11:59:00Z"), null));
 
         assertThatThrownBy(() -> jdbc.update("UPDATE identity_audit_events SET changed_fields = 'x' WHERE id = ?",
-            event.getId())).rootCause().hasMessageContaining("solo insercion");
+            event.getId())).rootCause().hasMessageContaining("is insert-only");
         assertThatThrownBy(() -> jdbc.update("DELETE FROM identity_audit_events WHERE id = ?", event.getId()))
-            .rootCause().hasMessageContaining("solo insercion");
+            .rootCause().hasMessageContaining("is insert-only");
         assertThatThrownBy(() -> jdbc.execute("TRUNCATE identity_audit_events"))
-            .rootCause().hasMessageContaining("solo insercion");
+            .rootCause().hasMessageContaining("is insert-only");
         assertThat(jdbc.queryForObject("SELECT changed_fields FROM identity_audit_events WHERE id = ?", String.class,
             event.getId())).isEqualTo("email");
     }

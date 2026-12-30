@@ -7,9 +7,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Correlativo de comprobantes de pago por empresa ({@code PAG-000001}) en {@code supplier_payment_sequences}
- * (db/payables.sql). Mismo mecanismo atómico que {@link PurchaseNumberSequence}: si la transacción se revierte, el
- * número no se consume. El índice único {@code uk_purchase_payments_company_number} es la garantía final.
+ * Sequence of payment receipts per company ({@code PAG-000001}) in {@code supplier_payment_sequences}
+ * (db/payables.sql). Same atomic mechanism as {@link PurchaseNumberSequence}: if the transaction is rolled back,
+ * the number is not consumed. The unique index {@code uk_purchase_payments_company_number} is the final guarantee.
  */
 @Repository
 public class SupplierPaymentNumberSequence {
@@ -22,7 +22,7 @@ public class SupplierPaymentNumberSequence {
         this.entityManager = entityManager;
     }
 
-    /** Debe ejecutarse en la transacción del pago. */
+    /** It must run in the payment's transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public String next(long companyId) {
         Number value = (Number) entityManager.createNativeQuery("""

@@ -1,13 +1,13 @@
 package com.sanigest.company.enums;
 
-/** Estado de publicación de un evento del outbox. Se persiste como texto. */
+/** Publication status of an outbox event. It is persisted as text. */
 public enum OutboxStatus {
-    /** Listo para publicarse cuando {@code nextAttemptAt} llegue. Estado inicial. */
+    /** Ready to be published when {@code nextAttemptAt} comes. Initial status. */
     PENDING,
-    /** Reclamado temporalmente por un publicador (lease hasta {@code lockedUntil}). */
+    /** Temporarily claimed by a publisher (lease until {@code lockedUntil}). */
     PROCESSING,
-    /** Kafka confirmó la publicación. No implica que el correo se haya enviado. */
+    /** Kafka confirmed the publication. It does not mean the email was sent. */
     PUBLISHED,
-    /** Agotó los reintentos; requiere revisión o recuperación explícita. */
+    /** It ran out of retries; it requires review or explicit recovery. */
     FAILED
 }

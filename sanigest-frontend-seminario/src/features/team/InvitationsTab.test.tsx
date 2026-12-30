@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { Provider } from 'react-redux'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -49,8 +49,8 @@ function mockList(items: InvitationDetailBody[]) {
 const renderTab = (path = '/team/invitations') => renderAt(path, '/team/invitations', <InvitationsTab />)
 const cardOf = async (email: string) => (await screen.findByText(email)).closest('article') as HTMLElement
 
-describe('Invitaciones: lista y filtros', () => {
-  it('Pendientes por defecto, más recientes primero', async () => {
+describe('Invitations: list and filters', () => {
+  it('Pendientes by default, most recent first', async () => {
     mockActorBackend('OWNER', FULL)
     const state = mockList([invitation('laura')])
     renderTab()
@@ -60,7 +60,7 @@ describe('Invitaciones: lista y filtros', () => {
     expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('PENDING')
   })
 
-  it('cada estado con su badge', async () => {
+  it('each status with its badge', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([
       invitation('p'), invitation('a', { status: 'ACCEPTED', acceptedAt: iso(-1000) }),
@@ -74,7 +74,7 @@ describe('Invitaciones: lista y filtros', () => {
     }
   })
 
-  it('los filtros van a la URL y al query (correo con debounce)', async () => {
+  it('filters go to the URL and to the query (debounced email)', async () => {
     mockActorBackend('OWNER', FULL)
     const state = mockList([invitation('laura')])
     const { router } = renderTab()
@@ -98,7 +98,7 @@ describe('Invitaciones: lista y filtros', () => {
     await waitFor(() => expect(state.urls.at(-1)!.searchParams.get('status')).toBeNull())
   })
 
-  it('estado vacío: Pendientes ofrece invitar; otros filtros, otro texto', async () => {
+  it('empty state: Pendientes offers inviting; other filters, another text', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([])
     renderTab()
@@ -109,7 +109,7 @@ describe('Invitaciones: lista y filtros', () => {
   })
 })
 
-describe('Reenviar', () => {
+describe('Resend', () => {
   function mockResend(respond: () => Response) {
     const state = { calls: 0 }
     server.use(http.post(apiUrl('/companies/1/invitations/:id/resend'), () => { state.calls++; return respond() }))
@@ -125,7 +125,7 @@ describe('Reenviar', () => {
     return dialog
   }
 
-  it('202: confirma y avisa', async () => {
+  it('202: confirms and notifies', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([invitation('laura', { resendCount: 2 })])
     const state = mockResend(() => ok(invitation('laura'), 202))
@@ -135,7 +135,7 @@ describe('Reenviar', () => {
     expect(state.calls).toBe(1)
   })
 
-  it('cuenta atrás mientras no pasan 60 s', async () => {
+  it('countdown until 60 s have passed', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([invitation('laura', { lastSentAt: iso(-20_000) })])
     renderTab()
@@ -143,7 +143,7 @@ describe('Reenviar', () => {
     expect(button.disabled).toBe(true)
   })
 
-  it('429 de espera: muestra el detalle y refresca', async () => {
+  it('429 for waiting: shows the detail and refreshes', async () => {
     mockActorBackend('OWNER', FULL)
     const list = mockList([invitation('laura', { resendCount: 2 })])
     mockResend(() => fail(429, 'Demasiadas solicitudes', 'Debe esperar antes de volver a enviar esta invitación'))
@@ -155,10 +155,14 @@ describe('Reenviar', () => {
     await waitFor(() => expect(list.urls.length).toBeGreaterThan(before))
   })
 
-  it('429 del máximo: revoca y abre "Invitar usuario" prellenado', async () => {
+  it('429 for the maximum: revokes and opens "Invitar usuario" prefilled', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([invitation('laura', { resendCount: 2, role: 'BILLER' })])
-    mockResend(() => fail(429, 'Demasiadas solicitudes', 'Se alcanzó el máximo de reenvíos; revoque la invitación y cree una nueva'))
+    const limit = 'Se alcanzó el máximo de reenvíos; revoque la invitación y cree una nueva'
+    mockResend(() => HttpResponse.json({
+      success: false, message: 'Demasiadas solicitudes', data: limit,
+      errors: [{ field: null, code: 'resendLimit', params: {}, message: limit }],
+    }, { status: 429 }))
     let revokes = 0
     server.use(http.post(apiUrl('/companies/1/invitations/laura/revoke'), () => { revokes++; return ok(invitation('laura', { status: 'REVOKED' })) }))
     renderTab()
@@ -171,7 +175,7 @@ describe('Reenviar', () => {
     expect((within(invite).getByLabelText(/Rol asignado/) as HTMLSelectElement).value).toBe('BILLER')
   })
 
-  it('504: avisa, refresca y no reintenta', async () => {
+  it('504: warns, refreshes and does not retry', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([invitation('laura', { resendCount: 2 })])
     const state = mockResend(() => fail(504, 'Tiempo agotado'))
@@ -183,7 +187,7 @@ describe('Reenviar', () => {
   })
 })
 
-describe('Revocar', () => {
+describe('Revoke', () => {
   async function openRevoke() {
     await userEvent.click(within(await cardOf('laura@example.com')).getByRole('button', { name: 'Revocar invitación' }))
     const dialog = screen.getByRole('dialog', { name: 'Revocar invitación' })
@@ -191,7 +195,7 @@ describe('Revocar', () => {
     return dialog
   }
 
-  it('200: confirma y avisa', async () => {
+  it('200: confirms and notifies', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([invitation('laura')])
     let calls = 0
@@ -204,7 +208,7 @@ describe('Revocar', () => {
     expect(calls).toBe(1)
   })
 
-  it('400: ya no se puede revocar', async () => {
+  it('400: it can no longer be revoked', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([invitation('laura')])
     server.use(http.post(apiUrl('/companies/1/invitations/laura/revoke'), () => fail(400, 'Solicitud inválida')))
@@ -213,7 +217,7 @@ describe('Revocar', () => {
     expect(await screen.findByText('La invitación ya fue aceptada o venció; no se puede revocar.')).toBeTruthy()
   })
 
-  it('504: ofrece "Reintentar" y no lo hace solo', async () => {
+  it('504: offers "Reintentar" and does not do it on its own', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([invitation('laura')])
     let calls = 0
@@ -232,8 +236,8 @@ describe('Revocar', () => {
   })
 })
 
-describe('Detalle', () => {
-  it('solo los campos con valor y "Tú" en "Invitada por"', async () => {
+describe('Detail', () => {
+  it('only the fields with a value and "Tú" in "Invitada por"', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([invitation('laura', { invitedBy: ME, resendCount: 1 })])
     renderTab()
@@ -246,7 +250,7 @@ describe('Detalle', () => {
   })
 })
 
-describe('Pestaña', () => {
+describe('Tab', () => {
   function renderTeam(permissions: string[]) {
     mockActorBackend('ADMIN', permissions)
     const store = makeStore()
@@ -259,13 +263,13 @@ describe('Pestaña', () => {
     render(<Provider store={store}><RouterProvider router={router} /></Provider>)
   }
 
-  it('no aparece sin INVITATIONS_READ', async () => {
+  it('does not appear without INVITATIONS_READ', async () => {
     renderTeam(['MEMBERS_READ'])
     expect(await screen.findByRole('tab', { name: 'Usuarios' })).toBeTruthy()
     expect(screen.queryByRole('tab', { name: 'Invitaciones' })).toBeNull()
   })
 
-  it('aparece con INVITATIONS_READ', async () => {
+  it('appears with INVITATIONS_READ', async () => {
     renderTeam(['MEMBERS_READ', 'INVITATIONS_READ'])
     expect(await screen.findByRole('tab', { name: 'Invitaciones' })).toBeTruthy()
   })

@@ -8,6 +8,7 @@ import { useNow } from '@/shared/hooks/useNow'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { ROLE_LABELS, type Role } from '@/shared/types/session'
 import { getErrorMessage } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { Alert, Button, Pagination, Panel } from '@/shared/ui'
 import { useGetInvitationsQuery } from './api/invitationsApi'
 import { InvitationActionButtons } from './components/InvitationActionButtons'
@@ -20,25 +21,29 @@ import type { InvitationDetailBody, InvitationSort, InvitationStatus } from './m
 import { useActor } from './model/useActor'
 import styles from './team.module.css'
 
+const t = translator('team')
+const common = translator('common')
+const doc = translator('documents')
+
 export const INVITATIONS_PAGE_SIZE = 20
 const MAX_PAGE = 10_000
 const EMAIL_MAX = 254
 const SKELETON_CARDS = 3
 
-/** "ALL" en la URL = Todas (sin filtro); sin parámetro = Pendientes. */
+/** "ALL" in the URL = all (without a filter); without the parameter = pending. */
 const STATUS_OPTIONS: readonly { value: InvitationStatus | 'ALL'; label: string }[] = [
-  { value: 'PENDING', label: 'Pendientes' },
-  { value: 'ACCEPTED', label: 'Aceptadas' },
-  { value: 'EXPIRED', label: 'Vencidas' },
-  { value: 'REVOKED', label: 'Revocadas' },
-  { value: 'DECLINED', label: 'Rechazadas' },
-  { value: 'ALL', label: 'Todas' },
+  { value: 'PENDING', label: t('pendingOnes') },
+  { value: 'ACCEPTED', label: t('acceptedOnes') },
+  { value: 'EXPIRED', label: t('expiredOnes') },
+  { value: 'REVOKED', label: t('revokedOnes') },
+  { value: 'DECLINED', label: t('declinedOnes') },
+  { value: 'ALL', label: t('everyOne') },
 ]
 const SORT_OPTIONS: readonly { value: InvitationSort; label: string }[] = [
-  { value: 'createdAt,desc', label: 'Más recientes' },
-  { value: 'createdAt,asc', label: 'Más antiguas' },
-  { value: 'expiresAt,asc', label: 'Vencen antes' },
-  { value: 'expiresAt,desc', label: 'Vencen después' },
+  { value: 'createdAt,desc', label: t('newest') },
+  { value: 'createdAt,asc', label: t('oldest') },
+  { value: 'expiresAt,asc', label: t('expireSooner') },
+  { value: 'expiresAt,desc', label: t('expireLater') },
 ]
 const ROLES = Object.keys(ROLE_LABELS) as Role[]
 
@@ -46,7 +51,7 @@ type Dialog =
   | { kind: 'detail' | 'resend' | 'revoke'; invitation: InvitationDetailBody }
   | { kind: 'invite'; defaults?: { email: string; role: Role } }
 
-/** Filtros en la URL (como en Usuarios): sobreviven al recargar y se pueden compartir. */
+/** Filters in the URL (as in Usuarios): they survive reloading and can be shared. */
 function useInvitationFilters() {
   const [params, setParams] = useSearchParams()
   const rawStatus = params.get('status')
@@ -68,7 +73,7 @@ function useInvitationFilters() {
         if (isDefault) next.delete(key)
         else next.set(key, String(value))
       }
-      // Cambiar un filtro vuelve a la primera página.
+      // Changing a filter returns to the first page.
       if (!('page' in changes)) next.delete('page')
       return next
     })
@@ -78,11 +83,11 @@ function useInvitationFilters() {
 
 function outcomeText(invitation: InvitationDetailBody): string {
   switch (invitation.status) {
-    case 'PENDING': return `Vence ${formatDateTime(invitation.expiresAt)}`
-    case 'ACCEPTED': return `Aceptada el ${formatDateTime(invitation.acceptedAt)}`
-    case 'REVOKED': return `Revocada el ${formatDateTime(invitation.revokedAt)}`
-    case 'DECLINED': return `Rechazada el ${formatDateTime(invitation.declinedAt)}`
-    case 'EXPIRED': return `Venció el ${formatDateTime(invitation.expiresAt)}`
+    case 'PENDING': return t('expiresOn', { date: formatDateTime(invitation.expiresAt) })
+    case 'ACCEPTED': return t('acceptedOn', { date: formatDateTime(invitation.acceptedAt) })
+    case 'REVOKED': return t('revokedOn', { date: formatDateTime(invitation.revokedAt) })
+    case 'DECLINED': return t('declinedOn', { date: formatDateTime(invitation.declinedAt) })
+    case 'EXPIRED': return t('expiredOn', { date: formatDateTime(invitation.expiresAt) })
   }
 }
 
@@ -108,7 +113,7 @@ export function InvitationsTab() {
     setNotice(message)
   }
 
-  const inviteButton = <Button onClick={() => open({ kind: 'invite' })}>+ Invitar usuario</Button>
+  const inviteButton = <Button onClick={() => open({ kind: 'invite' })}>{t('newInvite')}</Button>
   const isPendingFilter = filters.statusParam === 'PENDING'
 
   let list
@@ -116,7 +121,7 @@ export function InvitationsTab() {
     list = (
       <Alert variant="error">
         <p>{getErrorMessage(error)}</p>
-        <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+        <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
       </Alert>
     )
   } else if (!data) {
@@ -127,16 +132,16 @@ export function InvitationsTab() {
             <span className={styles.skeletonLine} /><span className={styles.skeletonLine} />
           </article>
         ))}
-        <span className="visually-hidden" role="status">Cargando…</span>
+        <span className="visually-hidden" role="status">{common('loading')}</span>
       </div>
     )
   } else if (data.items.length === 0) {
     list = isPendingFilter ? (
       <div className={styles.empty}>
-        <p>No hay invitaciones pendientes.</p>
+        <p>{t('noPending')}</p>
         {canInvite && inviteButton}
       </div>
-    ) : <div className={styles.empty}><p>No hay invitaciones con estos filtros.</p></div>
+    ) : <div className={styles.empty}><p>{t('noInvitations')}</p></div>
   } else {
     list = (
       <div aria-busy={isFetching || undefined}>
@@ -149,7 +154,7 @@ export function InvitationsTab() {
                 <InvitationStatusBadge status={invitation.status} /> · {ROLE_LABELS[invitation.role]} · {outcomeText(invitation)}
               </p>
               <div className={styles.invitationActions}>
-                <Button variant="secondary" onClick={() => open({ kind: 'detail', invitation })}>Ver detalle</Button>
+                <Button variant="secondary" onClick={() => open({ kind: 'detail', invitation })}>{common('viewDetail')}</Button>
                 <InvitationActionButtons invitation={invitation} actions={actions}
                   onResend={(i) => open({ kind: 'resend', invitation: i })} onRevoke={(i) => open({ kind: 'revoke', invitation: i })} />
               </div>
@@ -163,20 +168,20 @@ export function InvitationsTab() {
   return (
     <Panel className={styles.panel}>
       <div className={styles.panelTitle}>
-        <h2>Invitaciones</h2>
+        <h2>{t('invitations')}</h2>
         <Can permission="MEMBERS_INVITE">{inviteButton}</Can>
       </div>
       <div className={styles.filters}>
-        <SearchFilter label="Buscar por correo" maxLength={EMAIL_MAX} value={email}
+        <SearchFilter label={t('searchByEmail')} maxLength={EMAIL_MAX} value={email}
           onChange={(value) => update({ email: value })} />
-        <select aria-label="Estado" value={filters.statusParam} onChange={(e) => update({ status: e.target.value })}>
+        <select aria-label={doc('status')} value={filters.statusParam} onChange={(e) => update({ status: e.target.value })}>
           {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <select aria-label="Rol" value={role ?? ''} onChange={(e) => update({ role: e.target.value })}>
-          <option value="">Todos los roles</option>
+        <select aria-label={common('role')} value={role ?? ''} onChange={(e) => update({ role: e.target.value })}>
+          <option value="">{t('allRoles')}</option>
           {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
         </select>
-        <select aria-label="Orden" value={sort} onChange={(e) => update({ sort: e.target.value })}>
+        <select aria-label={t('order')} value={sort} onChange={(e) => update({ sort: e.target.value })}>
           {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </div>
@@ -189,7 +194,7 @@ export function InvitationsTab() {
       {dialog?.kind === 'detail' && (
         <InvitationDetailModal companyId={companyId} invitation={dialog.invitation} actor={actor}
           onResend={(i) => open({ kind: 'resend', invitation: i })} onRevoke={(i) => open({ kind: 'revoke', invitation: i })}
-          onClose={() => setDialog(null)} onGone={() => done({ variant: 'error', text: 'La invitación ya no existe.' })} />
+          onClose={() => setDialog(null)} onGone={() => done({ variant: 'error', text: t('invitationGone') })} />
       )}
       {dialog?.kind === 'revoke' && (
         <RevokeInvitationDialog companyId={companyId} invitation={dialog.invitation} onClose={() => setDialog(null)} onDone={done} />
@@ -202,8 +207,8 @@ export function InvitationsTab() {
         <InviteUserDialog companyId={companyId} actorRole={actor?.role} defaultValues={dialog.defaults}
           onClose={() => setDialog(null)}
           onSent={(sentTo) => {
-            done({ variant: 'success', text: `Invitación enviada a ${sentTo}. Vence en 48 horas.` })
-            // Para que se vea la invitación nueva.
+            done({ variant: 'success', text: t('inviteSent', { email: sentTo }) })
+            // So that the new invitation is seen.
             if (!isPendingFilter) update({ status: 'PENDING' })
           }} />
       )}

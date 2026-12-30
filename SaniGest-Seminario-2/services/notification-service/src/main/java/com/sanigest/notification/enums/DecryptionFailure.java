@@ -1,14 +1,15 @@
 package com.sanigest.notification.enums;
 
 /**
- * Motivo controlado por el que no se recuperó el token de una invitación. Valores acotados: aptos como etiqueta de
- * métricas y como futuro {@code last_error_code}.
+ * Controlled reason why an invitation's token was not recovered. Bounded values: suitable as a metrics label and as
+ * a future {@code last_error_code}.
  * <ul>
- *   <li>{@link #retryable()} {@code true}: incidencia operativa que puede corregirse sin tocar el evento (clave aún
- *       no provisionada, proveedor no disponible, configuración inválida). Queda para una futura política de
- *       recuperación; no implica reintentar de inmediato.</li>
- *   <li>{@code false}: el resultado no cambiará reintentando (material manipulado, contrato incompatible,
- *       invitación vencida o notificación no elegible). Nunca se intenta un descifrado alternativo.</li>
+ *   <li>{@link #retryable()} {@code true}: operational incident that can be fixed without touching the event (key
+ *   not
+ *       provisioned yet, provider unavailable, invalid configuration). It is left for a future recovery
+ *       policy; it does not imply retrying immediately.</li>
+ *   <li>{@code false}: the result will not change by retrying (tampered material, incompatible contract,
+ *       expired invitation or non-eligible notification). An alternative decryption is never attempted.</li>
  * </ul>
  */
 public enum DecryptionFailure {
@@ -17,23 +18,23 @@ public enum DecryptionFailure {
     UNSUPPORTED_ENCRYPTION_ALGORITHM(Category.CONTRACT, false),
     INVALID_KEY_ID(Category.CONTRACT, false),
     INVALID_ENCRYPTION_CONTEXT(Category.CONTRACT, false),
-    /** {@code protected_data} sin los datos necesarios para reconstruir el AAD (formato histórico o desconocido). */
+    /** {@code protected_data} without the data needed to rebuild the AAD (historical or unknown format). */
     INCOMPATIBLE_PROTECTED_PAYLOAD(Category.CONTRACT, false),
 
-    /** No hay clave autorizada con ese {@code keyId}: puede provisionarse más tarde. */
+    /** There is no authorized key with that {@code keyId}: it can be provisioned later. */
     DECRYPTION_KEY_NOT_FOUND(Category.KEY_MANAGEMENT, true),
     INVALID_DECRYPTION_KEY(Category.KEY_MANAGEMENT, true),
-    /** Descifrado deshabilitado o configuración de claves inválida. */
+    /** Decryption disabled or invalid key configuration. */
     KEY_PROVIDER_UNAVAILABLE(Category.KEY_MANAGEMENT, true),
     CRYPTO_PROVIDER_FAILURE(Category.KEY_MANAGEMENT, true),
 
     INVALID_NONCE(Category.INTEGRITY, false),
     INVALID_CIPHERTEXT(Category.INTEGRITY, false),
-    /** El tag GCM no verifica: material manipulado, clave distinta o AAD distinto. */
+    /** The GCM tag does not verify: tampered material, different key or different AAD. */
     INVALID_AUTHENTICATION_TAG(Category.INTEGRITY, false),
-    /** Los metadatos de la notificación y los de su payload no describen la misma invitación. */
+    /** The notification's metadata and its payload's do not describe the same invitation. */
     PAYLOAD_INTEGRITY_CONFLICT(Category.INTEGRITY, false),
-    /** El texto descifrado no tiene el formato del generador de Company Service. */
+    /** The decrypted text does not have the format of Company Service's generator. */
     INVALID_DECRYPTED_TOKEN(Category.INTEGRITY, false),
 
     NOTIFICATION_NOT_FOUND(Category.ELIGIBILITY, false),

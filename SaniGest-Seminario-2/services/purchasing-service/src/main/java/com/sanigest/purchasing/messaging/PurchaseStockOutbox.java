@@ -9,6 +9,7 @@ import com.sanigest.outbox.OutboxMessage;
 import com.sanigest.outbox.OutboxWriter;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseReception;
+import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
@@ -20,12 +21,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Registra en el outbox, dentro de la transacción que registra la compra, la entrada de existencias de sus productos.
- * Catalog Service la aplica de forma asíncrona.
+ * Records in the outbox, within the transaction that registers the purchase, its products' stock coming in.
+ * Catalog Service applies it asynchronously.
  * <p>
- * Solo mueve stock una compra ({@link PurchaseType#PURCHASE}) registrada con la mercancía recibida por completo
- * ({@link ReceptionStatus#COMPLETE}). Una recepción {@code PARTIAL} o {@code PENDING} no registra nada: el documento no
- * dice qué cantidades llegaron, y un registro es inmutable. Gastos y activos no tienen productos del catálogo.
+ * Only a purchase ({@link PurchaseType#PURCHASE}) registered with the goods fully received
+ * ({@link ReceptionStatus#COMPLETE}) moves stock. A {@code PARTIAL} or {@code PENDING} reception records nothing: the
+ * document does not say which quantities arrived, and a registered document is immutable. Expenses and assets have no
+ * catalog products.
  */
 @Component
 public class PurchaseStockOutbox {
@@ -43,10 +45,10 @@ public class PurchaseStockOutbox {
         this.topic = topic;
     }
 
-    /** Llamar dentro de la transacción en la que {@code purchase} pasa a registrada, después del flush. */
+    /** Call within the transaction in which {@code purchase} becomes registered, after the flush. */
     public void registered(Purchase purchase) {
         if (purchase.getStatus() != PurchaseStatus.REGISTERED) {
-            throw new IllegalStateException("Solo una compra registrada mueve existencias");
+            throw new IllegalStateException("Only a registered purchase moves stock");
         }
         if (purchase.getType() != PurchaseType.PURCHASE || purchase.getReceptionStatus() != ReceptionStatus.COMPLETE) {
             return;
@@ -63,8 +65,8 @@ public class PurchaseStockOutbox {
     }
 
     /**
-     * Entrada de lo recibido en una recepción posterior al registro. Llamar dentro de su transacción. El documento del
-     * movimiento es la compra (es lo que muestra el historial del producto); el evento es propio de la recepción.
+     * Stock coming in from a receipt of goods after registration. Call within its transaction. The movement's document
+     * is the purchase (it is what the product's history shows); the event belongs to the receipt.
      */
     public void received(Purchase purchase, PurchaseReception reception) {
         List<Line> lines = reception.getLines().stream()
@@ -72,6 +74,15 @@ public class PurchaseStockOutbox {
             .toList();
         append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
             reception.getId(), Direction.IN, lines));
+    }
+
+    /** Stock going out for what was returned to the supplier with {@code note}. Call within its transaction. */
+    public void returned(Purchase purchase, SupplierNote note) {
+        List<Line> lines = note.getReturned().stream()
+            .map(line -> new Line(line.getProductId(), line.getQuantity()))
+            .toList();
+        append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
+            note.getId(), Direction.OUT, lines));
     }
 
     private static Source source(Purchase purchase) {

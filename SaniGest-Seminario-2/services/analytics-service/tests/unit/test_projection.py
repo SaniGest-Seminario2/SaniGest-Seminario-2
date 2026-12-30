@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from app.queries.projection import HISTORY_DAYS, month_of, project
 
-TODAY = date(2026, 12, 24)  # jueves; faltan 7 días: uno de cada día de la semana
+TODAY = date(2026, 12, 24)  # Thursday; 7 days left: one of each day of the week
 
 
 def every_day(start: date, end: date, amount: str = "100") -> dict[date, Decimal]:
@@ -22,7 +22,7 @@ def test_constant_sales_project_the_whole_month():
 
 
 def test_each_remaining_day_uses_its_weekday():
-    # Solo se vende los sábados: queda uno (26/12).
+    # It only sells on Saturdays: one is left (12/26).
     totals = {d: t for d, t in every_day(date(2026, 10, 29), TODAY).items() if d.weekday() == 5}
     p = project(TODAY, totals, date(2026, 1, 1))
     assert (p.actual, p.projected) == (300, 400)

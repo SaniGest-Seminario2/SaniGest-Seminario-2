@@ -84,6 +84,7 @@ local fuera de Docker; en compose se definen en `compose.yml`. La contraseña de
 | `ANALYTICS_CONSUMER_GROUP` | `analytics-service` | consumer group |
 | `BILLING_SALES_TOPIC` | `billing.sales.v1` | tópico de ventas |
 | `PURCHASING_PURCHASES_TOPIC` | `purchasing.purchases.v1` | tópico de compras |
+| `CATALOG_PRODUCT_COSTS_TOPIC` | `catalog.product-costs.v1` | tópico de costos de los productos |
 | `ANALYTICS_KAFKA_MAX_RECORDS` | `200` | mensajes por lote |
 | `ANALYTICS_KAFKA_POLL_TIMEOUT_MS` | `1000` | espera de cada lectura |
 | `ANALYTICS_KAFKA_RECONNECT_MAX_BACKOFF` | `60` | segundos máximos entre reconexiones al broker |

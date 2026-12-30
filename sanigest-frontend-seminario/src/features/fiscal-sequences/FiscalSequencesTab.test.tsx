@@ -18,13 +18,13 @@ const EMPTY: FiscalSequences = {
     { series: 'B01', next: 5, rangeEnd: null, expiresOn: null }, { series: 'B02', next: 11, rangeEnd: 10, expiresOn: null },
     { series: 'E31', next: 1, rangeEnd: null, expiresOn: null }, { series: 'E32', next: 1, rangeEnd: null, expiresOn: null },
   ],
-  electronicAvailable: true, simulatedResult: 'ACCEPTED',
+  electronicAvailable: true, simulatedResult: 'ACCEPTED', voids: [],
 }
 const row = (name: RegExp) => screen.getByRole('row', { name })
 const renderTab = () => renderAt('/team/receipts', '/team/receipts', <FiscalSequencesTab />)
 
 describe('FiscalSequencesTab', () => {
-  it('carga el rango autorizado y muestra el error del campo', async () => {
+  it('loads the authorized range and shows the field error', async () => {
     mockActorBackend('OWNER', ['COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE'])
     let current = EMPTY
     const bodies: unknown[] = []
@@ -55,13 +55,72 @@ describe('FiscalSequencesTab', () => {
     expect(bodies.at(-1)).toEqual({ from: 4, to: 500 })
   })
 
-  it('sin proveedor electrónico solo muestra las series tradicionales, y sin permiso no edita', async () => {
+  it('voids the unused numbers and resends the voiding the DGII rejected', async () => {
+    mockActorBackend('OWNER', ['COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE'])
+    let current: FiscalSequences = { ...EMPTY, sequences: EMPTY.sequences.map((s) => (s.series === 'E31' ? { ...s, next: 4, rangeEnd: 50 } : s)) }
+    const bodies: unknown[] = []
+    const range = { id: 'v1', series: 'E31', from: 41, to: 50, reason: 'No se usarán', createdBy: 'Ana', createdAt: '2026-12-25T15:00:00Z', dgiiType: null } as const
+    server.use(
+      http.get(URL, () => ok(current)),
+      http.post(`${URL}/E31/voids`, async ({ request }) => {
+        bodies.push(await request.json())
+        current = {
+          ...current, sequences: current.sequences.map((s) => (s.series === 'E31' ? { ...s, rangeEnd: 40 } : s)),
+          voids: [{ ...range, status: 'REJECTED', message: 'Rango no autorizado' }],
+        }
+        return ok(current)
+      }),
+      http.post(`${URL}/voids/v1/resend`, () => {
+        current = { ...current, voids: [{ ...range, status: 'ACCEPTED', message: null }] }
+        return ok(current)
+      }),
+    )
+    renderTab()
+    await screen.findByText(/E31/)
+    // Without a range or used up there is nothing to void.
+    expect(screen.getAllByRole('button', { name: 'Anular sin usar' })).toHaveLength(1)
+    await userEvent.click(within(row(/E31/)).getByRole('button', { name: 'Anular sin usar' }))
+    const dialog = within(screen.getByRole('dialog', { name: /Anular números E31/ }))
+    expect((dialog.getByLabelText(/Desde/) as HTMLInputElement).value).toBe('4')
+    await userEvent.clear(dialog.getByLabelText(/Desde/))
+    await userEvent.type(dialog.getByLabelText(/Desde/), '41')
+    await userEvent.type(dialog.getByLabelText(/Motivo/), 'No se usarán')
+    await userEvent.click(dialog.getByRole('button', { name: 'Anular números' }))
+    expect(await screen.findByText('Rechazada: Rango no autorizado')).toBeTruthy()
+    expect(bodies).toEqual([{ from: 41, to: 50, reason: 'No se usarán' }])
+    await userEvent.click(screen.getByRole('button', { name: 'Reenviar' }))
+    expect(await screen.findByText('Aceptada')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Reenviar' })).toBeNull()
+  })
+
+  it('in a traditional series it asks for the DGII voiding type', async () => {
+    mockActorBackend('OWNER', ['COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE'])
+    const bodies: unknown[] = []
+    const sequences = EMPTY.sequences.map((s) => (s.series === 'B01' ? { ...s, next: 4, rangeEnd: 50 } : s))
+    server.use(
+      http.get(URL, () => ok({ ...EMPTY, sequences })),
+      http.post(`${URL}/B01/voids`, async ({ request }) => {
+        bodies.push(await request.json())
+        return ok({ ...EMPTY, sequences })
+      }),
+    )
+    renderTab()
+    await screen.findByText(/B01/)
+    await userEvent.click(within(row(/B01/)).getByRole('button', { name: 'Anular sin usar' }))
+    const dialog = within(screen.getByRole('dialog', { name: /Anular números B01/ }))
+    await userEvent.type(dialog.getByLabelText(/Motivo/), 'Robo')
+    await userEvent.selectOptions(dialog.getByLabelText(/Tipo de anulación/), '10')
+    await userEvent.click(dialog.getByRole('button', { name: 'Anular números' }))
+    await waitFor(() => expect(bodies).toEqual([{ from: 4, to: 50, reason: 'Robo', dgiiType: '10' }]))
+  })
+
+  it('without an electronic provider it only shows the traditional series, and without permission it does not edit', async () => {
     mockActorBackend('ACCOUNTANT', ['COMPANY_SETTINGS_READ'])
     server.use(http.get(URL, () => ok({ ...EMPTY, electronicAvailable: false, simulatedResult: null })))
     renderTab()
     expect(await screen.findByText(/B01/)).toBeTruthy()
     expect(screen.queryByText(/E31/)).toBeNull()
-    expect(screen.queryByText('DGII simulada')).toBeNull()
+    expect(screen.queryByText(/Ambiente de pruebas/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cargar rango' })).toBeNull()
   })
 })

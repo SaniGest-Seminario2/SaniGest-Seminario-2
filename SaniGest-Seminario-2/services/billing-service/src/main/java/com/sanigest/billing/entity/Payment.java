@@ -1,6 +1,8 @@
 package com.sanigest.billing.entity;
 
+import com.sanigest.billing.dtos.RegisterPaymentCommand;
 import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.policy.InvoiceCalculator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,9 +20,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Cobro de una factura emitida a crédito. Inmutable: no tiene setters ni versión; la anulación
- * ({@code PAYMENTS_CANCEL}) queda fuera de alcance. Pertenece a un único {@code companyId}: toda consulta filtra por él.
- * El saldo de la factura lo mueve {@link Invoice#applyPayment} en la misma transacción.
+ * Collection of an invoice issued on credit. Immutable: it has no setters or version; voiding is
+ * out of scope. It belongs to a single {@code companyId}: every query filters by it.
+ * {@link Invoice#applyPayment} moves the invoice's balance in the same transaction.
  */
 @Entity
 @Table(name = "invoice_payments")
@@ -35,7 +37,7 @@ public class Payment {
     @Column(name = "invoice_id", nullable = false, updatable = false)
     private UUID invoiceId;
 
-    /** Correlativo por empresa ({@code REC-000001}). */
+    /** Sequential per company ({@code REC-000001}). */
     @Column(nullable = false, updatable = false, length = 20)
     private String number;
 
@@ -45,9 +47,21 @@ public class Payment {
     @Column(name = "payment_date", nullable = false, updatable = false)
     private LocalDate paymentDate;
 
+    /** {@code null} only if no money came in: the whole amount is withholding. */
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, updatable = false, length = 20)
+    @Column(updatable = false, length = 20)
     private PaymentMethod method;
+
+    /** What the customer withheld, included in {@code amount}; {@code null} if they withheld nothing. */
+    @Column(name = "isr_withheld", updatable = false, precision = 18, scale = 2)
+    private BigDecimal isrWithheld;
+
+    @Column(name = "itbis_withheld", updatable = false, precision = 18, scale = 2)
+    private BigDecimal itbisWithheld;
+
+    /** Money account that received it; {@code null} in those recorded before it was requested and if no money came in. */
+    @Column(name = "account_id", updatable = false)
+    private UUID accountId;
 
     @Column(updatable = false, length = 50)
     private String reference;
@@ -55,14 +69,14 @@ public class Payment {
     @Column(updatable = false, length = 500)
     private String notes;
 
-    /** Clave del registro; única por empresa (índice en db/receivables.sql). */
+    /** Record key; unique per company (index in db/receivables.sql). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
     @Column(name = "created_by", nullable = false, updatable = false)
     private UUID createdBy;
 
-    /** Nombre visible del autor al registrar (como el nombre del cliente en la factura). */
+    /** Author's display name when recording (like the customer's name on the invoice). */
     @Column(name = "created_by_name", nullable = false, updatable = false, length = 200)
     private String createdByName;
 
@@ -72,27 +86,52 @@ public class Payment {
     protected Payment() {}
 
     public static Payment create(Invoice invoice, String number, BigDecimal amount, LocalDate paymentDate,
-            PaymentMethod method, String reference, String notes, UUID idempotencyKey, UUID createdBy,
+            PaymentMethod method, UUID accountId, String reference, String notes, UUID idempotencyKey,
+            UUID createdBy, String createdByName) {
+        var payment = new Payment();
+        payment.fill(invoice, number, amount, paymentDate, reference, notes, idempotencyKey, createdBy, createdByName);
+        payment.method = Objects.requireNonNull(method, "method");
+        payment.accountId = Objects.requireNonNull(accountId, "accountId");
+        return payment;
+    }
+
+    /** That of {@code command}, with what the customer withheld. */
+    public static Payment create(Invoice invoice, String number, RegisterPaymentCommand command, UUID createdBy,
             String createdByName) {
         var payment = new Payment();
-        payment.id = UUID.randomUUID();
-        payment.companyId = invoice.getCompanyId();
-        payment.invoiceId = invoice.getId();
-        payment.number = Objects.requireNonNull(number, "number");
-        payment.amount = Objects.requireNonNull(amount, "amount");
-        payment.paymentDate = Objects.requireNonNull(paymentDate, "paymentDate");
-        payment.method = Objects.requireNonNull(method, "method");
-        payment.reference = reference;
-        payment.notes = notes;
-        payment.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
-        payment.createdBy = Objects.requireNonNull(createdBy, "createdBy");
-        payment.createdByName = Objects.requireNonNull(createdByName, "createdByName");
+        payment.fill(invoice, number, command.amount(), command.paymentDate(), command.reference(), command.notes(),
+            command.idempotencyKey(), createdBy, createdByName);
+        if (!command.onlyWithheld()) {
+            payment.method = Objects.requireNonNull(command.method(), "method");
+            payment.accountId = Objects.requireNonNull(command.accountId(), "accountId");
+        }
+        payment.isrWithheld = positive(command.isrWithheld());
+        payment.itbisWithheld = positive(command.itbisWithheld());
         return payment;
+    }
+
+    private void fill(Invoice invoice, String number, BigDecimal amount, LocalDate paymentDate, String reference,
+            String notes, UUID idempotencyKey, UUID createdBy, String createdByName) {
+        id = UUID.randomUUID();
+        companyId = invoice.getCompanyId();
+        invoiceId = invoice.getId();
+        this.number = Objects.requireNonNull(number, "number");
+        this.amount = Objects.requireNonNull(amount, "amount");
+        this.paymentDate = Objects.requireNonNull(paymentDate, "paymentDate");
+        this.reference = reference;
+        this.notes = notes;
+        this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
+        this.createdBy = Objects.requireNonNull(createdBy, "createdBy");
+        this.createdByName = Objects.requireNonNull(createdByName, "createdByName");
+    }
+
+    private static BigDecimal positive(BigDecimal value) {
+        return value.signum() > 0 ? InvoiceCalculator.round2(value) : null;
     }
 
     @PrePersist
     void onCreate() {
-        // PostgreSQL guarda microsegundos: así la respuesta del alta coincide con la de una lectura posterior.
+        // PostgreSQL stores microseconds: that way the creation's response matches that of a later read.
         createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
@@ -101,8 +140,13 @@ public class Payment {
     public UUID getInvoiceId() { return invoiceId; }
     public String getNumber() { return number; }
     public BigDecimal getAmount() { return amount; }
+    public BigDecimal getIsrWithheld() { return isrWithheld == null ? InvoiceCalculator.ZERO : isrWithheld; }
+    public BigDecimal getItbisWithheld() { return itbisWithheld == null ? InvoiceCalculator.ZERO : itbisWithheld; }
+    /** The money that came in. */
+    public BigDecimal getReceived() { return amount.subtract(getIsrWithheld()).subtract(getItbisWithheld()); }
     public LocalDate getPaymentDate() { return paymentDate; }
     public PaymentMethod getMethod() { return method; }
+    public UUID getAccountId() { return accountId; }
     public String getReference() { return reference; }
     public String getNotes() { return notes; }
     public UUID getIdempotencyKey() { return idempotencyKey; }
@@ -110,7 +154,7 @@ public class Payment {
     public String getCreatedByName() { return createdByName; }
     public Instant getCreatedAt() { return createdAt; }
 
-    /** Sin importe, referencia ni notas. */
+    /** No amount, reference or notes. */
     @Override
     public String toString() {
         return "Payment[id=" + id + ", companyId=" + companyId + ", invoiceId=" + invoiceId + "]";

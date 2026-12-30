@@ -1,6 +1,7 @@
 package com.sanigest.billing.policy;
 
 import com.sanigest.billing.dtos.CloseSessionCommand;
+import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.OpenSessionCommand;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
 import com.sanigest.billing.enums.PaymentMethod;
@@ -11,14 +12,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reglas de caja sin estado ni dependencias: la forma de cada operación y el reparto de un cobro entre sus medios. Lo
- * que depende del turno o de la factura (versiones, saldo) lo comprueba {@code CashSessionService} con las filas
- * bloqueadas. Los textos coinciden con los del frontend (src/features/cash/model/cashMath.ts).
+ * Cash register rules without state or dependencies: the form of each operation and the split of a collection among
+ * its methods. What depends on the shift or the invoice (versions, balance) is checked by {@code CashSessionService}
+ * with the rows locked. The texts match the frontend's (src/features/cash/model/cashMath.ts).
  */
 public final class CashPolicy {
 
     public static final int MAX_TENDERS = 5;
     public static final int MAX_NOTES = PaymentPolicy.MAX_NOTES;
+
+    /** Maximum duration of a shift, and the furthest it can expire when extending it. */
+    public static final int MAX_HOURS = 12;
+    public static final String HOURS_RANGE = "Debe estar entre 1 y " + MAX_HOURS + " horas";
+    public static final String EXTENSION_TOO_LONG = "El turno no puede vencer a más de " + MAX_HOURS + " horas de ahora";
 
     static final String REQUIRED = "Es obligatorio";
     public static final String AMOUNT_NOT_NEGATIVE = "No puede ser negativo";
@@ -30,7 +36,17 @@ public final class CashPolicy {
 
     public static void validate(OpenSessionCommand c, ValidationErrors errors) {
         money(c.openingFloat(), "openingFloat", errors);
+        hours(c.durationHours(), "durationHours", errors);
         if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
+    }
+
+    public static void validate(ExtendSessionCommand c, ValidationErrors errors) {
+        hours(c.hours(), "hours", errors);
+        if (c.version() < 0) errors.reject("version", "No puede ser negativa");
+    }
+
+    private static void hours(int value, String field, ValidationErrors errors) {
+        if (value < 1 || value > MAX_HOURS) errors.reject(field, HOURS_RANGE);
     }
 
     public static void validate(CloseSessionCommand c, ValidationErrors errors) {
@@ -46,6 +62,7 @@ public final class CashPolicy {
             var t = c.tenders().get(i);
             String field = "tenders[" + i + "].";
             if (t.method() == null) errors.reject(field + "method", REQUIRED);
+            if (t.accountId() == null) errors.reject(field + "account", REQUIRED);
             var amount = t.amount();
             if (amount == null) {
                 errors.reject(field + "amount", REQUIRED);
@@ -82,9 +99,9 @@ public final class CashPolicy {
     }
 
     /**
-     * Reparto de un cobro: lo aplicado es {@code min(recibido, saldo)} y el excedente es cambio, que solo puede salir del
-     * efectivo. {@code appliedByTender} es lo que cada medio aplica a la factura (el cambio se descuenta de los medios
-     * en efectivo, del último al primero); {@code excessOverCash} indica que el cambio supera el efectivo.
+     * Split of a collection: what is applied is {@code min(recibido, saldo)} and the excess is change, which can only
+     * come out of the cash. {@code appliedByTender} is what each method applies to the invoice (the change is deducted
+     * from the cash methods, from last to first); {@code excessOverCash} indicates that the change exceeds the cash.
      */
     public record Split(BigDecimal received, BigDecimal cash, BigDecimal applied, BigDecimal change,
             BigDecimal others, List<BigDecimal> appliedByTender, boolean excessOverCash) {}

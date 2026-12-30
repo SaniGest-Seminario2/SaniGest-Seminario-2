@@ -41,11 +41,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Política HTTP efectiva de {@link SecurityConfig} sobre un servidor real con Actuator: solo los GET de salud
- * (health, liveness, readiness) quedan abiertos; el resto exige un JWT válido (firma e issuer).
+ * Effective HTTP policy of {@link SecurityConfig} on a real server with Actuator: only the health GETs
+ * (health, liveness, readiness) are open; the rest requires a valid JWT (signature and issuer).
  * <p>
- * Los endpoints administrativos se EXPONEN a propósito en esta prueba (configuración errónea simulada) para
- * demostrar que la regla de seguridad, y no solo la exposición, impide el acceso anónimo.
+ * The administrative endpoints are EXPOSED on purpose in this test (simulated misconfiguration) to prove that
+ * the security rule, and not just the exposure, prevents anonymous access.
  */
 @SpringBootTest(
     classes = SecurityConfigHealthEndpointsTest.TestApplication.class,
@@ -88,7 +88,7 @@ class SecurityConfigHealthEndpointsTest {
         for (String path : SecurityConfig.PUBLIC_HEALTH_ENDPOINTS) {
             String body = send(get(path)).body().toLowerCase();
             for (String forbidden : new String[] {"components", "details", "jdbc", "password", "token", "secret"}) {
-                assertFalse(body.contains(forbidden), path + " expone '" + forbidden + "': " + body);
+                assertFalse(body.contains(forbidden), path + " exposes '" + forbidden + "': " + body);
             }
         }
     }
@@ -108,7 +108,7 @@ class SecurityConfigHealthEndpointsTest {
         for (String path : SENSITIVE_ACTUATOR_PATHS) {
             var response = send(get(path));
             assertEquals(401, response.statusCode(), path);
-            // Respuesta del entry point compartido (ApiResponse de error), nunca el contenido del endpoint.
+            // Response of the shared entry point (an error ApiResponse), never the endpoint's content.
             assertTrue(response.body().contains("\"success\":false"), path + " -> " + response.body());
         }
         var shutdown = send(HttpRequest.newBuilder(uri("/actuator/shutdown"))
@@ -127,34 +127,34 @@ class SecurityConfigHealthEndpointsTest {
 
     @Test
     void invalidJwtsAreRejected() throws Exception {
-        assertEquals(401, send(withToken("/business", "no-es-un-jwt")).statusCode(), "token mal formado");
+        assertEquals(401, send(withToken("/business", "no-es-un-jwt")).statusCode(), "malformed token");
         assertEquals(401, send(withToken("/business", token(FOREIGN_KEYS, ISSUER, Instant.now().plusSeconds(300))))
-            .statusCode(), "firma de otra clave");
+            .statusCode(), "signature from another key");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, "https://otro-issuer.test",
-            Instant.now().plusSeconds(300)))).statusCode(), "issuer distinto");
+            Instant.now().plusSeconds(300)))).statusCode(), "different issuer");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, Instant.now().minusSeconds(600))))
-            .statusCode(), "token expirado");
+            .statusCode(), "expired token");
         assertEquals(401, send(withToken("/actuator/env", "no-es-un-jwt")).statusCode());
     }
 
-    /** Reglas de SaniGest (audiencia, tipo y sujeto) además de firma, issuer y vigencia. */
+    /** SaniGest rules (audience, type and subject) in addition to signature, issuer and validity. */
     @Test
     void tokensThatAreNotSaniGestAccessTokensAreRejected() throws Exception {
         Instant exp = Instant.now().plusSeconds(300);
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
             c -> c.audience(List.of("account")).claim("azp", "sanigest-postman")))).statusCode(),
-            "aud=account aunque azp sea un cliente de SaniGest");
+            "aud=account even if azp is a SaniGest client");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claims(m -> m.remove("aud"))))).statusCode(), "sin audiencia");
+            c -> c.claims(m -> m.remove("aud"))))).statusCode(), "no audience");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claim("typ", "ID")))).statusCode(), "ID token usado como access token");
+            c -> c.claim("typ", "ID")))).statusCode(), "ID token used as an access token");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claim("typ", "Refresh")))).statusCode(), "refresh token usado como access token");
+            c -> c.claim("typ", "Refresh")))).statusCode(), "refresh token used as an access token");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claims(m -> m.remove("sub"))))).statusCode(), "sin sujeto");
+            c -> c.claims(m -> m.remove("sub"))))).statusCode(), "no subject");
         assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.notBefore(Instant.now().plusSeconds(600))))).statusCode(), "nbf en el futuro");
-        assertEquals(401, send(withToken("/business", hmacToken(exp))).statusCode(), "algoritmo HS256 no permitido");
+            c -> c.notBefore(Instant.now().plusSeconds(600))))).statusCode(), "nbf in the future");
+        assertEquals(401, send(withToken("/business", hmacToken(exp))).statusCode(), "HS256 algorithm not allowed");
     }
 
     @Test
@@ -162,8 +162,8 @@ class SecurityConfigHealthEndpointsTest {
         var response = send(withToken("/business", token(TRUSTED_KEYS, ISSUER, Instant.now().plusSeconds(300))));
         assertEquals(200, response.statusCode());
         assertEquals("ok", response.body());
-        // Stateless: ninguna respuesta crea sesión HTTP.
-        assertTrue(response.headers().allValues("Set-Cookie").isEmpty(), "no debe crear sesión");
+        // Stateless: no response creates an HTTP session.
+        assertTrue(response.headers().allValues("Set-Cookie").isEmpty(), "it must not create a session");
     }
 
     private HttpRequest get(String path) {
@@ -204,7 +204,7 @@ class SecurityConfigHealthEndpointsTest {
             claims.build())).getTokenValue();
     }
 
-    /** Access token válido en todo salvo el algoritmo: HMAC con una clave compartida (como un refresh de Keycloak). */
+    /** Access token valid in everything but the algorithm: HMAC with a shared key (like a Keycloak refresh). */
     private static String hmacToken(Instant expiresAt) {
         byte[] secret = "0123456789abcdef0123456789abcdef".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         var jwk = new com.nimbusds.jose.jwk.OctetSequenceKey.Builder(secret).keyID("hmac").build();
@@ -231,7 +231,7 @@ class SecurityConfigHealthEndpointsTest {
     @Import({SecurityConfig.class, BusinessController.class})
     static class TestApplication {
 
-        /** Igual que en los servicios: firma RSA (solo RS256), issuer, vigencia y reglas SaniGest. Sin red ni Keycloak. */
+        /** Same as in the services: RSA signature (RS256 only), issuer, validity and SaniGest rules. No network or Keycloak. */
         @Bean
         JwtDecoder jwtDecoder() {
             var decoder = NimbusJwtDecoder.withPublicKey((RSAPublicKey) TRUSTED_KEYS.getPublic()).build();

@@ -9,7 +9,7 @@ type TextAreaFieldProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'
   ref?: Ref<HTMLTextAreaElement>
 }
 
-/** Como `TextField`, compatible con `register` de react-hook-form. */
+/** Like `TextField`, compatible with react-hook-form's `register`. */
 export function TextAreaField({ label, error, hint, required, ref, ...rest }: TextAreaFieldProps) {
   return (
     <FormField label={label} error={error} hint={hint} required={required}>

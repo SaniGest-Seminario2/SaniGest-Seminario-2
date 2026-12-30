@@ -6,6 +6,7 @@ import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -17,9 +18,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Carga inicial: al arrancar registra en el outbox los pagos que aún no tienen evento (los anteriores a
- * {@link SupplierPaymentOutbox}). Un pago nuevo guarda su evento en la misma transacción, así que después de la primera
- * vez no encuentra nada. Un fallo no impide arrancar: se reintenta en el siguiente arranque.
+ * Initial load: on startup it records in the outbox the payments and the cash purchases that have no event yet (those from
+ * before {@link SupplierPaymentOutbox}). A new one stores its event in the same transaction, so after the first time it finds
+ * nothing. A failure does not prevent startup: it is retried on the next startup.
  */
 @Component
 public class SupplierPaymentBackfill {
@@ -44,29 +45,39 @@ public class SupplierPaymentBackfill {
     public void onReady() {
         try {
             int total = run();
-            if (total > 0) log.info("Pagos a proveedores anteriores registrados en el outbox: {}", total);
+            if (total > 0) log.info("Earlier supplier payments and cash purchases recorded in the outbox: {}", total);
         } catch (RuntimeException e) {
-            log.warn("No se completó la carga inicial de pagos a proveedores ({}); se reintentará al arrancar",
+            log.warn("The initial load of supplier payments was not completed ({}); it will be retried on startup",
                 e.getClass().getSimpleName());
         }
     }
 
-    /** Por lotes, cada uno en su transacción. Devuelve cuántos registró. */
+    /** In batches, each one in its own transaction. Returns how many it recorded. */
     public int run() {
+        return run(this::payments) + run(this::cashPurchases);
+    }
+
+    private int run(IntSupplier batch) {
         int total = 0;
         int done;
         do {
-            done = transaction.execute(status -> batch());
+            done = transaction.execute(status -> batch.getAsInt());
             total += done;
         } while (done == BATCH);
         return total;
     }
 
-    private int batch() {
+    private int payments() {
         var pending = payments.findWithoutEvent(SupplierPaymentRegisteredEvent.AGGREGATE_TYPE, BATCH);
         var documents = purchases.findAllById(pending.stream().map(p -> p.getPurchaseId()).distinct().toList())
             .stream().collect(Collectors.toMap(Purchase::getId, Function.identity()));
         pending.forEach(p -> outbox.registered(p, documents.get(p.getPurchaseId())));
+        return pending.size();
+    }
+
+    private int cashPurchases() {
+        var pending = purchases.findCashWithoutEvent(SupplierPaymentRegisteredEvent.CASH_PURCHASE_AGGREGATE_TYPE, BATCH);
+        pending.forEach(outbox::paidInCash);
         return pending.size();
     }
 }

@@ -16,7 +16,6 @@ import io.grpc.stub.StreamObserver;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,8 +30,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * GET/PUT {@code /companies/{companyId}/settings} contra un Company Service gRPC simulado: forma del cuerpo anidado,
- * reenvío del header Authorization, mapeo de la respuesta (dinero como texto) y de los errores.
+ * GET/PUT {@code /companies/{companyId}/settings} against a simulated gRPC Company Service: form of the nested body,
+ * forwarding of the Authorization header, mapping of the response (money as text) and of the errors.
  */
 class CompanySettingsGatewayControllerTest {
 
@@ -76,16 +75,12 @@ class CompanySettingsGatewayControllerTest {
         var body = new LinkedHashMap<String, Object>();
         body.put("version", 3);
         body.put("general", Map.of("language", "es-DO", "timezone", "America/Santo_Domingo", "fiscalYearStartMonth", 1,
-            "dateFormat", "DD/MM/YYYY", "quantityDecimals", 2));
+            "quantityDecimals", 2));
         body.put("fiscal", Map.of("itbisRate", "18.00", "invoicingMode", "UNSET", "enabledReceiptTypes", List.of("B01", "B02")));
-        var finance = new HashMap<String, Object>(Map.of("openingCash", "1500.50", "openingPettyCash", "0.00",
-            "openingBank", "0.00", "openingCardsReceivable", "0.00", "defaultCreditTermDays", 30));
-        finance.put("openingDate", null);
-        body.put("finance", finance);
-        body.put("inventory", Map.of("mainWarehouseName", "Almacén general", "valuationMethod", "UNSET",
-            "lowStockAlert", true, "blockSalesWithoutStock", false));
+        body.put("finance", Map.of("defaultCreditTermDays", 30));
+        body.put("inventory", Map.of("lowStockAlert", true));
         body.put("documents", Map.of("invoiceDisplayName", "", "invoiceFooter", "Gracias por su compra.",
-            "quotePrefix", "COT-", "receiptPrefix", "REC-", "showLogo", true, "showContact", true,
+            "quotePrefix", "COT-", "receiptPrefix", "REC-", "showContact", true,
             "emailInvoiceOnIssue", true));
         return body;
     }
@@ -96,17 +91,16 @@ class CompanySettingsGatewayControllerTest {
     }
 
     @Test
-    void getReturnsTheSettingsWithMoneyAsText() {
+    void getReturnsTheSettings() {
         web.get().uri("/companies/10/settings").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.message").isEqualTo("Configuración obtenida")
             .jsonPath("$.data.companyId").isEqualTo(10)
             .jsonPath("$.data.version").isEqualTo(3)
-            .jsonPath("$.data.general.dateFormat").isEqualTo("DD/MM/YYYY")
+            .jsonPath("$.data.general.quantityDecimals").isEqualTo(2)
             .jsonPath("$.data.fiscal.itbisRate").isEqualTo("18.00")
             .jsonPath("$.data.fiscal.enabledReceiptTypes[1]").isEqualTo("B02")
-            .jsonPath("$.data.finance.openingCash").isEqualTo("1500.50")
-            .jsonPath("$.data.finance.openingDate").isEmpty()
+            .jsonPath("$.data.finance.defaultCreditTermDays").isEqualTo(30)
             .jsonPath("$.data.documents.quotePrefix").isEqualTo("COT-")
             .jsonPath("$.data.updatedBy").isEqualTo(USER)
             .jsonPath("$.data.updatedAt").isEqualTo("2026-12-16T12:00:00Z");
@@ -122,10 +116,9 @@ class CompanySettingsGatewayControllerTest {
         assertEquals(3, request.getVersion());
         assertEquals(1, request.getGeneral().getFiscalYearStartMonth());
         assertEquals(List.of("B01", "B02"), request.getFiscal().getEnabledReceiptTypesList());
-        assertEquals("1500.50", request.getFinance().getOpeningCash());
-        assertEquals("", request.getFinance().getOpeningDate());
+        assertEquals(30, request.getFinance().getDefaultCreditTermDays());
         assertTrue(request.getInventory().getLowStockAlert());
-        assertFalse(request.getInventory().getBlockSalesWithoutStock());
+        assertTrue(request.getDocuments().getShowContact());
         assertEquals("REC-", request.getDocuments().getReceiptPrefix());
     }
 
@@ -142,11 +135,8 @@ class CompanySettingsGatewayControllerTest {
         var body = validBody();
         body.remove("inventory");
         body.put("extra", 1);
-        @SuppressWarnings("unchecked")
-        var finance = new HashMap<>((Map<String, Object>) body.get("finance"));
-        finance.put("openingCash", 1500.5);
-        finance.put("defaultCreditTermDays", "30");
-        body.put("finance", finance);
+        body.put("finance", Map.of("defaultCreditTermDays", "30", "openingCash", "1500.50"));
+        body.put("fiscal", Map.of("itbisRate", 18, "invoicingMode", "UNSET", "enabledReceiptTypes", List.of()));
         body.put("general", Map.of("language", "es-DO"));
         body.put("version", "3");
 
@@ -156,9 +146,9 @@ class CompanySettingsGatewayControllerTest {
                 String text = (String) detail;
                 for (String expected : List.of("extra: campo no permitido", "version: Debe ser un número entero",
                         "general.timezone: Es obligatorio", "general.fiscalYearStartMonth: Es obligatorio",
-                        "finance.openingCash: Debe ser texto", "finance.defaultCreditTermDays: Debe ser un número entero",
+                        "finance.openingCash: campo no permitido", "fiscal.itbisRate: Debe ser texto", "finance.defaultCreditTermDays: Debe ser un número entero",
                         "inventory: Es obligatorio")) {
-                    assertTrue(text.contains(expected), () -> "Falta «" + expected + "» en: " + text);
+                    assertTrue(text.contains(expected), () -> "Missing «" + expected + "» in: " + text);
                 }
             });
         web.get().uri("/companies/0/settings").header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();
@@ -170,7 +160,7 @@ class CompanySettingsGatewayControllerTest {
     @ParameterizedTest
     @CsvSource({"ALREADY_EXISTS, 409", "PERMISSION_DENIED, 403", "INVALID_ARGUMENT, 400", "DEADLINE_EXCEEDED, 504"})
     void serviceErrorsAreMappedToHttp(Status.Code code, int http) {
-        failWith.set(Status.fromCode(code).withDescription("finance.openingCash: No puede ser negativo"));
+        failWith.set(Status.fromCode(code).withDescription("finance.defaultCreditTermDays: Debe ser un número entero entre 1 y 365"));
         put(validBody()).expectStatus().isEqualTo(http).expectBody().jsonPath("$.success").isEqualTo(false);
     }
 
@@ -185,12 +175,11 @@ class CompanySettingsGatewayControllerTest {
             }
             observer.onNext(CompanySettingsResponse.newBuilder().setCompanyId(companyId).setVersion(3)
                 .setGeneral(GeneralSettings.newBuilder().setLanguage("es-DO").setTimezone("America/Santo_Domingo")
-                    .setFiscalYearStartMonth(1).setDateFormat("DD/MM/YYYY").setQuantityDecimals(2))
+                    .setFiscalYearStartMonth(1).setQuantityDecimals(2))
                 .setFiscal(FiscalSettings.newBuilder().setItbisRate("18.00").setInvoicingMode("UNSET")
                     .addEnabledReceiptTypes("B01").addEnabledReceiptTypes("B02"))
-                .setFinance(FinanceSettings.newBuilder().setOpeningCash("1500.50").setOpeningPettyCash("0.00")
-                    .setOpeningBank("0.00").setOpeningCardsReceivable("0.00").setDefaultCreditTermDays(30))
-                .setInventory(InventorySettings.newBuilder().setMainWarehouseName("Almacén general").setValuationMethod("UNSET"))
+                .setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(30))
+                .setInventory(InventorySettings.newBuilder().setLowStockAlert(true))
                 .setDocuments(DocumentSettings.newBuilder().setQuotePrefix("COT-").setReceiptPrefix("REC-"))
                 .setUpdatedAt(Timestamp.newBuilder().setSeconds(1_797_422_400L))
                 .setUpdatedBy(USER)

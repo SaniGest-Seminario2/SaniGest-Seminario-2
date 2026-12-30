@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Estado de pago de un registro. Lo mueven los pagos de Cuentas por pagar; los borradores no tienen. */
+/** Payment status of a document. The payments in accounts payable move it; drafts have none. */
 public enum PaymentStatus {
     PAID, PENDING, PARTIAL
 }

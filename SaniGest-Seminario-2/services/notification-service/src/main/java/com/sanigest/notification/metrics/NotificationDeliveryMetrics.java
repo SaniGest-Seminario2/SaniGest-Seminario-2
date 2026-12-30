@@ -9,18 +9,20 @@ import java.time.Duration;
 import org.springframework.stereotype.Component;
 
 /**
- * Métricas del Delivery Worker. Etiquetas acotadas: {@code reason} (código de error sin detalle tras {@code :}),
- * {@code outcome} y {@code source}. Nunca correo, notificationId, eventId, invitationId, claimId, Message-ID ni empresa.
+ * Metrics of the Delivery Worker. Bounded labels: {@code reason} (error code without the detail after {@code :}),
+ * {@code outcome} and {@code source}. Never email, notificationId, eventId, invitationId, claimId, Message-ID or
+ * company.
  * <ul>
- *   <li>{@code sanigest.notification.delivery.claimed} y {@code .lease.expired{outcome}}</li>
- *   <li>{@code sanigest.notification.delivery.sent}: aceptadas por el servidor SMTP (en desarrollo, Mailpit). No es
- *       entrega en un buzón real.</li>
+ *   <li>{@code sanigest.notification.delivery.claimed} and {@code .lease.expired{outcome}}</li>
+ *   <li>{@code sanigest.notification.delivery.sent}: accepted by the SMTP server (in development, Mailpit). It is not
+ *       delivery to a real mailbox.</li>
  *   <li>{@code .retry{reason}}, {@code .failed{reason}}, {@code .expired{source}}, {@code .unknown{reason}}</li>
- *   <li>{@code .stale}: resultados descartados porque la reclamación ya no era la vigente</li>
+ *   <li>{@code .stale}: results discarded because the claim was no longer the current one</li>
  *   <li>{@code .duration{outcome}}</li>
- *   <li>{@code sanigest.notification.payload.cleanup}: payloads cuyo material cifrado se eliminó</li>
+ *   <li>{@code sanigest.notification.payload.cleanup}: payloads whose encrypted material was deleted</li>
  * </ul>
- * Capacidad ({@code .in_flight}, {@code .capacity}) se publica como gauge desde el worker, sin consultas a PostgreSQL.
+ * Capacity ({@code .in_flight}, {@code .capacity}) is published as a gauge from the worker, without queries to
+ * PostgreSQL.
  */
 @Component
 public class NotificationDeliveryMetrics {
@@ -35,15 +37,15 @@ public class NotificationDeliveryMetrics {
 
     public NotificationDeliveryMetrics(MeterRegistry registry) {
         this.registry = registry;
-        this.claimed = Counter.builder(PREFIX + "claimed").description("Notificaciones reclamadas para entrega")
+        this.claimed = Counter.builder(PREFIX + "claimed").description("Notifications claimed for delivery")
             .register(registry);
         this.sent = Counter.builder(PREFIX + "sent")
-            .description("Notificaciones aceptadas por el servidor SMTP (en CAPTURE: capturadas por Mailpit)")
+            .description("Notifications accepted by the SMTP server (in CAPTURE: captured by Mailpit)")
             .register(registry);
         this.stale = Counter.builder(PREFIX + "stale")
-            .description("Resultados descartados porque la reclamación ya no era la vigente").register(registry);
+            .description("Results discarded because the claim was no longer the current one").register(registry);
         this.cleanup = Counter.builder("sanigest.notification.payload.cleanup")
-            .description("Payloads cuyo material cifrado se eliminó").register(registry);
+            .description("Payloads whose encrypted material was removed").register(registry);
     }
 
     public MeterRegistry registry() {
@@ -54,7 +56,7 @@ public class NotificationDeliveryMetrics {
         claimed.increment(count);
     }
 
-    /** Reclamaciones abandonadas resueltas: {@code RECLAIMED}, {@code UNKNOWN}, {@code REQUEUED}, {@code EXPIRED}, {@code FAILED}. */
+    /** Abandoned claims resolved: {@code RECLAIMED}, {@code UNKNOWN}, {@code REQUEUED}, {@code EXPIRED}, {@code FAILED}. */
     public void leaseExpired(String outcome, int count) {
         if (count > 0) {
             registry.counter(PREFIX + "lease.expired", "outcome", outcome).increment(count);
@@ -73,7 +75,7 @@ public class NotificationDeliveryMetrics {
         registry.counter(PREFIX + "failed", "reason", tag(code)).increment();
     }
 
-    /** {@code source}: {@code WORKER} (antes de enviar) o {@code RECOVERY} (barrido de vencidas). */
+    /** {@code source}: {@code WORKER} (before sending) or {@code RECOVERY} (sweep of expired ones). */
     public void expired(String source, int count) {
         if (count > 0) {
             registry.counter(PREFIX + "expired", "source", source).increment(count);
@@ -93,11 +95,11 @@ public class NotificationDeliveryMetrics {
     }
 
     public void duration(String outcome, Duration duration) {
-        Timer.builder(PREFIX + "duration").description("Duración del procesamiento de una notificación reclamada")
+        Timer.builder(PREFIX + "duration").description("Duration of processing a claimed notification")
             .tag("outcome", outcome).register(registry).record(duration);
     }
 
-    /** Solo el código, sin el detalle tras ':' (motivo de descifrado o clase), para acotar la cardinalidad. */
+    /** Only the code, without the detail after ':' (decryption reason or class), to bound the cardinality. */
     public static String tag(String code) {
         int separator = code.indexOf(':');
         return separator < 0 ? code : code.substring(0, separator);

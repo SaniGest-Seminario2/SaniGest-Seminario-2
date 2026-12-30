@@ -6,19 +6,20 @@ import jakarta.validation.constraints.Size;
 import java.util.Set;
 
 /**
- * Cuerpo REST de {@code POST /invitations/{invitationId}/accept}: solo el token, opcional ({@code {}} al aceptar
- * desde "mis invitaciones"; vacío es un error). La invitación sale de la ruta; el usuario, la empresa, el rol y los
- * estados los determina Company Service.
+ * REST body of {@code POST /invitations/{invitationId}/accept}: only the token, optional ({@code {}} when accepting
+ * from "mis invitaciones"; empty is an error). The invitation comes from the route; Company Service determines the
+ * user, the company, the role and the statuses.
  * <p>
- * El token es un secreto:
+ * The token is a secret:
  * <ul>
- *   <li>No es un record ni {@code Serializable}; {@link #toString()} lo oculta y no hay {@code equals}/{@code hashCode}
- *       que lo expongan en estructuras de depuración.</li>
- *   <li>Los mensajes de validación son fijos: nunca incluyen el valor rechazado.</li>
- *   <li>Se conserva exactamente como llegó: no se recorta ni se cambian mayúsculas.</li>
+ *   <li>It is neither a record nor {@code Serializable}; {@link #toString()} hides it and there is no
+ *   {@code equals}/{@code hashCode}
+ *       to expose it in debugging structures.</li>
+ *   <li>The validation messages are fixed: they never include the rejected value.</li>
+ *   <li>It is kept exactly as it arrived: it is neither trimmed nor changed in case.</li>
  * </ul>
- * El formato replica el de {@code InvitationTokenGenerator} (32 bytes en Base64 URL-safe sin relleno: 43 caracteres
- * {@code [A-Za-z0-9_-]}). Es una validación de forma; Company Service compara el token con su hash.
+ * The format replicates that of {@code InvitationTokenGenerator} (32 bytes in URL-safe Base64 without padding: 43
+ * characters {@code [A-Za-z0-9_-]}). It is a form validation; Company Service compares the token with its hash.
  */
 public final class AcceptInvitationBody {
 
@@ -34,7 +35,7 @@ public final class AcceptInvitationBody {
         this.token = token;
     }
 
-    /** El token original, o {@code null} si no se envió. Solo para construir la solicitud gRPC; nunca registrarlo. */
+    /** The original token, or {@code null} if it was not sent. Only to build the gRPC request; never log it. */
     public String token() {
         return token;
     }

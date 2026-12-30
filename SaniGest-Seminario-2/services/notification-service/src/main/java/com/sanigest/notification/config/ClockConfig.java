@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Reloj único del servicio (UTC). Las pruebas lo sustituyen por un {@code Clock.fixed}. */
+/** The service's single clock (UTC). The tests replace it with a {@code Clock.fixed}. */
 @Configuration(proxyBeanMethods = false)
 public class ClockConfig {
 

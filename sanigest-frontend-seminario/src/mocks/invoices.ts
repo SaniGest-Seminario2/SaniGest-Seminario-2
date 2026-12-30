@@ -1,14 +1,24 @@
 import { delay, http } from 'msw'
+import {
+  creditPreview, excludesItbis, quantitiesLeft, onlyLeft, type CreateCreditNoteRequest, type CreditNote,
+} from '@/features/invoices/model/creditNotes'
 import { toInvoiceRequest } from '@/features/invoices/model/mappers'
 import { EXEMPT, invoiceSchema, type InvoiceFormValues } from '@/features/invoices/model/schemas'
 import {
   NCF_SERIES, PAYMENT_CONDITIONS, STATUS_FILTERS, type CreateInvoiceRequest, type InvoiceDetail, type InvoiceLine,
-  type InvoiceStatus, type InvoiceSummary, type InvoicesTotals, type PaymentStatus, type ReceiptType,
+  type InvoiceStatus, type InvoiceSummary, type InvoicesTotals, type IssuerDetails, type PaymentStatus, type ReceiptType,
 } from '@/features/invoices/model/types'
-import type { ProductType } from '@/features/products/model/types'
+import {
+  CASH_PAYMENT_FIELDS, cashPaymentIssues, ONLY_CASH, type CashPaymentValues,
+} from '@/features/shared-ledger/model/cashPayment'
+import { addedTaxesFormValues, NO_ADDED_TAXES, withTaxes, type AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
+import type { QuoteDetail } from '@/features/quotes/model/types'
+import type { RecurringDetail } from '@/features/recurring-invoices/model/types'
+import type { ProductType, ProductUnit } from '@/features/products/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
-import { todayIso } from '@/shared/lib/businessDate'
+import { REQUIRED } from '@/shared/forms/fieldSchemas'
+import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { toApiPath } from '@/shared/forms/fieldPaths'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { addMoney, calculateLineAmounts, halfOf, subtractMoney, sumAmounts } from '@/shared/lib/decimal'
@@ -21,25 +31,26 @@ import {
 } from './support'
 
 /**
- * Backend simulado de facturación, fiel al contrato oficial (docs/invoice-api.md del backend): para los tests (MSW en
- * Node) y, con VITE_MOCK_INVOICES, en el navegador. Guarda el cuerpo de escritura de cada factura y deriva de ahí los
- * importes (con la misma regla que `InvoiceCalculator`), el listado y los indicadores. Simula: 400 por `ncf`, por
- * exento con tasa distinta de 0, por crédito fiscal sin documento y por secuencia agotada (`exhaustNcfSequence`); 409
- * enmascarado por versión o por factura ya emitida; e idempotencia del alta por `Idempotency-Key`.
+ * Simulated invoicing backend, faithful to the official contract (the backend's docs/invoice-api.md): for the tests
+ * (MSW in Node) and, with VITE_MOCK_INVOICES, in the browser. It stores the write body of each invoice and derives
+ * from it the amounts (with the same rule as `InvoiceCalculator`), the list and the indicators. It simulates: 400 for
+ * `ncf`, for exempt with a rate other than 0, for tax credit without a document and for an exhausted sequence
+ * (`exhaustNcfSequence`); masked 409 for the version or for an already issued invoice; and idempotency of the
+ * creation by `Idempotency-Key`.
  *
- * Los clientes salen del mock de clientes (con VITE_MOCK_INVOICES se registra también): un cliente que ese mock no
- * conoce se rechaza. Los productos pueden venir del catálogo real, que el mock no ve: por eso las facturas de ejemplo
- * guardan sus nombres, y una línea con un id desconocido se acepta con un nombre genérico.
+ * The customers come from the customer mock (with VITE_MOCK_INVOICES it is registered too): a customer that mock does
+ * not know is rejected. The products may come from the real catalog, which the mock does not see: that is why the
+ * sample invoices store their names, and a line with an unknown id is accepted with a generic name.
  */
 
 const UNKNOWN_PRODUCT = 'Producto (nombre no disponible)'
-/** Mensajes de billing-service (`InvoicePolicy`, `NcfSequence`). */
+/** billing-service's messages (`InvoicePolicy`, `NcfSequence`). */
 export const EXEMPT_RATE = 'Una línea exenta debe tener tasa 0'
 export const NCF_EXHAUSTED = 'La secuencia de NCF autorizada para este comprobante está agotada'
 const NOT_ALLOWED = 'campo no permitido'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', 'notes', 'status', 'lines']
-const TEXT_FIELDS = FIELDS.filter((f) => f !== 'lines')
+const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'lines', 'incomeType', 'taxes']
+const TEXT_FIELDS = FIELDS.filter((f) => f !== 'lines' && f !== 'taxes')
 const LINE_FIELDS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbisRate', 'itbisExempt']
 
 type Stored = {
@@ -48,10 +59,15 @@ type Stored = {
   request: CreateInvoiceRequest
   customerName: string
   customerTaxId: string | null
-  /** Nombre y tipo de cada línea, guardados al escribir. */
-  products: { name: string; type: ProductType }[]
+  /** Name and type of each line, stored when writing. */
+  products: { name: string; type: ProductType; unit?: ProductUnit }[]
   ncf: string | null
-  /** Solo en la factura de ejemplo con cobro parcial. */
+  creditNotes?: CreditNote[]
+  /** Quote it came from, with its prices per product. */
+  quote?: { id: string; number: string; prices: Record<string, string> }
+  /** Recurring invoice that created it. */
+  recurring?: { id: string; prices: Record<string, string> }
+  /** Only in the sample invoice with a partial collection. */
   balanceOverride?: string
   version: number
   createdAt: string
@@ -61,16 +77,17 @@ type Stored = {
 type CompanyStore = {
   rows: Stored[]
   nextNumber: number
-  /** Último correlativo de cada serie de NCF. */
+  /** Last sequence number of each NCF series. */
   ncf: Record<ReceiptType, number>
-  /** Último correlativo autorizado (`ncf_sequences.range_end`); sin valor, solo el límite de 8 dígitos. */
+  /** Last authorized sequence number (`ncf_sequences.range_end`); without a value, only the 8 digit limit. */
   ncfRangeEnd: Partial<Record<ReceiptType, number>>
   idempotency: Map<string, string>
+  creditNotes: number
 }
 
 const store = new Map<number, CompanyStore>()
 
-// === Datos de ejemplo ===
+// === Sample data ===
 
 export const INVOICES_SEED = 12
 const SEED_BASE_TIME = Date.UTC(2026, 10, 2, 14)
@@ -81,7 +98,7 @@ const customerIdOf = (companyId: number, index: number) =>
 const productIdOf = (companyId: number, index: number) =>
   `00000000-0000-4000-a000-${String(companyId).padStart(4, '0')}${String(index).padStart(8, '0')}`
 
-/** Artículos 0–5 del mock de productos (los de la maqueta), con su nombre guardado por si el catálogo es el real. */
+/** Items 0–5 of the product mock (the mockup's), with their name stored in case the catalog is the real one. */
 const SEED_PRODUCTS: readonly { name: string; type: ProductType; price: string }[] = [
   { name: 'Consultoría administrativa', type: 'SERVICE', price: '18500.00' },
   { name: 'Implementación de procesos', type: 'SERVICE', price: '32000.00' },
@@ -94,8 +111,8 @@ const SEED_PRODUCTS: readonly { name: string; type: ProductType; price: string }
 type SeedRow = { request: CreateInvoiceRequest; partial?: boolean }
 
 /**
- * Clientes del mock de clientes: 0 Sarai Rodríguez y 1 Joan Manuel Vásquez (con RNC, a crédito), 2 Ángel Manuel Francis
- * Santana (sin documento), 3 Ana Pérez 1, 4 Farmacia 2 y 5 Carmen Báez 3.
+ * Customers of the customer mock: 0 Sarai Rodríguez and 1 Joan Manuel Vásquez (with an RNC, on credit), 2 Ángel Manuel
+ * Francis Santana (without a document), 3 Ana Pérez 1, 4 Farmacia 2 and 5 Carmen Báez 3.
  */
 function seedRows(companyId: number): SeedRow[] {
   const line = (product: number, quantity: string, discountPercent = '0.00', itbisRate = '18.00', exempt = false) => ({
@@ -128,7 +145,7 @@ function seedRows(companyId: number): SeedRow[] {
 
 const numberOf = (n: number) => `FAC-${String(n).padStart(6, '0')}`
 
-/** Asigna el siguiente NCF de la serie del comprobante: `B01` + 8 dígitos o `B02` + 8 dígitos. */
+/** Assigns the next NCF of the receipt's series: `B01`, `B02`, `B14` or `B15` plus 8 digits. */
 function nextNcf(current: CompanyStore, receiptType: ReceiptType): string {
   current.ncf[receiptType] += 1
   return `${NCF_SERIES[receiptType]}${String(current.ncf[receiptType]).padStart(8, '0')}`
@@ -136,7 +153,7 @@ function nextNcf(current: CompanyStore, receiptType: ReceiptType): string {
 
 function seed(companyId: number): CompanyStore {
   const current: CompanyStore = {
-    rows: [], nextNumber: 1, ncf: { CREDITO_FISCAL: 0, CONSUMIDOR_FINAL: 0 }, ncfRangeEnd: {}, idempotency: new Map(),
+    rows: [], nextNumber: 1, ncf: { CREDITO_FISCAL: 0, CONSUMIDOR_FINAL: 0, REGIMEN_ESPECIAL: 0, GUBERNAMENTAL: 0 }, ncfRangeEnd: {}, idempotency: new Map(), creditNotes: 0,
   }
   seedRows(companyId).forEach(({ request, partial }, i) => {
     const at = new Date(SEED_BASE_TIME + i * 3 * DAY_MS).toISOString()
@@ -164,24 +181,30 @@ function companyStore(companyId: number): CompanyStore {
   return current
 }
 
-/** Vacía la memoria (entre tests). */
+/** Empties the memory (between tests). */
 export function resetInvoicesMock(): void {
   store.clear()
 }
 
-/** Agota la serie del comprobante: la próxima emisión con ese tipo responde 400 en `receiptType` (tests). */
+/** Exhausts the receipt's series: the next issue with that type answers 400 in `receiptType` (tests). */
 export function exhaustNcfSequence(companyId: number, receiptType: ReceiptType): void {
   const current = companyStore(companyId)
   current.ncfRangeEnd[receiptType] = current.ncf[receiptType]
 }
 
-/** Fuera del rango autorizado no se emite ni se consume nada. */
+/** Outside the authorized range nothing is issued or consumed. */
 const isExhausted = (current: CompanyStore, receiptType: ReceiptType) =>
   current.ncf[receiptType] >= (current.ncfRangeEnd[receiptType] ?? 99_999_999)
 
 const exhausted = () => invalid([`receiptType: ${NCF_EXHAUSTED}`])
 
-// === Respuestas derivadas ===
+// === Derived responses ===
+
+/** Who issues the sample invoices. */
+export const MOCK_ISSUER = { name: 'Ferretería Central', taxId: '131000009' }
+export const MOCK_ISSUER_DETAILS: IssuerDetails = {
+  legalName: 'Ferretería Central SRL', address: 'Av. Duarte 10', municipality: 'Santiago de los Caballeros', province: 'Santiago', email: 'ventas@central.example',
+}
 
 function toDetail(companyId: number, s: Stored): InvoiceDetail {
   const r = s.request
@@ -189,36 +212,46 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
     const line = { ...input, discountPercent: input.discountPercent ?? '0.00' }
     return {
       productId: line.productId, productName: s.products[i]?.name ?? UNKNOWN_PRODUCT, productType: s.products[i]?.type ?? 'PRODUCT',
+      unit: s.products[i]?.unit ?? null,
       quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: line.itbisRate,
       itbisExempt: line.itbisExempt === true,
       ...calculateLineAmounts(line),
     }
   })
-  const totals = sumAmounts(lines)
+  const taxes = { ...NO_ADDED_TAXES, ...r.taxes }
+  const totals = withTaxes(sumAmounts(lines), taxes)
   const issued = r.status === 'ISSUED'
-  // Al emitir: contado queda cobrada (saldo 0) y crédito, pendiente por el total.
-  const balance = !issued ? '0.00' : s.balanceOverride ?? (r.paymentCondition === 'CREDIT' ? totals.total : '0.00')
+  // When issuing: cash ends up collected (balance 0) and credit, outstanding for the total.
+  const notes = s.creditNotes ?? []
+  const credited = addMoney(...notes.map((n) => n.totals.total))
+  const initial = !issued ? '0.00' : s.balanceOverride ?? (r.paymentCondition === 'CREDIT' ? totals.total : '0.00')
+  // A note lowers the balance first; the rest was returned.
+  const balance = subtractMoney(initial, subtractMoney(credited, addMoney(...notes.map((n) => n.refunded))))
   let paymentStatus: PaymentStatus | null = null
-  if (issued) paymentStatus = balance === '0.00' ? 'PAID' : balance === totals.total ? 'PENDING' : 'PARTIAL'
+  if (issued) paymentStatus = balance === '0.00' ? 'PAID' : balance === subtractMoney(totals.total, credited) ? 'PENDING' : 'PARTIAL'
   return {
     id: s.id, companyId, number: s.number, status: r.status, receiptType: r.receiptType, ncf: s.ncf,
     customerId: r.customerId, customerName: s.customerName, customerTaxId: s.customerTaxId,
+    issuerName: issued ? MOCK_ISSUER.name : null, issuerTaxId: issued ? MOCK_ISSUER.taxId : null,
+    issuer: issued ? MOCK_ISSUER_DETAILS : null, ncfExpiresOn: issued && r.receiptType !== 'CONSUMIDOR_FINAL' ? '2027-12-31' : null,
     paymentCondition: r.paymentCondition, issueDate: r.issueDate, dueDate: r.dueDate ?? null, notes: r.notes ?? null,
-    lines, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
-    electronic: null,
+    paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
+    lines, incomeType: r.incomeType ?? 'OPERATIONS', taxes, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
+    credited, isrWithheld: '0.00', itbisWithheld: '0.00', electronic: null,
+    quote: s.quote ? { id: s.quote.id, number: s.quote.number } : null, recurringInvoiceId: s.recurring?.id ?? null,
   }
 }
 
 const toSummary = (d: InvoiceDetail): InvoiceSummary => ({
   id: d.id, number: d.number, customerId: d.customerId, customerName: d.customerName, issueDate: d.issueDate, dueDate: d.dueDate,
   paymentCondition: d.paymentCondition, total: d.totals.total, balance: d.balance, paymentStatus: d.paymentStatus, status: d.status,
-  electronicStatus: d.electronic?.status ?? null,
+  credited: d.credited, electronicStatus: d.electronic?.status ?? null,
 })
 
-/** Sin borradores (ni anuladas, cuando existan). */
+/** Without drafts and net of credit notes. */
 function totalsOf(rows: readonly InvoiceDetail[]): InvoicesTotals {
   const issued = rows.filter((d) => d.status === 'ISSUED')
-  const invoiced = addMoney(...issued.map((d) => d.totals.total))
+  const invoiced = addMoney(...issued.map((d) => subtractMoney(d.totals.total, d.credited)))
   const outstanding = addMoney(...issued.map((d) => d.balance))
   return { invoiced, collected: subtractMoney(invoiced, outstanding), outstanding, count: issued.length }
 }
@@ -226,9 +259,9 @@ function totalsOf(rows: readonly InvoiceDetail[]): InvoicesTotals {
 const matches = (d: InvoiceDetail, search: string) =>
   [d.number, d.ncf, d.customerName].some((v) => v != null && fold(v).includes(fold(search)))
 
-// === Validación ===
+// === Validation ===
 
-/** Errores `campo: mensaje` (uno por campo, rutas como `lines[0].quantity`) o el cuerpo normalizado y el cliente. */
+/** Errors `field: message` (one per field, paths like `lines[0].quantity`) or the normalized body and the customer. */
 export function validateInvoice(companyId: number, raw: unknown):
   { errors: string[] } | { request: CreateInvoiceRequest; customer: { fullName: string; taxId: string | null } } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
@@ -237,11 +270,13 @@ export function validateInvoice(companyId: number, raw: unknown):
   const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
-  // Incluye `ncf`: el número fiscal lo asigna el servidor, el cliente nunca lo envía.
+  // Includes `ncf`: the server assigns the tax number, the client never sends it.
   for (const key of Object.keys(body)) if (!FIELDS.includes(key)) add(key, NOT_ALLOWED)
   for (const key of TEXT_FIELDS) if (body[key] !== undefined && typeof body[key] !== 'string') add(key, 'Debe ser texto')
   if (body.status !== 'DRAFT' && body.status !== 'ISSUED') add('status', 'Valor no permitido. Valores: DRAFT, ISSUED')
   if (body.paymentCondition === 'CASH' && body.dueDate !== undefined) add('dueDate', 'Solo aplica con pago a crédito')
+  if (body.paymentCondition === 'CREDIT') for (const key of CASH_PAYMENT_FIELDS) if (body[key] !== undefined) add(key, ONLY_CASH)
+  if (body.paymentAccount !== undefined && !UUID.test(text(body.paymentAccount))) add('paymentAccount', 'Debe ser un UUID')
 
   if (body.lines !== undefined && !Array.isArray(body.lines)) add('lines', 'Debe ser una lista')
   const rawLines = (Array.isArray(body.lines) ? body.lines : []).map((line, i) => {
@@ -256,6 +291,9 @@ export function validateInvoice(companyId: number, raw: unknown):
     return l
   })
 
+  const taxes = (body.taxes && typeof body.taxes === 'object' ? body.taxes : {}) as Partial<AddedTaxes>
+  for (const key of Object.keys(taxes)) if (!(key in NO_ADDED_TAXES)) add(`taxes.${key}`, NOT_ALLOWED)
+
   const customerId = text(body.customerId)
   const customer = customerId ? findMockCustomer(companyId, customerId) : null
   if (customerId && !customer) add('customerId', 'Debe ser un cliente de la empresa')
@@ -263,11 +301,16 @@ export function validateInvoice(companyId: number, raw: unknown):
 
   const input: InvoiceFormValues = {
     customerId,
-    // Un cliente desconocido ya tiene su error: no se suma el del crédito fiscal.
+    // An unknown customer already has its error: the tax credit one is not added.
     customerTaxId: customer ? customer.taxId ?? '' : '-',
     receiptType: text(body.receiptType) as InvoiceFormValues['receiptType'],
     paymentCondition: text(body.paymentCondition) as InvoiceFormValues['paymentCondition'],
     issueDate: text(body.issueDate), dueDate: text(body.dueDate), notes: text(body.notes),
+    // A draft may not carry the payment method: the form's schema always has one.
+    paymentMethod: (body.paymentMethod === undefined ? 'CASH' : text(body.paymentMethod)) as CashPaymentValues['paymentMethod'],
+    paymentAccount: text(body.paymentAccount), paymentReference: text(body.paymentReference),
+    incomeType: (body.incomeType ?? 'OPERATIONS') as InvoiceFormValues['incomeType'],
+    taxes: { ...addedTaxesFormValues({ ...NO_ADDED_TAXES, ...taxes }), added: true },
     lines: rawLines.map((l) => ({
       productId: text(l.productId), quantity: text(l.quantity), unitPrice: text(l.unitPrice),
       discountPercent: l.discountPercent === undefined ? '0' : text(l.discountPercent),
@@ -275,16 +318,18 @@ export function validateInvoice(companyId: number, raw: unknown):
     })),
   }
   const parsed = invoiceSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
-  // El campo `itbis` del formulario es `itbisRate` en el contrato.
-  for (const issue of parsed.error?.issues ?? []) add(toApiPath(issue.path).replace(/\.itbis$/, '.itbisRate') || 'body', issue.message)
+  // The form's `itbis` field is `itbisRate` in the contract.
+  for (const issue of parsed.error?.issues ?? []) add(toApiPath(issue.path).replace(/\.itbis$/, '.itbisRate').replace('taxes.added', 'taxes') || 'body', issue.message)
 
   input.lines.forEach((line, i) => {
     const product = findMockProduct(companyId, line.productId)
     if (product && product.status !== 'ACTIVE') add(`lines[${i}].productId`, 'Debe ser un producto o servicio activo del catálogo')
   })
-  // Como Billing Service: emitir exige existencias para la suma de las líneas de cada producto.
+  // Like Billing Service: issuing requires stock for the sum of each product's lines.
   if (parsed.success && body.status === 'ISSUED') {
     if (input.issueDate > todayIso()) add('issueDate', DATE_IN_FUTURE)
+    if (body.paymentCondition === 'CASH' && body.paymentMethod === undefined) add('paymentMethod', REQUIRED)
+    for (const { path, message } of cashPaymentIssues(parsed.data)) add(path, message)
     const stocks = Object.fromEntries(input.lines.map((l) => {
       const product = findMockProduct(companyId, l.productId)
       return [l.productId, product?.type === 'PRODUCT' ? product.currentStock ?? null : null]
@@ -292,8 +337,9 @@ export function validateInvoice(companyId: number, raw: unknown):
     for (const { index, available } of linesOverStock(input.lines, stocks)) add(`lines[${index}].quantity`, insufficientStock(available))
   }
   if (errors.size > 0 || !parsed.success || !customer) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
-  // Como Billing Service: el precio unitario es el del catálogo, no el que envía el formulario.
+  // Like Billing Service: the unit price is the catalog's, not the one the form sends.
   const request = toInvoiceRequest(parsed.data, body.status as InvoiceStatus)
+  if (body.paymentMethod === undefined) delete request.paymentMethod
   const priced = {
     ...request,
     lines: request.lines.map((l) => ({ ...l, unitPrice: findMockProduct(companyId, l.productId)?.price ?? l.unitPrice })),
@@ -301,12 +347,51 @@ export function validateInvoice(companyId: number, raw: unknown):
   return { request: priced, customer }
 }
 
+const pricesOf = (lines: readonly InvoiceLine[]) => Object.fromEntries(lines.map((l) => [l.productId, l.unitPrice]))
+
+type DraftSource = Pick<InvoiceDetail, 'customerId' | 'customerName' | 'customerTaxId' | 'issueDate' | 'dueDate' | 'notes' | 'lines'> & Pick<CreateInvoiceRequest, 'incomeType'>
+
+/** A draft with the lines and prices of another document; on credit if it carries a due date. */
+function addDraft(companyId: number, source: DraftSource, origin: Pick<Stored, 'quote' | 'recurring'>): { id: string; number: string } {
+  const current = companyStore(companyId)
+  const now = new Date().toISOString()
+  const draft: Stored = {
+    id: crypto.randomUUID(), number: numberOf(current.nextNumber),
+    request: {
+      customerId: source.customerId, receiptType: source.customerTaxId ? 'CREDITO_FISCAL' : 'CONSUMIDOR_FINAL',
+      paymentCondition: source.dueDate ? 'CREDIT' : 'CASH', issueDate: source.issueDate, status: 'DRAFT',
+      ...(source.dueDate ? { dueDate: source.dueDate } : {}), ...(source.notes ? { notes: source.notes } : {}),
+      incomeType: source.incomeType ?? 'OPERATIONS',
+      lines: source.lines.map((l) => ({
+        productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice, discountPercent: l.discountPercent, itbisRate: l.itbisRate,
+        ...(l.itbisExempt ? { itbisExempt: true as const } : {}),
+      })),
+    },
+    customerName: source.customerName, customerTaxId: source.customerTaxId,
+    products: source.lines.map((l) => ({ name: l.productName, type: l.productType, unit: l.unit ?? undefined })),
+    ncf: null, version: 0, createdAt: now, updatedAt: now, ...origin,
+  }
+  current.nextNumber += 1
+  current.rows.push(draft)
+  return { id: draft.id, number: draft.number }
+}
+
+export const createMockDraftFromQuote = (companyId: number, quote: QuoteDetail) =>
+  addDraft(companyId, { ...quote, issueDate: todayIso(), dueDate: null }, {
+    quote: { id: quote.id, number: quote.number, prices: pricesOf(quote.lines) },
+  })
+
+export const createMockDraftFromRecurring = (companyId: number, recurring: RecurringDetail, issueDate: string) =>
+  addDraft(companyId, { ...recurring, issueDate, dueDate: recurring.creditDays ? addDays(issueDate, recurring.creditDays) : null }, {
+    recurring: { id: recurring.id, prices: pricesOf(recurring.lines) },
+  })
+
 const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
 
-/** Nombre y tipo de cada línea: del mock de productos si lo conoce; si no (catálogo real), genérico. */
+/** Name and type of each line: from the product mock if it knows it; if not (real catalog), generic. */
 const productsOf = (companyId: number, request: CreateInvoiceRequest) => request.lines.map((line) => {
   const product = findMockProduct(companyId, line.productId)
-  return { name: product?.name ?? UNKNOWN_PRODUCT, type: product?.type ?? 'PRODUCT' as const }
+  return { name: product?.name ?? UNKNOWN_PRODUCT, type: product?.type ?? 'PRODUCT' as const, unit: product?.unit }
 })
 
 export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
@@ -350,11 +435,11 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const key = request.headers.get('Idempotency-Key')
       if (!key || !UUID.test(key)) return invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
       const body: unknown = await request.json().catch(() => null)
-      // Desde aquí no hay `await`: dos peticiones con la misma clave no pueden cruzarse.
+      // From here on there is no `await`: two requests with the same key cannot interleave.
       const current = companyStore(companyId)
       const repeated = current.idempotency.get(key)
       const previous = repeated && current.rows.find((s) => s.id === repeated)
-      // La misma clave devuelve lo que se creó la primera vez, sin crear otra factura ni gastar otro NCF.
+      // The same key returns what was created the first time, without creating another invoice or using up another NCF.
       if (previous) return respond(201, true, 'Factura registrada correctamente', toDetail(companyId, previous))
       const result = validateInvoice(companyId, body)
       if ('errors' in result) return invalid(result.errors)
@@ -371,7 +456,7 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       current.idempotency.set(key, created.id)
       return respond(201, true, 'Factura registrada correctamente', toDetail(companyId, created))
     }),
-    // Sin límite de facturas, como el backend sin cobro configurado.
+    // Without an invoice limit, like the backend without charging configured.
     http.get(`${collection}/usage`, () => respond(200, true, 'Consumo de facturas', { used: 0, max: null })),
     http.get(`${collection}/:id`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -379,6 +464,47 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       if (typeof companyId !== 'number') return companyId
       const found = companyStore(companyId).rows.find((s) => s.id === params.id)
       return found ? respond(200, true, 'Factura obtenida', toDetail(companyId, found)) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.get(`${collection}/:id/credit-notes`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const found = companyStore(companyId).rows.find((s) => s.id === params.id)
+      return found ? respond(200, true, 'Notas de crédito obtenidas', found.creditNotes ?? []) : respond(404, false, NOT_FOUND, null)
+    }),
+    http.post(`${collection}/:id/credit-notes`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const body = await request.json() as CreateCreditNoteRequest
+      const current = companyStore(companyId)
+      const found = current.rows.find((s) => s.id === params.id)
+      if (!found) return respond(404, false, NOT_FOUND, null)
+      if (body.invoiceVersion !== found.version) return maskedConflict()
+      const invoice = toDetail(companyId, found)
+      const notes = found.creditNotes ?? []
+      const left = quantitiesLeft(invoice.lines, notes)
+      const over = body.lines.findIndex((l) => Number(l.quantity) > Number(left[l.line]))
+      if (over >= 0) return invalid([`lines[${over}].quantity: ${onlyLeft(left[body.lines[over].line])}`])
+      const quantities = invoice.lines.map((_, i) => body.lines.find((l) => l.line === i)?.quantity ?? '')
+      const { lines: credited, taxes, totals, refund } = creditPreview(invoice, left, quantities)
+      if (refund !== '0.00' && !body.refundAccount) return invalid([`refundAccount: ${REQUIRED}`])
+      current.creditNotes += 1
+      const note: CreditNote = {
+        id: crypto.randomUUID(), number: `NC-${String(current.creditNotes).padStart(6, '0')}`,
+        ncf: `B04${String(current.creditNotes).padStart(8, '0')}`, invoiceId: found.id, invoiceNumber: found.number,
+        invoiceNcf: found.ncf ?? '', customerName: found.customerName, customerTaxId: found.customerTaxId,
+        issuerName: MOCK_ISSUER.name, issuerTaxId: MOCK_ISSUER.taxId, issuer: MOCK_ISSUER_DETAILS,
+        itbisExcluded: excludesItbis(invoice), issueDate: todayIso(), reason: body.reason, restocked: body.restock,
+        lines: invoice.lines.flatMap((line, i) => {
+          const amounts = credited[i]
+          return amounts ? [{ ...line, line: i, quantity: quantities[i], ...amounts }] : []
+        }),
+        totals, taxes, refunded: refund, refundMethod: body.refundMethod ?? null, refundAccount: body.refundAccount ?? null,
+        refundReference: body.refundReference ?? null, createdBy: 'Ana Pérez', createdAt: new Date().toISOString(), electronic: null,
+      }
+      current.rows = current.rows.map((s) => (s === found ? { ...found, creditNotes: [...notes, note], version: found.version + 1 } : s))
+      return respond(201, true, 'Nota de crédito emitida', note)
     }),
     http.put(`${collection}/:id`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -391,11 +517,15 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const result = validateInvoice(companyId, rest)
       if ('errors' in result) return invalid([...result.errors, ...errors])
       if (errors.length > 0) return invalid(errors)
-      // Una factura emitida es inmutable; un borrador solo se edita con su versión actual.
+      // An issued invoice is immutable; a draft is only edited with its current version.
       if (found.request.status === 'ISSUED' || version !== found.version) return maskedConflict()
       if (result.request.status === 'ISSUED' && isExhausted(current, result.request.receiptType)) return exhausted()
+      // What was agreed is respected even if the catalog has changed.
+      const saved = {
+        ...result.request, lines: result.request.lines.map((l) => ({ ...l, unitPrice: (found.quote ?? found.recurring)?.prices[l.productId] ?? l.unitPrice })),
+      }
       const updated: Stored = {
-        ...found, request: result.request, customerName: result.customer.fullName, customerTaxId: result.customer.taxId,
+        ...found, request: saved, customerName: result.customer.fullName, customerTaxId: result.customer.taxId,
         products: productsOf(companyId, result.request),
         ncf: result.request.status === 'ISSUED' ? nextNcf(current, result.request.receiptType) : null,
         version: found.version + 1, updatedAt: new Date().toISOString(),

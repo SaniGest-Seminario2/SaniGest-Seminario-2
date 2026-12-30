@@ -1,17 +1,18 @@
 package com.sanigest.purchasing.enums;
 
 /**
- * Tipo de operación. Decide los campos que se admiten y los permisos que exige: compras y activos usan
- * {@code PURCHASES_*}; gastos, {@code EXPENSES_*} (docs/company-rbac.md). El reparto vive aquí y no en el cliente.
+ * Operation type. It decides the fields that are accepted and the permissions it requires: purchases and assets
+ * use {@code PURCHASES_*}; expenses, {@code EXPENSES_*} (docs/company-rbac.md). The split lives here and not in
+ * the client.
  */
 public enum PurchaseType {
-    /** Productos del catálogo, con recepción de mercancía. */
+    /** Catalog products, with receipt of goods. */
     PURCHASE(PurchasingPermission.PURCHASES_READ, PurchasingPermission.PURCHASES_CREATE,
         PurchasingPermission.PURCHASES_UPDATE),
-    /** Gasto operativo con un único importe. */
+    /** Operating expense with a single amount. */
     EXPENSE(PurchasingPermission.EXPENSES_READ, PurchasingPermission.EXPENSES_CREATE,
         PurchasingPermission.EXPENSES_UPDATE),
-    /** Activo fijo, con líneas descriptivas. */
+    /** Fixed asset, with descriptive lines. */
     ASSET(PurchasingPermission.PURCHASES_READ, PurchasingPermission.PURCHASES_CREATE,
         PurchasingPermission.PURCHASES_UPDATE);
 
@@ -29,6 +30,6 @@ public enum PurchaseType {
     public PurchasingPermission createPermission() { return create; }
     public PurchasingPermission updatePermission() { return update; }
 
-    /** Compras y activos llevan líneas; los gastos, un importe. */
+    /** Purchases and assets have lines; expenses, one amount. */
     public boolean hasLines() { return this != EXPENSE; }
 }

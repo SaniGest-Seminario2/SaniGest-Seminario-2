@@ -32,20 +32,20 @@ function renderMembers(path = '/team/members') {
 
 const rowOf = async (text: RegExp) => (await screen.findByText(text)).closest('tr') as HTMLElement
 
-/** Abre "Ver detalle" de la fila y devuelve el diálogo. */
+/** Opens the row's "Ver detalle" and returns the dialog. */
 async function openDetail(text: RegExp) {
   await userEvent.click(within(await rowOf(text)).getByRole('button', { name: 'Ver detalle' }))
   return screen.findByRole('dialog')
 }
 
-/** Las acciones viven en el detalle (como en la maqueta). */
+/** The actions live in the detail (as in the mockup). */
 async function openAction(text: RegExp, action: string) {
   const detail = await openDetail(text)
   await userEvent.click(within(detail).getByRole('button', { name: action }))
 }
 
 describe('MembersTab', () => {
-  it('lista con "Tú" y guarda filtros y página en la URL', async () => {
+  it('lists with "Tú" and stores filters and page in the URL', async () => {
     mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const urls: URL[] = []
     useMembers((url) => urls.push(url))
@@ -64,18 +64,18 @@ describe('MembersTab', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?status=SUSPENDED&role=CASHIER'))
   })
 
-  it('muestra nombre, correo, rol, estado e ingreso que envía el backend', async () => {
+  it('shows the name, email, role, status and joining date the backend sends', async () => {
     mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const state = useMembers()
     state.list[1] = { ...member(ANA, 'BILLER'), firstName: 'Ana', lastName: 'Martínez', email: 'ana@pyme.do' }
     renderMembers()
     const row = await rowOf(/^Ana Martínez$/)
     expect(within(row).getByText('ana@pyme.do')).toBeTruthy()
-    // Sin perfil (servicio de usuarios caído) la fila se muestra igual, con "—" en el correo.
+    // Without a profile (user service down) the row is shown anyway, with "—" in the email.
     expect(within(await rowOf(/Miembro · /)).getByText('—')).toBeTruthy()
   })
 
-  it('busca usuarios con debounce, guarda `q` en la URL y vuelve a la primera página', async () => {
+  it('debounced user search, stores `q` in the URL and goes back to the first page', async () => {
     mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const urls: URL[] = []
     useMembers((url) => urls.push(url))
@@ -86,7 +86,7 @@ describe('MembersTab', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?q=ana'))
     await waitFor(() => expect(urls.at(-1)?.searchParams.get('q')).toBe('ana'))
     expect(urls.at(-1)?.searchParams.get('page')).toBe('0')
-    // Una sola consulta con el texto final, no una por tecla.
+    // A single query with the final text, not one per keystroke.
     expect(urls.filter((u) => u.searchParams.has('q'))).toHaveLength(1)
 
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Buscar usuario' }))
@@ -94,7 +94,7 @@ describe('MembersTab', () => {
     await waitFor(() => expect(urls.at(-1)?.searchParams.has('q')).toBe(false))
   })
 
-  it('lee `q` de la URL al cargar', async () => {
+  it('reads `q` from the URL on load', async () => {
     mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const urls: URL[] = []
     useMembers((url) => urls.push(url))
@@ -104,7 +104,7 @@ describe('MembersTab', () => {
     expect((screen.getByRole('searchbox', { name: 'Buscar usuario' }) as HTMLInputElement).value).toBe('luis')
   })
 
-  it('ignora filtros inválidos de la URL', async () => {
+  it('ignores invalid filters from the URL', async () => {
     mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const urls: URL[] = []
     useMembers((url) => urls.push(url))
@@ -115,7 +115,7 @@ describe('MembersTab', () => {
     expect(urls[0].searchParams.get('page')).toBe('0')
   })
 
-  it('cambia el rol y avisa "Rol actualizado"', async () => {
+  it('changes the role and shows "Rol actualizado"', async () => {
     mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const state = useMembers()
     let body: unknown
@@ -125,7 +125,7 @@ describe('MembersTab', () => {
       return ok(member(ANA, 'VIEWER'))
     }))
     renderMembers()
-    // Un ADMIN no puede asignar ADMIN ni administrarse a sí mismo.
+    // An ADMIN can neither assign ADMIN nor manage themselves.
     const self = await openDetail(/^Tú$/)
     expect(within(self).queryByRole('button', { name: 'Cambiar rol' })).toBeNull()
     await userEvent.click(within(self).getByText('Cerrar', { selector: 'button' }))
@@ -139,7 +139,7 @@ describe('MembersTab', () => {
     await waitFor(async () => expect(within(await rowOf(/Miembro · 22222222/)).getByText('Consulta')).toBeTruthy())
   })
 
-  it('suspende solo tras confirmar', async () => {
+  it('suspends only after confirming', async () => {
     mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     useMembers()
     let calls = 0
@@ -156,7 +156,7 @@ describe('MembersTab', () => {
     expect(calls).toBe(1)
   })
 
-  it('409: explica el conflicto y recarga la lista', async () => {
+  it('409: explains the conflict and reloads the list', async () => {
     mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const state = useMembers()
     server.use(http.post(apiUrl('/companies/1/members/:userId/reactivate'), () => fail(409, 'Conflicto')))
@@ -168,7 +168,7 @@ describe('MembersTab', () => {
     await waitFor(() => expect(state.gets).toBeGreaterThan(before))
   })
 
-  it('504: una sola llamada, sin reintento, y recarga para verificar', async () => {
+  it('504: a single call, without retry, and reloads to verify', async () => {
     mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const state = useMembers()
     let calls = 0

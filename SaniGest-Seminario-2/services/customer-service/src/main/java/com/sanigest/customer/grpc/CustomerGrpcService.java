@@ -3,7 +3,11 @@ package com.sanigest.customer.grpc;
 import com.sanigest.contract.customer.v1.CreateCustomerRequest;
 import com.sanigest.contract.customer.v1.CustomerResponse;
 import com.sanigest.contract.customer.v1.CustomerServiceGrpc;
+import com.sanigest.contract.customer.v1.FindCustomersRequest;
+import com.sanigest.contract.customer.v1.FindCustomersResponse;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
+import com.sanigest.contract.customer.v1.ImportCustomersRequest;
+import com.sanigest.contract.customer.v1.ImportCustomersResponse;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.ListCustomersResponse;
 import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
@@ -14,20 +18,24 @@ import com.sanigest.customer.service.CustomerFacade;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
+import com.sanigest.validation.DominicanTaxId;
 
 import io.grpc.stub.StreamObserver;
 
 import java.time.Duration;
+import java.util.Objects;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC. El JWT ya fue validado por {@code GrpcAuthenticationInterceptor} y el servicio llamante por
- * {@code ServiceAuthenticationInterceptor}; aquí se reenvía ese mismo JWT a User y Company Service.
+ * gRPC entry layer. {@code GrpcAuthenticationInterceptor} already validated the JWT and
+ * {@code ServiceAuthenticationInterceptor} the calling service; here that same JWT is forwarded to User and Company
+ * Service.
  * <p>
- * La solicitud contiene datos personales: nunca se registra ni su {@code toString()}. Solo IDs, códigos y duración.
+ * The request contains personal data: neither it nor its {@code toString()} is ever logged. Only IDs, codes and
+ * duration.
  */
 @Component
 public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImplBase {
@@ -35,6 +43,8 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
     private static final Logger log = LoggerFactory.getLogger(CustomerGrpcService.class);
     private static final String CREATE = "CreateCustomer";
     private static final String UPDATE = "UpdateCustomer";
+    private static final String IMPORT = "ImportCustomers";
+    private static final String FIND = "FindCustomers";
     private static final String GET = "GetCustomer";
     private static final String LIST = "ListCustomers";
 
@@ -48,7 +58,7 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
         this.metrics = metrics;
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
     @Override
     public void createCustomer(CreateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
         GrpcUnaryHandler.unary(log, CREATE, observer, () -> {
@@ -57,11 +67,34 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
         }, writeListener(CREATE));
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
     @Override
     public void updateCustomer(UpdateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE, observer,
             () -> mapper.toResponse(customers.update(mapper.toCommand(request), bearer())), writeListener(UPDATE));
+    }
+
+    /** The response is emitted after the commit. */
+    @Override
+    public void importCustomers(ImportCustomersRequest request, StreamObserver<ImportCustomersResponse> observer) {
+        GrpcUnaryHandler.unary(log, IMPORT, observer, () -> {
+            var result = customers.importAll(request.getCompanyId(), mapper.toCommands(request),
+                request.getValidateOnly(), bearer());
+            if (!request.getValidateOnly()) {
+                log.info("{}: companyId={}, new={}, existing={}", IMPORT, request.getCompanyId(), result.newCount(),
+                    result.existing().size());
+            }
+            return mapper.toResponse(result);
+        }, readListener(IMPORT));
+    }
+
+    @Override
+    public void findCustomers(FindCustomersRequest request, StreamObserver<FindCustomersResponse> observer) {
+        GrpcUnaryHandler.unary(log, FIND, observer, () -> {
+            mapper.validate(request);
+            var taxIds = request.getTaxIdsList().stream().map(DominicanTaxId::normalize).filter(Objects::nonNull).toList();
+            return mapper.toResponse(customers.find(request.getCompanyId(), taxIds, request.getFullNamesList(), bearer()));
+        }, readListener(FIND));
     }
 
     private GrpcUnaryHandler.Listener<CustomerResponse> writeListener(String operation) {
@@ -79,7 +112,7 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
         };
     }
 
-    /** Ficha. Solo lectura. */
+    /** Record. Read-only. */
     @Override
     public void getCustomer(GetCustomerRequest request, StreamObserver<CustomerResponse> observer) {
         GrpcUnaryHandler.unary(log, GET, observer, () -> {
@@ -92,7 +125,7 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
         }, readListener(GET));
     }
 
-    /** El texto de búsqueda puede ser un documento o teléfono: no se registra. */
+    /** The search text may be a document or a phone number: it is not logged. */
     @Override
     public void listCustomers(ListCustomersRequest request, StreamObserver<ListCustomersResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> {
@@ -105,6 +138,7 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
+    /** Metrics only. */
     private <T> GrpcUnaryHandler.Listener<T> readListener(String operation) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override

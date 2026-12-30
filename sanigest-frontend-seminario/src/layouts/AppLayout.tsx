@@ -1,24 +1,43 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Outlet, useLocation, useNavigationType } from 'react-router'
 import { SubscriptionBanner } from '@/features/subscription/SubscriptionBanner'
 import { Header } from './Header'
-import { APP_MODULES } from './modules'
+import { APP_MODULES, type AppModule } from './modules'
 import { Sidebar } from './Sidebar'
 import styles from './AppLayout.module.css'
+import { translator } from '@/shared/i18n'
 
-/** Layout de las pantallas de la aplicación (las de onboarding usan OnboardingLayout). */
-export function AppLayout() {
+const t = translator('layout')
+
+export type LayoutArea = 'company' | 'platform' | 'clients'
+
+type AppLayoutProps = {
+  modules?: readonly AppModule[]
+  /** `platform` (SaniGest's owners) and `clients` (accountant of several companies): with nothing of the active company (selector, assistant, notices). */
+  area?: LayoutArea
+}
+
+/** Layout of the application's screens (the onboarding ones use OnboardingLayout). */
+export function AppLayout({ modules = APP_MODULES, area = 'company' }: AppLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const sidebarId = useId()
   const menuButtonRef = useRef<HTMLButtonElement>(null)
-  // Cerrar con Escape o con el fondo devuelve el foco al botón que abrió el menú.
+  // Closing with Escape or with the backdrop returns the focus to the button that opened the menu.
   const closeMenu = () => {
     setMenuOpen(false)
     menuButtonRef.current?.focus()
   }
   const { pathname } = useLocation()
 
-  // En móvil el menú se cierra al navegar (ajuste durante el render, sin efecto) y con Escape.
+  // Each screen starts at the top. When going back it is not touched: the browser restores the list's position.
+  const navigationType = useNavigationType()
+  useEffect(() => {
+    if (navigationType !== 'POP' && window.scrollY > 0) window.scrollTo(0, 0)
+    // Only when the screen changes: the filters and the tabs change the search, not the route.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname])
+
+  // On mobile the menu closes when navigating (adjustment during render, without an effect) and with Escape.
   const [lastPathname, setLastPathname] = useState(pathname)
   if (pathname !== lastPathname) {
     setLastPathname(pathname)
@@ -37,13 +56,13 @@ export function AppLayout() {
 
   return (
     <div className={styles.app}>
-      <Sidebar id={sidebarId} modules={APP_MODULES} open={menuOpen} onNavigate={() => setMenuOpen(false)} />
-      {menuOpen && <button type="button" className={styles.scrim} aria-label="Cerrar menú" onClick={closeMenu} />}
+      <Sidebar id={sidebarId} modules={modules} home={area === 'company' ? undefined : `/${area}`} open={menuOpen} onNavigate={() => setMenuOpen(false)} />
+      {menuOpen && <button type="button" className={styles.scrim} aria-label={t('closeMenu')} onClick={closeMenu} />}
       <div className={styles.workspace}>
-        <Header modules={APP_MODULES} sidebarId={sidebarId} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)}
+        <Header modules={modules} area={area} sidebarId={sidebarId} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)}
           menuButtonRef={menuButtonRef} />
         <main className={styles.main}>
-          <SubscriptionBanner />
+          {area === 'company' && <SubscriptionBanner />}
           <Outlet />
         </main>
       </div>

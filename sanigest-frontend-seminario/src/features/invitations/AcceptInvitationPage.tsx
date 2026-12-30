@@ -4,18 +4,22 @@ import { useAppDispatch } from '@/app/hooks'
 import { selectCompany } from '@/features/company/lastCompany'
 import { useGetMyInvitationsQuery } from '@/features/session/sessionApi'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { ROLE_LABELS, type AcceptedInvitationBody } from '@/shared/types/session'
 import { Actions, Alert, Button, LinkButton, OnboardingLayout, onboardingStyles as s, Panel } from '@/shared/ui'
 import { useAcceptInvitationMutation, useDeclineInvitationMutation } from './invitationsApi'
 import styles from './invitations.module.css'
 import { ACCEPT_PATH, asPendingInvitation, takePendingInvitation, type PendingInvitation } from './pendingInvitation'
 
-const INVALID_LINK = 'El enlace no es válido o ya se usó.'
-const FORBIDDEN = 'No pudimos aceptar la invitación. Puede haber vencido, haber sido revocada o pertenecer a otro correo. Pide una nueva al administrador.'
-const CONFLICT = 'Ya eres miembro de esta empresa o la invitación ya fue aceptada.'
-const BAD_LINK = 'El enlace de invitación está incompleto o dañado.'
-const UNCERTAIN = 'No pudimos confirmar la respuesta. Puedes reintentar sin riesgo.'
-const CONSENT_REQUIRED = 'Debes marcar la casilla para aceptar la invitación.'
+const t = translator('onboarding')
+const common = translator('common')
+
+const INVALID_LINK = t('linkInvalid')
+const FORBIDDEN = t('acceptForbidden')
+const CONFLICT = t('acceptConflict')
+const BAD_LINK = t('linkDamaged')
+const UNCERTAIN = t('acceptUncertain')
+const CONSENT_REQUIRED = t('consentRequired')
 
 type Outcome =
   | { kind: 'accepted'; result: AcceptedInvitationBody }
@@ -24,8 +28,8 @@ type Outcome =
 
 export function AcceptInvitationPage() {
   const location = useLocation()
-  // Primero el state de navegación (enlace pegado en /invitations); si no, la capturada antes del login, que se borra
-  // del storage al tomarla. El token solo vive en el estado de esta página.
+  // First the navigation state (link pasted in /invitations); otherwise, the one captured before the login, which is
+  // deleted from storage when it is taken. The token only lives in this page's state.
   const [fromState] = useState(() => asPendingInvitation((location.state as { invitation?: unknown } | null)?.invitation))
   const [invitation] = useState<PendingInvitation | null>(() => fromState ?? takePendingInvitation())
   const [outcome, setOutcome] = useState<Outcome | null>(null)
@@ -39,21 +43,22 @@ export function AcceptInvitationPage() {
   const navigate = useNavigate()
   const busy = acceptState.isLoading || declineState.isLoading
 
-  // El state de navegación se guarda en el historial del navegador: se quita para que el token no siga ahí.
+  // The navigation state is kept in the browser's history: it is removed so that the token does not stay there.
   useEffect(() => {
     if (fromState !== null) navigate(ACCEPT_PATH, { replace: true, state: null })
   }, [fromState, navigate])
 
   if (invitation === null) {
     return (
-      <OnboardingLayout title="Únete a tu equipo">
+      <OnboardingLayout title={t('joinTitle')}>
         <Alert variant="error">{INVALID_LINK}</Alert>
-        <LinkButton to="/invitations" className={s.link}>Ver mis invitaciones</LinkButton>
+        <LinkButton to="/invitations" className={s.link}>{t('seeInvitations')}</LinkButton>
       </OnboardingLayout>
     )
   }
   const pending = invitation
-  // Datos de la empresa cruzando con mis invitaciones; si no aparece (p. ej. ya vencida), la tarjeta va sin ellos.
+  // The company's data by matching it with my invitations; if it does not appear (e.g. already expired), the card goes without
+  // it.
   const details = myInvitations?.find((i) => i.invitationId === pending.invitationId)
 
   async function onAccept(event?: FormEvent) {
@@ -84,10 +89,10 @@ export function AcceptInvitationPage() {
   if (outcome?.kind === 'accepted') {
     const { result } = outcome
     return (
-      <OnboardingLayout title="¡Te uniste al equipo!">
-        <Alert variant="success">Aceptaste la invitación. Tu rol es {ROLE_LABELS[result.role]}.</Alert>
+      <OnboardingLayout title={t('joined')}>
+        <Alert variant="success">{t('acceptedRole', { role: ROLE_LABELS[result.role] })}</Alert>
         <Button block onClick={() => { selectCompany(dispatch, result.companyId); navigate('/', { replace: true }) }}>
-          Ir a la empresa
+          {t('goToCompany')}
         </Button>
       </OnboardingLayout>
     )
@@ -95,32 +100,32 @@ export function AcceptInvitationPage() {
 
   if (outcome?.kind === 'declined') {
     return (
-      <OnboardingLayout title="Invitación rechazada">
-        <Alert variant="info">Rechazaste la invitación. Si fue un error, pide una nueva al administrador.</Alert>
-        <LinkButton to="/" className={s.link}>Continuar</LinkButton>
+      <OnboardingLayout title={t('declinedTitle')}>
+        <Alert variant="info">{t('declinedText')}</Alert>
+        <LinkButton to="/" className={s.link}>{t('continue')}</LinkButton>
       </OnboardingLayout>
     )
   }
 
   return (
-    <OnboardingLayout title="Únete a tu equipo" subtitle="Te invitaron a formar parte de una empresa en SaniGest.">
+    <OnboardingLayout title={t('joinTitle')} subtitle={t('joinSubtitle')}>
       {outcome?.kind === 'error' && (
         <Alert variant="error">
           <p>{outcome.message}</p>
-          {outcome.toCompanies && <p><Link to="/">Ir a mis empresas</Link></p>}
+          {outcome.toCompanies && <p><Link to="/">{t('goToCompanies')}</Link></p>}
         </Alert>
       )}
       {outcome?.kind === 'error' && !outcome.retry ? (
-        <LinkButton to="/invitations" className={s.link}>Ver mis invitaciones</LinkButton>
+        <LinkButton to="/invitations" className={s.link}>{t('seeInvitations')}</LinkButton>
       ) : (
-      <Panel as="article" aria-label="Invitación">
+      <Panel as="article" aria-label={t('invitation')}>
         {details ? (
           <>
             <h2>{details.companyName}</h2>
-            <p>Rol: {ROLE_LABELS[details.role]}</p>
+            <p>{t('roleIs', { role: ROLE_LABELS[details.role] })}</p>
           </>
         ) : (
-          <p>Al aceptar, tendrás acceso a la empresa con el rol que te asignaron.</p>
+          <p>{t('acceptNote')}</p>
         )}
         <form onSubmit={(event) => void onAccept(event)} noValidate className={s.form}>
           <div>
@@ -128,21 +133,21 @@ export function AcceptInvitationPage() {
               <input type="checkbox" checked={consent} required aria-required="true" aria-invalid={consentError}
                 aria-describedby={consentError ? consentId : undefined}
                 onChange={(event) => { setConsent(event.target.checked); setConsentError(false) }} />
-              Acepto incorporarme a esta empresa
+              {t('consent')}
             </label>
             {consentError && <p id={consentId} className={styles.error}>{CONSENT_REQUIRED}</p>}
           </div>
           <Actions>
-            <LinkButton to="/invitations" className={s.link}>Cancelar</LinkButton>
-            <Button type="submit" loading={acceptState.isLoading} loadingText="Aceptando…" disabled={busy}>
-              {outcome?.kind === 'error' && outcome.retry ? 'Reintentar' : 'Aceptar invitación'}
+            <LinkButton to="/invitations" className={s.link}>{common('cancel')}</LinkButton>
+            <Button type="submit" loading={acceptState.isLoading} loadingText={t('accepting')} disabled={busy}>
+              {outcome?.kind === 'error' && outcome.retry ? common('retry') : t('acceptInvitation')}
             </Button>
           </Actions>
         </form>
         <p className={styles.declineLine}>
-          ¿No quieres unirte?{' '}
+          {t('dontWant')}{' '}
           <Button variant="link" onClick={() => void onDecline()} loading={declineState.isLoading} disabled={busy}>
-            Rechazar invitación
+            {t('declineInvitation')}
           </Button>
         </p>
       </Panel>
@@ -152,7 +157,7 @@ export function AcceptInvitationPage() {
 }
 
 function acceptError(error: unknown): Outcome {
-  // Aceptar es idempotente para el mismo usuario: tras un 504 se puede repetir sin riesgo.
+  // Accepting is idempotent for the same user: after a 504 it can be repeated without risk.
   if (isUncertainWrite(error)) return { kind: 'error', message: UNCERTAIN, retry: true, toCompanies: false }
   if (isApiError(error)) {
     switch (error.status) {

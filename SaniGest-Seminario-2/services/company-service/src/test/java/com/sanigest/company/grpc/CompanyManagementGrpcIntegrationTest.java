@@ -92,9 +92,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * RPC de consulta y administración extremo a extremo por gRPC: JWT validado otra vez en Company Service, actor resuelto
- * por User Service (UUID interno, nunca el sub ni un campo del mensaje), validación de forma, RBAC, códigos gRPC,
- * propagación de la correlación y PostgreSQL real.
+ * Query and administration RPCs end to end over gRPC: JWT validated again in Company Service, actor resolved by User
+ * Service (internal UUID, never the sub or a message field), form validation, RBAC, gRPC codes, correlation propagation
+ * and a real PostgreSQL.
  */
 @Testcontainers
 @DataJpaTest(properties = {
@@ -105,11 +105,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
     CompanyQueryService.class, InvitationManagementService.class, MembershipManagementService.class,
-    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.config.SubscriptionConfig.class, AuditTrail.class, InvitationDeliveryOutbox.class,
+    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.config.SubscriptionConfig.class, AuditTrail.class, InvitationDeliveryOutbox.class,
     CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
-    CompanySettingsService.class
+    CompanySettingsService.class, com.sanigest.company.service.MonthClosingService.class,
+    com.sanigest.company.repository.MonthClosingRepository.class, com.sanigest.company.service.TaxFilingService.class,
+    com.sanigest.company.repository.TaxFilingRepository.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -125,6 +127,8 @@ class CompanyManagementGrpcIntegrationTest {
 
     @Autowired private CompanyQueryService queries;
     @Autowired private CompanySettingsService settingsService;
+    @Autowired private com.sanigest.company.service.MonthClosingService monthClosing;
+    @Autowired private com.sanigest.company.service.TaxFilingService taxFilings;
     @Autowired private InvitationManagementService invitationManagement;
     @Autowired private MembershipManagementService members;
     @Autowired private CompanyInvitationService invitations;
@@ -134,7 +138,7 @@ class CompanyManagementGrpcIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
 
     private final Map<String, UserResponse> users = new ConcurrentHashMap<>();
-    /** Simula User Service caído solo para GetUserProfiles (GetCurrentUser sigue respondiendo). */
+    /** Simulates User Service down only for GetUserProfiles (GetCurrentUser keeps responding). */
     private volatile boolean profilesUnavailable;
     private final List<AutoCloseable> resources = new ArrayList<>();
     private ValidatorFactory validation;
@@ -153,7 +157,8 @@ class CompanyManagementGrpcIntegrationTest {
         var meters = new SimpleMeterRegistry();
         var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
             new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService,
-            mock(com.sanigest.company.service.SubscriptionBilling.class));
+            mock(com.sanigest.company.service.SubscriptionBilling.class), mock(com.sanigest.company.service.CompanyActivity.class),
+            monthClosing, taxFilings);
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
                 new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),
@@ -194,14 +199,14 @@ class CompanyManagementGrpcIntegrationTest {
 
         var me = call(owner, client::getMyMembership,
             GetMyMembershipRequest.newBuilder().setCompanyId(company.getId()).build());
-        assertEquals(owner.id.toString(), me.getUserId(), "UUID interno de User Service, no el sub de Keycloak");
+        assertEquals(owner.id.toString(), me.getUserId(), "Internal UUID from User Service, not the Keycloak sub");
 
         var permissions = call(owner, client::getMyPermissions,
             GetMyPermissionsRequest.newBuilder().setCompanyId(company.getId()).build());
         assertTrue(permissions.getPermissionsList().contains("COMPANY_OWNERSHIP_TRANSFER"));
 
         var check = call(owner, checkPermissions(), CheckPermissionsRequest.newBuilder()
-            .setCompanyId(company.getId()).addPermissions("MEMBERS_REMOVE").addPermissions("COMPANY_DELETE").build());
+            .setCompanyId(company.getId()).addPermissions("MEMBERS_REMOVE").addPermissions("COMPANY_OWNERSHIP_TRANSFER").build());
         assertTrue(check.getAllowed());
 
         var stranger = user("stranger");
@@ -250,7 +255,7 @@ class CompanyManagementGrpcIntegrationTest {
             call(owner, client::suspendMember, target).getStatus());
         assertEquals(MembershipStatus.MEMBERSHIP_STATUS_ACTIVE,
             call(owner, client::reactivateMember, target).getStatus());
-        // El propio miembro no puede administrarse ni elevarse.
+        // The member can neither manage nor elevate themselves.
         assertEquals(Status.Code.PERMISSION_DENIED,
             failure(cashier, client::updateMemberRole, UpdateMemberRoleRequest.newBuilder()
                 .setCompanyId(company.getId()).setUserId(cashier.id.toString()).setRole(CompanyRole.COMPANY_ROLE_ADMIN).build())
@@ -260,7 +265,7 @@ class CompanyManagementGrpcIntegrationTest {
 
         var page = call(owner, client::listMembers,
             ListMembersRequest.newBuilder().setCompanyId(company.getId()).build());
-        assertEquals(1, page.getPage().getTotalElements(), "La baja no aparece por defecto");
+        assertEquals(1, page.getPage().getTotalElements(), "The removed member does not appear by default");
         assertEquals(20, page.getPage().getSize());
     }
 
@@ -295,7 +300,7 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(0, none.getMembersCount());
         assertEquals(0, none.getPage().getTotalElements());
 
-        // Sin MEMBERS_READ no se busca (ni se consulta User Service).
+        // Without MEMBERS_READ there is no search (nor is User Service queried).
         var outsider = user("outsider");
         assertEquals(Status.Code.PERMISSION_DENIED, failure(outsider, client::listMembers,
             ListMembersRequest.newBuilder().setCompanyId(company.getId()).setQuery("marta").build()).getCode());
@@ -313,7 +318,7 @@ class CompanyManagementGrpcIntegrationTest {
 
         var page = call(owner, client::listMembers, ListMembersRequest.newBuilder().setCompanyId(company.getId()).build());
         assertEquals(1, page.getMembersCount());
-        assertFalse(page.getMembers(0).hasEmail(), "Sin User Service el listado sigue, sin perfil");
+        assertFalse(page.getMembers(0).hasEmail(), "Without User Service the list goes on, without a profile");
 
         assertEquals(Status.Code.UNAVAILABLE, failure(owner, client::listMembers,
             ListMembersRequest.newBuilder().setCompanyId(company.getId()).setQuery("owner").build()).getCode());
@@ -359,7 +364,7 @@ class CompanyManagementGrpcIntegrationTest {
         var recipient = user("nuevo");
         users.put(recipient.token, users.get(recipient.token).toBuilder().setEmail("nuevo@example.com").build());
         var mine = call(recipient, client::listMyInvitations, ListMyInvitationsRequest.getDefaultInstance());
-        assertEquals(0, mine.getInvitationsCount(), "Una invitación revocada ya no se muestra");
+        assertEquals(0, mine.getInvitationsCount(), "A revoked invitation is no longer shown");
     }
 
     @Test
@@ -379,30 +384,26 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(admin.id.toString(), company2.getOwnerId());
     }
 
-    // --- Utilidades ---------------------------------------------------------------------------------------------
+    // --- Utilities ---------------------------------------------------------------------------------------------
 
     @FunctionalInterface
     private interface Rpc<Q, R> {
         void invoke(Q request, String authorization, StreamObserver<R> observer);
     }
 
-    /** checkPermissions tiene una variante bloqueante y otra asíncrona: el tipo destino elige la asíncrona. */
-    // --- Configuración de la empresa -------------------------------------------------------------------------
+    /** checkPermissions has a blocking and an asynchronous variant: the target type picks the asynchronous one. */
+    // --- Company settings -------------------------------------------------------------------------
 
     private static UpdateCompanySettingsRequest.Builder settingsRequest(long companyId, long version) {
         return UpdateCompanySettingsRequest.newBuilder().setCompanyId(companyId).setVersion(version)
             .setGeneral(GeneralSettings.newBuilder().setLanguage("es-DO").setTimezone("America/Santo_Domingo")
-                .setFiscalYearStartMonth(4).setDateFormat("YYYY-MM-DD").setQuantityDecimals(3))
+                .setFiscalYearStartMonth(4).setQuantityDecimals(3))
             .setFiscal(FiscalSettings.newBuilder().setItbisRate("16").setInvoicingMode("ELECTRONIC")
                 .addEnabledReceiptTypes("B02").addEnabledReceiptTypes("B01"))
-            .setFinance(FinanceSettings.newBuilder().setOpeningDate("2026-01-01").setOpeningCash("1500.5")
-                .setOpeningPettyCash("0").setOpeningBank("250000.00").setOpeningCardsReceivable("0.00")
-                .setDefaultCreditTermDays(45))
-            .setInventory(InventorySettings.newBuilder().setMainWarehouseName("Almacén central")
-                .setValuationMethod("FIFO").setLowStockAlert(true).setBlockSalesWithoutStock(false))
+            .setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(45))
+            .setInventory(InventorySettings.newBuilder().setLowStockAlert(true))
             .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol")
-                .setInvoiceFooter("Gracias").setQuotePrefix("COT-").setReceiptPrefix("REC-").setShowLogo(true)
-                .setShowContact(false));
+                .setInvoiceFooter("Gracias").setQuotePrefix("COT-").setReceiptPrefix("REC-"));
     }
 
     @Test
@@ -415,15 +416,12 @@ class CompanyManagementGrpcIntegrationTest {
 
         assertEquals(0, settings.getVersion());
         assertEquals("es-DO", settings.getGeneral().getLanguage());
-        assertEquals("DD/MM/YYYY", settings.getGeneral().getDateFormat());
         assertEquals(2, settings.getGeneral().getQuantityDecimals());
         assertEquals("18.00", settings.getFiscal().getItbisRate());
         assertEquals("UNSET", settings.getFiscal().getInvoicingMode());
         assertEquals(0, settings.getFiscal().getEnabledReceiptTypesCount());
-        assertEquals("0.00", settings.getFinance().getOpeningCash());
-        assertEquals("", settings.getFinance().getOpeningDate());
         assertEquals(30, settings.getFinance().getDefaultCreditTermDays());
-        assertEquals("Almacén general", settings.getInventory().getMainWarehouseName());
+        assertTrue(settings.getInventory().getLowStockAlert());
         assertEquals(company.getName(), settings.getDocuments().getInvoiceDisplayName());
         assertEquals("COT-", settings.getDocuments().getQuotePrefix());
         assertFalse(settings.hasUpdatedAt());
@@ -438,33 +436,91 @@ class CompanyManagementGrpcIntegrationTest {
         var saved = call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0).build());
         assertEquals(1, saved.getVersion());
         assertEquals("16.00", saved.getFiscal().getItbisRate());
-        assertEquals(List.of("B01", "B02"), saved.getFiscal().getEnabledReceiptTypesList(), "orden estable, sin repetidos");
-        assertEquals("1500.50", saved.getFinance().getOpeningCash());
-        assertEquals("2026-01-01", saved.getFinance().getOpeningDate());
-        assertEquals("FIFO", saved.getInventory().getValuationMethod());
-        assertEquals(owner.id.toString(), saved.getUpdatedBy(), "UUID interno del JWT, nunca del mensaje");
+        assertEquals(List.of("B01", "B02"), saved.getFiscal().getEnabledReceiptTypesList(), "stable order, without repeats");
+        assertEquals(45, saved.getFinance().getDefaultCreditTermDays());
+        assertTrue(saved.getInventory().getLowStockAlert());
+        assertEquals(owner.id.toString(), saved.getUpdatedBy(), "Internal UUID from the JWT, never from the message");
         assertTrue(saved.hasUpdatedAt());
 
         var read = call(owner, client::getCompanySettings,
             GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build());
         assertEquals(saved, read);
 
-        // Otra pestaña con la versión vieja: 409 sin aplicar nada.
+        // Another tab with the old version: 409 without applying anything.
         var stale = failure(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
-            .setInventory(InventorySettings.newBuilder().setMainWarehouseName("Otro").setValuationMethod("UNSET")).build());
+            .setInventory(InventorySettings.newBuilder().setLowStockAlert(false)).build());
         assertEquals(Status.Code.ALREADY_EXISTS, stale.getCode());
 
-        // Guardar sin cambios no sube la versión ni audita.
+        // Saving without changes neither raises the version nor audits.
         assertEquals(1, call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 1).build()).getVersion());
 
         var changed = call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 1)
-            .setFinance(settingsRequest(0, 0).getFinance().toBuilder().setOpeningCash("99.99")).build());
+            .setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(60)).build());
         assertEquals(2, changed.getVersion());
-        assertEquals("Almacén central", changed.getInventory().getMainWarehouseName());
+        assertEquals("Ferretería Sol", changed.getDocuments().getInvoiceDisplayName());
 
         assertEquals(List.of("version=1", "version=2"), jdbc.queryForList(
             "SELECT details FROM audit_events WHERE company_id = ? AND action = 'COMPANY_SETTINGS_UPDATED' "
                 + "ORDER BY occurred_at", String.class, company.getId()));
+    }
+
+    @Test
+    void aMonthIsClosedAndReopenedOverGrpcAndTravelsWithThePermissions() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+        var lastMonth = java.time.YearMonth.now(java.time.ZoneId.of("America/Santo_Domingo")).minusMonths(1);
+        var check = CheckPermissionsRequest.newBuilder().setCompanyId(company).addPermissions("INVOICES_CREATE").build();
+
+        var initial = call(owner, client::getMonthClosing, GetMonthClosingRequest.newBuilder().setCompanyId(company).build());
+        assertEquals("", initial.getClosedThrough());
+        assertEquals(lastMonth.toString(), initial.getLastClosableMonth());
+        assertEquals("", call(owner, checkPermissions(), check).getClosedThrough());
+
+        var closed = call(owner, client::closeMonth,
+            CloseMonthRequest.newBuilder().setCompanyId(company).setMonth(lastMonth.toString()).build());
+        assertEquals(lastMonth.atEndOfMonth().toString(), closed.getClosedThrough());
+        assertTrue(closed.getEvents(0).getClosed());
+        assertFalse(closed.getEvents(0).getActorName().isBlank());
+        assertEquals(closed.getClosedThrough(), call(owner, checkPermissions(), check).getClosedThrough());
+        // Whoever is not a member finds out nothing.
+        assertEquals("", call(user("stranger"), checkPermissions(), check).getClosedThrough());
+
+        profilesUnavailable = true;
+        var reopened = call(owner, client::reopenMonth, ReopenMonthRequest.newBuilder().setCompanyId(company)
+            .setMonth(lastMonth.toString()).setReason(" Faltó una compra ").build());
+        assertEquals(lastMonth.atDay(1).minusDays(1).toString(), reopened.getClosedThrough());
+        assertEquals("Faltó una compra", reopened.getEvents(0).getReason());
+        assertEquals("", reopened.getEvents(0).getActorName(), "without User Service, closing works without names");
+
+        var shape = failure(owner, client::reopenMonth,
+            ReopenMonthRequest.newBuilder().setCompanyId(company).setMonth("2026-13").setReason("ya").build());
+        assertEquals(Status.Code.INVALID_ARGUMENT, shape.getCode());
+        assertEquals("month: Debe ser un mes AAAA-MM; reason: Debe tener entre 5 y 300 caracteres", shape.getDescription());
+    }
+
+    @Test
+    void aFilingIsMarkedAndUndoneOverGrpc() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+        var today = java.time.LocalDate.now(java.time.ZoneId.of("America/Santo_Domingo"));
+        var month = java.time.YearMonth.from(today).minusMonths(1).toString();
+
+        var marked = call(owner, client::markTaxFiling, MarkTaxFilingRequest.newBuilder().setCompanyId(company)
+            .setMonth(month).setForm("IT1").setFiledOn(today.toString()).build());
+        assertEquals("IT1", marked.getFilings(0).getForm());
+        assertEquals(today.toString(), marked.getFilings(0).getFiledOn());
+        assertFalse(marked.getFilings(0).getActorName().isBlank());
+
+        var undone = call(owner, client::undoTaxFiling,
+            UndoTaxFilingRequest.newBuilder().setCompanyId(company).setMonth(month).setForm("IT1").build());
+        assertEquals(0, undone.getFilingsCount());
+        assertEquals(List.of(false, true), undone.getEventsList().stream().map(TaxFilingEvent::getFiled).toList());
+        assertEquals(undone, call(owner, client::getTaxFilings,
+            GetTaxFilingsRequest.newBuilder().setCompanyId(company).setMonth(month).build()));
+
+        var shape = failure(owner, client::markTaxFiling,
+            MarkTaxFilingRequest.newBuilder().setCompanyId(company).setMonth(month).setForm("609").setFiledOn("ayer").build());
+        assertEquals("filedOn: Debe ser una fecha AAAA-MM-DD; form: Debe ser 606, 607, 608 o IT1", shape.getDescription());
     }
 
     @Test
@@ -473,13 +529,10 @@ class CompanyManagementGrpcIntegrationTest {
         var company = companyOwnedBy(owner);
 
         var invalid = failure(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
-            .setGeneral(settingsRequest(0, 0).getGeneral().toBuilder().setFiscalYearStartMonth(2).setQuantityDecimals(5)
-                .setDateFormat("MM/DD"))
+            .setGeneral(settingsRequest(0, 0).getGeneral().toBuilder().setFiscalYearStartMonth(2).setQuantityDecimals(5))
             .setFiscal(FiscalSettings.newBuilder().setItbisRate("100.01").setInvoicingMode("UNSET")
-                .addEnabledReceiptTypes("B03"))
-            .setFinance(settingsRequest(0, 0).getFinance().toBuilder().setOpeningCash("-1").setOpeningBank("10.123")
-                .setDefaultCreditTermDays(400).setOpeningDate("2026-02-30"))
-            .setInventory(InventorySettings.newBuilder().setMainWarehouseName(" ").setValuationMethod("LIFO"))
+                .addEnabledReceiptTypes("B04"))
+            .setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(400))
             .setDocuments(settingsRequest(0, 0).getDocuments().toBuilder().setQuotePrefix("cot").setReceiptPrefix("")
                 .setInvoiceFooter("x".repeat(301)))
             .build());
@@ -489,18 +542,13 @@ class CompanyManagementGrpcIntegrationTest {
         for (String expected : List.of(
                 "general.fiscalYearStartMonth: Debe ser 1, 4, 7 o 10",
                 "general.quantityDecimals: Debe estar entre 0 y 4",
-                "general.dateFormat: Valor no permitido",
-                "fiscal.itbisRate: Debe estar entre 0 y 100, con hasta 2 decimales",
-                "fiscal.enabledReceiptTypes: Valor no permitido. Valores: B01, B02, B04, B14, B15",
-                "finance.openingCash: No puede ser negativo",
-                "finance.openingBank: Debe ser un monto válido con hasta 2 decimales",
-                "finance.openingDate: Debe ser una fecha válida",
+                "fiscal.itbisRate: Debe ser 18, 16 o 0",
+                "fiscal.enabledReceiptTypes: Valor no permitido. Valores: B01, B02, B14, B15",
                 "finance.defaultCreditTermDays: Debe ser un número entero entre 1 y 365",
-                "inventory.valuationMethod: Valor no permitido",
                 "documents.quotePrefix: Solo letras mayúsculas, números y guion",
                 "documents.receiptPrefix: Es obligatorio",
                 "documents.invoiceFooter: Debe tener como máximo 300 caracteres")) {
-            assertTrue(details.contains(expected), () -> "Falta «" + expected + "» en: " + details);
+            assertTrue(details.contains(expected), () -> "Missing «" + expected + "» in: " + details);
         }
 
         var missingSection = failure(owner, client::updateCompanySettings,
@@ -529,7 +577,10 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(1, call(accountant, client::getCompanySettings, get).getVersion());
         assertEquals(Status.Code.PERMISSION_DENIED,
             failure(accountant, client::updateCompanySettings, settingsRequest(company.getId(), 1).build()).getCode());
-        assertEquals(Status.Code.PERMISSION_DENIED, failure(cashier, client::getCompanySettings, get).getCode());
+        // Any member reads it (the forms use its values); only OWNER and ADMIN change it.
+        assertEquals(1, call(cashier, client::getCompanySettings, get).getVersion());
+        assertEquals(Status.Code.PERMISSION_DENIED,
+            failure(cashier, client::updateCompanySettings, settingsRequest(company.getId(), 1).build()).getCode());
         var foreign = failure(stranger, client::getCompanySettings, get);
         var missing = failure(stranger, client::getCompanySettings,
             GetCompanySettingsRequest.newBuilder().setCompanyId(987_654_321L).build());
@@ -548,22 +599,32 @@ class CompanyManagementGrpcIntegrationTest {
         var get = GetInvoiceSenderRequest.newBuilder().setCompanyId(company.getId()).build();
         Rpc<GetInvoiceSenderRequest, InvoiceSenderResponse> sender = client::getInvoiceSender;
 
-        // Sin configuración guardada: nombre comercial y envío desactivado.
+        // Without saved settings: trade name and sending turned off.
         var defaults = call(cashier, sender, get);
         assertEquals("Comercial del Caribe", defaults.getDisplayName());
         assertEquals("contacto@example.com", defaults.getEmail());
         assertFalse(defaults.getEmailInvoiceOnIssue());
+        assertEquals(company.getLegalName(), defaults.getLegalName());
+        assertEquals(company.getAddress(), defaults.getAddress());
+        assertEquals(company.getMunicipality(), defaults.getMunicipality());
+        assertEquals(company.getProvince(), defaults.getProvince());
+        assertEquals("COT-", defaults.getQuotePrefix());
+        assertEquals("REC-", defaults.getReceiptPrefix());
+        assertTrue(defaults.getShowContact());
+        assertEquals(0, defaults.getEnabledReceiptTypesCount(), "empty: all");
+        assertTrue(defaults.getCollectionReminders());
+        assertTrue(defaults.getBankReconciliation());
 
         call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
             .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol").setInvoiceFooter("Gracias")
-                .setQuotePrefix("COT-").setReceiptPrefix("REC-").setEmailInvoiceOnIssue(true)).build());
-        // El cajero no lee la configuración, pero sí el remitente de sus facturas.
-        assertEquals(Status.Code.PERMISSION_DENIED, failure(cashier, client::getCompanySettings,
-            GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build()).getCode());
+                .setQuotePrefix("COT-").setReceiptPrefix("RI-").setEmailInvoiceOnIssue(true)).build());
         var saved = call(cashier, sender, get);
         assertEquals("Ferretería Sol", saved.getDisplayName());
         assertTrue(saved.getEmailInvoiceOnIssue());
         assertEquals("Gracias", saved.getInvoiceFooter());
+        assertEquals("RI-", saved.getReceiptPrefix());
+        assertFalse(saved.getShowContact());
+        assertEquals(List.of("B01", "B02"), saved.getEnabledReceiptTypesList());
         assertTrue(call(owner, client::getCompanySettings, GetCompanySettingsRequest.newBuilder()
             .setCompanyId(company.getId()).build()).getDocuments().getEmailInvoiceOnIssue());
 

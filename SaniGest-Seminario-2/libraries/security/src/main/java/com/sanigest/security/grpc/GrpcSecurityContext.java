@@ -19,14 +19,14 @@ public final class GrpcSecurityContext {
 
     private GrpcSecurityContext() {}
 
-    /** Contexto con el servicio llamador ya autenticado (lo usa {@code ServiceAuthenticationInterceptor}). */
+    /** Context with the calling service already authenticated ({@code ServiceAuthenticationInterceptor} uses it). */
     public static Context withService(Context context, ServiceIdentity identity) {
         return context.withValue(SERVICE, identity);
     }
 
     /**
-     * Servicio que hizo la llamada actual, si la autenticó {@code ServiceAuthenticationInterceptor}. Sirve para
-     * auditar y decidir; nunca sustituye la identidad del usuario en operaciones delegadas.
+     * Service that made the current call, if {@code ServiceAuthenticationInterceptor} authenticated it. Useful
+     * for auditing and deciding; it never replaces the user's identity in delegated operations.
      */
     public static Optional<ServiceIdentity> getServiceIdentity() {
         return Optional.ofNullable(SERVICE.get());

@@ -17,7 +17,9 @@ import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
@@ -37,11 +39,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Prepara el correo de una factura emitida (INVOICE_ISSUED por EMAIL) a partir del snapshot guardado del evento.
- * <b>No envía</b> ni cambia estados. No hay enlaces ni secretos: el correo es un resumen de la factura.
+ * Prepares the email of an issued invoice (INVOICE_ISSUED by EMAIL) from the event's stored snapshot. <b>It does not
+ * send</b> or change statuses. There are no secrets: the email is a summary of the invoice, with the DGII's stamp if it is
+ * electronic.
  * <p>
- * Valida el snapshot (y su consistencia con la notificación) antes de renderizar. Los logs solo llevan
- * notificationId, plantilla y motivo.
+ * It validates the snapshot (and its consistency with the notification) before rendering. The logs only carry
+ * notificationId, template and reason.
  */
 @Component
 public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
@@ -50,6 +53,9 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
 
     static final String DEFAULT_FOOTER = "Gracias por su preferencia.";
     static final String CURRENCY = "RD$";
+    static final String TEST_NOTICE = "Factura de prueba, sin validez fiscal";
+    static final String QR_CONTENT_ID = "qr-dgii";
+    private static final DateTimeFormatter SIGNED_AT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -90,7 +96,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
             return email;
         } catch (NotificationRenderingException e) {
             metrics.failure(NotificationType.INVOICE_ISSUED.name(), e.failure(), Duration.ofNanos(System.nanoTime() - start));
-            log.warn("Correo de factura no preparado: notificationId={}, reason={}", notification.notificationId(),
+            log.warn("Invoice email not prepared: notificationId={}, reason={}", notification.notificationId(),
                 e.failure());
             throw e;
         }
@@ -105,17 +111,19 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         }
         requireEligible(n, claimId);
         TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), properties.locale());
-        Map<String, Object> variables = variables(n, template.locale());
+        Map<String, Object> variables = variables(n, template.locale(), properties.zone());
         String subject = EmailSubjectPolicy.requireSafe(
             "Factura " + variables.get("invoiceNumber") + " de " + variables.get("companyName"));
         String html = templates.renderHtml(template, variables);
         String text = templates.renderText(template, variables);
-        return new RenderedEmail(n.notificationId(), template, n.recipient(), subject, html, text);
+        String qrUrl = (String) variables.get("qrUrl");
+        return new RenderedEmail(n.notificationId(), template, n.recipient(), subject, html, text,
+            qrUrl == null ? null : new RenderedEmail.InlineImage(QR_CONTENT_ID, QrCode.png(qrUrl)));
     }
 
-    /** Variables de {@code invoice-issued} v1 desde el snapshot, ya formateadas. */
-    static Map<String, Object> variables(NotificationDeliveryData n, Locale locale) {
-        JsonNode t = read(n);
+    /** Variables of {@code invoice-issued} v1 from the snapshot, already formatted. */
+    static Map<String, Object> variables(NotificationDeliveryData n, Locale locale, ZoneId zone) {
+        JsonNode t = read(n, InvoiceIssuedEventValidator.SOURCE_SERVICE);
         String invoiceId = text(t, "invoiceId");
         JsonNode companyId = t.get("companyId");
         boolean consistent = invoiceId.equals(n.referenceId())
@@ -139,23 +147,56 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         v.put("companyName", companyName);
         v.put("customerName", safeName(text(t, "customerName")));
         v.put("invoiceNumber", safeName(number));
-        v.put("fiscalReceipt", ncf == null ? "Sin comprobante fiscal" : "NCF " + ncf);
+        JsonNode electronic = t.get("electronic");
+        v.put("fiscalReceipt", ncf == null ? "Sin comprobante fiscal" : (electronic == null ? "NCF " : "e-NCF ") + ncf);
         v.put("issueDate", dates.format(date(text(t, "issueDate"))));
         v.put("paymentTerms", !credit ? "Contado"
             : dueDate == null ? "Crédito" : "Crédito, vence el " + dates.format(date(dueDate)));
         v.put("subtotal", money(text(t, "subtotal")));
         v.put("discount", money(text(t, "discount")));
         v.put("itbis", money(text(t, "itbis")));
+        String addedTaxes = optional(t, "addedTaxes");
+        if (addedTaxes != null) v.put("addedTaxes", money(addedTaxes));
         v.put("total", money(text(t, "total")));
         v.put("contact", companyEmail == null
             ? "Si tiene alguna consulta sobre esta factura, comuníquese con " + companyName + "."
             : "Si tiene alguna consulta sobre esta factura, escriba a " + companyEmail + ".");
         v.put("footer", footer == null ? DEFAULT_FOOTER : footer);
+        String companyTaxId = optional(t, "companyTaxId");
+        if (companyTaxId != null) v.put("issuerTaxId", taxId(companyTaxId));
+        if (electronic != null) putSeal(v, electronic, zone);
         return v;
     }
 
-    private static JsonNode read(NotificationDeliveryData n) {
-        if (n.templateData() == null || !InvoiceIssuedEventValidator.SOURCE_SERVICE.equals(n.sourceService())) {
+    /** What is missing from the stamp is not shown. */
+    private static void putSeal(Map<String, Object> v, JsonNode electronic, ZoneId zone) {
+        if (electronic.path("simulated").asBoolean(false)) v.put("testNotice", TEST_NOTICE);
+        String code = optional(electronic, "securityCode");
+        if (code != null) v.put("securityCode", code);
+        String signedAt = optional(electronic, "signedAt");
+        if (signedAt != null) {
+            try {
+                v.put("signedAt", SIGNED_AT.format(Instant.parse(signedAt).atZone(zone)));
+            } catch (DateTimeParseException e) {
+                throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+            }
+        }
+        String qrUrl = optional(electronic, "qrUrl");
+        if (qrUrl != null) {
+            v.put("qrUrl", qrUrl);
+            v.put("qrImage", "cid:" + QR_CONTENT_ID);
+        }
+    }
+
+    /** {@code RNC 131-00000-9} or {@code Cédula 001-0000000-1}, as on the printed invoice. */
+    static String taxId(String digits) {
+        int last = digits.length() - 1;
+        return (digits.length() == 11 ? "Cédula " : "RNC ") + digits.substring(0, 3) + "-" + digits.substring(3, last)
+            + "-" + digits.charAt(last);
+    }
+
+    static JsonNode read(NotificationDeliveryData n, String sourceService) {
+        if (n.templateData() == null || !sourceService.equals(n.sourceService())) {
             throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
         JsonNode t;
@@ -170,7 +211,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         return t;
     }
 
-    private static void requireEligible(NotificationDeliveryData n, UUID claimId) {
+    static void requireEligible(NotificationDeliveryData n, UUID claimId) {
         boolean allowed = n.status() != null && switch (n.status()) {
             case PENDING -> claimId == null;
             case PROCESSING -> claimId != null && claimId.equals(n.claimId());
@@ -181,7 +222,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         }
     }
 
-    private static boolean recipientMatches(String snapshotRecipient, String notificationRecipient) {
+    static boolean recipientMatches(String snapshotRecipient, String notificationRecipient) {
         try {
             String normalized = RecipientPolicy.normalize(NotificationChannel.EMAIL, notificationRecipient);
             return normalized.equals(notificationRecipient)
@@ -191,8 +232,8 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         }
     }
 
-    /** Nombre apto para el asunto y el cuerpo: sin caracteres de control ni secuencias que el asunto rechaza. */
-    private static String safeName(String value) {
+    /** Name suitable for the subject and the body: without control characters or sequences the subject rejects. */
+    static String safeName(String value) {
         String stripped = value.strip();
         if (stripped.isEmpty() || CONTROL.matcher(stripped).find() || !EmailSubjectPolicy.isSafeFragment(stripped)) {
             throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
@@ -200,7 +241,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         return stripped;
     }
 
-    private static String text(JsonNode parent, String name) {
+    static String text(JsonNode parent, String name) {
         JsonNode node = parent.get(name);
         if (node == null || !node.isString() || node.stringValue().isBlank()) {
             throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
@@ -208,7 +249,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         return node.stringValue();
     }
 
-    private static String optional(JsonNode parent, String name) {
+    static String optional(JsonNode parent, String name) {
         JsonNode node = parent.get(name);
         return node == null || node.isNull() ? null : text(parent, name);
     }
@@ -221,7 +262,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         }
     }
 
-    /** {@code 1234.5} → {@code RD$ 1,234.50}: separadores fijos, como en la factura impresa. */
+    /** {@code 1234.5} → {@code RD$ 1,234.50}: fixed separators, as on the printed invoice. */
     static String money(String amount) {
         BigDecimal value;
         try {
@@ -233,7 +274,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         return CURRENCY + " " + format.format(value);
     }
 
-    private static NotificationRenderingException failure(RenderingFailure failure) {
+    static NotificationRenderingException failure(RenderingFailure failure) {
         return new NotificationRenderingException(failure);
     }
 }

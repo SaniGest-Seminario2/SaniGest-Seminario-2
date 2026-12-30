@@ -7,11 +7,12 @@ import { useAnyPermission, usePermission, useActivePermissions } from '@/feature
 import { useCashAccess } from '@/features/cash/model/cashAccess'
 import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
+import { usePlatformAccess } from '@/features/platform/platformAccess'
 import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
 import { NoAccessPage } from '@/pages/pages'
 import { Spinner } from '@/shared/ui'
 
-/** Sin empresa activa se va a la bienvenida, que lista las empresas del usuario o le ofrece registrar una. */
+/** Without an active company it goes to the welcome page, which lists the user's companies or offers to register one. */
 const NO_COMPANY_PATH = '/welcome'
 
 export function RootRedirect() {
@@ -20,17 +21,18 @@ export function RootRedirect() {
 }
 
 /**
- * Inicio según lo que hace cada rol: dashboard (OWNER, ADMIN, ACCOUNTANT, VIEWER), caja (CASHIER), facturación (BILLER)
- * o compras (PURCHASING_MANAGER). Decide por permisos, no por el nombre del rol. Sin ninguno, "Empresa y equipo".
+ * Home according to what each role does: dashboard (OWNER, ADMIN, ACCOUNTANT, VIEWER), point of sale (SELLER: sells and collects), cash register
+ * (CASHIER), invoicing (BILLER) or purchases (PURCHASING_MANAGER). It decides by permissions, not by the role's name. Without any, "Empresa y
+ * equipo".
  */
 function HomeRedirect() {
   const { isLoading } = useActivePermissions()
   const dashboard = useDashboardAccess().canRead
   const cash = useCashAccess().canOperate
-  const invoices = useInvoicesAccess().canRead
+  const { canRead: invoices, canCreate: sells } = useInvoicesAccess()
   const purchases = usePurchasesAccess().canRead
   if (isLoading) return <Spinner />
-  const home = dashboard ? '/dashboard' : cash ? '/cash' : invoices ? '/invoices' : purchases ? '/purchases' : '/team'
+  const home = dashboard ? '/dashboard' : cash && sells ? '/pos' : cash ? '/cash' : invoices ? '/invoices' : purchases ? '/purchases' : '/team'
   return <Navigate to={home} replace />
 }
 
@@ -39,16 +41,21 @@ export function RequireCompany() {
   return companyId !== null ? <Outlet /> : <Navigate to={NO_COMPANY_PATH} replace />
 }
 
-/** Mientras cargan los permisos no se muestra "Sin acceso": sería un falso negativo momentáneo. */
+/** SaniGest accounts do not register companies (the server rejects it too): a normal account is used. */
+export function CompanyAccountOnly({ children }: { children: ReactNode }) {
+  return usePlatformAccess() === 'none' ? children : <Navigate to={NO_COMPANY_PATH} replace />
+}
+
+/** While the permissions load "Sin acceso" is not shown: it would be a momentary false negative. */
 export function RequirePermission({ permission, children }: { permission: Permission | readonly Permission[]; children: ReactNode }) {
   const allowed = usePermission(permission)
   const { isLoading } = useActivePermissions()
   if (allowed) return children
-  // Dentro del AppLayout: un spinner en línea, no una pantalla completa de carga.
+  // Inside the AppLayout: an inline spinner, not a full loading screen.
   return isLoading ? <Spinner /> : <NoAccessPage />
 }
 
-/** Basta con uno de los permisos (p. ej. `/team`: empresa o miembros). */
+/** One of the permissions is enough (e.g. `/team`: company or members). */
 export function RequireAnyPermission({ permissions, children }: { permissions: readonly Permission[]; children: ReactNode }) {
   const allowed = useAnyPermission(permissions)
   const { isLoading } = useActivePermissions()

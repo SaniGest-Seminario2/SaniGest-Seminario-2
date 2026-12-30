@@ -2,9 +2,12 @@ package com.sanigest.gateway.controllers;
 
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
+import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ProductCategory;
@@ -12,14 +15,20 @@ import com.sanigest.contract.catalog.v1.ProductSort;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.StockAdjustmentLine;
+import com.sanigest.contract.catalog.v1.StockAdjustmentReason;
 import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
+import com.sanigest.errors.ImportRows;
+import com.sanigest.gateway.dtos.ImportResultBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ProductRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -43,12 +52,13 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Productos y servicios de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a Catalog
- * Service, que valida el JWT y exige el permiso de cada operación en la empresa (Company Service). Aquí solo se valida
- * la forma: tipos, obligatorios, valores de enums y propiedades permitidas. Longitudes, montos, cantidades y las reglas
- * entre campos los valida el servicio.
+ * A company's products and services. It neither authenticates nor authorizes: it forwards the {@code Authorization}
+ * header to Catalog Service, which validates the JWT and requires each operation's permission in the company (Company
+ * Service). Only the form is validated here: types, required fields, enum values and allowed properties. The service
+ * validates lengths, amounts, quantities and the rules between fields.
  * <p>
- * No se reintenta: tras un 504 el artículo pudo haberse registrado, y repetir un alta sin {@code sku} lo duplica.
+ * It is not retried: after a 504 the item may have been recorded, and repeating a creation without {@code sku}
+ * duplicates it. The stock adjustment can be repeated with the same {@code Idempotency-Key}.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/products")
@@ -60,13 +70,23 @@ public class ProductGatewayController {
     static final String READ_MESSAGE = "Artículo obtenido";
     static final String MOVEMENTS_MESSAGE = "Movimientos obtenidos";
     static final String UPDATED_MESSAGE = "Artículo actualizado correctamente";
+    static final String CHECKED_MESSAGE = "Archivo comprobado";
+    static final String IMPORTED_MESSAGE = "Importación completada";
+    static final String ADJUSTED_MESSAGE = "Existencias ajustadas";
+    static final String IDEMPOTENCY_KEY = "Idempotency-Key";
+    static final int MAX_ADJUSTMENT_LINES = 200;
+    static final Set<String> ADJUSTMENT_PROPERTIES = Set.of("reason", "notes", "lines");
+    static final Set<String> ADJUSTMENT_LINE_PROPERTIES = Set.of("productId", "expectedStock", "countedStock");
     static final int MAX_QUERY_LENGTH = 100;
+    static final int MAX_CODE_LENGTH = 50;
     private static final Set<String> COMMON_PROPERTIES = Set.of("type", "name", "sku", "category", "barcode", "unit",
-        "description", "cost", "price", "taxRate", "trackInventory", "minStock", "maxStock", "location",
+        "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "minStock", "maxStock", "location",
         "mainSupplierId", "status", "availableForSale", "availableForPurchase");
-    /** La existencia inicial solo se fija en el alta. */
+    /** The initial stock is only set on creation. */
     static final Set<String> CREATE_PROPERTIES = with(COMMON_PROPERTIES, "initialStock");
     static final Set<String> UPDATE_PROPERTIES = with(COMMON_PROPERTIES, "version");
+    static final Set<String> IMPORT_PROPERTIES = CREATE_PROPERTIES.stream()
+        .filter(name -> !name.equals("mainSupplierId")).collect(Collectors.toUnmodifiableSet());
 
     private final ProductServiceClient client;
 
@@ -75,9 +95,9 @@ public class ProductGatewayController {
     }
 
     /**
-     * Listado paginado; exige {@code PRODUCTS_READ} (lo verifica Catalog Service). {@code q} busca en nombre, SKU y
-     * categoría; {@code type}, {@code stockStatus} y {@code status} filtran; {@code sort} admite {@code name,asc} (por
-     * defecto) o {@code createdAt,desc}. Lectura sin efectos: segura de reintentar.
+     * Paginated list; it requires {@code PRODUCTS_READ} (Catalog Service verifies it). {@code q} searches name, SKU
+     * and category; {@code type}, {@code stockStatus} and {@code status} filter; {@code sort} accepts {@code name,asc}
+     * (default) or {@code createdAt,desc}. Read without effects: safe to retry.
      */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -85,6 +105,7 @@ public class ProductGatewayController {
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size,
             @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "code", required = false) String code,
             @RequestParam(value = "type", required = false) String type,
             @RequestParam(value = "stockStatus", required = false) String stockStatus,
             @RequestParam(value = "status", required = false) String status,
@@ -97,11 +118,16 @@ public class ProductGatewayController {
         if (text.length() > MAX_QUERY_LENGTH) {
             shape.add("q: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
         }
+        String exact = code == null ? "" : code.strip();
+        if (exact.length() > MAX_CODE_LENGTH) {
+            shape.add("code: No debe superar " + MAX_CODE_LENGTH + " caracteres");
+        }
         var request = ListProductsRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
             .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
             .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
             .setQuery(text)
+            .setCode(exact)
             .setType(shape.enumParam("type", type, ProductRestMapper::parseType,
                 ProductType.PRODUCT_TYPE_UNSPECIFIED, ProductRestMapper.TYPES))
             .setStockStatus(shape.enumParam("stockStatus", stockStatus, ProductRestMapper::parseStockStatus,
@@ -118,7 +144,7 @@ public class ProductGatewayController {
             HttpStatus.OK, LISTED_MESSAGE, ProductRestMapper::products);
     }
 
-    /** Indicadores de toda la empresa, sin filtros; exige {@code PRODUCTS_READ}. Segura de reintentar. */
+    /** Indicators for the whole company, without filters; it requires {@code PRODUCTS_READ}. Safe to retry. */
     @GetMapping("/summary")
     public Mono<ResponseEntity<ApiResponse<?>>> summary(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -135,8 +161,9 @@ public class ProductGatewayController {
     }
 
     /**
-     * Alta; exige {@code PRODUCTS_CREATE}. Sin {@code sku} lo genera el servicio; sin {@code initialStock} parte de 0.
-     * Los booleanos y {@code status} son obligatorios: no hay valores por defecto que sorprendan.
+     * Creation; it requires {@code PRODUCTS_CREATE}. Without {@code sku} the service generates it; without
+     * {@code initialStock} it starts at 0.
+     * The booleans and {@code status} are required: there are no surprising default values.
      */
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
@@ -147,9 +174,7 @@ public class ProductGatewayController {
         }
         return RequestShape.withJsonBody(body, json -> {
             var shape = new RequestShape();
-            var request = productRequest(shape.companyId(companyId), json, shape)
-                .setInitialStock(shape.optionalText(json, "initialStock"))
-                .build();
+            var request = createRequest(shape.companyId(companyId), json, shape);
             shape.onlyAllowed(json, CREATE_PROPERTIES);
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
@@ -160,8 +185,38 @@ public class ProductGatewayController {
     }
 
     /**
-     * Ficha; exige {@code PRODUCTS_READ}. Un {@code productId} que no es un UUID es 404, como cualquier artículo que no
-     * existe en la empresa (lo decide el servicio, después de validar al usuario). Segura de reintentar.
+     * Imports a batch (Excel read in the browser): {@code rows}, between 1 and 100 with the creation body without {@code mainSupplierId}.
+     * All or nothing; it skips those that already exist, so repeating it does not duplicate. With {@code validateOnly} it only checks. It
+     * requires {@code PRODUCTS_CREATE}.
+     */
+    @PostMapping("/import")
+    public Mono<ResponseEntity<ApiResponse<?>>> importRows(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            long id = shape.companyId(companyId);
+            var request = ImportProductsRequest.newBuilder()
+                .setCompanyId(id)
+                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
+                .addAllRows(shape.importRows(json, ImportRows.MAX, IMPORT_PROPERTIES,
+                    (row, rowShape) -> createRequest(id, row, rowShape)))
+                .build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("ImportProducts", observer -> client.importProducts(request, authorization, observer),
+                HttpStatus.OK, request.getValidateOnly() ? CHECKED_MESSAGE : IMPORTED_MESSAGE,
+                (ImportProductsResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
+        });
+    }
+
+    /**
+     * Record; it requires {@code PRODUCTS_READ}. A {@code productId} that is not a UUID is 404, like any item that does
+     * not exist in the company (the service decides it, after validating the user). Safe to retry.
      */
     @GetMapping("/{productId}")
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
@@ -183,8 +238,8 @@ public class ProductGatewayController {
     }
 
     /**
-     * Historial de existencias, del más reciente al más antiguo; exige {@code INVENTORY_READ}. 404 como la ficha. Segura
-     * de reintentar.
+     * Stock history, from most recent to oldest; it requires {@code INVENTORY_READ}. 404 as in the record. Safe to
+     * retry.
      */
     @GetMapping("/{productId}/stock-movements")
     public Mono<ResponseEntity<ApiResponse<?>>> movements(@PathVariable("companyId") String companyId,
@@ -210,9 +265,62 @@ public class ProductGatewayController {
     }
 
     /**
-     * Cuerpo: el del alta sin {@code initialStock} y con {@code version} (obligatoria, la de la última ficha leída);
-     * exige {@code PRODUCTS_UPDATE}. Reemplaza todos los campos editables: un opcional que no se envía queda vacío. 409
-     * si la versión no es la vigente o si el SKU es de otro artículo de la empresa.
+     * Corrects stock with what was counted: one product or a count of several. It requires {@code INVENTORY_MANAGE} and
+     * {@code Idempotency-Key}. 400 in {@code lines[i].countedStock} if the stock is no longer {@code expectedStock}.
+     */
+    @PostMapping("/stock-adjustments")
+    public Mono<ResponseEntity<ApiResponse<?>>> adjustStock(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            shape.onlyAllowed(json, ADJUSTMENT_PROPERTIES);
+            var builder = AdjustStockRequest.newBuilder()
+                .setCompanyId(shape.companyId(companyId))
+                .setReason(shape.enumParam("reason", shape.requiredText(json, "reason"),
+                    ProductRestMapper::parseAdjustmentReason, StockAdjustmentReason.STOCK_ADJUSTMENT_REASON_UNSPECIFIED,
+                    ProductRestMapper.ADJUSTMENT_REASONS))
+                .setNotes(shape.optionalText(json, "notes"))
+                .addAllLines(adjustmentLines(json, shape));
+            if (idempotencyKey == null || idempotencyKey.isBlank()) {
+                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+            } else {
+                builder.setIdempotencyKey(shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip()));
+            }
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            var request = builder.build();
+            return unary("AdjustStock", observer -> client.adjustStock(request, authorization, observer),
+                HttpStatus.CREATED, ADJUSTED_MESSAGE, ProductRestMapper::adjustment);
+        });
+    }
+
+    private static List<StockAdjustmentLine> adjustmentLines(Map<String, Object> json, RequestShape shape) {
+        var result = new ArrayList<StockAdjustmentLine>();
+        var lines = shape.objectList(json, "lines", MAX_ADJUSTMENT_LINES);
+        for (int i = 0; i < lines.size(); i++) {
+            var line = lines.get(i);
+            if (line == null) continue;
+            var lineShape = shape.nested("lines[" + i + "]");
+            lineShape.onlyAllowed(line, ADJUSTMENT_LINE_PROPERTIES);
+            result.add(StockAdjustmentLine.newBuilder()
+                .setProductId(lineShape.requiredUuid(line, "productId"))
+                .setExpectedStock(orEmpty(lineShape.requiredText(line, "expectedStock")))
+                .setCountedStock(orEmpty(lineShape.requiredText(line, "countedStock")))
+                .build());
+        }
+        return result;
+    }
+
+    /**
+     * Body: the creation one without {@code initialStock} and with {@code version} (required, that of the last record
+     * read); it requires {@code PRODUCTS_UPDATE}. It replaces all the editable fields: an optional one that is not sent
+     * becomes empty. 409 if the version is not the current one or if the SKU belongs to another item of the company.
      */
     @PutMapping("/{productId}")
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
@@ -238,7 +346,13 @@ public class ProductGatewayController {
         });
     }
 
-    /** Campos comunes del alta y la edición; los problemas de forma se acumulan en {@code shape}. */
+    private static CreateProductRequest createRequest(long companyId, Map<String, Object> json, RequestShape shape) {
+        return productRequest(companyId, json, shape)
+            .setInitialStock(shape.optionalText(json, "initialStock"))
+            .build();
+    }
+
+    /** Fields common to creation and editing; the form problems accumulate in {@code shape}. */
     private static CreateProductRequest.Builder productRequest(long companyId, Map<String, Object> json,
             RequestShape shape) {
         return CreateProductRequest.newBuilder()
@@ -257,6 +371,7 @@ public class ProductGatewayController {
             .setCost(orEmpty(shape.requiredText(json, "cost")))
             .setPrice(orEmpty(shape.requiredText(json, "price")))
             .setTaxRate(orEmpty(shape.requiredText(json, "taxRate")))
+            .setTaxExempt(shape.optionalBoolean(json, "taxExempt"))
             .setTrackInventory(shape.requiredBoolean(json, "trackInventory"))
             .setMinStock(shape.optionalText(json, "minStock"))
             .setMaxStock(shape.optionalText(json, "maxStock"))

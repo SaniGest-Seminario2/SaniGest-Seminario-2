@@ -24,9 +24,9 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Lleva un evento JSON por el camino real del consumidor ({@link EventValidator} → {@link CompanyInvitationEventHandler})
- * y devuelve las entidades que se habrían persistido, sin base de datos. Sirve para probar el descifrado con
- * exactamente lo que guarda el servicio.
+ * Takes a JSON event through the consumer's real path ({@link EventValidator} → {@link CompanyInvitationEventHandler})
+ * and returns the entities that would have been persisted, without a database. It serves to test decryption with exactly
+ * what the service stores.
  */
 public final class ConsumedInvitations {
 
@@ -54,7 +54,7 @@ public final class ConsumedInvitations {
         return new Consumed(savedNotification.get(), savedPayload.get());
     }
 
-    /** Repositorios simulados que devuelven exactamente estas entidades. */
+    /** Mock repositories that return exactly these entities. */
     public static Repositories repositories(Notification notification, NotificationPayload payload) {
         var notifications = mock(NotificationRepository.class);
         var payloads = mock(NotificationPayloadRepository.class);

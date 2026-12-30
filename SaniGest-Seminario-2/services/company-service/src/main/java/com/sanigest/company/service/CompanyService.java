@@ -30,9 +30,9 @@ public class CompanyService {
     }
 
     /**
-     * Crea la empresa, la membresía OWNER (ACTIVE) de su creador y su prueba gratis en una única transacción local.
-     * {@code ownerId} es el UUID interno resuelto por User Service antes de invocar este método:
-     * aquí no se realizan llamadas remotas.
+     * Creates the company, its creator's OWNER membership (ACTIVE) and its free trial in a single local
+     * transaction. {@code ownerId} is the internal UUID resolved by User Service before invoking this method:
+     * no remote calls are made here.
      */
     @Transactional
     public Company create(CompanyRequest request, UUID ownerId) {

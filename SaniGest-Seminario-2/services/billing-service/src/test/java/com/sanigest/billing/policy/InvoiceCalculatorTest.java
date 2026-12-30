@@ -30,7 +30,7 @@ class InvoiceCalculatorTest {
 
         var sum = InvoiceCalculator.sum(List.of(first, second));
 
-        // 0.009 de ITBIS por línea redondea a 0.01 en cada una antes de sumar.
+        // 0.009 of ITBIS per line rounds to 0.01 on each one before adding up.
         assertEquals(d("0.02"), sum.itbis());
         assertEquals(d("0.12"), sum.total());
     }

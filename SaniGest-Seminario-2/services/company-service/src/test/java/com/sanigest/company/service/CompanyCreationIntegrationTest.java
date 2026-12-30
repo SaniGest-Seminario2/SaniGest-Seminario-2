@@ -13,6 +13,7 @@ import com.sanigest.contract.company.v1.CompanyResponse;
 import com.sanigest.contract.company.v1.CreateCompanyRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -35,6 +36,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,14 +47,14 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.sanigest.company.client.CurrentUserResolver;
 
 /**
- * Creación de empresas contra PostgreSQL real. Sin la transacción de prueba de @DataJpaTest: cada operación
- * confirma o revierte su propia transacción y los resultados se verifican con consultas JDBC independientes.
+ * Company creation against a real PostgreSQL. Without @DataJpaTest's test transaction: each operation
+ * commits or rolls back its own transaction and the results are verified with independent JDBC queries.
  */
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.config.SubscriptionConfig.class, com.sanigest.company.service.CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.config.ClockConfig.class, LocalValidatorFactoryBean.class})
+@Import({CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.service.OutboxEventService.class, com.sanigest.company.mappers.OutboxPayloadSerializer.class, com.sanigest.company.config.SubscriptionConfig.class, com.sanigest.company.service.CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.config.ClockConfig.class, LocalValidatorFactoryBean.class})
 @DirtiesContext
 class CompanyCreationIntegrationTest {
 
@@ -115,14 +117,14 @@ class CompanyCreationIntegrationTest {
         try {
             var error = assertThrows(RuntimeException.class,
                 () -> companyService.create(CompanyServiceTest.request(), USER));
-            assertTrue(causeChainContains(error, "membership insert rejected by test"), "Debe fallar la membresía");
+            assertTrue(causeChainContains(error, "membership insert rejected by test"), "The membership must fail");
         } finally {
             jdbc.execute("DROP TRIGGER reject_membership ON company_memberships");
             jdbc.execute("DROP FUNCTION reject_membership()");
         }
 
-        // El INSERT de companies se ejecutó (la secuencia avanzó; no se revierte) y PostgreSQL deshizo la fila.
-        assertTrue(companySequence() > sequenceBefore, "El INSERT de companies debió ejecutarse");
+        // The companies INSERT ran (the sequence moved forward; it is not rolled back) and PostgreSQL undid the row.
+        assertTrue(companySequence() > sequenceBefore, "The companies INSERT should have run");
         assertEquals(0, count("companies"));
         assertEquals(0, count("company_memberships"));
     }
@@ -181,12 +183,16 @@ class CompanyCreationIntegrationTest {
     private CompanyResponse create(String name) {
         var result = new AtomicReference<CompanyResponse>();
         var error = new AtomicReference<Throwable>();
-        grpc.createCompany(request(name),
-            new StreamObserver<>() {
-                @Override public void onNext(CompanyResponse value) { result.set(value); }
-                @Override public void onError(Throwable t) { error.set(t); }
-                @Override public void onCompleted() { }
-            });
+        var jwt = Jwt.withTokenValue("t").header("alg", "RS256").subject("s").build();
+        try (var security = mockStatic(GrpcSecurityContext.class)) {
+            security.when(GrpcSecurityContext::getJwt).thenReturn(jwt);
+            grpc.createCompany(request(name),
+                new StreamObserver<>() {
+                    @Override public void onNext(CompanyResponse value) { result.set(value); }
+                    @Override public void onError(Throwable t) { error.set(t); }
+                    @Override public void onCompleted() { }
+                });
+        }
         if (error.get() instanceof StatusRuntimeException e) throw e;
         assertNull(error.get());
         return result.get();

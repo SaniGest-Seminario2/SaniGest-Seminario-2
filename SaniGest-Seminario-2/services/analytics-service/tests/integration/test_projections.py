@@ -3,7 +3,7 @@ from decimal import Decimal
 from app.config.settings import Settings
 from app.db.pool import migrate
 from app.messaging.consumer import handlers, process
-from tests.fixtures import PRODUCT, encode, purchase, sale
+from tests.fixtures import PRODUCT, credit, encode, purchase, sale, supplier_note
 
 SETTINGS = Settings()
 SALES = SETTINGS.sales_topic
@@ -54,6 +54,38 @@ async def test_daily_summaries_group_by_day_and_product(db):
     ) == (Decimal("4.0000"), Decimal("4248.00"))
 
 
+async def test_a_credit_note_is_subtracted_once_from_the_sale_and_its_line(db):
+    event = sale()
+    note = credit(event["data"]["saleId"])
+    await _send(db, SALES, event)
+    await _send(db, SALES, note)
+    await _send(db, SALES, note)
+
+    assert await _one(db, "SELECT sale_count, total, cash_total, itbis FROM daily_sales") == (
+        1, Decimal("1562.00"), Decimal("1562.00"), Decimal("162.00"))
+    assert await _one(db, "SELECT quantity, total FROM daily_product_sales WHERE product_id = %s", PRODUCT) == (
+        Decimal("1.0000"), Decimal("1062.00"))
+
+
+async def test_a_credit_note_may_arrive_before_its_sale(db):
+    event = sale()
+    await _send(db, SALES, credit(event["data"]["saleId"]))
+    assert await _one(db, "SELECT count(*) FROM sales") == (0,)
+    await _send(db, SALES, event)
+    assert await _one(db, "SELECT total FROM sales") == (Decimal("1562.00"),)
+
+
+async def test_a_fully_credited_sale_no_longer_counts(db):
+    event = sale()
+    await _send(db, SALES, event)
+    await _send(db, SALES, credit(event["data"]["saleId"], "all"))
+    await _send(db, SALES, event)
+
+    assert await _one(db, "SELECT count(*) FROM sales") == (0,)
+    assert await _one(db, "SELECT count(*) FROM sale_lines") == (0,)
+    assert await _one(db, "SELECT count(*) FROM sale_credits WHERE applied") == (1,)
+
+
 async def test_invalid_event_is_skipped_without_writing(db):
     await _send(db, SALES, b"{no es json")
     bad = sale()
@@ -72,6 +104,23 @@ async def test_purchases_expenses_and_assets(db):
     assert await _one(db, "SELECT expense_category FROM purchases WHERE type = 'EXPENSE'") == ("ELECTRICITY",)
     assert await _one(db, "SELECT document_count, total FROM daily_purchases WHERE type = 'ASSET'") == (
         1, Decimal("1180.00"))
+
+
+async def test_supplier_notes_change_the_purchase_once_and_in_any_order(db):
+    event = purchase("EXPENSE")
+    purchase_id = event["data"]["purchaseId"]
+    note = supplier_note(purchase_id)
+    await _send(db, PURCHASES, note)
+    assert await _one(db, "SELECT count(*) FROM daily_purchases") == (0,)
+
+    await _send(db, PURCHASES, event)
+    await _send(db, PURCHASES, note)
+    await _send(db, PURCHASES, supplier_note(purchase_id, "DEBIT"))
+    await _send(db, PURCHASES, supplier_note(purchase_id))
+    # On the purchase's date; the invoice is kept.
+    assert await _one(db, "SELECT day::text, document_count, net, itbis, total FROM daily_purchases") == (
+        "2026-12-20", 1, Decimal("900.00"), Decimal("162.00"), Decimal("1062.00"))
+    assert await _one(db, "SELECT total FROM purchases") == (Decimal("1180.00"),)
 
 
 async def test_migrations_are_applied_only_once(db):

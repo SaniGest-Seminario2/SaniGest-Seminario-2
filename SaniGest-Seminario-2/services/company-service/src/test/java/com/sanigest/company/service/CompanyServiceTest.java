@@ -31,7 +31,7 @@ class CompanyServiceTest {
 
     @org.junit.jupiter.api.BeforeEach
     void membershipSaveReturnsTheEntity() {
-        // Como JPA: save devuelve la entidad gestionada (se usa su id en la auditoría).
+        // Like JPA: save returns the managed entity (its id is used in the audit).
         when(memberships.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -60,7 +60,7 @@ class CompanyServiceTest {
 
         service.create(request(), OWNER);
 
-        // Solo guarda la nueva membresía: no consulta membresías ni roles previos del usuario.
+        // It only saves the new membership: it queries neither memberships nor the user's previous roles.
         verify(memberships).save(any());
         verifyNoMoreInteractions(memberships);
     }
@@ -86,7 +86,7 @@ class CompanyServiceTest {
     @Test
     void propagatesMembershipFailureSoTheTransactionRollsBack() {
         when(companies.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(memberships.save(any())).thenThrow(new IllegalStateException("fallo de persistencia"));
+        when(memberships.save(any())).thenThrow(new IllegalStateException("persistence failure"));
 
         assertThrows(IllegalStateException.class, () -> service.create(request(), OWNER));
     }

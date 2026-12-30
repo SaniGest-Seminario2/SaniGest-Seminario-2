@@ -1,13 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
+import { translator } from '@/shared/i18n'
 import { Actions, Button, TextField } from '@/shared/ui'
 import { ACCEPT_PATH, parseInvitationLink } from './pendingInvitation'
 
-export const INVALID_LINK = 'El enlace no es válido. Cópialo completo desde el correo.'
+const t = translator('onboarding')
+
+const LINK_EXAMPLE = 'http://localhost:3000/invitations/accept#…'
+const INVALID_LINK = t('pastedInvalid')
 
 /**
- * Alternativa a abrir el enlace del correo: se pega aquí. La invitación viaja a `/invitations/accept` en el state de
- * React Router, nunca en la URL (el token quedaría en el historial, en logs y en el `Referer`).
+ * Alternative to opening the email's link: it is pasted here. The invitation travels to `/invitations/accept` in
+ * React Router's state, never in the URL (the token would stay in the history, in logs and in the `Referer`).
  */
 export function InvitationLinkInput() {
   const navigate = useNavigate()
@@ -27,19 +31,19 @@ export function InvitationLinkInput() {
   return (
     <form onSubmit={onSubmit} noValidate>
       <TextField
-        label="Pega el enlace de tu invitación"
+        label={t('pasteLink')}
         name="invitationLink"
         type="url"
         autoComplete="off"
         spellCheck={false}
-        placeholder="http://localhost:3000/invitations/accept#…"
+        placeholder={LINK_EXAMPLE}
         value={value}
         onChange={(event) => { setValue(event.target.value); setError(undefined) }}
-        hint="Lo encuentras en el correo de invitación."
+        hint={t('pasteHint')}
         error={error}
       />
       <Actions>
-        <Button type="submit" variant="secondary">Continuar</Button>
+        <Button type="submit" variant="secondary">{t('continue')}</Button>
       </Actions>
     </form>
   )

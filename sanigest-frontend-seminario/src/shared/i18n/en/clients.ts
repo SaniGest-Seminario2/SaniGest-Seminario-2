@@ -1,0 +1,33 @@
+import type es from '../es/clients'
+import type { Translation } from '../translation'
+
+export default {
+  filed: 'Filed',
+  pending: 'Pending',
+  overdue: 'Overdue',
+  inProgress: 'Current month',
+  company: 'Company',
+  enter: 'Open',
+  enterCompany: 'Open {{company}}',
+  month: 'Month',
+  seeInvitations: 'See invitations',
+  searchClient: 'Search clients',
+  dueNote: 'For {{month}}: the 606, 607 and 608 are due on {{due}}, and the IT-1 on {{dueIt1}}.',
+  noMatch: 'No clients match your search.',
+  it1Note: 'The IT-1 result comes from each company’s draft: it includes whatever you saved in it, such as customs or card withholdings.',
+  unavailable: 'Not available.',
+  closed: 'Closed',
+  open: 'Open',
+  seeClosing: 'See month-end close',
+  seeClosingOf: 'See month-end close for {{company}}',
+  markFiledOf: 'Mark as filed the {{form}} for {{company}}',
+  seeForm: 'See {{form}}',
+  seeFormOf: 'See {{form}} for {{company}}',
+  missingTaxId: 'RNC missing',
+  withProblems: '{{n}} with problems',
+  noReceipts: 'No receipts',
+  noProblems: 'No problems',
+  toPay: 'To pay: {{amount}}',
+  credit: 'Credit balance: {{amount}}',
+  nothingToPay: 'Nothing to pay',
+} satisfies Translation<typeof es>

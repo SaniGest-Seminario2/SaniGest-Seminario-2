@@ -38,7 +38,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Recepciones parciales y totales en PostgreSQL real, con el movimiento de existencias en el outbox. */
+/** Partial and full receipts of goods in a real PostgreSQL, with the stock movement in the outbox. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -66,7 +66,7 @@ class ReceptionServiceIntegrationTest {
             ACTOR)).getId();
     }
 
-    /** Las recepciones tienen FK a las compras: se borran antes, y también al terminar, para las otras clases. */
+    /** The receipts have an FK to purchases: they are deleted before them, and also at the end, for the other classes. */
     @AfterEach
     void reset() {
         receptionRepository.deleteAll();
@@ -81,7 +81,7 @@ class ReceptionServiceIntegrationTest {
         return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), NAMES, ACTOR);
     }
 
-    /** Compra registrada de 2 unidades de {@code PRODUCT}. */
+    /** Registered purchase of 2 units of {@code PRODUCT}. */
     private Purchase registered(ReceptionStatus reception) {
         return create(purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CASH, reception));
     }
@@ -113,7 +113,7 @@ class ReceptionServiceIntegrationTest {
         assertEquals(ReceptionStatus.PARTIAL, first.detail().status());
         assertEquals(0, first.detail().products().getFirst().pending().compareTo(new BigDecimal("1.5")));
 
-        // Entre dos recepciones parciales la versión también sube.
+        // Between two partial receipts the version also goes up.
         var second = service.register(receive(purchase, first.detail().purchaseVersion(), PRODUCT, "1",
             UUID.randomUUID()), ACTOR, "Luis Almacén", DATE.plusDays(1));
         assertEquals(ReceptionStatus.PARTIAL, second.detail().status());

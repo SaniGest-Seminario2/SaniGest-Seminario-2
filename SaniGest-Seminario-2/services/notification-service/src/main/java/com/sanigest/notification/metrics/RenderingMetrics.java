@@ -10,9 +10,9 @@ import org.springframework.stereotype.Component;
 import com.sanigest.notification.enums.RenderingFailure;
 
 /**
- * Métricas de preparación de correos. Etiquetas acotadas: {@code notificationType}, {@code templateKey},
- * {@code templateVersion}, {@code errorCategory} ({@link RenderingFailure}) y {@code result}. Nunca notificationId,
- * eventId, correo, token, enlace ni nombre de empresa.
+ * Metrics of email preparation. Bounded labels: {@code notificationType}, {@code templateKey},
+ * {@code templateVersion}, {@code errorCategory} ({@link RenderingFailure}) and {@code result}. Never
+ * notificationId, eventId, email, token, link or company name.
  * <ul>
  *   <li>{@code sanigest.notification.template.render.success{notificationType,templateKey,templateVersion}}</li>
  *   <li>{@code sanigest.notification.template.render.failure{notificationType,errorCategory}}</li>
@@ -42,7 +42,7 @@ public class RenderingMetrics {
 
     public void failure(String notificationType, RenderingFailure failure, Duration duration) {
         Counter.builder("sanigest.notification.template.render.failure")
-            .description("Correos que no pudieron prepararse")
+            .description("Emails that could not be prepared")
             .tag("notificationType", notificationType)
             .tag("errorCategory", failure.name())
             .register(registry).increment();
@@ -51,14 +51,14 @@ public class RenderingMetrics {
 
     public void templateNotFound(String templateKey) {
         Counter.builder("sanigest.notification.template.not_found")
-            .description("Plantillas del catálogo ausentes en el classpath")
+            .description("Catalog templates missing from the classpath")
             .tag("templateKey", templateKey)
             .register(registry).increment();
     }
 
     public void linkBuildFailure(RenderingFailure failure) {
         Counter.builder("sanigest.notification.link.build.failure")
-            .description("Enlaces de invitación que no pudieron construirse")
+            .description("Invitation links that could not be built")
             .tag("errorCategory", failure.name())
             .register(registry).increment();
     }

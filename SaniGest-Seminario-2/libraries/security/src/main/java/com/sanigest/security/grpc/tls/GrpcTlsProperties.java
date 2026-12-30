@@ -7,15 +7,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Seguridad de transporte de gRPC entre servicios.
+ * Transport security of gRPC between services.
  * <ul>
- *   <li>{@code PLAINTEXT}: sin cifrado. Solo para desarrollo local en la red de Docker; con el perfil {@code prod} o
- *       {@code production} el servicio no arranca (ver {@link GrpcTransportCredentials#requireSecureOutsideDevelopment}).</li>
- *   <li>{@code TLS}: el servidor presenta {@code certificateChain}/{@code privateKey}; el cliente valida la cadena con
- *       {@code trustCertificates} y el nombre del host (verificación de hostname de gRPC/Netty, sin desactivar).</li>
- *   <li>{@code MUTUAL_TLS}: además el servidor exige certificado de cliente firmado por {@code trustCertificates}.</li>
+ *   <li>{@code PLAINTEXT}: unencrypted. Only for local development on the Docker network; with the {@code prod} or
+ *       {@code production} profile the service does not start (see
+ *       {@link GrpcTransportCredentials#requireSecureOutsideDevelopment}).</li>
+ *   <li>{@code TLS}: the server presents {@code certificateChain}/{@code privateKey}; the client validates the chain with
+ *       {@code trustCertificates} and the host name (gRPC/Netty hostname verification, not disabled).</li>
+ *   <li>{@code MUTUAL_TLS}: the server also requires a client certificate signed by {@code trustCertificates}.</li>
  * </ul>
- * Rutas a ficheros PEM montados como secretos; nunca certificados privados en el repositorio. Sin trust-all.
+ * Paths to PEM files mounted as secrets; never private certificates in the repository. No trust-all.
  */
 @ConfigurationProperties("sanigest.grpc.tls")
 public record GrpcTlsProperties(@DefaultValue("PLAINTEXT") Mode mode, Path certificateChain, Path privateKey,
@@ -25,16 +26,16 @@ public record GrpcTlsProperties(@DefaultValue("PLAINTEXT") Mode mode, Path certi
 
     public GrpcTlsProperties {
         Objects.requireNonNull(mode, "sanigest.grpc.tls.mode");
-        // ${VAR:} sin valor llega como ruta vacía: se trata como ausente.
+        // ${VAR:} without a value arrives as an empty path: it is treated as absent.
         certificateChain = blankToNull(certificateChain);
         privateKey = blankToNull(privateKey);
         trustCertificates = blankToNull(trustCertificates);
         if (mode != Mode.PLAINTEXT && trustCertificates == null) {
-            throw new IllegalArgumentException("sanigest.grpc.tls.trust-certificates es obligatorio con " + mode);
+            throw new IllegalArgumentException("sanigest.grpc.tls.trust-certificates is required with " + mode);
         }
         if (mode == Mode.MUTUAL_TLS && (certificateChain == null || privateKey == null)) {
             throw new IllegalArgumentException(
-                "sanigest.grpc.tls.certificate-chain y private-key son obligatorios con MUTUAL_TLS");
+                "sanigest.grpc.tls.certificate-chain and private-key are required with MUTUAL_TLS");
         }
     }
 

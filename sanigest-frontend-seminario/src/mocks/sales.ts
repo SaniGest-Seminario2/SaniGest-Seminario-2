@@ -9,11 +9,11 @@ import { findMockCustomer } from './customers'
 import { companyOf, dateParam, enumParam, fold, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
 /**
- * Backend simulado de ventas (contrato propuesto en src/features/sales/api/contract.md): para los tests (MSW en Node)
- * y, con VITE_MOCK_SALES, en el navegador. Solo lectura y **autónomo**: 30 facturas emitidas propias (`FAC-95xxxx`, que
- * no existen en `/invoices`) en los últimos 3 meses, con los clientes del mock de clientes. Ningún borrador.
+ * Simulated sales backend (contract proposed in src/features/sales/api/contract.md): for the tests (MSW in Node) and,
+ * with VITE_MOCK_SALES, in the browser. Read-only and **standalone**: 30 issued invoices of its own (`FAC-95xxxx`,
+ * which do not exist in `/invoices`) in the last 3 months, with the customers of the customer mock. No drafts.
  *
- * "Hoy" sale de `now` (inyectable): las fechas se calculan respecto de él para que los tests sean deterministas.
+ * "Today" comes from `now` (injectable): the dates are calculated relative to it so that the tests are deterministic.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -22,8 +22,8 @@ export const SALES_SEED = 30
 type Seed = { customer: number; daysAgo: number; total: string; condition: PaymentCondition; paid: 'all' | 'none' | 'half' }
 
 /**
- * Clientes del mock: 0 Sarai Rodríguez, 1 Joan Manuel Vásquez, 2 Ángel Manuel Francis Santana, 3 Ana Pérez 1,
- * 4 Farmacia 2 y 5 Carmen Báez 3. Las de contado están cobradas; las de crédito, pagadas, pendientes o parciales.
+ * Customers of the mock: 0 Sarai Rodríguez, 1 Joan Manuel Vásquez, 2 Ángel Manuel Francis Santana, 3 Ana Pérez 1,
+ * 4 Farmacia 2 and 5 Carmen Báez 3. The cash ones are collected; the credit ones, paid, outstanding or partial.
  */
 const TOTALS = ['18500.00', '4130.00', '11505.00', '3835.00', '49560.00', '37760.00', '5900.00', '21830.00', '1475.00', '9440.00',
   '16240.00', '2950.00', '7316.50', '12980.00', '826.00', '3304.00', '27140.00', '590.00', '8850.00', '15930.00',
@@ -54,7 +54,7 @@ function seed(companyId: number, today: string): Sale[] {
       invoiceId: saleIdOf(companyId, i), number: `FAC-95${pad(i + 1, 4)}`,
       ncf: `${receiptType === 'CREDITO_FISCAL' ? 'B01' : 'B02'}${pad(95_000 + i + 1, 8)}`, receiptType,
       customerId, customerName: findMockCustomer(companyId, customerId)?.fullName ?? 'Cliente',
-      issueDate: addDays(today, -row.daysAgo), paymentCondition: row.condition, total: row.total, collected, balance,
+      issueDate: addDays(today, -row.daysAgo), paymentCondition: row.condition, total: row.total, credited: '0.00', collected, balance,
       paymentStatus: toCents(balance) === 0n ? 'PAID' : collected === '0.00' ? 'PENDING' : 'PARTIAL',
     }
   })
@@ -69,12 +69,12 @@ function companySales(companyId: number, today: string): Sale[] {
   return current
 }
 
-/** Vacía la memoria (entre tests). */
+/** Empties the memory (between tests). */
 export function resetSalesMock(): void {
   store.clear()
 }
 
-/** `total / count` con HALF_UP a 2 decimales (centavos enteros); `"0.00"` sin ventas. */
+/** `total / count` with HALF_UP to 2 decimals (whole cents); `"0.00"` without sales. */
 export function averageOf(total: string, count: number): string {
   if (count === 0) return '0.00'
   const cents = toCents(total)
@@ -96,7 +96,7 @@ const matches = (s: Sale, search: string) => [s.number, s.ncf, s.customerName].s
 
 type Options = { latencyMs?: number; now?: () => Date; extra?: number }
 
-/** `extra` agrega ventas de contado de RD$ 100.00 hoy (para probar paginación y el límite de la exportación). */
+/** `extra` adds cash sales of RD$ 100.00 today (to test pagination and the export's limit). */
 export function createSalesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), extra = 0 }: Options = {}) {
   return [
     http.get(`${apiBaseUrl}/companies/:companyId/sales`, async ({ params, request }) => {
@@ -124,7 +124,7 @@ export function createSalesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => n
       const all = extra > 0
         ? [...base, ...Array.from({ length: extra }, (_, k): Sale => ({
             ...base[0], invoiceId: saleIdOf(companyId, SALES_SEED + k), number: `FAC-96${pad(k + 1, 4)}`, issueDate: today,
-            paymentCondition: 'CASH', total: '100.00', collected: '100.00', balance: '0.00', paymentStatus: 'PAID',
+            paymentCondition: 'CASH', total: '100.00', credited: '0.00', collected: '100.00', balance: '0.00', paymentStatus: 'PAID',
           }))]
         : base
       const matching = all.filter((s) => (!search || matches(s, search))

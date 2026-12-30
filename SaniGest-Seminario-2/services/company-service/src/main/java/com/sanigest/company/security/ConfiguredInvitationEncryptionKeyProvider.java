@@ -14,13 +14,13 @@ import org.springframework.stereotype.Component;
 import com.sanigest.company.dtos.InvitationEncryptionKey;
 
 /**
- * Clave única tomada de {@code company.invitation.encryption.*} (variables de entorno o secretos montados).
- * Se valida al arrancar: sin una clave Base64 de exactamente 32 bytes y un {@code keyId} válido, el
- * servicio no arranca. Nunca se genera una clave automáticamente (los eventos ya guardados quedarían
- * indescifrables) ni se recurre a texto plano.
+ * Single key taken from {@code company.invitation.encryption.*} (environment variables or mounted secrets).
+ * It is validated on startup: without a Base64 key of exactly 32 bytes and a valid {@code keyId}, the service
+ * does not start. A key is never generated automatically (the already stored events could not be decrypted),
+ * nor is plain text used as a fallback.
  * <p>
- * Apta para desarrollo local. En producción debe sustituirse por un gestor de secretos con control de acceso,
- * auditoría y rotación (ver docs/company-outbox.md).
+ * Suitable for local development. In production it must be replaced by a secrets manager with access control,
+ * auditing and rotation (see docs/company-outbox.md).
  */
 @Component
 public class ConfiguredInvitationEncryptionKeyProvider implements InvitationEncryptionKeyProvider {
@@ -33,22 +33,22 @@ public class ConfiguredInvitationEncryptionKeyProvider implements InvitationEncr
         String keyId = properties.keyId();
         if (keyId == null || !KEY_ID.matcher(keyId).matches()) {
             throw new IllegalStateException(
-                "INVITATION_ENCRYPTION_KEY_ID debe tener entre 1 y 64 caracteres [A-Za-z0-9._-]");
+                "INVITATION_ENCRYPTION_KEY_ID must have between 1 and 64 characters [A-Za-z0-9._-]");
         }
         String encoded = properties.key();
         if (encoded == null || encoded.isBlank()) {
-            throw new IllegalStateException("INVITATION_ENCRYPTION_KEY no está configurada");
+            throw new IllegalStateException("INVITATION_ENCRYPTION_KEY is not configured");
         }
         byte[] material;
         try {
             material = Base64.getDecoder().decode(encoded.strip());
         } catch (IllegalArgumentException e) {
-            // Sin el valor ni la causa: podrían contener parte de la clave.
-            throw new IllegalStateException("INVITATION_ENCRYPTION_KEY no es Base64 válido");
+            // Without the value or the cause: they could contain part of the key.
+            throw new IllegalStateException("INVITATION_ENCRYPTION_KEY is not valid Base64");
         }
         try {
             if (material.length != InvitationTokenCipher.KEY_BYTES) {
-                throw new IllegalStateException("INVITATION_ENCRYPTION_KEY debe decodificar exactamente 32 bytes");
+                throw new IllegalStateException("INVITATION_ENCRYPTION_KEY must decode to exactly 32 bytes");
             }
             this.activeKey = new InvitationEncryptionKey(keyId, new SecretKeySpec(material, "AES"));
         } finally {

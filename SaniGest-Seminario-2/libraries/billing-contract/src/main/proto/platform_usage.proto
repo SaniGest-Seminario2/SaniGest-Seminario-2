@@ -1,0 +1,18 @@
+syntax = "proto3";
+package sanigest.billing.v1;
+option java_package = "com.sanigest.contract.billing.v1";
+option java_multiple_files = true;
+
+// Company usage for the platform panel (docs/platform-panel.md). Requires Keycloak's PLATFORM_ADMIN role and amr=otp in
+// the JWT. It only counts invoices: it never returns their content or amounts.
+service PlatformUsageService {
+  rpc CountIssuedInvoices(CountIssuedInvoicesRequest) returns (CountIssuedInvoicesResponse);
+}
+
+message CountIssuedInvoicesRequest {
+  repeated int64 company_ids = 1;             // from 1 to 100
+}
+
+message CountIssuedInvoicesResponse {
+  map<int64, int32> issued = 1;               // issued in the current month; no entry = none
+}

@@ -1,0 +1,47 @@
+import { decimalsMessage } from '@/shared/forms/decimalFields'
+import { translator } from '@/shared/i18n'
+import { compareQuantities, normalizeQuantity, quantityScale, subtractQuantities } from '@/shared/lib/quantity'
+
+const t = translator('products')
+
+/** Stock adjustments: rules of `StockAdjustmentPolicy`, shared by the screens and the mock. */
+
+export const ADJUSTMENT_REASONS = ['COUNT', 'DAMAGE', 'LOSS', 'CORRECTION'] as const
+export type AdjustmentReason = (typeof ADJUSTMENT_REASONS)[number]
+export const ADJUSTMENT_REASON_LABELS: Readonly<Record<AdjustmentReason, string>> = {
+  COUNT: t('reason_COUNT'), DAMAGE: t('reason_DAMAGE'), LOSS: t('reason_LOSS'), CORRECTION: t('reason_CORRECTION'),
+}
+
+export type AdjustStockRequest = {
+  reason: AdjustmentReason
+  notes: string | null
+  /** `expectedStock`: the stock whoever counted saw. If it is already different, the server rejects the line. */
+  lines: { productId: string; expectedStock: string; countedStock: string }[]
+}
+export type StockAdjustment = { id: string; number: string; countedProducts: number; changedProducts: number; createdAt: string }
+
+export const ADJUSTMENT_NOTES_MAX = 500
+export const ADJUSTMENT_MAX_LINES = 200
+export const COUNTED_INVALID = t('invalidStock')
+export const NOTES_REQUIRED = t('explainReason')
+export const NO_CHANGE = t('noChange')
+export const ONLY_DECREASES = t('onlyDecreases')
+
+/** A count can confirm that there are no differences; the other reasons cannot. */
+export const needsDifference = (reason: AdjustmentReason) => reason !== 'COUNT'
+
+/** Problem of the counted quantity, or null. The stock may have more decimals than the current settings. */
+export function countedProblem(text: string, expected: string, reason: AdjustmentReason, quantityDecimals: number): string | null {
+  const counted = normalizeQuantity(text)
+  if (counted === null) return COUNTED_INVALID
+  const decimals = Math.max(quantityDecimals, quantityScale(expected))
+  if (quantityScale(counted) > decimals) return decimalsMessage(decimals)
+  if (!needsDifference(reason)) return null
+  const difference = compareQuantities(counted, expected)
+  if (difference === 0) return NO_CHANGE
+  return difference > 0 && (reason === 'DAMAGE' || reason === 'LOSS') ? ONLY_DECREASES : null
+}
+
+/** Counted − expected, signed as in the history: `"-2.5"`, `"3"`, `"0"`. */
+export const stockDifference = (counted: string, expected: string) =>
+  (compareQuantities(counted, expected) < 0 ? `-${subtractQuantities(expected, counted)}` : subtractQuantities(counted, expected))

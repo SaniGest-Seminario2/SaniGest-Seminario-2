@@ -8,15 +8,15 @@ import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Renderizado de plantillas de notificación ({@code notification.templates.*}). Se valida al arrancar.
+ * Rendering of notification templates ({@code notification.templates.*}). It is validated on startup.
  *
- * @param defaultLocale   idioma/región de los correos, etiqueta BCP 47 (p. ej. {@code es-DO}). Si el catálogo no tiene
- *                        plantillas para su idioma, se usa el idioma predeterminado de cada plantilla (documentado en
+ * @param defaultLocale   language/region of the emails, BCP 47 tag (e.g. {@code es-DO}). If the catalog has no
+ *                        templates for its language, each template's default language is used (documented in
  *                        {@code NotificationTemplateCatalog}).
- * @param defaultTimeZone zona horaria IANA con la que se muestran las fechas (p. ej. {@code America/Santo_Domingo}).
- *                        Solo afecta a la presentación: las fechas se guardan y comparan como {@code Instant}.
- * @param cacheEnabled    caché de plantillas de Thymeleaf. {@code true} en producción; {@code false} en desarrollo
- *                        para ver cambios en las plantillas sin reiniciar (cuando se ejecuta desde el IDE).
+ * @param defaultTimeZone IANA time zone with which dates are shown (e.g. {@code America/Santo_Domingo}).
+ *                        It only affects the presentation: dates are stored and compared as {@code Instant}.
+ * @param cacheEnabled    Thymeleaf's template cache. {@code true} in production; {@code false} in development
+ *                        to see changes to the templates without restarting (when run from the IDE).
  */
 @ConfigurationProperties("notification.templates")
 public record NotificationTemplateProperties(String defaultLocale, String defaultTimeZone, boolean cacheEnabled) {
@@ -36,27 +36,27 @@ public record NotificationTemplateProperties(String defaultLocale, String defaul
 
     private static Locale locale(String tag) {
         if (tag == null || tag.isBlank()) {
-            throw new IllegalArgumentException("notification.templates.default-locale es obligatorio");
+            throw new IllegalArgumentException("notification.templates.default-locale is required");
         }
         try {
             Locale locale = new Locale.Builder().setLanguageTag(tag.strip()).build();
             if (locale.getLanguage().isEmpty()) {
-                throw new IllegalArgumentException("notification.templates.default-locale debe indicar un idioma");
+                throw new IllegalArgumentException("notification.templates.default-locale must specify a language");
             }
             return locale;
         } catch (IllformedLocaleException e) {
-            throw new IllegalArgumentException("notification.templates.default-locale no es una etiqueta BCP 47 válida");
+            throw new IllegalArgumentException("notification.templates.default-locale is not a valid BCP 47 tag");
         }
     }
 
     private static ZoneId zone(String id) {
         if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("notification.templates.default-time-zone es obligatorio");
+            throw new IllegalArgumentException("notification.templates.default-time-zone is required");
         }
         try {
             return ZoneId.of(id.strip());
         } catch (DateTimeException e) {
-            throw new IllegalArgumentException("notification.templates.default-time-zone no es una zona horaria válida");
+            throw new IllegalArgumentException("notification.templates.default-time-zone is not a valid time zone");
         }
     }
 }

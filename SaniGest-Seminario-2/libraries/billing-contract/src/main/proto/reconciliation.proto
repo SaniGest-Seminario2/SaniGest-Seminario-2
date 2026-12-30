@@ -1,0 +1,145 @@
+syntax = "proto3";
+package sanigest.billing.v1;
+option java_package = "com.sanigest.contract.billing.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "invoice.proto";
+import "movement.proto";
+
+// Bank reconciliation: matches the statement lines of a money account (bank or cards) with its income and expenses.
+// Reconciling changes no amount or balance. A line is reconciled with one or more movements that add up exactly to
+// its amount. Viewing: FINANCE_READ. Everything else: FINANCE_MANAGE; importing and reconciling also require the plan
+// to include it. See docs/bank-reconciliation.md.
+//
+// Money as a signed decimal string with 2 decimals: positive, it comes into the account. Dates YYYY-MM-DD.
+// NOT_FOUND if the account does not exist or belongs to another company; INVALID_ARGUMENT if it is a cash account.
+service ReconciliationService {
+  // Records a batch of the statement, all or nothing. It skips the lines that already exist: repeating it does not duplicate.
+  rpc ImportStatement(ImportStatementRequest) returns (ImportStatementResponse);
+  // Lines of the period, from most recent to oldest, with what was reconciled or proposed and the summary.
+  rpc GetReconciliation(GetReconciliationRequest) returns (ReconciliationResponse);
+  // Valid unreconciled movements of the account, from most recent to oldest.
+  rpc ListUnreconciledMovements(ListUnreconciledMovementsRequest) returns (ListUnreconciledMovementsResponse);
+  // Reconciles a line. ALREADY_EXISTS if it or any movement already was; INVALID_ARGUMENT if they do not add up to the same.
+  rpc ReconcileLine(ReconcileLineRequest) returns (StatementLine);
+  // Reconciles all the proposals of the period.
+  rpc ReconcileSuggested(ReconciliationPeriodRequest) returns (ReconciliationCount);
+  // Leaves the line and its movements pending. Repeating it gives the same result.
+  rpc UndoReconciliation(UndoReconciliationRequest) returns (StatementLine);
+  // Deletes the period's unreconciled lines: to correct a wrong import.
+  rpc DeleteStatementLines(ReconciliationPeriodRequest) returns (ReconciliationCount);
+}
+
+message StatementRow {
+  string date = 1;
+  string description = 2;
+  string reference = 3;                       // optional
+  string amount = 4;                          // signed, other than 0
+  int32 occurrence = 5;                       // 1, 2… among the identical lines of the same file; 0 = 1
+}
+
+message ImportStatementRequest {
+  int64 company_id = 1;
+  string account_id = 2;
+  repeated StatementRow rows = 3;             // from 1 to 100
+  bool validate_only = 4;
+}
+
+message ImportStatementResponse {
+  int32 new_count = 1;
+  repeated int32 existing_rows = 2;           // position (0-based) of the skipped ones
+}
+
+enum StatementLineStatus {
+  STATEMENT_LINE_STATUS_UNSPECIFIED = 0;      // all
+  STATEMENT_LINE_STATUS_PENDING = 1;
+  STATEMENT_LINE_STATUS_RECONCILED = 2;
+}
+
+message GetReconciliationRequest {
+  int64 company_id = 1;
+  string account_id = 2;
+  string from = 3;                            // required; at most 3 months
+  string to = 4;
+  StatementLineStatus status = 5;
+  int32 page = 6;
+  int32 size = 7;                             // 0 = 20; maximum 100
+}
+
+message AccountMovement {
+  string id = 1;
+  string number = 2;
+  string date = 3;
+  string concept = 4;
+  string party = 5;
+  string reference = 6;
+  string amount = 7;                          // signed, from the account's point of view
+  MovementOrigin origin = 8;
+}
+
+message StatementLine {
+  string id = 1;
+  string date = 2;
+  string description = 3;
+  string reference = 4;
+  string amount = 5;
+  repeated AccountMovement movements = 6;     // empty = pending
+  AccountMovement suggestion = 7;             // only on a pending one with a single match
+  string reconciled_by = 8;
+  google.protobuf.Timestamp reconciled_at = 9;
+}
+
+message ReconciliationSummary {
+  int64 lines = 1;                            // of the statement in the period
+  int64 pending_lines = 2;
+  int64 suggested_lines = 3;                  // pending ones with a proposal
+  int64 pending_movements = 4;
+  string statement_net = 5;                   // money in minus money out in the statement
+  string movements_net = 6;                   // the same, for the recorded movements
+  string difference = 7;                      // statement_net - movements_net
+}
+
+message ReconciliationResponse {
+  repeated StatementLine lines = 1;
+  InvoicePageInfo page = 2;
+  ReconciliationSummary summary = 3;          // of the whole period, without the status filter
+  bool included = 4;                          // the plan allows importing and reconciling
+}
+
+message ListUnreconciledMovementsRequest {
+  int64 company_id = 1;
+  string account_id = 2;
+  string from = 3;
+  string to = 4;
+  string query = 5;                           // number, concept or reference
+  int32 page = 6;
+  int32 size = 7;
+}
+
+message ListUnreconciledMovementsResponse {
+  repeated AccountMovement movements = 1;
+  InvoicePageInfo page = 2;
+}
+
+message ReconcileLineRequest {
+  int64 company_id = 1;
+  string account_id = 2;
+  string line_id = 3;
+  repeated string movement_ids = 4;           // from 1 to 100
+}
+
+message UndoReconciliationRequest {
+  int64 company_id = 1;
+  string account_id = 2;
+  string line_id = 3;
+}
+
+message ReconciliationPeriodRequest {
+  int64 company_id = 1;
+  string account_id = 2;
+  string from = 3;
+  string to = 4;
+}
+
+message ReconciliationCount { int32 count = 1; }

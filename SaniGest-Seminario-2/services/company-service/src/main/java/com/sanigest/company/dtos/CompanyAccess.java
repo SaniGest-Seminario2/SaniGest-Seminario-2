@@ -9,10 +9,10 @@ import java.util.UUID;
 import com.sanigest.company.policy.CompanyRolePermissions;
 
 /**
- * Acceso verificado de un usuario a una empresa: proviene de una membresía ACTIVE en el momento de la consulta.
- * Inmutable y sin entidades JPA, para poder usarse fuera de la transacción que lo obtuvo.
- * {@code readOnly}: la suscripción de la empresa venció y solo quedan los permisos de consulta.
- * {@code plan}: el plan cuyos límites se aplican; {@code null} si no se aplica ninguno.
+ * A user's verified access to a company: it comes from a membership that was ACTIVE at the time of the query.
+ * Immutable and without JPA entities, so it can be used outside the transaction that obtained it.
+ * {@code readOnly}: the subscription expired or SaniGest suspended the company, and only the read permissions are
+ * left. {@code plan}: the plan whose limits apply; {@code null} if none applies.
  */
 public record CompanyAccess(UUID membershipId, Long companyId, UUID userId, CompanyRole role, boolean readOnly,
                             SubscriptionPlan plan) {

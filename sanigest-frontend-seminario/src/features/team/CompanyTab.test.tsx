@@ -17,7 +17,7 @@ afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 describe('CompanyTab', () => {
-  it('muestra "Empresa activa", sin "Editar empresa", y los datos en el orden de la maqueta', async () => {
+  it('shows "Empresa activa", without "Editar empresa", and the data in the mockup order', async () => {
     mockActorBackend('ADMIN', ['COMPANY_READ'])
     server.use(http.get(apiUrl('/companies/:id'), () => ok({ ...company, email: 'info@sol.do' })))
     renderAt('/team/company', '/team/company', <CompanyTab />)
@@ -36,7 +36,7 @@ describe('CompanyTab', () => {
 })
 
 describe('TeamPage', () => {
-  it('nombra las pestañas "Mi empresa" y "Usuarios"', async () => {
+  it('names the tabs "Mi empresa" and "Usuarios"', async () => {
     mockActorBackend('ADMIN', ['COMPANY_READ', 'MEMBERS_READ'])
     const store = makeStore()
     store.dispatch(tokenReceived('t'))

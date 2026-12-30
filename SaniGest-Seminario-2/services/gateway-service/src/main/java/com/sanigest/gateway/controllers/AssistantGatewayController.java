@@ -25,14 +25,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import reactor.core.publisher.Mono;
 
 /**
- * Asistente de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a Assistant Service, que
- * responde solo con lo que permite el rol de quien pregunta. La empresa sale de la ruta, nunca del texto. Ver
- * docs/assistant-api.md.
+ * A company's assistant. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to
+ * Assistant Service, which answers only with what the asker's role allows. The company comes from the route, never
+ * from the text. See docs/assistant-api.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/assistant")
@@ -43,10 +44,12 @@ public class AssistantGatewayController {
     static final int MAX_QUESTION = 1000;
     static final int MAX_HISTORY = 10;
     static final int MAX_HISTORY_TEXT = 4000;
-    private static final Set<String> FIELDS = Set.of("question", "history");
+    private static final Set<String> FIELDS = Set.of("question", "history", "language");
     private static final Set<String> MESSAGE_FIELDS = Set.of("author", "text");
     private static final Map<String, ChatAuthor> AUTHORS = Map.of(
         "USER", ChatAuthor.CHAT_AUTHOR_USER, "ASSISTANT", ChatAuthor.CHAT_AUTHOR_ASSISTANT);
+
+    private static final Set<String> LANGUAGES = Set.of("es-DO", "en-US");
 
     private final AssistantServiceClient client;
 
@@ -56,16 +59,18 @@ public class AssistantGatewayController {
 
     @GetMapping("/capabilities")
     public Mono<ResponseEntity<ApiResponse<?>>> capabilities(@PathVariable("companyId") String companyId,
+            @RequestParam(value = "language", required = false) String language,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
             return Mono.just(GatewayGrpcCalls.unauthenticated());
         }
         var shape = new RequestShape();
         long company = shape.companyId(companyId);
+        String supported = language(shape, language);
         if (shape.hasProblems()) {
             return Mono.just(shape.badRequest());
         }
-        var request = GetCapabilitiesRequest.newBuilder().setCompanyId(company).build();
+        var request = GetCapabilitiesRequest.newBuilder().setCompanyId(company).setLanguage(supported).build();
         return unary("GetAssistantCapabilities", observer -> client.getCapabilities(request, authorization, observer),
             HttpStatus.OK, CAPABILITIES_MESSAGE, AssistantRestMapper::toCapabilities);
     }
@@ -88,6 +93,7 @@ public class AssistantGatewayController {
                     message(shape, "history[" + i + "]", history.get(i), request);
                 }
             }
+            request.setLanguage(language(shape, shape.optionalText(json, "language")));
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }
@@ -95,6 +101,11 @@ public class AssistantGatewayController {
             return unary("AskAssistant", observer -> client.ask(request.build(), authorization, observer),
                 HttpStatus.OK, ANSWER_MESSAGE, AssistantRestMapper::toAnswer);
         });
+    }
+
+    /** Interface language of whoever asks; absent ⇒ empty, which Assistant Service answers in Spanish. */
+    private static String language(RequestShape shape, String value) {
+        return shape.enumParam("language", value, v -> LANGUAGES.contains(v) ? v : null, "", "es-DO, en-US");
     }
 
     private static void message(RequestShape root, String path, Map<String, Object> json, AskRequest.Builder request) {
@@ -111,7 +122,7 @@ public class AssistantGatewayController {
 
     private static String text(RequestShape shape, Map<String, Object> json, String prefix, String field, int max) {
         String value = shape.requiredText(json, field);
-        // Se cuentan caracteres, no unidades UTF-16, igual que Assistant Service.
+        // Characters are counted, not UTF-16 units, same as Assistant Service.
         if (value != null && value.codePointCount(0, value.length()) > max) {
             shape.add(prefix + field + ": Debe tener como máximo " + max + " caracteres");
             return null;

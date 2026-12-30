@@ -1,18 +1,18 @@
 package com.sanigest.billing.dtos;
 
-import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.entity.FiscalDocument;
 
 /**
- * Factura que se envía al proveedor de facturación electrónica. SENSIBLE: no se registra.
+ * Invoice or credit note sent to the electronic invoicing provider. SENSITIVE: it is not logged.
  *
- * @param issuerTaxId RNC de la empresa que factura
- * @param invoice     emitida, con e-NCF y las líneas cargadas
- * @param trackId     identificador del envío anterior; {@code null} si aún no se ha recibido
+ * @param issuerTaxId RNC of the invoicing company
+ * @param document    issued {@code Invoice} or {@code CreditNote}, with its e-NCF and the lines loaded
+ * @param trackId     identifier of the previous submission; {@code null} if it has not been received yet
  */
-public record ElectronicInvoiceDocument(String issuerTaxId, Invoice invoice, String trackId) {
+public record ElectronicInvoiceDocument(String issuerTaxId, FiscalDocument document, String trackId) {
 
     @Override
     public String toString() {
-        return "ElectronicInvoiceDocument[invoiceId=" + invoice.getId() + "]";
+        return "ElectronicInvoiceDocument[documentId=" + document.getId() + "]";
     }
 }

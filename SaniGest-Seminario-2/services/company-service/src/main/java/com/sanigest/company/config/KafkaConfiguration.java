@@ -8,10 +8,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 
 /**
- * Productor Kafka de Company Service, mediante kafka-messaging: un único productor reutilizado y cerrado al
- * apagar. Es perezoso: se crea en la primera ronda del publicador, de modo que un Kafka inaccesible (incluso
- * sin resolución DNS) no impide arrancar el servicio ni crear invitaciones; si la creación falla, la siguiente
- * ronda lo vuelve a intentar.
+ * Company Service's Kafka producer, through kafka-messaging: a single producer, reused and closed on shutdown.
+ * It is lazy: it is created in the publisher's first round, so an unreachable Kafka (even without DNS
+ * resolution) prevents neither starting the service nor creating invitations; if the creation fails, the next
+ * round tries again.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({CompanyKafkaProperties.class, OutboxPublisherProperties.class})

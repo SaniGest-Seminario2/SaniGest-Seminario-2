@@ -1,5 +1,8 @@
 package com.sanigest.gateway.dtos;
 
-/** Fila de ingresos y egresos. {@code category} y {@code method} son {@code null} en una transferencia interna. */
+/**
+ * Row of income and expenses. {@code category} and {@code method} are {@code null} in an internal transfer;
+ * {@code method}, also in cash sales and purchases that did not record it. {@code voided} ones do not count in any total.
+ */
 public record MovementBody(String id, String number, String date, String concept, String category, String type,
-        String origin, String method, String amount) {}
+        String origin, String method, String amount, boolean voided) {}

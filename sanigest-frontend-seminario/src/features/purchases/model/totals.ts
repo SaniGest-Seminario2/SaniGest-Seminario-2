@@ -1,8 +1,8 @@
-import { amountsOf, calculateLineAmounts, percentOf, toCents, type Amounts } from '@/shared/lib/decimal'
+import { amountsOf, calculateLineAmounts, percentOf, subtractMoney, sumAmounts, toCents, type Amounts } from '@/shared/lib/decimal'
 
 /**
- * Importes de una compra. La aritmética y la regla de redondeo están en `@/shared/lib/decimal` (las comparte con
- * facturación); aquí solo se adaptan los nombres de los campos de compras.
+ * Amounts of a purchase. The arithmetic and the rounding rule are in `@/shared/lib/decimal` (shared with
+ * invoicing); here only the names of the purchase fields are adapted.
  */
 
 export { addMoney, fromCents, halfOf, subtractMoney, sumAmounts, toCents } from '@/shared/lib/decimal'
@@ -11,7 +11,13 @@ export type LineValues = { quantity: string; unitCost: string; discountPercent: 
 
 export const calculateLine = ({ unitCost, ...rest }: LineValues): Amounts => calculateLineAmounts({ ...rest, unitPrice: unitCost })
 
-/** Un gasto es un importe sin ITBIS, sin descuento. */
+/** Amount without ITBIS of an expense or of an asset's lines, with the discount already applied. */
+export function netAmount(v: { type: 'EXPENSE'; expense: { amount: string; itbisRate: string } } | { type: 'ASSET'; lines: LineValues[] }): string {
+  const { subtotal, discount } = v.type === 'EXPENSE' ? calculateExpense(v.expense) : sumAmounts(v.lines.map(calculateLine))
+  return subtractMoney(subtotal, discount)
+}
+
+/** An expense is an amount without ITBIS, without a discount. */
 export function calculateExpense({ amount, itbisRate }: { amount: string; itbisRate: string }): Amounts {
   const subtotal = toCents(amount)
   return amountsOf(subtotal, 0n, percentOf(subtotal, itbisRate))

@@ -1,15 +1,15 @@
 /**
- * Cantidades (existencias, mínimos): string decimal sin ceros sobrantes (`"120"`, `"2.5"`). Como el dinero, nunca pasan
- * por `number`. Los decimales admitidos los decide `general.quantityDecimals` de la configuración de la empresa.
+ * Quantities (stock, minimums): decimal string without trailing zeros (`"120"`, `"2.5"`). Like money, they never go
+ * through `number`. The accepted decimals are decided by `general.quantityDecimals` of the company's settings.
  */
 
-/** Los que se usan si la configuración no se puede leer. */
+/** The ones used if the settings cannot be read. */
 export const DEFAULT_QUANTITY_DECIMALS = 2
-/** Máximo que admite la configuración. */
+/** Maximum the settings accept. */
 export const QUANTITY_MAX_DECIMALS = 4
 export const QUANTITY_MAX_INTEGER_DIGITS = 12
 
-/** `" 1,250.50 "` → `"1250.5"`. Null si no es una cantidad no negativa (letras, signo, vacío, demasiados dígitos). */
+/** `" 1,250.50 "` → `"1250.5"`. Null if it is not a non-negative quantity (letters, sign, empty, too many digits). */
 export function normalizeQuantity(input: string): string | null {
   const match = /^(\d+)(?:\.(\d*))?$/.exec(input.replace(/[\s,]/g, ''))
   if (!match) return null
@@ -19,23 +19,23 @@ export function normalizeQuantity(input: string): string | null {
   return fraction ? `${integer}.${fraction}` : integer
 }
 
-/** Decimales significativos de una cantidad ya normalizada. */
+/** Significant decimals of an already normalized quantity. */
 export const quantityScale = (value: string) => value.split('.')[1]?.length ?? 0
 
-/** Cantidad normalizada → entero en unidades de 10^-scale. */
+/** Normalized quantity → integer in units of 10^-scale. */
 export function quantityUnits(value: string, scale: number): bigint {
   const [integer, fraction = ''] = value.split('.')
   return BigInt(integer + fraction.padEnd(scale, '0'))
 }
 
-/** Negativo, cero o positivo, como un comparador. Ambas ya normalizadas. */
+/** Negative, zero or positive, like a comparator. Both already normalized. */
 export function compareQuantities(a: string, b: string): number {
   const scale = Math.max(quantityScale(a), quantityScale(b))
   const difference = quantityUnits(a, scale) - quantityUnits(b, scale)
   return difference < 0n ? -1 : difference > 0n ? 1 : 0
 }
 
-/** Entero en unidades de 10^-scale → cantidad normalizada. */
+/** Integer in units of 10^-scale → normalized quantity. */
 function fromUnits(value: bigint, scale: number): string {
   const units = value.toString().padStart(scale + 1, '0')
   const integer = scale === 0 ? units : units.slice(0, -scale)
@@ -43,20 +43,20 @@ function fromUnits(value: bigint, scale: number): string {
   return fraction ? `${integer}.${fraction}` : integer
 }
 
-/** `a - b`, o `"0"` si el resultado es negativo. Ambas ya normalizadas. */
+/** `a - b`, or `"0"` if the result is negative. Both already normalized. */
 export function subtractQuantities(a: string, b: string): string {
   const scale = Math.max(quantityScale(a), quantityScale(b))
   const difference = quantityUnits(a, scale) - quantityUnits(b, scale)
   return difference <= 0n ? '0' : fromUnits(difference, scale)
 }
 
-/** Suma de cantidades ya normalizadas, normalizada. */
+/** Sum of already normalized quantities, normalized. */
 export function addQuantities(...values: readonly string[]): string {
   const scale = Math.max(0, ...values.map(quantityScale))
   return fromUnits(values.reduce((sum, v) => sum + quantityUnits(v, scale), 0n), scale)
 }
 
-/** `"1250.50"` → `"1,250.5"`. Si no es válida, la devuelve tal cual. */
+/** `"1250.50"` → `"1,250.5"`. If it is not valid, it returns it as is. */
 export function formatQuantity(value: string): string {
   const normalized = normalizeQuantity(value)
   if (normalized === null) return value
@@ -64,3 +64,7 @@ export function formatQuantity(value: string): string {
   const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   return fraction ? `${grouped}.${fraction}` : grouped
 }
+
+/** `"-2.5"` → `"−2.5"`; `"120"` → `"+120"`; `"0"` → `"0"`. */
+export const formatSignedQuantity = (value: string) =>
+  (value.startsWith('-') ? `−${formatQuantity(value.slice(1))}` : value === '0' ? value : `+${formatQuantity(value)}`)

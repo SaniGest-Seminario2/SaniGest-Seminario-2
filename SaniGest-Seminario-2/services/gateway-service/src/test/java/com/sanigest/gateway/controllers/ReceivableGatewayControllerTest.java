@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Cuentas por cobrar y cobros contra un Billing Service gRPC simulado: filtros, forma del cobro y errores. */
+/** Accounts receivable and collections against a simulated gRPC Billing Service: filters, form of the collection and errors. */
 class ReceivableGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";
@@ -34,6 +34,10 @@ class ReceivableGatewayControllerTest {
 
     private final List<ListReceivablesRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<RegisterPaymentRequest> registered = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<ImportOpeningReceivablesRequest> imported = new AtomicReference<>();
+    private final AtomicReference<UpdateReminderScheduleRequest> scheduled = new AtomicReference<>();
+    private final AtomicReference<SendCollectionReminderRequest> reminded = new AtomicReference<>();
+    private final AtomicReference<DeleteOpeningReceivableRequest> deleted = new AtomicReference<>();
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -61,6 +65,7 @@ class ReceivableGatewayControllerTest {
         body.put("amount", "500.00");
         body.put("paymentDate", "2027-01-10");
         body.put("method", "TRANSFER");
+        body.put("account", "5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b");
         body.put("reference", "TRX-1");
         body.put("invoiceVersion", 3);
         return body;
@@ -71,6 +76,104 @@ class ReceivableGatewayControllerTest {
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
+    }
+
+    private WebTestClient.ResponseSpec importOpenings(Object body) {
+        return web.post().uri("/companies/10/receivables/opening-balances/import").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
+    @Test
+    void importsOpeningBalances() {
+        var rows = List.of(Map.of("customerTaxId", "131000001", "number", "A-1", "issueDate", "2026-11-10", "dueDate", "2026-12-10",
+            "balance", "1180.00", "itbis", "180.00"), Map.of("customerName", "Ana"));
+        importOpenings(Map.of("rows", rows, "validateOnly", true)).expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Archivo comprobado")
+            .jsonPath("$.data.newCount").isEqualTo(1)
+            .jsonPath("$.data.existingRows[0]").isEqualTo(1);
+        var request = imported.get();
+        assertTrue(request.getValidateOnly());
+        assertEquals(10, request.getCompanyId());
+        assertEquals(OpeningReceivable.newBuilder().setCustomerTaxId("131000001").setNumber("A-1").setIssueDate("2026-11-10")
+            .setDueDate("2026-12-10").setBalance("1180.00").setItbis("180.00").build(), request.getRows(0));
+        assertEquals("Ana", request.getRows(1).getCustomerName());
+
+        importOpenings(Map.of("rows", rows)).expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Importación completada");
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("rows[1].number: Es obligatorio"));
+        importOpenings(Map.of("rows", rows)).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("rows[1].number: Es obligatorio");
+        importOpenings(Map.of("rows", List.of(Map.of("paid", "1")))).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("rows[0].paid: campo no permitido");
+        importOpenings(Map.of("rows", List.of())).expectStatus().isBadRequest();
+        web.post().uri("/companies/10/receivables/opening-balances/import").exchange().expectStatus().isUnauthorized();
+    }
+
+    private WebTestClient.ResponseSpec remind(Object body) {
+        return web.post().uri("/companies/10/receivables/" + INVOICE + "/reminders").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
+    @Test
+    void sendsACollectionReminder() {
+        remind(Map.of("includeOverdue", true)).expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Recordatorio enviado")
+            .jsonPath("$.data.recipientEmail").isEqualTo("compras@duarte.example")
+            .jsonPath("$.data.documents").isEqualTo(2)
+            .jsonPath("$.data.total").isEqualTo("1624.00")
+            .jsonPath("$.data.sentOn").isEqualTo("2027-01-25");
+        assertEquals(SendCollectionReminderRequest.newBuilder().setCompanyId(10).setInvoiceId(INVOICE).setIncludeOverdue(true)
+            .build(), reminded.get());
+        remind(Map.of()).expectStatus().isOk();
+        assertFalse(reminded.get().getIncludeOverdue());
+
+        remind(Map.of("includeOverdue", "true")).expectStatus().isBadRequest();
+        remind(Map.of("email", "otro@example.com")).expectStatus().isBadRequest();
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("customerId: El cliente no tiene correo"));
+        remind(Map.of()).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("customerId: El cliente no tiene correo");
+        web.post().uri("/companies/10/receivables/" + INVOICE + "/reminders").exchange().expectStatus().isUnauthorized();
+    }
+
+    private WebTestClient.ResponseSpec schedule(Object body) {
+        return web.put().uri("/companies/10/receivables/reminder-schedule").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
+    @Test
+    void readsAndSavesTheAutomaticReminders() {
+        web.get().uri("/companies/10/receivables/reminder-schedule").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectBody().jsonPath("$.data.days[0]").isEqualTo(-3).jsonPath("$.data.included").isEqualTo(true);
+        schedule(Map.of("days", List.of(-3, 7))).expectStatus().isOk().expectBody().jsonPath("$.data.days[1]").isEqualTo(7);
+        assertEquals(List.of(-3, 7), scheduled.get().getDaysList());
+        schedule(Map.of("days", List.of())).expectStatus().isOk();
+        assertEquals(0, scheduled.get().getDaysCount());
+
+        for (var invalid : List.of(Map.of(), Map.of("days", 7), Map.of("days", List.of("7")), Map.of("days", List.of(1.5)),
+                Map.of("days", Collections.nCopies(11, 0)))) {
+            schedule(invalid).expectStatus().isBadRequest().expectBody()
+                .jsonPath("$.data").isEqualTo("days: Debe ser una lista de hasta 10 números enteros");
+        }
+        web.get().uri("/companies/10/receivables/reminder-schedule").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void theDetailShowsTheLastReminder() {
+        web.get().uri("/companies/10/receivables/" + INVOICE).header("Authorization", TOKEN).exchange().expectStatus().isOk()
+            .expectBody().jsonPath("$.data.lastReminderOn").isEqualTo("2027-01-20");
+    }
+
+    @Test
+    void deletesAnOpeningBalance() {
+        String uri = "/companies/10/receivables/opening-balances/" + INVOICE;
+        web.delete().uri(uri).exchange().expectStatus().isUnauthorized();
+        assertNull(deleted.get());
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk()
+            .expectBody().jsonPath("$.message").isEqualTo("Saldo inicial eliminado");
+        assertEquals(INVOICE, deleted.get().getInvoiceId());
+        failWith.set(Status.ALREADY_EXISTS.withDescription("ya tiene pagos"));
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isEqualTo(409);
+        failWith.set(Status.NOT_FOUND);
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isNotFound();
     }
 
     @Test
@@ -120,11 +223,41 @@ class ReceivableGatewayControllerTest {
     }
 
     @Test
+    void agingByCustomerDoesNotCollideWithTheDetail() {
+        web.get().uri("/companies/10/receivables/by-customer?page=1&size=5").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Antigüedad de saldos obtenida")
+            .jsonPath("$.data.items[0].customerName").isEqualTo("Duarte")
+            .jsonPath("$.data.items[0].d31_60").isEqualTo("30.00")
+            .jsonPath("$.data.summary.outstanding").isEqualTo("150.00")
+            .jsonPath("$.data.summary.d90Plus").isEqualTo("50.00")
+            .jsonPath("$.data.page").isEqualTo(1)
+            .jsonPath("$.data.size").isEqualTo(5)
+            .jsonPath("$.data.asOf").isEqualTo("2027-01-25");
+
+        web.get().uri("/companies/10/receivables/by-customer?size=101").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+        web.get().uri("/companies/10/receivables/by-customer").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
     void rejectsUnknownFilterValues() {
         web.get().uri("/companies/10/receivables?status=overdue&sort=balance&includePaid=si")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         assertTrue(listed.isEmpty());
+    }
+
+    @Test
+    void thePaymentNeedsAnAccount() {
+        var body = paymentBody();
+        body.remove("account");
+        pay(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("account: Es obligatorio");
+        body.put("account", "GENERAL_CASH");
+        pay(body, KEY).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("account: Debe ser un UUID válido");
+        assertTrue(registered.isEmpty());
     }
 
     @Test
@@ -141,8 +274,28 @@ class ReceivableGatewayControllerTest {
 
         var request = registered.getFirst();
         assertEquals(KEY, request.getIdempotencyKey());
+        assertEquals("5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b", request.getAccountId());
         assertEquals(3, request.getInvoiceVersion());
         assertEquals(PaymentMethod.PAYMENT_METHOD_TRANSFER, request.getMethod());
+    }
+
+    @Test
+    void aCollectionThatIsAllWithholdingHasNoMethodNorAccount() {
+        var body = paymentBody();
+        body.remove("method");
+        body.remove("account");
+        body.put("isrWithheld", "400.00");
+        body.put("itbisWithheld", "100.00");
+        pay(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.payment.method").doesNotExist()
+            .jsonPath("$.data.payment.isrWithheld").isEqualTo("400.00")
+            .jsonPath("$.data.payment.itbisWithheld").isEqualTo("100.00")
+            .jsonPath("$.data.payment.withholding").doesNotExist();
+        var request = registered.getFirst();
+        assertEquals(PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, request.getMethod());
+        assertEquals("", request.getAccountId());
+        assertEquals("400.00", request.getIsrWithheld());
+        assertEquals("100.00", request.getItbisWithheld());
     }
 
     @Test
@@ -200,6 +353,48 @@ class ReceivableGatewayControllerTest {
         }
 
         @Override
+        public void importOpeningReceivables(ImportOpeningReceivablesRequest request,
+                StreamObserver<ImportOpeningReceivablesResponse> observer) {
+            imported.set(request);
+            if (failed(observer)) return;
+            observer.onNext(ImportOpeningReceivablesResponse.newBuilder().setNewCount(1).addExistingRows(1).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void getReminderSchedule(GetReminderScheduleRequest request, StreamObserver<ReminderScheduleResponse> observer) {
+            observer.onNext(ReminderScheduleResponse.newBuilder().addDays(-3).setIncluded(true).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void updateReminderSchedule(UpdateReminderScheduleRequest request,
+                StreamObserver<ReminderScheduleResponse> observer) {
+            scheduled.set(request);
+            observer.onNext(ReminderScheduleResponse.newBuilder().addAllDays(request.getDaysList()).setIncluded(true).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void sendCollectionReminder(SendCollectionReminderRequest request,
+                StreamObserver<SendCollectionReminderResponse> observer) {
+            reminded.set(request);
+            if (failed(observer)) return;
+            observer.onNext(SendCollectionReminderResponse.newBuilder().setRecipientEmail("compras@duarte.example")
+                .setDocuments(2).setTotal("1624.00").setSentOn("2027-01-25").build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void deleteOpeningReceivable(DeleteOpeningReceivableRequest request,
+                StreamObserver<DeleteOpeningReceivableResponse> observer) {
+            deleted.set(request);
+            if (failed(observer)) return;
+            observer.onNext(DeleteOpeningReceivableResponse.getDefaultInstance());
+            observer.onCompleted();
+        }
+
+        @Override
         public void listReceivables(ListReceivablesRequest request,
                 StreamObserver<ListReceivablesResponse> observer) {
             listed.add(request);
@@ -215,9 +410,23 @@ class ReceivableGatewayControllerTest {
         }
 
         @Override
+        public void listReceivablesByCustomer(ListReceivablesByCustomerRequest request,
+                StreamObserver<ListReceivablesByCustomerResponse> observer) {
+            var amounts = AgingAmounts.newBuilder().setOutstanding("150.00").setOverdue("140.00").setCurrent("10.00")
+                .setD130("20.00").setD3160("30.00").setD6190("40.00").setD90Plus("50.00");
+            observer.onNext(ListReceivablesByCustomerResponse.newBuilder()
+                .addCustomers(CustomerAgingRow.newBuilder().setCustomerId(KEY).setCustomerName("Duarte").setAmounts(amounts))
+                .setPage(InvoicePageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize())
+                    .setTotalElements(6).setTotalPages(2))
+                .setSummary(amounts).setAsOf("2027-01-25").build());
+            observer.onCompleted();
+        }
+
+        @Override
         public void getReceivable(GetReceivableRequest request, StreamObserver<ReceivableResponse> observer) {
             if (failed(observer)) return;
-            observer.onNext(ReceivableResponse.newBuilder().setReceivable(summary()).setInvoiceVersion(4).build());
+            observer.onNext(ReceivableResponse.newBuilder().setReceivable(summary()).setInvoiceVersion(4)
+                .setLastReminderOn("2027-01-20").build());
             observer.onCompleted();
         }
 
@@ -229,7 +438,8 @@ class ReceivableGatewayControllerTest {
             observer.onNext(RegisterPaymentResponse.newBuilder()
                 .setPayment(Payment.newBuilder().setId(KEY).setNumber("REC-000001").setAmount(request.getAmount())
                     .setPaymentDate(request.getPaymentDate()).setMethod(request.getMethod())
-                    .setReference(request.getReference()).setCreatedBy("Ana Cajera"))
+                    .setReference(request.getReference()).setCreatedBy("Ana Cajera")
+                    .setIsrWithheld(request.getIsrWithheld()).setItbisWithheld(request.getItbisWithheld()))
                 .setBalance("2124.00").setPaymentStatus(InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_PARTIAL)
                 .setInvoiceVersion(request.getInvoiceVersion() + 1).build());
             observer.onCompleted();

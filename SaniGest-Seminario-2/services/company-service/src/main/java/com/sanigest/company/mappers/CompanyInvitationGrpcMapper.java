@@ -27,18 +27,18 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * Traducción entre el contrato Protobuf de invitaciones y el modelo interno. Mapeos explícitos (sin
- * {@code ordinal()} ni {@code valueOf} entre enums de nombres distintos).
+ * Translation between the Protobuf invitation contract and the internal model. Explicit mappings (without
+ * {@code ordinal()} or {@code valueOf} between enums with different names).
  * <p>
- * Solo valida la forma de la solicitud (campos obligatorios, formato del correo, enum reconocido). No autoriza,
- * no consulta la base de datos ni otros servicios: OWNER se acepta aquí y lo rechaza
- * {@code CompanyInvitationService}, que es la regla de negocio.
+ * It only validates the request's form (required fields, email format, recognized enum). It does not authorize,
+ * or query the database or other services: OWNER is accepted here and {@code CompanyInvitationService} rejects
+ * it, which is the business rule.
  */
 @Component
 public class CompanyInvitationGrpcMapper {
 
     /**
-     * @throws ServiceException INVALID_ARGUMENT con el detalle {@code campo: mensaje; ...} de todos los problemas
+     * @throws ServiceException INVALID_ARGUMENT with the {@code campo: mensaje; ...} detail of all the problems
      */
     public CreateCompanyInvitationCommand toCommand(CreateInvitationRequest request) {
         if (request == null) {
@@ -86,11 +86,12 @@ public class CompanyInvitationGrpcMapper {
     }
 
     /**
-     * Valida la forma de {@code AcceptInvitation}: {@code invitationId} UUID canónico y, si viene, {@code token} con el
-     * formato de {@link InvitationTokenGenerator}. El token se copia tal cual (sin recortar ni cambiar mayúsculas). Los
-     * mensajes nunca incluyen los valores recibidos. No comprueba el token contra su hash: eso es del servicio.
+     * Validates the form of {@code AcceptInvitation}: {@code invitationId} a canonical UUID and, if it comes,
+     * {@code token} with {@link InvitationTokenGenerator}'s format. The token is copied as is (without trimming or
+     * changing case). The messages never include the received values. It does not check the token against its hash:
+     * that belongs to the service.
      *
-     * @throws ServiceException INVALID_ARGUMENT con el detalle {@code campo: mensaje; ...}
+     * @throws ServiceException INVALID_ARGUMENT with the {@code campo: mensaje; ...} detail
      */
     public AcceptCompanyInvitationCommand toCommand(AcceptInvitationRequest request) {
         if (request == null) {
@@ -117,7 +118,7 @@ public class CompanyInvitationGrpcMapper {
         return new AcceptCompanyInvitationCommand(invitationId, token);
     }
 
-    /** Solo metadatos: el resultado interno no contiene el token y la respuesta tampoco. */
+    /** Metadata only: the internal result does not contain the token and neither does the response. */
     public AcceptInvitationResponse toResponse(AcceptedCompanyInvitation accepted) {
         Objects.requireNonNull(accepted, "accepted");
         return AcceptInvitationResponse.newBuilder()
@@ -132,7 +133,7 @@ public class CompanyInvitationGrpcMapper {
             .build();
     }
 
-    /** {@code UUID.fromString} acepta formas abreviadas; se exige la forma canónica de 36 caracteres. */
+    /** {@code UUID.fromString} accepts abbreviated forms; the canonical 36-character form is required. */
     private static UUID parseCanonicalUuid(String value) {
         if (value.length() != 36) {
             return null;
@@ -145,13 +146,14 @@ public class CompanyInvitationGrpcMapper {
         }
     }
 
-    /** @throws IllegalArgumentException para UNSPECIFIED o UNRECOGNIZED, que no tienen equivalente de dominio */
+    /** @throws IllegalArgumentException for UNSPECIFIED or UNRECOGNIZED, which have no domain equivalent */
     public static CompanyRole toDomain(com.sanigest.contract.company.v1.CompanyRole role) {
         return switch (role) {
             case COMPANY_ROLE_OWNER -> CompanyRole.OWNER;
             case COMPANY_ROLE_ADMIN -> CompanyRole.ADMIN;
             case COMPANY_ROLE_BILLER -> CompanyRole.BILLER;
             case COMPANY_ROLE_CASHIER -> CompanyRole.CASHIER;
+            case COMPANY_ROLE_SELLER -> CompanyRole.SELLER;
             case COMPANY_ROLE_PURCHASING_MANAGER -> CompanyRole.PURCHASING_MANAGER;
             case COMPANY_ROLE_ACCOUNTANT -> CompanyRole.ACCOUNTANT;
             case COMPANY_ROLE_VIEWER -> CompanyRole.VIEWER;
@@ -165,6 +167,7 @@ public class CompanyInvitationGrpcMapper {
             case ADMIN -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_ADMIN;
             case BILLER -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_BILLER;
             case CASHIER -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_CASHIER;
+            case SELLER -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_SELLER;
             case PURCHASING_MANAGER -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_PURCHASING_MANAGER;
             case ACCOUNTANT -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_ACCOUNTANT;
             case VIEWER -> com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER;

@@ -10,7 +10,7 @@ import org.springframework.boot.validation.autoconfigure.ValidationAutoConfigura
 import org.springframework.mail.javamail.JavaMailSender;
 import com.sanigest.notification.enums.MailDeliveryMode;
 
-/** Validación de la configuración SMTP y del remitente al arrancar. Sin red. */
+/** Validation of the SMTP configuration and the sender on startup. Without network. */
 class MailConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -52,7 +52,7 @@ class MailConfigurationTest {
     void rejectsMissingOrNonPositiveTimeouts() {
         runner.withPropertyValues("spring.mail.properties.mail.smtp.timeout=0")
             .run(ctx -> assertThat(ctx).getFailure().rootCause()
-                .hasMessage("spring.mail.properties.mail.smtp.timeout debe ser un número positivo de milisegundos"));
+                .hasMessage("spring.mail.properties.mail.smtp.timeout must be a positive number of milliseconds"));
         runner.withPropertyValues("spring.mail.properties.mail.smtp.writetimeout=abc")
             .run(ctx -> assertThat(ctx).hasFailed());
         new ApplicationContextRunner()
@@ -81,7 +81,7 @@ class MailConfigurationTest {
         for (String host : new String[] {"smtp.gmail.com", "smtp.office365.com", "email-smtp.us-east-1.amazonaws.com",
                                          "smtp.sendgrid.net", "smtp.example.com", "8.8.8.8", "mailpit.evil.example"}) {
             runner.withPropertyValues("spring.mail.host=" + host).run(ctx -> assertThat(ctx).getFailure().rootCause()
-                .hasMessage("spring.mail.host no está autorizado en modo CAPTURE (notification.mail.allowed-smtp-hosts)")
+                .hasMessage("spring.mail.host is not authorized in CAPTURE mode (notification.mail.allowed-smtp-hosts)")
                 .hasMessageNotContaining(host));
         }
     }
@@ -91,7 +91,7 @@ class MailConfigurationTest {
         for (String allowed : new String[] {"smtp.gmail.com", "8.8.8.8", "2130706433", "mailpit.example.com", "10.0.0.5"}) {
             runner.withPropertyValues("notification.mail.allowed-smtp-hosts=mailpit," + allowed)
                 .run(ctx -> assertThat(ctx).getFailure().rootCause()
-                    .hasMessageContaining("notification.mail.allowed-smtp-hosts solo admite destinos locales"));
+                    .hasMessageContaining("notification.mail.allowed-smtp-hosts only allows local destinations"));
         }
         runner.withPropertyValues("notification.mail.allowed-smtp-hosts=")
             .run(ctx -> assertThat(ctx).hasFailed());
@@ -112,23 +112,23 @@ class MailConfigurationTest {
         };
         for (String[] c : cases) {
             runner.withPropertyValues(c).run(ctx -> assertThat(ctx).getFailure().rootCause()
-                .hasMessageContaining("modo CAPTURE")
+                .hasMessageContaining("CAPTURE mode")
                 .hasMessageNotContaining("secret-value")
                 .hasMessageNotContaining("apikey"));
         }
-        // Con JNDI la sesión (y su destino) la decidiría el contenedor: nunca arranca en CAPTURE.
+        // With JNDI the container would decide the session (and its target): it never starts in CAPTURE.
         runner.withPropertyValues("spring.mail.jndi-name=java:comp/env/mail/Session").run(ctx -> assertThat(ctx).hasFailed());
     }
 
     @Test
     void rejectsUnknownModesAndRealSenderDomains() {
         runner.withPropertyValues("notification.mail.mode=REAL").run(ctx -> assertThat(ctx).hasFailed());
-        // Vacío = valor por defecto seguro (CAPTURE), nunca un modo distinto.
+        // Empty = safe default value (CAPTURE), never a different mode.
         runner.withPropertyValues("notification.mail.mode=").run(ctx ->
             assertThat(ctx.getBean(NotificationMailProperties.class).mode()).isEqualTo(MailDeliveryMode.CAPTURE));
         runner.withPropertyValues("notification.mail.from-address=notifications@gmail.com")
             .run(ctx -> assertThat(ctx).getFailure().rootCause()
-                .hasMessageContaining("notification.mail.from-address debe usar un dominio local o reservado"));
+                .hasMessageContaining("notification.mail.from-address must use a local or reserved domain"));
         runner.withPropertyValues("notification.mail.from-address=notifications@example.com")
             .run(ctx -> assertThat(ctx).hasNotFailed());
         runner.withPropertyValues("notification.mail.from-address=notifications@mail.sanigest.test")
@@ -146,7 +146,7 @@ class MailConfigurationTest {
     @Test
     void rejectsMissingHostOrInvalidPort() {
         runner.withPropertyValues("spring.mail.host=")
-            .run(ctx -> assertThat(ctx).getFailure().rootCause().hasMessage("spring.mail.host es obligatorio"));
+            .run(ctx -> assertThat(ctx).getFailure().rootCause().hasMessage("spring.mail.host is required"));
         runner.withPropertyValues("spring.mail.port=0")
             .run(ctx -> assertThat(ctx).getFailure().rootCause().hasMessageContaining("spring.mail.port"));
     }

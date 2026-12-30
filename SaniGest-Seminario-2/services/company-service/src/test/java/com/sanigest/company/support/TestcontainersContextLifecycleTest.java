@@ -18,10 +18,10 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Regresión de BUG-TEST-004. Una clase con contenedor estático ({@code @Container}) que arranca un contexto de Spring
- * debe cerrarlo al terminar ({@code @DirtiesContext}): Testcontainers detiene el contenedor al acabar la clase, y un
- * contexto que quede en la caché se cerraría en el hook de salida de la JVM contra servicios ya detenidos (Hibernate
- * create-drop esperaba 30 s una conexión y Surefire mataba el fork).
+ * Regression of BUG-TEST-004. A class with a static container ({@code @Container}) that starts a Spring context must
+ * close it when it ends ({@code @DirtiesContext}): Testcontainers stops the container when the class ends, and a
+ * context left in the cache would be closed in the JVM's shutdown hook against already stopped services (Hibernate
+ * create-drop waited 30 s for a connection and Surefire killed the fork).
  */
 class TestcontainersContextLifecycleTest {
 
@@ -30,7 +30,7 @@ class TestcontainersContextLifecycleTest {
         var scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(Testcontainers.class));
         var candidates = scanner.findCandidateComponents("com.sanigest.company");
-        assertFalse(candidates.isEmpty(), "El escaneo debe encontrar las clases de prueba con Testcontainers");
+        assertFalse(candidates.isEmpty(), "The scan must find the test classes with Testcontainers");
 
         List<String> offenders = candidates.stream()
             .map(bd -> load(bd.getBeanClassName()))

@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { tokenReceived } from '@/features/auth/authSlice'
 import { selectActiveCompanyId, companySelected } from '@/features/company/activeCompanySlice'
 import { customersApi } from '@/features/customers/api/customersApi'
-import { NO_RECEIVABLES_ACCESS, NO_SALES_ACCESS, PAYMENTS_TEXT } from '@/features/customers/CustomerAccount'
+import { NO_RECEIVABLES_ACCESS, NO_SALES_ACCESS, PAYMENTS_TEXT } from '@/features/customers/model/texts'
 import { suppliersApi } from '@/features/suppliers/api/suppliersApi'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
@@ -18,8 +18,8 @@ import { routes } from './router'
 import { makeStore } from './store'
 
 /**
- * Ficha y edición de clientes y proveedores sobre las rutas reales de la aplicación, con su menú y el selector de
- * empresa (todo menos SessionGate). Lo común a ambos módulos se prueba dos veces con los mismos casos.
+ * Record and edit of customers and suppliers on the application's real routes, with their menu and the company
+ * selector (everything but SessionGate). What both modules have in common is tested twice with the same cases.
  */
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -78,7 +78,7 @@ function setup(entry: InitialEntry, { permissions = ALL, latencyMs = 0 } = {}) {
   return { router, store, puts }
 }
 
-/** Otro usuario guarda el registro mientras el formulario está abierto. */
+/** Another user saves the record while the form is open. */
 async function editElsewhere(path: string, changes: Record<string, unknown>) {
   const headers = { Authorization: 'Bearer otro', 'Content-Type': 'application/json' }
   const { data } = await (await fetch(apiUrl(path), { headers })).json() as { data: Record<string, unknown> }
@@ -96,10 +96,10 @@ const retype = async (label: RegExp, text: string) => {
 }
 const discardDialog = () => screen.findByRole('dialog', { name: '¿Descartar los cambios?' })
 
-describe.each(MODULES)('$resource: ficha', (m) => {
+describe.each(MODULES)('$resource: detail page', (m) => {
   const path = `/${m.resource}/${m.id}`
 
-  it('muestra los datos y "Editar" lleva a la edición', async () => {
+  it('shows the data and "Editar" leads to the edit form', async () => {
     const { router } = setup(path)
     expect(await screen.findByRole('heading', { level: 2, name: m.detailHeading })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1, name: m.title })).toBeTruthy()
@@ -110,7 +110,7 @@ describe.each(MODULES)('$resource: ficha', (m) => {
     expect(router.state.location.pathname).toBe(`${path}/edit`)
   })
 
-  it('sin permiso de edición no hay "Editar" y la ruta de edición responde "Sin acceso"', async () => {
+  it('without the edit permission there is no "Editar" and the edit route answers "Sin acceso"', async () => {
     const { router } = setup(path, { permissions: [`${m.permission}_READ`, `${m.permission}_CREATE`] })
     await screen.findByRole('heading', { level: 2, name: m.detailHeading })
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
@@ -118,7 +118,7 @@ describe.each(MODULES)('$resource: ficha', (m) => {
     expect(await screen.findByRole('heading', { name: 'Sin acceso' })).toBeTruthy()
   })
 
-  it('404: no existe; con enlace directo vuelve al listado sin filtros', async () => {
+  it('404: does not exist; with a direct link it goes back to the unfiltered list', async () => {
     const { router } = setup(`/${m.resource}/otro-id`)
     expect(await screen.findByText(m.notFound)).toBeTruthy()
     await userEvent.click(screen.getByRole('link', { name: 'Volver al listado' }))
@@ -126,7 +126,7 @@ describe.each(MODULES)('$resource: ficha', (m) => {
     expect(router.state.location).toMatchObject({ pathname: `/${m.resource}`, search: '' })
   })
 
-  it('error de carga: "Reintentar" vuelve a consultar', async () => {
+  it('load error: "Reintentar" queries again', async () => {
     setup(path)
     let failed = false
     server.use(http.get(apiUrl(`/companies/1/${m.resource}/:id`), () => {
@@ -139,7 +139,7 @@ describe.each(MODULES)('$resource: ficha', (m) => {
     expect(await screen.findByRole('heading', { level: 2, name: m.detailHeading })).toBeTruthy()
   })
 
-  it('"Volver al listado" conserva filtros y página, también pasando por la edición', async () => {
+  it('"Volver al listado" keeps filters and page, also after going through the edit form', async () => {
     const { router } = setup(`/${m.resource}?status=ACTIVE&page=1`)
     const row = (await screen.findAllByRole('link', { name: 'Ver ficha' }))[0]
     await userEvent.click(row)
@@ -151,7 +151,7 @@ describe.each(MODULES)('$resource: ficha', (m) => {
     expect(router.state.location.search).toBe('?status=ACTIVE&page=1')
   })
 
-  it('al cambiar de empresa va al listado de la nueva', async () => {
+  it("switching company goes to the new company's list", async () => {
     const { router, store } = setup(path)
     await screen.findByRole('heading', { level: 2, name: m.detailHeading })
     await userEvent.selectOptions(await screen.findByLabelText('Empresa'), '2')
@@ -160,20 +160,20 @@ describe.each(MODULES)('$resource: ficha', (m) => {
     expect(await screen.findByRole('table')).toBeTruthy()
   })
 
-  it('"/new" es el alta, no un id', async () => {
+  it('"/new" is the creation form, not an id', async () => {
     setup(`/${m.resource}/new`)
     expect(await screen.findByRole('heading', { name: m.newTitle })).toBeTruthy()
     expect(button(m.newTitle.replace('Nuevo', 'Guardar'))).toBeTruthy()
   })
 
-  it('sin el flag: Página no encontrada', async () => {
+  it('without the flag: Página no encontrada', async () => {
     vi.stubEnv(`VITE_FEATURE_${m.permission}`, 'false')
     setup(path)
     expect(await screen.findByText('Página no encontrada')).toBeTruthy()
   })
 })
 
-describe.each(MODULES)('$resource: edición', (m) => {
+describe.each(MODULES)('$resource: editing', (m) => {
   const path = `/${m.resource}/${m.id}`
   const apiPath = `/companies/1${path}`
   const openForm = async (options?: Parameters<typeof setup>[1]) => {
@@ -182,12 +182,12 @@ describe.each(MODULES)('$resource: edición', (m) => {
     return view
   }
 
-  it('precarga los datos; sin cambios no se puede guardar, tampoco al deshacerlos', async () => {
+  it('preloads the data; without changes it cannot be saved, nor after undoing them', async () => {
     await openForm()
     expect(field(m.nameField).value).toBe(m.name)
     expect(field(m.taxIdField).value).toMatch(/^\d{3}-\d{5}-\d$/)
     expect(button('Guardar cambios').disabled).toBe(true)
-    // Pasar por el documento lo reformatea: no cuenta como cambio.
+    // Going through the document reformats it: it does not count as a change.
     await userEvent.click(field(m.taxIdField))
     await userEvent.tab()
     expect(button('Guardar cambios').disabled).toBe(true)
@@ -197,7 +197,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(button('Guardar cambios').disabled).toBe(true)
   })
 
-  it('200: envía la versión, omite el opcional vaciado y abre la ficha con "Cambios guardados"', async () => {
+  it('200: sends the version, omits the emptied optional field and opens the detail page with "Cambios guardados"', async () => {
     const { router, puts } = await openForm()
     await retype(m.nameField, 'Nombre Nuevo')
     await retype(m.phoneField, '')
@@ -211,15 +211,15 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(screen.getByText('Nombre Nuevo')).toBeTruthy()
     const phone = screen.getByText('Teléfono').parentElement as HTMLElement
     expect(within(phone).getByText(m.empty)).toBeTruthy()
-    // El aviso no queda en el historial: no reaparece al recargar.
+    // The notice does not stay in the history: it does not reappear on reload.
     await waitFor(() => expect(router.state.location.state).toEqual({ from: `/${m.resource}` }))
-    // El listado también se refresca.
+    // The list is also refreshed.
     await userEvent.click(screen.getByRole('link', { name: 'Volver al listado' }))
     await userEvent.type(await screen.findByRole('searchbox'), 'Nombre Nuevo')
     expect(await screen.findByRole('cell', { name: 'Nombre Nuevo' })).toBeTruthy()
   })
 
-  it('400: errores en sus campos; 403: aviso; 404: no existe', async () => {
+  it('400: errors in their fields; 403: notice; 404: does not exist', async () => {
     await openForm()
     await retype(m.nameField, 'Otro')
     const respondWith = (response: () => Response) => server.use(http.put(apiUrl(apiPath), response))
@@ -235,7 +235,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(await screen.findByText(m.notFound)).toBeTruthy()
   })
 
-  it('409 por versión: "Seguir editando" conserva lo escrito y vuelve a chocar; "Cargar la versión actual" la trae', async () => {
+  it('409 by version: "Seguir editando" keeps what was typed and conflicts again; "Cargar la versión actual" fetches it', async () => {
     const { puts } = await openForm()
     await retype(m.nameField, 'Mi cambio')
     await editElsewhere(apiPath, { [m.nameKey]: 'Cambio ajeno' })
@@ -261,9 +261,9 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(puts.at(-1)).toMatchObject({ [m.nameKey]: 'Definitivo', version: 1 })
   })
 
-  it('409 por documento: error en el campo, sin aviso de conflicto', async () => {
+  it('409 by document: error in the field, without a conflict notice', async () => {
     await openForm()
-    // Documento del segundo registro de ejemplo.
+    // Document of the second sample record.
     const otherId = m.resource === 'customers' ? CUSTOMER_ID(1) : SUPPLIER_ID(1)
     const response = await fetch(apiUrl(`/companies/1/${m.resource}/${otherId}`), { headers: { Authorization: 'Bearer t' } })
     const { data } = await response.json() as { data: { taxId: string } }
@@ -274,7 +274,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(screen.queryByText(/Otro usuario modificó/)).toBeNull()
   })
 
-  it('409 y falla la consulta: aviso genérico', async () => {
+  it('409 and the query fails: generic notice', async () => {
     await openForm()
     await retype(m.nameField, 'Otro')
     server.use(http.put(apiUrl(apiPath), () => fail(409)), http.get(apiUrl(apiPath), () => fail(503)))
@@ -283,7 +283,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(field(m.nameField).value).toBe('Otro')
   })
 
-  it('504: una sola petición y "Ver ficha"', async () => {
+  it('504: a single request and "Ver ficha"', async () => {
     await openForm()
     await retype(m.nameField, 'Otro')
     let calls = 0
@@ -296,7 +296,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(field(m.nameField).value).toBe('Otro')
   })
 
-  it('doble envío: una sola petición', async () => {
+  it('double submit: a single request', async () => {
     const { puts } = await openForm({ latencyMs: 30 })
     await retype(m.nameField, 'Otro')
     const form = button('Guardar cambios').closest('form') as HTMLFormElement
@@ -305,7 +305,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(puts).toHaveLength(1)
   })
 
-  it('un refetch en segundo plano no pisa lo escrito ni cambia la versión enviada', async () => {
+  it('a background refetch neither overwrites what was typed nor changes the version sent', async () => {
     const { store, puts } = await openForm()
     await retype(m.nameField, 'Escribiendo')
     await editElsewhere(apiPath, { [m.nameKey]: 'Cambio ajeno' })
@@ -323,7 +323,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(puts.at(-1)).toMatchObject({ [m.nameKey]: 'Escribiendo', version: 0 })
   })
 
-  it('"Cancelar": sin cambios sale; con cambios pide confirmación', async () => {
+  it('"Cancelar": leaves without changes; asks for confirmation with changes', async () => {
     const { router } = await openForm()
     await retype(m.nameField, 'Otro')
     await userEvent.click(button('Cancelar'))
@@ -340,7 +340,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('el menú también pide confirmación con cambios sin guardar', async () => {
+  it('the menu also asks for confirmation with unsaved changes', async () => {
     const { router } = await openForm()
     await retype(m.nameField, 'Otro')
     await userEvent.click(await screen.findByRole('link', { name: 'Empresa y equipo' }))
@@ -348,7 +348,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(router.state.location.pathname).toBe(`${path}/edit`)
   })
 
-  it('cambiar de empresa con cambios: pregunta antes; cancelar deja la empresa y lo escrito', async () => {
+  it('switching company with changes: asks first; cancelling keeps the company and what was typed', async () => {
     const { router, store } = await openForm()
     await retype(m.nameField, 'Otro')
     const selector = await screen.findByLabelText('Empresa') as HTMLSelectElement
@@ -364,7 +364,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
   })
 })
 
-describe('customers: pestañas de la ficha', () => {
+describe('customers: detail page tabs', () => {
   const path = `/customers/${CUSTOMER_ID(0)}`
 
   const FINANCE = [...ALL, 'RECEIVABLES_READ', 'SALES_READ', 'INVOICES_READ']
@@ -375,7 +375,7 @@ describe('customers: pestañas de la ficha', () => {
     server.use(...createReceivablesHandlers({ latencyMs: 0 }))
   })
 
-  it('Información: orden de la maqueta, sin límite de crédito y con el saldo de Cuentas por cobrar', async () => {
+  it('Información: mockup order, no credit limit and with the balance from receivables', async () => {
     setup(path, { permissions: FINANCE })
     await screen.findByRole('heading', { level: 2, name: 'Sarai Rodríguez' })
     expect(screen.getByText('Persona física · Activo')).toBeTruthy()
@@ -383,12 +383,12 @@ describe('customers: pestañas de la ficha', () => {
     expect(labels).toEqual(['Teléfono', 'Correo', 'Condición de pago', 'Balance pendiente', 'Cédula o RNC', 'Teléfono alternativo',
       'Dirección', 'Provincia', 'Municipio', 'País', 'Comprobante habitual', 'Categoría', 'Observaciones'])
     const balance = screen.getByText('Balance pendiente').parentElement as HTMLElement
-    // 18,500.00 + 3,835.00 + 14,553.34 (21,830.00 menos un tercio); la pagada no suma.
+    // 18,500.00 + 3,835.00 + 14,553.34 (21,830.00 minus a third); the paid one does not add up.
     expect(await within(balance).findByText('RD$ 36,888.34')).toBeTruthy()
     expect(screen.queryByText(/Límite de crédito|Crédito disponible/)).toBeNull()
   })
 
-  it('ficha real (mismo cuerpo que el alta): sin version ni saldo y con los vacíos omitidos', async () => {
+  it('real detail (same body as creation): no version or balance, and empty values omitted', async () => {
     setup(path)
     server.use(http.get(apiUrl(`/companies/1/customers/${CUSTOMER_ID(0)}`), () => ok({
       id: CUSTOMER_ID(0), companyId: 1, customerType: 'LEGAL_ENTITY', fullName: 'Comercial Duarte SRL', taxId: '130000002',
@@ -402,7 +402,7 @@ describe('customers: pestañas de la ficha', () => {
     expect(within(phone).getByText('Sin información')).toBeTruthy()
   })
 
-  it('la pestaña va en la URL y no pierde los filtros del listado', async () => {
+  it('the tab goes in the URL and does not lose the list filters', async () => {
     const { router } = setup({ pathname: path, search: '?tab=payments', state: { from: '/customers?q=sarai' } })
     expect(await screen.findByText(PAYMENTS_TEXT)).toBeTruthy()
     expect(button('Pagos').getAttribute('aria-pressed')).toBe('true')
@@ -418,7 +418,7 @@ describe('customers: pestañas de la ficha', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?q=sarai'))
   })
 
-  it('sin RECEIVABLES_READ no se muestra ni se pide el saldo', async () => {
+  it('without RECEIVABLES_READ the balance is neither shown nor requested', async () => {
     let calls = 0
     server.use(http.get(apiUrl('/companies/1/receivables/customer-balances'), () => { calls++ }))
     setup(path)
@@ -431,17 +431,17 @@ describe('customers: pestañas de la ficha', () => {
     expect(calls).toBe(0)
   })
 
-  it('listado: el saldo de cada cliente, "RD$ 0.00" si no debe', async () => {
+  it('list: each customer\'s balance, "RD$ 0.00" if nothing is owed', async () => {
     setup('/customers?q=Manuel', { permissions: FINANCE })
     const cellsOf = async (name: string) => within((await screen.findByRole('cell', { name })).closest('tr') as HTMLElement).getAllByRole('cell')
-    // Balance pendiente es la quinta columna.
+    // Balance pendiente is the fifth column.
     await waitFor(async () => expect((await cellsOf('Ángel Manuel Francis Santana'))[4].textContent).toBe('RD$ 1,475.00'))
     cleanup()
     setup('/customers?q=Carmen', { permissions: FINANCE })
     await waitFor(async () => expect((await cellsOf('Carmen Báez 13'))[4].textContent).toBe('RD$ 0.00'))
   })
 
-  it('Estado de cuenta: facturas a crédito, también las pagadas, con enlace a su cuenta', async () => {
+  it('Estado de cuenta: credit invoices, paid ones too, with a link to their receivable', async () => {
     setup(`${path}?tab=statement`, { permissions: FINANCE })
     const table = await screen.findByRole('table', { name: 'Facturas a crédito' })
     expect((await within(table).findAllByRole('link')).map((a) => a.textContent)).toEqual(['FAC-900001', 'FAC-900004', 'FAC-900014', 'FAC-900008'])
@@ -449,14 +449,14 @@ describe('customers: pestañas de la ficha', () => {
     expect(within(table).getByText(/^Pagad[ao]$/)).toBeTruthy()
   })
 
-  it('Facturas: las ventas del cliente, con enlace a la factura', async () => {
+  it("Facturas: the customer's sales, with a link to the invoice", async () => {
     let customerId: string | null = null
     setup(`${path}?tab=invoices`, { permissions: FINANCE })
     server.use(http.get(apiUrl('/companies/1/sales'), ({ request }) => {
       customerId = new URL(request.url).searchParams.get('customerId')
       return ok({ items: [{
         invoiceId: 'f1', number: 'FAC-000001', ncf: 'B0200000001', receiptType: 'CONSUMIDOR_FINAL', customerId: CUSTOMER_ID(0), customerName: 'Sarai Rodríguez',
-        issueDate: '2026-12-20', paymentCondition: 'CASH', total: '118.00', collected: '118.00', balance: '0.00', paymentStatus: 'PAID',
+        issueDate: '2026-12-20', paymentCondition: 'CASH', total: '118.00', credited: '0.00', collected: '118.00', balance: '0.00', paymentStatus: 'PAID',
       }], page: 0, size: 10, totalElements: 1, totalPages: 1, summary: {} })
     }))
     expect((await screen.findByRole('link', { name: 'FAC-000001' })).getAttribute('href')).toBe('/invoices/f1')
@@ -464,8 +464,8 @@ describe('customers: pestañas de la ficha', () => {
   })
 })
 
-describe('customers: listado', () => {
-  it('sin indicadores, que el backend aún no tiene', async () => {
+describe('customers: list', () => {
+  it('without indicators, which the backend does not have yet', async () => {
     let summaryCalls = 0
     setup('/customers')
     server.use(http.get(apiUrl('/companies/1/customers/summary'), () => { summaryCalls++ }))
@@ -477,7 +477,7 @@ describe('customers: listado', () => {
     expect(screen.getByPlaceholderText('Busca por nombre, documento o teléfono')).toBeTruthy()
   })
 
-  it('los filtros van en la URL y se envían como q y status; sin resultados, estado vacío', async () => {
+  it('filters go in the URL and are sent as q and status; without results, empty state', async () => {
     const requests: URL[] = []
     const { router } = setup('/customers')
     server.events.on('request:start', ({ request }) => {
@@ -493,25 +493,25 @@ describe('customers: listado', () => {
     server.events.removeAllListeners()
   })
 
-  it('la búsqueda distingue acentos, como customer-service', async () => {
+  it('the search is accent-sensitive, like customer-service', async () => {
     const { router } = setup('/customers?q=vasquez')
     expect(await screen.findByText('No hay resultados.')).toBeTruthy()
     await act(() => router.navigate('/customers?q=V%C3%A1squez'))
     expect(await screen.findByRole('cell', { name: 'Joan Manuel Vásquez' })).toBeTruthy()
   })
 
-  it('con VITE_MOCK_CUSTOMERS (todo simulado) aparecen los indicadores', async () => {
+  it('with VITE_MOCK_CUSTOMERS (everything simulated) the indicators appear', async () => {
     vi.stubEnv('VITE_MOCK_CUSTOMERS', 'true')
     setup('/customers')
     expect(await screen.findByText('Total de clientes')).toBeTruthy()
   })
 })
 
-describe('suppliers: ficha', () => {
+describe('suppliers: detail page', () => {
   const labels = () => [...document.querySelectorAll('article dt')].map((e) => e.textContent)
   const BEFORE_TERM = ['Contacto', 'Teléfono', 'Correo', 'Dirección', 'Categoría', 'Tipo de suministro', 'Condición de pago']
 
-  it('datos agrupados y contacto enlazado; el plazo de crédito aparece solo cuando aplica', async () => {
+  it('grouped data and linked contact; the credit term appears only when it applies', async () => {
     const path = `/suppliers/${SUPPLIER_ID(0)}`
     const { store } = setup(path)
     await screen.findByRole('heading', { level: 2, name: 'OfiCentro Dominicana' })
@@ -525,7 +525,7 @@ describe('suppliers: ficha', () => {
     expect(labels()).toEqual([...BEFORE_TERM, 'Plazo de crédito', 'Balance pendiente'])
   })
 
-  it('el plazo deshabilitado no cuenta como cambio al volver a Contado', async () => {
+  it('the disabled term does not count as a change when going back to Contado', async () => {
     setup(`/suppliers/${SUPPLIER_ID(0)}/edit`)
     await screen.findByRole('heading', { name: 'Editar proveedor' })
     await userEvent.selectOptions(screen.getByLabelText(/Condición de pago/), 'CREDIT')

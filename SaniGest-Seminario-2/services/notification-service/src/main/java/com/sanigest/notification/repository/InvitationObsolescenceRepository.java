@@ -11,15 +11,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Obsolescencia de los correos de invitación (cierre y supersesión), solo sobre Notification DB.
+ * Obsolescence of the invitation emails (close and supersession), only on Notification DB.
  *
- * <p>La cancelación alcanza las notificaciones PENDING y las PROCESSING cuyo SMTP aún no empezó
- * ({@code delivery_started_at IS NULL}). Si coincide con el {@code markDeliveryStarted} del worker, PostgreSQL serializa
- * ambas actualizaciones sobre la fila y reevalúa la condición, así que gana solo una de las dos:
+ * <p>The cancellation reaches the PENDING notifications and the PROCESSING ones whose SMTP has not started yet
+ * ({@code delivery_started_at IS NULL}). If it coincides with the worker's {@code markDeliveryStarted}, PostgreSQL
+ * serializes both updates on the row and re-evaluates the condition, so only one of the two wins:
  * <ul>
- *   <li>Gana la cancelación: el inicio de entrega del worker ya no encuentra la reclamación vigente y no se envía.</li>
- *   <li>Gana el worker: el correo ya está en curso y, como un envío SMTP no se puede deshacer, se conserva su
- *       resultado.</li>
+ *   <li>The cancellation wins: the worker's delivery start no longer finds the claim valid and it is not sent.</li>
+ *   <li>The worker wins: the email is already in progress and, since an SMTP send cannot be undone, its
+ *       result is kept.</li>
  * </ul>
  */
 @Repository
@@ -43,8 +43,8 @@ public class InvitationObsolescenceRepository {
     }
 
     /**
-     * Serializa, hasta el fin de la transacción, el procesamiento de eventos de una misma invitación. Kafka ya los
-     * ordena por partición, pero dos consumidores pueden solaparse durante un rebalanceo.
+     * Serializes, until the end of the transaction, the processing of events of the same invitation. Kafka already
+     * orders them by partition, but two consumers may overlap during a rebalance.
      */
     public void lock(UUID invitationId) {
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
@@ -52,7 +52,7 @@ public class InvitationObsolescenceRepository {
             .query((rs, n) -> 1).list();
     }
 
-    /** @return {@code true} si este evento registró el cierre; {@code false} si ya estaba registrado */
+    /** @return {@code true} if this event recorded the close; {@code false} if it was already recorded */
     public boolean recordClosure(UUID invitationId, long companyId, String reason, Instant closedAt, UUID sourceEventId,
                                  Instant now) {
         return jdbc.sql("""
@@ -74,7 +74,7 @@ public class InvitationObsolescenceRepository {
             .param("id", invitationId).query((rs, n) -> 1).optional().isPresent();
     }
 
-    /** Vigencia más reciente ya registrada para la invitación (cualquier estado), si hay alguna. */
+    /** Most recent validity already recorded for the invitation (any status), if there is one. */
     public Optional<Instant> latestExpiration(UUID invitationId) {
         return jdbc.sql("""
                 SELECT max(expires_at) FROM notifications
@@ -88,7 +88,7 @@ public class InvitationObsolescenceRepository {
             .findFirst();
     }
 
-    /** Cancela todos los correos aún no iniciados de la invitación. */
+    /** Cancels all the invitation's emails not started yet. */
     public int cancelAll(UUID invitationId, String code, Instant now) {
         return jdbc.sql(CANCEL)
             .param("referenceId", invitationId.toString())
@@ -97,7 +97,7 @@ public class InvitationObsolescenceRepository {
             .update();
     }
 
-    /** Cancela los correos aún no iniciados de vigencias anteriores a {@code expiresAt} (reenvíos superados). */
+    /** Cancels the emails not started yet of validities earlier than {@code expiresAt} (superseded resends). */
     public int cancelOlderThan(UUID invitationId, Instant expiresAt, Instant now) {
         return jdbc.sql(CANCEL + " AND expires_at < :expiresAt")
             .param("referenceId", invitationId.toString())

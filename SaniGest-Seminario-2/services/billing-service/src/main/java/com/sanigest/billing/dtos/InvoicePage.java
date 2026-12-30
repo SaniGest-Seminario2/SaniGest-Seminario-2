@@ -1,4 +1,4 @@
 package com.sanigest.billing.dtos;
 
-/** Página del listado más los totales del filtro completo; {@code totals} es {@code null} si el usuario no puede verlos. */
+/** Page of the list plus the totals of the full filter; {@code totals} is {@code null} if the user cannot see them. */
 public record InvoicePage<T>(PageResult<T> page, InvoiceTotals totals) {}

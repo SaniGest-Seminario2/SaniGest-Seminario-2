@@ -5,7 +5,7 @@
     <properties><java.version>21</java.version><grpc.version>1.70.0</grpc.version></properties>
     <dependencies>
         <dependency><groupId>com.sanigest</groupId><artifactId>http-response</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
-        <!-- Opcional: SecurityConfig es servlet. El gateway (WebFlux) usa solo los validadores JWT y no debe heredar Spring MVC. -->
+        <!-- Optional: SecurityConfig is servlet-based. The gateway (WebFlux) only uses the JWT validators and must not inherit Spring MVC. -->
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId><optional>true</optional></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-oauth2-resource-server</artifactId></dependency>
         <dependency>
@@ -13,14 +13,14 @@
             <artifactId>grpc-api</artifactId>
             <version>${grpc.version}</version>
         </dependency>
-        <!-- Solo pruebas: verifican la política HTTP efectiva sobre endpoints Actuator reales y JWT firmados. -->
+        <!-- Tests only: they verify the effective HTTP policy on real Actuator endpoints and signed JWTs. -->
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId><scope>test</scope></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
-        <!-- Solo pruebas: servidor/canal gRPC en proceso para los interceptores de servicio. -->
+        <!-- Tests only: in-process gRPC server/channel for the service interceptors. -->
         <dependency><groupId>io.grpc</groupId><artifactId>grpc-inprocess</artifactId><version>${grpc.version}</version><scope>test</scope></dependency>
         <dependency><groupId>io.grpc</groupId><artifactId>grpc-stub</artifactId><version>${grpc.version}</version><scope>test</scope></dependency>
         <dependency><groupId>io.grpc</groupId><artifactId>grpc-core</artifactId><version>${grpc.version}</version><scope>test</scope></dependency>
-        <!-- Solo pruebas: transporte real con TLS/mTLS y certificados efímeros. -->
+        <!-- Tests only: real transport with TLS/mTLS and ephemeral certificates. -->
         <dependency><groupId>io.grpc</groupId><artifactId>grpc-netty-shaded</artifactId><version>${grpc.version}</version><scope>test</scope></dependency>
     </dependencies>
 </project>

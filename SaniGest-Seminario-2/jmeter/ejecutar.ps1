@@ -14,7 +14,7 @@ $Plan = $Plan -replace '\.jmx$', ''
 $jmx = Join-Path $PSScriptRoot "$Plan.jmx"
 if (-not (Test-Path $jmx)) { throw "No existe $jmx" }
 
-# Contraseña de los usuarios de demo: parámetro, variable de entorno, .env o el valor por defecto de la semilla.
+# Password of the demo users: parameter, environment variable, .env or the seed's default value.
 if (-not $Password) {
     $fuentes = @{ '.env' = '^DEV_SEED_PASSWORD=(.+)$'; 'compose.override.yml' = 'DEV_SEED_PASSWORD:-([^}]+)\}' }
     foreach ($f in '.env', 'compose.override.yml') {
@@ -24,7 +24,7 @@ if (-not $Password) {
 }
 if (-not $Password) { throw 'Falta la contraseña de los usuarios de demo (-Password)' }
 
-# El gateway admite 60 escrituras por minuto y usuario: si el plan anterior que escribe acabó en este mismo minuto, espera.
+# The gateway allows 60 writes per minute and user: if the previous plan that writes finished in this same minute, it waits.
 if ($Plan -in '02-funcional', '03-carga') {
     $previo = Get-ChildItem (Join-Path $PSScriptRoot 'resultados') -Filter '*.jtl' -Recurse -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime | Select-Object -Last 1
@@ -35,7 +35,7 @@ if ($Plan -in '02-funcional', '03-carga') {
 $salida = Join-Path $PSScriptRoot "resultados/$Plan-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 New-Item -ItemType Directory -Path $salida | Out-Null
 
-# Picos y estrés usan un gateway aparte sin límite de solicitudes; el tuyo no se toca.
+# Spike and stress use a separate gateway with no request limit; yours is not touched.
 $temporal = $Plan -in '04-picos', '05-estres'
 $nombre = 'sanigest-jmeter-gateway'
 try {

@@ -1,4 +1,4 @@
-/* `.cliente-indicadores` de la maqueta (styles/main.css). */
+/* `.cliente-indicadores` of the mockup (styles/main.css). */
 .summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -8,17 +8,48 @@
 .summary > div {
   background: var(--color-white);
   border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 18px;
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-card);
 }
 .summary small {
   display: block;
+  font-size: 13px;
   color: var(--color-text-muted);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .summary strong {
   font-size: 22px;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+/* Without loose cards in a second row: 3 and 6 go three by three; 5, in a single row if it fits. */
+@media (min-width: 901px) {
+  .summary:has(> :nth-child(3):last-child),
+  .summary:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1201px) {
+  .summary:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+/* Five that do not fit in one row: three columns, with the first one taking up two. */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .summary:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .summary:has(> :nth-child(5):last-child) > :first-child {
+    grid-column: span 2;
+  }
+}
+/* Seven: the first one, the total, takes up two columns and completes the rows. */
+@media (min-width: 601px) {
+  .summary:has(> :nth-child(7):last-child) > :first-child {
+    grid-column: span 2;
+  }
 }
 @media (max-width: 900px) {
   .summary {
@@ -30,7 +61,7 @@
     grid-template-columns: 1fr;
   }
 }
-/* `.articulo-rentabilidad`: dos tarjetas dentro de un formulario. */
+/* `.articulo-rentabilidad`: two cards inside a form. */
 .summary.pair {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: 20px;
@@ -38,5 +69,14 @@
 @media (max-width: 600px) {
   .summary.pair {
     grid-template-columns: 1fr;
+  }
+}
+/* While it loads, the dash is seen only if the wait goes over 200 ms: before, it looked like a flicker. */
+.pending {
+  animation: reveal 0.01s 0.2s backwards;
+}
+@keyframes reveal {
+  from {
+    visibility: hidden;
   }
 }

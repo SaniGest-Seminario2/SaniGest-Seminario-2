@@ -43,7 +43,7 @@ public final class ValidationErrors {
         }
     }
 
-    /** Agrega el error de una regla entre campos; no reemplaza uno ya detectado en ese campo. */
+    /** Adds a cross-field rule's error; it does not replace one already detected on that field. */
     public void reject(String field, String message) {
         errors.putIfAbsent(field, message);
     }

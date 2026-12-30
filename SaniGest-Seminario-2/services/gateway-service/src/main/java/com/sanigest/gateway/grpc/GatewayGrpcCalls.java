@@ -11,25 +11,33 @@ import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
 
+import java.nio.charset.StandardCharsets;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import reactor.core.publisher.Mono;
 
 /**
- * Adaptador común de una llamada gRPC unaria a una respuesta REST, con las reglas del Gateway:
+ * Common adapter from a unary gRPC call to a REST response, with the Gateway's rules:
  * <ul>
- *   <li>Convierte el {@link StreamObserver} en {@code Mono.create} y cancela la llamada gRPC si el cliente HTTP se
- *       desconecta o cancela (la operación remota pudo haberse confirmado ya: no se reintenta).</li>
- *   <li>Propaga el identificador de correlación de la solicitud HTTP como metadata gRPC.</li>
- *   <li>Traduce los errores con {@link ErrorMapper#toHttp(Status)} al formato {@link ApiResponse}; cualquier error que
- *       no sea un estado gRPC se trata como INTERNAL (enmascarado).</li>
- *   <li>Registra solo operación, códigos y duración: nunca cuerpos, correos, tokens ni el header Authorization.</li>
+ *   <li>It converts the {@link StreamObserver} into {@code Mono.create} and cancels the gRPC call if the HTTP client
+ *       disconnects or cancels (the remote operation may have already committed: it is not retried).</li>
+ *   <li>It propagates the HTTP request's correlation identifier as gRPC metadata.</li>
+ *   <li>It translates the errors with {@link ErrorMapper#toHttp(Status)} to the {@link ApiResponse} format; any error
+ *   that
+ *       is not a gRPC status is treated as INTERNAL (masked).</li>
+ *   <li>It only logs operation, codes and duration: never bodies, emails, tokens or the Authorization header.</li>
  * </ul>
  */
 public final class GatewayGrpcCalls {
@@ -39,20 +47,59 @@ public final class GatewayGrpcCalls {
     private GatewayGrpcCalls() {}
 
     /**
-     * @param operation nombre del RPC para el log (constante, baja cardinalidad)
-     * @param call      invoca el método asíncrono del cliente con el observer recibido
-     * @param success   estado HTTP de éxito
-     * @param message   mensaje de éxito para el cliente
-     * @param mapper    convierte la respuesta gRPC al cuerpo REST; puede lanzar StatusRuntimeException INTERNAL si la
-     *                  respuesta trae un valor desconocido (contratos desalineados)
+     * @param operation name of the RPC for the log (constant, low cardinality)
+     * @param call      invokes the client's asynchronous method with the received observer
+     * @param success   HTTP success status
+     * @param message   success message for the client
+     * @param mapper converts the gRPC response to the REST body; it may throw StatusRuntimeException INTERNAL if the
+     *                  response carries an unknown value (misaligned contracts)
      */
     public static <T> Mono<ResponseEntity<ApiResponse<?>>> unary(String operation, Consumer<StreamObserver<T>> call,
             HttpStatus success, String message, Function<T, ?> mapper) {
-        long started = System.nanoTime();
+        return call(operation, call, response -> ResponseEntity.status(success)
+            .body(ApiResponse.success(message, mapper.apply(response))));
+    }
+
+    /**
+     * Like {@link #unary}, with two reads: the second one uses the first one's response and the body gathers both.
+     * If either fails, the response is its error: never a half-built body.
+     */
+    public static <A, B> Mono<ResponseEntity<ApiResponse<?>>> unary(String operation, Consumer<StreamObserver<A>> first,
+            BiConsumer<A, StreamObserver<B>> second, String message, BiFunction<A, B, ?> mapper) {
+        Mono<Object> body = fetch(first).flatMap(a -> GatewayGrpcCalls.<B>fetch(observer -> second.accept(a, observer))
+            .map(b -> mapper.apply(a, b)));
+        return respond(operation, body, value -> ResponseEntity.ok(ApiResponse.success(message, value)));
+    }
+
+    /**
+     * Like {@link #unary}, when success is a file and not an {@link ApiResponse}; the errors are. It is always
+     * downloaded: the browser neither interprets it as a page nor caches it.
+     */
+    public static <T> Mono<ResponseEntity<?>> file(String operation, Consumer<StreamObserver<T>> call,
+            Function<T, FileBody> mapper) {
+        return call(operation, call, response -> {
+            var file = mapper.apply(response);
+            return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                    .filename(file.name(), StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff").cacheControl(CacheControl.noStore()).body(file.content());
+        });
+    }
+
+    public record FileBody(String name, String contentType, byte[] content) {}
+
+    private static <T, R extends ResponseEntity<?>> Mono<R> call(String operation, Consumer<StreamObserver<T>> call,
+            Function<T, R> mapper) {
+        return respond(operation, fetch(call), mapper);
+    }
+
+    private static <T> Mono<T> fetch(Consumer<StreamObserver<T>> call) {
         return Mono.deferContextual(view -> {
                 String correlation = view.getOrDefault(CorrelationIdWebFilter.CONTEXT_KEY, null);
                 return Mono.<T>create(sink -> {
-                    Context base = Context.current();
+                    // ROOT and not current(): a call chained to another one's response runs in that other one's
+                    // context, which is canceled when it ends.
+                    Context base = Context.ROOT;
                     if (CorrelationId.isValid(correlation)) {
                         base = base.withValue(CorrelationId.CONTEXT_KEY, correlation);
                     }
@@ -74,16 +121,22 @@ public final class GatewayGrpcCalls {
                         }
                     }));
                 });
-            })
-            .<ResponseEntity<ApiResponse<?>>>map(response -> ResponseEntity.status(success)
-                .body(ApiResponse.success(message, mapper.apply(response))))
-            .doOnNext(r -> log.info("{}: status={}, durationMs={}", operation, success.value(), elapsedMillis(started)))
+            });
+    }
+
+    @SuppressWarnings("unchecked") // R is ResponseEntity<ApiResponse<?>> or ResponseEntity<?>: both accept an error.
+    private static <T, R extends ResponseEntity<?>> Mono<R> respond(String operation, Mono<T> source,
+            Function<T, R> mapper) {
+        long started = System.nanoTime();
+        return source.map(mapper)
+            .doOnNext(r -> log.info("{}: status={}, durationMs={}", operation, r.getStatusCode().value(),
+                elapsedMillis(started)))
             .onErrorResume(error -> {
                 Status status = error instanceof StatusRuntimeException e ? e.getStatus() : Status.INTERNAL;
                 var mapped = ErrorMapper.toHttp(status);
                 log.info("{}: status={}, grpc={}, durationMs={}", operation, mapped.status(), status.getCode(),
                     elapsedMillis(started));
-                return Mono.just(error(mapped.status(), mapped.message(), mapped.details()));
+                return Mono.just((R) error(mapped.status(), mapped.message(), mapped.details()));
             });
     }
 

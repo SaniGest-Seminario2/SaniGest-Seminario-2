@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Decide qué partes del CI hacen falta en un pull request, a partir de los archivos que cambia.
-# Escribe java, analytics, assistant y frontend (true/false) en $GITHUB_OUTPUT.
+# Decides which parts of the CI a pull request needs, based on the files it changes.
+# Writes java, analytics, assistant and frontend (true/false) to $GITHUB_OUTPUT.
 #
-# En push o ejecución manual se ejecuta todo. En un pull request, HEAD es el commit de fusión y HEAD^1 la rama destino
-# (requiere checkout con fetch-depth: 2). Ante la duda, un archivo del backend activa todo el backend.
+# On a push or a manual run everything runs. On a pull request, HEAD is the merge commit and HEAD^1 the target branch
+# (requires checkout with fetch-depth: 2). When in doubt, a backend file turns on the whole backend.
 set -euo pipefail
 # shellcheck source=.github/scripts/log.sh
 source "$(dirname "${BASH_SOURCE[0]}")/log.sh"
@@ -24,9 +24,9 @@ else
       sanigest-frontend-seminario/*) enable frontend ;;
       SaniGest-Seminario-2/services/analytics-service/*) enable analytics ;;
       SaniGest-Seminario-2/services/assistant-service/*) enable assistant ;;
-      # Las pruebas del asistente leen los permisos de este documento.
-      SaniGest-Seminario-2/docs/company-rbac.md) enable assistant ;;
-      SaniGest-Seminario-2/docs/* | SaniGest-Seminario-2/jmeter/*) ;;
+      # A frontend test checks that every error code is translated.
+      SaniGest-Seminario-2/libraries/http-response/src/main/resources/*) all ;;
+      SaniGest-Seminario-2/jmeter/*) ;;
       SaniGest-Seminario-2/infrastructure/* | SaniGest-Seminario-2/compose*.yml) ;;
       SaniGest-Seminario-2/.vscode/* | SaniGest-Seminario-2/.settings/* | SaniGest-Seminario-2/README.md) ;;
       SaniGest-Seminario-2/*) backend ;;
@@ -34,17 +34,17 @@ else
   done <<< "$files"
 fi
 
-log_title "Qué se ejecuta"
-summary "### 🧭 Qué se ejecuta"
-summary "| Área | |"
+log_title "What runs"
+summary "### 🧭 What runs"
+summary "| Area | |"
 summary "|---|---|"
 for area in java analytics assistant frontend; do
   if [ "${run[$area]}" = true ]; then
     log_ok "$area"
     summary "| $area | ✅ |"
   else
-    log_skip "$area (sin cambios)"
-    summary "| $area | ⏭️ sin cambios |"
+    log_skip "$area (no changes)"
+    summary "| $area | ⏭️ no changes |"
   fi
   echo "$area=${run[$area]}" >> "${GITHUB_OUTPUT:-/dev/null}"
 done

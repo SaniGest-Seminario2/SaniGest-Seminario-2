@@ -17,14 +17,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Aparta existencias antes de emitir una factura, para que dos emisiones simultáneas no vendan las mismas unidades.
+ * Sets stock aside before issuing an invoice, so that two simultaneous issues do not sell the same units.
  * <ul>
- *   <li>Bloquea los productos en orden de id, igual que {@link StockMovementService}: las reservas y los movimientos de
- *       un producto se aplican de uno en uno y sin interbloqueos.</li>
- *   <li>Disponible = {@code current_stock} − reservas vigentes de otras facturas. {@code current_stock} no cambia hasta
- *       que llega el movimiento, que borra la reserva en su misma transacción.</li>
- *   <li>El {@code ttl} solo importa si Billing no pudo ni emitir ni liberar (caída a mitad). Debe superar el retraso
- *       tolerable de Kafka: una reserva caducada antes de su movimiento vuelve a permitir la sobreventa.</li>
+ *   <li>It locks the products in id order, same as {@link StockMovementService}: a product's reservations and movements
+ *       are applied one at a time and without deadlocks.</li>
+ *   <li>Available = {@code current_stock} − current reservations of other invoices. {@code current_stock} does not
+ *   change until
+ *       the movement arrives, which deletes the reservation in its same transaction.</li>
+ *   <li>The {@code ttl} only matters if Billing could neither issue nor release (a crash halfway). It must exceed
+ *   Kafka's tolerable
+ *       delay: a reservation that expires before its movement allows overselling again.</li>
  * </ul>
  */
 @Service
@@ -39,9 +41,10 @@ public class StockReservationService {
     }
 
     /**
-     * Todo o nada. Los productos que no controlan existencias o no son de la empresa se omiten, como en el movimiento.
+     * All or nothing. Products that do not track stock or do not belong to the company are skipped, as in the
+     * movement.
      *
-     * @return lo disponible de cada producto que no alcanza; vacío si quedó reservado
+     * @return what is available of each product that falls short; empty if it was reserved
      */
     @Transactional
     public Map<UUID, BigDecimal> reserve(StockReservation reservation) {
@@ -56,7 +59,7 @@ public class StockReservationService {
             .query(BigDecimal.class).optional()
             .ifPresent(stock -> stocks.put(productId, stock)));
 
-        // Con los productos bloqueados: un reintento tardío no aparta de nuevo lo que su movimiento ya descontó.
+        // With the products locked: a late retry does not set aside again what its movement already deducted.
         if (alreadyApplied(reservation.id())) {
             return Map.of();
         }
@@ -90,7 +93,7 @@ public class StockReservationService {
         return shortages;
     }
 
-    /** Idempotente: liberar una reserva que no existe no hace nada. */
+    /** Idempotent: releasing a reservation that does not exist does nothing. */
     @Transactional
     public void release(long companyId, UUID reservationId) {
         jdbc.sql("DELETE FROM stock_reservations WHERE reservation_id = :id AND company_id = :companyId")

@@ -49,6 +49,7 @@ src/
 
 ## Convenciones
 
+- Los textos visibles van en `src/shared/i18n`, en español e inglés ([docs/i18n.md](docs/i18n.md)).
 - Estado de servidor solo con RTK Query; los slices son para auth, empresa activa y UI.
 - Los tokens se guardan solo en memoria (nunca en `localStorage`).
 - Menú, rutas y acciones se muestran según los permisos de la membresía activa (`usePermission`); el backend sigue siendo la autoridad.

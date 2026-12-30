@@ -18,7 +18,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.node.ObjectNode;
 import com.sanigest.notification.exceptions.InvalidEventException;
 
-/** Validación del contrato {@code company.invitation.created} v1 y fingerprint. Sin Spring ni servicios externos. */
+/** Validation of the {@code company.invitation.created} v1 contract and fingerprint. Without Spring or external services. */
 class EventValidatorTest {
 
     static final Instant OCCURRED = Instant.parse("2026-12-13T20:00:00.123456Z");
@@ -42,7 +42,7 @@ class EventValidatorTest {
         assertEquals(fixture.invitationId().toString(), v.aggregateId());
         assertEquals(64, v.fingerprint().length());
         var event = assertInstanceOf(CompanyInvitationCreatedEvent.class, v.payload());
-        assertEquals(fixture.event(), event, "mismo contrato, mismos valores");
+        assertEquals(fixture.event(), event, "same contract, same values");
         assertFalse(v.toString().contains("ana@example.com"));
     }
 
@@ -93,7 +93,7 @@ class EventValidatorTest {
         var e = rejected(root -> root.put("eventType", "company.invitation.revoked"));
         assertEquals("UNSUPPORTED_EVENT_TYPE", e.code());
         assertEquals(fixture.eventId(), e.eventId());
-        assertNull(e.identified(), "un tipo desconocido no es identificable para el Inbox");
+        assertNull(e.identified(), "an unknown type is not identifiable for the Inbox");
     }
 
     // 6
@@ -110,7 +110,7 @@ class EventValidatorTest {
         assertEquals("INVALID_FIELD:aggregateId", rejected(root -> root.put("aggregateId", 5)).code());
         var e = rejected(root -> root.put("aggregateType", "COMPANY"));
         assertEquals("INVALID_AGGREGATE_TYPE", e.code());
-        assertNotNull(e.identified(), "regla semántica: identificable");
+        assertNotNull(e.identified(), "semantic rule: identifiable");
     }
 
     // 8
@@ -187,17 +187,17 @@ class EventValidatorTest {
         assertEquals("INVALID_NONCE", rejected(root -> token(root).put("nonce", "AAAA")).code(), "3 bytes");
         assertEquals("INVALID_NONCE", rejected(root -> token(root).put("nonce", "not base64!!")).code());
         assertEquals("INVALID_NONCE", rejected(root -> token(root).put("nonce", "AAAAAAAAAAAAAAAAAAAAAAAA")).code(), "18 bytes");
-        assertEquals("INVALID_NONCE", rejected(root -> token(root).put("nonce", "AAAAAAAAAAAAAAA=")).code(), "no canónico");
+        assertEquals("INVALID_NONCE", rejected(root -> token(root).put("nonce", "AAAAAAAAAAAAAAA=")).code(), "not canonical");
     }
 
     // 17
     @Test
     void rejectsInvalidCiphertext() {
-        assertEquals("INVALID_CIPHERTEXT", rejected(root -> token(root).put("ciphertext", "AAAA")).code(), "más corto que el tag");
+        assertEquals("INVALID_CIPHERTEXT", rejected(root -> token(root).put("ciphertext", "AAAA")).code(), "shorter than the tag");
         assertEquals("INVALID_CIPHERTEXT", rejected(root -> token(root).put("ciphertext", "%%%")).code());
         String original = fixture.event().protectedToken().ciphertext();
         assertEquals("INVALID_CIPHERTEXT", rejected(root -> token(root).put("ciphertext", original + "\n")).code(),
-            "Base64 no canónico");
+            "non-canonical Base64");
     }
 
     // 18
@@ -217,12 +217,27 @@ class EventValidatorTest {
             root.put("@class", "java.lang.ProcessBuilder");
             data(root).put("@type", "com.evil.Gadget");
         }), null);
-        assertEquals(fixture.event(), v.payload(), "las pistas de tipo se ignoran: nunca se instancian clases");
+        assertEquals(fixture.event(), v.payload(), "type hints are ignored: classes are never instantiated");
         assertEquals(validator.validate(fixture.json(), null).fingerprint(), v.fingerprint(),
-            "los campos desconocidos no forman parte del fingerprint");
+            "unknown fields are not part of the fingerprint");
     }
 
     // 19
+    @Test
+    void theLanguageIsOptionalAndPartOfTheFingerprintOnlyWhenPresent() {
+        var without = validator.validate(fixture.json(), null);
+        assertNull(((CompanyInvitationCreatedEvent) without.payload()).data().language());
+        assertEquals(without.fingerprint(),
+            validator.validate(mutate(fixture.json(), r -> data(r).putNull("language")), null).fingerprint());
+        var english = validator.validate(mutate(fixture.json(), r -> data(r).put("language", "en-US")), null);
+        assertEquals("en-US", ((CompanyInvitationCreatedEvent) english.payload()).data().language());
+        assertNotEquals(without.fingerprint(), english.fingerprint());
+        for (String bad : new String[] {"", "EN", "en_US", "../en"}) {
+            assertThrows(InvalidEventException.class,
+                () -> validator.validate(mutate(fixture.json(), r -> data(r).put("language", bad)), null), bad);
+        }
+    }
+
     @Test
     void fingerprintIsDeterministic() {
         assertEquals(validator.validate(fixture.json(), null).fingerprint(), validator.validate(fixture.json(), null).fingerprint());
@@ -237,7 +252,7 @@ class EventValidatorTest {
         var event = fixture.event();
         var t = event.protectedToken();
         var d = event.data();
-        // Orden distinto, espacios, escapes Unicode, UUID en mayúsculas y fecha con otra precisión equivalente.
+        // Different order, spaces, Unicode escapes, uppercase UUIDs and a date with another equivalent precision.
         String reordered = """
             {
               "protectedToken": {"ciphertext": "%s", "nonce": "%s", "keyId": "%s", "algorithm": "%s"},
@@ -266,7 +281,7 @@ class EventValidatorTest {
         assertNotEquals(base, validator.validate(mutate(fixture.json(), r -> {
             token(r).put("nonce", otherToken.nonce());
             token(r).put("ciphertext", otherToken.ciphertext());
-        }), null).fingerprint(), "otro material cifrado");
+        }), null).fingerprint(), "other encrypted material");
     }
 
     @Test

@@ -16,6 +16,7 @@ public final class UserMapper {
             user.getPhone(),
             user.getAvatarUrl(),
             user.getEmailVerified(),
+            user.getLocale(),
             user.getStatus(),
             user.getCreatedAt(),
             user.getUpdatedAt()

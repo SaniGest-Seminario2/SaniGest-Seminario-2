@@ -1,9 +1,9 @@
 package com.sanigest.customer.enums;
 
-/** Naturaleza jurídica del cliente; determina qué documento fiscal admite. */
+/** The customer's legal nature; it determines which fiscal document they can have. */
 public enum CustomerType {
-    /** Persona física: cédula o, si está inscrita en la DGII, RNC. */
+    /** Natural person: national ID or, if they are registered with the DGII, RNC. */
     INDIVIDUAL,
-    /** Persona jurídica: solo RNC. */
+    /** Legal entity: RNC only. */
     LEGAL_ENTITY
 }

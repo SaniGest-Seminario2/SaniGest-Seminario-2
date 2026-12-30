@@ -11,8 +11,10 @@ import { clearAccountAction, recordAccountAction } from '@/features/auth/account
 import { tokenReceived } from '@/features/auth/authSlice'
 import { initAuth, logout, signIn } from '@/features/auth/keycloak'
 import type { MembershipStatus, MyCompanyBody } from '@/shared/types/session'
+import { switchLanguage } from '@/shared/i18n'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 
+vi.mock('@/shared/i18n', async (original) => ({ ...await original<typeof import('@/shared/i18n')>(), switchLanguage: vi.fn(() => false) }))
 vi.mock('@/features/auth/keycloak', () => ({
   initAuth: vi.fn(async (store: { dispatch: (action: unknown) => unknown }) => {
     store.dispatch(tokenReceived('token'))
@@ -60,7 +62,7 @@ afterEach(() => {
 afterAll(() => server.close())
 
 describe('SessionGate', () => {
-  it('al volver de cambiar el nombre en Keycloak regresa al perfil con la empresa de la pestaña', async () => {
+  it("on returning from changing the name in Keycloak it goes back to the profile with the tab's company", async () => {
     useBackend([company(7)], { 7: ['MEMBERS_READ'] })
     const { store: first } = renderApp('/')
     await userEvent.click(within(await screen.findByRole('article', { name: 'Empresa 7' })).getByRole('button'))
@@ -74,7 +76,16 @@ describe('SessionGate', () => {
     clearAccountAction()
   })
 
-  it('sin empresas va a /welcome', async () => {
+  it("applies the user's language and, while reloading, does not continue with the startup", async () => {
+    useBackend([])
+    vi.mocked(switchLanguage).mockReturnValueOnce(true)
+    const { router } = renderApp('/')
+    await waitFor(() => expect(switchLanguage).toHaveBeenCalledWith('es-DO'))
+    expect(await screen.findByText('Iniciando sesión…')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('without companies it goes to /welcome', async () => {
     useBackend([])
     const { router, store } = renderApp('/')
     await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
@@ -82,7 +93,7 @@ describe('SessionGate', () => {
     expect(store.getState().activeCompany.companyId).toBeNull()
   })
 
-  it('con una sola empresa también empieza en la bienvenida; al elegirla entra y se recuerda en la pestaña', async () => {
+  it('with a single company it also starts at the welcome page; on choosing it, it enters and is remembered in the tab', async () => {
     useBackend([company(7)], { 7: ['MEMBERS_READ'] })
     const { router, store } = renderApp('/')
     const item = await screen.findByRole('article', { name: 'Empresa 7' })
@@ -96,7 +107,7 @@ describe('SessionGate', () => {
     expect(await screen.findByRole('heading', { name: 'Empresa y equipo' })).toBeTruthy()
   })
 
-  it('con varias y sin recordada va a /welcome', async () => {
+  it('with several and none remembered it goes to /welcome', async () => {
     useBackend([company(1), company(2)])
     const { router, store } = renderApp('/')
     await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
@@ -106,7 +117,7 @@ describe('SessionGate', () => {
     expect(within(item).getByRole('button', { name: 'Acceder a empresa' })).toBeTruthy()
   })
 
-  it('al recargar vuelve a la empresa de la pestaña si sigue siendo válida', async () => {
+  it("on reload it goes back to the tab's company if it is still valid", async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '2')
     useBackend([company(1), company(2)], { 2: ['MEMBERS_READ'] })
     const { router, store } = renderApp('/')
@@ -114,7 +125,7 @@ describe('SessionGate', () => {
     expect(store.getState().activeCompany.companyId).toBe(2)
   })
 
-  it('ignora una empresa recordada inválida', async () => {
+  it('ignores an invalid remembered company', async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '99')
     useBackend([company(1), company(2)])
     const { router, store } = renderApp('/')
@@ -122,7 +133,7 @@ describe('SessionGate', () => {
     expect(store.getState().activeCompany.companyId).toBeNull()
   })
 
-  it('una membresía SUSPENDED no cuenta', async () => {
+  it('a SUSPENDED membership does not count', async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '2')
     useBackend([company(1), company(2, 'SUSPENDED')])
     const { router, store } = renderApp('/')
@@ -132,14 +143,14 @@ describe('SessionGate', () => {
     expect(store.getState().activeCompany.companyId).toBeNull()
   })
 
-  it('no redirige desde /invitations/accept aunque no haya empresa', async () => {
+  it('does not redirect from /invitations/accept even without a company', async () => {
     useBackend([company(1), company(2)])
     const { router } = renderApp('/invitations/accept')
     expect(await screen.findByText('El enlace no es válido o ya se usó.')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/invitations/accept')
   })
 
-  it('con una invitación pendiente va a aceptarla sin pedir empresa', async () => {
+  it('with a pending invitation it goes to accept it without asking for a company', async () => {
     sessionStorage.setItem('sanigest.pendingInvitation', JSON.stringify({
       invitationId: '3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f', token: 'A'.repeat(43), savedAt: Date.now(),
     }))
@@ -151,7 +162,7 @@ describe('SessionGate', () => {
     expect(sessionStorage.getItem('sanigest.pendingInvitation')).toBeNull()
   })
 
-  it('al abrir el enlace de una invitación ofrece crear cuenta o entrar antes de ir a Keycloak', async () => {
+  it('on opening an invitation link it offers creating an account or logging in before going to Keycloak', async () => {
     sessionStorage.setItem('sanigest.pendingInvitation', JSON.stringify({
       invitationId: '3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f', token: 'A'.repeat(43), savedAt: Date.now(),
     }))
@@ -161,11 +172,11 @@ describe('SessionGate', () => {
     expect(initAuth).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
     expect(signIn).toHaveBeenCalledWith('register')
-    // Sigue guardada para la vuelta de Keycloak.
+    // It is still stored for the return from Keycloak.
     expect(sessionStorage.getItem('sanigest.pendingInvitation')).not.toBeNull()
   })
 
-  it('si no se puede ir a Keycloak desde la invitación, avisa y permite reintentar', async () => {
+  it('if it cannot go to Keycloak from the invitation, it warns and allows retrying', async () => {
     sessionStorage.setItem('sanigest.pendingInvitation', JSON.stringify({
       invitationId: '3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f', token: 'A'.repeat(43), savedAt: Date.now(),
     }))
@@ -176,7 +187,7 @@ describe('SessionGate', () => {
     expect(screen.getByRole('button', { name: 'Ya tengo cuenta' }).hasAttribute('disabled')).toBe(false)
   })
 
-  it('bootstrap 409 muestra el mensaje y permite cerrar sesión', async () => {
+  it('bootstrap 409 shows the message and allows logging out', async () => {
     server.use(http.post(apiUrl('/users/me/bootstrap'), () => fail(409)))
     renderApp('/')
     expect(await screen.findByText('Tu correo ya está asociado a otra cuenta. Contacta al administrador.')).toBeTruthy()
@@ -185,7 +196,7 @@ describe('SessionGate', () => {
     expect(logout).toHaveBeenCalledTimes(1)
   })
 
-  it('bootstrap 503 permite reintentar', async () => {
+  it('bootstrap 503 allows retrying', async () => {
     let calls = 0
     server.use(
       http.post(apiUrl('/users/me/bootstrap'), () => (++calls === 1 ? fail(503) : ok(user))),
@@ -197,14 +208,15 @@ describe('SessionGate', () => {
   })
 })
 
-describe('inicio según el rol', () => {
+describe('home depending on the role', () => {
   const READS = ['COMPANY_READ', 'INVOICES_READ']
   it.each([
     ['ACCOUNTANT', [...READS, 'REPORTS_READ', 'EXPENSES_READ', 'CASH_SESSIONS_READ'], '/dashboard'],
     ['CASHIER', [...READS, 'PAYMENTS_CREATE'], '/cash'],
+    ['SELLER', [...READS, 'PAYMENTS_CREATE', 'INVOICES_CREATE', 'CUSTOMERS_READ', 'PRODUCTS_READ'], '/pos'],
     ['BILLER', [...READS, 'INVOICES_CREATE'], '/invoices'],
     ['PURCHASING_MANAGER', ['COMPANY_READ', 'PURCHASES_READ'], '/purchases'],
-    ['sin módulos', ['COMPANY_READ'], '/team/company'],
+    ['no modules', ['COMPANY_READ'], '/team/company'],
   ])('%s', async (_role, permissions, path) => {
     for (const name of ['DASHBOARD', 'CASH', 'INVOICES', 'PURCHASES']) vi.stubEnv(`VITE_FEATURE_${name}`, 'true')
     sessionStorage.setItem('sanigest.lastCompanyId', '1')
@@ -217,14 +229,14 @@ describe('inicio según el rol', () => {
 })
 
 describe('RequirePermission', () => {
-  it('muestra "Sin acceso" sin el permiso', async () => {
+  it('shows "Sin acceso" without the permission', async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '1')
     useBackend([company(1)], { 1: ['CUSTOMERS_READ'] })
     renderApp('/customers/new')
     expect(await screen.findByRole('heading', { name: 'Sin acceso' })).toBeTruthy()
   })
 
-  it('muestra la página con el permiso', async () => {
+  it('shows the page with the permission', async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '1')
     useBackend([company(1)], { 1: ['CUSTOMERS_CREATE'] })
     renderApp('/customers/new')
@@ -232,8 +244,8 @@ describe('RequirePermission', () => {
   })
 })
 
-describe('sesión expirada', () => {
-  it('muestra el aviso con "Iniciar sesión" sin redirigir', async () => {
+describe('expired session', () => {
+  it('shows the notice with "Iniciar sesión" without redirecting', async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '1')
     useBackend([company(1)], { 1: ['MEMBERS_READ'] })
     const { store, router } = renderApp('/team')

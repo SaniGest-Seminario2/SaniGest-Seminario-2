@@ -10,8 +10,9 @@ import com.sanigest.notification.entity.RejectedKafkaMessage;
 import com.sanigest.notification.repository.RejectedKafkaMessageRepository;
 
 /**
- * Registra en cuarentena, en su propia transacción, un registro no identificable o que falló de forma
- * permanente. Si PostgreSQL no está disponible, la excepción se propaga y el offset no se confirma.
+ * Records in quarantine, in its own transaction, a record that is not identifiable or that failed
+ * permanently. If PostgreSQL is not available, the exception is propagated and the offset is not
+ * committed.
  */
 @Service
 public class RejectedMessageService {
@@ -24,7 +25,7 @@ public class RejectedMessageService {
         this.clock = clock;
     }
 
-    /** @return {@code true} si se creó la fila; {@code false} si este registro ya estaba en cuarentena */
+    /** @return {@code true} if the row was created; {@code false} if this record was already in quarantine */
     @Transactional
     public boolean quarantine(KafkaRecordMetadata metadata, String errorCode, UUID eventId, String fingerprint) {
         return repository.insertIfAbsent(RejectedKafkaMessage.of(metadata, errorCode, eventId, fingerprint, clock.instant()));

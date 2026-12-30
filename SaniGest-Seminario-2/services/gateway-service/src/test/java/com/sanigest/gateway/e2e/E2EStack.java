@@ -13,18 +13,18 @@ import java.time.Duration;
 import java.util.UUID;
 
 /**
- * Stack completo aislado para los 21 escenarios E2E.
+ * Full isolated stack for the 21 E2E scenarios.
  *
- * Credenciales efímeras, red independiente, sin volúmenes del entorno de desarrollo.
- * Los contenedores de servicios se construyen después de que Keycloak arranca,
- * para poder inyectar el issuer URI real (puerto dinámico).
+ * Ephemeral credentials, independent network, no volumes from the development environment.
+ * The service containers are built after Keycloak starts, so that the real issuer URI (dynamic
+ * port) can be injected.
  *
- * Activación: mvn verify -Dsanigest.e2e.images=true
- * Requiere: docker compose build (todas las imágenes)
+ * Activation: mvn verify -Dsanigest.e2e.images=true
+ * Requires: docker compose build (all the images)
  */
 public final class E2EStack implements AutoCloseable {
 
-    // ---- Credenciales efímeras -----------------------------------------------------------------------
+    // ---- Ephemeral credentials -----------------------------------------------------------------------
     public final String keycloakAdminPassword  = UUID.randomUUID().toString();
     public final String keycloakDbPassword     = UUID.randomUUID().toString();
     public final String userDbPassword         = UUID.randomUUID().toString();
@@ -32,16 +32,16 @@ public final class E2EStack implements AutoCloseable {
     public final String notificationDbPassword = UUID.randomUUID().toString();
     public final String gatewayClientSecret    = UUID.randomUUID().toString();
     public final String companyClientSecret    = UUID.randomUUID().toString();
-    /** Servicios que el realm conoce pero que esta suite no autentica. */
+    /** Services the realm knows but this suite does not authenticate. */
     private final String unusedClientSecret    = UUID.randomUUID().toString();
-    // Clave de cifrado SOLO DE PRUEBA (bytes 0..31)
+    // TEST ONLY encryption key (bytes 0..31)
     public static final String TEST_INVITATION_KEY    = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     public static final String TEST_INVITATION_KEY_ID = "test-key-v1";
 
-    // ---- Red aislada ---------------------------------------------------------------------------------
+    // ---- Isolated network ---------------------------------------------------------------------------------
     public final Network network = Network.newNetwork();
 
-    // ---- Infraestructura (construida en el constructor) ----------------------------------------------
+    // ---- Infrastructure (built in the constructor) ----------------------------------------------
     public final PostgreSQLContainer keycloakDb;
     public final GenericContainer<?>    mailpit;
     public final GenericContainer<?>    keycloak;
@@ -50,27 +50,25 @@ public final class E2EStack implements AutoCloseable {
     public final PostgreSQLContainer companyDb;
     public final PostgreSQLContainer notificationDb;
 
-    // ---- Servicios (construidos en start() tras conocer el puerto de Keycloak) -----------------------
+    // ---- Services (built in start() once Keycloak's port is known) -----------------------
     private GenericContainer<?> configService;
-    private GenericContainer<?> eurekaService;
     private GenericContainer<?> userService;
     private GenericContainer<?> companyService;
     private GenericContainer<?> notificationService;
     private GenericContainer<?> gatewayService;
 
-    // ---- Accesores públicos --------------------------------------------------------------------------
+    // ---- Public accessors --------------------------------------------------------------------------
     public GenericContainer<?> configService()      { return configService; }
-    public GenericContainer<?> eurekaService()      { return eurekaService; }
     public GenericContainer<?> userService()        { return userService; }
     public GenericContainer<?> companyService()     { return companyService; }
     public GenericContainer<?> notificationService(){ return notificationService; }
     public GenericContainer<?> gatewayService()     { return gatewayService; }
 
-    // ---- Puertos mapeados (disponibles tras start()) -------------------------------------------------
+    // ---- Mapped ports (available after start()) -------------------------------------------------
     public int    gatewayPort()   { return gatewayService.getMappedPort(8082); }
     public int    mailpitPort()   { return mailpit.getMappedPort(8025); }
     public int    keycloakPort()  { return KC_PORT; }
-    /** Puerto fijo por ejecución: el issuer (KC_HOSTNAME) debe coincidir para tokens emitidos por front y backchannel. */
+    /** Fixed port per run: the issuer (KC_HOSTNAME) must match for tokens issued through front and backchannel. */
     private static final int KC_PORT = freePort();
     private static int freePort() {
         try (var s = new java.net.ServerSocket(0)) { return s.getLocalPort(); }
@@ -137,14 +135,14 @@ public final class E2EStack implements AutoCloseable {
     }
 
     /**
-     * Arranca el stack completo en orden correcto.
-     * Los contenedores de servicios se construyen aquí, después de conocer el puerto de Keycloak.
+     * Starts the full stack in the right order.
+     * The service containers are built here, once Keycloak's port is known.
      */
     public void start() throws Exception {
         Path root       = Path.of("../..").toAbsolutePath().normalize();
         Path configData = root.resolve("config-data");
 
-        // 1. Infraestructura base
+        // 1. Base infrastructure
         keycloakDb.start();
         mailpit.start();
         kafka.start();
@@ -159,10 +157,10 @@ public final class E2EStack implements AutoCloseable {
         String jwkUri    = "http://keycloak:" + KC_PORT + "/realms/sanigest/protocol/openid-connect/certs";
         String tokenUri  = "http://keycloak:" + KC_PORT + "/realms/sanigest/protocol/openid-connect/token";
 
-        // 3. Provisionar clientes de servicio con secretos efímeros
+        // 3. Provision service clients with ephemeral secrets
         String adminToken = E2EHttp.adminToken(publicUrl, "e2e-admin", keycloakAdminPassword);
-        // Mismo aprovisionamiento que el entorno real (infrastructure/keycloak/provision-realm.sh): scopes de
-        // servicio, mappers de audiencia y clientes confidenciales con secretos efímeros por variable de entorno.
+        // Same provisioning as the real environment (infrastructure/keycloak/provision-realm.sh): service scopes,
+        // audience mappers and confidential clients with ephemeral secrets through environment variables.
         try (var provisioner = new GenericContainer<>("quay.io/keycloak/keycloak:26.8.2")
                 .withNetwork(network)
                 .withCreateContainerCmdModifier(cmd -> cmd.withEntrypoint("/bin/bash", "/opt/sanigest/provision-realm.sh"))
@@ -171,7 +169,7 @@ public final class E2EStack implements AutoCloseable {
                 .withEnv("KEYCLOAK_ADMIN_PASSWORD", keycloakAdminPassword)
                 .withEnv("GATEWAY_SERVICE_CLIENT_SECRET", gatewayClientSecret)
                 .withEnv("COMPANY_SERVICE_CLIENT_SECRET", companyClientSecret)
-                // El script exige el secreto de todos los servicios, aunque estos no se arranquen aquí.
+                // The script requires every service's secret, even if they are not started here.
                 .withEnv("CUSTOMER_SERVICE_CLIENT_SECRET", unusedClientSecret)
                 .withEnv("PURCHASING_SERVICE_CLIENT_SECRET", unusedClientSecret)
                 .withEnv("CATALOG_SERVICE_CLIENT_SECRET", unusedClientSecret)
@@ -187,7 +185,7 @@ public final class E2EStack implements AutoCloseable {
         }
         E2EHttp.configureRealmSmtp(publicUrl, adminToken, "mailpit", 1025);
 
-        // 4. Construir contenedores de servicios con issuer conocido
+        // 4. Build service containers with a known issuer
         configService = new GenericContainer<>("sanigest-seminario-2-config-service:latest")
             .withNetwork(network).withNetworkAliases("config-service")
             .withExposedPorts(8081)
@@ -204,17 +202,10 @@ public final class E2EStack implements AutoCloseable {
             .waitingFor(Wait.forHttp("/actuator/health/readiness").forPort(8081).forStatusCode(200)
                 .withStartupTimeout(Duration.ofMinutes(2)));
 
-        eurekaService = new GenericContainer<>("sanigest-seminario-2-eureka-service:latest")
-            .withNetwork(network).withNetworkAliases("eureka-service")
-            .withExposedPorts(8761)
-            .waitingFor(Wait.forHttp("/actuator/health/readiness").forPort(8761).forStatusCode(200)
-                .withStartupTimeout(Duration.ofMinutes(2)));
-
         userService = new GenericContainer<>("sanigest-seminario-2-user-service:latest")
             .withNetwork(network).withNetworkAliases("user-service")
             .withExposedPorts(8084, 50052)
             .withEnv("CONFIG_SERVER_URL", "http://config-service:8081")
-            .withEnv("EUREKA_URL", "http://eureka-service:8761/eureka/")
             .withEnv("USER_DB_URL", "jdbc:postgresql://user-db:5432/sanigest_user")
             .withEnv("USER_DB_USERNAME", "user_service")
             .withEnv("USER_DB_PASSWORD", userDbPassword)
@@ -228,7 +219,6 @@ public final class E2EStack implements AutoCloseable {
             .withNetwork(network).withNetworkAliases("company-service")
             .withExposedPorts(8083, 50051)
             .withEnv("CONFIG_SERVER_URL", "http://config-service:8081")
-            .withEnv("EUREKA_URL", "http://eureka-service:8761/eureka/")
             .withEnv("COMPANY_DB_URL", "jdbc:postgresql://company-db:5432/sanigest_company")
             .withEnv("COMPANY_DB_USERNAME", "company")
             .withEnv("COMPANY_DB_PASSWORD", companyDbPassword)
@@ -251,7 +241,6 @@ public final class E2EStack implements AutoCloseable {
             .withNetwork(network).withNetworkAliases("notification-service")
             .withExposedPorts(8085)
             .withEnv("CONFIG_SERVER_URL", "http://config-service:8081")
-            .withEnv("EUREKA_URL", "http://eureka-service:8761/eureka/")
             .withEnv("NOTIFICATION_DB_URL", "jdbc:postgresql://notification-db:5432/sanigest_notification")
             .withEnv("NOTIFICATION_DB_USERNAME", "notification_service")
             .withEnv("NOTIFICATION_DB_PASSWORD", notificationDbPassword)
@@ -271,7 +260,6 @@ public final class E2EStack implements AutoCloseable {
             .withNetwork(network).withNetworkAliases("gateway-service")
             .withExposedPorts(8082)
             .withEnv("CONFIG_SERVER_URL", "http://config-service:8081")
-            .withEnv("EUREKA_URL", "http://eureka-service:8761/eureka/")
             .withEnv("COMPANY_GRPC_TARGET", "company-service:50051")
             .withEnv("USER_GRPC_TARGET", "user-service:50052")
             .withEnv("GATEWAY_SERVICE_CLIENT_ID", "sanigest-gateway-service")
@@ -283,17 +271,16 @@ public final class E2EStack implements AutoCloseable {
             .waitingFor(Wait.forHttp("/actuator/health/readiness").forPort(8082).forStatusCode(200)
                 .withStartupTimeout(Duration.ofMinutes(3)));
 
-        // 5. Config + Eureka
+        // 5. Config
         for (var c : java.util.List.of(userService, companyService, notificationService, gatewayService)) logTo(c);
         configService.start();
-        eurekaService.start();
 
-        // 6. Servicios de negocio
+        // 6. Business services
         userService.start();
         companyService.start();
         notificationService.start();
 
-        // 7. Gateway (último)
+        // 7. Gateway (last)
         gatewayService.start();
     }
 
@@ -303,7 +290,6 @@ public final class E2EStack implements AutoCloseable {
         safeStop(notificationService);
         safeStop(companyService);
         safeStop(userService);
-        safeStop(eurekaService);
         safeStop(configService);
         safeStop(kafka);
         safeStop(keycloak);
@@ -319,7 +305,7 @@ public final class E2EStack implements AutoCloseable {
         try { if (c != null && c.isRunning()) c.stop(); } catch (Exception ignored) {}
     }
 
-    /** Vuelca la salida del contenedor a target/e2e-logs/ como evidencia; los logs de servicio no contienen secretos. */
+    /** Dumps the container's output to target/e2e-logs/ as evidence; the service logs contain no secrets. */
     private static void logTo(GenericContainer<?> c) {
         try {
             Path dir = Path.of("target", "e2e-logs");

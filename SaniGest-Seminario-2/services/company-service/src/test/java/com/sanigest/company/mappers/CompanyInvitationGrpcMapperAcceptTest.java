@@ -20,7 +20,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Traducción de AcceptInvitation. Tokens sintéticos: nunca de invitaciones reales. */
+/** Translation of AcceptInvitation. Synthetic tokens: never from real invitations. */
 class CompanyInvitationGrpcMapperAcceptTest {
 
     private static final String TOKEN = "Ab-_0123456789abcdefghijklmnopqrstuvwxyzABC";
@@ -36,8 +36,8 @@ class CompanyInvitationGrpcMapperAcceptTest {
         var command = mapper.toCommand(request(INVITATION.toString(), TOKEN));
 
         assertEquals(INVITATION, command.invitationId());
-        assertSame(TOKEN, command.token(), "Sin transformaciones");
-        assertFalse(command.toString().contains(TOKEN), "toString oculta el token");
+        assertSame(TOKEN, command.token(), "No transformations");
+        assertFalse(command.toString().contains(TOKEN), "toString hides the token");
     }
 
     @Test
@@ -68,16 +68,16 @@ class CompanyInvitationGrpcMapperAcceptTest {
     @ValueSource(strings = {
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",     // 42
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzABCD",   // 44
-        " Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",    // espacio inicial
-        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB ",    // espacio final
-        "Ab+/0123456789abcdefghijklmnopqrstuvwxyzABC",    // Base64 estándar, no URL-safe
-        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB=",    // relleno
-        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAñ",     // no ASCII
+        " Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",    // leading space
+        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB ",    // trailing space
+        "Ab+/0123456789abcdefghijklmnopqrstuvwxyzABC",    // Standard Base64, not URL-safe
+        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB=",    // padding
+        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAñ",     // not ASCII
         "                                           "})
     void rejectsMalformedTokenWithoutEchoingIt(String token) {
         var e = assertInvalid(request(INVITATION.toString(), token), "token: formato inválido");
         if (!token.isBlank()) {
-            assertFalse(e.getMessage().contains(token.strip()), "El mensaje no repite el valor");
+            assertFalse(e.getMessage().contains(token.strip()), "The message does not repeat the value");
         }
     }
 
@@ -139,7 +139,7 @@ class CompanyInvitationGrpcMapperAcceptTest {
     @Test
     void responseHasNoSecretFields() {
         var fields = AcceptInvitationRequest.getDescriptor().getFields().stream().map(f -> f.getName()).toList();
-        assertEquals(java.util.List.of("invitation_id", "token"), fields, "La solicitud solo lleva id y token");
+        assertEquals(java.util.List.of("invitation_id", "token"), fields, "The request only carries id and token");
 
         var responseFields = com.sanigest.contract.company.v1.AcceptInvitationResponse.getDescriptor().getFields();
         for (var field : responseFields) {

@@ -2,14 +2,23 @@ package com.sanigest.gateway.controllers;
 
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
+import com.sanigest.contract.purchasing.v1.DeleteOpeningPayableRequest;
+import com.sanigest.contract.purchasing.v1.DeleteOpeningPayableResponse;
 import com.sanigest.contract.purchasing.v1.GetPayableRequest;
+import com.sanigest.contract.purchasing.v1.ImportOpeningPayablesRequest;
+import com.sanigest.contract.purchasing.v1.ImportOpeningPayablesResponse;
+import com.sanigest.contract.purchasing.v1.ListPayablesBySupplierRequest;
 import com.sanigest.contract.purchasing.v1.ListPayablesRequest;
+import com.sanigest.contract.purchasing.v1.ListWithholdingRatesRequest;
+import com.sanigest.contract.purchasing.v1.OpeningPayable;
 import com.sanigest.contract.purchasing.v1.PayableAging;
 import com.sanigest.contract.purchasing.v1.PayableSort;
 import com.sanigest.contract.purchasing.v1.PayableStatusFilter;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentRequest;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
+import com.sanigest.errors.ImportRows;
+import com.sanigest.gateway.dtos.ImportResultBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.PayableRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
@@ -22,6 +31,7 @@ import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,27 +46,34 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Cuentas por pagar y pagos a proveedores de una empresa. No autentica ni autoriza: reenvía el header
- * {@code Authorization} a Purchasing Service, que valida el JWT y exige {@code PAYABLES_READ} (listado y ficha) o
- * {@code PAYABLES_MANAGE} (registrar un pago), más el permiso de lectura del tipo ({@code PURCHASES_READ} o
- * {@code EXPENSES_READ}). Aquí solo se valida la forma: tipos JSON, obligatorios, valores de enums y propiedades
- * permitidas. Importes, fechas, saldo y versión los valida el servicio. Espejo de {@link ReceivableGatewayController};
- * ver docs/payable-api.md.
+ * A company's accounts payable and supplier payments. It neither authenticates nor authorizes: it forwards the
+ * {@code Authorization} header to Purchasing Service, which validates the JWT and requires {@code PAYABLES_READ} (list
+ * and record) or {@code PAYABLES_MANAGE} (recording a payment), plus the read permission of the type
+ * ({@code PURCHASES_READ} or {@code EXPENSES_READ}). Only the form is validated here: JSON types, required fields,
+ * enum values and allowed properties. The service validates amounts, dates, balance and version. Mirror of
+ * {@link ReceivableGatewayController}; see docs/payable-api.md.
  * <p>
- * El pago exige {@code Idempotency-Key} (UUID): tras un 504 el cliente puede repetirlo con la misma clave y recibe el
- * pago ya registrado, sin duplicarlo.
+ * The payment requires {@code Idempotency-Key} (UUID): after a 504 the client can repeat it with the same key and gets
+ * the already recorded payment, without duplicating it.
  */
 @RestController
 @RequestMapping("/companies/{companyId}")
 public class PayableGatewayController {
 
     static final String LISTED_MESSAGE = "Cuentas por pagar obtenidas";
+    static final String AGING_MESSAGE = "Antigüedad de saldos obtenida";
     static final String READ_MESSAGE = "Cuenta por pagar obtenida";
     static final String REGISTERED_MESSAGE = "Pago registrado correctamente";
+    static final String CHECKED_MESSAGE = "Archivo comprobado";
+    static final String IMPORTED_MESSAGE = "Importación completada";
+    static final String DELETED_MESSAGE = "Saldo inicial eliminado";
+    static final Set<String> OPENING_PROPERTIES = Set.of("supplierTaxId", "supplierName", "type", "number", "documentDate", "dueDate", "balance",
+        "itbis");
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
-    static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "reference", "notes",
-        "purchaseVersion");
+    static final String RATES_MESSAGE = "Tasas de retención obtenidas";
+    static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "account", "reference", "notes",
+        "purchaseVersion", "withholding");
 
     private final PayableServiceClient client;
 
@@ -65,11 +82,11 @@ public class PayableGatewayController {
     }
 
     /**
-     * Listado paginado con {@code summary}. Filtros: {@code search}, {@code status} (PENDING, PARTIAL, PAID, OVERDUE),
+     * Paginated list with {@code summary}. Filters: {@code search}, {@code status} (PENDING, PARTIAL, PAID, OVERDUE),
      * {@code aging} (CURRENT, D1_30, D31_60, D61_90, D90_PLUS), {@code type} (PURCHASE, EXPENSE, ASSET),
-     * {@code supplierId}, {@code from}/{@code to} (AAAA-MM-DD sobre el vencimiento), {@code includePaid} y
-     * {@code sort} ({@code dueDate} por defecto, {@code -dueDate} o {@code -balance}). Sin {@code status}, las pagadas
-     * se excluyen salvo con {@code includePaid=true}. Lectura sin efectos: segura de reintentar.
+     * {@code supplierId}, {@code from}/{@code to} (YYYY-MM-DD on the due date), {@code includePaid} and {@code sort}
+     * ({@code dueDate} by default, {@code -dueDate} or {@code -balance}). Without {@code status}, paid ones are
+     * excluded unless {@code includePaid=true}. Read without effects: safe to retry.
      */
     @GetMapping("/payables")
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -121,8 +138,34 @@ public class PayableGatewayController {
     }
 
     /**
-     * Ficha con {@code purchaseVersion} y el historial de pagos. 404 si el registro no existe, es un borrador, es de
-     * contado o el id no es un UUID; 403 si su tipo no es legible para el usuario. Segura de reintentar.
+     * Aging of balances: one row per supplier with a balance, from highest to lowest, and the total in
+     * {@code summary}; it requires {@code PAYABLES_READ}. Safe to retry.
+     */
+    @GetMapping("/payables/by-supplier")
+    public Mono<ResponseEntity<ApiResponse<?>>> bySupplier(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "page", required = false) String page,
+            @RequestParam(value = "size", required = false) String size) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ListPayablesBySupplierRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
+            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListPayablesBySupplier",
+            observer -> client.listPayablesBySupplier(request, authorization, observer),
+            HttpStatus.OK, AGING_MESSAGE, PayableRestMapper::bySupplier);
+    }
+
+    /**
+     * Record with {@code purchaseVersion} and the payment history. 404 if the record does not exist, is a draft, is
+     * cash or the id is not a UUID; 403 if the user cannot read its type. Safe to retry.
      */
     @GetMapping("/payables/{purchaseId}")
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
@@ -144,9 +187,31 @@ public class PayableGatewayController {
     }
 
     /**
-     * Registra un pago al proveedor; exige {@code PAYABLES_MANAGE}. Responde 201 con el pago y el nuevo saldo, también
-     * cuando la clave ya se había usado (es el mismo pago). 409 si la compra ya está pagada o si
-     * {@code purchaseVersion} no es la vigente.
+     * Withholding rates with the date from which each one applies, earlier ones included; it requires
+     * {@code PAYABLES_READ}.
+     * Safe to retry.
+     */
+    @GetMapping("/withholding-rates")
+    public Mono<ResponseEntity<ApiResponse<?>>> withholdingRates(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ListWithholdingRatesRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListWithholdingRates", observer -> client.listWithholdingRates(request, authorization, observer),
+            HttpStatus.OK, RATES_MESSAGE, PayableRestMapper::withholdingRates);
+    }
+
+    /**
+     * Records a supplier payment; it requires {@code PAYABLES_MANAGE}. It answers 201 with the payment and the new balance,
+     * also when the key had already been used (it is the same payment). 409 if the purchase is already paid or if
+     * {@code purchaseVersion} is not the current one. {@code withholding} (optional) carries the concept and the base of
+     * each tax withheld; what is withheld goes inside {@code amount} and the service calculates it with the rate on the
+     * payment's date.
      */
     @PostMapping("/purchases/{purchaseId}/payments")
     public Mono<ResponseEntity<ApiResponse<?>>> registerPayment(@PathVariable("companyId") String companyId,
@@ -169,7 +234,8 @@ public class PayableGatewayController {
             String amount = shape.requiredText(json, "amount");
             String paymentDate = shape.requiredText(json, "paymentDate");
             String method = shape.requiredText(json, "method");
-            var request = RegisterSupplierPaymentRequest.newBuilder()
+            var withholding = PayableRestMapper.withholding(shape, json);
+            var builder = RegisterSupplierPaymentRequest.newBuilder()
                 .setCompanyId(shape.companyId(companyId))
                 .setPurchaseId(purchaseId)
                 .setAmount(amount == null ? "" : amount)
@@ -177,11 +243,15 @@ public class PayableGatewayController {
                 .setMethod(method == null ? SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED
                     : shape.enumParam("method", method, PayableRestMapper::parseMethod,
                         SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED, PayableRestMapper.METHODS))
+                .setAccountId(shape.requiredUuid(json, "account"))
                 .setReference(shape.optionalText(json, "reference"))
                 .setNotes(shape.optionalText(json, "notes"))
                 .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
-                .setIdempotencyKey(key)
-                .build();
+                .setIdempotencyKey(key);
+            if (withholding != null) {
+                builder.setWithholding(withholding);
+            }
+            var request = builder.build();
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }
@@ -189,6 +259,72 @@ public class PayableGatewayController {
                 observer -> client.registerSupplierPayment(request, authorization, observer),
                 HttpStatus.CREATED, REGISTERED_MESSAGE, PayableRestMapper::registered);
         });
+    }
+
+    /**
+     * Imports a batch of opening balances (Excel read in the browser): {@code rows}, between 1 and 100. All or nothing; it
+     * skips those that already exist (same supplier and number), so repeating it does not duplicate. With
+     * {@code validateOnly} it only checks.
+     * It requires {@code PAYABLES_MANAGE}.
+     */
+    @PostMapping("/payables/opening-balances/import")
+    public Mono<ResponseEntity<ApiResponse<?>>> importOpeningBalances(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            var request = ImportOpeningPayablesRequest.newBuilder()
+                .setCompanyId(shape.companyId(companyId))
+                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
+                .addAllRows(shape.importRows(json, ImportRows.MAX, OPENING_PROPERTIES,
+                    PayableGatewayController::openingPayable))
+                .build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("ImportOpeningPayables", observer -> client.importOpeningPayables(request, authorization, observer),
+                HttpStatus.OK, request.getValidateOnly() ? CHECKED_MESSAGE : IMPORTED_MESSAGE,
+                (ImportOpeningPayablesResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
+        });
+    }
+
+    /** The service judges what is required: that way a file gets all its errors together. */
+    private static OpeningPayable openingPayable(Map<String, Object> row, RequestShape shape) {
+        return OpeningPayable.newBuilder()
+            .setSupplierTaxId(shape.optionalText(row, "supplierTaxId"))
+            .setSupplierName(shape.optionalText(row, "supplierName"))
+            .setType(shape.enumParam("type", shape.optionalText(row, "type"), PayableRestMapper::parseType,
+                PurchaseType.PURCHASE_TYPE_UNSPECIFIED, PayableRestMapper.TYPES))
+            .setNumber(shape.optionalText(row, "number"))
+            .setDocumentDate(shape.optionalText(row, "documentDate"))
+            .setDueDate(shape.optionalText(row, "dueDate"))
+            .setBalance(shape.optionalText(row, "balance"))
+            .setItbis(shape.optionalText(row, "itbis"))
+            .build();
+    }
+
+    /**
+     * Deletes an opening balance without payments; it requires {@code PAYABLES_MANAGE}. 404 if it is not an opening balance;
+     * 409 if it already has payments.
+     */
+    @DeleteMapping("/payables/opening-balances/{purchaseId}")
+    public Mono<ResponseEntity<ApiResponse<?>>> deleteOpeningBalance(@PathVariable("companyId") String companyId,
+            @PathVariable("purchaseId") String purchaseId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = DeleteOpeningPayableRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+            .setPurchaseId(purchaseId).build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("DeleteOpeningPayable", observer -> client.deleteOpeningPayable(request, authorization, observer),
+            HttpStatus.OK, DELETED_MESSAGE, (DeleteOpeningPayableResponse r) -> null);
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)

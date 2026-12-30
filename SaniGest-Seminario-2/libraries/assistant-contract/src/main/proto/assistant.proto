@@ -3,26 +3,28 @@ package sanigest.assistant.v1;
 option java_package = "com.sanigest.contract.assistant.v1";
 option java_multiple_files = true;
 
-// Asistente del negocio: responde preguntas en lenguaje natural con los datos que el usuario ya puede ver. Toda
-// operación es delegada: el JWT reenviado llega a cada servicio consultado y los permisos se evalúan en Company Service
-// (CheckPermissions). Solo lectura: no existe ninguna operación que modifique datos. Ver docs/assistant-api.md.
+// Business assistant: answers natural-language questions with the data the user can already see. Every operation is
+// delegated: the forwarded JWT reaches each service queried and the permissions are evaluated in Company Service
+// (CheckPermissions). Read-only: there is no operation that modifies data. See docs/assistant-api.md.
 service AssistantService {
-  // Qué puede preguntar este usuario, según sus permisos vigentes. No llama al modelo de IA.
+  // What this user may ask, according to their current permissions. It does not call the AI model.
   rpc GetCapabilities(GetCapabilitiesRequest) returns (CapabilitiesResponse);
-  // Responde una pregunta. No guarda la conversación. RESOURCE_EXHAUSTED al superar el límite de preguntas por usuario;
-  // UNAVAILABLE si el asistente no está configurado o el proveedor de IA no responde.
+  // Answers a question. It does not store the conversation. RESOURCE_EXHAUSTED when the per-user question limit is
+  // exceeded;
+  // UNAVAILABLE if the assistant is not configured or the AI provider does not answer.
   rpc Ask(AskRequest) returns (AskResponse);
 }
 
 message GetCapabilitiesRequest {
   int64 company_id = 1;
+  string language = 2;                        // Language of the texts: "es-DO" (also when empty) or "en-US"
 }
 
-// Pregunta de ejemplo que el usuario puede hacer: siempre corresponde a algo que sus permisos admiten.
+// Sample question the user can ask: it always corresponds to something their permissions allow.
 message Suggestion {
-  string label = 1;                           // Texto del botón
-  string prompt = 2;                          // Texto que se escribe en el chat
-  bool complete = 3;                          // false: falta un dato (p. ej. el cliente); el usuario lo completa
+  string label = 1;                           // Button text
+  string prompt = 2;                          // Text that is typed into the chat
+  bool complete = 3;                          // false: something is missing (e.g. the customer); the user completes it
 }
 
 message Topic {
@@ -32,13 +34,13 @@ message Topic {
 }
 
 message CapabilitiesResponse {
-  bool available = 1;                         // false: falta configurar el proveedor de IA
-  repeated Suggestion starters = 2;           // Las de la pantalla inicial (máximo 4)
-  repeated Topic topics = 3;                  // Lista completa, solo con los temas permitidos
+  bool available = 1;                         // false: the AI provider is not configured
+  repeated Suggestion starters = 2;           // Those on the initial screen (maximum 4)
+  repeated Topic topics = 3;                  // Full list, with only the allowed topics
 }
 
 enum ChatAuthor {
-  CHAT_AUTHOR_UNSPECIFIED = 0;                // Inválido
+  CHAT_AUTHOR_UNSPECIFIED = 0;                // Invalid
   CHAT_AUTHOR_USER = 1;
   CHAT_AUTHOR_ASSISTANT = 2;
 }
@@ -48,30 +50,31 @@ message ChatMessage {
   string text = 2;
 }
 
-// SENSIBLE: texto libre del usuario. No registrar.
+// SENSITIVE: the user's free text. Do not log.
 message AskRequest {
   int64 company_id = 1;
-  string question = 2;                        // 1 a 1000 caracteres
-  repeated ChatMessage history = 3;           // Contexto que conserva el navegador, del más antiguo al más reciente (máx. 10)
+  string question = 2;                        // 1 to 1000 characters
+  repeated ChatMessage history = 3;           // Context kept by the browser, from oldest to most recent (max. 10)
+  string language = 4;                        // Language of the answer: "es-DO" (also when empty) or "en-US"
 }
 
 enum AnswerOutcome {
   ANSWER_OUTCOME_UNSPECIFIED = 0;
   ANSWER_OUTCOME_ANSWERED = 1;
-  ANSWER_OUTCOME_NO_PERMISSION = 2;           // El rol del usuario no incluye esa información
-  ANSWER_OUTCOME_NO_DATA = 3;                 // Se consultó y no hay datos
-  ANSWER_OUTCOME_NOT_SUPPORTED = 4;           // Del negocio, pero el asistente aún no lo consulta
-  ANSWER_OUTCOME_OFF_TOPIC = 5;               // Ajeno al negocio
+  ANSWER_OUTCOME_NO_PERMISSION = 2;           // The user's role does not include that information
+  ANSWER_OUTCOME_NO_DATA = 3;                 // It was queried and there is no data
+  ANSWER_OUTCOME_NOT_SUPPORTED = 4;           // About the business, but the assistant does not query it yet
+  ANSWER_OUTCOME_OFF_TOPIC = 5;               // Unrelated to the business
 }
 
 message AnswerLink {
   string label = 1;
-  string path = 2;                            // Ruta del frontend; la arma el servicio, nunca el modelo
+  string path = 2;                            // Frontend path; the service builds it, never the model
 }
 
 message AskResponse {
-  string answer = 1;                          // Texto plano
+  string answer = 1;                          // Plain text
   AnswerOutcome outcome = 2;
-  repeated AnswerLink links = 3;              // Pantallas de donde salió el dato
-  repeated Suggestion suggestions = 4;        // Alternativas permitidas cuando no se pudo responder
+  repeated AnswerLink links = 3;              // Screens the data came from
+  repeated Suggestion suggestions = 4;        // Allowed alternatives when it could not be answered
 }

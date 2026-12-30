@@ -25,12 +25,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Caja contra un Billing Service gRPC simulado: forma de las peticiones, respuestas y errores. */
+/** Cash register against a simulated gRPC Billing Service: form of the requests, responses and errors. */
 class CashSessionGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";
     private static final String SESSION = "00000000-0000-4000-a000-000000000001";
     private static final String INVOICE = "00000000-0000-4000-c000-000100000011";
+    private static final String ACCOUNT = "5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b";
     private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
 
     private final List<ListSessionsRequest> listed = Collections.synchronizedList(new ArrayList<>());
@@ -70,8 +71,8 @@ class CashSessionGatewayControllerTest {
         body.put("invoiceId", INVOICE);
         body.put("invoiceVersion", 3);
         body.put("sessionVersion", 2);
-        body.put("tenders", List.of(Map.of("method", "CASH", "amount", "3000.00"),
-            Map.of("method", "TRANSFER", "amount", "100.00", "reference", "TRX-1")));
+        body.put("tenders", List.of(Map.of("method", "CASH", "account", ACCOUNT, "amount", "3000.00"),
+            Map.of("method", "TRANSFER", "account", ACCOUNT, "amount", "100.00", "reference", "TRX-1")));
         return body;
     }
 
@@ -93,6 +94,20 @@ class CashSessionGatewayControllerTest {
     }
 
     @Test
+    void readsTheCashSalesAndRefundsOfASession() {
+        web.get().uri("/companies/10/cash-sessions/" + SESSION).header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.data.totals.cashSales").isEqualTo("118.00")
+            .jsonPath("$.data.totals.cashRefunds").isEqualTo("18.00")
+            .jsonPath("$.data.collections.length()").isEqualTo(0)
+            .jsonPath("$.data.sales[0].number").isEqualTo("FAC-000002")
+            .jsonPath("$.data.sales[0].amount").isEqualTo("118.00")
+            .jsonPath("$.data.refunds[0].invoiceId").isEqualTo(INVOICE)
+            .jsonPath("$.data.refunds[0].number").isEqualTo("NC-000001");
+    }
+
+    @Test
     void listsTranslatingFilters() {
         web.get().uri("/companies/10/cash-sessions?status=CLOSED&from=2027-01-01&to=2027-01-31&page=1&size=5")
             .header("Authorization", TOKEN).exchange()
@@ -111,9 +126,24 @@ class CashSessionGatewayControllerTest {
 
     @Test
     void writesNeedAnIdempotencyKey() {
-        post("", Map.of("openingFloat", "500.00"), null).expectStatus().isBadRequest();
-        post("", Map.of("openingFloat", "500.00"), KEY).expectStatus().isCreated()
-            .expectBody().jsonPath("$.message").isEqualTo("Caja abierta correctamente");
+        post("", Map.of("openingFloat", "500.00", "durationHours", 8), null).expectStatus().isBadRequest();
+        post("", Map.of("openingFloat", "500.00"), KEY).expectStatus().isBadRequest();
+        post("", Map.of("openingFloat", "500.00", "durationHours", "8"), KEY).expectStatus().isBadRequest();
+        post("", Map.of("openingFloat", "500.00", "durationHours", 8), KEY).expectStatus().isCreated()
+            .expectBody().jsonPath("$.message").isEqualTo("Caja abierta correctamente")
+            .jsonPath("$.data.expiresAt").isEqualTo("2027-01-15T16:00:00Z")
+            .jsonPath("$.data.expired").isEqualTo(false);
+    }
+
+    @Test
+    void extendsForwardingHoursAndVersion() {
+        post("/" + SESSION + "/extend", Map.of("hours", 2, "version", 7), null).expectStatus().isOk()
+            .expectBody().jsonPath("$.data.version").isEqualTo(7)
+            .jsonPath("$.data.expired").isEqualTo(true)
+            .jsonPath("$.data.expiresAt").isEmpty();
+        post("/" + SESSION + "/extend", Map.of("hours", 2), null).expectStatus().isBadRequest();
+        failWith.set(Status.ALREADY_EXISTS.withDescription("El turno de caja venció"));
+        post("/" + SESSION + "/extend", Map.of("hours", 2, "version", 7), null).expectStatus().isEqualTo(409);
     }
 
     @Test
@@ -142,6 +172,7 @@ class CashSessionGatewayControllerTest {
         var request = collected.getFirst();
         assertEquals(2, request.getTendersCount());
         assertEquals(PaymentMethod.PAYMENT_METHOD_CASH, request.getTenders(0).getMethod());
+        assertEquals(ACCOUNT, request.getTenders(1).getAccountId());
         assertEquals(2, request.getSessionVersion());
     }
 
@@ -173,12 +204,14 @@ class CashSessionGatewayControllerTest {
 
     private static CashSessionTotals totals() {
         return CashSessionTotals.newBuilder().setCollected("2624.00").setCash("3000.00").setCashChange("376.00")
-            .setNetCash("2624.00").setOtherMethods("0.00").setExpectedCash("2624.00").setCount(1).build();
+            .setNetCash("2624.00").setOtherMethods("0.00").setExpectedCash("2624.00").setCount(1)
+            .setCashSales("118.00").setCashRefunds("18.00").build();
     }
 
     private static CashSession session(CashSessionStatus status) {
         return CashSession.newBuilder().setId(SESSION).setNumber("CAJ-000001").setCashierId(KEY)
             .setOpenedBy("Ana Cajera").setOpenedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800000000))
+            .setExpiresAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800028800))
             .setOpeningFloat("0.00").setStatus(status).setVersion(2).setTotals(totals()).build();
     }
 
@@ -205,8 +238,30 @@ class CashSessionGatewayControllerTest {
         }
 
         @Override
+        public void getSession(GetSessionRequest request, StreamObserver<CashSessionDetailResponse> observer) {
+            if (failed(observer)) return;
+            observer.onNext(CashSessionDetailResponse.newBuilder()
+                .setSession(session(CashSessionStatus.CASH_SESSION_STATUS_OPEN))
+                .addSales(CashDocument.newBuilder().setInvoiceId(INVOICE).setNumber("FAC-000002")
+                    .setCustomerName("Ana Pérez").setAmount("118.00"))
+                .addRefunds(CashDocument.newBuilder().setInvoiceId(INVOICE).setNumber("NC-000001")
+                    .setCustomerName("Ana Pérez").setAmount("18.00"))
+                .build());
+            observer.onCompleted();
+        }
+
+        @Override
         public void openSession(OpenSessionRequest request, StreamObserver<CashSessionResponse> observer) {
             reply(observer, CashSessionStatus.CASH_SESSION_STATUS_OPEN);
+        }
+
+        /** Returns the requested version, expired and without a date, to check that they are translated. */
+        @Override
+        public void extendSession(ExtendSessionRequest request, StreamObserver<CashSessionResponse> observer) {
+            if (failed(observer)) return;
+            observer.onNext(CashSessionResponse.newBuilder().setSession(session(CashSessionStatus.CASH_SESSION_STATUS_OPEN)
+                .toBuilder().setVersion(request.getVersion()).setExpired(true).clearExpiresAt()).build());
+            observer.onCompleted();
         }
 
         @Override

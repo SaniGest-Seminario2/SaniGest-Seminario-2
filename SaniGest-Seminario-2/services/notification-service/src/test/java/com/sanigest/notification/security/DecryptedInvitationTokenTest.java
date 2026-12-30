@@ -18,9 +18,9 @@ import com.sanigest.notification.enums.DecryptionFailure;
 import com.sanigest.notification.exceptions.InvitationDecryptionException;
 
 /**
- * §33. Limitación: estas pruebas solo comprueban lo que controla el objeto (su arreglo, su vista, su API). No pueden
- * demostrar que la JVM no conserve copias (buffers del proveedor criptográfico, objetos movidos por el GC, Strings
- * creados por el llamador, volcados de heap).
+ * §33. Limitation: these tests only check what the object controls (its array, its view, its API). They cannot prove
+ * that the JVM keeps no copies (buffers of the cryptographic provider, objects moved by the GC, Strings created by
+ * the caller, heap dumps).
  */
 class DecryptedInvitationTokenTest {
 
@@ -36,7 +36,7 @@ class DecryptedInvitationTokenTest {
             assertEquals("DecryptedInvitationToken[REDACTED]", t.toString());
             assertEquals("DecryptedInvitationToken[REDACTED]", String.valueOf(t));
             t.withToken(chars -> {
-                assertEquals("[REDACTED]", chars.toString(), "la vista tampoco se convierte en String");
+                assertEquals("[REDACTED]", chars.toString(), "the view is not converted to a String either");
                 assertEquals("x[REDACTED]", "x" + chars);
                 return null;
             });
@@ -56,7 +56,7 @@ class DecryptedInvitationTokenTest {
                 return new StringBuilder().append(chars).toString();
             });
             assertEquals(token, copy);
-            // La vista que escapó del callback ya no sirve.
+            // The view that escaped the callback no longer works.
             assertThrows(IllegalStateException.class, () -> leaked.get().charAt(0));
             assertThrows(IllegalStateException.class, () -> leaked.get().length());
         }
@@ -70,11 +70,11 @@ class DecryptedInvitationTokenTest {
         t.close();
         assertTrue(t.closed());
         for (byte b : owned) {
-            assertEquals(0, b, "el arreglo administrado queda en ceros");
+            assertEquals(0, b, "the managed array is zeroed");
         }
         assertThrows(IllegalStateException.class, () -> t.withToken(c -> c));
         assertThrows(IllegalStateException.class, t::length);
-        t.close(); // idempotente
+        t.close(); // idempotent
     }
 
     @Test
@@ -97,11 +97,11 @@ class DecryptedInvitationTokenTest {
             assertNotEquals(byte[].class, m.getReturnType(), m.getName());
             assertNotEquals(char[].class, m.getReturnType(), m.getName());
             if (m.getReturnType() == String.class) {
-                assertEquals("toString", m.getName(), "el único String es el redactado");
+                assertEquals("toString", m.getName(), "the only String is the redacted one");
             }
-            assertFalse(m.getName().startsWith("get"), "sin getters de JavaBean: " + m.getName());
+            assertFalse(m.getName().startsWith("get"), "no JavaBean getters: " + m.getName());
         }
-        // Constructor no público: solo el servicio de descifrado crea instancias.
+        // Non-public constructor: only the decryption service creates instances.
         for (var c : DecryptedInvitationToken.class.getDeclaredConstructors()) {
             assertFalse(Modifier.isPublic(c.getModifiers()));
         }

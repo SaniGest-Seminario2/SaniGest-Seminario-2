@@ -9,12 +9,12 @@ spring:
 
   jpa:
     open-in-view: false
-    # Los scripts de db/ dependen de las tablas que crea Hibernate.
+    # The db/ scripts depend on the tables Hibernate creates.
     defer-datasource-initialization: true
     hibernate:
       ddl-auto: ${USER_DDL_AUTO:update}
 
-  # Restricciones que Hibernate no expresa (auditoria de identidad append-only). Scripts idempotentes.
+  # Constraints that Hibernate does not express (append-only identity audit). Idempotent scripts.
   sql:
     init:
       mode: always
@@ -26,17 +26,14 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/sanigest}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
-          # Solo RS256 (firma asimetrica de Keycloak). Un token HS256/none se rechaza antes de validar claims.
+          # RS256 only (Keycloak's asymmetric signature). An HS256/none token is rejected before validating claims.
           jws-algorithms: RS256
 
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
-
-# Sin JWT solo GET /actuator/health, /health/liveness y /health/readiness (libraries/security); info exige JWT.
-# Liveness: solo el estado interno (una caida de PostgreSQL no provoca reinicios). Readiness: PostgreSQL.
-# Keycloak, Eureka y Config Server quedan fuera: el JWKS se descarga bajo demanda y su caida no impide operar.
+# Without a JWT only GET /actuator/health, /health/liveness and /health/readiness (libraries/security); info
+# requires a JWT.
+# Liveness: only the internal state (a PostgreSQL outage does not cause restarts). Readiness: PostgreSQL.
+# Keycloak and Config Server are left out: the JWKS is downloaded on demand and their outage does not
+# prevent operating.
 management:
   endpoints:
     web:
@@ -56,13 +53,13 @@ user:
   grpc:
     port: ${USER_GRPC_PORT:50052}
 
-# Audiencia obligatoria (claim aud) de los access tokens de usuario, en HTTP y en gRPC (libraries/security).
+# Required audience (aud claim) of the user access tokens, over HTTP and gRPC (libraries/security).
 sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Servicios que pueden llamar a este por gRPC y a qué métodos (docs/service-to-service-auth.md). Deniega por
-    # defecto; todas las operaciones son delegadas (exigen además el JWT del usuario).
+    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by
+    # default; every operation is delegated (it also requires the user's JWT).
     service-auth:
       audience: ${USER_SERVICE_AUDIENCE:sanigest-user-service}
       required-scope: sanigest.user.delegated
@@ -76,7 +73,7 @@ sanigest:
         - client-id: sanigest-company-service
           methods:
             - sanigest.user.v1.UserService/GetCurrentUser
-            # Nombre y correo para el listado de miembros (solo IDs que company-service ya autorizó).
+            # Name and email for the member list (only IDs that company-service already authorized).
             - sanigest.user.v1.UserService/GetUserProfiles
         - client-id: sanigest-customer-service
           methods:
@@ -91,16 +88,16 @@ sanigest:
           methods:
             - sanigest.user.v1.UserService/GetCurrentUser
 
-  # Cambio de contraseña (docs/user-profile.md): cliente propio con manage-users. Sin USER_SERVICE_CLIENT_SECRET el
-  # servicio no arranca.
+  # Password change (docs/user-profile.md): its own client with manage-users. Without USER_SERVICE_CLIENT_SECRET
+  # the service does not start.
   keycloak:
     server-url: ${KEYCLOAK_INTERNAL_URL:http://localhost:8080}
     realm: sanigest
     client-id: ${USER_SERVICE_CLIENT_ID:sanigest-user-service}
     client-secret: ${USER_SERVICE_CLIENT_SECRET}
 
-# Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
-# sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.
+# gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
+# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}

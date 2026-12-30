@@ -1,8 +1,10 @@
 package com.sanigest.purchasing.service;
 
+import com.sanigest.errors.ImportRows;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.ImportResult;
 import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.SupplierDetail;
 import com.sanigest.purchasing.dtos.SupplierQuery;
@@ -15,6 +17,7 @@ import com.sanigest.purchasing.policy.SupplierPolicy;
 import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -22,11 +25,11 @@ import java.util.function.BiFunction;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta un caso de uso: reglas de negocio, identidad del actor (User Service) y autorización (Company Service)
- * <b>fuera</b> de la transacción, y después delega en {@link SupplierService} ({@code @Transactional}).
+ * Orchestrates a use case: business rules, the actor's identity (User Service) and authorization (Company Service)
+ * <b>outside</b> the transaction, and then delegates to {@link SupplierService} ({@code @Transactional}).
  * <p>
- * La autorización remota no es atómica con la escritura: una revocación que ocurra entre ambas no detiene esta alta o
- * edición. Es aceptable para proveedores (no es una operación sensible), igual que en clientes.
+ * The remote authorization is not atomic with the write: a revocation that happens between the two does not stop this
+ * creation or edit. It is acceptable for suppliers (it is not a sensitive operation), same as in customers.
  */
 @Component
 public class SupplierFacade {
@@ -50,10 +53,19 @@ public class SupplierFacade {
         return service.create(normalized, actor.userId());
     }
 
+    /** Import: the same rules and the same permission as creation, checked once for all the rows. */
+    public ImportResult importAll(long companyId, List<CreateSupplierCommand> rows, boolean validateOnly,
+            String authorization) {
+        var normalized = ImportRows.map(rows, SupplierPolicy::apply);
+        var actor = currentUser.resolve(authorization);
+        permissions.requirePermission(companyId, PurchasingPermission.SUPPLIERS_CREATE.name(), authorization);
+        return service.importAll(companyId, normalized, actor.userId(), validateOnly);
+    }
+
     /**
-     * Listado: exige {@code SUPPLIERS_READ}; el saldo pendiente, además, los permisos de Cuentas por pagar (llega
-     * {@code null} sin ellos). Una sola llamada a Company Service decide ambos. No resuelve el actor con User Service: {@code CheckPermissions} ya
-     * evalúa la membresía ACTIVE del usuario del JWT y la lectura no registra autoría.
+     * List: it requires {@code SUPPLIERS_READ}; the outstanding balance, in addition, the permissions of Cuentas por pagar (it arrives
+     * {@code null} without them). A single call to Company Service decides both. It does not resolve the actor with User Service:
+     * {@code CheckPermissions} already evaluates the ACTIVE membership of the JWT's user and reading records no authorship.
      */
     public <T> PageResult<T> list(SupplierQuery query, String authorization,
             BiFunction<Supplier, BigDecimal, T> mapper) {
@@ -61,7 +73,7 @@ public class SupplierFacade {
         return service.list(query, visible, mapper);
     }
 
-    /** Ficha: los mismos permisos que el listado. */
+    /** Record: the same permissions as the list. */
     public SupplierDetail get(long companyId, UUID supplierId, String authorization) {
         var visible = authorize(companyId, PurchasingPermission.SUPPLIERS_READ, authorization);
         return new SupplierDetail(service.get(companyId, supplierId),
@@ -69,8 +81,8 @@ public class SupplierFacade {
     }
 
     /**
-     * Edición con las mismas reglas que el alta. No resuelve el actor: {@code CheckPermissions} ya evalúa su membresía
-     * y el proveedor solo guarda quién lo registró.
+     * Edit with the same rules as the creation. It does not resolve the actor: {@code CheckPermissions} already
+     * evaluates their membership and the supplier only stores who recorded it.
      */
     public SupplierDetail update(UpdateSupplierCommand command, String authorization) {
         var normalized = new UpdateSupplierCommand(command.supplierId(), command.expectedVersion(),
@@ -81,8 +93,9 @@ public class SupplierFacade {
     }
 
     /**
-     * Exige {@code required} y devuelve los tipos de cuentas por pagar que puede ver, con la misma regla que
-     * {@link PayableFacade}: {@code PAYABLES_READ} más el permiso de lectura de cada tipo. Vacío ⇒ no ve el saldo.
+     * Requires {@code required} and returns the accounts payable types they can see, with the same rule as
+     * {@link PayableFacade}: {@code PAYABLES_READ} plus the read permission of each type. Empty ⇒ they do not see
+     * the balance.
      */
     private Set<PurchaseType> authorize(long companyId, PurchasingPermission required, String authorization) {
         String payables = PurchasingPermission.PAYABLES_READ.name();

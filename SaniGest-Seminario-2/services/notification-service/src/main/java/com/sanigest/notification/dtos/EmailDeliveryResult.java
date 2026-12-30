@@ -6,16 +6,16 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * El servidor SMTP <b>aceptó</b> el mensaje (respuesta 250 tras {@code DATA}). Solo eso: no afirma que el destinatario
- * lo recibiera, lo abriera, que llegara a un buzón real ni que la invitación se aceptara. En modo
- * {@link MailDeliveryMode#CAPTURE} significa que Mailpit capturó el mensaje.
+ * The SMTP server <b>accepted</b> the message (250 response after {@code DATA}). Only that: it does not state that the
+ * recipient received it, opened it, that it reached a real mailbox or that the invitation was accepted. In
+ * {@link MailDeliveryMode#CAPTURE} mode it means that Mailpit captured the message.
  * <p>
- * Sin token, enlace, HTML, texto, destinatario, credenciales ni payload: apto para logs y para el futuro registro del
- * estado de la notificación.
+ * Without token, link, HTML, text, recipient, credentials or payload: suitable for logs and for the future recording
+ * of the notification's status.
  *
- * @param messageId  cabecera {@code Message-ID} enviada ({@code <uuid@dominio-del-remitente>}), sin datos de negocio
- * @param acceptedAt instante en que se recibió la aceptación
- * @param mode       modo de entrega con el que se envió
+ * @param messageId  {@code Message-ID} header sent ({@code <uuid@sender-domain>}), without business data
+ * @param acceptedAt instant at which the acceptance was received
+ * @param mode       delivery mode it was sent with
  */
 public record EmailDeliveryResult(String messageId, Instant acceptedAt, MailDeliveryMode mode) {
 

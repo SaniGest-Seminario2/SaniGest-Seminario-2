@@ -1,20 +1,25 @@
 import type { PaymentStatus } from '@/features/invoices/model/types'
+import { translator } from '@/shared/i18n'
+import type { Withholding, WithholdingInput } from './withholding'
+
+const doc = translator('documents')
 
 /**
- * Piezas comunes de Cuentas por cobrar y Cuentas por pagar: un documento a crédito con saldo, sus pagos (cobros o
- * pagos a proveedores) y la antigüedad del saldo. Cada módulo define sus filas y su versión del documento.
+ * Common pieces of Cuentas por cobrar and Cuentas por pagar: a document on credit with a balance, its payments
+ * (collections or supplier payments) and the aging of the balance. Each module defines its rows and its version
+ * of the document.
  */
 
 export type { PaymentStatus }
 
-/** Filtro "Estado": el de pago, o `OVERDUE` (saldo > 0 y vencimiento anterior a hoy, calculado por el servidor). */
+/** "Estado" filter: the payment one, or `OVERDUE` (balance > 0 and due date before today, calculated by the server). */
 export type LedgerStatusFilter = PaymentStatus | 'OVERDUE'
-/** Tramos de antigüedad por días de atraso. `CURRENT` = por vencer (vence hoy o después). */
+/** Aging buckets by days overdue. `CURRENT` = not due yet (due today or later). */
 export type AgingBucket = 'CURRENT' | 'D1_30' | 'D31_60' | 'D61_90' | 'D90_PLUS'
 export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD' | 'CHECK'
 export type LedgerSort = 'dueDate' | '-dueDate' | '-balance'
 
-/** Saldos por antigüedad sobre **todo** el filtro (no solo la página). */
+/** Balances by age over the **whole** filter (not only the page). */
 export type AgingTotals = {
   outstanding: string
   overdue: string
@@ -25,28 +30,44 @@ export type AgingTotals = {
   d90Plus: string
 }
 
-/** Un cobro o un pago: inmutable, con número correlativo de la empresa (`REC-000001` o `PAG-000001`). */
+/** A collection or a payment: immutable, with the company's sequence number (`REC-000001` or `PAG-000001`). */
 export type LedgerPayment = {
   id: string
   number: string
+  /** What the balance went down by, including what was withheld. */
   amount: string
   paymentDate: string
-  method: PaymentMethod
+  /** `null` if the customer handed over only the withholding certificate: no money came in. */
+  method: PaymentMethod | null
   reference: string | null
   notes: string | null
-  /** Nombre visible de quien lo registró. */
+  /** Visible name of whoever recorded it. */
   createdBy: string
   createdAt: string
+  isrWithheld: string
+  itbisWithheld: string
+  /** The money that moved: `amount` minus what was withheld. */
+  net: string
+  /** Concept, rate and base; only in the supplier payments that withheld. */
+  withholding: Withholding | null
 }
 
-/** Cuerpo del pago sin la versión del documento (cada módulo agrega la suya). */
+/** Body of the payment without the document's version (each module adds its own). */
 export type LedgerPaymentFields = {
   amount: string
   paymentDate: string
-  method: PaymentMethod
-  /** `null` si está vacía. */
+  /** Without it or `account` when the customer withheld the whole amount. */
+  method?: PaymentMethod
+  /** Id of the account where the money comes in or it goes out of. */
+  account?: string
+  /** `null` if it is empty. */
   reference: string | null
   notes: string | null
+  /** What the customer withheld, inside `amount`. Only in collections. */
+  isrWithheld?: string
+  itbisWithheld?: string
+  /** What is withheld from the supplier. Only in payments. */
+  withholding?: WithholdingInput
 }
 
 export const STATUS_FILTERS = ['PENDING', 'PARTIAL', 'OVERDUE', 'PAID'] as const satisfies readonly LedgerStatusFilter[]
@@ -55,13 +76,15 @@ export const PAYMENT_METHODS = ['CASH', 'TRANSFER', 'CARD', 'CHECK'] as const sa
 export const SORTS = ['dueDate', '-dueDate', '-balance'] as const satisfies readonly LedgerSort[]
 
 export const STATUS_FILTER_LABELS: Readonly<Record<LedgerStatusFilter, string>> = {
-  PENDING: 'Pendiente', PARTIAL: 'Parcial', OVERDUE: 'Vencida', PAID: 'Pagada',
+  PENDING: doc('paymentStatus_PENDING'), PARTIAL: doc('paymentStatus_PARTIAL'), OVERDUE: doc('paymentStatus_OVERDUE'), PAID: doc('paymentStatus_PAID'),
 }
 export const AGING_LABELS: Readonly<Record<AgingBucket, string>> = {
-  CURRENT: 'Por vencer', D1_30: '1–30 días', D31_60: '31–60 días', D61_90: '61–90 días', D90_PLUS: '+90 días',
+  CURRENT: doc('aging_CURRENT'), D1_30: doc('aging_D1_30'), D31_60: doc('aging_D31_60'), D61_90: doc('aging_D61_90'), D90_PLUS: doc('aging_D90_PLUS'),
 }
 export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
-  CASH: 'Efectivo', TRANSFER: 'Transferencia', CARD: 'Tarjeta', CHECK: 'Cheque',
+  CASH: doc('method_CASH'), TRANSFER: doc('method_TRANSFER'), CARD: doc('method_CARD'), CHECK: doc('method_CHECK'),
 }
-/** Métodos que exigen referencia (número de transferencia o de cheque). */
+/** Methods that require a reference (transfer or check number). */
 export const METHODS_WITH_REFERENCE: readonly PaymentMethod[] = ['TRANSFER', 'CHECK']
+/** Cash has no number to note: it is neither asked for nor sent. With a card it is optional. */
+export const takesReference = (method: PaymentMethod) => method !== 'CASH'

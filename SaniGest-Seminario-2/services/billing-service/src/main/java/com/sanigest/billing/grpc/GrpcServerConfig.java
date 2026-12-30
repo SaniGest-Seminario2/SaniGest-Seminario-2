@@ -2,6 +2,7 @@ package com.sanigest.billing.grpc;
 
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
@@ -21,9 +22,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 /**
- * Servidor gRPC de Billing Service. Todas sus operaciones son <b>delegadas</b>: exigen la identidad del servicio que
- * llama (token client credentials, matriz {@code sanigest.security.service-auth}) y la del usuario (JWT con
- * {@code aud=sanigest-api}). Transporte según {@code sanigest.grpc.tls}.
+ * Billing Service's gRPC server. All its operations are <b>delegated</b>: they require the identity of the calling
+ * service (client credentials token, {@code sanigest.security.service-auth} matrix) and the user's (JWT with
+ * {@code aud=sanigest-api}). Transport according to {@code sanigest.grpc.tls}.
  */
 @Configuration
 @EnableConfigurationProperties({ServiceAuthenticationProperties.class, GrpcTlsProperties.class})
@@ -54,6 +55,11 @@ public class GrpcServerConfig {
         SaleGrpcService sales,
         CashSessionGrpcService cash,
         MovementGrpcService movements,
+        PlatformUsageGrpcService platformUsage,
+        TaxReportGrpcService taxReports,
+        QuoteGrpcService quotes,
+        RecurringInvoiceGrpcService recurring,
+        ReconciliationGrpcService reconciliations,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
         GrpcTlsProperties tls,
@@ -64,12 +70,19 @@ public class GrpcServerConfig {
         GrpcServer server = new GrpcServer(
             port,
             GrpcTransportCredentials.server(tls),
-            // El último interceptor se ejecuta primero: correlación, luego servicio llamador, luego usuario.
+            // The movements' supporting documents go up to 5 MB.
+            MovementServiceClient.MAX_FILE_MESSAGE_BYTES,
+            // The last interceptor runs first: correlation, then calling service, then user.
             ServerInterceptors.intercept(invoices, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(receivables, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(sales, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(cash, auth, serviceAuth, CorrelationId.serverInterceptor()),
-            ServerInterceptors.intercept(movements, auth, serviceAuth, CorrelationId.serverInterceptor())
+            ServerInterceptors.intercept(movements, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(platformUsage, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(taxReports, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(quotes, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(recurring, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(reconciliations, auth, serviceAuth, CorrelationId.serverInterceptor())
         );
 
         try {

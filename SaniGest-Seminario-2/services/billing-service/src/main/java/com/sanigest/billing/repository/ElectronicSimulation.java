@@ -5,7 +5,7 @@ import com.sanigest.billing.enums.SimulatedResult;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Respuesta de la DGII simulada que eligió cada empresa ({@code electronic_simulations}). Sin elegir, acepta. */
+/** Simulated DGII response that each company chose ({@code electronic_simulations}). If none is chosen, it accepts. */
 @Repository
 public class ElectronicSimulation {
 

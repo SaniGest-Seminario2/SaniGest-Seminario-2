@@ -22,7 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Ventas contra un Billing Service gRPC simulado: filtros, forma de la respuesta y errores. */
+/** Sales against a simulated gRPC Billing Service: filters, form of the response and errors. */
 class SaleGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";

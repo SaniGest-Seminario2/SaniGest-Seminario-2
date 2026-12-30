@@ -42,13 +42,14 @@ import com.sanigest.gateway.dtos.CompanyInvitationBody;
 import com.sanigest.gateway.dtos.CreateInvitationBody;
 
 /**
- * Adaptador REST de {@code CreateInvitation}. No autentica ni autoriza: reenvía el header {@code Authorization}
- * original a Company Service, que valida el JWT, resuelve al actor y aplica RBAC y la política de delegación.
- * Aquí solo se valida la forma de la solicitud.
+ * REST adapter of {@code CreateInvitation}. It neither authenticates nor authorizes: it forwards the original
+ * {@code Authorization} header to Company Service, which validates the JWT, resolves the actor and applies RBAC
+ * and the delegation policy.
+ * Only the request's form is validated here.
  * <p>
- * 201 significa que la invitación y su evento quedaron confirmados en PostgreSQL; el correo se entrega después,
- * de forma asíncrona. No se reintenta: si la llamada termina por deadline, la invitación pudo haberse registrado
- * y un nuevo intento recibirá 409.
+ * 201 means that the invitation and its event were committed in PostgreSQL; the email is delivered later,
+ * asynchronously. It is not retried: if the call ends because of the deadline, the invitation may have been
+ * recorded and a new attempt will get 409.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/invitations")
@@ -74,7 +75,7 @@ public class CompanyInvitationGatewayController {
         if (authorization == null || authorization.isBlank()) {
             return Mono.just(error(HttpStatus.UNAUTHORIZED.value(), CommonErrors.AUTHENTICATION_REQUIRED, null));
         }
-        // El cuerpo se decodifica después de comprobar el header: sin credenciales siempre es 401.
+        // The body is decoded after checking the header: without credentials it is always 401.
         return body
             .<ResponseEntity<ApiResponse<?>>>flatMap(json -> {
                 var problems = new ArrayList<String>();
@@ -93,7 +94,7 @@ public class CompanyInvitationGatewayController {
             .onErrorResume(ServerWebInputException.class, e -> Mono.just(invalidBody()));
     }
 
-    /** Respuesta en el formato estándar cuando el Content-Type no es JSON (solo para este controlador). */
+    /** Response in the standard format when the Content-Type is not JSON (only for this controller). */
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
         return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
@@ -108,7 +109,7 @@ public class CompanyInvitationGatewayController {
         long started = System.nanoTime();
         return Mono.<CompanyInvitationResponse>create(sink -> {
                 Context.CancellableContext context = Context.current().withCancellation();
-                // Cancelación o desconexión del cliente HTTP: se cancela la llamada gRPC (que puede haber confirmado ya).
+                // Cancellation or disconnection of the HTTP client: the gRPC call (which may have already committed) is canceled.
                 sink.onDispose(() -> context.cancel(null));
                 context.run(() -> client.createInvitation(request, authorization, new StreamObserver<>() {
                     private CompanyInvitationResponse result;
@@ -140,8 +141,8 @@ public class CompanyInvitationGatewayController {
     }
 
     /**
-     * Construye el DTO solo con las propiedades permitidas y acumula en {@code problems} todos los errores de forma
-     * ({@code campo: mensaje}), en orden: ruta, tipos, restricciones, propiedades no permitidas.
+     * Builds the DTO only with the allowed properties and accumulates in {@code problems} all the form errors
+     * ({@code campo: mensaje}), in order: route, types, constraints, properties not allowed.
      */
     CreateInvitationBody parse(String companyId, Map<String, Object> json, List<String> problems) {
         if (!isPositiveLong(companyId)) {
@@ -191,6 +192,7 @@ public class CompanyInvitationGatewayController {
             case "ADMIN" -> CompanyRole.COMPANY_ROLE_ADMIN;
             case "BILLER" -> CompanyRole.COMPANY_ROLE_BILLER;
             case "CASHIER" -> CompanyRole.COMPANY_ROLE_CASHIER;
+            case "SELLER" -> CompanyRole.COMPANY_ROLE_SELLER;
             case "PURCHASING_MANAGER" -> CompanyRole.COMPANY_ROLE_PURCHASING_MANAGER;
             case "ACCOUNTANT" -> CompanyRole.COMPANY_ROLE_ACCOUNTANT;
             case "VIEWER" -> CompanyRole.COMPANY_ROLE_VIEWER;
@@ -204,6 +206,7 @@ public class CompanyInvitationGatewayController {
             case COMPANY_ROLE_ADMIN -> "ADMIN";
             case COMPANY_ROLE_BILLER -> "BILLER";
             case COMPANY_ROLE_CASHIER -> "CASHIER";
+            case COMPANY_ROLE_SELLER -> "SELLER";
             case COMPANY_ROLE_PURCHASING_MANAGER -> "PURCHASING_MANAGER";
             case COMPANY_ROLE_ACCOUNTANT -> "ACCOUNTANT";
             case COMPANY_ROLE_VIEWER -> "VIEWER";
@@ -238,7 +241,7 @@ public class CompanyInvitationGatewayController {
         return Instant.ofEpochSecond(timestamp.getSeconds(), timestamp.getNanos());
     }
 
-    /** Company Service respondió con un valor que este Gateway no conoce (contratos desalineados). */
+    /** Company Service responded with a value this Gateway does not know (misaligned contracts). */
     private static StatusRuntimeException unexpected() {
         return Status.INTERNAL.withDescription("Respuesta de Company Service no reconocida").asRuntimeException();
     }

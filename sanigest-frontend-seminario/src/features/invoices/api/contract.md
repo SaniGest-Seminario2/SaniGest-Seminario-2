@@ -22,13 +22,19 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
   distingue acentos (limitación de customer-service; pendiente en el backend).
 - **Vencimiento propuesto**: `issueDate` + `defaultCreditTermDays` de la configuración de la empresa. Los clientes
   aún no tienen `creditTermDays`.
-- **ITBIS por defecto**: el del producto (su ficha, `taxRate`; en el catálogo `0.00` = exento) o, si no se puede leer,
+- **ITBIS por defecto**: el del producto (su ficha, `taxRate` y `taxExempt`) o, si no se puede leer,
   `itbisRate` de la configuración. Cuatro opciones: 18%, 16%, 0% y Exento. Exento envía `itbisRate: "0.00"` +
   `itbisExempt: true`; 0% no envía `itbisExempt`.
+- **Tipo de comprobante**: se ofrecen los de `enabledReceiptTypes` (todos si está vacía) y se propone el habitual del cliente (su ficha). Al
+  elegir régimen especial, las líneas pasan a 0 %; al volver, recuperan la tasa del producto.
 - **Payload** (`model/mappers.ts#toInvoiceRequest`): nunca envía `ncf`; no envía `dueDate` con `CASH`, ni `notes`
   vacías, ni un `discountPercent` vacío.
 - **Borradores con datos inactivos**: si el cliente o un producto guardados ya no están activos (o ya no existen), el
   formulario muestra el nombre guardado y avisa de que hay que cambiarlo antes de emitir.
+- **Contado** (`features/shared-ledger/model/cashPayment.ts`, común con compras): emitir exige medio de pago y cuenta, y
+  referencia con transferencia o cheque. Un borrador puede dejarlos. Con crédito no se muestran ni se envían.
+- **Datos para el 607** (`features/shared-ledger/model/addedTaxes.ts`, común con compras): `incomeType` se envía siempre; `taxes`, solo si la
+  casilla está marcada y alguno tiene importe. La factura debe tener un importe sin ITBIS mayor que 0.
 - **Emitir**: la fecha de emisión no puede ser futura; un borrador sí la admite.
 - **Errores 400**: `shared/forms/fieldPaths.ts#toFormFieldErrors` traduce `lines[0].quantity` a `lines.0.quantity`;
   `lines.N.itbis` del formulario corresponde a `itbisRate`/`itbisExempt`. La secuencia de NCF agotada o vencida
@@ -39,6 +45,10 @@ navegador). Si el backend cambia, actualizar `model/types.ts`, el mock y estas n
   (`shared/hooks/useIdempotencyKey.ts`), que solo se renueva si cambian los datos tras un 400.
 - **Importes**: la vista previa usa `shared/lib/decimal.ts` (HALF_UP por línea, como `InvoiceCalculator`). La ficha y
   un borrador sin cambios muestran los importes del servidor tal cual.
+
+- **Notas de crédito** (`model/creditNotes.ts`; docs/credit-note-api.md del backend): el formulario numera las líneas de la
+  factura y el servidor las enviadas; `CreditNoteModal` traduce los errores por campo. "Anulada" = `credited` igual al total.
+  La vista previa reparte `taxes` en proporción al importe, como el servidor (`creditedTaxes`).
 
 ## Diferencias encontradas entre la doc y el backend o el frontend
 

@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
 import com.sanigest.purchasing.dtos.SupplierQuery;
-import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.SupplierCategory;
 import com.sanigest.purchasing.enums.SupplierPaymentTerm;
 import com.sanigest.purchasing.enums.SupplierSort;
@@ -23,7 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
-/** Listado contra PostgreSQL real: filtros, búsqueda, orden, paginación y aislamiento por empresa. */
+/** List against a real PostgreSQL: filters, search, order, pagination and isolation by company. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"

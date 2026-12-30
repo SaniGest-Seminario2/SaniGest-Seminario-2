@@ -3,8 +3,9 @@ package com.sanigest.billing.dtos;
 import java.math.BigDecimal;
 
 /**
- * Sumas de saldo de todas las cuentas del filtro, por tramo de antigüedad. {@code overdue = outstanding − current}.
- * {@code collectedInRange}: cobros con fecha entre {@code from} y {@code to} de las cuentas que cumplen búsqueda y cliente.
+ * Balance sums of all the receivables in the filter, by aging bucket. {@code overdue = outstanding − current}.
+ * {@code collectedInRange}: collections dated between {@code from} and {@code to} of the receivables that match the search
+ * and customer.
  */
 public record ReceivableTotals(
     BigDecimal outstanding,

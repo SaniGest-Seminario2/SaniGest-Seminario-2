@@ -1,39 +1,43 @@
-import { fromCents, toCents } from '@/shared/lib/decimal'
+import { fromCents, signedCents, toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
-import { maxLengthMessage } from '@/shared/forms/fieldSchemas'
-import { TENDERS_WITH_REFERENCE, type Tender, type TenderMethod } from './types'
+import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
+import { TENDERS_WITH_REFERENCE, type TenderInput, type TenderMethod } from './types'
+import { translator } from '@/shared/i18n'
+
+const t = translator('cash')
 
 /**
- * Reglas del cobro en caja y del arqueo (las de `caja.js` de la maqueta), con aritmética decimal exacta en centavos.
- * Las comparten el formulario y el mock, como hace el contrato oficial.
+ * Rules of the register collection and of the count (those of the mockup's `caja.js`), with exact decimal arithmetic
+ * in cents.
+ * The form and the mock share them, as the official contract does.
  */
 
 export const MAX_TENDERS = 5
 export const REFERENCE_MAX = 50
 export const NOTES_MAX = 500
 
-/** Mismo texto que el 400 del servidor (`tenders: …`). */
-export const EXCESS_OVER_CASH = 'El excedente no puede superar el efectivo recibido'
-export const AMOUNT_POSITIVE = 'Debe ser mayor que 0'
-export const AMOUNT_REQUIRED = 'Escribe el monto recibido'
-export const REFERENCE_REQUIRED = 'Es obligatoria con transferencia o cheque'
-export const TENDERS_RANGE = `Entre 1 y ${MAX_TENDERS} medios de pago`
-export const NOTES_REQUIRED = 'Explica la diferencia del arqueo'
-export const COUNTED_REQUIRED = 'Escribe el efectivo contado'
-export const FLOAT_REQUIRED = 'Escribe el fondo inicial'
+/** Same text as the server's 400 (`tenders: …`). */
+export const EXCESS_OVER_CASH = t('excessOverCash')
+export const AMOUNT_POSITIVE = t('amountPositive')
+export const AMOUNT_REQUIRED = t('amountRequired')
+export const REFERENCE_REQUIRED = t('referenceRequired')
+export const TENDERS_RANGE = t('tendersRange', { max: MAX_TENDERS })
+export const NOTES_REQUIRED = t('notesRequired')
+export const COUNTED_REQUIRED = t('countedRequired')
+export const FLOAT_REQUIRED = t('floatRequired')
 
-/** Un medio en el formulario: `amount` normalizado (`"1234.50"`) o vacío. */
-export type TenderDraft = { method: TenderMethod; amount: string; reference: string }
+/** A payment method in the form: `account` is the account's id, or empty; `amount`, normalized (`"1234.50"`) or empty. */
+export type TenderDraft = { method: TenderMethod; account: string; amount: string; reference: string }
 
 export type CollectionTotals = {
   received: string
   cash: string
-  /** `min(recibido, saldo)`. */
+  /** `min(received, balance)`. */
   applied: string
-  /** `max(0, recibido − saldo)`: solo se entrega en efectivo. */
+  /** `max(0, received − balance)`: it is only given in cash. */
   change: string
   newBalance: string
-  /** El excedente supera el efectivo recibido. */
+  /** The excess is greater than the cash received. */
   excessOverCash: boolean
 }
 
@@ -51,20 +55,21 @@ export function collectionTotals(balance: string, tenders: readonly Pick<TenderD
   }
 }
 
-export type TenderErrors = { amount?: string; reference?: string }
+export type TenderErrors = { account?: string; amount?: string; reference?: string }
 export type CollectionErrors = { tenders?: string; lines: TenderErrors[]; notes?: string }
 
-/** Errores del cobro; vacío (`valid`) si cumple el contrato. */
+/** Errors of the collection; empty (`valid`) if it meets the contract. */
 export function validateCollection(balance: string, tenders: readonly TenderDraft[], notes: string):
   { valid: boolean; errors: CollectionErrors; totals: CollectionTotals } {
   const totals = collectionTotals(balance, tenders)
-  const lines = tenders.map((t): TenderErrors => {
+  const lines = tenders.map((tender): TenderErrors => {
     const e: TenderErrors = {}
-    if (t.amount === '') e.amount = AMOUNT_REQUIRED
-    else if (!NORMALIZED_MONEY.test(t.amount)) e.amount = 'Debe ser un monto válido con 2 decimales'
-    else if (toCents(t.amount) <= 0n) e.amount = AMOUNT_POSITIVE
-    const ref = t.reference.trim()
-    if (TENDERS_WITH_REFERENCE.includes(t.method) && ref === '') e.reference = REFERENCE_REQUIRED
+    if (tender.account === '') e.account = REQUIRED
+    if (tender.amount === '') e.amount = AMOUNT_REQUIRED
+    else if (!NORMALIZED_MONEY.test(tender.amount)) e.amount = t('amountInvalid')
+    else if (toCents(tender.amount) <= 0n) e.amount = AMOUNT_POSITIVE
+    const ref = tender.reference.trim()
+    if (TENDERS_WITH_REFERENCE.includes(tender.method) && ref === '') e.reference = REFERENCE_REQUIRED
     else if (ref.length > REFERENCE_MAX) e.reference = maxLengthMessage(REFERENCE_MAX)
     return e
   })
@@ -72,13 +77,13 @@ export function validateCollection(balance: string, tenders: readonly TenderDraf
   if (tenders.length < 1 || tenders.length > MAX_TENDERS) errors.tenders = TENDERS_RANGE
   else if (totals.excessOverCash) errors.tenders = EXCESS_OVER_CASH
   if (notes.trim().length > NOTES_MAX) errors.notes = maxLengthMessage(NOTES_MAX)
-  const valid = !errors.tenders && !errors.notes && lines.every((l) => !l.amount && !l.reference) && toCents(balance) > 0n
+  const valid = !errors.tenders && !errors.notes && lines.every((l) => !l.account && !l.amount && !l.reference) && toCents(balance) > 0n
   return { valid, errors, totals }
 }
 
 /**
- * Lo que cada medio aplica a la factura, como `CashPolicy.split` del servidor: el cambio se descuenta de los medios en
- * efectivo, empezando por el **último**. Cada medio con importe aplicado crea un cobro de factura (`REC-…`).
+ * What each payment method applies to the invoice, like the server's `CashPolicy.split`: the change is deducted from
+ * the cash ones, starting with the **last**. Each one with an applied amount creates an invoice payment (`REC-…`).
  */
 export function appliedByTender(balance: string, tenders: readonly Pick<TenderDraft, 'method' | 'amount'>[]): string[] {
   const byTender = tenders.map((t) => centsOf(t.amount))
@@ -93,16 +98,16 @@ export function appliedByTender(balance: string, tenders: readonly Pick<TenderDr
 }
 
 /**
- * Formulario → medios del `POST`. `reference` solo va si tiene valor (nunca en efectivo): el backend rechaza propiedades
- * desconocidas, y una referencia vacía no aporta nada.
+ * Form → payment methods of the `POST`. `reference` only goes if it has a value (never in cash): the backend rejects
+ * unknown properties, and an empty reference adds nothing.
  */
-export const toTenders = (tenders: readonly TenderDraft[]): Tender[] =>
+export const toTenders = (tenders: readonly TenderDraft[]): TenderInput[] =>
   tenders.map((t) => {
     const reference = t.method === 'CASH' ? '' : t.reference.trim()
-    return reference === '' ? { method: t.method, amount: t.amount } : { method: t.method, amount: t.amount, reference }
+    return { method: t.method, account: t.account, amount: t.amount, ...(reference === '' ? {} : { reference }) }
   })
 
-/** Diferencia del arqueo, `contado − esperado`; `null` si aún no hay monto. */
+/** Difference of the count, `counted − expected`; `null` if there is no amount yet. */
 export function cashDifference(countedCash: string, expectedCash: string): string | null {
   if (!NORMALIZED_MONEY.test(countedCash)) return null
   return fromCents(toCents(countedCash) - toCents(expectedCash))
@@ -110,9 +115,9 @@ export function cashDifference(countedCash: string, expectedCash: string): strin
 
 export type DifferenceTone = 'even' | 'short' | 'over'
 export function differenceTone(difference: string): DifferenceTone {
-  const cents = toCents(difference.replace(/^-/, '')) * (difference.startsWith('-') ? -1n : 1n)
+  const cents = signedCents(difference)
   return cents === 0n ? 'even' : cents < 0n ? 'short' : 'over'
 }
 
-/** Con diferencia distinta de cero, las notas son obligatorias. */
+/** With a difference other than zero, the notes are required. */
 export const closingNotesRequired = (difference: string | null) => difference !== null && differenceTone(difference) !== 'even'

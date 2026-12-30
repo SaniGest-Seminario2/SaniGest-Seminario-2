@@ -27,15 +27,15 @@ function setup(url: string) {
 }
 
 describe('useListQueryParams', () => {
-  it('lee q, status y page de la URL e ignora los valores inválidos', () => {
+  it('reads q, status and page from the URL and ignores invalid values', () => {
     expect(setup('/list?q=%20sol%20&status=INACTIVE&page=2').state()).toEqual({ q: 'sol', status: 'INACTIVE', page: 2, hasFilters: true })
   })
 
-  it('valores inválidos equivalen a los por defecto', () => {
+  it('invalid values are equivalent to the defaults', () => {
     expect(setup('/list?status=active&page=-1').state()).toEqual({ q: '', status: null, page: 0, hasFilters: false })
   })
 
-  it('aplica la búsqueda tras el debounce, recortada, y vuelve a la primera página', async () => {
+  it('applies the search after the debounce, trimmed, and goes back to the first page', async () => {
     const { router, state } = setup('/list?page=3')
     await userEvent.type(screen.getByLabelText('buscar'), '  ofi ')
     expect(state().q).toBe('')
@@ -44,7 +44,7 @@ describe('useListQueryParams', () => {
     expect(state().page).toBe(0)
   })
 
-  it('cambiar el estado vuelve a la primera página; paginar conserva los filtros', async () => {
+  it('changing the status goes back to the first page; paginating keeps the filters', async () => {
     const { router } = setup('/list?q=sol&page=2')
     await userEvent.click(screen.getByText('inactivos'))
     expect(router.state.location.search).toBe('?q=sol&status=INACTIVE')
@@ -52,7 +52,7 @@ describe('useListQueryParams', () => {
     expect(router.state.location.search).toBe('?q=sol&status=INACTIVE&page=1')
   })
 
-  it('si la URL cambia desde fuera, el buscador se sincroniza', async () => {
+  it('if the URL changes from outside, the search box is synchronized', async () => {
     const { router } = setup('/list?q=sol')
     expect((screen.getByLabelText('buscar') as HTMLInputElement).value).toBe('sol')
     await act(() => router.navigate('/list?q=luna'))

@@ -1,31 +1,37 @@
 import { delay, http } from 'msw'
 import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/features/receivables/model/aging'
 import { paymentSchema, toPaymentRequest, AMOUNT_OVER_BALANCE } from '@/features/receivables/model/schemas'
+import { isOnlyWithheld } from '@/features/shared-ledger/model/schemas'
 import {
-  AGING_BUCKETS, PAYMENT_METHODS, SORTS, STATUS_FILTERS, type CreatePaymentRequest, type CreatePaymentResponse, type Payment, type PaymentMethod,
-  type PaymentStatus, type ReceivableDetail, type ReceivableSummary, type ReceivablesTotals,
+  AGING_BUCKETS, PAYMENT_METHODS, REMINDER_DAYS, SORTS, STATUS_FILTERS, type CreatePaymentRequest, type CreatePaymentResponse, type Payment, type PaymentMethod,
+  type OpeningReceivable, type PaymentStatus, type ReceivableDetail, type ReceivableSummary, type ReceivablesTotals,
+  type ReminderDay,
 } from '@/features/receivables/model/types'
+import { withholdingDefaults, type Bases } from '@/features/shared-ledger/model/withholding'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
-import { findMockCustomer } from './customers'
+import { findMockCustomer, mockCustomers } from './customers'
+import { openingBalanceHandlers, removeOpening } from './openingBalances'
 import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
 /**
- * Backend simulado de cuentas por cobrar y cobros (contrato propuesto en src/features/receivables/api/contract.md):
- * para los tests (MSW en Node) y, con VITE_MOCK_RECEIVABLES, en el navegador.
+ * Simulated accounts receivable and collections backend (contract proposed in
+ * src/features/receivables/api/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_RECEIVABLES, in the
+ * browser.
  *
- * Es **autónomo**: las facturas reales de billing-service no se pueden modificar desde aquí, así que usa facturas
- * propias (`FAC-9xxxxx`, que no existen en `/invoices`) y los clientes del mock de clientes. Los cobros recalculan el
- * saldo y el estado en memoria, con las validaciones del contrato: monto > saldo, referencia según el método, fechas,
- * 409 enmascarado (factura pagada o `invoiceVersion` vieja) e idempotencia por `Idempotency-Key`.
+ * It is **standalone**: billing-service's real invoices cannot be modified from here, so it uses its own invoices
+ * (`FAC-9xxxxx`, which do not exist in `/invoices`) and the customers of the customer mock. The collections
+ * recalculate the balance and the status in memory, with the contract's validations: amount > balance, reference
+ * according to the method, dates, masked 409 (invoice already paid or old `invoiceVersion`) and idempotency by
+ * `Idempotency-Key`.
  *
- * "Hoy" sale de `now` (inyectable): los datos de ejemplo se fechan respecto de él y `daysOverdue`, la antigüedad y
- * `OVERDUE` se calculan con él, para que los tests sean deterministas.
+ * "Today" comes from `now` (injectable): the sample data is dated relative to it and `daysOverdue`, the aging and
+ * `OVERDUE` are calculated with it, so that the tests are deterministic.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const PAYMENT_FIELDS = ['amount', 'paymentDate', 'method', 'reference', 'notes', 'invoiceVersion']
+const PAYMENT_FIELDS = ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes', 'invoiceVersion', 'isrWithheld', 'itbisWithheld']
 export const MOCK_USER = 'Usuario de prueba'
 
 type Stored = {
@@ -39,25 +45,29 @@ type Stored = {
   total: string
   payments: Payment[]
   invoiceVersion: number
+  openingBalance?: boolean
+  lastReminderOn?: string
 }
 
 type CompanyStore = {
   rows: Stored[]
   nextPayment: number
-  /** Clave → respuesta del primer cobro con ella. */
+  reminderDays: ReminderDay[]
+  /** Key → response of the first collection with it. */
   idempotency: Map<string, CreatePaymentResponse>
 }
 
 const store = new Map<number, CompanyStore>()
 
-// === Datos de ejemplo ===
+// === Sample data ===
 
 export const RECEIVABLES_SEED = 15
 
 /**
- * Clientes del mock de clientes: 0 Sarai Rodríguez, 1 Joan Manuel Vásquez, 2 Ángel Manuel Francis Santana,
- * 3 Ana Pérez 1, 4 Farmacia 2 y 5 Carmen Báez 3. `due` es el vencimiento en días respecto de hoy; cada factura se
- * emite 30 días antes. `paid` son los cobros ya registrados (fracción del total, días respecto de hoy).
+ * Customers of the customer mock: 0 Sarai Rodríguez, 1 Joan Manuel Vásquez, 2 Ángel Manuel Francis Santana, 3 Ana
+ * Pérez 1, 4 Farmacia 2 and 5 Carmen Báez 3. `due` is the due date in days relative to today; each invoice is
+ * issued 30 days before. `paid` are the collections already recorded (fraction of the total, days relative to
+ * today).
  */
 const SEED: readonly { customer: number; due: number; total: string; paid?: readonly { share: 'half' | 'third' | 'all'; at: number; method: PaymentMethod }[] }[] = [
   { customer: 0, due: 20, total: '18500.00' },
@@ -80,11 +90,11 @@ const SEED: readonly { customer: number; due: number; total: string; paid?: read
 const pad = (n: number, width: number) => String(n).padStart(width, '0')
 const customerIdOf = (companyId: number, index: number) => `00000000-0000-4000-9000-${pad(companyId, 4)}${pad(index, 8)}`
 const receiptNumber = (n: number) => `REC-${pad(n, 6)}`
-/** La mitad o el tercio exactos en centavos (el último cobro de una pagada completa el total). */
+/** The exact half or third in cents (the last collection of a paid one completes the total). */
 const shareOf = (total: string, share: 'half' | 'third') => fromCents(toCents(total) / (share === 'half' ? 2n : 3n))
 
 function seed(companyId: number, today: string): CompanyStore {
-  const current: CompanyStore = { rows: [], nextPayment: 1, idempotency: new Map() }
+  const current: CompanyStore = { rows: [], nextPayment: 1, reminderDays: [], idempotency: new Map() }
   SEED.forEach((row, i) => {
     const dueDate = addDays(today, row.due)
     const issueDate = addDays(dueDate, -30)
@@ -104,6 +114,7 @@ function seed(companyId: number, today: string): CompanyStore {
         amount: toCents(amount) > toCents(balance) ? balance : amount, paymentDate, method: p.method,
         reference: p.method === 'TRANSFER' || p.method === 'CHECK' ? `REF-${pad(current.nextPayment, 4)}` : null,
         notes: null, createdBy: MOCK_USER, createdAt: `${paymentDate}T14:00:00.000Z`,
+        isrWithheld: '0.00', itbisWithheld: '0.00', net: toCents(amount) > toCents(balance) ? balance : amount, withholding: null,
       })
       stored.invoiceVersion += 1
       current.nextPayment += 1
@@ -122,12 +133,12 @@ function companyStore(companyId: number, today: string): CompanyStore {
   return current
 }
 
-/** Vacía la memoria (entre tests). */
+/** Empties the memory (between tests). */
 export function resetReceivablesMock(): void {
   store.clear()
 }
 
-// === Respuestas derivadas ===
+// === Derived responses ===
 
 const collectedOf = (s: Stored) => addMoney(...s.payments.map((p) => p.amount))
 const balanceOf = (s: Stored) => subtractMoney(s.total, collectedOf(s))
@@ -142,12 +153,28 @@ function toSummary(s: Stored, today: string): ReceivableSummary {
   const balance = balanceOf(s)
   return {
     invoiceId: s.invoiceId, invoiceNumber: s.invoiceNumber, ncf: s.ncf, customerId: s.customerId, customerName: s.customerName,
-    issueDate: s.issueDate, dueDate: s.dueDate, total: s.total, collected: collectedOf(s), balance, paymentStatus: statusOf(s),
-    daysOverdue: daysOverdue(s.dueDate, balance, today),
+    issueDate: s.issueDate, dueDate: s.dueDate, total: s.total, credited: '0.00', collected: collectedOf(s), balance, paymentStatus: statusOf(s),
+    daysOverdue: daysOverdue(s.dueDate, balance, today), openingBalance: s.openingBalance ?? false,
   }
 }
 
-const toDetail = (s: Stored, today: string): ReceivableDetail => ({ ...toSummary(s, today), invoiceVersion: s.invoiceVersion, payments: [...s.payments] })
+const withheldOf = (s: Stored) => ({
+  isrWithheld: addMoney(...s.payments.map((p) => p.isrWithheld)), itbisWithheld: addMoney(...s.payments.map((p) => p.itbisWithheld)),
+})
+/** The sample amounts carry 18 % ITBIS. */
+function withholdableOf(s: Stored): Bases {
+  const net = fromCents((toCents(s.total) * 100n) / 118n)
+  const { isrWithheld, itbisWithheld } = withheldOf(s)
+  return { isr: subtractMoney(net, isrWithheld), itbis: subtractMoney(subtractMoney(s.total, net), itbisWithheld) }
+}
+
+function toDetail(s: Stored, today: string): ReceivableDetail {
+  const { isr, itbis } = withholdableOf(s)
+  return {
+    ...toSummary(s, today), invoiceVersion: s.invoiceVersion, payments: [...s.payments], ...withheldOf(s), isrWithholdable: isr, itbisWithholdable: itbis,
+    lastReminderOn: s.lastReminderOn ?? null,
+  }
+}
 
 function totalsOf(rows: readonly ReceivableSummary[], payments: readonly Payment[], todayDate: string): ReceivablesTotals {
   const sum = (filter: (r: ReceivableSummary) => boolean) => addMoney(...rows.filter(filter).map((r) => r.balance))
@@ -163,25 +190,32 @@ const matches = (r: ReceivableSummary, search: string) =>
 
 const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
 
-// === Validación del cobro ===
+// === Validation of the collection ===
 
-/** Errores `campo: mensaje` del cuerpo del cobro, o la solicitud normalizada. El saldo se compara aparte. */
+/** Errors `field: message` of the collection's body, or the normalized request. The balance is compared separately. */
 function validatePayment(raw: unknown, s: Stored, todayDate: string): { errors: string[] } | { request: CreatePaymentRequest } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
   const body = raw as Record<string, unknown>
   const errors = new Map<string, string>()
   const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
+  const text = (v: unknown) => (typeof v === 'string' ? v : '')
   for (const key of Object.keys(body)) if (!PAYMENT_FIELDS.includes(key)) add(key, 'campo no permitido')
-  for (const key of ['amount', 'paymentDate', 'method', 'reference', 'notes']) {
+  for (const key of ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes', 'isrWithheld', 'itbisWithheld']) {
     if (body[key] !== undefined && body[key] !== null && typeof body[key] !== 'string') add(key, 'Debe ser texto')
   }
-  if (!PAYMENT_METHODS.includes(body.method as PaymentMethod)) add('method', `Valor no permitido. Valores: ${PAYMENT_METHODS.join(', ')}`)
+  const withheld = { withholds: body.isrWithheld !== undefined || body.itbisWithheld !== undefined, isrWithheld: text(body.isrWithheld), itbisWithheld: text(body.itbisWithheld) }
+  // The whole amount is withholding: it carries no method or account.
+  const noMoney = isOnlyWithheld({ ...withheld, amount: text(body.amount) })
+  if (noMoney) for (const key of ['method', 'account']) if (body[key] !== undefined) add(key, 'No aplica: todo el monto es retención')
+  if (!noMoney && !PAYMENT_METHODS.includes(body.method as PaymentMethod)) add('method', `Valor no permitido. Valores: ${PAYMENT_METHODS.join(', ')}`)
+  if (text(body.account) !== '' && !UUID.test(text(body.account))) add('account', 'Debe ser un UUID')
   const version = body.invoiceVersion
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) add('invoiceVersion', 'Es obligatorio y debe ser un entero')
-  const text = (v: unknown) => (typeof v === 'string' ? v : '')
-  // El saldo se valida después del 409: con la factura ya pagada, el motivo es el conflicto, no el monto.
-  const parsed = paymentSchema({ balance: '9999999999999.99', issueDate: s.issueDate, today: todayDate }).safeParse({
-    amount: text(body.amount), paymentDate: text(body.paymentDate), method: body.method, reference: text(body.reference), notes: text(body.notes),
+  // The balance is validated after the 409: with the invoice already paid, the reason is the conflict, not the amount.
+  const parsed = paymentSchema({ balance: '9999999999999.99', issueDate: s.issueDate, today: todayDate, withholdable: withholdableOf(s) }).safeParse({
+    amount: text(body.amount), paymentDate: text(body.paymentDate), method: noMoney ? 'CASH' : body.method,
+    account: text(body.account), reference: text(body.reference), notes: text(body.notes),
+    ...withholdingDefaults(), ...withheld,
   })
   for (const issue of parsed.error?.issues ?? []) add(String(issue.path[0] ?? 'body'), issue.message)
   if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
@@ -192,7 +226,19 @@ type Options = { latencyMs?: number; now?: () => Date; user?: string }
 
 export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_USER }: Options = {}) {
   const base = `${apiBaseUrl}/companies/:companyId`
+  const rowsOf = (companyId: number) => companyStore(companyId, todayIso(now())).rows
   return [
+    ...openingBalanceHandlers<OpeningReceivable>('receivables', latencyMs, {
+      partyOf: (row) => ({ taxId: row.customerTaxId, name: row.customerName, taxIdField: 'customerTaxId', nameField: 'customerName' }),
+      parties: mockCustomers,
+      exists: (companyId, customerId, number) => rowsOf(companyId)
+        .some((s) => s.openingBalance && s.customerId === customerId && s.invoiceNumber.toLowerCase() === number.toLowerCase()),
+      add: (companyId, { id, name }, row) => rowsOf(companyId).push({
+        invoiceId: crypto.randomUUID(), invoiceNumber: row.number, ncf: '', customerId: id, customerName: name, issueDate: row.issueDate,
+        dueDate: row.dueDate ?? row.issueDate, total: row.balance, payments: [], invoiceVersion: 0, openingBalance: true,
+      }),
+      remove: (companyId, id) => removeOpening(rowsOf(companyId), (s) => s.invoiceId === id),
+    }),
     http.get(`${base}/receivables`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
@@ -216,7 +262,7 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
       if (errors.length > 0) return invalid(errors)
 
       const current = companyStore(companyId, todayDate)
-      // Búsqueda y cliente acotan también "Cobrado en el período"; estado, antigüedad y vencimiento, solo las filas.
+      // Search and customer also narrow "Cobrado en el período"; status, aging and due date, only the rows.
       const scope = current.rows.filter((s) => (!customerId || s.customerId === customerId) && (!search || matches(toSummary(s, todayDate), search)))
       const matching = scope.map((s) => toSummary(s, todayDate)).filter((r) => {
         const open = hasBalance(r.balance)
@@ -239,7 +285,7 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
         summary: totalsOf(matching, payments, todayDate),
       })
     }),
-    // Antes que `/:invoiceId`: "customer-balances" no es un id.
+    // Before `/:invoiceId`: "customer-balances" is not an id.
     http.get(`${base}/receivables/customer-balances`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
@@ -252,6 +298,50 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
         customerId, outstandingBalance: addMoney(...rows.filter((s) => s.customerId === customerId).map(balanceOf)),
       })))
     }),
+    http.get(`${base}/receivables/by-customer`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const todayDate = todayIso(now())
+      const url = new URL(request.url)
+      const errors: string[] = []
+      const page = queryInt(url, 'page', 0, 10_000, 0, errors)
+      const size = queryInt(url, 'size', 1, 100, 20, errors)
+      if (errors.length > 0) return invalid(errors)
+      const open = companyStore(companyId, todayDate).rows.map((s) => toSummary(s, todayDate)).filter((r) => hasBalance(r.balance))
+      const amounts = (rows: typeof open) => {
+        const { outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus } = totalsOf(rows, [], todayDate)
+        return { outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus }
+      }
+      const all = [...new Set(open.map((r) => r.customerId))].map((id) => {
+        const own = open.filter((r) => r.customerId === id)
+        return { customerId: id, customerName: own[0].customerName, ...amounts(own) }
+      }).sort((a, b) => Number(toCents(b.outstanding) - toCents(a.outstanding)) || a.customerId.localeCompare(b.customerId))
+      return respond(200, true, 'Antigüedad de saldos obtenida', {
+        items: all.slice(page * size, (page + 1) * size),
+        page, size, totalElements: all.length, totalPages: Math.ceil(all.length / size), summary: amounts(open), asOf: todayDate,
+      })
+    }),
+    // Before `/:invoiceId`: "reminder-schedule" is not an id.
+    http.get(`${base}/receivables/reminder-schedule`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { reminderDays } = companyStore(companyId, todayIso(now()))
+      return respond(200, true, 'Recordatorios automáticos obtenidos', { days: reminderDays, included: true })
+    }),
+    http.put(`${base}/receivables/reminder-schedule`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { days } = await request.json() as { days: ReminderDay[] }
+      if (!Array.isArray(days) || !days.every((d) => REMINDER_DAYS.includes(d))) {
+        return invalid([`days: Valor no permitido. Valores: ${REMINDER_DAYS.join(', ')}`])
+      }
+      const current = companyStore(companyId, todayIso(now()))
+      current.reminderDays = REMINDER_DAYS.filter((d) => days.includes(d))
+      return respond(200, true, 'Recordatorios automáticos guardados', { days: current.reminderDays, included: true })
+    }),
     http.get(`${base}/receivables/:invoiceId`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
@@ -260,6 +350,26 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
       const found = companyStore(companyId, todayDate).rows.find((s) => s.invoiceId === params.invoiceId)
       return found ? respond(200, true, 'Cuenta por cobrar obtenida', toDetail(found, todayDate)) : respond(404, false, NOT_FOUND, null)
     }),
+    http.post(`${base}/receivables/:invoiceId/reminders`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { includeOverdue } = await request.json() as { includeOverdue?: boolean }
+      const todayDate = todayIso(now())
+      const { rows } = companyStore(companyId, todayDate)
+      const found = rows.find((s) => s.invoiceId === params.invoiceId)
+      if (!found) return respond(404, false, NOT_FOUND, null)
+      const recipientEmail = findMockCustomer(companyId, found.customerId)?.email
+      if (!recipientEmail) return invalid(['customerId: El cliente no tiene correo. Agrégalo en su ficha'])
+      if (!hasBalance(balanceOf(found))) return invalid(['invoiceId: La cuenta ya no tiene saldo pendiente'])
+      if (found.lastReminderOn === todayDate) return invalid(['invoiceId: Ya se envió un recordatorio de esta cuenta hoy'])
+      const documents = rows.filter((s) => s === found
+        || (includeOverdue && s.customerId === found.customerId && isOverdue(s.dueDate, balanceOf(s), todayDate)))
+      for (const s of documents) s.lastReminderOn = todayDate
+      return respond(200, true, 'Recordatorio enviado', {
+        recipientEmail, documents: documents.length, total: addMoney(...documents.map(balanceOf)), sentOn: todayDate,
+      })
+    }),
     http.post(`${base}/invoices/:invoiceId/payments`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
@@ -267,10 +377,10 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
       const key = request.headers.get('Idempotency-Key')
       if (!key || !UUID.test(key)) return invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
       const body: unknown = await request.json().catch(() => null)
-      // Desde aquí no hay `await`: dos peticiones con la misma clave no pueden cruzarse.
+      // From here on there is no `await`: two requests with the same key cannot interleave.
       const todayDate = todayIso(now())
       const current = companyStore(companyId, todayDate)
-      // La misma clave devuelve el primer resultado, sin registrar otro cobro.
+      // The same key returns the first result, without recording another collection.
       const repeated = current.idempotency.get(key)
       if (repeated) return respond(201, true, 'Cobro registrado correctamente', repeated)
       const found = current.rows.find((s) => s.invoiceId === params.invoiceId)
@@ -280,17 +390,19 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
       const balance = balanceOf(found)
       if (!hasBalance(balance) || result.request.invoiceVersion !== found.invoiceVersion) return maskedConflict()
       if (toCents(result.request.amount) > toCents(balance)) return invalid([`amount: ${AMOUNT_OVER_BALANCE}`])
+      const { isrWithheld = '0.00', itbisWithheld = '0.00' } = result.request
       const n = current.nextPayment
       const payment: Payment = {
         id: crypto.randomUUID(), number: receiptNumber(n), amount: result.request.amount, paymentDate: result.request.paymentDate,
-        method: result.request.method, reference: result.request.reference ?? null, notes: result.request.notes ?? null,
-        createdBy: user, createdAt: now().toISOString(),
+        method: result.request.method ?? null, reference: result.request.reference ?? null, notes: result.request.notes ?? null,
+        createdBy: user, createdAt: now().toISOString(), isrWithheld, itbisWithheld,
+        net: subtractMoney(subtractMoney(result.request.amount, isrWithheld), itbisWithheld), withholding: null,
       }
       current.nextPayment += 1
       found.payments.push(payment)
       found.invoiceVersion += 1
       const response: CreatePaymentResponse = {
-        payment, balance: balanceOf(found), paymentStatus: statusOf(found), invoiceVersion: found.invoiceVersion,
+        payment, balance: balanceOf(found), paymentStatus: statusOf(found), invoiceVersion: found.invoiceVersion, ...withheldOf(found),
       }
       current.idempotency.set(key, response)
       return respond(201, true, 'Cobro registrado correctamente', response)

@@ -15,10 +15,10 @@ import java.util.ArrayList;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Filtros del listado. Siempre por {@code companyId}: autorizar no sustituye el filtro por empresa.
+ * List filters. Always by {@code companyId}: authorizing does not replace the company filter.
  * <p>
- * El texto busca, sin acentos ni mayúsculas, en {@code search_text} (número, NCF y cliente). Los comodines {@code %} y
- * {@code _} del usuario se escapan: buscan el carácter literal.
+ * The text searches {@code search_text} (number, NCF and customer), ignoring accents and case. The user's {@code %}
+ * and {@code _} wildcards are escaped: they search for the literal character.
  */
 public final class InvoiceSpecifications {
 
@@ -30,6 +30,7 @@ public final class InvoiceSpecifications {
         return (root, criteria, cb) -> {
             var predicates = new ArrayList<Predicate>();
             predicates.add(cb.equal(root.get("companyId"), query.companyId()));
+            predicates.add(cb.notEqual(root.get("status"), InvoiceStatus.OPENING_BALANCE));
             if (query.status() != null) {
                 predicates.add(switch (query.status()) {
                     case DRAFT -> cb.equal(root.get("status"), InvoiceStatus.DRAFT);
@@ -60,7 +61,7 @@ public final class InvoiceSpecifications {
             cb.equal(root.get("paymentStatus"), status));
     }
 
-    static String escape(String value) {
+    public static String escape(String value) {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

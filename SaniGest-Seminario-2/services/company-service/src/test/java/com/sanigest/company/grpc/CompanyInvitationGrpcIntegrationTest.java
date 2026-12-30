@@ -82,11 +82,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 
 /**
- * CreateInvitation de extremo a extremo dentro de Company Service, contra PostgreSQL real:
- * cliente compartido {@link CompanyServiceClient} → servidor gRPC con {@link GrpcAuthenticationInterceptor} →
- * {@link CompanyGrpcService} → {@link CompanyInvitationFacade} → {@link CurrentUserResolver} real, que llama por gRPC
- * a un User Service simulado con el JWT original → {@link CompanyInvitationService} (autorización, delegación,
- * Transactional Outbox). No hay Kafka: la respuesta no depende de él.
+ * CreateInvitation end to end within Company Service, against a real PostgreSQL:
+ * shared client {@link CompanyServiceClient} → gRPC server with {@link GrpcAuthenticationInterceptor} →
+ * {@link CompanyGrpcService} → {@link CompanyInvitationFacade} → real {@link CurrentUserResolver}, which calls a
+ * simulated User Service over gRPC with the original JWT → {@link CompanyInvitationService} (authorization,
+ * delegation, Transactional Outbox). There is no Kafka: the response does not depend on it.
  */
 @Testcontainers
 @DataJpaTest(properties = {
@@ -99,7 +99,7 @@ import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
     CompanyInvitationService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class,
     ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class, OutboxEventService.class,
-    OutboxPayloadSerializer.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.config.SubscriptionConfig.class
+    OutboxPayloadSerializer.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.config.SubscriptionConfig.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -119,7 +119,7 @@ class CompanyInvitationGrpcIntegrationTest {
     @Autowired private CompanyMembershipRepository memberships;
     @Autowired private JdbcTemplate jdbc;
 
-    /** Token de acceso → usuario que User Service devuelve para él. */
+    /** Access token → user that User Service returns for it. */
     private final Map<String, UserResponse> users = new ConcurrentHashMap<>();
     private final List<String> tokensSeenByUserService = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<AutoCloseable> resources = new ArrayList<>();
@@ -177,14 +177,14 @@ class CompanyInvitationGrpcIntegrationTest {
         assertEquals("ACCOUNTANT", row.get("role"));
         assertEquals("accountant@example.com", row.get("email"));
         assertEquals(owner.id, row.get("invited_by"));
-        assertNotEquals("kc-" + owner.token, String.valueOf(row.get("invited_by")), "Nunca el sub de Keycloak");
+        assertNotEquals("kc-" + owner.token, String.valueOf(row.get("invited_by")), "Never the Keycloak sub");
 
         var event = jdbc.queryForMap("SELECT status, event_type FROM outbox_events WHERE aggregate_id = ?", response.getId());
         assertEquals("PENDING", event.get("status"));
         assertEquals("company.invitation.created", event.get("event_type"));
-        assertEquals(List.of("Bearer " + owner.token), tokensSeenByUserService, "Se propaga el JWT original");
+        assertEquals(List.of("Bearer " + owner.token), tokensSeenByUserService, "The original JWT is propagated");
 
-        // El destinatario no obtiene membresía ni se crea usuario alguno.
+        // The recipient gets no membership and no user is created.
         assertEquals(1, membershipCount(company));
     }
 
@@ -202,7 +202,7 @@ class CompanyInvitationGrpcIntegrationTest {
         assertEquals(Status.Code.UNAUTHENTICATED, failureRaw("Basic b3duZXI6cHc=", request).getCode());
 
         assertEquals(0, invitationCount(company));
-        assertTrue(tokensSeenByUserService.isEmpty(), "Un JWT inválido no llega a User Service");
+        assertTrue(tokensSeenByUserService.isEmpty(), "An invalid JWT does not reach User Service");
     }
 
     @Test
@@ -235,9 +235,9 @@ class CompanyInvitationGrpcIntegrationTest {
         var inC = failure(actor.token, request(companyC.getId(), "c@example.com", com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
         var missing = failure(actor.token, request(9_999_999L, "d@example.com", com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
 
-        assertEquals(Status.Code.PERMISSION_DENIED, inB.getCode(), "CASHIER en B no tiene MEMBERS_INVITE");
-        assertEquals(Status.Code.PERMISSION_DENIED, inC.getCode(), "Sin membresía en C");
-        assertEquals(Status.Code.PERMISSION_DENIED, missing.getCode(), "No revela si la empresa existe");
+        assertEquals(Status.Code.PERMISSION_DENIED, inB.getCode(), "CASHIER in B does not have MEMBERS_INVITE");
+        assertEquals(Status.Code.PERMISSION_DENIED, inC.getCode(), "No membership in C");
+        assertEquals(Status.Code.PERMISSION_DENIED, missing.getCode(), "It does not reveal whether the company exists");
         assertEquals(inC.getDescription(), missing.getDescription());
         assertEquals(1, invitationCount(companyA));
         assertEquals(0, invitationCount(companyB));
@@ -301,7 +301,7 @@ class CompanyInvitationGrpcIntegrationTest {
             com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
 
         assertEquals(Status.Code.INTERNAL, error.getCode());
-        assertEquals("Error interno del servidor", error.getDescription(), "Sin detalles SQL");
+        assertEquals("Error interno del servidor", error.getDescription(), "No SQL details");
         assertEquals(0, invitationCount(company));
         assertEquals(0, eventCount(company));
     }
@@ -351,14 +351,14 @@ class CompanyInvitationGrpcIntegrationTest {
         var company = companyOwnedBy(owner);
         var request = request(company.getId(), "reintento@example.com", com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER);
 
-        call(owner.token, request); // el cliente "pierde" esta respuesta
+        call(owner.token, request); // the client "loses" this response
         var retry = failure(owner.token, request);
 
         assertEquals(Status.Code.ALREADY_EXISTS, retry.getCode());
         assertEquals(1, invitationCount(company));
     }
 
-    // --- Utilidades ---
+    // --- Utilities ---
 
     private record TestUser(UUID id, String token, String email) {}
 

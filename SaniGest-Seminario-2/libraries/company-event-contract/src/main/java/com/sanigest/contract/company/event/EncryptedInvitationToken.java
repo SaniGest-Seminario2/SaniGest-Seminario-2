@@ -3,12 +3,12 @@ package com.sanigest.contract.company.event;
 import java.util.Objects;
 
 /**
- * Token de invitación cifrado con AES-256-GCM (ver {@link InvitationTokenCipher}).
+ * Invitation token encrypted with AES-256-GCM (see {@link InvitationTokenCipher}).
  *
- * @param algorithm  siempre {@value InvitationTokenCipher#ALGORITHM}
- * @param keyId      identificador de la clave usada; permite rotar claves
- * @param nonce      Base64 estándar (RFC 4648 §4, con relleno) de los 12 bytes del nonce
- * @param ciphertext Base64 estándar del texto cifrado seguido del tag de autenticación de 16 bytes
+ * @param algorithm  always {@value InvitationTokenCipher#ALGORITHM}
+ * @param keyId      identifier of the key used; allows rotating keys
+ * @param nonce      standard Base64 (RFC 4648 §4, padded) of the nonce's 12 bytes
+ * @param ciphertext standard Base64 of the ciphertext followed by the 16-byte authentication tag
  */
 public record EncryptedInvitationToken(String algorithm, String keyId, String nonce, String ciphertext) {
 
@@ -19,7 +19,7 @@ public record EncryptedInvitationToken(String algorithm, String keyId, String no
         Objects.requireNonNull(ciphertext, "ciphertext");
     }
 
-    /** No muestra el nonce ni el texto cifrado. */
+    /** Shows neither the nonce nor the ciphertext. */
     @Override
     public String toString() {
         return "EncryptedInvitationToken[algorithm=" + algorithm + ", keyId=" + keyId + ", nonce=<redacted>, ciphertext=<redacted>]";

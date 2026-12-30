@@ -126,7 +126,7 @@ class UserProvisioningIntegrationTest {
                 UUID id = provisioningService.provision(validIdentity()).getId();
                 Instant before = findPersistedUser().getUpdatedAt();
 
-                var updated = userService.updateCurrentUser(validIdentity(), " 809-555-0100 ");
+                var updated = userService.updateCurrentUser(validIdentity(), " 809-555-0100 ", null);
 
                 assertThat(updated.id()).isEqualTo(id);
                 assertThat(updated.phone()).isEqualTo("809-555-0100");
@@ -137,8 +137,27 @@ class UserProvisioningIntegrationTest {
                 assertThat(findPersistedUser().getFirstName()).isEqualTo("Juana");
                 assertThat(findPersistedUser().getPhone()).isEqualTo("809-555-0100");
 
-                assertThat(userService.updateCurrentUser(validIdentity(), "").phone()).isNull();
+                assertThat(userService.updateCurrentUser(validIdentity(), "", null).phone()).isNull();
                 assertThat(findPersistedUser().getPhone()).isNull();
+        }
+
+        @Test
+        @DisplayName("Should update the locale without touching the phone, and the phone without touching the locale")
+        void shouldUpdateLocale() {
+                provisioningService.provision(validIdentity());
+                assertThat(findPersistedUser().getLocale()).isNull();
+                userService.updateCurrentUser(validIdentity(), "809-555-0100", null);
+
+                assertThat(userService.updateCurrentUser(validIdentity(), null, "en-US").locale()).isEqualTo("en-US");
+                assertThat(findPersistedUser().getPhone()).isEqualTo("809-555-0100");
+
+                userService.updateCurrentUser(validIdentity(), "", null);
+                assertThat(findPersistedUser().getLocale()).isEqualTo("en-US");
+
+                assertThatThrownBy(() -> userService.updateCurrentUser(validIdentity(), null, "fr-FR"))
+                                .isInstanceOfSatisfying(ServiceException.class,
+                                                e -> assertThat(e.getCode()).isEqualTo(ErrorCode.INVALID_ARGUMENT));
+                assertThat(findPersistedUser().getLocale()).isEqualTo("en-US");
         }
 
         @Test
@@ -155,7 +174,7 @@ class UserProvisioningIntegrationTest {
         }
 
         private void assertPhoneRejected(String phone, ErrorCode code) {
-                assertThatThrownBy(() -> userService.updateCurrentUser(validIdentity(), phone))
+                assertThatThrownBy(() -> userService.updateCurrentUser(validIdentity(), phone, null))
                                 .isInstanceOfSatisfying(ServiceException.class,
                                                 e -> assertThat(e.getCode()).isEqualTo(code));
         }
@@ -248,7 +267,7 @@ class UserProvisioningIntegrationTest {
                 assertThat(repository.count()).isEqualTo(1);
         }
 
-        // --- Sincronización de identidad (Keycloak es la fuente de verdad de nombre, correo y verificación) ---
+        // --- Identity synchronization (Keycloak is the source of truth of name, email and verification) ---
 
         private AuthenticatedIdentity changedIdentity(Instant issuedAt) {
                 return new AuthenticatedIdentity(ISSUER, SUBJECT, "  Juana ", "Pérez Díaz", " Juana.Perez@Example.com ",
@@ -342,7 +361,7 @@ class UserProvisioningIntegrationTest {
                 User original = provisioningService.provision(validIdentity());
                 Instant updatedAt = findPersistedUser().getUpdatedAt();
 
-                // Token posterior con los mismos datos (y el correo con otro formato): no es un cambio efectivo.
+                // Later token with the same data (and the email in another format): it is not an effective change.
                 provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT, FIRST_NAME, LAST_NAME,
                                 " JUAN@example.com", true, ISSUED_AT.plusSeconds(60)));
 
@@ -366,7 +385,7 @@ class UserProvisioningIntegrationTest {
                 User persisted = findPersistedUser();
                 assertThat(persisted.getId()).isEqualTo(first.getId());
                 assertThat(persisted.getEmail()).isEqualTo(EMAIL);
-                // Sin modificación parcial: tampoco se aplicó el cambio de nombre del mismo token.
+                // Without a partial modification: the same token's name change was not applied either.
                 assertThat(persisted.getFirstName()).isEqualTo(FIRST_NAME);
                 assertThat(persisted.getIdentitySyncedAt()).isEqualTo(ISSUED_AT);
                 assertThat(repository.findById(other.getId()).orElseThrow().getEmail()).isEqualTo("ana@example.com");
@@ -410,7 +429,7 @@ class UserProvisioningIntegrationTest {
                 User original = provisioningService.provision(validIdentity());
                 provisioningService.provision(changedIdentity(ISSUED_AT.plusSeconds(120)));
 
-                // Token antiguo (iat anterior) y token del mismo segundo con los datos previos.
+                // Old token (earlier iat) and token from the same second with the previous data.
                 User stale = provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT, FIRST_NAME,
                                 LAST_NAME, EMAIL, true, ISSUED_AT.plusSeconds(60)));
                 provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT, FIRST_NAME, LAST_NAME, EMAIL,

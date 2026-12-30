@@ -1,19 +1,24 @@
 package com.sanigest.purchasing.dtos;
 
+import com.sanigest.purchasing.entity.PurchaseTaxes;
 import com.sanigest.purchasing.enums.AssetCategory;
+import com.sanigest.purchasing.enums.CostType;
 import com.sanigest.purchasing.enums.PaymentCondition;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceiptType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Campos editables de una compra, gasto o activo, comunes al alta y la edición. Lo construye el mapper gRPC y lo
- * valida {@code PurchasePolicy}; los importes no viajan: los calcula el servicio.
+ * Editable fields of a purchase, expense or asset, common to creation and edit. The gRPC mapper builds it and
+ * {@code PurchasePolicy} validates it; the amounts do not travel: the service calculates them.
+ * {@code costType} and {@code servicesAmount} without a value take the type's usual one. {@code withholding} is
+ * only accepted when registering in cash: on credit it is withheld in each payment.
  */
 public record PurchaseCommand(
     long companyId,
@@ -31,14 +36,33 @@ public record PurchaseCommand(
     ReceptionStatus receptionStatus,
     String warehouse,
     AssetCategory assetCategory,
-    ExpenseCommand expense
+    ExpenseCommand expense,
+    CashPayment cashPayment,
+    CostType costType,
+    BigDecimal servicesAmount,
+    WithholdingCommand withholding,
+    PurchaseTaxes taxes
 ) {
+
+    /** Without withholdings or other taxes. */
+    public PurchaseCommand(long companyId, PurchaseType type, UUID supplierId, LocalDate documentDate,
+            String supplierInvoiceNumber, ReceiptType receiptType, String ncf, PaymentCondition paymentCondition,
+            LocalDate dueDate, String notes, PurchaseStatus status, List<PurchaseLineCommand> lines,
+            ReceptionStatus receptionStatus, String warehouse, AssetCategory assetCategory, ExpenseCommand expense,
+            CashPayment cashPayment, CostType costType, BigDecimal servicesAmount) {
+        this(companyId, type, supplierId, documentDate, supplierInvoiceNumber, receiptType, ncf, paymentCondition,
+            dueDate, notes, status, lines, receptionStatus, warehouse, assetCategory, expense, cashPayment, costType,
+            servicesAmount, WithholdingCommand.NONE, PurchaseTaxes.NONE);
+    }
 
     public PurchaseCommand {
         lines = lines == null ? List.of() : List.copyOf(lines);
+        cashPayment = cashPayment == null ? CashPayment.NONE : cashPayment;
+        withholding = withholding == null ? WithholdingCommand.NONE : withholding;
+        taxes = taxes == null ? PurchaseTaxes.NONE : taxes;
     }
 
-    /** Sin notas ni NCF: un log accidental no debe registrar datos fiscales. */
+    /** Without notes or NCF: an accidental log must not record fiscal data. */
     @Override
     public String toString() {
         return "PurchaseCommand[companyId=" + companyId + ", type=" + type + ", status=" + status + "]";

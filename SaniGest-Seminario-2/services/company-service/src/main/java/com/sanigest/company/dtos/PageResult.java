@@ -5,7 +5,7 @@ import java.util.function.Function;
 
 import org.springframework.data.domain.Page;
 
-/** Página de resultados independiente de Spring Data para el contrato gRPC. */
+/** Page of results independent of Spring Data for the gRPC contract. */
 public record PageResult<T>(List<T> items, int page, int size, long totalElements, int totalPages) {
 
     public PageResult {

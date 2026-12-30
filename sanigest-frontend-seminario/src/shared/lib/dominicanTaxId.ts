@@ -1,13 +1,13 @@
 /**
- * RNC y cédula dominicanos. Validación portada tal cual de `DominicanTaxId.java` (library `validation`), para que el
- * usuario vea el error antes de enviar; el backend sigue siendo la autoridad.
+ * Dominican RNC and national ID. Validation ported as is from `DominicanTaxId.java` (`validation` library), so that
+ * the user sees the error before submitting; the backend is still the authority.
  */
 
 const RNC_LENGTH = 9
 const CEDULA_LENGTH = 11
 const RNC_WEIGHTS = [7, 9, 8, 6, 5, 4, 3, 2]
 
-/** Quita guiones y espacios; vacío → null. */
+/** Removes dashes and spaces; empty → null. */
 export function normalizeTaxId(value: string | null | undefined): string | null {
   if (value === null || value === undefined) return null
   const digits = value.replace(/-/g, '').replace(/ /g, '').trim()
@@ -45,7 +45,7 @@ export function isValidTaxId(value: string | null | undefined): boolean {
   return isValidRnc(value) || isValidCedula(value)
 }
 
-/** RNC (9 dígitos) como `131-23456-7` y cédula (11) como `223-4455555-3`; cualquier otro valor se deja igual. */
+/** RNC (9 digits) as `131-23456-7` and national ID (11) as `223-4455555-3`; any other value is left the same. */
 export function formatTaxId(value: string | null | undefined): string {
   const digits = (value ?? '').replace(/\D/g, '')
   if (digits.length === 9) return `${digits.slice(0, 3)}-${digits.slice(3, 8)}-${digits[8]}`
@@ -53,7 +53,7 @@ export function formatTaxId(value: string | null | undefined): string {
   return value ?? ''
 }
 
-/** "RNC" para 9 dígitos y "Cédula" para 11. */
+/** "RNC" for 9 digits and "Cédula" for 11. */
 export function taxIdLabel(value: string | null | undefined): string {
   return (value ?? '').replace(/\D/g, '').length === 11 ? 'Cédula' : 'RNC'
 }

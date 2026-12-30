@@ -82,8 +82,8 @@ import com.sanigest.company.service.OutboxStateService;
 import com.sanigest.company.support.MutableClock;
 
 /**
- * Outbox Publisher contra PostgreSQL y Kafka reales (Testcontainers). Las rondas del publicador se lanzan
- * manualmente (sin scheduler) para controlar cada paso. El consumidor existe solo en esta prueba.
+ * Outbox Publisher against a real PostgreSQL and Kafka (Testcontainers). The publisher's rounds are
+ * launched manually (without a scheduler) to control each step. The consumer only exists in this test.
  */
 @Testcontainers
 @DataJpaTest(properties = {
@@ -130,7 +130,7 @@ class OutboxPublisherIntegrationTest {
 
     @BeforeAll
     static void createTopic() throws Exception {
-        // Igual que kafka-init en Docker Compose: topic explícito, no autocreado.
+        // Same as kafka-init in Docker Compose: explicit topic, not auto-created.
         try (var admin = AdminClient.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers()))) {
             admin.createTopics(List.of(new NewTopic(TOPIC, 3, (short) 1))).all().get(30, TimeUnit.SECONDS);
         }
@@ -187,10 +187,10 @@ class OutboxPublisherIntegrationTest {
         ConsumerRecord<String, String> record = records.getFirst();
         assertEquals(TOPIC, record.topic());
         assertEquals(invitation.invitationId().toString(), record.key(), "partition key = invitationId");
-        assertEquals(eventId.toString(), header(record), "eventId original en la cabecera");
+        assertEquals(eventId.toString(), header(record), "original eventId in the header");
         JsonNode value = JSON.readTree(record.value());
-        assertEquals(eventId.toString(), value.get("eventId").asText(), "eventId original en el payload");
-        // Mismo JSON que el almacenado (comparado como árbol: jsonb normaliza espacios y orden de claves).
+        assertEquals(eventId.toString(), value.get("eventId").asText(), "original eventId in the payload");
+        // Same JSON as the stored one (compared as a tree: jsonb normalizes spaces and key order).
         assertEquals(JSON.readTree(storedPayload), value);
         var event = InvitationOutboxTestSupport.readAsConsumer(record.value());
         assertEquals("company.invitation.created", event.eventType());
@@ -203,11 +203,11 @@ class OutboxPublisherIntegrationTest {
         assertEquals(1, row.get("attempts"));
     }
 
-    // --- TC-02 y TC-03 -------------------------------------------------------------------------------------
+    // --- TC-02 and TC-03 -------------------------------------------------------------------------------------
 
     @Test
     void tc02_tc03_brokerOutageSchedulesRetryAndRecoveryPublishes() throws Exception {
-        // Asegura que el productor existe y tiene metadatos antes de la caída.
+        // Ensures that the producer exists and has metadata before the outage.
         warmUpProducer();
         CreatedCompanyInvitation invitation = invite("caida@example.com");
         UUID eventId = eventIdOf(invitation);
@@ -219,28 +219,28 @@ class OutboxPublisherIntegrationTest {
 
             Map<String, Object> row = jdbc.queryForMap(
                 "SELECT status, attempts, last_error, next_attempt_at, claim_id FROM outbox_events WHERE id = ?", eventId);
-            assertEquals("PENDING", row.get("status"), "no se marca PUBLISHED sin confirmación");
+            assertEquals("PENDING", row.get("status"), "it is not marked PUBLISHED without confirmation");
             assertEquals(1, row.get("attempts"));
-            assertNull(row.get("claim_id"), "lease liberado");
+            assertNull(row.get("claim_id"), "lease released");
             String error = (String) row.get("last_error");
             assertTrue(error.startsWith("KAFKA_RETRIABLE:") || error.equals("PUBLISH_TIMEOUT"), error);
             assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM company_invitations WHERE id = ?", Integer.class,
-                invitation.invitationId()), "la invitación permanece registrada");
+                invitation.invitationId()), "the invitation stays recorded");
         } finally {
             docker.unpauseContainerCmd(KAFKA.getContainerId()).exec();
         }
 
-        // TC-03: Kafka vuelve; vence el backoff y el siguiente intento publica.
+        // TC-03: Kafka comes back; the backoff ends and the next attempt publishes.
         awaitTrue(() -> {
             if (publisher.inFlight() == 0 && "PENDING".equals(status(eventId))) {
-                clock.advance(properties.maxBackoff()); // vence el backoff sin esperar en tiempo real
+                clock.advance(properties.maxBackoff()); // the backoff ends without waiting in real time
                 publishRound();
             }
             return "PUBLISHED".equals(status(eventId)) && publisher.inFlight() == 0;
-        }, "el evento se publica tras recuperarse Kafka");
+        }, "the event is published after Kafka recovers");
 
         assertTrue(jdbc.queryForObject("SELECT attempts FROM outbox_events WHERE id = ?", Integer.class, eventId) >= 2,
-            "el intento fallido cuenta; el mismo evento se reintenta");
+            "the failed attempt counts; the same event is retried");
         assertNull(jdbc.queryForObject("SELECT last_error FROM outbox_events WHERE id = ?", String.class, eventId));
         assertFalse(consume(eventId, 1).isEmpty());
     }
@@ -251,7 +251,7 @@ class OutboxPublisherIntegrationTest {
     void tc04_crashAfterKafkaAckRepublishesWithSameEventId() throws Exception {
         CreatedCompanyInvitation invitation = invite("duplicado@example.com");
         UUID eventId = eventIdOf(invitation);
-        // Publicador cuyo registro de PUBLISHED falla después de la confirmación de Kafka.
+        // Publisher whose PUBLISHED record fails after Kafka's confirmation.
         var crashing = new OutboxPublisher(() -> messaging, claims, new OutboxStateService(repository, clock) {
             @Override
             public boolean markPublished(UUID id, UUID claimId) {
@@ -263,21 +263,21 @@ class OutboxPublisherIntegrationTest {
         crashing.publishAvailableEvents();
         crashing.stop();
         assertEquals("PROCESSING", status(eventId));
-        assertEquals(1, consume(eventId, 1).size(), "Kafka ya recibió el evento");
+        assertEquals(1, consume(eventId, 1).size(), "Kafka already received the event");
 
-        // El lease vence y el publicador normal lo recupera: publicación duplicada con el mismo eventId.
+        // The lease expires and the normal publisher recovers it: duplicate publication with the same eventId.
         clock.advance(properties.leaseDuration());
         publishRound();
         awaitStatus(eventId, "PUBLISHED");
 
         List<ConsumerRecord<String, String>> copies = consume(eventId, 2);
-        assertEquals(2, copies.size(), "at-least-once: dos copias");
+        assertEquals(2, copies.size(), "at-least-once: two copies");
         for (var copy : copies) {
             assertEquals(eventId.toString(), header(copy));
             assertEquals(eventId.toString(), JSON.readTree(copy.value()).get("eventId").asText());
             assertEquals(invitation.invitationId().toString(), copy.key());
         }
-        assertEquals(copies.get(0).value(), copies.get(1).value(), "copias idénticas: el consumidor deduplica por eventId");
+        assertEquals(copies.get(0).value(), copies.get(1).value(), "identical copies: the consumer deduplicates by eventId");
         assertEquals(2, jdbc.queryForObject("SELECT attempts FROM outbox_events WHERE id = ?", Integer.class, eventId));
     }
 
@@ -294,20 +294,20 @@ class OutboxPublisherIntegrationTest {
         ConsumerRecord<String, String> record = consume(eventId, 1).getFirst();
         String value = record.value();
 
-        // Sin doble serialización: el valor es un objeto JSON, no una cadena JSON escapada.
+        // No double serialization: the value is a JSON object, not an escaped JSON string.
         assertTrue(value.startsWith("{"));
         assertTrue(JSON.readTree(value).isObject());
         assertFalse(value.contains("\\\"eventId\\\""));
 
         var event = InvitationOutboxTestSupport.readAsConsumer(value);
-        // El consumidor autorizado descifra con los metadatos autenticados (AAD) intactos.
+        // The authorized consumer decrypts with the authenticated metadata (AAD) intact.
         String rawToken = InvitationOutboxTestSupport.decryptAsConsumer(keys, event);
         assertEquals(tokens.hash(rawToken), jdbc.queryForObject(
             "SELECT token_hash FROM company_invitations WHERE id = ?", String.class, invitation.invitationId()));
-        assertFalse(value.contains(rawToken), "sin token en texto plano");
-        assertFalse(value.contains(TEST_KEY_BASE64), "sin clave");
-        assertFalse(value.contains(tokens.hash(rawToken)), "sin hash del token");
-        // El cifrado viaja tal como se guardó: ni nuevo nonce ni recifrado.
+        assertFalse(value.contains(rawToken), "no plaintext token");
+        assertFalse(value.contains(TEST_KEY_BASE64), "no key");
+        assertFalse(value.contains(tokens.hash(rawToken)), "no token hash");
+        // The ciphertext travels as it was stored: neither a new nonce nor re-encrypted.
         JsonNode stored = JSON.readTree(storedPayload).get("protectedToken");
         assertEquals(stored, JSON.readTree(value).get("protectedToken"));
         assertEquals("AES-256-GCM", event.protectedToken().algorithm());
@@ -317,19 +317,19 @@ class OutboxPublisherIntegrationTest {
 
     @Test
     void tc06_invitationCreationWorksWithPublisherIdleAndPublishesLater() throws Exception {
-        // Sin scheduler en este contexto: equivale a company.outbox.publisher.enabled=false.
+        // Without a scheduler in this context: equivalent to company.outbox.publisher.enabled=false.
         CreatedCompanyInvitation invitation = invite("regresion@example.com");
         UUID eventId = eventIdOf(invitation);
         assertEquals("PENDING", status(eventId));
         assertEquals(0, jdbc.queryForObject("SELECT attempts FROM outbox_events WHERE id = ?", Integer.class, eventId));
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM company_invitations WHERE id = ?", Integer.class, invitation.invitationId()));
 
-        publishRound(); // "habilitar" el procesamiento
+        publishRound(); // "enabling" the processing
         awaitStatus(eventId, "PUBLISHED");
         assertEquals(1, consume(eventId, 1).size());
     }
 
-    // --- Utilidades ----------------------------------------------------------------------------------------
+    // --- Utilities ----------------------------------------------------------------------------------------
 
     private CreatedCompanyInvitation invite(String email) {
         UUID actorId = UUID.randomUUID();
@@ -371,20 +371,20 @@ class OutboxPublisherIntegrationTest {
         awaitTrue(() -> {
             var row = jdbc.queryForMap("SELECT status, last_error FROM outbox_events WHERE id = ?", eventId);
             return expected.equals(row.get("status")) && extra.test(row) && publisher.inFlight() == 0;
-        }, "estado " + expected + " para " + eventId);
+        }, "status " + expected + " for " + eventId);
     }
 
     private static void awaitTrue(BooleanSupplier condition, String description) {
         long deadline = System.nanoTime() + WAIT.toNanos();
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > deadline) {
-                fail("Timeout esperando: " + description);
+                fail("Timeout waiting for: " + description);
             }
             LockSupport.parkNanos(Duration.ofMillis(100).toNanos());
         }
     }
 
-    /** Lee el topic desde el principio hasta encontrar {@code expected} mensajes del evento (o agotar la espera). */
+    /** Reads the topic from the beginning until it finds {@code expected} messages of the event (or the wait runs out). */
     private static List<ConsumerRecord<String, String>> consume(UUID eventId, int expected) {
         Properties props = new Properties();
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
@@ -404,7 +404,7 @@ class OutboxPublisherIntegrationTest {
                     }
                 }
             }
-            // Una vuelta más para detectar copias inesperadas.
+            // One more round to detect unexpected copies.
             for (var record : consumer.poll(Duration.ofSeconds(1))) {
                 if (record.headers().lastHeader(MessagingService.EVENT_ID_HEADER) != null
                     && eventId.toString().equals(header(record))) {

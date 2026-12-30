@@ -1,0 +1,179 @@
+syntax = "proto3";
+package sanigest.billing.v1;
+option java_package = "com.sanigest.contract.billing.v1";
+option java_multiple_files = true;
+
+import "invoice.proto";
+
+// The DGII's formats 607 (sales) and 608 (voided receipts) for a month, and the sales of the IT-1. The 607 and the 608, only traditional receipts (series B): the
+// DGII already has the electronic ones. Delegated calls: the actor comes from the forwarded JWT. Requires REPORTS_READ,
+// INVOICES_READ and PAYMENTS_READ (what customers withheld), and COMPANY_READ for the company's RNC; the files,
+// also REPORTS_EXPORT. See docs/tax-report-607-608.md and docs/tax-report-it1.md.
+//
+// Money as a decimal string with 2 decimals; dates YYYY-MM-DD; the month, YYYY-MM.
+service SalesTaxReportService {
+  rpc GetSales607(SalesTaxReportRequest) returns (Sales607Response);
+  // The TXT for the Oficina Virtual, with the rows without problems. INVALID_ARGUMENT if none is left.
+  rpc ExportSales607(SalesTaxReportRequest) returns (SalesTaxReportFileResponse);
+  rpc GetVoided608(SalesTaxReportRequest) returns (Voided608Response);
+  rpc ExportVoided608(SalesTaxReportRequest) returns (SalesTaxReportFileResponse);
+  // What the IT-1 takes from the sales, e-CFs included, and what the company wrote in its draft.
+  rpc GetSalesIt1(SalesTaxReportRequest) returns (SalesIt1Response);
+  // Saves what was entered by hand; replaces the previous data. Also requires REPORTS_EXPORT.
+  rpc SaveIt1Draft(SaveIt1DraftRequest) returns (It1Draft);
+}
+
+message CountedAmount {
+  int32 count = 1;
+  string amount = 2;                          // Before taxes
+}
+
+message IncomeTotal {
+  IncomeType income_type = 1;
+  string amount = 2;
+}
+
+// Bases before taxes, minus credit notes up to 30 days old. They may be negative if more was credited than sold.
+message SalesIt1Response {
+  string month = 1;
+  CountedAmount fiscal_credit = 2;            // B01 and E31
+  CountedAmount consumer = 3;                 // B02 and E32
+  CountedAmount credit_notes = 4;             // B04 and E34, all of them
+  CountedAmount late_credit_notes = 5;        // More than 30 days old: they are added back and do not return ITBIS
+  PaymentForms607 payment_forms = 6;          // Sales with taxes, without subtracting notes
+  repeated IncomeTotal income = 7;            // Only the types with an amount
+  string taxed_18 = 8;                        // Without the asset sales
+  string taxed_16 = 9;
+  string asset_sales = 10;                    // Depreciable assets at 18%
+  string exempt = 11;
+  bool mostly_services = 12;                  // More of the taxed amount is services than goods
+  string itbis = 13;                          // What was invoiced, minus that of the notes
+  string itbis_withheld = 14;                 // By the customers
+  int32 drafts = 15;
+  It1Draft draft = 16;                        // Absent if it has not been saved
+  string carried_credit = 17;                 // Credit balance from the previous month's draft; empty if there is none
+  CountedAmount special_regime = 18;          // B14 and E44
+  CountedAmount government = 19;              // B15 and E45
+  string exempt_by_destination = 20;          // Taxed items sold without ITBIS to a special regime; not in exempt
+}
+
+// What SaniGest does not know. Empty amounts are zero.
+message It1Draft {
+  string import_itbis = 1;                    // Paid at customs, deductible
+  string import_itbis_proportional = 2;       // Paid at customs, subject to proportionality
+  int32 adjustment_count = 3;                 // Withdrawals, samples and shortages, at cost
+  string adjustment_amount = 4;
+  string card_withheld = 5;                   // By the card companies
+  string state_withheld = 6;                  // Part of itbis_withheld that the State withheld
+  string compensable = 7;                     // Authorized balances from other taxes
+  string previous_credit = 8;
+  string payments_on_account = 9;
+  string compensations = 10;
+  string withholding_payments_on_account = 11;
+  string new_credit = 12;                     // Box 34 when saved: proposed as the previous balance of the following month
+  string saved_at = 13;                       // ISO-8601; ignored when saving
+}
+
+message SaveIt1DraftRequest {
+  int64 company_id = 1;
+  string month = 2;
+  It1Draft draft = 3;
+}
+
+message SalesTaxReportRequest {
+  int64 company_id = 1;
+  string month = 2;
+}
+
+message SalesTaxReportFileResponse {
+  string file_name = 1;                       // DGII_F_607_<RNC>_<YYYYMM>.TXT
+  string content = 2;
+  int32 records = 3;
+}
+
+enum Row607Kind {
+  ROW_607_KIND_UNSPECIFIED = 0;
+  ROW_607_KIND_INVOICE = 1;                   // Invoice of the month
+  ROW_607_KIND_CREDIT_NOTE = 2;               // Credit note of the month
+  ROW_607_KIND_WITHHOLDING = 3;               // Invoice from another month that is resubmitted because of what the customer withheld in this one
+}
+
+// What prevents the row from going in the file: the DGII would reject it.
+enum Problem607 {
+  PROBLEM_607_UNSPECIFIED = 0;
+  PROBLEM_607_TAX_ID = 1;                     // The customer has no RNC or national ID
+  PROBLEM_607_AMOUNT = 2;                     // Zero amount
+  PROBLEM_607_MODIFIED_NCF = 3;               // The note modifies an e-CF
+}
+
+message PaymentForms607 {
+  string cash = 1;
+  string transfer = 2;                        // Also checks and deposits
+  string card = 3;
+  string credit = 4;
+}
+
+message Row607 {
+  Row607Kind kind = 1;
+  string invoice_id = 2;                      // On a note, that of its invoice
+  string number = 3;                          // Of the invoice or the note
+  string customer_id = 4;
+  string customer_name = 5;
+  string tax_id = 6;                          // Empty if missing
+  string ncf = 7;
+  string modified_ncf = 8;                    // Only on a note
+  string issue_date = 9;
+  string withheld_on = 10;                    // Empty if nothing was withheld
+  string amount = 11;                         // Without ITBIS
+  string itbis = 12;
+  string itbis_withheld = 13;
+  string isr_withheld = 14;
+  PaymentForms607 payment_forms = 15;         // With ITBIS
+  repeated Problem607 problems = 16;
+  IncomeType income_type = 17;                // On a note, that of its invoice
+  SaleTaxes taxes = 18;
+}
+
+// Consumer invoices under RD$ 250,000: they do not go in the file, they are entered as totals when submitting it.
+message ConsumerSummary607 {
+  int32 count = 1;
+  string amount = 2;
+  string itbis = 3;
+  PaymentForms607 payment_forms = 4;
+  SaleTaxes taxes = 5;
+}
+
+message Sales607Response {
+  string month = 1;
+  string tax_id = 2;                          // The company's; empty if missing or not valid
+  repeated Row607 rows = 3;
+  // Of the rows: credit notes subtract, and the WITHHOLDING ones only count in what was withheld.
+  string invoiced = 4;
+  string itbis = 5;
+  string itbis_withheld = 6;
+  string isr_withheld = 7;
+  ConsumerSummary607 consumer = 8;
+  int32 electronic = 9;                       // The month's e-CFs, which are not reported
+  int32 drafts = 10;
+  // Everything customers withheld in the month, e-CFs included.
+  string all_itbis_withheld = 11;
+  string all_isr_withheld = 12;
+  SaleTaxes taxes = 13;                       // Like invoiced
+}
+
+message VoidedRange608 {
+  string id = 1;
+  string series = 2;
+  int64 from = 3;
+  int64 to = 4;
+  string voided_on = 5;
+  string dgii_type = 6;                       // 01 to 10; empty in those from before it was requested, which do not go in the file
+  string reason = 7;
+}
+
+message Voided608Response {
+  string month = 1;
+  string tax_id = 2;
+  repeated VoidedRange608 ranges = 3;
+  int64 records = 4;                          // Receipts that go in the file, one per number
+}

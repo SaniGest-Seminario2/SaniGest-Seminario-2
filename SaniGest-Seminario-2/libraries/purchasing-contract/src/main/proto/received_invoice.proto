@@ -1,0 +1,104 @@
+syntax = "proto3";
+package sanigest.purchasing.v1;
+option java_package = "com.sanigest.contract.purchasing.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "supplier.proto";
+import "purchase.proto";
+
+// Electronic invoices (E31) that suppliers issue to the company and their commercial approval. See
+// docs/received-invoice-api.md. Delegated operations: reading requires PURCHASES_READ; answering and simulating,
+// PURCHASES_CREATE.
+//
+// The purchase is recorded with PurchaseService/CreatePurchase; here it is recognized by the supplier's RNC and the
+// e-NCF.
+service ReceivedInvoiceService {
+  rpc ListReceivedInvoices(ListReceivedInvoicesRequest) returns (ListReceivedInvoicesResponse);
+  rpc GetReceivedInvoice(GetReceivedInvoiceRequest) returns (ReceivedInvoiceResponse);
+  // Approves or rejects, only once: ALREADY_EXISTS if it was already answered. What is already recorded is not rejected.
+  rpc RespondReceivedInvoice(RespondReceivedInvoiceRequest) returns (ReceivedInvoiceResponse);
+  // Development only: makes an invented invoice arrive. NOT_FOUND with another invoicing provider.
+  rpc SimulateReceivedInvoice(SimulateReceivedInvoiceRequest) returns (ReceivedInvoiceResponse);
+}
+
+enum ReceivedInvoiceStatus {
+  RECEIVED_INVOICE_STATUS_UNSPECIFIED = 0;    // All in the list; invalid when answering
+  RECEIVED_INVOICE_STATUS_PENDING = 1;
+  RECEIVED_INVOICE_STATUS_APPROVED = 2;
+  RECEIVED_INVOICE_STATUS_REJECTED = 3;
+}
+
+message ListReceivedInvoicesRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Issuer, RNC or e-NCF
+  ReceivedInvoiceStatus status = 5;
+}
+
+message GetReceivedInvoiceRequest {
+  int64 company_id = 1;
+  string id = 2;
+}
+
+message RespondReceivedInvoiceRequest {
+  int64 company_id = 1;
+  string id = 2;
+  ReceivedInvoiceStatus decision = 3;         // APPROVED or REJECTED
+  string reason = 4;                          // Required when rejecting
+}
+
+message SimulateReceivedInvoiceRequest {
+  int64 company_id = 1;
+  string supplier_id = 2;                     // Empty: an issuer that is not registered
+  SimulatedInvoiceKind kind = 3;
+}
+
+enum SimulatedInvoiceKind {
+  SIMULATED_INVOICE_KIND_UNSPECIFIED = 0;     // Same as SUPPLIES
+  SIMULATED_INVOICE_KIND_SUPPLIES = 1;
+  SIMULATED_INVOICE_KIND_RESTAURANT = 2;      // With legal tip
+  SIMULATED_INVOICE_KIND_TELECOM = 3;         // With selective tax and CDT
+}
+
+message ReceivedInvoiceLine {
+  string description = 1;
+  string quantity = 2;
+  string unit_price = 3;
+  string discount_percent = 4;
+  string itbis_rate = 5;
+  string total = 6;                           // With discount and ITBIS
+}
+
+message ReceivedInvoiceResponse {
+  string id = 1;
+  string issuer_tax_id = 2;                   // Digits only
+  string issuer_name = 3;
+  string ncf = 4;
+  string issue_date = 5;
+  PaymentCondition payment_condition = 6;
+  string due_date = 7;                        // Empty if the document does not include it
+  string subtotal = 8;
+  string discount = 9;
+  string itbis = 10;
+  string total = 11;
+  google.protobuf.Timestamp received_at = 12;
+  ReceivedInvoiceStatus status = 13;
+  string reason = 14;                         // Only if it was rejected
+  string responded_by = 15;                   // Empty if it is pending
+  google.protobuf.Timestamp responded_at = 16;
+  bool response_sent = 17;                    // The answer was already reported to the issuer and the DGII
+  string supplier_id = 18;                    // Supplier with that RNC; empty if not registered
+  string purchase_id = 19;                    // Record with that e-NCF; empty if there is none
+  string purchase_number = 20;
+  repeated ReceivedInvoiceLine lines = 21;    // Empty in the list
+  AddedTaxes taxes = 22;                      // Included in total
+}
+
+message ListReceivedInvoicesResponse {
+  repeated ReceivedInvoiceResponse invoices = 1;
+  PageInfo page = 2;
+  bool available = 3;                         // There is an invoicing provider that receives them
+  bool simulated = 4;
+}

@@ -9,16 +9,15 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Venta registrada: una factura que pasa a emitida (al crearla o desde un borrador). Billing Service la publica siempre,
- * para analítica (Analytics Service); una factura emitida es inmutable, así que una venta produce un único evento.
+ * Recorded sale: an invoice that becomes issued (on creation or from a draft). Billing Service always publishes it, for
+ * analytics (Analytics Service); an issued invoice is immutable, so a sale produces a single event.
  *
- * <p>Se publica en {@value #DEFAULT_TOPIC} con la empresa como clave de partición: el consumidor recibe en orden las
- * ventas de cada empresa. El {@code eventId} se deriva de la factura ({@link #eventIdFor}) y el consumidor deduplica
- * por {@code eventId}.
+ * <p>It is published to {@value #DEFAULT_TOPIC} with the company as the partition key: the consumer receives each
+ * company's sales in order. The {@code eventId} is derived from the invoice ({@link #eventIdFor}) and the consumer
+ * deduplicates by {@code eventId}.
  *
- * <p>Sin datos personales: el cliente va solo por id (nada de nombre, RNC ni correo). Fechas en ISO-8601
- * ({@code yyyy-MM-dd}) e importes como texto decimal con dos decimales; cantidades y precios unitarios, como texto
- * decimal sin redondear.
+ * <p>No personal data: the customer goes only by id (no name, RNC or email). Dates in ISO-8601 ({@code yyyy-MM-dd}) and
+ * amounts as decimal text with two decimals; quantities and unit prices, as unrounded decimal text.
  */
 public record SaleRecordedEvent(
     UUID eventId,
@@ -38,14 +37,14 @@ public record SaleRecordedEvent(
 
     public enum PaymentCondition { CASH, CREDIT }
 
-    /** Comprobante fiscal: {@code CONSUMIDOR_FINAL} (B02) o {@code CREDITO_FISCAL} (B01). */
-    public enum ReceiptType { CONSUMIDOR_FINAL, CREDITO_FISCAL }
+    /** Fiscal receipt: B02, B01, B14 and B15, or their electronic equivalents. */
+    public enum ReceiptType { CONSUMIDOR_FINAL, CREDITO_FISCAL, REGIMEN_ESPECIAL, GUBERNAMENTAL }
 
     public enum ItemType { PRODUCT, SERVICE }
 
     /**
-     * @param dueDate    {@code null} en las ventas de contado
-     * @param createdBy  usuario que registró la factura
+     * @param dueDate    {@code null} in cash sales
+     * @param createdBy  user who recorded the invoice
      */
     public record Data(
         UUID saleId,
@@ -77,10 +76,10 @@ public record SaleRecordedEvent(
             Objects.requireNonNull(total, "total");
             lines = List.copyOf(Objects.requireNonNull(lines, "lines"));
             if (companyId <= 0) {
-                throw new IllegalArgumentException("companyId debe ser positivo");
+                throw new IllegalArgumentException("companyId must be positive");
             }
             if (lines.isEmpty()) {
-                throw new IllegalArgumentException("Una venta tiene al menos una línea");
+                throw new IllegalArgumentException("A sale has at least one line");
             }
         }
 
@@ -90,7 +89,7 @@ public record SaleRecordedEvent(
         }
     }
 
-    /** Línea tal como quedó en la factura: nombre del artículo al momento de la venta e importes ya calculados. */
+    /** Line as it ended up on the invoice: item name at the time of the sale and amounts already calculated. */
     public record Line(
         UUID productId,
         String productName,
@@ -129,12 +128,12 @@ public record SaleRecordedEvent(
             data.saleId().toString(), data);
     }
 
-    /** Identificador estable: la misma venta siempre produce el mismo id. */
+    /** Stable identifier: the same sale always produces the same id. */
     public static UUID eventIdFor(UUID saleId) {
         return UUID.nameUUIDFromBytes((LOGICAL_NAME + ":" + saleId).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Clave de partición: la empresa, para conservar el orden de sus ventas. */
+    /** Partition key: the company, to preserve the order of its sales. */
     public String partitionKey() {
         return Long.toString(data.companyId());
     }

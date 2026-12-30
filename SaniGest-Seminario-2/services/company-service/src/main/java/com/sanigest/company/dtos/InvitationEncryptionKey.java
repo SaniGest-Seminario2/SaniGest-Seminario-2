@@ -4,7 +4,7 @@ import java.util.Objects;
 
 import javax.crypto.SecretKey;
 
-/** Clave AES identificada por {@code keyId}. {@link #toString()} nunca muestra el material. */
+/** AES key identified by {@code keyId}. {@link #toString()} never shows the material. */
 public record InvitationEncryptionKey(String keyId, SecretKey key) {
 
     public InvitationEncryptionKey {

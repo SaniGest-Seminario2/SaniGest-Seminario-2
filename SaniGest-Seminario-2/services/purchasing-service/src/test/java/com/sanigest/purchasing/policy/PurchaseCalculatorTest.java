@@ -7,7 +7,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-/** Misma regla que la vista previa del frontend: HALF_UP a 2 decimales por línea, totales como suma de redondeados. */
+/** Same rule as the frontend's preview: HALF_UP to 2 decimals per line, totals as a sum of rounded amounts. */
 class PurchaseCalculatorTest {
 
     private static BigDecimal d(String value) {
@@ -35,7 +35,7 @@ class PurchaseCalculatorTest {
     void fractionalQuantitiesAreExact() {
         var amounts = PurchaseCalculator.line(d("2.5"), d("0.10"), d("0"), d("18"));
         assertEquals(d("0.25"), amounts.subtotal());
-        assertEquals(d("0.05"), amounts.itbis());        // 0.045 → 0.05 (HALF_UP, nunca coma flotante)
+        assertEquals(d("0.05"), amounts.itbis());        // 0.045 → 0.05 (HALF_UP, never floating point)
         assertEquals(d("0.30"), amounts.total());
     }
 

@@ -7,29 +7,36 @@ import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { Actions, Alert, Button, Modal, TextField } from '@/shared/ui'
 import { useChangePasswordMutation } from './profileApi'
+import { translator } from '@/shared/i18n'
 
-const UNCERTAIN = 'No pudimos confirmar el cambio. Prueba a iniciar sesión con la nueva contraseña antes de repetirlo.'
+const common = translator('common')
+const t = translator('profile')
 
-/** Mismos límites que la política del realm de Keycloak, que es quien decide. Los espacios cuentan: no se recortan. */
+const UNCERTAIN = t('passwordUncertain')
+
+const MIN_LENGTH = 12
+const MAX_LENGTH = 128
+
+/** Same limits as the policy of Keycloak's realm, which is the one that decides. Spaces count: they are not trimmed. */
 const schema = z.object({
-  currentPassword: z.string().min(1, 'Es obligatorio'),
-  newPassword: z.string().min(12, 'Debe tener al menos 12 caracteres').max(128, 'Debe tener como máximo 128 caracteres'),
-  confirmation: z.string().min(1, 'Es obligatorio'),
+  currentPassword: z.string().min(1, common('required')),
+  newPassword: z.string().min(MIN_LENGTH, t('passwordMin', { min: MIN_LENGTH })).max(MAX_LENGTH, common('maxLength', { max: MAX_LENGTH })),
+  confirmation: z.string().min(1, common('required')),
 }).refine((v) => v.newPassword !== v.currentPassword, {
-  path: ['newPassword'], message: 'Debe ser distinta de la actual', when: () => true,
+  path: ['newPassword'], message: t('passwordSame'), when: () => true,
 }).refine((v) => v.confirmation === '' || v.confirmation === v.newPassword, {
-  path: ['confirmation'], message: 'Las contraseñas no coinciden', when: () => true,
+  path: ['confirmation'], message: t('passwordMismatch'), when: () => true,
 })
 type Form = z.infer<typeof schema>
 
 type Props = {
-  /** Para que el gestor de contraseñas del navegador sepa qué cuenta actualizar. */
+  /** So that the browser's password manager knows which account to update. */
   email: string
   onClose: () => void
   onChanged: () => void
 }
 
-/** Montar solo mientras está abierto: así las contraseñas no quedan en memoria al cerrarlo. */
+/** Mount only while it is open: that way the passwords do not stay in memory when it is closed. */
 export function ChangePasswordDialog({ email, onClose, onChanged }: Props) {
   const [changePassword, { reset: forget }] = useChangePasswordMutation()
   const [notice, setNotice] = useState<string | null>(null)
@@ -49,19 +56,19 @@ export function ChangePasswordDialog({ email, onClose, onChanged }: Props) {
   })
 
   return (
-    <Modal open title="Cambiar contraseña" onClose={onClose} busy={saving}>
+    <Modal open title={t('changePassword')} onClose={onClose} busy={saving}>
       <form onSubmit={(event) => void handleSubmit(submit)(event)} noValidate style={{ display: 'grid', gap: 16 }}>
         {notice && <Alert variant="error">{notice}</Alert>}
         <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
-        <TextField label="Contraseña actual" type="password" required autoComplete="current-password"
+        <TextField label={t('currentPassword')} type="password" required autoComplete="current-password"
           {...register('currentPassword')} error={errors.currentPassword?.message} />
-        <TextField label="Nueva contraseña" type="password" required autoComplete="new-password" hint="Mínimo 12 caracteres."
+        <TextField label={t('newPassword')} type="password" required autoComplete="new-password" hint={t('newPasswordHint', { min: MIN_LENGTH })}
           {...register('newPassword')} error={errors.newPassword?.message} />
-        <TextField label="Confirmar contraseña" type="password" required autoComplete="new-password"
+        <TextField label={t('confirmPassword')} type="password" required autoComplete="new-password"
           {...register('confirmation')} error={errors.confirmation?.message} />
         <Actions>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-          <Button type="submit" loading={saving} loadingText="Guardando…">Guardar</Button>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
+          <Button type="submit" loading={saving} loadingText={common('saving')}>{common('save')}</Button>
         </Actions>
       </form>
     </Modal>

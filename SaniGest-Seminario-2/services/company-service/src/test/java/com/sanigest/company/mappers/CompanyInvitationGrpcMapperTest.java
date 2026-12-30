@@ -43,12 +43,13 @@ class CompanyInvitationGrpcMapperTest {
         "COMPANY_ROLE_ADMIN,              ADMIN",
         "COMPANY_ROLE_BILLER,             BILLER",
         "COMPANY_ROLE_CASHIER,            CASHIER",
+        "COMPANY_ROLE_SELLER,             SELLER",
         "COMPANY_ROLE_PURCHASING_MANAGER, PURCHASING_MANAGER",
         "COMPANY_ROLE_ACCOUNTANT,         ACCOUNTANT",
         "COMPANY_ROLE_VIEWER,             VIEWER",
     })
     void mapsEveryRoleExplicitlyInBothDirections(com.sanigest.contract.company.v1.CompanyRole proto, CompanyRole domain) {
-        // OWNER se traduce; rechazarlo es responsabilidad de CompanyInvitationService.
+        // OWNER is translated; rejecting it is CompanyInvitationService's responsibility.
         assertEquals(domain, mapper.toCommand(request(1, "a@example.com", proto)).role());
         assertEquals(proto, CompanyInvitationGrpcMapper.toProto(domain));
     }
@@ -139,14 +140,14 @@ class CompanyInvitationGrpcMapperTest {
     void responseContractHasNoSecretFields() {
         var fields = CompanyInvitationResponse.getDescriptor().getFields().stream()
             .map(f -> f.getName().toLowerCase()).toList();
-        // 8 campos originales + 9 de ciclo de vida (updated_at, resend_count, last_sent_at, accepted_*, revoked_*,
+        // 8 original fields + 9 life cycle ones (updated_at, resend_count, last_sent_at, accepted_*, revoked_*,
         // declined_*).
         assertEquals(17, fields.size());
         for (String forbidden : new String[] {"token", "hash", "cipher", "nonce", "aad", "key", "link", "url"}) {
             assertTrue(fields.stream().noneMatch(f -> f.contains(forbidden)), forbidden);
         }
         assertTrue(Arrays.stream(CreateInvitationRequest.getDescriptor().getFields().toArray())
-            .map(Object::toString).noneMatch(f -> f.contains("invited_by")), "El invitador nunca viene del cliente");
+            .map(Object::toString).noneMatch(f -> f.contains("invited_by")), "The inviter never comes from the client");
     }
 
     private ServiceException invalid(CreateInvitationRequest request) {

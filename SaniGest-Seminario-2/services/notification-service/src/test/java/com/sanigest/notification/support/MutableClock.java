@@ -7,7 +7,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Reloj controlable por las pruebas (vencer leases o invitaciones sin esperar). Seguro entre hilos. */
+/** Clock the tests can control (expiring leases or invitations without waiting). Thread-safe. */
 public final class MutableClock extends Clock {
 
     private final AtomicReference<Instant> now;

@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * Valores calculados de un artículo, con 2 decimales y redondeo HALF_UP. Código puro. El frontend muestra los mismos
- * cálculos como vista previa ({@code model/pricing.ts}).
+ * An item's calculated values, with 2 decimals and HALF_UP rounding. Pure code. The frontend shows the same
+ * calculations as a preview ({@code model/pricing.ts}).
  */
 public final class ProductPricing {
 
@@ -13,23 +13,23 @@ public final class ProductPricing {
 
     private ProductPricing() {}
 
-    /** Precio con ITBIS. {@code taxRate} en %. */
+    /** Price with ITBIS. {@code taxRate} in %. */
     public static BigDecimal finalPrice(BigDecimal price, BigDecimal taxRate) {
         return round(price.add(price.multiply(taxRate).movePointLeft(2)));
     }
 
-    /** Beneficio por unidad; negativo si se vende por debajo del costo (se permite). */
+    /** Profit per unit; negative if it is sold below cost (allowed). */
     public static BigDecimal grossProfit(BigDecimal price, BigDecimal cost) {
         return round(price.subtract(cost));
     }
 
-    /** Beneficio sobre el precio, en %; {@code null} con precio 0. */
+    /** Profit over the price, in %; {@code null} with a price of 0. */
     public static BigDecimal grossMargin(BigDecimal price, BigDecimal cost) {
         if (price.signum() == 0) return null;
         return price.subtract(cost).movePointRight(2).divide(price, MONEY_SCALE, RoundingMode.HALF_UP);
     }
 
-    /** Existencias valoradas al costo. */
+    /** Stock valued at cost. */
     public static BigDecimal stockValue(BigDecimal currentStock, BigDecimal cost) {
         return round(currentStock.multiply(cost));
     }

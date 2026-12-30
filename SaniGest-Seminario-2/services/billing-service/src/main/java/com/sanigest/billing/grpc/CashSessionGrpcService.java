@@ -7,6 +7,7 @@ import com.sanigest.contract.billing.v1.CashSessionDetailResponse;
 import com.sanigest.contract.billing.v1.CashSessionResponse;
 import com.sanigest.contract.billing.v1.CashSessionServiceGrpc;
 import com.sanigest.contract.billing.v1.CloseSessionRequest;
+import com.sanigest.contract.billing.v1.ExtendSessionRequest;
 import com.sanigest.contract.billing.v1.GetCurrentSessionRequest;
 import com.sanigest.contract.billing.v1.GetSessionRequest;
 import com.sanigest.contract.billing.v1.ListSessionsRequest;
@@ -28,9 +29,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC de caja. El JWT y el servicio llamante ya fueron validados por los interceptores; aquí se
- * reenvía ese JWT a User y Company Service. Importes, referencias y notas nunca se registran: solo IDs, códigos y
- * duración.
+ * gRPC entry layer of the cash register. The interceptors already validated the JWT and the calling service; here
+ * that JWT is forwarded to User and Company Service. Amounts, references and notes are never logged: only IDs,
+ * codes and duration.
  */
 @Component
 public class CashSessionGrpcService extends CashSessionServiceGrpc.CashSessionServiceImplBase {
@@ -38,6 +39,7 @@ public class CashSessionGrpcService extends CashSessionServiceGrpc.CashSessionSe
     private static final Logger log = LoggerFactory.getLogger(CashSessionGrpcService.class);
     private static final String CURRENT = "GetCurrentSession";
     private static final String OPEN = "OpenSession";
+    private static final String EXTEND = "ExtendSession";
     private static final String CLOSE = "CloseSession";
     private static final String GET = "GetSession";
     private static final String LIST = "ListSessions";
@@ -72,6 +74,16 @@ public class CashSessionGrpcService extends CashSessionServiceGrpc.CashSessionSe
     }
 
     @Override
+    public void extendSession(ExtendSessionRequest request, StreamObserver<CashSessionResponse> observer) {
+        GrpcUnaryHandler.unary(log, EXTEND, observer, () -> {
+            var command = mapper.toCommand(request);
+            var session = cash.extend(command, bearer());
+            log.info("{}: companyId={}, sessionId={}", EXTEND, command.companyId(), session.getId());
+            return mapper.toResponse(session);
+        }, listener(EXTEND));
+    }
+
+    @Override
     public void closeSession(CloseSessionRequest request, StreamObserver<CashSessionResponse> observer) {
         GrpcUnaryHandler.unary(log, CLOSE, observer, () -> {
             var command = mapper.toCommand(request);
@@ -95,7 +107,7 @@ public class CashSessionGrpcService extends CashSessionServiceGrpc.CashSessionSe
             () -> mapper.toListResponse(cash.list(mapper.toQuery(request), bearer(), mapper::session)), listener(LIST));
     }
 
-    /** La respuesta se emite después del commit (o es el cobro ya registrado con la misma clave). */
+    /** The response is emitted after the commit (or it is the collection already recorded with the same key). */
     @Override
     public void registerCollection(RegisterCollectionRequest request, StreamObserver<RegisterCollectionResponse> observer) {
         GrpcUnaryHandler.unary(log, COLLECT, observer, () -> {

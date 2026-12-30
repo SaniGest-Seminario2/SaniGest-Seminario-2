@@ -1,0 +1,122 @@
+syntax = "proto3";
+package sanigest.billing.v1;
+option java_package = "com.sanigest.contract.billing.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "invoice.proto";
+
+// A company's quotes. Delegated operations, with the invoice permissions: INVOICES_READ (reading) and
+// INVOICES_CREATE (writing). See docs/quote-api.md.
+//
+// A quote has no NCF, moves neither stock nor money and does not count towards the plan limit. Amounts and dates
+// travel as in invoice.proto.
+service QuoteService {
+  // Paginated list. Read-only.
+  rpc ListQuotes(ListQuotesRequest) returns (ListQuotesResponse);
+  // Record. NOT_FOUND if it does not exist in the company or the id is not a UUID.
+  rpc GetQuote(GetQuoteRequest) returns (QuoteResponse);
+  // Creation. Idempotent by idempotency_key.
+  rpc CreateQuote(CreateQuoteRequest) returns (QuoteResponse);
+  // Edit: it takes the catalog prices and today's date again. ALREADY_EXISTS if version is not the current one or if it
+  // is rejected or invoiced.
+  rpc UpdateQuote(UpdateQuoteRequest) returns (QuoteResponse);
+  // Marks that the customer rejected it (REJECTED) or reopens it (OPEN).
+  rpc ChangeQuoteStatus(ChangeQuoteStatusRequest) returns (QuoteResponse);
+  // Creates an invoice draft with the quoted prices and marks the quote as INVOICED. Repeating it returns the same
+  // quote, with the invoice already created. ALREADY_EXISTS if version is not the current one, or it expired or was
+  // rejected.
+  rpc ConvertQuote(ConvertQuoteRequest) returns (QuoteResponse);
+}
+
+enum QuoteStatus {
+  QUOTE_STATUS_UNSPECIFIED = 0;               // "All" in the list
+  QUOTE_STATUS_OPEN = 1;
+  QUOTE_STATUS_EXPIRED = 2;                   // Open one whose validity ended: calculated on read
+  QUOTE_STATUS_REJECTED = 3;
+  QUOTE_STATUS_INVOICED = 4;
+}
+
+message QuoteInput {
+  int64 company_id = 1;
+  string customer_id = 2;                     // UUID of an ACTIVE customer
+  string valid_until = 3;                     // YYYY-MM-DD, last day of validity; today or later
+  string notes = 4;                           // Optional (max. 1000)
+  repeated InvoiceLineInput lines = 5;        // 1..200; the price is always the catalog's
+}
+
+message CreateQuoteRequest {
+  QuoteInput quote = 1;
+  string idempotency_key = 2;                 // Required UUID, one per form attempt
+}
+
+message UpdateQuoteRequest {
+  string quote_id = 1;
+  QuoteInput quote = 2;
+  int64 version = 3;
+}
+
+message GetQuoteRequest {
+  int64 company_id = 1;
+  string quote_id = 2;
+}
+
+message ChangeQuoteStatusRequest {
+  int64 company_id = 1;
+  string quote_id = 2;
+  int64 version = 3;
+  QuoteStatus status = 4;                     // OPEN or REJECTED
+}
+
+message ConvertQuoteRequest {
+  int64 company_id = 1;
+  string quote_id = 2;
+  int64 version = 3;
+}
+
+message ListQuotesRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Optional (max. 100): number or customer; accent-insensitive
+  QuoteStatus status = 5;
+}
+
+// SENSITIVE: customer data and amounts.
+message QuoteResponse {
+  string id = 1;
+  int64 company_id = 2;
+  string number = 3;                          // Prefix from the settings + sequence number: COT-000001
+  QuoteStatus status = 4;
+  string customer_id = 5;
+  string customer_name = 6;                   // Those of the customer when saved
+  string customer_tax_id = 7;                 // Empty if they have none
+  string issue_date = 8;                      // Day it was last saved
+  string valid_until = 9;
+  string notes = 10;
+  repeated InvoiceLine lines = 11;
+  string subtotal = 12;
+  string discount = 13;
+  string itbis = 14;
+  string total = 15;
+  string invoice_id = 16;                     // Invoice it was converted into; empty if none
+  string invoice_number = 17;
+  int64 version = 18;
+  google.protobuf.Timestamp created_at = 19;
+  google.protobuf.Timestamp updated_at = 20;
+}
+
+message QuoteSummary {
+  string id = 1;
+  string number = 2;
+  QuoteStatus status = 3;
+  string customer_name = 4;
+  string issue_date = 5;
+  string valid_until = 6;
+  string total = 7;
+}
+
+message ListQuotesResponse {
+  repeated QuoteSummary quotes = 1;
+  InvoicePageInfo page = 2;
+}

@@ -11,6 +11,7 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useRole } from '@/features/company/usePermission'
 import { useGetMeQuery, useGetMyCompaniesQuery } from '@/features/session/sessionApi'
 import { getErrorMessage } from '@/shared/api'
+import { featureFlags } from '@/shared/config/env'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useToast } from '@/shared/components/Toast'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
@@ -20,40 +21,48 @@ import { formatDate } from '@/shared/lib/formatDate'
 import { initials } from '@/shared/lib/initials'
 import { runAfterUnsavedCheck } from '@/shared/lib/unsavedChanges'
 import { ROLE_LABELS, type UserBody } from '@/shared/types/session'
-import { Alert, Button, DetailList, PageHeader, Panel, Spinner, StatusBadge, TextField } from '@/shared/ui'
+import { Alert, Button, DetailList, PageHeader, Panel, SelectField, Spinner, StatusBadge, TextField } from '@/shared/ui'
 import { ChangePasswordDialog } from './ChangePasswordDialog'
 import { useUpdateMeMutation } from './profileApi'
 import styles from './ProfilePage.module.css'
+import { locale, LOCALES, switchLanguage, translator } from '@/shared/i18n'
+
+const common = translator('common')
+const t = translator('profile')
+
+/** Each language is named in its own language: whoever looks for it may not understand the current one. */
+// eslint-disable-next-line no-restricted-syntax -- they are not translated
+const LANGUAGE_OPTIONS = [{ value: LOCALES.es, label: 'Español' }, { value: LOCALES.en, label: 'English' }]
 
 const ACTION_DONE: Readonly<Record<AccountAction, string>> = {
-  UPDATE_PROFILE: 'Tu nombre se actualizó.',
+  UPDATE_PROFILE: t('nameUpdated'),
 }
 
-/** Datos del usuario. El teléfono se guarda en SaniGest; el nombre se cambia en Keycloak. */
+/** The user's data. The phone number is stored in SaniGest; the name is changed in Keycloak. */
 export function ProfilePage() {
   const { data: me, error, isLoading, refetch } = useGetMeQuery()
   return (
     <>
-      <PageHeader title="Mi perfil" />
+      <PageHeader title={t('title')} />
       <ActionNotice />
-      {me ? <Profile me={me} /> : isLoading ? <Spinner label="Cargando perfil…" /> : (
+      {me ? <Profile me={me} /> : isLoading ? <Spinner label={t('loading')} /> : (
         <Alert variant="error">
           <p>{getErrorMessage(error)}</p>
-          <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>
+          <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
         </Alert>
       )}
     </>
   )
 }
 
-/** Resultado de lo que se acaba de hacer en Keycloak; se muestra una sola vez. Cancelar no necesita aviso. */
+/** Result of what was just done in Keycloak; it is shown only once. Canceling needs no notice. */
 function ActionNotice() {
   const [result] = useState<AccountActionResult | null>(peekAccountAction)
   useEffect(clearAccountAction, [])
   if (result === null || result.status === 'cancelled') return null
   return result.status === 'success'
     ? <Alert variant="success">{ACTION_DONE[result.action]}</Alert>
-    : <Alert variant="error">No se pudo completar el cambio. Intenta nuevamente.</Alert>
+    : <Alert variant="error">{t('actionFailed')}</Alert>
 }
 
 function Profile({ me }: { me: UserBody }) {
@@ -77,7 +86,7 @@ function Profile({ me }: { me: UserBody }) {
 
   return (
     <>
-      {leaveFailed && <Alert variant="error">No fue posible conectar con el servicio de autenticación. Intenta nuevamente.</Alert>}
+      {leaveFailed && <Alert variant="error">{t('authUnavailable')}</Alert>}
       <Panel className={styles.panel}>
         <div className={styles.head}>
           <div className={styles.avatar} aria-hidden="true">{initials(`${me.firstName.trim()[0] ?? ''} ${me.lastName.trim()[0] ?? ''}`)}</div>
@@ -85,22 +94,50 @@ function Profile({ me }: { me: UserBody }) {
             <h2>{fullName}</h2>
             <p>{me.email}</p>
           </div>
-          <Button variant="secondary" disabled={leaving} onClick={() => openKeycloak('UPDATE_PROFILE')}>Cambiar nombre</Button>
+          <Button variant="secondary" disabled={leaving} onClick={() => openKeycloak('UPDATE_PROFILE')}>{t('changeName')}</Button>
         </div>
-        <h3>Información de la cuenta</h3>
+        <h3>{t('accountInfo')}</h3>
         <DetailList items={[
-          { label: 'Correo', value: <>{me.email} {me.emailVerified && <StatusBadge>Verificado</StatusBadge>}</> },
-          { label: 'Empresa activa', value: companies?.find((c) => c.companyId === companyId)?.companyName },
-          { label: 'Rol en la empresa', value: role && ROLE_LABELS[role] },
-          { label: 'Miembro desde', value: formatDate(me.createdAt) },
+          { label: t('email'), value: <>{me.email} {me.emailVerified && <StatusBadge>{t('verified')}</StatusBadge>}</> },
+          { label: t('activeCompany'), value: companies?.find((c) => c.companyId === companyId)?.companyName },
+          { label: t('companyRole'), value: role && ROLE_LABELS[role] },
+          { label: t('memberSince'), value: formatDate(me.createdAt) },
         ]} />
-        <p className={styles.note}>Usas tu correo para iniciar sesión, por eso no se puede cambiar.</p>
+        <p className={styles.note}>{t('emailNote')}</p>
       </Panel>
 
       <ContactPanel phone={me.phone ?? ''} />
 
+      {featureFlags.english && <LanguagePanel />}
+
       <SecurityPanel email={me.email} />
     </>
+  )
+}
+
+/** It is saved on the user, so that it applies on all their devices, and reloads the page with the new language. */
+function LanguagePanel() {
+  const [updateMe] = useUpdateMeMutation()
+  const [notice, setNotice] = useState<string | null>(null)
+  const [change, saving] = useSingleSubmit(async (next: string) => {
+    setNotice(null)
+    try {
+      await updateMe({ locale: next }).unwrap()
+      if (!switchLanguage(next)) setNotice(t('languageBlocked'))
+    } catch (error) {
+      setNotice(getErrorMessage(error))
+    }
+  })
+  return (
+    <Panel className={styles.panel}>
+      <h3>{t('language')}</h3>
+      {notice && <Alert variant="error">{notice}</Alert>}
+      <SelectField label={t('language')} hint={t('languageNote')} options={LANGUAGE_OPTIONS} value={locale} disabled={saving}
+        onChange={(event) => {
+          const next = event.target.value
+          runAfterUnsavedCheck(() => void change(next))
+        }} />
+    </Panel>
   )
 }
 
@@ -109,13 +146,13 @@ function SecurityPanel({ email }: { email: string }) {
   const [toast, showToast] = useToast()
   return (
     <Panel className={styles.panel}>
-      <h3>Seguridad</h3>
-      <p className={styles.note}>Te pediremos tu contraseña actual para confirmar que eres tú.</p>
-      <Button variant="secondary" onClick={() => setOpen(true)}>Cambiar contraseña</Button>
+      <h3>{t('security')}</h3>
+      <p className={styles.note}>{t('securityNote')}</p>
+      <Button variant="secondary" onClick={() => setOpen(true)}>{t('changePassword')}</Button>
       {open && (
         <ChangePasswordDialog email={email} onClose={() => setOpen(false)} onChanged={() => {
           setOpen(false)
-          showToast('Contraseña actualizada')
+          showToast(t('passwordUpdated'))
         }} />
       )}
       {toast}
@@ -138,7 +175,7 @@ function ContactPanel({ phone }: { phone: string }) {
     try {
       const saved = await updateMe({ phone: values.phone || null }).unwrap()
       reset({ phone: saved.phone ?? '' })
-      showToast('Teléfono actualizado')
+      showToast(t('phoneUpdated'))
     } catch (error) {
       setNotice(applyServerErrors(error, setError, ['phone']))
     }
@@ -146,12 +183,12 @@ function ContactPanel({ phone }: { phone: string }) {
 
   return (
     <Panel className={styles.panel}>
-      <h3>Contacto</h3>
+      <h3>{t('contact')}</h3>
       {notice && <Alert variant="error">{notice}</Alert>}
       <form className={styles.form} onSubmit={(event) => void handleSubmit(submit)(event)} noValidate>
-        <TextField label="Teléfono" type="tel" autoComplete="tel" placeholder="809-555-1234" hint="Opcional. Déjalo vacío para quitarlo."
+        <TextField label={t('phone')} type="tel" autoComplete="tel" placeholder="809-555-1234" hint={t('phoneHint')}
           {...register('phone')} error={errors.phone?.message} />
-        <Button type="submit" loading={saving} loadingText="Guardando…" disabled={!isDirty}>Guardar cambios</Button>
+        <Button type="submit" loading={saving} loadingText={common('saving')} disabled={!isDirty}>{common('saveChanges')}</Button>
       </form>
       <UnsavedChangesDialog when={isDirty} />
       {toast}

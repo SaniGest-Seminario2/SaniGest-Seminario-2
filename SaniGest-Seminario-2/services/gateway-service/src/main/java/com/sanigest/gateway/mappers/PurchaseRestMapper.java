@@ -1,7 +1,9 @@
 package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.purchasing.v1.AddedTaxes;
 import com.sanigest.contract.purchasing.v1.AssetCategory;
+import com.sanigest.contract.purchasing.v1.CostType;
 import com.sanigest.contract.purchasing.v1.ExpenseCategory;
 import com.sanigest.contract.purchasing.v1.ListPurchasesResponse;
 import com.sanigest.contract.purchasing.v1.PaymentCondition;
@@ -13,20 +15,29 @@ import com.sanigest.contract.purchasing.v1.PurchaseResponse;
 import com.sanigest.contract.purchasing.v1.PurchaseSort;
 import com.sanigest.contract.purchasing.v1.PurchaseStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseSummary;
+import com.sanigest.contract.purchasing.v1.PurchaseTaxes;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.ReceiptType;
 import com.sanigest.contract.purchasing.v1.Reception;
 import com.sanigest.contract.purchasing.v1.ReceptionStatus;
 import com.sanigest.contract.purchasing.v1.RegisterReceptionResponse;
+import com.sanigest.contract.purchasing.v1.SupplierNote;
+import com.sanigest.contract.purchasing.v1.SupplierNoteKind;
+import com.sanigest.contract.purchasing.v1.SupplierNotes;
+import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
+import com.sanigest.gateway.dtos.AddedTaxesBody;
 import com.sanigest.gateway.dtos.PurchaseBody;
 import com.sanigest.gateway.dtos.PurchaseExpenseBody;
 import com.sanigest.gateway.dtos.PurchaseLineBody;
 import com.sanigest.gateway.dtos.PurchaseListItemBody;
 import com.sanigest.gateway.dtos.PurchasePageBody;
 import com.sanigest.gateway.dtos.PurchaseReceptionsBody;
+import com.sanigest.gateway.dtos.PurchaseTaxesBody;
 import com.sanigest.gateway.dtos.PurchaseTotalsBody;
 import com.sanigest.gateway.dtos.ReceptionBody;
 import com.sanigest.gateway.dtos.RegisteredReceptionBody;
+import com.sanigest.gateway.dtos.SupplierNoteBody;
+import com.sanigest.gateway.dtos.SupplierNotesBody;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -35,8 +46,8 @@ import java.time.Instant;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de compras y gastos. En REST los enums van sin prefijo ({@code EXPENSE}); en el contrato, con
- * él ({@code PURCHASE_TYPE_EXPENSE}). Un valor desconocido en la respuesta indica contratos desalineados (INTERNAL).
+ * REST ↔ gRPC translation of purchases and expenses. In REST enums have no prefix ({@code EXPENSE}); in the contract,
+ * they do ({@code PURCHASE_TYPE_EXPENSE}). An unknown value in the response means misaligned contracts (INTERNAL).
  */
 public final class PurchaseRestMapper {
 
@@ -49,6 +60,9 @@ public final class PurchaseRestMapper {
     public static final String EXPENSE_CATEGORIES = "ELECTRICITY, RENT, TELECOM, TRANSPORT, MAINTENANCE, ADVERTISING, "
         + "PROFESSIONAL_SERVICES, OTHER";
     public static final String ASSET_CATEGORIES = "IT_EQUIPMENT, FURNITURE, MACHINERY, VEHICLES, OTHER";
+    public static final String COST_TYPES = "PERSONNEL, WORK_SUPPLIES_SERVICES, LEASES, FIXED_ASSETS, REPRESENTATION, "
+        + "OTHER_DEDUCTIONS, FINANCIAL, EXTRAORDINARY, COST_OF_SALES, ASSET_ACQUISITION, INSURANCE";
+    public static final String NOTE_KINDS = "CREDIT, DEBIT";
     public static final String SORTS = "-documentDate, documentDate";
 
     private static final String TYPE = "PURCHASE_TYPE_";
@@ -60,6 +74,9 @@ public final class PurchaseRestMapper {
     private static final String RECEPTION_STATUS = "RECEPTION_STATUS_";
     private static final String EXPENSE_CATEGORY = "EXPENSE_CATEGORY_";
     private static final String ASSET_CATEGORY = "ASSET_CATEGORY_";
+    private static final String COST_TYPE = "COST_TYPE_";
+    private static final String NOTE_KIND = "SUPPLIER_NOTE_KIND_";
+    private static final String PAYMENT_METHOD = "SUPPLIER_PAYMENT_METHOD_";
 
     private PurchaseRestMapper() {}
 
@@ -95,7 +112,15 @@ public final class PurchaseRestMapper {
         return parse(value, ASSET_CATEGORY, AssetCategory.class, AssetCategory.ASSET_CATEGORY_UNSPECIFIED);
     }
 
-    /** {@code -documentDate} (más recientes primero, por defecto) o {@code documentDate}. */
+    public static CostType parseCostType(String value) {
+        return parse(value, COST_TYPE, CostType.class, CostType.COST_TYPE_UNSPECIFIED);
+    }
+
+    public static SupplierNoteKind parseNoteKind(String value) {
+        return parse(value, NOTE_KIND, SupplierNoteKind.class, SupplierNoteKind.SUPPLIER_NOTE_KIND_UNSPECIFIED);
+    }
+
+    /** {@code -documentDate} (most recent first, default) or {@code documentDate}. */
     public static PurchaseSort parseSort(String value) {
         return switch (value) {
             case "-documentDate" -> PurchaseSort.PURCHASE_SORT_DOCUMENT_DATE_DESC;
@@ -124,6 +149,8 @@ public final class PurchaseRestMapper {
             s.getDocumentDate(),
             domainName(s.getType(), TYPE),
             s.getTotal(),
+            s.getCredited(),
+            s.getDebited(),
             s.getBalance(),
             paymentStatus(s.getPaymentStatus()),
             domainName(s.getStatus(), STATUS));
@@ -145,8 +172,11 @@ public final class PurchaseRestMapper {
             domainName(r.getPaymentCondition(), PAYMENT_CONDITION),
             emptyToNull(r.getDueDate()),
             emptyToNull(r.getNotes()),
+            paymentMethod(r.getPaymentMethod()),
+            emptyToNull(r.getPaymentAccountId()),
+            emptyToNull(r.getPaymentReference()),
             r.getLinesList().stream().map(PurchaseRestMapper::line).toList(),
-            // Opcionales por tipo: UNSPECIFIED significa "no aplica", no un contrato desalineado.
+            // Optional per type: UNSPECIFIED means "not applicable", not a misaligned contract.
             r.getReceptionStatus() == ReceptionStatus.RECEPTION_STATUS_UNSPECIFIED ? null
                 : domainName(r.getReceptionStatus(), RECEPTION_STATUS),
             emptyToNull(r.getWarehouse()),
@@ -159,16 +189,33 @@ public final class PurchaseRestMapper {
                 r.getExpense().getItbisRate(),
                 r.getExpense().getItbis(),
                 r.getExpense().getTotal()) : null,
+            domainName(r.getCostType(), COST_TYPE),
+            r.getGoodsAmount(),
+            r.getServicesAmount(),
             r.getSubtotal(),
             r.getDiscount(),
             r.getItbis(),
             r.getTotal(),
+            r.getCredited(),
+            r.getDebited(),
             r.getBalance(),
             paymentStatus(r.getPaymentStatus()),
             r.getVersion(),
             r.getCreatedBy(),
             r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
-            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null);
+            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
+            r.getIsrWithheld(),
+            r.getItbisWithheld(),
+            taxes(r.getTaxes()));
+    }
+
+    static PurchaseTaxesBody taxes(PurchaseTaxes t) {
+        return new PurchaseTaxesBody(t.getSelectiveTax(), t.getOtherTaxes(), t.getLegalTip(), t.getItbisToCost(),
+            t.getItbisProportional());
+    }
+
+    static AddedTaxesBody taxes(AddedTaxes t) {
+        return new AddedTaxesBody(t.getSelectiveTax(), t.getOtherTaxes(), t.getLegalTip());
     }
 
     public static PurchaseReceptionsBody receptions(PurchaseReceptions r) {
@@ -190,13 +237,36 @@ public final class PurchaseRestMapper {
             r.getCreatedBy(), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null);
     }
 
+    public static SupplierNotesBody notes(SupplierNotes r) {
+        return new SupplierNotesBody(r.getPurchaseId(), r.getPurchaseVersion(),
+            r.getNotesList().stream().map(PurchaseRestMapper::note).toList(),
+            r.getReturnableList().stream().map(p -> new ReceptionBody.Line(p.getProductId(), p.getProductName(),
+                p.getQuantity())).toList());
+    }
+
+    public static SupplierNoteBody note(SupplierNote n) {
+        return new SupplierNoteBody(n.getId(), n.getNumber(), domainName(n.getKind(), NOTE_KIND), n.getNcf(),
+            n.getNoteDate(), n.getReason(), n.getGoodsAmount(), n.getServicesAmount(), n.getItbis(),
+            taxes(n.getTaxes()), n.getTotal(), n.getSettled(), paymentMethod(n.getPaymentMethod()), emptyToNull(n.getPaymentAccountId()),
+            emptyToNull(n.getPaymentReference()),
+            n.getReturnedList().stream().map(l -> new ReceptionBody.Line(l.getProductId(), l.getProductName(),
+                l.getQuantity())).toList(),
+            n.getCreatedBy(), n.hasCreatedAt() ? instant(n.getCreatedAt()) : null);
+    }
+
+    /** Without a method: on credit, or a note that moved no money. */
+    private static String paymentMethod(SupplierPaymentMethod value) {
+        return value == SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED ? null
+            : domainName(value, PAYMENT_METHOD);
+    }
+
     private static PurchaseLineBody line(PurchaseLine l) {
         return new PurchaseLineBody(emptyToNull(l.getProductId()), emptyToNull(l.getProductName()),
             emptyToNull(l.getDescription()), l.getQuantity(), l.getUnitCost(), l.getDiscountPercent(),
             l.getItbisRate(), l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal());
     }
 
-    /** Los borradores no tienen estado de pago. */
+    /** Drafts have no payment status. */
     private static String paymentStatus(PurchasePaymentStatus value) {
         return value == PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_UNSPECIFIED ? null
             : domainName(value, PAYMENT_STATUS);

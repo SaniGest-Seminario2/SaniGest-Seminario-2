@@ -1,8 +1,8 @@
-"""Pool de conexiones y migraciones.
+"""Connection pool and migrations.
 
-Las migraciones son archivos ``app/db/migrations/NNN_nombre.sql`` que se aplican en orden al arrancar, cada uno en su
-transacción, y quedan anotados en ``schema_migrations``. Un archivo aplicado no se modifica: los cambios van en uno
-nuevo. Un bloqueo consultivo evita que dos réplicas migren a la vez.
+The migrations are ``app/db/migrations/NNN_name.sql`` files applied in order at startup, each in its own transaction,
+and noted in ``schema_migrations``. An applied file is not modified: changes go in a new one. An advisory lock
+prevents two replicas from migrating at the same time.
 """
 
 import logging
@@ -16,7 +16,7 @@ from app.config.settings import Settings
 
 log = logging.getLogger(__name__)
 
-_MIGRATION_LOCK = 7_310_001  # identificador arbitrario y fijo del bloqueo consultivo
+_MIGRATION_LOCK = 7_310_001  # arbitrary and fixed identifier of the advisory lock
 
 
 def conninfo(settings: Settings) -> str:
@@ -26,7 +26,7 @@ def conninfo(settings: Settings) -> str:
 
 
 def create_pool(settings: Settings) -> AsyncConnectionPool:
-    # open=False: se abre en el lifespan; si la base no está, el servicio arranca igual y readiness queda en DOWN.
+    # open=False: it is opened in the lifespan; without the database the service starts anyway and readiness stays DOWN.
     return AsyncConnectionPool(conninfo(settings), min_size=1, max_size=settings.db_pool_max, open=False)
 
 
@@ -37,7 +37,7 @@ def _migrations() -> list[tuple[str, str]]:
 
 
 async def migrate(conn: AsyncConnection) -> list[str]:
-    """Aplica las migraciones pendientes. Devuelve las que aplicó."""
+    """Applies the pending migrations. Returns the ones it applied."""
     applied: list[str] = []
     async with conn.transaction():
         await conn.execute("SELECT pg_advisory_xact_lock(%s)", (_MIGRATION_LOCK,))
@@ -54,5 +54,5 @@ async def migrate(conn: AsyncConnection) -> list[str]:
             await conn.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (version,))
             applied.append(version)
     for version in applied:
-        log.info("Migración aplicada: %s", version)
+        log.info("Migration applied: %s", version)
     return applied

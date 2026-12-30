@@ -1,18 +1,16 @@
 package com.sanigest.company.enums;
 
 /**
- * Tipos de comprobante fiscal (NCF) que la empresa puede emitir. Solo los habilita: los rangos autorizados y sus
- * vencimientos se administran aparte. Se persisten por nombre, que coincide con el prefijo del NCF.
+ * Fiscal receipts (NCF) the company issues on its invoices. It only enables them: the authorized ranges and their
+ * expiries are managed separately. The credit note is not chosen: it corrects any invoice. They are persisted by name, which matches the NCF's prefix.
  */
 public enum FiscalReceiptType {
-    /** Crédito fiscal (exige RNC del cliente). */
+    /** Tax credit (requires the customer's RNC). */
     B01,
-    /** Consumo. */
+    /** Consumer. */
     B02,
-    /** Nota de crédito. */
-    B04,
-    /** Régimen especial. */
+    /** Special regimes. */
     B14,
-    /** Gubernamental. */
+    /** Governmental. */
     B15
 }

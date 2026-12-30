@@ -1,6 +1,6 @@
-# Bucket del estado remoto de Terraform. Se aplica una sola vez, con estado local (este directorio no tiene backend):
+# Bucket for Terraform's remote state. Applied only once, with local state (this directory has no backend):
 #   terraform init && terraform apply
-# Su salida "bucket" alimenta el backend de ../ (backend.hcl).
+# Its "bucket" output feeds the backend in ../ (backend.hcl).
 terraform {
   required_version = ">= 1.10"
   required_providers {
@@ -25,11 +25,11 @@ provider "aws" {
 
 data "aws_caller_identity" "current" {}
 
-# El ID de cuenta hace el nombre único globalmente sin depender de sufijos aleatorios.
+# The account ID makes the name globally unique without depending on random suffixes.
 resource "aws_s3_bucket" "state" {
   bucket = "sanigest-tfstate-${data.aws_caller_identity.current.account_id}"
 
-  # El estado contiene el inventario completo: borrarlo por accidente deja la infraestructura huérfana.
+  # The state contains the full inventory: deleting it by accident leaves the infrastructure orphaned.
   lifecycle {
     prevent_destroy = true
   }
@@ -59,7 +59,7 @@ resource "aws_s3_bucket_public_access_block" "state" {
   restrict_public_buckets = true
 }
 
-# Versiones antiguas del estado: se conservan 30 días para poder recuperar un estado dañado sin acumular coste.
+# Old versions of the state: kept for 30 days so that a damaged state can be recovered without accumulating cost.
 resource "aws_s3_bucket_lifecycle_configuration" "state" {
   bucket = aws_s3_bucket.state.id
   rule {

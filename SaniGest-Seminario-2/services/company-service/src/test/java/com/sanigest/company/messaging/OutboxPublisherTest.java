@@ -38,8 +38,9 @@ import com.sanigest.company.policy.OutboxRetryPolicy;
 import com.sanigest.company.service.OutboxStateService;
 
 /**
- * Publicador sin broker: {@link MessagingService} simulado con {@link CompletableFuture} controlados. Las
- * esperas usan {@code verify(..., timeout(..))}, sin {@code Thread.sleep}.
+ * Publisher without a broker: simulated {@link MessagingService} with controlled
+ * {@link CompletableFuture}s. The waits use {@code verify(..., timeout(..))}, without
+ * {@code Thread.sleep}.
  */
 class OutboxPublisherTest {
 
@@ -71,7 +72,7 @@ class OutboxPublisherTest {
 
     private OutboxPublisher publisher(OutboxPublisherProperties props) {
         executor = Executors.newFixedThreadPool(props.maxConcurrency());
-        // random = 1.0: retardo = base exacta (5s en el primer intento).
+        // random = 1.0: delay = exact base (5s on the first attempt).
         var policy = new OutboxRetryPolicy(props, () -> 1.0);
         publisher = new OutboxPublisher(() -> messaging, claims, state, policy, props, metrics, CLOCK, executor,
             new OutboxLogThrottle(Duration.ofMinutes(1), CLOCK));
@@ -114,10 +115,10 @@ class OutboxPublisherTest {
         assertEquals(1, publisher().publishAvailableEvents());
 
         verify(state, timeout(WAIT)).markPublished(event.eventId(), event.claimId());
-        // Mismo topic, misma clave (invitationId), mismo eventId y exactamente el JSON almacenado.
+        // Same topic, same key (invitationId), same eventId and exactly the stored JSON.
         verify(messaging).publishSerialized("company.invitation.delivery.v1", event.partitionKey(),
             event.eventId().toString(), PAYLOAD);
-        // Nunca se reserializa un DomainEvent (no hay doble serialización).
+        // A DomainEvent is never reserialized (there is no double serialization).
         verify(messaging, never()).publish(anyString(), any(DomainEvent.class));
         verify(messaging, never()).publish(anyString(), anyString(), any(DomainEvent.class));
         assertEquals(1.0, count(OutboxMetrics.PUBLISH_SUCCESS));
@@ -149,7 +150,7 @@ class OutboxPublisherTest {
 
         publisher().publishAvailableEvents();
 
-        // Segundo intento: base 10s, sin jitter → ahora + 10s.
+        // Second attempt: base 10s, without jitter → now + 10s.
         verify(state, timeout(WAIT)).scheduleRetry(event.eventId(), event.claimId(), NOW.plusSeconds(10),
             "KAFKA_RETRIABLE:NetworkException");
         verify(state, never()).markPublished(any(), any());
@@ -167,8 +168,8 @@ class OutboxPublisherTest {
         publisher(props(1, Duration.ofMillis(100), 10, Duration.ofSeconds(5))).publishAvailableEvents();
 
         verify(state, timeout(WAIT)).scheduleRetry(event.eventId(), event.claimId(), NOW.plusSeconds(5), "PUBLISH_TIMEOUT");
-        // Kafka confirma después del timeout: resultado ambiguo; no se toca el estado (el reintento reutilizará
-        // el mismo eventId).
+        // Kafka confirms after the timeout: ambiguous result; the status is not touched (the retry will reuse
+        // the same eventId).
         future.complete(null);
         verify(state, after(200).never()).markPublished(any(), any());
     }
@@ -192,7 +193,7 @@ class OutboxPublisherTest {
     @Test
     void permanentErrorMarksFailedOnFirstAttempt() {
         var event = event(1);
-        stubPublish(event).completeExceptionally(new IllegalArgumentException("El payload debe ser un objeto JSON"));
+        stubPublish(event).completeExceptionally(new IllegalArgumentException("The payload must be a JSON object"));
         claimReturns(event);
         when(state.markFailed(any(), any(), anyString())).thenReturn(true);
 
@@ -233,7 +234,7 @@ class OutboxPublisherTest {
         claimReturns(event);
         when(state.markPublished(any(), any())).thenReturn(true);
         publisher().publishAvailableEvents();
-        // El ciphertext sale exactamente como se guardó.
+        // The ciphertext goes out exactly as it was stored.
         verify(messaging, timeout(WAIT)).publishSerialized(anyString(), anyString(), anyString(),
             eq(PAYLOAD));
     }
@@ -245,7 +246,7 @@ class OutboxPublisherTest {
         var ok = event(1);
         stubPublish(ok).complete(null);
         when(messaging.publishSerialized(eq(failing.topic()), eq(failing.partitionKey()), eq(failing.eventId().toString()), anyString()))
-            .thenThrow(new IllegalStateException("fallo síncrono"));
+            .thenThrow(new IllegalStateException("synchronous failure"));
         claimReturns(failing, ok);
         when(state.scheduleRetry(any(), any(), any(), anyString())).thenReturn(true);
         when(state.markPublished(any(), any())).thenReturn(true);
@@ -271,7 +272,7 @@ class OutboxPublisherTest {
         verify(claims).claimAvailableEvents(2);
         assertEquals(2, publisher.inFlight());
 
-        // Sin capacidad libre: no se reclama nada (no se consumen intentos ni leases).
+        // Without free capacity: nothing is claimed (neither attempts nor leases are consumed).
         assertEquals(0, publisher.publishAvailableEvents());
         verify(claims, times(1)).claimAvailableEvents(anyInt());
 
@@ -311,7 +312,7 @@ class OutboxPublisherTest {
     void unavailableProducerDoesNotClaimEvents() {
         var props = props(5, Duration.ofSeconds(5), 10, Duration.ofSeconds(5));
         executor = Executors.newFixedThreadPool(1);
-        var publisher = new OutboxPublisher(() -> { throw new IllegalStateException("sin DNS"); }, claims, state,
+        var publisher = new OutboxPublisher(() -> { throw new IllegalStateException("no DNS"); }, claims, state,
             new OutboxRetryPolicy(props, () -> 1.0), props, metrics, CLOCK, executor,
             new OutboxLogThrottle(Duration.ofMinutes(1), CLOCK));
 
@@ -354,7 +355,7 @@ class OutboxPublisherTest {
         publisher().publishAvailableEvents();
 
         verify(state, timeout(WAIT)).markPublished(event.eventId(), event.claimId());
-        // Ni reintento ni FAILED: el evento sigue PROCESSING y el lease lo recuperará (con el mismo eventId).
+        // Neither retry nor FAILED: the event is still PROCESSING and the lease will recover it (with the same eventId).
         verify(state, after(200).never()).scheduleRetry(any(), any(), any(), anyString());
         verify(state, never()).markFailed(any(), any(), anyString());
         assertEquals(0, publisher.inFlight());
@@ -384,7 +385,7 @@ class OutboxPublisherTest {
     @Test
     void shutdownTimeoutInterruptsWithoutTouchingState() throws Exception {
         var event = event(1);
-        stubPublish(event); // nunca se confirma
+        stubPublish(event); // it is never confirmed
         claimReturns(event);
         var publisher = publisher(props(1, Duration.ofSeconds(30), 10, Duration.ofMillis(100)));
         publisher.publishAvailableEvents();
@@ -393,7 +394,7 @@ class OutboxPublisherTest {
         CompletableFuture.runAsync(publisher::stop).get(WAIT, TimeUnit.MILLISECONDS);
 
         assertTrue(executor.isShutdown());
-        // Ni PUBLISHED ni reintento: el lease vencerá y otro ciclo lo recuperará.
+        // Neither PUBLISHED nor retry: the lease will expire and another cycle will recover it.
         verifyNoInteractions(state);
     }
 

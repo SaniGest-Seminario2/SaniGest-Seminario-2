@@ -1,5 +1,5 @@
 package com.sanigest.company.dtos;
 
-/** Resultado de una transferencia de propiedad: el OWNER saliente (ahora ADMIN) y el entrante. */
+/** Result of an ownership transfer: the outgoing OWNER (now ADMIN) and the incoming one. */
 public record OwnershipTransfer(Long companyId, MembershipView previousOwner, MembershipView newOwner) {
 }

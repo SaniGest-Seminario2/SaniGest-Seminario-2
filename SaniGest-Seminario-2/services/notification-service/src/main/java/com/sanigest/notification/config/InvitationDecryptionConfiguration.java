@@ -11,16 +11,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Descifrado de tokens de invitación: proveedor de claves e indicador de salud.
+ * Decryption of invitation tokens: key provider and health indicator.
  * <p>
- * <b>Estrategia ante configuración inválida</b> (descifrado habilitado, claves ausentes o mal formadas): el servicio
- * arranca igualmente, el consumidor Kafka y el Inbox siguen persistiendo eventos (con su material cifrado intacto),
- * se registra el motivo <b>una sola vez</b> (sin valores) y el indicador {@code invitationDecryption} pasa a DOWN, lo
- * que deja la readiness en DOWN. La liveness no depende de él: una clave mal provisionada no provoca reinicios en
- * bucle. Ningún componente se comporta como si el descifrado estuviera disponible.
+ * <b>Strategy for an invalid configuration</b> (decryption enabled, missing or malformed keys): the service starts
+ * anyway, the Kafka consumer and the Inbox keep persisting events (with their encrypted material intact), the reason
+ * is logged <b>only once</b> (without values) and the {@code invitationDecryption} indicator goes DOWN, which leaves
+ * readiness DOWN. Liveness does not depend on it: a badly provisioned key does not cause a restart loop. No component
+ * behaves as if decryption were available.
  * <p>
- * Disponibilidades independientes: PostgreSQL ({@code db}), Kafka (el consumidor reintenta en su hilo), descifrado
- * ({@code invitationDecryption}) y, en el futuro, SMTP.
+ * Independent availabilities: PostgreSQL ({@code db}), Kafka (the consumer retries on its thread), decryption
+ * ({@code invitationDecryption}) and, in the future, SMTP.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(InvitationDecryptionProperties.class)
@@ -32,15 +32,15 @@ public class InvitationDecryptionConfiguration {
     public ConfiguredDecryptionKeyProvider decryptionKeyProvider(InvitationDecryptionProperties properties) {
         var provider = ConfiguredDecryptionKeyProvider.from(properties);
         switch (provider.state()) {
-            case DISABLED -> log.info("Descifrado de invitaciones deshabilitado");
-            case AVAILABLE -> log.info("Descifrado de invitaciones disponible: keyIds={}", provider.authorizedKeyIds());
-            case MISCONFIGURED -> log.error("Descifrado de invitaciones NO disponible por configuración inválida: {}",
+            case DISABLED -> log.info("Invitation decryption disabled");
+            case AVAILABLE -> log.info("Invitation decryption available: keyIds={}", provider.authorizedKeyIds());
+            case MISCONFIGURED -> log.error("Invitation decryption NOT available due to invalid configuration: {}",
                 provider.configurationError());
         }
         return provider;
     }
 
-    /** Contribuye como {@code invitationDecryption}: UP disponible, DOWN mal configurado, UNKNOWN deshabilitado. */
+    /** It contributes as {@code invitationDecryption}: UP available, DOWN misconfigured, UNKNOWN disabled. */
     @Bean
     public HealthIndicator invitationDecryptionHealthIndicator(ConfiguredDecryptionKeyProvider provider) {
         return () -> switch (provider.state()) {

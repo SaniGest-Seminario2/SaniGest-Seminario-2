@@ -7,6 +7,7 @@ import com.sanigest.billing.config.PostgreSqlTestConfig;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.InvoiceIssuer;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.billing.entity.ElectronicInvoice;
@@ -22,6 +23,7 @@ import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.support.Invoices;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,7 +38,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Emisión, envío, rechazo y reenvío con el proveedor simulado y PostgreSQL real. */
+import tools.jackson.databind.json.JsonMapper;
+
+/** Issue, submission, rejection and resending with the simulated provider and a real PostgreSQL. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -59,16 +63,19 @@ class ElectronicInvoiceIntegrationTest {
 
     @BeforeEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         jdbc.update("DELETE FROM invoice_payments");
         jdbc.update("DELETE FROM electronic_simulations");
         repository.deleteAll();
         for (var table : List.of("invoice_sequences", "ncf_sequences", "invoice_usage", "outbox_events")) {
             jdbc.update("DELETE FROM " + table);
         }
+        NcfRanges.load(jdbc);
     }
 
     private Invoice issue(InvoiceCommand values, InvoiceCustomer customer) {
-        return service.create(new CreateInvoiceCommand(values, UUID.randomUUID(), 0, ISSUER), customer, ITEMS, ACTOR, MAILING);
+        return service.create(new CreateInvoiceCommand(values, UUID.randomUUID(), 0,
+            new InvoiceIssuer("Ferretería Central", ISSUER, true)), customer, ITEMS, ACTOR, MAILING);
     }
 
     private Invoice issue() {
@@ -106,6 +113,14 @@ class ElectronicInvoiceIntegrationTest {
         assertTrue(sent.getQrUrl().contains("ENCF=E310000000100"));
         assertNull(sent.getNextAttemptAt());
         assertEquals(1, mails());
+        var mail = JsonMapper.builder().build().readValue(jdbc.queryForObject(
+            "SELECT payload::text FROM outbox_events WHERE topic = ?", String.class, InvoiceIssuedEvent.DEFAULT_TOPIC),
+            InvoiceIssuedEvent.class).data();
+        assertEquals(ISSUER, mail.companyTaxId());
+        // The signature carries the nanoseconds that PostgreSQL rounds: it is compared separately.
+        assertNotNull(mail.electronic().signedAt());
+        assertEquals(new InvoiceIssuedEvent.Electronic(sent.getSecurityCode(), sent.getQrUrl(),
+            mail.electronic().signedAt(), true), mail.electronic());
     }
 
     @Test
@@ -158,7 +173,7 @@ class ElectronicInvoiceIntegrationTest {
         assertEquals(ElectronicInvoiceService.WAITING, state(invoice).getMessage());
         var first = state(invoice).getNextAttemptAt();
         sender.sendDue();
-        assertEquals(first, state(invoice).getNextAttemptAt(), "aún no toca reintentar");
+        assertEquals(first, state(invoice).getNextAttemptAt(), "not time to retry yet");
 
         simulation.set(10, SimulatedResult.IN_PROCESS);
         dueNow();
@@ -188,11 +203,11 @@ class ElectronicInvoiceIntegrationTest {
         sequences.setRange(10, "E31", 7, 100, null);
         assertEquals("E310000000007", issue().getNcf());
 
-        var e31 = sequences.list(10).get(2);
+        var e31 = sequences.list(10).get(5);
         assertEquals("E31", e31.series());
         assertEquals(8, e31.next());
         assertEquals(100, e31.rangeEnd());
-        assertEquals(1, sequences.list(11).get(2).next());
+        assertEquals(1, sequences.list(11).get(5).next());
     }
 
     @Test

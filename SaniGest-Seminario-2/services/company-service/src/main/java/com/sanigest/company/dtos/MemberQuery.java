@@ -4,8 +4,8 @@ import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.MembershipStatus;
 
 /**
- * Filtros del listado de miembros. {@code status} nulo = ACTIVE y SUSPENDED; {@code role} nulo = todos;
- * {@code text} nulo = sin búsqueda (si no, nombre, apellido o correo, que viven en User Service).
+ * Filters of the member list. Null {@code status} = ACTIVE and SUSPENDED; null {@code role} = all; null
+ * {@code text} = no search (otherwise, first name, last name or email, which live in User Service).
  */
 public record MemberQuery(PageQuery page, MembershipStatus status, CompanyRole role, String text) {
 

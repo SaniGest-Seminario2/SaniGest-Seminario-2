@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Resume reportes JUnit XML (Surefire, pytest, Vitest): tabla con color en el log, tabla en el Summary y anotaciones.
+"""Summarizes JUnit XML reports (Surefire, pytest, Vitest): colored table in the log, table in the Summary and
+annotations.
 
-    python3 test_report.py "Título" "ruta/**/TEST-*.xml" [más patrones]
+    python3 test_report.py "Title" "path/**/TEST-*.xml" [more patterns]
 
-Solo informa: el resultado del job lo decide el paso que ejecuta las pruebas, así que siempre termina con código 0.
+It only reports: the job's result is decided by the step that runs the tests, so it always exits with code 0.
 """
 
 import glob
@@ -13,13 +14,13 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
 
-MAX_ANNOTATIONS = 10  # GitHub no muestra más por paso
+MAX_ANNOTATIONS = 10  # GitHub does not show more per step
 RESET, BOLD, DIM = "\033[0m", "\033[1m", "\033[90m"
 RED, GREEN, YELLOW, CYAN = "\033[31m", "\033[32m", "\033[33m", "\033[36m"
 
 
 def group_name(path: str) -> str:
-    """Módulo Maven (carpeta que contiene target/) o, si no lo hay, el nombre del reporte."""
+    """Maven module (folder that contains target/) or, if there is none, the report's name."""
     parts = Path(path).parts
     return parts[parts.index("target") - 1] if "target" in parts[1:] else Path(path).stem
 
@@ -34,7 +35,7 @@ def main() -> None:
     title, patterns = sys.argv[1], sys.argv[2:]
     files = sorted({f for p in patterns for f in glob.glob(p, recursive=True)})
     if not files:
-        print(f"{YELLOW}⚠  {title}: no hay reportes de pruebas{RESET}")
+        print(f"{YELLOW}⚠  {title}: no test reports found{RESET}")
         return
 
     groups: dict[str, dict[str, float]] = defaultdict(lambda: {"ok": 0, "failed": 0, "skipped": 0, "time": 0.0})
@@ -43,7 +44,7 @@ def main() -> None:
         try:
             root = ET.parse(file).getroot()
         except ET.ParseError:
-            print(f"{YELLOW}⚠  Reporte ilegible: {file}{RESET}")
+            print(f"{YELLOW}⚠  Unreadable report: {file}{RESET}")
             continue
         group = groups[group_name(file)]
         for case in root.iter("testcase"):
@@ -54,8 +55,8 @@ def main() -> None:
             if problem is not None:
                 group["failed"] += 1
                 name = f"{(case.get('classname') or '').split('.')[-1]} › {case.get('name')}"
-                message = (problem.get("message") or problem.text or "sin mensaje").strip()
-                failures.append((name, message.splitlines()[0][:300] if message else "sin mensaje"))
+                message = (problem.get("message") or problem.text or "no message").strip()
+                failures.append((name, message.splitlines()[0][:300] if message else "no message"))
             elif case.find("skipped") is not None:
                 group["skipped"] += 1
             else:
@@ -66,9 +67,9 @@ def main() -> None:
 
     def row(name: str, g: dict[str, float]) -> str:
         icon, color = ("✖", RED) if g["failed"] else ("✔", GREEN)
-        failed = f"{RED if g['failed'] else DIM}{g['failed']:>4} fallan{RESET}"
-        skipped = f"{YELLOW if g['skipped'] else DIM}{g['skipped']:>4} omitidas{RESET}"
-        return (f"{color}{icon} {name:<{width}}{RESET}  {GREEN}{g['ok']:>5} pasan{RESET}  {failed}  {skipped}"
+        failed = f"{RED if g['failed'] else DIM}{g['failed']:>4} failed{RESET}"
+        skipped = f"{YELLOW if g['skipped'] else DIM}{g['skipped']:>4} skipped{RESET}"
+        return (f"{color}{icon} {name:<{width}}{RESET}  {GREEN}{g['ok']:>5} passed{RESET}  {failed}  {skipped}"
                 f"  {DIM}{g['time']:>7.1f} s{RESET}")
 
     print(f"\n{BOLD}{CYAN}━━ {title} ━━{RESET}")
@@ -83,12 +84,12 @@ def main() -> None:
 
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         lines = [f"### {'❌' if total['failed'] else '✅'} {title}", "",
-                 "| | Pasan | Fallan | Omitidas | Tiempo |", "|---|--:|--:|--:|--:|"]
+                 "| | Passed | Failed | Skipped | Time |", "|---|--:|--:|--:|--:|"]
         rows = sorted(groups.items()) + ([("**Total**", total)] if len(groups) > 1 else [])
         lines += [f"| {'❌' if g['failed'] else '✅'} {n} | {g['ok']} | {g['failed']} | {g['skipped']} "
                   f"| {g['time']:.1f} s |" for n, g in rows]
         if failures:
-            lines += ["", "<details open><summary>Pruebas que fallan</summary>", ""]
+            lines += ["", "<details open><summary>Failed tests</summary>", ""]
             lines += [f"- `{n.replace('`', '')}`: {m.replace('<', '&lt;')}" for n, m in failures[:50]]
             lines += ["", "</details>"]
         with open(summary, "a", encoding="utf-8") as out:

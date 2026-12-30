@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-/** Fila del listado de productos y servicios. Ver {@link ProductDetailBody}. */
+/** Row of the list of products and services. See {@link ProductDetailBody}. */
 public record ProductListItemBody(
     String id,
     String sku,
@@ -14,7 +14,7 @@ public record ProductListItemBody(
     String stockStatus,
     String status
 ) {
-    /** Sin precios ni costos: un log accidental no debe revelarlos. */
+    /** No prices or costs: an accidental log must not reveal them. */
     @Override
     public String toString() {
         return "ProductListItemBody[id=" + id + ", status=" + status + "]";

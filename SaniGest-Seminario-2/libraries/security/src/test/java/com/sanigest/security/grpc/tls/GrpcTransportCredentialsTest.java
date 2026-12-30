@@ -27,8 +27,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
 /**
- * TLS y mTLS reales (Netty) con certificados efímeros: validación de cadena, de hostname y del certificado de cliente.
- * No hay trust-all en ninguna rama.
+ * Real TLS and mTLS (Netty) with ephemeral certificates: validation of the chain, the hostname and the client
+ * certificate.
+ * There is no trust-all in any branch.
  */
 class GrpcTransportCredentialsTest {
 
@@ -126,7 +127,7 @@ class GrpcTransportCredentialsTest {
             new GrpcTlsProperties(Mode.TLS, null, null, dir.resolve("no-existe.pem"))));
         assertFalse(missing.getMessage().contains("no-existe"));
         assertEquals(Mode.PLAINTEXT, new GrpcTlsProperties(Mode.PLAINTEXT, Path.of(""), Path.of(""), Path.of(""))
-            .mode(), "Rutas vacías de ${VAR:} se tratan como ausentes");
+            .mode(), "Empty ${VAR:} paths are treated as absent");
     }
 
     private void start(GrpcTlsProperties tls) throws Exception {

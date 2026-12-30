@@ -17,27 +17,27 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Invitación de una empresa a una dirección de correo para unirse con un rol empresarial.
+ * A company's invitation to an email address to join with a company role.
  * <p>
- * Reglas del modelo:
+ * Model rules:
  * <ul>
- *   <li>No es una membresía: aceptar una invitación no crea {@link CompanyMembership} aquí; lo hará el
- *       futuro caso de uso de aceptación dentro de su transacción.</li>
- *   <li>Solo se persiste el hash SHA-256 del token, nunca el token. El {@code id} es independiente del
+ *   <li>It is not a membership: accepting an invitation does not create {@link CompanyMembership} here; the
+ *       future acceptance use case will do so within its transaction.</li>
+ *   <li>Only the token's SHA-256 hash is persisted, never the token. The {@code id} is independent of the
  *       token.</li>
- *   <li>{@code invitedBy}, {@code acceptedBy} y {@code revokedBy} son referencias lógicas a UUID internos de
- *       User Service, sin relación JPA ni foreign key.</li>
- *   <li>El rol OWNER no se asigna por invitación.</li>
- *   <li>La expiración efectiva se decide con {@code expiresAt}, no solo con el estado persistido: una
- *       invitación PENDING vencida no es aceptable.</li>
- *   <li>Las fechas llegan desde fuera (un {@link java.time.Clock}) para que las pruebas sean deterministas;
- *       se truncan a microsegundos, la precisión de PostgreSQL.</li>
+ *   <li>{@code invitedBy}, {@code acceptedBy} and {@code revokedBy} are logical references to User Service's
+ *       internal UUIDs, without a JPA relationship or foreign key.</li>
+ *   <li>The OWNER role is not assigned by invitation.</li>
+ *   <li>Effective expiry is decided with {@code expiresAt}, not only with the persisted status: an
+ *       expired PENDING invitation is not acceptable.</li>
+ *   <li>Dates come from outside (a {@link java.time.Clock}) so that the tests are deterministic;
+ *       they are truncated to microseconds, PostgreSQL's precision.</li>
  * </ul>
- * Las transiciones solo cambian el estado: no consultan repositorios ni otros servicios y no constituyen
- * por sí solas una autorización.
+ * Transitions only change the status: they query neither repositories nor other services and are not in
+ * themselves an authorization.
  * <p>
- * El índice único parcial de invitaciones pendientes y las restricciones CHECK están en
- * {@code db/company-invitations.sql}, porque Hibernate no puede expresarlos.
+ * The partial unique index of pending invitations and the CHECK constraints are in
+ * {@code db/company-invitations.sql}, because Hibernate cannot express them.
  */
 @Entity
 @Table(
@@ -47,15 +47,15 @@ import java.util.UUID;
         columnNames = "token_hash"
     ),
     indexes = {
-        // Listados por empresa (todas o por estado) ordenados por fecha; también sirve a la FK.
+        // Lists per company (all or by status) sorted by date; it also serves the FK.
         @Index(name = "idx_company_invitations_company_status_created", columnList = "company_id, status, created_at"),
-        // Búsqueda por lotes de invitaciones pendientes vencidas.
+        // Batch lookup of expired pending invitations.
         @Index(name = "idx_company_invitations_status_expires", columnList = "status, expires_at")
     }
 )
 public class CompanyInvitation {
 
-    /** Índice único parcial (db/company-invitations.sql): una sola invitación PENDING por empresa y correo. */
+    /** Partial unique index (db/company-invitations.sql): a single PENDING invitation per company and email. */
     public static final String PENDING_EMAIL_UNIQUE_INDEX = "uk_company_invitations_pending_email";
 
     @Id
@@ -78,7 +78,7 @@ public class CompanyInvitation {
     @Column(nullable = false, updatable = false, length = 30)
     private CompanyRole role;
 
-    /** Hash del token VIGENTE. Un reenvío lo reemplaza: los tokens anteriores dejan de coincidir. */
+    /** Hash of the CURRENT token. A resend replaces it: earlier tokens stop matching. */
     @Column(name = "token_hash", nullable = false, length = InvitationTokenGenerator.HASH_LENGTH)
     private String tokenHash;
 
@@ -95,22 +95,22 @@ public class CompanyInvitation {
     @Column(name = "revoked_by")
     private UUID revokedBy;
 
-    /** Se renueva en cada reenvío (rotación del token); nunca se acorta por debajo de la creación. */
+    /** It is renewed on each resend (token rotation); it is never shortened below the creation. */
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
-    /** Reenvíos realizados; cada uno rotó el token. Default en la columna para filas anteriores al reenvío. */
+    /** Resends made; each one rotated the token. Default on the column for rows from before resending. */
     @Column(name = "resend_count", nullable = false, columnDefinition = "integer default 0")
     private int resendCount;
 
-    /** Último registro de entrega (creación o reenvío). Nulo en filas anteriores: se interpreta como createdAt. */
+    /** Last delivery record (creation or resend). Null in earlier rows: it is interpreted as createdAt. */
     @Column(name = "last_sent_at")
     private Instant lastSentAt;
 
     @Column(name = "accepted_at")
     private Instant acceptedAt;
 
-    /** Destinatario que la rechazó (UUID interno). Nulo salvo en DECLINED. */
+    /** Recipient who declined it (internal UUID). Null except in DECLINED. */
     @Column(name = "declined_by")
     private UUID declinedBy;
 
@@ -133,11 +133,11 @@ public class CompanyInvitation {
     protected CompanyInvitation() {}
 
     /**
-     * Crea una invitación PENDING.
+     * Creates a PENDING invitation.
      *
-     * @throws ServiceException INVALID_ARGUMENT si el correo o el rol no son válidos (datos del cliente)
-     * @throws NullPointerException / IllegalArgumentException si un dato interno es inválido (empresa,
-     *         hash, invitador o fechas): son errores de programación, no del cliente
+     * @throws ServiceException INVALID_ARGUMENT if the email or the role are not valid (client data)
+     * @throws NullPointerException / IllegalArgumentException if an internal value is invalid (company,
+     * hash, inviter or dates): they are programming errors, not the client's
      */
     public CompanyInvitation(
         Company company,
@@ -152,14 +152,14 @@ public class CompanyInvitation {
         this.email = EmailNormalizer.normalize(email);
         this.role = requireInvitableRole(role);
         if (!InvitationTokenGenerator.isValidHash(tokenHash)) {
-            throw new IllegalArgumentException("tokenHash debe ser un SHA-256 hexadecimal en minúsculas");
+            throw new IllegalArgumentException("tokenHash must be a lowercase hexadecimal SHA-256");
         }
         this.tokenHash = tokenHash;
         this.invitedBy = Objects.requireNonNull(invitedBy, "invitedBy");
         this.createdAt = micros(Objects.requireNonNull(createdAt, "createdAt"));
         this.expiresAt = micros(Objects.requireNonNull(expiresAt, "expiresAt"));
         if (!this.expiresAt.isAfter(this.createdAt)) {
-            throw new IllegalArgumentException("expiresAt debe ser posterior a createdAt");
+            throw new IllegalArgumentException("expiresAt must be after createdAt");
         }
         this.updatedAt = this.createdAt;
         this.lastSentAt = this.createdAt;
@@ -168,22 +168,22 @@ public class CompanyInvitation {
     }
 
     /**
-     * Reenvío: PENDING vigente → PENDING con un token nuevo y una vigencia nueva. El hash anterior desaparece, de modo
-     * que cualquier enlace previo (incluido uno que un evento de entrega antiguo envíe más tarde) deja de ser válido.
-     * Una invitación vencida no se reactiva: se crea una invitación nueva.
+     * Resend: valid PENDING → PENDING with a new token and a new validity. The previous hash disappears, so any
+     * earlier link (including one that an old delivery event sends later) stops being valid.
+     * An expired invitation is not reactivated: a new invitation is created.
      */
     public void rotateToken(String newTokenHash, Instant now, Instant newExpiresAt) {
         requirePendingAndCurrent(now);
         if (!InvitationTokenGenerator.isValidHash(newTokenHash)) {
-            throw new IllegalArgumentException("tokenHash debe ser un SHA-256 hexadecimal en minúsculas");
+            throw new IllegalArgumentException("tokenHash must be a lowercase hexadecimal SHA-256");
         }
         if (newTokenHash.equals(tokenHash)) {
-            throw new IllegalArgumentException("El token nuevo debe ser distinto del anterior");
+            throw new IllegalArgumentException("The new token must be different from the previous one");
         }
         Instant at = micros(now);
         Instant expiration = micros(Objects.requireNonNull(newExpiresAt, "newExpiresAt"));
         if (!expiration.isAfter(at)) {
-            throw new IllegalArgumentException("La nueva expiración debe ser posterior al reenvío");
+            throw new IllegalArgumentException("The new expiry must be after the resend");
         }
         this.tokenHash = newTokenHash;
         this.expiresAt = expiration;
@@ -193,21 +193,21 @@ public class CompanyInvitation {
     }
 
     /**
-     * Estado efectivo para consultas: una PENDING vencida se informa como EXPIRED aunque el estado persistido aún no
-     * se haya actualizado. La aceptación nunca depende de este valor sino de {@link #isAcceptable(Instant)}.
+     * Effective status for queries: an expired PENDING one is reported as EXPIRED even if the persisted status has
+     * not been updated yet. Acceptance never depends on this value but on {@link #isAcceptable(Instant)}.
      */
     public InvitationStatus effectiveStatus(Instant now) {
         return status == InvitationStatus.PENDING && isExpired(now) ? InvitationStatus.EXPIRED : status;
     }
 
-    /** Último registro de entrega; para filas anteriores al reenvío, la creación. */
+    /** Last delivery record; for rows from before resending, the creation. */
     public Instant getLastSentAt() {
         return lastSentAt != null ? lastSentAt : createdAt;
     }
 
     public int getResendCount() { return resendCount; }
 
-    /** {@code true} si {@code now} alcanzó o superó {@code expiresAt}, cualquiera que sea el estado. */
+    /** {@code true} if {@code now} reached or passed {@code expiresAt}, whatever the status. */
     public boolean isExpired(Instant now) {
         return !Objects.requireNonNull(now, "now").isBefore(expiresAt);
     }
@@ -216,14 +216,14 @@ public class CompanyInvitation {
         return status == InvitationStatus.PENDING;
     }
 
-    /** PENDING y no vencida. Condición necesaria, no suficiente, para aceptar. */
+    /** PENDING and not expired. A necessary, not sufficient, condition for accepting. */
     public boolean isAcceptable(Instant now) {
         return isPending() && !isExpired(now);
     }
 
     /**
-     * PENDING → ACCEPTED. El servicio de aplicación debe haber validado antes el token y que el correo
-     * verificado del usuario coincide con el de la invitación.
+     * PENDING → ACCEPTED. The application service must have validated first the token and that the
+     * user's verified email matches the invitation's.
      */
     public void markAccepted(UUID userId, Instant now) {
         Objects.requireNonNull(userId, "userId");
@@ -235,7 +235,7 @@ public class CompanyInvitation {
         this.updatedAt = at;
     }
 
-    /** PENDING (vigente) → REVOKED. Los permisos del actor se validan en el caso de uso. */
+    /** PENDING (valid) → REVOKED. The actor's permissions are validated in the use case. */
     public void markRevoked(UUID userId, Instant now) {
         Objects.requireNonNull(userId, "userId");
         requirePendingAndCurrent(now);
@@ -247,8 +247,8 @@ public class CompanyInvitation {
     }
 
     /**
-     * PENDING (vigente) → DECLINED. El servicio de aplicación debe haber validado que el correo verificado vigente del
-     * actor coincide con el de la invitación.
+     * PENDING (valid) → DECLINED. The application service must have validated that the actor's current verified email
+     * matches the invitation's.
      */
     public void markDeclined(UUID userId, Instant now) {
         Objects.requireNonNull(userId, "userId");
@@ -260,7 +260,7 @@ public class CompanyInvitation {
         this.updatedAt = at;
     }
 
-    /** PENDING vencida → EXPIRED. */
+    /** Overdue PENDING → EXPIRED. */
     public void markExpired(Instant now) {
         requireNotTerminal();
         if (!isExpired(now)) {
@@ -320,7 +320,7 @@ public class CompanyInvitation {
     public Instant getUpdatedAt() { return updatedAt; }
     public Long getVersion() { return version; }
 
-    /** Sin hash ni correo, para que un log accidental no exponga datos. */
+    /** Without hash or email, so that an accidental log does not expose data. */
     @Override
     public String toString() {
         return "CompanyInvitation[id=" + id + ", status=" + status + ", role=" + role + "]";

@@ -3,6 +3,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetPurchaseQuery, useLazyGetPurchaseQuery, useUpdatePurchaseMutation } from './api/purchasesApi'
@@ -11,19 +12,20 @@ import { PURCHASE_FORM_FIELDS, type PurchaseFormValues } from './model/schemas'
 import type { PurchaseDetail } from './model/types'
 import { PurchaseForm, type PurchaseSubmit } from './PurchaseForm'
 import { PurchasesGuard } from './PurchasesGuard'
-import { PURCHASES_DESCRIPTION, PURCHASES_TITLE } from './PurchasesListPage'
+import { ALREADY_REGISTERED, PURCHASES_TITLE, UNCERTAIN } from './model/texts'
 import { usePurchasesAccess } from './model/purchasesAccess'
-import { UNCERTAIN } from './NewPurchasePage'
 
-const NOT_FOUND = 'Esta operación no existe o ya no está disponible.'
-export const ALREADY_REGISTERED = 'Este registro ya fue registrado y no puede editarse.'
+const t = translator('purchases')
+const common = translator('common')
+
+const NOT_FOUND = t('notFound')
 
 export function EditPurchaseRoute() {
   const { purchaseId = '' } = useParams()
   return <PurchasesGuard need="update"><EditPurchasePage key={purchaseId} id={purchaseId} /></PurchasesGuard>
 }
 
-/** Solo borradores: un registro es inmutable (el servidor responde 409). */
+/** Drafts only: a registered document is immutable (the server answers 409). */
 function EditPurchasePage({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { state } = useLocation()
@@ -36,7 +38,7 @@ function EditPurchasePage({ id }: { id: string }) {
   const registered = (
     <Alert variant="error">
       <p>{ALREADY_REGISTERED}</p>
-      <LinkButton to={detailPath} state={{ from: listPath }}>Ver detalle</LinkButton>
+      <LinkButton to={detailPath} state={{ from: listPath }}>{common('viewDetail')}</LinkButton>
     </Alert>
   )
   const editor = useRecordEditor<PurchaseDetail, PurchaseFormValues, PurchaseSubmit>({
@@ -45,12 +47,12 @@ function EditPurchasePage({ id }: { id: string }) {
     save: ({ values, status }, version) =>
       updatePurchase({ companyId, id, body: { ...toPurchaseRequest(values, status), version } }).unwrap(),
     reload: () => fetchPurchase({ companyId, id }).unwrap(),
-    // Otro usuario la registró mientras se editaba.
+    // Another user registered it while it was being edited.
     explainConflict: (current) => (current.status === 'REGISTERED' ? registered : null),
     uncertainNotice: (
       <Alert variant="error">
         <p>{UNCERTAIN}</p>
-        <LinkButton to={listPath}>Revisar el listado</LinkButton>
+        <LinkButton to={listPath}>{common('checkList')}</LinkButton>
       </Alert>
     ),
     detailPath,
@@ -63,7 +65,7 @@ function EditPurchasePage({ id }: { id: string }) {
   } else if (editor.record?.status === 'REGISTERED') {
     content = <Panel as="article">{registered}</Panel>
   } else if (editor.record) {
-    // La `key` remonta el formulario al cargar otra versión.
+    // The `key` remounts the form when another version is loaded.
     content = (
       <PurchaseForm key={editor.record.version} companyId={companyId} draft={editor.record}
         onSubmit={(submit, setError) => editor.submit(submit, setError)} onCancel={editor.cancel} notice={editor.notice}
@@ -77,7 +79,7 @@ function EditPurchasePage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title={PURCHASES_TITLE} description={PURCHASES_DESCRIPTION} />
+      <PageHeader nested title={PURCHASES_TITLE} />
       {content}
     </>
   )

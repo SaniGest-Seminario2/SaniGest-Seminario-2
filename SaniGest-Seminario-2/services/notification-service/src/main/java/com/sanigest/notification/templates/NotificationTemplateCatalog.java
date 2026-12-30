@@ -12,84 +12,120 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.handlers.CollectionReminderEventHandler;
 import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
 import com.sanigest.notification.handlers.InvoiceIssuedEventHandler;
+import com.sanigest.notification.handlers.SubscriptionNoticeEventHandler;
 
 /**
- * Catálogo cerrado de plantillas: qué plantilla corresponde a cada {@link NotificationType}, con qué versiones, idiomas
- * y variables. Es código versionado junto a los recursos: no hay plantillas en PostgreSQL, ni CMS, ni descubrimiento
- * por reflexión. Añadir una plantilla = añadir sus recursos y una entrada aquí.
+ * Closed catalog of templates: which template corresponds to each {@link NotificationType}, with which versions,
+ * languages and variables. It is code versioned next to the resources: there are no templates in PostgreSQL, no CMS and
+ * no discovery through reflection. Adding a template = adding its resources and an entry here.
  * <p>
- * <b>Ubicación</b> (classpath, dentro del JAR): {@value #ROOT}{@code <key>/v<version>/<idioma>/email.html|email.txt}.
- * La ruta se construye solo con valores del catálogo (clave, versión e idioma registrados): un dato externo nunca se
- * convierte en ruta.
+ * <b>Location</b> (classpath, inside the JAR): {@value #ROOT}{@code <key>/v<version>/<language>/email.html|email.txt}.
+ * The path is built only with values from the catalog (registered key, version and language): external data never
+ * becomes a path.
  * <p>
- * <b>Versionado</b>: la versión es la que guardó la {@code Notification} ({@code template_version}). Si no está
- * soportada se informa {@link RenderingFailure#TEMPLATE_VERSION_NOT_SUPPORTED}; nunca se usa otra versión en silencio.
- * Una versión publicada no se edita de forma incompatible: los cambios de variables o de sentido crean {@code v2}.
+ * <b>Versioning</b>: the version is the one the {@code Notification} stored ({@code template_version}). If it is not
+ * supported, {@link RenderingFailure#TEMPLATE_VERSION_NOT_SUPPORTED} is reported; another version is never used
+ * silently.
+ * A published version is not edited in an incompatible way: changes in variables or in meaning create {@code v2}.
  * <p>
- * <b>Idioma</b>: se busca el idioma del locale solicitado ({@code es-DO → es}, {@code en-US → en}). Si la plantilla no
- * existe en ese idioma se usa su idioma predeterminado (hoy {@code es} para todas). El locale efectivo conserva la
- * región solicitada cuando el idioma coincide ({@code es-DO}), para formatear fechas.
+ * <b>Language</b>: the requested locale's language is looked up ({@code es-DO → es}, {@code en-US → en}). If the
+ * template does not exist in that language, its default language is used (today {@code es} for all of them). The
+ * effective locale keeps the requested region when the language matches ({@code es-DO}), to format dates. What a
+ * company's customer receives (invoice and payment reminder) only exists in Spanish.
  */
 public class NotificationTemplateCatalog {
 
-    /** Raíz de las plantillas en el classpath. */
+    /** Root of the templates in the classpath. */
     public static final String ROOT = "templates/notifications/";
 
-    /** Variables de {@code company-invitation} v1 (todas obligatorias, todas texto). */
+    /** Variables of {@code company-invitation} v1 (all required, all text). */
     public static final Set<String> COMPANY_INVITATION_VARIABLES = Set.of(
         "applicationName", "companyName", "recipientEmail", "roleDisplayName", "invitationLink", "formattedExpiration");
 
-    /** Variables de {@code invoice-issued} v1 (todas obligatorias, todas texto ya formateado). */
+    /** Variables of {@code invoice-issued} v1 (required, all already formatted text). */
     public static final Set<String> INVOICE_ISSUED_VARIABLES = Set.of(
         "applicationName", "companyName", "customerName", "invoiceNumber", "fiscalReceipt", "issueDate",
         "paymentTerms", "subtotal", "discount", "itbis", "total", "contact", "footer");
 
+    /** Variables that {@code invoice-issued} v1 shows only if they arrive: the issuer's RNC, tip and taxes, and the DGII's stamp. */
+    public static final Set<String> INVOICE_ISSUED_OPTIONAL = Set.of(
+        "issuerTaxId", "addedTaxes", "testNotice", "securityCode", "signedAt", "qrUrl", "qrImage");
+
+    /** Variables of {@code subscription-notice} v1 (required, all already formatted text). */
+    public static final Set<String> SUBSCRIPTION_NOTICE_VARIABLES = Set.of(
+        "applicationName", "companyName", "heading", "message", "planName", "actionLabel", "actionLink");
+
+    /** Detail that {@code subscription-notice} v1 shows only if it arrives. */
+    public static final Set<String> SUBSCRIPTION_NOTICE_OPTIONAL = Set.of(
+        "amount", "card", "declineReason", "dateLabel", "date", "supportMessage");
+
+    /** Variables of {@code collection-reminder} v1 (required, all already formatted text). */
+    public static final Set<String> COLLECTION_REMINDER_VARIABLES = Set.of(
+        "applicationName", "companyName", "customerName", "message", "documents", "total", "contact");
+
+    /** Variables that {@code collection-reminder} v1 shows only if they arrive. */
+    public static final Set<String> COLLECTION_REMINDER_OPTIONAL = Set.of("issuerTaxId");
+
+    /** The only variables that accept line breaks: they go only in the body (free text or one receivable per line). */
+    static final Set<String> MULTILINE = Set.of("supportMessage", "documents");
+
     private static final Pattern RESOURCE = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*/v[1-9][0-9]{0,3}/[a-z]{2,3}/email\\.(?:html|txt)");
 
     /**
-     * @param type            tipo de notificación que la usa
-     * @param key             clave (igual a {@code Notification.templateKey})
-     * @param versions        versiones disponibles
-     * @param languages       idiomas disponibles en todas sus versiones
-     * @param defaultLanguage idioma de respaldo, incluido en {@code languages}
-     * @param variables       variables exactas que la plantilla espera
+     * @param type            notification type that uses it
+     * @param key             key (equal to {@code Notification.templateKey})
+     * @param versions        available versions
+     * @param languages       languages available in all its versions
+     * @param defaultLanguage fallback language, included in {@code languages}
+     * @param variables       required variables
+     * @param optional        variables the template allows to be missing
      */
     public record Definition(NotificationType type, String key, Set<Integer> versions, Set<String> languages,
-                             String defaultLanguage, Set<String> variables) {
+                             String defaultLanguage, Set<String> variables, Set<String> optional) {
         public Definition {
             Objects.requireNonNull(type, "type");
-            // Valida la forma de la clave y del idioma predeterminado.
+            // Validates the form of the key and of the default language.
             new TemplateIdentifier(key, 1, Locale.forLanguageTag(Objects.requireNonNull(defaultLanguage, "defaultLanguage")));
             versions = Set.copyOf(versions);
             languages = Set.copyOf(languages);
             variables = Set.copyOf(variables);
+            optional = Set.copyOf(optional);
             if (versions.isEmpty() || languages.isEmpty() || !languages.contains(defaultLanguage) || variables.isEmpty()) {
-                throw new IllegalArgumentException("definición de plantilla incompleta: " + key);
+                throw new IllegalArgumentException("incomplete template definition: " + key);
             }
         }
     }
 
-    /** Recursos y variables de una plantilla concreta (clave, versión e idioma ya autorizados). */
+    /** Resources and variables of a specific template (key, version and language already authorized). */
     public record ResolvedTemplate(TemplateIdentifier identifier, String htmlResource, String textResource,
-                                   Set<String> variables) {}
+                                   Set<String> variables, Set<String> optional) {}
 
     private final Map<NotificationType, Definition> definitions;
 
     public NotificationTemplateCatalog() {
         this(Map.of(
             NotificationType.COMPANY_INVITATION, new Definition(NotificationType.COMPANY_INVITATION,
-                CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", COMPANY_INVITATION_VARIABLES),
+                CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es", "en"), "es", COMPANY_INVITATION_VARIABLES,
+                Set.of()),
             NotificationType.INVOICE_ISSUED, new Definition(NotificationType.INVOICE_ISSUED,
-                InvoiceIssuedEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", INVOICE_ISSUED_VARIABLES)));
+                InvoiceIssuedEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", INVOICE_ISSUED_VARIABLES,
+                INVOICE_ISSUED_OPTIONAL),
+            NotificationType.SUBSCRIPTION_NOTICE, new Definition(NotificationType.SUBSCRIPTION_NOTICE,
+                SubscriptionNoticeEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es", "en"), "es", SUBSCRIPTION_NOTICE_VARIABLES,
+                SUBSCRIPTION_NOTICE_OPTIONAL),
+            NotificationType.COLLECTION_REMINDER, new Definition(NotificationType.COLLECTION_REMINDER,
+                CollectionReminderEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", COLLECTION_REMINDER_VARIABLES,
+                COLLECTION_REMINDER_OPTIONAL)));
     }
 
     NotificationTemplateCatalog(Map<NotificationType, Definition> definitions) {
         var copy = new EnumMap<NotificationType, Definition>(NotificationType.class);
         definitions.forEach((type, definition) -> {
             if (definition.type() != type) {
-                throw new IllegalArgumentException("definición registrada con otro tipo: " + type);
+                throw new IllegalArgumentException("definition registered with another type: " + type);
             }
             copy.put(type, definition);
         });
@@ -101,10 +137,10 @@ public class NotificationTemplateCatalog {
     }
 
     /**
-     * Valida los metadatos de una notificación contra el catálogo y devuelve la plantilla a usar.
+     * Validates a notification's metadata against the catalog and returns the template to use.
      *
-     * @throws NotificationRenderingException UNSUPPORTED_NOTIFICATION_TYPE, INVALID_TEMPLATE_IDENTIFIER o
-     *                                        TEMPLATE_VERSION_NOT_SUPPORTED
+     * @throws NotificationRenderingException UNSUPPORTED_NOTIFICATION_TYPE, INVALID_TEMPLATE_IDENTIFIER
+     * or TEMPLATE_VERSION_NOT_SUPPORTED
      */
     public TemplateIdentifier identify(NotificationType type, String key, Integer version, Locale requested) {
         Definition definition = type == null ? null : definitions.get(type);
@@ -126,10 +162,10 @@ public class NotificationTemplateCatalog {
     }
 
     /**
-     * Ubicación de los recursos de una plantilla. No aplica respaldos: el identificador debe estar autorizado tal cual
-     * (normalmente proviene de {@link #identify}).
+     * Location of a template's resources. It applies no fallbacks: the identifier must be authorized as is (it
+     * normally comes from {@link #identify}).
      *
-     * @throws NotificationRenderingException INVALID_TEMPLATE_IDENTIFIER o TEMPLATE_VERSION_NOT_SUPPORTED
+     * @throws NotificationRenderingException INVALID_TEMPLATE_IDENTIFIER or TEMPLATE_VERSION_NOT_SUPPORTED
      */
     public ResolvedTemplate resolve(TemplateIdentifier identifier) {
         Objects.requireNonNull(identifier, "identifier");
@@ -143,7 +179,7 @@ public class NotificationTemplateCatalog {
         if (!definition.languages().contains(identifier.language())) {
             throw new NotificationRenderingException(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER);
         }
-        // Valores del catálogo, no del identificador recibido.
+        // Values from the catalog, not from the received identifier.
         String base = definition.key() + "/v" + identifier.version() + "/"
             + definition.languages().stream().filter(identifier.language()::equals).findFirst().orElseThrow() + "/email";
         String html = base + ".html";
@@ -151,13 +187,13 @@ public class NotificationTemplateCatalog {
         if (!RESOURCE.matcher(html).matches() || !RESOURCE.matcher(text).matches()) {
             throw new NotificationRenderingException(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER);
         }
-        return new ResolvedTemplate(identifier, html, text, definition.variables());
+        return new ResolvedTemplate(identifier, html, text, definition.variables(), definition.optional());
     }
 
     /**
-     * Comprueba al arrancar que todos los recursos del catálogo existen en el classpath (también dentro del JAR).
+     * Checks on startup that all the catalog's resources exist in the classpath (also inside the JAR).
      *
-     * @throws IllegalStateException con el nombre del recurso que falta (nunca datos de notificaciones)
+     * @throws IllegalStateException with the name of the missing resource (never notification data)
      */
     public void verifyResources(ClassLoader classLoader) {
         for (Definition d : definitions.values()) {
@@ -166,7 +202,7 @@ public class NotificationTemplateCatalog {
                     ResolvedTemplate t = resolve(new TemplateIdentifier(d.key(), version, Locale.forLanguageTag(language)));
                     for (String resource : new String[] {t.htmlResource(), t.textResource()}) {
                         if (classLoader.getResource(ROOT + resource) == null) {
-                            throw new IllegalStateException("Falta la plantilla " + ROOT + resource);
+                            throw new IllegalStateException("Missing template " + ROOT + resource);
                         }
                     }
                 }

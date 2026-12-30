@@ -16,20 +16,20 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /**
- * Arranque completo de Catalog Service con PostgreSQL real (Testcontainers) y la política HTTP compartida de
- * libraries/security. Keycloak no está disponible (JWKS inaccesible): la salud no depende de él.
+ * Full startup of Catalog Service with a real PostgreSQL (Testcontainers) and the shared HTTP policy of
+ * libraries/security. Keycloak is not available (unreachable JWKS): health does not depend on it.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     CatalogServiceHealthEndpointsTest.GRPC_PORT,
     CatalogServiceHealthEndpointsTest.ISSUER_URI,
     CatalogServiceHealthEndpointsTest.JWK_SET_URI,
-    // Igual que config-data/catalog-service.yml (el Config Server no se usa en las pruebas).
+    // Same as config-data/catalog-service.yml (Config Server is not used in the tests).
     "management.endpoints.web.exposure.include=health",
     "management.endpoint.health.probes.enabled=true",
     "management.endpoint.health.group.readiness.include=readinessState,db",
     "management.endpoint.health.show-details=never",
     "management.endpoint.health.show-components=never",
-    // Redis es solo caché (fail-open): no participa en el health.
+    // Redis is only a cache (fail-open): it does not take part in health.
     "management.health.redis.enabled=false"
 })
 @Import(PostgreSqlTestConfig.class)
@@ -60,7 +60,7 @@ class CatalogServiceHealthEndpointsTest {
         for (String path : HEALTH_PATHS) {
             String body = get(port, path).body().toLowerCase();
             for (String forbidden : new String[] {"components", "details", "jdbc", "postgres", "password", "token"}) {
-                assertFalse(body.contains(forbidden), path + " expone '" + forbidden + "': " + body);
+                assertFalse(body.contains(forbidden), path + " exposes '" + forbidden + "': " + body);
             }
         }
     }

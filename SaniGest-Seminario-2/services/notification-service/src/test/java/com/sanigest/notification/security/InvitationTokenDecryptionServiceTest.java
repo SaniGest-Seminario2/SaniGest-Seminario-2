@@ -31,9 +31,9 @@ import com.sanigest.notification.exceptions.InvitationDecryptionException;
 import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 
 /**
- * §30 (AES-GCM) y §31 (manipulación del AAD). El material se produce con el cifrado compartido que usa Company
- * Service; el vector conocido, además, se generó solo con {@code javax.crypto} fuera de esa implementación. Claves y
- * tokens SOLO DE PRUEBA. Estas pruebas no constituyen una auditoría criptográfica.
+ * §30 (AES-GCM) and §31 (tampering with the AAD). The material is produced with the shared encryption Company
+ * Service uses; the known vector, in addition, was generated only with {@code javax.crypto} outside that
+ * implementation. TEST ONLY keys and tokens. These tests are not a cryptographic audit.
  */
 class InvitationTokenDecryptionServiceTest {
 
@@ -73,7 +73,7 @@ class InvitationTokenDecryptionServiceTest {
 
     @Test
     void knownAnswerVectorFromIndependentJdkCodeDecrypts() {
-        // Mismo vector que InvitationTokenDecryptionContractTest (company-event-contract).
+        // Same vector as InvitationTokenDecryptionContractTest (company-event-contract).
         var keys = ConfiguredDecryptionKeyProvider.from(new InvitationDecryptionProperties(true, "kat-key",
             "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=", ""));
         var kat = new InvitationTokenDecryptionService(keys, new InvitationDecryptionMetrics(registry));
@@ -108,7 +108,7 @@ class InvitationTokenDecryptionServiceTest {
         for (int i = 0; i < ct.length; i++) {
             byte[] tampered = ct.clone();
             tampered[i] ^= 0x01;
-            // Cada byte del cuerpo y cada byte del tag (los 16 últimos).
+            // Each byte of the body and each byte of the tag (the last 16).
             assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG,
                 () -> service.decrypt(withCiphertext(b64(tampered)), CONTEXT));
         }
@@ -118,7 +118,7 @@ class InvitationTokenDecryptionServiceTest {
         assertFailure(DecryptionFailure.INVALID_CIPHERTEXT, () -> service.decrypt(withCiphertext(b64(onlyTag)), CONTEXT));
         byte[] extended = java.util.Arrays.copyOf(ct, ct.length + 1);
         assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, () -> service.decrypt(withCiphertext(b64(extended)), CONTEXT));
-        assertEquals(0.0, registry.counter("sanigest.notification.decryption.success").count(), "ningún resultado");
+        assertEquals(0.0, registry.counter("sanigest.notification.decryption.success").count(), "no result");
     }
 
     @Test
@@ -137,7 +137,7 @@ class InvitationTokenDecryptionServiceTest {
         assertFailure(DecryptionFailure.INVALID_NONCE, () -> service.decrypt(withNonce(""), CONTEXT));
         assertFailure(DecryptionFailure.INVALID_NONCE, () -> service.decrypt(withNonce(b64(new byte[16])), CONTEXT));
         assertFailure(DecryptionFailure.INVALID_NONCE, () -> service.decrypt(withNonce(b64(new byte[11])), CONTEXT));
-        // Material roto con un keyId desconocido: se informa el material, no la clave (no es reintentable).
+        // Broken material with an unknown keyId: the material is reported, not the key (it is not retryable).
         var broken = new EncryptedInvitationToken("AES-256-GCM", "desconocida", "%%%%", encrypted.ciphertext());
         assertFailure(DecryptionFailure.INVALID_NONCE, () -> service.decrypt(broken, CONTEXT));
     }
@@ -154,7 +154,7 @@ class InvitationTokenDecryptionServiceTest {
     @Test
     void tc14DecryptedTextMustHaveTheGeneratorFormat() {
         for (String plain : new String[] {"fixture-token-" + UUID.randomUUID(), token.substring(1), token + "A",
-            token.substring(0, 42) + "x" /* bits sobrantes no canónicos */, token.substring(0, 42) + "+", " " + token.substring(1), token.substring(0, 42) + "="}) {
+            token.substring(0, 42) + "x" /* non-canonical leftover bits */, token.substring(0, 42) + "+", " " + token.substring(1), token.substring(0, 42) + "="}) {
             var material = InvitationTokenCipher.encrypt(KEY_ID, KEY, plain, CONTEXT, RANDOM);
             assertFailure(DecryptionFailure.INVALID_DECRYPTED_TOKEN, () -> service.decrypt(material, CONTEXT));
         }
@@ -215,7 +215,7 @@ class InvitationTokenDecryptionServiceTest {
         }
     }
 
-    // ---------- §31: cualquier cambio en un campo autenticado invalida el tag ----------
+    // ---------- §31: any change in an authenticated field invalidates the tag ----------
 
     @Test
     void anyChangeInAnAuthenticatedFieldFailsAuthentication() {
@@ -232,7 +232,7 @@ class InvitationTokenDecryptionServiceTest {
         for (var entry : altered.entrySet()) {
             assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, () -> service.decrypt(encrypted, entry.getValue()), entry.getKey());
         }
-        // eventType y eventVersion distintos se rechazan antes, como contexto ajeno al contrato.
+        // Different eventType and eventVersion are rejected earlier, as a context foreign to the contract.
         var v2 = new InvitationEncryptionContext(c.eventId(), c.invitationId(), c.companyId(), c.recipientEmail(), c.eventType(), 2, c.role(), c.expiresAt());
         assertFailure(DecryptionFailure.INVALID_ENCRYPTION_CONTEXT, () -> service.decrypt(encrypted, v2));
     }
@@ -244,15 +244,15 @@ class InvitationTokenDecryptionServiceTest {
             "company.invitation.created", 1, "VIEWER", CONTEXT.expiresAt());
         var encryptedB = InvitationTokenCipher.encrypt(KEY_ID, KEY, tokenB, contextB, RANDOM);
 
-        // Material de A con metadatos de B y viceversa.
+        // A's material with B's metadata and vice versa.
         assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, () -> service.decrypt(encrypted, contextB));
         assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, () -> service.decrypt(encryptedB, CONTEXT));
-        // Nonce de A con ciphertext de B.
+        // A's nonce with B's ciphertext.
         var mixed = new EncryptedInvitationToken("AES-256-GCM", KEY_ID, encrypted.nonce(), encryptedB.ciphertext());
         assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, () -> service.decrypt(mixed, contextB));
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     private InvitationDecryptionException assertFailure(DecryptionFailure expected, org.junit.jupiter.api.function.Executable call) {
         return assertFailure(expected, call, expected.name());
@@ -263,10 +263,10 @@ class InvitationTokenDecryptionServiceTest {
         double before = failures(expected);
         var e = assertThrows(InvitationDecryptionException.class, call, message);
         assertEquals(expected, e.failure(), message);
-        assertFalse(e.getMessage().contains(token), "el mensaje no contiene el token");
+        assertFalse(e.getMessage().contains(token), "the message does not contain the token");
         assertFalse(e.getMessage().contains(encrypted.ciphertext()));
         assertNull(e.getCause());
-        assertEquals(before + 1, failures(expected), "métrica de fallo por motivo");
+        assertEquals(before + 1, failures(expected), "failure metric by reason");
         return e;
     }
 

@@ -6,13 +6,15 @@ import './styles/global.css'
 import { createAppRouter } from './app/router'
 import { store } from './app/store'
 import { capturePendingInvitation } from './features/invitations/pendingInvitation'
+import { locale } from './shared/i18n'
 
-// Antes de iniciar Keycloak (lo hace SessionGate al montar): el login vuelve siempre a `/` y perdería el enlace.
+// Before starting Keycloak (SessionGate does it on mount): the login always returns to `/` and would lose the link.
 capturePendingInvitation()
 
 /**
- * Los mocks se cargan antes de la primera petición y solo en desarrollo. La condición lee `import.meta.env`
- * directamente (no un getter) para que Vite la resuelva en el build y elimine `src/mocks` del bundle.
+ * The mocks are loaded before the first request and only in development. The condition reads
+ * `import.meta.env` directly (not a getter) so that Vite resolves it in the build and removes `src/mocks`
+ * from the bundle.
  */
 async function startMocksIfEnabled(): Promise<void> {
   if (import.meta.env.DEV) {
@@ -20,6 +22,8 @@ async function startMocksIfEnabled(): Promise<void> {
     await startMocks()
   }
 }
+
+document.documentElement.lang = locale
 
 void startMocksIfEnabled().finally(() => {
   const router = createAppRouter()

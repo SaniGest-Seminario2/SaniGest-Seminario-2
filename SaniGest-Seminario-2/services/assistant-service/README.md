@@ -28,7 +28,7 @@ app/
 1. El RPC en `METHODS` (`app/clients/backends.py`) y en la matriz del servicio (`config-data/<servicio>-service.yml`). Solo
    lecturas: `tests/unit/test_read_only.py` compara ambas listas.
 2. La herramienta en `tools.py`, con todos los permisos que exige el servicio y sin datos personales en el resultado.
-3. Su tema y sus sugerencias en `catalog.py`. `tests/unit/test_roles.py` la prueba con todos los roles.
+3. Su tema y sus sugerencias en `catalog.py`, con su inglés en `english.py`. `tests/unit/test_roles.py` la prueba con todos los roles.
 
 ## Desarrollo
 

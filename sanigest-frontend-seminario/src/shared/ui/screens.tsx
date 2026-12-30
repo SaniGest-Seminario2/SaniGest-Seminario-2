@@ -3,10 +3,13 @@ import { Actions } from './Actions'
 import { Panel } from './Panel'
 import { Spinner } from './Spinner'
 import styles from './screens.module.css'
+import { translator } from '@/shared/i18n'
 
-/** Pantallas de estado del arranque (carga, error, sesión expirada). */
+const t = translator('common')
 
-export function LoadingScreen({ message = 'Cargando…' }: { message?: string }) {
+/** Startup status screens (loading, error, expired session). */
+
+export function LoadingScreen({ message = t('loading') }: { message?: string }) {
   return (
     <main className={styles.screen}>
       <Spinner label={message} />

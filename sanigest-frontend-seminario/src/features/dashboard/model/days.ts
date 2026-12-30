@@ -4,12 +4,11 @@ import { daysBetween } from './period'
 import type { DailySale } from './types'
 
 export type Granularity = 'day' | 'week' | 'month'
-export const GRANULARITY_LABELS: Readonly<Record<Granularity, string>> = { day: 'por día', week: 'por semana', month: 'por mes' }
 
-/** Un grupo del gráfico (un día, una semana de lunes a domingo o un mes), con los montos ya sumados. */
+/** A group of the chart (a day, a week from Monday to Sunday or a month), with the amounts already added up. */
 export type Bucket = { key: string; from: string; to: string; count: number; total: string; cash: string; credit: string }
 
-/** Hasta 45 días se agrupa por día; hasta 6 meses, por semana; más, por mes. Así nunca hay más de ~45 columnas. */
+/** Up to 45 days it is grouped by day; up to 6 months, by week; more, by month. That way there are never more than ~45 columns. */
 export function granularityOf(from: string, to: string): Granularity {
   const span = daysBetween(from, to)
   return span <= 45 ? 'day' : span <= 190 ? 'week' : 'month'
@@ -20,8 +19,8 @@ const startOf = (day: string, g: Granularity) =>
   g === 'day' ? day : g === 'week' ? addDays(day, -weekday(day)) : `${day.slice(0, 7)}-01`
 
 /**
- * Agrupa las ventas diarias del rango. Los grupos sin ventas van en cero (no se esconden huecos) y los extremos se
- * recortan al rango: la primera semana puede empezar a mitad de semana.
+ * Groups the range's daily sales. The groups without sales are zero (gaps are not hidden) and the ends are trimmed
+ * to the range: the first week may start midweek.
  */
 export function bucketize(from: string, to: string, days: readonly DailySale[], g: Granularity = granularityOf(from, to)): Bucket[] {
   const buckets = new Map<string, { from: string; to: string; count: number; total: bigint; cash: bigint; credit: bigint }>()
@@ -44,14 +43,14 @@ export function bucketize(from: string, to: string, days: readonly DailySale[], 
   }))
 }
 
-/** Tope "redondo" del eje (1, 2 o 5 × 10ⁿ) por encima del máximo. */
+/** "Round" top of the axis (1, 2 or 5 × 10ⁿ) above the maximum. */
 export function niceMax(value: number): number {
   if (value <= 0) return 1
   const exp = 10 ** Math.floor(Math.log10(value))
   return ([1, 2, 5, 10].find((m) => m * exp >= value) ?? 10) * exp
 }
 
-/** Variación porcentual; `null` si no hay base para comparar. */
+/** Percentage variation; `null` if there is no base to compare with. */
 export function changeOf(current: string, previous: string): number | null {
   const prev = Number(previous)
   if (!(prev > 0)) return null

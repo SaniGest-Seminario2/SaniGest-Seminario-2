@@ -7,8 +7,8 @@ import com.sanigest.billing.enums.PaymentMethod;
 import java.time.LocalDate;
 
 /**
- * Filtros de ingresos y egresos. {@code from}/{@code to} son sobre la fecha del movimiento, ambos incluidos;
- * {@code null} = sin límite. {@code text} no se registra.
+ * Income and expense filters. {@code from}/{@code to} are on the movement date, both inclusive; {@code null}
+ * = no limit. {@code text} is not logged.
  */
 public record MovementQuery(
     long companyId,
@@ -27,7 +27,7 @@ public record MovementQuery(
         text = text == null ? "" : text;
     }
 
-    /** El mismo filtro sin {@code category}: da las opciones del filtro Categoría. */
+    /** The same filter without {@code category}: it gives the options of the Categoría filter. */
     public MovementQuery withoutCategory() {
         return new MovementQuery(companyId, page, size, text, from, to, type, origin, method, null);
     }

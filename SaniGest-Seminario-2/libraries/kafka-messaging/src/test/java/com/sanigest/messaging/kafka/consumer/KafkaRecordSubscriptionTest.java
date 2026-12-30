@@ -24,8 +24,8 @@ import java.util.function.BooleanSupplier;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.MockConsumer;
-import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.clients.consumer.OffsetResetStrategy;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.header.internals.RecordHeaders;
@@ -33,7 +33,7 @@ import org.apache.kafka.common.record.TimestampType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** {@link KafkaRecordSubscription} con {@link MockConsumer}: commits, backoff por partición, arranque y cierre. */
+/** {@link KafkaRecordSubscription} with {@link MockConsumer}: commits, per-partition backoff, startup and shutdown. */
 class KafkaRecordSubscriptionTest {
 
     static final String TOPIC = "test.topic";
@@ -77,7 +77,7 @@ class KafkaRecordSubscriptionTest {
     private static void await(BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > deadline) fail("condición no alcanzada");
+            if (System.nanoTime() > deadline) fail("condition not reached");
             Thread.sleep(5);
         }
     }
@@ -98,7 +98,7 @@ class KafkaRecordSubscriptionTest {
         assertEquals("{\"a\":1}", first.value());
         assertEquals("id-0", first.header("event-id"));
         assertEquals(1_700_000_000_000L, first.timestamp().toEpochMilli());
-        assertFalse(first.toString().contains("{\"a\":1}"), "toString sin valor");
+        assertFalse(first.toString().contains("{\"a\":1}"), "toString without a value");
     }
 
     @Test
@@ -108,14 +108,14 @@ class KafkaRecordSubscriptionTest {
         start(record -> {
             if (calls.incrementAndGet() == 1) {
                 failedOnce.countDown();
-                throw new IllegalStateException("transitorio");
+                throw new IllegalStateException("transient");
             }
         });
         add(P0, 0, "v");
         assertTrue(failedOnce.await(5, TimeUnit.SECONDS));
-        assertNull(committed(P0), "sin commit tras el fallo");
+        assertNull(committed(P0), "no commit after the failure");
 
-        add(P0, 0, "v"); // reentrega del mismo offset tras el seek
+        add(P0, 0, "v"); // redelivery of the same offset after the seek
         await(() -> Long.valueOf(1).equals(committed(P0)));
         assertEquals(2, calls.get());
     }
@@ -128,14 +128,14 @@ class KafkaRecordSubscriptionTest {
             seen.add(record.offset());
             if (record.offset() == 0 && fail.get()) throw new IllegalStateException("x");
         });
-        addBatch(P0, "a", "b"); // mismo lote: offsets 0 y 1
+        addBatch(P0, "a", "b"); // same batch: offsets 0 and 1
         await(() -> !seen.isEmpty());
         Thread.sleep(150);
-        assertEquals(List.of(0L), seen, "el offset 1 del mismo lote no se procesa tras el fallo del 0");
+        assertEquals(List.of(0L), seen, "offset 1 of the same batch is not processed after the failure of 0");
         assertNull(committed(P0));
 
         fail.set(false);
-        addBatch(P0, "a", "b"); // reentrega desde el offset 0 tras el seek
+        addBatch(P0, "a", "b"); // redelivery from offset 0 after the seek
         await(() -> Long.valueOf(2).equals(committed(P0)));
         assertEquals(List.of(0L, 0L, 1L), seen);
     }
@@ -190,7 +190,7 @@ class KafkaRecordSubscriptionTest {
                 return c != null && c.offset() == 1;
             }
         });
-        assertEquals(2, calls.get(), "el handler debe ser idempotente: se invoca de nuevo");
+        assertEquals(2, calls.get(), "the handler must be idempotent: it is invoked again");
     }
 
     @Test
@@ -198,7 +198,7 @@ class KafkaRecordSubscriptionTest {
         var attempts = new AtomicInteger();
         var received = new CountDownLatch(1);
         subscription = new KafkaRecordSubscription(TOPIC, FAST, record -> received.countDown(), () -> {
-            if (attempts.incrementAndGet() < 3) throw new KafkaException("sin DNS");
+            if (attempts.incrementAndGet() < 3) throw new KafkaException("no DNS");
             return consumer;
         }, () -> {});
         consumer.schedulePollTask(() -> {
@@ -239,14 +239,14 @@ class KafkaRecordSubscriptionTest {
         var closer = new Thread(subscription::close);
         closer.start();
         Thread.sleep(50);
-        assertTrue(closer.isAlive(), "close espera al registro en curso");
+        assertTrue(closer.isAlive(), "close waits for the record in progress");
         release.countDown();
         closer.join(5000);
         assertFalse(closer.isAlive());
         assertFalse(subscription.isRunning());
         assertTrue(closed.get());
         assertTrue(recording.closed());
-        assertEquals(List.of(1L), commits, "el registro terminado se confirma antes de cerrar");
+        assertEquals(List.of(1L), commits, "the finished record is committed before closing");
     }
 
     @Test
@@ -267,21 +267,22 @@ class KafkaRecordSubscriptionTest {
         assertTrue(inHandler.await(5, TimeUnit.SECONDS));
         long start = System.nanoTime();
         subscription.close();
-        assertTrue(Duration.ofNanos(System.nanoTime() - start).toMillis() < 2000, "cierre acotado");
+        assertTrue(Duration.ofNanos(System.nanoTime() - start).toMillis() < 2000, "bounded close");
         subscription = null;
     }
 
     @Test
     void backoffGrowsExponentiallyWithJitterAndIsCapped() {
-        var s = new KafkaRecordSubscription(TOPIC, new ConsumerOptions(Duration.ofMillis(10), Duration.ofSeconds(1),
-            Duration.ofSeconds(30), 3, Duration.ofSeconds(1)), record -> {}, () -> consumer, () -> {});
-        for (int i = 0; i < 50; i++) {
-            long first = s.backoff(1).toMillis();
-            assertTrue(first >= 500 && first <= 1000, "intento 1: " + first);
-            long third = s.backoff(3).toMillis();
-            assertTrue(third >= 2000 && third <= 4000, "intento 3: " + third);
-            long capped = s.backoff(100).toMillis();
-            assertTrue(capped >= 15_000 && capped <= 30_000, "tope: " + capped);
+        try (var s = new KafkaRecordSubscription(TOPIC, new ConsumerOptions(Duration.ofMillis(10), Duration.ofSeconds(1),
+            Duration.ofSeconds(30), 3, Duration.ofSeconds(1)), record -> {}, () -> consumer, () -> {})) {
+            for (int i = 0; i < 50; i++) {
+                long first = s.backoff(1).toMillis();
+                assertTrue(first >= 500 && first <= 1000, "attempt 1: " + first);
+                long third = s.backoff(3).toMillis();
+                assertTrue(third >= 2000 && third <= 4000, "attempt 3: " + third);
+                long capped = s.backoff(100).toMillis();
+                assertTrue(capped >= 15_000 && capped <= 30_000, "cap: " + capped);
+            }
         }
     }
 
@@ -292,14 +293,15 @@ class KafkaRecordSubscriptionTest {
                 () -> messaging.publishSerialized("t", "k", "id", "{}").toCompletableFuture().get());
             assertInstanceOf(IllegalStateException.class, error.getCause());
         }
-        MessagingService other = new MessagingService() {
+        try (MessagingService other = new MessagingService() {
             public java.util.concurrent.CompletionStage<Void> publish(String t, com.sanigest.messaging.kafka.contract.DomainEvent e) { return null; }
             public java.util.concurrent.CompletionStage<Void> publish(String t, String k, com.sanigest.messaging.kafka.contract.DomainEvent e) { return null; }
             public java.util.concurrent.CompletionStage<Void> publishSerialized(String t, String k, String i, String j) { return null; }
             public <T extends com.sanigest.messaging.kafka.contract.DomainEvent> com.sanigest.messaging.kafka.contract.Subscription subscribe(String t, Class<T> c, com.sanigest.messaging.kafka.contract.EventHandler<T> h) { return null; }
             public void close() {}
-        };
-        assertThrows(UnsupportedOperationException.class, () -> other.subscribeRecords("t", FAST, r -> {}));
+        }) {
+            assertThrows(UnsupportedOperationException.class, () -> other.subscribeRecords("t", FAST, r -> {}));
+        }
     }
 
     @Test

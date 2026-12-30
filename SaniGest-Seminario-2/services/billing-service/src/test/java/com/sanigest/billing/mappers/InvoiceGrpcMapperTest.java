@@ -6,12 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
+import com.sanigest.contract.billing.v1.IncomeType;
 import com.sanigest.contract.billing.v1.InvoiceInput;
 import com.sanigest.contract.billing.v1.InvoiceLineInput;
 import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
 import com.sanigest.contract.billing.v1.InvoiceReceiptType;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
+import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -24,6 +28,7 @@ class InvoiceGrpcMapperTest {
 
     private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
     private static final String CUSTOMER = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+    private static final String ACCOUNT = "5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b";
     private static final String PRODUCT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
     private final InvoiceGrpcMapper mapper = new InvoiceGrpcMapper();
@@ -40,6 +45,8 @@ class InvoiceGrpcMapperTest {
             .setReceiptType(InvoiceReceiptType.INVOICE_RECEIPT_TYPE_CONSUMIDOR_FINAL)
             .setPaymentCondition(InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_CASH)
             .setIssueDate("2026-12-20")
+            .setPaymentMethod(PaymentMethod.PAYMENT_METHOD_CASH)
+            .setPaymentAccountId(ACCOUNT)
             .setStatus(com.sanigest.contract.billing.v1.InvoiceStatus.INVOICE_STATUS_ISSUED)
             .addLines(line());
     }
@@ -72,7 +79,7 @@ class InvoiceGrpcMapperTest {
         String details = e.getMessage();
         for (String field : new String[] {"customerId", "receiptType", "paymentCondition", "issueDate", "status",
                 "lines", "idempotencyKey"}) {
-            assertTrue(details.contains(field + ": "), field + " en " + details);
+            assertTrue(details.contains(field + ": "), field + " on " + details);
         }
     }
 
@@ -88,6 +95,56 @@ class InvoiceGrpcMapperTest {
     }
 
     @Test
+    void anIssuedCashInvoiceSaysHowAndWhereItWasPaid() {
+        var values = mapper.toCommand(create(input())).values();
+        assertEquals(com.sanigest.billing.enums.PaymentMethod.CASH, values.cashPayment().method());
+        assertEquals(ACCOUNT, values.cashPayment().accountId().toString());
+
+        var missing = input().clearPaymentMethod().clearPaymentAccountId();
+        String details = invalid(create(missing)).getMessage();
+        assertTrue(details.contains("paymentMethod: Es obligatorio"), details);
+        assertTrue(details.contains("paymentAccount: Es obligatorio"), details);
+        assertTrue(invalid(create(input().setPaymentMethod(PaymentMethod.PAYMENT_METHOD_TRANSFER))).getMessage()
+            .contains("paymentReference: Es obligatoria con transferencia o cheque"));
+
+        // A draft can leave it for later.
+        mapper.toCommand(create(missing.setStatus(com.sanigest.contract.billing.v1.InvoiceStatus.INVOICE_STATUS_DRAFT)));
+
+        String credit = invalid(create(input().setDueDate("2027-01-19")
+            .setPaymentCondition(InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_CREDIT))).getMessage();
+        assertTrue(credit.contains("paymentMethod: Solo se admite con pago de contado"), credit);
+        assertTrue(credit.contains("paymentAccount: Solo se admite con pago de contado"), credit);
+    }
+
+    @Test
+    void theIncomeTypeAndOtherTaxesAreOptional() {
+        var plain = mapper.toCommand(create(input())).values();
+        assertEquals(com.sanigest.billing.enums.IncomeType.OPERATIONS, plain.incomeType());
+        assertEquals(0, plain.taxes().added().signum());
+
+        var values = mapper.toCommand(create(input().setIncomeType(IncomeType.INCOME_TYPE_RENTAL)
+            .setTaxes(SaleTaxes.newBuilder().setLegalTip("20").setOtherTaxes("4.50")))).values();
+        assertEquals(com.sanigest.billing.enums.IncomeType.RENTAL, values.incomeType());
+        assertEquals(0, new BigDecimal("24.50").compareTo(values.taxes().added()));
+    }
+
+    @Test
+    void validatesTheOtherTaxesWithTheirPath() {
+        String details = invalid(create(input().setTaxes(SaleTaxes.newBuilder().setSelectiveTax("-1").setOtherTaxes("abc")
+            .setLegalTip("1.005")))).getMessage();
+        assertTrue(details.contains("taxes.selectiveTax: Debe ser un número decimal"), details);
+        assertTrue(details.contains("taxes.otherTaxes: "), details);
+        assertTrue(details.contains("taxes.legalTip: Debe tener como máximo 2 decimales"), details);
+
+        var tip = SaleTaxes.newBuilder().setLegalTip("10.00");
+        assertTrue(invalid(create(input().clearLines().addLines(line().setUnitPrice("0")).setTaxes(tip))).getMessage()
+            .contains("taxes: Solo se admiten si la factura tiene un importe mayor que 0"));
+        var max = InvoicePolicy.MAX_AMOUNT.subtract(new BigDecimal("0.01")).toPlainString();
+        assertTrue(invalid(create(input().setTaxes(SaleTaxes.newBuilder().setOtherTaxes(max)))).getMessage()
+            .contains("taxes: El total excede el máximo permitido"));
+    }
+
+    @Test
     void anExemptLineMustHaveRateZero() {
         var e = invalid(create(input().clearLines().addLines(line().setItbisExempt(true))));
         assertTrue(e.getMessage().contains("lines[0].itbisRate: Una línea exenta debe tener tasa 0"), e.getMessage());
@@ -95,6 +152,17 @@ class InvoiceGrpcMapperTest {
         var exempt = mapper.toCommand(create(input().clearLines().addLines(line().setItbisRate("0.00")
             .setItbisExempt(true))));
         assertTrue(exempt.values().lines().getFirst().itbisExempt());
+    }
+
+    @Test
+    void theItbisRateIsOneOfTheDgiiRates() {
+        for (String rate : new String[] {"18", "16.00", "0"}) {
+            mapper.toCommand(create(input().clearLines().addLines(line().setItbisRate(rate))));
+        }
+        for (String rate : new String[] {"17", "18.5", "100"}) {
+            var e = invalid(create(input().clearLines().addLines(line().setItbisRate(rate))));
+            assertTrue(e.getMessage().contains("lines[0].itbisRate: Debe ser 18, 16 o 0"), e.getMessage());
+        }
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.sanigest.company.service;
 
 import com.sanigest.company.config.SubscriptionProperties;
+import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.dtos.RenewalCharge;
 import com.sanigest.company.dtos.SubscriptionView;
 import com.sanigest.company.entity.Company;
@@ -16,6 +17,7 @@ import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySubscriptionRepository;
 import com.sanigest.company.repository.SubscriptionCheckoutRepository;
 import com.sanigest.company.repository.SubscriptionPaymentRepository;
+import com.sanigest.contract.company.event.SubscriptionNoticeEvent.Kind;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -26,6 +28,7 @@ import java.time.Instant;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,18 +38,28 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Parte transaccional de las suscripciones; nunca llama a la pasarela (eso lo hace {@link SubscriptionBilling}, sin
- * transacción abierta). Todo cobro se aplica con la fila de la suscripción bloqueada y una sola vez por referencia.
+ * Transactional part of the subscriptions; it never calls the gateway ({@link SubscriptionBilling} does that,
+ * without an open transaction). Every charge is applied with the subscription's row locked and only once per
+ * reference.
  */
 @Service
 public class SubscriptionService {
 
     static final String ALREADY_ACTIVE = "La empresa ya tiene una suscripción activa";
-    static final String NOT_RENEWABLE = "La suscripción no está activa: elija un plan y pague para reactivarla";
+    static final String NOT_RENEWABLE = "La suscripción no está activa: elige un plan y paga para reactivarla";
     static final String CHECKOUT_EXPIRED = "checkoutId: El pago venció; inícielo de nuevo";
     static final String ASSISTANT_EXHAUSTED = "La empresa ya usó las %d preguntas al asistente que incluye su plan este mes";
-    static final String ASSISTANT_READ_ONLY = "La suscripción de la empresa venció: el asistente vuelve al reactivarla";
+    static final String ASSISTANT_READ_ONLY = "La empresa está en solo lectura: el asistente vuelve al reactivarla";
+    static final String SUSPENDED = "SaniGest suspendió esta empresa: no se puede pagar hasta que la reactive";
+    static final String MESSAGE_LENGTH = "message: Escribe el mensaje, de 10 a 1000 caracteres";
+    static final String SUPPORT_COOLDOWN = "Ya envió un mensaje hace poco: espere unos minutos para enviar otro";
+    private static final int MIN_MESSAGE = 10;
+    private static final int MAX_MESSAGE = 1000;
+    static final Duration SUPPORT_INTERVAL = Duration.ofMinutes(10);
+    private static final Pattern CONTROL = Pattern.compile("[\\p{Cntrl}&&[^\\n]]");
     private static final Duration CHECKOUT_TTL = Duration.ofMinutes(30);
+    /** It avoids suddenly notifying the companies that had already been expired for some time. */
+    private static final Duration NOTICE_TOLERANCE = Duration.ofDays(1);
     private static final Logger log = LoggerFactory.getLogger(SubscriptionService.class);
 
     private final CompanySubscriptionRepository subscriptions;
@@ -56,13 +69,14 @@ public class SubscriptionService {
     private final CompanyAuthorizationService authorization;
     private final SubscriptionAccess access;
     private final SubscriptionProperties properties;
+    private final SubscriptionNotices notices;
     private final AuditTrail audit;
     private final Clock clock;
 
     public SubscriptionService(CompanySubscriptionRepository subscriptions, SubscriptionCheckoutRepository checkouts,
             SubscriptionPaymentRepository payments, CompanyRepository companies,
             CompanyAuthorizationService authorization, SubscriptionAccess access, SubscriptionProperties properties,
-            AuditTrail audit, Clock clock) {
+            SubscriptionNotices notices, AuditTrail audit, Clock clock) {
         this.subscriptions = subscriptions;
         this.checkouts = checkouts;
         this.payments = payments;
@@ -70,11 +84,12 @@ public class SubscriptionService {
         this.authorization = authorization;
         this.access = access;
         this.properties = properties;
+        this.notices = notices;
         this.audit = audit;
         this.clock = clock;
     }
 
-    /** En la transacción que crea la empresa: ninguna queda sin suscripción. */
+    /** In the transaction that creates the company: none is left without a subscription. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void startTrial(Company company) {
         Instant now = clock.instant();
@@ -89,7 +104,7 @@ public class SubscriptionService {
         return subscriptions.findCompanyIdsWithoutSubscription();
     }
 
-    /** Las empresas que ya existían reciben siempre su prueba, aunque compartan RNC. */
+    /** Companies that already existed always get their trial, even if they share an RNC. */
     @Transactional
     public void backfillTrial(Long companyId) {
         companies.findByIdForUpdate(companyId).filter(c -> !subscriptions.existsById(companyId)).ifPresent(company -> {
@@ -109,8 +124,9 @@ public class SubscriptionService {
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
         Instant now = clock.instant();
         var subscription = locked(companyId);
+        requireNotSuspended(subscription);
         if (canUpgrade(subscription, now) && plan == SubscriptionPlan.PRO) {
-            // Vence, como tarde, con el periodo: el precio es la parte que queda de este, no del siguiente.
+            // It expires, at the latest, with the period: the price is for the part left of this one, not of the next.
             Instant end = subscription.getPeriodEnd();
             Instant expiry = now.plus(CHECKOUT_TTL).isBefore(end) ? now.plus(CHECKOUT_TTL) : end;
             return checkouts.save(new SubscriptionCheckout(companyId, plan, properties.upgradePrice(now, end),
@@ -123,7 +139,7 @@ public class SubscriptionService {
             SubscriptionProperties.CURRENCY, provider, actorId, now.plus(CHECKOUT_TTL), false));
     }
 
-    /** Pago listo para confirmarse; si ya se aprobó, se devuelve igual ({@code completed}). */
+    /** Payment ready to be confirmed; if it was already approved, it is returned as is ({@code completed}). */
     @Transactional(readOnly = true)
     public SubscriptionCheckout requireCheckout(Long companyId, UUID actorId, UUID checkoutId) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
@@ -132,10 +148,14 @@ public class SubscriptionService {
         if (!checkout.isCompleted() && !clock.instant().isBefore(checkout.getExpiresAt())) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, CHECKOUT_EXPIRED);
         }
-        // Otro pago abierto ya amplió el plan: no se cobra la diferencia dos veces.
-        if (checkout.isUpgrade() && !checkout.isCompleted()
-                && !canUpgrade(subscriptions.findById(companyId).orElseThrow(SubscriptionService::notFound), clock.instant())) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACTIVE);
+        if (!checkout.isCompleted()) {
+            var subscription = subscriptions.findById(companyId).orElseThrow(SubscriptionService::notFound);
+            requireNotSuspended(subscription);
+            // With the payment open, SaniGest gave it Pro at no cost or another payment already upgraded the plan: it is not
+            // charged.
+            if (subscription.isComplimentary() || (checkout.isUpgrade() && !canUpgrade(subscription, clock.instant()))) {
+                throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACTIVE);
+            }
         }
         return checkout;
     }
@@ -143,7 +163,7 @@ public class SubscriptionService {
     @Transactional
     public SubscriptionView applyCheckout(UUID checkoutId, Long companyId, UUID actorId, PaymentResult result) {
         var subscription = locked(companyId);
-        // Con la suscripción bloqueada: dos confirmaciones a la vez se aplican una tras otra.
+        // With the subscription locked: two confirmations at once are applied one after the other.
         var checkout = checkouts.findByIdAndCompanyId(checkoutId, companyId).orElseThrow(SubscriptionService::notFound);
         if (record(subscription, checkout.getPlan(), checkout.getAmount(), result)) {
             if (checkout.isUpgrade()) {
@@ -152,10 +172,11 @@ public class SubscriptionService {
                 extend(subscription, checkout.getPlan(), result);
                 subscription.renewWith(checkout.getPlan());
             }
+            notices.paymentApproved(subscription, checkout.getAmount(), clock.instant());
             checkout.complete();
             audit.record(AuditAction.SUBSCRIPTION_ACTIVATED, actorId, companyId, null, "SUBSCRIPTION", companyId,
                 "plan=" + checkout.getPlan() + ",upgrade=" + checkout.isUpgrade());
-            log.info("Suscripción pagada: companyId={}, plan={}", companyId, checkout.getPlan());
+            log.info("Subscription paid: companyId={}, plan={}", companyId, checkout.getPlan());
         }
         subscriptions.flush();
         return view(subscription);
@@ -166,7 +187,7 @@ public class SubscriptionService {
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
         var subscription = locked(companyId);
         var status = subscription.status(clock.instant());
-        if (!subscription.isPaid() || status.blocksWrites()) {
+        if (subscription.isComplimentary() || !subscription.isPaid() || status.blocksWrites()) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_RENEWABLE);
         }
         if (subscription.isAutoRenew() != autoRenew || subscription.getNextPlan() != nextPlan) {
@@ -179,7 +200,8 @@ public class SubscriptionService {
 
     @Transactional(readOnly = true)
     public List<RenewalCharge> dueRenewals(int limit) {
-        return subscriptions.findByNextChargeAtLessThanEqualOrderByNextChargeAt(clock.instant(), Limit.of(limit)).stream()
+        return subscriptions.findByComplimentaryFalseAndSuspendedFalseAndNextChargeAtLessThanEqualOrderByNextChargeAt(
+                clock.instant(), Limit.of(limit)).stream()
             .map(s -> new RenewalCharge(s.getCompanyId(), s.getNextPlan(), properties.priceOf(s.getNextPlan()),
                 s.getCardToken(), s.getFailedRenewals(), "renewal:" + s.getCompanyId() + ":"
                     + s.getPeriodEnd().toEpochMilli() + ":" + s.getFailedRenewals()))
@@ -190,24 +212,64 @@ public class SubscriptionService {
     public void applyRenewal(RenewalCharge charge, PaymentResult result) {
         var subscription = locked(charge.companyId());
         Instant now = clock.instant();
-        boolean stillDue = subscription.getNextChargeAt() != null && !subscription.getNextChargeAt().isAfter(now)
+        boolean stillDue = !subscription.isSuspended() && subscription.getNextChargeAt() != null && !subscription.getNextChargeAt().isAfter(now)
             && subscription.getFailedRenewals() == charge.failedRenewals();
-        // Un rechazo que llega tarde (otra instancia lo registró o el propietario ya pagó) no cuenta. Un cobro
-        // aprobado se aplica siempre: el dinero ya salió de la tarjeta.
+        // A decline that arrives late (another instance recorded it, the owner already paid or it was suspended) does not
+        // count. An approved charge is always applied: the money already left the card.
         if (!result.approved() && !stillDue) {
             return;
         }
         if (record(subscription, charge.plan(), charge.amount(), result)) {
             extend(subscription, charge.plan(), result);
+            notices.paymentApproved(subscription, charge.amount(), now);
         } else if (!result.approved()) {
+            // Only the first decline: the daily retries do not repeat the email.
+            if (subscription.getFailedRenewals() == 0) {
+                notices.renewalDeclined(subscription, charge.plan(), charge.amount(), result.declineReason(), now);
+            }
             subscription.renewalDeclined(now, properties.retryInterval());
         }
-        log.info("Renovación: companyId={}, plan={}, approved={}", charge.companyId(), charge.plan(), result.approved());
+        log.info("Renewal: companyId={}, plan={}, approved={}", charge.companyId(), charge.plan(), result.approved());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> companiesWithDueNotice(int limit) {
+        Instant now = clock.instant();
+        return subscriptions.findCompanyIdsWithDueNotice(now, now.plus(properties.reminder()), now.minus(NOTICE_TOLERANCE),
+            Kind.TRIAL_ENDED, Kind.READ_ONLY, Limit.of(limit));
+    }
+
+    /** With the row locked: two instances at once send a single notice, and none if they have just paid. */
+    @Transactional
+    public void sendDueNotice(Long companyId) {
+        var subscription = locked(companyId);
+        Instant now = clock.instant();
+        Kind kind = subscription.dueNotice(now, properties.reminder(), NOTICE_TOLERANCE);
+        if (kind != null) {
+            subscription.noticed(kind);
+            notices.expiry(subscription, kind, now);
+        }
+    }
+
+    /** Message from the company to SaniGest, by email. One every {@link #SUPPORT_INTERVAL}, even if two people write it. */
+    @Transactional
+    public void contactSupport(Long companyId, CurrentUserIdentity actor, String message) {
+        authorization.requirePermission(companyId, actor.userId(), CompanyPermission.SUBSCRIPTION_READ);
+        String text = CONTROL.matcher(message.replace("\r\n", "\n")).replaceAll(" ").strip();
+        if (text.length() < MIN_MESSAGE || text.length() > MAX_MESSAGE) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MESSAGE_LENGTH);
+        }
+        var subscription = locked(companyId);
+        Instant now = clock.instant();
+        if (!subscription.requestSupport(now, SUPPORT_INTERVAL)) {
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, SUPPORT_COOLDOWN);
+        }
+        notices.supportRequest(subscription, properties.supportEmail(), text, actor.email(), now);
     }
 
     /**
-     * Cuenta la pregunta antes de hacerla, de forma atómica. Con la suscripción vencida no hay asistente: cada respuesta
-     * tiene un costo.
+     * Counts the question before asking it, atomically. With an expired subscription there is no assistant: each answer
+     * has a cost.
      */
     @Transactional
     public void useAssistantQuestion(Long companyId, UUID actorId) {
@@ -221,19 +283,25 @@ public class SubscriptionService {
         }
     }
 
-    /** Devuelve una pregunta que el asistente no pudo responder. */
+    /** Returns a question the assistant could not answer. */
     @Transactional
     public void returnAssistantQuestion(Long companyId, UUID actorId) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
         subscriptions.returnAssistantQuestion(companyId, SubscriptionProperties.month(clock.instant()));
     }
 
-    /** Solo dentro de un periodo pagado: en la gracia o sin pagar se elige el plan con un pago normal. */
-    private static boolean canUpgrade(CompanySubscription s, Instant now) {
-        return s.isPaid() && s.getPlan() == SubscriptionPlan.BASIC && now.isBefore(s.getPeriodEnd());
+    private static void requireNotSuspended(CompanySubscription subscription) {
+        if (subscription.isSuspended()) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SUSPENDED);
+        }
     }
 
-    /** Registra el intento. {@code true} si se aprobó y no se había aplicado ya. */
+    /** Only within a paid period: during the grace period or without paying, the plan is chosen with a normal payment. */
+    private static boolean canUpgrade(CompanySubscription s, Instant now) {
+        return !s.isSuspended() && s.isPaid() && s.getPlan() == SubscriptionPlan.BASIC && now.isBefore(s.getPeriodEnd());
+    }
+
+    /** Records the attempt. {@code true} if it was approved and had not been applied already. */
     private boolean record(CompanySubscription subscription, SubscriptionPlan plan, BigDecimal amount, PaymentResult result) {
         if (result.approved() && payments.existsByReference(result.reference())) {
             return false;
@@ -269,7 +337,8 @@ public class SubscriptionService {
             payments.findTop12ByCompanyIdOrderByCreatedAtDesc(s.getCompanyId()),
             access.activeUsers(s.getCompanyId()),
             subscriptions.assistantQuestions(s.getCompanyId(), SubscriptionProperties.month(now)),
-            canUpgrade(s, now) ? properties.upgradePrice(now, s.getPeriodEnd()) : null);
+            canUpgrade(s, now) ? properties.upgradePrice(now, s.getPeriodEnd()) : null, s.isComplimentary(),
+            s.getSuspensionReason());
     }
 
     private static ServiceException notFound() {

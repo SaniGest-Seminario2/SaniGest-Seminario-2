@@ -1,10 +1,10 @@
 name: E2E
 
-# Pruebas de extremo a extremo con los servicios en sus imágenes Docker reales. CI las omite (necesitan construir las
-# imágenes), así que se ejecutan aquí cada noche, a mano, o en los pull request que las tocan.
+# End-to-end tests with the services in their real Docker images. CI skips them (they need the images built), so they
+# run here every night, by hand, or on the pull requests that touch them.
 on:
   schedule:
-    # De martes a sábado, 06:00 UTC: tras cada día laborable en República Dominicana.
+    # Tuesday to Saturday, 06:00 UTC: after each working day in the Dominican Republic.
     - cron: "0 6 * * 2-6"
   pull_request:
     branches: [main, release-dev]
@@ -38,7 +38,7 @@ jobs:
             module: services/gateway-service
             tests: SaniGestFullStackE2ETest
             property: sanigest.e2e.images=true
-            services: config-service eureka-service user-service company-service notification-service gateway-service
+            services: config-service user-service company-service notification-service gateway-service
             images: postgres:17 axllent/mailpit:v1.35.1 quay.io/keycloak/keycloak:26.8.2 maven:3.9.11-eclipse-temurin-21-alpine
           - name: invitations
             module: services/company-service
@@ -52,15 +52,15 @@ jobs:
     env:
       MODULE: ${{ matrix.module }}
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Java 21 y la caché de Maven
+      - name: Set up Java 21 and the Maven cache
         uses: ./.github/actions/setup-maven
 
-      - name: Descargar las imágenes base
+      - name: Pull the base images
         env:
           IMAGES: ${{ matrix.images }}
         run: |
@@ -68,35 +68,35 @@ jobs:
           bash ../.github/scripts/pull-images.sh testcontainers/ryuk:0.14.0 apache/kafka:4.1.1 \
             maven:3.9.11-eclipse-temurin-21 eclipse-temurin:21-jre-alpine "${images[@]}"
 
-      # Las pruebas esperan los nombres que genera Compose: sanigest-seminario-2-<servicio>:latest. Compose exige las
-      # variables de .env aunque solo construya.
-      - name: Construir las imágenes de los servicios
+      # The tests expect the names Compose generates: sanigest-seminario-2-<service>:latest. Compose requires the
+      # .env variables even if it only builds.
+      - name: Build the service images
         env:
           SERVICES: ${{ matrix.services }}
         run: |
           read -ra services <<< "$SERVICES"
           sed -E 's/^([A-Z0-9_]+)=[[:space:]]*$/\1=ci-placeholder/' .env.example > .env
-          # Sin "--ansi always": exige una consola interactiva, que el runner no tiene.
+          # No "--ansi always": it requires an interactive console, which the runner does not have.
           docker compose --progress plain build "${services[@]}"
           source ../.github/scripts/log.sh
-          log_ok "Imágenes construidas: $SERVICES"
+          log_ok "Images built: $SERVICES"
 
-      - name: Preparar las librerías internas
+      - name: Install the internal libraries
         run: mvn -q -T1C install -DskipTests -pl "$MODULE" -am
 
-      - name: Ejecutar las pruebas
+      - name: Run the tests
         env:
           TESTS: ${{ matrix.tests }}
           PROPERTY: ${{ matrix.property }}
         run: mvn test -pl "$MODULE" "-Dtest=$TESTS" "-D$PROPERTY"
 
-      - name: Resumen de las pruebas
+      - name: Test summary
         if: ${{ !cancelled() }}
         env:
           NAME: ${{ matrix.name }}
         run: python3 ../.github/scripts/test_report.py "E2E · $NAME" "$MODULE/target/surefire-reports/TEST-*.xml"
 
-      - name: Publicar los registros
+      - name: Upload the logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:

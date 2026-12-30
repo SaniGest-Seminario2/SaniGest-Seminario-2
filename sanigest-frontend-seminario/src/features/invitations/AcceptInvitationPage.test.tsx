@@ -26,7 +26,7 @@ beforeEach(() => {
   server.use(http.get(apiUrl('/users/me/invitations'), () => ok(myInvitations)))
 })
 
-/** Aceptar exige marcar "Acepto incorporarme a esta empresa". */
+/** Accepting requires checking "Acepto incorporarme a esta empresa". */
 async function acceptWithConsent(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('checkbox', { name: 'Acepto incorporarme a esta empresa' }))
   await user.click(screen.getByRole('button', { name: 'Aceptar invitación' }))
@@ -49,13 +49,13 @@ const accepted = { invitationId: ID, membershipId: 'm1', companyId: 9, userId: '
   membershipStatus: 'ACTIVE', invitationStatus: 'ACCEPTED', acceptedAt: '2026-12-15T14:00:00Z' }
 
 describe('AcceptInvitationPage', () => {
-  it('sin invitación pendiente dice que el enlace no es válido', async () => {
+  it('without a pending invitation it says the link is not valid', async () => {
     renderPage('/invitations/accept', <AcceptInvitationPage />)
     expect(await screen.findByText('El enlace no es válido o ya se usó.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ver mis invitaciones' }).getAttribute('href')).toBe('/invitations')
   })
 
-  it('no acepta automáticamente; al aceptar manda el token solo en el cuerpo', async () => {
+  it('does not accept automatically; on accepting it sends the token only in the body', async () => {
     withPending()
     const seen: { url: string; body: unknown; authorization: string | null }[] = []
     server.use(acceptHandler(() => ok(accepted), seen))
@@ -77,7 +77,7 @@ describe('AcceptInvitationPage', () => {
     expect(store.getState().activeCompany.companyId).toBe(9)
   })
 
-  it('403 explica las causas posibles', async () => {
+  it('403 explains the possible causes', async () => {
     withPending()
     server.use(acceptHandler(() => fail(403)))
     const user = userEvent.setup()
@@ -87,7 +87,7 @@ describe('AcceptInvitationPage', () => {
     expect(screen.queryByRole('button', { name: 'Aceptar invitación' })).toBeNull()
   })
 
-  it('409 ofrece ir a mis empresas', async () => {
+  it('409 offers going to my companies', async () => {
     withPending()
     server.use(acceptHandler(() => fail(409)))
     const user = userEvent.setup()
@@ -97,7 +97,7 @@ describe('AcceptInvitationPage', () => {
     expect(screen.getByRole('link', { name: 'Ir a mis empresas' })).toBeTruthy()
   })
 
-  it('400 dice que el enlace está dañado', async () => {
+  it('400 says the link is damaged', async () => {
     withPending()
     server.use(acceptHandler(() => fail(400, 'Error de validación', 'token: formato inválido')))
     const user = userEvent.setup()
@@ -106,7 +106,7 @@ describe('AcceptInvitationPage', () => {
     expect(await screen.findByText('El enlace de invitación está incompleto o dañado.')).toBeTruthy()
   })
 
-  it('504 ofrece reintentar y el reintento funciona', async () => {
+  it('504 offers a retry and the retry works', async () => {
     withPending()
     let calls = 0
     server.use(acceptHandler(() => (++calls === 1 ? new HttpResponse(null, { status: 504 }) : ok(accepted))))
@@ -118,7 +118,7 @@ describe('AcceptInvitationPage', () => {
     expect(calls).toBe(2)
   })
 
-  it('rechazar llama a decline y muestra el mensaje', async () => {
+  it('rejecting calls decline and shows the message', async () => {
     withPending()
     let declined = 0
     server.use(http.post(apiUrl(`/invitations/${ID}/decline`), () => {
@@ -132,7 +132,7 @@ describe('AcceptInvitationPage', () => {
     expect(declined).toBe(1)
   })
 
-  it('la casilla es obligatoria para aceptar', async () => {
+  it('the checkbox is required to accept', async () => {
     withPending()
     let calls = 0
     server.use(acceptHandler(() => { calls++; return ok(accepted) }))
@@ -148,7 +148,7 @@ describe('AcceptInvitationPage', () => {
     await waitFor(() => expect(calls).toBe(1))
   })
 
-  it('muestra empresa y rol si la invitación está en mis invitaciones', async () => {
+  it('shows company and role if the invitation is in my invitations', async () => {
     withPending()
     myInvitations = [{ invitationId: ID, companyId: 9, companyName: 'Caribe Solutions SRL', role: 'CASHIER',
       createdAt: null, expiresAt: null }]
@@ -158,7 +158,7 @@ describe('AcceptInvitationPage', () => {
     expect(screen.queryByText(/Invitado por/)).toBeNull()
   })
 
-  it('sin coincidencia se muestra sin datos de la empresa', async () => {
+  it("without a match it is shown without the company's data", async () => {
     withPending()
     myInvitations = [{ invitationId: '00000000-0000-4000-8000-000000000000', companyId: 1, companyName: 'Otra',
       createdAt: null, expiresAt: null, role: 'ADMIN' }]
@@ -168,7 +168,7 @@ describe('AcceptInvitationPage', () => {
     expect(screen.getByRole('button', { name: 'Aceptar invitación' })).toBeTruthy()
   })
 
-  it('toma la invitación del state de navegación antes que la del storage, y la quita del historial', async () => {
+  it('takes the invitation from the navigation state before the storage one, and removes it from the history', async () => {
     sessionStorage.setItem('sanigest.pendingInvitation', JSON.stringify({
       invitationId: '00000000-0000-4000-8000-000000000000', token: 'B'.repeat(43), savedAt: Date.now() }))
     const seen: { url: string; body: unknown; authorization: string | null }[] = []
@@ -185,11 +185,11 @@ describe('AcceptInvitationPage', () => {
     await waitFor(() => expect(seen).toHaveLength(1))
     expect(seen[0].url).toBe(apiUrl(`/invitations/${ID}/accept`))
     expect(seen[0].body).toEqual({ token: TOKEN })
-    // La del storage no se consumió: sigue disponible para su propio flujo.
+    // The one in storage was not consumed: it is still available for its own flow.
     expect(sessionStorage.getItem('sanigest.pendingInvitation')).not.toBeNull()
   })
 
-  it('desde "mis invitaciones" acepta sin token, con un cuerpo vacío', async () => {
+  it('from "mis invitaciones" it accepts without a token, with an empty body', async () => {
     const seen: { url: string; body: unknown; authorization: string | null }[] = []
     server.use(acceptHandler(() => ok(accepted), seen))
     const store = makeStore()

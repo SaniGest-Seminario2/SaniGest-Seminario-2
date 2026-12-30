@@ -1,13 +1,15 @@
 package com.sanigest.catalog.enums;
 
-/** Causa de un movimiento del historial de existencias. */
+/** Cause of a movement in the stock history. */
 public enum StockMovementKind {
-    /** Existencia inicial fijada en el alta. */
+    /** Initial stock set on creation. */
     INITIAL,
-    /** Existencias que ya tenía el producto cuando se empezó a guardar el historial (db/stock-history.sql). */
+    /** Stock the product already had when the history started being kept (db/stock-history.sql). */
     OPENING,
-    /** Compra registrada con la mercancía recibida. */
+    /** Purchase recorded with the goods received. */
     PURCHASE,
-    /** Factura emitida. */
-    SALES_INVOICE
+    /** Issued invoice. */
+    SALES_INVOICE,
+    /** Manual adjustment or physical count. */
+    ADJUSTMENT
 }

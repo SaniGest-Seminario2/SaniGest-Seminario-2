@@ -1,64 +1,64 @@
+import { TAX_RATES, type TaxRate } from '@/features/products/model/types'
+import { translator } from '@/shared/i18n'
+
+const t = translator('company')
+const doc = translator('documents')
+
 /**
- * Contrato **propuesto** de la configuración de empresa (aún sin backend). Ver docs/api/company-settings.md: si el
- * backend lo cambia, se actualizan este archivo y ese documento juntos.
+ * **Proposed** contract of the company settings (still without a backend). See docs/api/company-settings.md: if
+ * the backend changes it, this file and that document are updated together.
  */
 
 export const FISCAL_YEAR_START_MONTHS = [1, 4, 7, 10] as const
-export const DATE_FORMATS = ['DD/MM/YYYY', 'YYYY-MM-DD'] as const
 export const QUANTITY_DECIMALS = [0, 1, 2, 3, 4] as const
 export const INVOICING_MODES = ['UNSET', 'ELECTRONIC', 'TRADITIONAL'] as const
-export const RECEIPT_TYPES = ['B01', 'B02', 'B04', 'B14', 'B15'] as const
-export const VALUATION_METHODS = ['UNSET', 'WEIGHTED_AVERAGE', 'FIFO'] as const
+export const RECEIPT_TYPES = ['B01', 'B02', 'B14', 'B15'] as const
 
 export type ReceiptType = (typeof RECEIPT_TYPES)[number]
 
+export const ITBIS_RATES = TAX_RATES
+
+export const COMPANY_LANGUAGES = ['es-DO', 'en-US'] as const
+
 export type GeneralSettings = {
-  language: 'es-DO'
+  language: (typeof COMPANY_LANGUAGES)[number]
   timezone: 'America/Santo_Domingo'
+  /** "Ejercicio fiscal" period of the reports. */
   fiscalYearStartMonth: (typeof FISCAL_YEAR_START_MONTHS)[number]
-  dateFormat: (typeof DATE_FORMATS)[number]
-  /** El dinero siempre usa 2 decimales; esto aplica solo a cantidades (inventario, ventas). */
+  /** Money always uses 2 decimals; this applies only to quantities (inventory, sales). */
   quantityDecimals: (typeof QUANTITY_DECIMALS)[number]
 }
 
 export type FiscalSettings = {
-  /** Tasa general en %, string decimal 0–100 con hasta 2 decimales (`"18.00"`); los exentos se marcan en el catálogo. */
-  itbisRate: string
+  /** General rate in %; the exempt ones are marked in the catalog. */
+  itbisRate: TaxRate
   invoicingMode: (typeof INVOICING_MODES)[number]
+  /** The ones offered when invoicing; empty, all of them. The credit note is not chosen. */
   enabledReceiptTypes: ReceiptType[]
 }
 
 export type FinanceSettings = {
-  /** Fecha de negocio `YYYY-MM-DD`, interpretada en America/Santo_Domingo. */
-  openingDate: string | null
-  /** Dinero: string decimal con 2 decimales, ≥ 0 (el backend usa BigDecimal). */
-  openingCash: string
-  openingPettyCash: string
-  openingBank: string
-  openingCardsReceivable: string
-  /** Días, entero 1–365. */
+  /** Days, integer 1–365. */
   defaultCreditTermDays: number
 }
 
 export type InventorySettings = {
-  mainWarehouseName: string
-  valuationMethod: (typeof VALUATION_METHODS)[number]
+  /** The "Stock bajo" card on the home page. */
   lowStockAlert: boolean
-  blockSalesWithoutStock: boolean
 }
 
 export type DocumentSettings = {
-  /** Vacío = se usa el nombre comercial de la empresa. */
+  /** Empty = the company's trade name is used. */
   invoiceDisplayName: string
   invoiceFooter: string
   quotePrefix: string
   receiptPrefix: string
-  showLogo: boolean
+  /** The company's email on the printed documents. */
   showContact: boolean
   emailInvoiceOnIssue: boolean
 }
 
-/** Las 5 secciones: lo que edita el formulario y lo que se envía en el PUT. */
+/** The 5 sections: what the form edits and what is sent in the PUT. */
 export type CompanySettingsSections = {
   general: GeneralSettings
   fiscal: FiscalSettings
@@ -69,10 +69,10 @@ export type CompanySettingsSections = {
 
 export type CompanySettingsBody = CompanySettingsSections & {
   companyId: number
-  /** Concurrencia optimista: el PUT la devuelve y el servidor responde 409 si ya cambió. */
+  /** Optimistic concurrency: the PUT returns it and the server answers 409 if it already changed. */
   version: number
   updatedAt: string | null
-  /** UUID interno del usuario que guardó por última vez. */
+  /** Internal UUID of the user who last saved. */
   updatedBy: string | null
 }
 
@@ -80,13 +80,13 @@ export type UpdateCompanySettingsRequest = CompanySettingsSections & { version: 
 
 export type SettingsSection = keyof CompanySettingsSections
 
-/** Orden de las subpestañas (el de la maqueta). */
+/** Order of the subtabs (the mockup's). */
 export const SETTINGS_SECTIONS = ['general', 'fiscal', 'finance', 'inventory', 'documents'] as const satisfies readonly SettingsSection[]
 
 export const SECTION_LABELS: Readonly<Record<SettingsSection, string>> = {
-  general: 'General',
-  fiscal: 'Fiscal',
-  finance: 'Finanzas',
-  inventory: 'Inventario',
-  documents: 'Documentos',
+  general: t('general'),
+  fiscal: t('fiscal'),
+  finance: t('finance'),
+  inventory: doc('inventory'),
+  documents: t('documents'),
 }

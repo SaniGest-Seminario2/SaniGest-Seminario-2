@@ -27,6 +27,8 @@ public interface CompanyMembershipRepository extends JpaRepository<CompanyMember
 
     long countByCompanyIdAndStatus(Long companyId, MembershipStatus status);
 
+    long countByCompanyIdAndStatusAndRole(Long companyId, MembershipStatus status, CompanyRole role);
+
     List<CompanyMembership> findByUserIdAndStatus(UUID userId, MembershipStatus status);
 
     Page<CompanyMembership> findByCompanyId(Long companyId, Pageable pageable);
@@ -36,39 +38,39 @@ public interface CompanyMembershipRepository extends JpaRepository<CompanyMember
     boolean existsByCompanyIdAndUserIdAndStatus(Long companyId, UUID userId, MembershipStatus status);
 
     /**
-     * Bloquea ({@code SELECT ... FOR UPDATE}) las membresías de los usuarios dados <b>en esta empresa</b>, en orden de
-     * id. El orden fijo evita interbloqueos entre operaciones que bloquean al actor y al objetivo a la vez; bloquear la
-     * fila del actor impide que su rol o estado cambie hasta el commit, de modo que la autorización evaluada sigue
-     * vigente al modificar. Usar solo dentro de una transacción y sin llamadas remotas.
+     * Locks ({@code SELECT ... FOR UPDATE}) the given users' memberships <b>in this company</b>, in id order. The fixed
+     * order avoids deadlocks between operations that lock the actor and the target at once; locking the actor's row
+     * prevents their role or status from changing until the commit, so the evaluated authorization is still valid when
+     * modifying. Use it only within a transaction and without remote calls.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM CompanyMembership m WHERE m.company.id = :companyId AND m.userId IN :userIds ORDER BY m.id")
     List<CompanyMembership> lockByCompanyIdAndUserIds(@Param("companyId") Long companyId,
                                                        @Param("userIds") Collection<UUID> userIds);
 
-    /** {@code SELECT ... FOR UPDATE} de una membresía concreta (aceptación de invitación). */
+    /** {@code SELECT ... FOR UPDATE} of a specific membership (invitation acceptance). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM CompanyMembership m WHERE m.company.id = :companyId AND m.userId = :userId")
     Optional<CompanyMembership> findByCompanyIdAndUserIdForUpdate(@Param("companyId") Long companyId,
                                                                   @Param("userId") UUID userId);
 
     /**
-     * {@code SELECT ... FOR SHARE} de la membresía del actor: una suspensión o un cambio de rol concurrentes esperan
-     * al commit de la operación que se está autorizando (y una ya confirmada se ve aquí).
+     * {@code SELECT ... FOR SHARE} of the actor's membership: a concurrent suspension or role change waits for the
+     * commit of the operation being authorized (and an already committed one is seen here).
      */
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("SELECT m FROM CompanyMembership m WHERE m.company.id = :companyId AND m.userId = :userId")
     Optional<CompanyMembership> findByCompanyIdAndUserIdForShare(@Param("companyId") Long companyId,
                                                                  @Param("userId") UUID userId);
 
-    /** Empresas del usuario en los estados dados, con la empresa cargada en la misma consulta (sin N+1). */
+    /** The user's companies in the given statuses, with the company loaded in the same query (no N+1). */
     @Query("SELECT m FROM CompanyMembership m JOIN FETCH m.company c "
         + "WHERE m.userId = :userId AND m.status IN :statuses ORDER BY c.name ASC, c.id ASC")
     List<CompanyMembership> findWithCompanyByUserIdAndStatusIn(@Param("userId") UUID userId,
                                                                @Param("statuses") Collection<MembershipStatus> statuses,
                                                                Pageable pageable);
 
-    /** Miembros de una empresa filtrados por estado y rol. Siempre acotado a {@code companyId}. */
+    /** A company's members filtered by status and role. Always scoped to {@code companyId}. */
     @Query(value = "SELECT m FROM CompanyMembership m WHERE m.company.id = :companyId "
         + "AND m.status IN :statuses AND m.role IN :roles",
         countQuery = "SELECT count(m) FROM CompanyMembership m WHERE m.company.id = :companyId "
@@ -78,7 +80,7 @@ public interface CompanyMembershipRepository extends JpaRepository<CompanyMember
                                             @Param("roles") Collection<CompanyRole> roles,
                                             Pageable pageable);
 
-    /** IDs de usuario de los miembros que cumplen los filtros (candidatos de una búsqueda por nombre o correo). */
+    /** User IDs of the members that match the filters (candidates of a search by name or email). */
     @Query("SELECT m.userId FROM CompanyMembership m WHERE m.company.id = :companyId "
         + "AND m.status IN :statuses AND m.role IN :roles")
     List<UUID> findUserIdsByCompany(@Param("companyId") Long companyId,
@@ -86,7 +88,7 @@ public interface CompanyMembershipRepository extends JpaRepository<CompanyMember
                                     @Param("roles") Collection<CompanyRole> roles,
                                     Pageable pageable);
 
-    /** Como {@link #searchByCompany}, restringido además a {@code userIds} (resultado de la búsqueda en User Service). */
+    /** Like {@link #searchByCompany}, further restricted to {@code userIds} (result of the search in User Service). */
     @Query(value = "SELECT m FROM CompanyMembership m WHERE m.company.id = :companyId "
         + "AND m.status IN :statuses AND m.role IN :roles AND m.userId IN :userIds",
         countQuery = "SELECT count(m) FROM CompanyMembership m WHERE m.company.id = :companyId "

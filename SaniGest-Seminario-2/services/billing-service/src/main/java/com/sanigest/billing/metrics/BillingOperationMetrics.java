@@ -11,9 +11,9 @@ import java.time.Duration;
 import org.springframework.stereotype.Component;
 
 /**
- * {@value #OPERATIONS}: contador por {@code operation} (nombre fijo del RPC) y {@code outcome} ({@code SUCCESS} o el
- * {@link ErrorCode}; {@code PERMISSION_DENIED} mide las denegaciones). {@value #DURATION}: latencia por
- * {@code operation} y {@code outcome} ({@code success}/{@code failure}). Nunca IDs, documentos ni correos.
+ * {@value #OPERATIONS}: counter by {@code operation} (fixed name of the RPC) and {@code outcome} ({@code SUCCESS} or
+ * the {@link ErrorCode}; {@code PERMISSION_DENIED} measures the denials). {@value #DURATION}: latency by
+ * {@code operation} and {@code outcome} ({@code success}/{@code failure}). Never IDs, documents or emails.
  */
 @Component
 public class BillingOperationMetrics {
@@ -38,12 +38,12 @@ public class BillingOperationMetrics {
     }
 
     private void count(String operation, String outcome) {
-        Counter.builder(OPERATIONS).description("Operaciones de Billing Service por resultado")
+        Counter.builder(OPERATIONS).description("Billing Service operations by result")
             .tag("operation", operation).tag("outcome", outcome).register(registry).increment();
     }
 
     private Timer timer(String operation, String outcome) {
-        return Timer.builder(DURATION).description("Duración de las operaciones de Billing Service")
+        return Timer.builder(DURATION).description("Duration of Billing Service operations")
             .tag("operation", operation).tag("outcome", outcome).register(registry);
     }
 }

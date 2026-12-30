@@ -6,29 +6,34 @@ import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Button, Modal, MoneyInput, TextAreaField } from '@/shared/ui'
-import { useCloseSessionMutation, useGetCurrentSessionQuery, useOpenSessionMutation } from './api/cashApi'
+import { useCloseSessionMutation, useGetCurrentSessionQuery, useGetSessionQuery, useOpenSessionMutation } from './api/cashApi'
+import { DurationField } from './DurationField'
 import {
   cashDifference, closingNotesRequired, COUNTED_REQUIRED, differenceTone, FLOAT_REQUIRED, NOTES_MAX, NOTES_REQUIRED,
 } from './model/cashMath'
-import { ALREADY_OPEN, closingPrompt, OPENING_PROMPT, SESSION_CHANGED, UNCERTAIN } from './model/texts'
-import type { CashSession, CloseSessionRequest } from './model/types'
+import {
+  ALREADY_OPEN, CLOSE_TITLE, closingPrompt, CONFIRM_CLOSE, OPEN_TITLE, OPENING_PROMPT, SESSION_CHANGED, UNCERTAIN,
+} from './model/texts'
+import { DEFAULT_HOURS, hoursRange, MAX_HOURS, parseHours } from './model/sessionTime'
+import type { CashSession, CloseSessionRequest, OpenSessionRequest } from './model/types'
+import { useNow } from './model/useNow'
 import styles from './Cash.module.css'
+import { translator } from '@/shared/i18n'
 
-export const OPEN_TITLE = 'Apertura de caja'
-export const CLOSE_TITLE = 'Arqueo y cierre de caja'
-export const CONFIRM_CLOSE = 'Confirmar cierre'
+const common = translator('common')
+const t = translator('cash')
 
 type Props = {
-  /** `null` = cerrado; `'open'` abre la caja; un turno, su arqueo. */
+  /** `null` = closed; `'open'` opens the register; a shift, its count. */
   mode: 'open' | CashSession | null
   onClose: () => void
   onOpened: () => void
-  /** Al abrir, el 409 era un turno ya abierto (otra pestaña, por ejemplo): se muestra ese turno. */
+  /** On opening, the 409 was an already open shift (another tab, for example): that shift is shown. */
   onAlreadyOpen: () => void
   onClosed: (session: CashSession) => void
 }
 
-/** `#panel-turno` de la maqueta dentro del modal accesible: apertura con fondo inicial, o arqueo con confirmación. */
+/** `#panel-turno` of the mockup inside the accessible modal: opening with an initial float, or count with confirmation. */
 export function SessionDialog({ mode, onClose, onOpened, onAlreadyOpen, onClosed }: Props) {
   const [busy, setBusy] = useState(false)
   return (
@@ -45,20 +50,21 @@ function OpenForm({ onClose, onOpened, onAlreadyOpen, onBusy }: Pick<Props, 'onC
   const { refetch } = useGetCurrentSessionQuery({ companyId })
   const idempotency = useIdempotencyKey()
   const [amount, setAmount] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<{ text: string; retry?: string } | null>(null)
+  const [duration, setDuration] = useState(String(DEFAULT_HOURS))
+  const now = useNow()
+  const [errors, setErrors] = useState<{ openingFloat?: string; durationHours?: string }>({})
+  const [notice, setNotice] = useState<{ text: string; retry?: OpenSessionRequest } | null>(null)
 
-  async function send(openingFloat: string) {
+  async function send(body: OpenSessionRequest) {
     onBusy(true)
     try {
-      const body = { openingFloat }
       const result = await openSession({ companyId, body, idempotencyKey: idempotency.keyFor(body) })
       if (result.data) {
         onOpened()
         return
       }
       const failure = result.error
-      if (isUncertainWrite(failure)) setNotice({ text: UNCERTAIN, retry: openingFloat })
+      if (isUncertainWrite(failure)) setNotice({ text: UNCERTAIN, retry: body })
       else if (isApiError(failure) && failure.status === 409) {
         idempotency.renew()
         const { data: current } = await refetch()
@@ -67,7 +73,7 @@ function OpenForm({ onClose, onOpened, onAlreadyOpen, onBusy }: Pick<Props, 'onC
       } else {
         if (isApiError(failure) && failure.status === 400) idempotency.rejected()
         const fields = isApiError(failure) ? parseFieldErrors(failure.detail) : {}
-        if (fields.openingFloat) setError(fields.openingFloat)
+        if (fields.openingFloat || fields.durationHours) setErrors({ openingFloat: fields.openingFloat, durationHours: fields.durationHours })
         else setNotice({ text: getErrorMessage(failure) })
       }
     } finally {
@@ -79,16 +85,21 @@ function OpenForm({ onClose, onOpened, onAlreadyOpen, onBusy }: Pick<Props, 'onC
   return (
     <form noValidate onSubmit={(event) => {
       event.preventDefault()
-      if (amount === '') setError(FLOAT_REQUIRED)
-      else void submit(amount)
+      const durationHours = parseHours(duration, MAX_HOURS)
+      if (amount !== '' && durationHours !== null) void submit({ openingFloat: amount, durationHours })
+      else setErrors({ openingFloat: amount === '' ? FLOAT_REQUIRED : undefined, durationHours: durationHours === null ? hoursRange(MAX_HOURS) : undefined })
     }}>
       <p>{OPENING_PROMPT}</p>
-      {notice && <Notice text={notice.text} onRetry={notice.retry !== undefined ? () => void submit(notice.retry as string) : undefined} saving={saving} />}
-      <MoneyInput label="Efectivo (RD$)" showPrefix={false} required allowEmpty value={amount} error={error ?? undefined}
-        onChange={(value) => { setAmount(value); setError(null) }} />
+      {notice && <Notice text={notice.text} onRetry={notice.retry !== undefined ? () => void submit(notice.retry as OpenSessionRequest) : undefined} saving={saving} />}
+      <MoneyInput label={t('cashAmount')} showPrefix={false} required allowEmpty value={amount} error={errors.openingFloat}
+        onChange={(value) => { setAmount(value); setErrors((e) => ({ ...e, openingFloat: undefined })) }} />
+      <div className={styles.notes}>
+        <DurationField label={t('duration')} value={duration} max={MAX_HOURS} from={now} now={now} error={errors.durationHours}
+          onChange={(value) => { setDuration(value); setErrors((e) => ({ ...e, durationHours: undefined })) }} />
+      </div>
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-        <Button type="submit" loading={saving} loadingText="Abriendo…">Confirmar</Button>
+        <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
+        <Button type="submit" loading={saving} loadingText={t('opening')}>{common('confirm')}</Button>
       </div>
     </form>
   )
@@ -98,7 +109,7 @@ function Notice({ text, onRetry, saving }: { text: string; onRetry?: () => void;
   return (
     <Alert variant={onRetry || text === SESSION_CHANGED || text === ALREADY_OPEN ? 'info' : 'error'}>
       <p>{text}</p>
-      {onRetry && <Button variant="link" onClick={onRetry} disabled={saving}>Reintentar</Button>}
+      {onRetry && <Button variant="link" onClick={onRetry} disabled={saving}>{common('retry')}</Button>}
     </Alert>
   )
 }
@@ -108,9 +119,10 @@ type CloseProps = { session: CashSession; onClose: () => void; onClosed: (s: Cas
 function CloseForm({ session, onClose, onClosed, onBusy }: CloseProps) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const [closeSession] = useCloseSessionMutation()
-  const { data: fresh, refetch } = useGetCurrentSessionQuery({ companyId })
-  // Tras un 409 se usa el turno releído: su esperado y su versión.
-  const current = fresh && fresh.id === session.id ? fresh : session
+  // By its id and not the current shift: it may be another cashier's.
+  const { currentData: fresh, refetch } = useGetSessionQuery({ companyId, sessionId: session.id })
+  // After a 409 the shift read again is used: its expected amount and its version.
+  const current = fresh ?? session
   const idempotency = useIdempotencyKey()
   const [counted, setCounted] = useState('')
   const [notes, setNotes] = useState('')
@@ -169,29 +181,29 @@ function CloseForm({ session, onClose, onClosed, onBusy }: CloseProps) {
       {notice && <Notice text={notice.text} onRetry={notice.retry ? () => void submit(notice.retry as CloseSessionRequest) : undefined} saving={saving} />}
       {step === 'form' ? (
         <>
-          <MoneyInput label="Efectivo (RD$)" showPrefix={false} required allowEmpty value={counted} error={errors.countedCash}
+          <MoneyInput label={t('cashAmount')} showPrefix={false} required allowEmpty value={counted} error={errors.countedCash}
             onChange={(value) => { setCounted(value); setErrors((e) => ({ ...e, countedCash: undefined })) }} />
           <p className={`${styles.difference} ${tone ? styles[tone] : ''}`} aria-live="polite">
-            Diferencia: {difference === null ? '—' : formatMoney(difference)}
+            {t('differenceValue', { amount: difference === null ? '—' : formatMoney(difference) })}
           </p>
           <div className={styles.notes}>
-            <TextAreaField label="Notas del arqueo" placeholder="Ej.: Faltan RD$ 50.00 por un cambio mal entregado" required={needsNotes} maxLength={NOTES_MAX} rows={3} value={notes} error={errors.notes}
-              hint={needsNotes ? 'Obligatorias si el contado no cuadra con el esperado.' : undefined}
+            <TextAreaField label={t('countNotes')} placeholder={t('countNotesPlaceholder')} required={needsNotes} maxLength={NOTES_MAX} rows={3} value={notes} error={errors.notes}
+              hint={needsNotes ? t('countNotesHint') : undefined}
               onChange={(event) => { setNotes(event.target.value); setErrors((e) => ({ ...e, notes: undefined })) }} />
           </div>
         </>
       ) : (
         <dl className={styles.receipt}>
-          <dt>Esperado</dt><dd>{formatMoney(expected)}</dd>
-          <dt>Contado</dt><dd>{formatMoney(counted)}</dd>
-          <dt>Diferencia</dt><dd className={tone ? styles[tone] : undefined}>{formatMoney(difference ?? '0.00')}</dd>
+          <dt>{t('expected')}</dt><dd>{formatMoney(expected)}</dd>
+          <dt>{t('counted')}</dt><dd>{formatMoney(counted)}</dd>
+          <dt>{t('difference')}</dt><dd className={tone ? styles[tone] : undefined}>{formatMoney(difference ?? '0.00')}</dd>
         </dl>
       )}
       <div className={styles.actions}>
         <Button variant="secondary" disabled={saving} onClick={step === 'confirm' ? () => setStep('form') : onClose}>
-          {step === 'confirm' ? 'Volver' : 'Cancelar'}
+          {step === 'confirm' ? common('back') : common('cancel')}
         </Button>
-        <Button type="submit" loading={saving} loadingText="Cerrando…">{step === 'confirm' ? CONFIRM_CLOSE : 'Confirmar'}</Button>
+        <Button type="submit" loading={saving} loadingText={t('closing')}>{step === 'confirm' ? CONFIRM_CLOSE : common('confirm')}</Button>
       </div>
     </form>
   )

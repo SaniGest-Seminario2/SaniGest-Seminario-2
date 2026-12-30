@@ -10,9 +10,10 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * SQL de {@code outbox_events}. Usa la conexión de la transacción activa (JPA o JDBC): debe llamarse dentro de una.
- * Las actualizaciones de resultado exigen {@code status = 'PROCESSING'} y el {@code claim_id} vigente: si devuelven
- * {@code false}, la reclamación ya fue sustituida (lease vencido y recuperado) y el estado no se toca.
+ * SQL for {@code outbox_events}. It uses the active transaction's connection (JPA or JDBC): it must be called
+ * inside one.
+ * The result updates require {@code status = 'PROCESSING'} and the current {@code claim_id}: if they return
+ * {@code false}, the claim was already replaced (lease expired and recovered) and the status is not touched.
  */
 public class OutboxRepository {
 
@@ -23,7 +24,7 @@ public class OutboxRepository {
                 CAST(:payload AS jsonb), 'PENDING', 0, :now, :now, :now)
         """;
 
-    // FOR UPDATE SKIP LOCKED: varias instancias reclaman lotes disjuntos sin esperarse.
+    // FOR UPDATE SKIP LOCKED: several instances claim disjoint batches without waiting for each other.
     private static final String CLAIM = """
         WITH candidates AS (
             SELECT id FROM outbox_events
@@ -43,7 +44,7 @@ public class OutboxRepository {
                   e.next_attempt_at, e.created_at
         """;
 
-    // Ningún evento queda bloqueado: los que agotaron sus intentos (también con lease vencido) pasan a FAILED.
+    // No event stays locked: those that used up their attempts (also with an expired lease) move to FAILED.
     private static final String FAIL_EXHAUSTED = """
         WITH exhausted AS (
             SELECT id FROM outbox_events
@@ -100,13 +101,13 @@ public class OutboxRepository {
             .update();
     }
 
-    /** Pasa a FAILED hasta {@code limit} eventos que agotaron sus intentos. Devuelve cuántos. */
+    /** Moves to FAILED up to {@code limit} events that used up their attempts. Returns how many. */
     int failExhausted(Instant now, int maxAttempts, int limit) {
         return jdbc.sql(FAIL_EXHAUSTED).param("now", ts(now)).param("maxAttempts", maxAttempts).param("limit", limit)
             .update();
     }
 
-    /** Reclama hasta {@code limit} eventos, en orden de llegada. */
+    /** Claims up to {@code limit} events, in order of arrival. */
     List<ClaimedMessage> claim(String workerId, Instant now, Instant leaseUntil, int maxAttempts, int limit) {
         record Row(ClaimedMessage message, OffsetDateTime nextAttemptAt, OffsetDateTime createdAt) {}
         return jdbc.sql(CLAIM)
@@ -121,7 +122,7 @@ public class OutboxRepository {
                 rs.getObject("next_attempt_at", OffsetDateTime.class), rs.getObject("created_at", OffsetDateTime.class)))
             .list()
             .stream()
-            // RETURNING no garantiza orden: se restaura el de la selección.
+            // RETURNING does not guarantee order: the selection's order is restored.
             .sorted((a, b) -> {
                 int c = a.nextAttemptAt().compareTo(b.nextAttemptAt());
                 if (c == 0) c = a.createdAt().compareTo(b.createdAt());
@@ -145,7 +146,7 @@ public class OutboxRepository {
             .param("error", error).param("now", ts(now)).update() == 1;
     }
 
-    /** Misma precisión que las columnas (microsegundos), en UTC. */
+    /** Same precision as the columns (microseconds), in UTC. */
     private static OffsetDateTime ts(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }

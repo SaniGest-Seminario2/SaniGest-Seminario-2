@@ -4,12 +4,12 @@ from decimal import Decimal
 from app.queries.alerts import check_sales
 
 TODAY = date(2026, 12, 24)
-RECENT = date(2026, 12, 10)  # primer día de los 14 recientes
+RECENT = date(2026, 12, 10)  # first day of the 14 recent ones
 OLD = date(2026, 1, 1)
 
 
 def sales(recent: str, baseline: str = "100") -> dict[date, Decimal]:
-    """Mismo importe cada día: ``baseline`` en los 56 días anteriores y ``recent`` en los últimos 14."""
+    """Same amount every day: ``baseline`` in the previous 56 days and ``recent`` in the last 14."""
     days = [TODAY - timedelta(days=i) for i in range(1, 71)]
     return {day: Decimal(recent if day >= RECENT else baseline) for day in days}
 
@@ -36,7 +36,7 @@ def test_stopping_completely_is_a_drop_but_never_selling_is_not():
 
 
 def test_short_history_uses_whole_weeks_and_needs_four():
-    enough = RECENT - timedelta(days=30)  # 30 días: usa 28
+    enough = RECENT - timedelta(days=30)  # 30 days: uses 28
     totals = {d: t for d, t in sales("50").items() if d >= enough}
     assert check_sales(TODAY, totals, enough).drop.expected == 1400
     assert not check_sales(TODAY, sales("0"), RECENT - timedelta(days=27)).evaluated

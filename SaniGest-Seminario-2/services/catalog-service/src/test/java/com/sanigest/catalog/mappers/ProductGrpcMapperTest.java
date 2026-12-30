@@ -111,7 +111,7 @@ class ProductGrpcMapperTest {
         assertEquals("", response.getGrossMargin());
         assertEquals("", response.getStockValue());
         assertEquals("", mapper.toListItem(product, false).getCost());
-        // Lo que necesita para vender sigue llegando.
+        // What it needs to sell still arrives.
         assertEquals("1250.00", response.getPrice());
         assertEquals("1475.00", response.getFinalPrice());
         assertEquals("3", response.getCurrentStock());
@@ -133,11 +133,14 @@ class ProductGrpcMapperTest {
         assertEquals(20, query.size());
         assertNull(query.type());
         assertNull(query.stockStatus());
+        assertEquals("", query.code());
+        assertThrows(ServiceException.class,
+            () -> mapper.toQuery(ListProductsRequest.newBuilder().setCompanyId(10).setCode("7".repeat(51)).build()));
         assertThrows(ServiceException.class,
             () -> mapper.toQuery(ListProductsRequest.newBuilder().setCompanyId(10).setSize(101).build()));
     }
 
-    /** {@code UNSPECIFIED} y {@code UNRECOGNIZED} no existen en el dominio. */
+    /** {@code UNSPECIFIED} and {@code UNRECOGNIZED} do not exist in the domain. */
     @Test
     void everyContractEnumHasItsDomainValue() {
         assertEquals(ProductType.values().length - 2, com.sanigest.catalog.enums.ProductType.values().length);

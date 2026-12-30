@@ -35,7 +35,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     "spring.jpa.hibernate.ddl-auto=create-drop"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-// Cierra el contexto (y el pool de conexiones) antes de que Testcontainers detenga PostgreSQL.
+// Closes the context (and the connection pool) before Testcontainers stops PostgreSQL.
 @DirtiesContext
 class CompanyMembershipRepositoryTest {
 
@@ -44,8 +44,9 @@ class CompanyMembershipRepositoryTest {
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
 
     /**
-     * Sustituye a CompanyServiceApplication, cuyo @Import(SecurityConfig) no aplica a un slice JPA.
-     * Registra el mismo paquete base para entidades y repositorios.
+     * Replaces CompanyServiceApplication, whose @Import(SecurityConfig) does not apply to a JPA
+     * slice.
+     * It registers the same base package for entities and repositories.
      */
     @SpringBootConfiguration
     @AutoConfigurationPackage(basePackageClasses = CompanyServiceApplication.class)
@@ -193,7 +194,7 @@ class CompanyMembershipRepositoryTest {
             "Calle principal 1", UUID.randomUUID()));
     }
 
-    /** No hay transiciones de estado en el dominio todavía: se ajusta directamente en la base de datos de prueba. */
+    /** There are no status transitions in the domain yet: it is adjusted directly in the test database. */
     private void setStatus(Company company, UUID userId, MembershipStatus status) {
         entityManager.createQuery(
                 "update CompanyMembership m set m.status = :status where m.company.id = :companyId and m.userId = :userId")

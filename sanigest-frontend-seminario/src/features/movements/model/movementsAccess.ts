@@ -1,26 +1,28 @@
 import { useActivePermissions, usePermission } from '@/features/company/usePermission'
+import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { usePayablesAccess } from '@/features/payables/model/payablesAccess'
+import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
 import { useReceivablesAccess } from '@/features/receivables/model/receivablesAccess'
 import { featureFlags } from '@/shared/config/env'
 import type { MovementOrigin } from './types'
 
 export type MovementsAccess = {
-  /** El flag está activo y la membresía tiene `FINANCE_READ`: pantalla, detalle y menú. */
+  /** The flag is active and the membership has `FINANCE_READ`: screen, detail and menu. */
   canRead: boolean
-  /** "+ Nuevo movimiento": `FINANCE_MANAGE`. */
+  /** "+ Nuevo movimiento", "Cuentas", voiding and attaching supporting documents: `FINANCE_MANAGE`. */
   canCreate: boolean
   /** "Exportar CSV": `REPORTS_EXPORT`. */
   canExport: boolean
-  /** "Consultar origen": el usuario puede abrir el módulo de ese origen. Un movimiento manual no tiene. */
+  /** "Consultar origen": the user can open that source's module. A manual movement has none. */
   canOpenOrigin: (origin: MovementOrigin) => boolean
-  /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
+  /** Permissions still loading: do not show "Sin acceso" yet. */
   isLoading: boolean
 }
 
 /**
- * Único lugar que decide el acceso a ingresos y egresos (`CompanyRolePermissions` de company-service): `FINANCE_READ`
- * (OWNER, ADMIN, ACCOUNTANT y VIEWER), `FINANCE_MANAGE` y `REPORTS_EXPORT` (OWNER, ADMIN y ACCOUNTANT). Solo oculta: el
- * servidor autoriza.
+ * Only place that decides the access to income and expenses (company-service's `CompanyRolePermissions`):
+ * `FINANCE_READ` (OWNER, ADMIN, ACCOUNTANT and VIEWER), `FINANCE_MANAGE` and `REPORTS_EXPORT` (OWNER, ADMIN and
+ * ACCOUNTANT). It only hides: the server authorizes.
  */
 export function useMovementsAccess(): MovementsAccess {
   const read = usePermission('FINANCE_READ')
@@ -28,11 +30,17 @@ export function useMovementsAccess(): MovementsAccess {
   const exportReports = usePermission('REPORTS_EXPORT')
   const { canRead: receivables } = useReceivablesAccess()
   const { canRead: payables } = usePayablesAccess()
+  const { canRead: invoices } = useInvoicesAccess()
+  const { canRead: purchases } = usePurchasesAccess()
   const { isLoading } = useActivePermissions()
+  const readable: Readonly<Record<MovementOrigin, boolean>> = {
+    COLLECTION: receivables, CASH_SALE: invoices, SUPPLIER_PAYMENT: payables, CASH_PURCHASE: purchases,
+    CREDIT_NOTE_REFUND: invoices, SUPPLIER_NOTE: purchases, MANUAL: false,
+  }
   const canRead = featureFlags.movements && read
   return {
     canRead, canCreate: canRead && manage, canExport: canRead && exportReports,
-    canOpenOrigin: (origin) => (origin === 'COLLECTION' ? receivables : origin === 'SUPPLIER_PAYMENT' && payables),
+    canOpenOrigin: (origin) => readable[origin],
     isLoading,
   }
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import { Button } from '@/shared/ui'
 import { useGetDailyPurchasesQuery, useGetDailySalesQuery } from './api/analyticsApi'
@@ -8,7 +9,9 @@ import { monthlyBalance, monthsRange } from './model/months'
 import { MonthlyChart } from './MonthlyChart'
 import styles from './Dashboard.module.css'
 
-/** Ventas contra compras y gastos de los últimos 6 meses; el mes en curso, hasta hoy. */
+const t = translator('dashboard')
+
+/** Sales against purchases and expenses of the last 6 months; the current month, up to today. */
 export function MonthlyCard({ companyId }: { companyId: number }) {
   const [showTable, setShowTable] = useState(false)
   const range = monthsRange()
@@ -20,19 +23,19 @@ export function MonthlyCard({ companyId }: { companyId: number }) {
     ? monthlyBalance(range, sales.currentData.days, purchases.currentData.days) : undefined
   const hasData = months !== undefined && months.length > 0
   return (
-    <Card title="Ventas y gastos por mes" subtitle="Últimos 6 meses; el actual, hasta hoy. No incluye la compra de activos"
+    <Card title={t('monthly')} subtitle={t('monthlySubtitle')}
       actions={hasData && (
         <Button variant="secondary" onClick={() => setShowTable((v) => !v)} aria-pressed={showTable}>
-          {showTable ? 'Ver gráfico por mes' : 'Ver tabla por mes'}
+          {showTable ? t('monthlyChart') : t('monthlyTable')}
         </Button>
       )}>
       {failed
-        ? <CardError onRetry={() => { void sales.refetch(); void purchases.refetch() }}>No se pudieron cargar las ventas y gastos por mes.</CardError>
-        : !months && <div className={styles.chartSkeleton} aria-label="Cargando ventas y gastos por mes" />}
-      {months?.length === 0 && <p className={styles.empty}>Aún no hay ventas ni compras registradas.</p>}
+        ? <CardError onRetry={() => { void sales.refetch(); void purchases.refetch() }}>{t('monthlyFailed')}</CardError>
+        : !months && <div className={styles.chartSkeleton} aria-label={t('loadingMonthly')} />}
+      {months?.length === 0 && <p className={styles.empty}>{t('nothingYet')}</p>}
       {hasData && !showTable && (
         <>
-          <ul className={styles.legend} aria-label="Leyenda de ventas y gastos">
+          <ul className={styles.legend} aria-label={t('monthlyLegend')}>
             {MONTHLY_SERIES.map((s) => <li key={s.key}><i className={s.swatch} />{s.label}</li>)}
           </ul>
           <MonthlyChart months={months} />
@@ -41,8 +44,8 @@ export function MonthlyCard({ companyId }: { companyId: number }) {
       {hasData && showTable && (
         <div className={styles.tableWrap}>
           <table className={styles.table}>
-            <caption className="visually-hidden">Ventas y gastos por mes</caption>
-            <thead><tr><th>Mes</th><th>Ventas</th><th>Mercancía</th><th>Gastos</th><th>Diferencia</th></tr></thead>
+            <caption className="visually-hidden">{t('monthly')}</caption>
+            <thead><tr><th>{t('month')}</th><th>{t('sales')}</th><th>{t('goods')}</th><th>{t('expenses')}</th><th>{t('difference')}</th></tr></thead>
             <tbody>
               {months.map((m) => (
                 <tr key={m.key}>

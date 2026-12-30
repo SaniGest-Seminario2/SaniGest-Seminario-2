@@ -12,7 +12,11 @@
   color: var(--color-text);
   background: var(--color-bg);
   font-synthesis: none;
+  /* Reserves the scrollbar's place: a short or half-loaded screen does not move the content sideways. */
+  scrollbar-gutter: stable;
   -webkit-font-smoothing: antialiased;
+  /* The top bar and the forms' actions bar are fixed: the focus must not end up underneath. */
+  scroll-padding: 90px 0 100px;
 }
 
 body {
@@ -36,11 +40,58 @@ textarea {
 
 a {
   color: var(--color-link);
+  text-underline-offset: 3px;
 }
 
 :focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+/* Single look of all the controls. With `:where` it has no weight: any class can adjust it. */
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea) {
+  min-height: var(--control-height);
+  padding: 9px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-white);
+  color: var(--color-text);
+  box-shadow: var(--shadow-control);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+:where(select) {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%237b8998' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px;
+  text-overflow: ellipsis;
+}
+:where(input[type='search']) {
+  padding-left: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237b8998' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='m10.5 10.5 3.5 3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 12px center;
+  background-size: 15px;
+}
+:where(input, select, textarea):hover:not(:disabled, :focus, [aria-invalid='true']) {
+  border-color: color-mix(in srgb, var(--color-focus) 45%, var(--color-border));
+}
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea):focus {
+  /* Transparent and not `none`: in high contrast the browser does draw it. */
+  outline: 2px solid transparent;
+  border-color: var(--color-focus);
+  box-shadow: var(--focus-ring);
+}
+:where(input, select, textarea):disabled,
+:where(input, textarea):read-only:not([type='checkbox'], [type='radio'], [type='range'], [type='file']) {
+  background-color: var(--color-bg-subtle);
+  box-shadow: none;
+}
+:where(select):disabled {
+  opacity: 1;
+  color: var(--color-text-muted);
 }
 
 .visually-hidden {
@@ -52,8 +103,8 @@ a {
   white-space: nowrap;
 }
 
-/* Impresión de una sola sección (shared/lib/printSection.ts): un recibo, un cierre o la ficha de un movimiento. El menú
-   y la barra los oculta AppLayout. Con `body` delante gana a los estilos del propio panel. */
+/* Printing a single section (shared/lib/printSection.ts): a receipt, a close or a movement's record. AppLayout hides
+   the menu and the bar. With `body` in front it wins over the panel's own styles. */
 @media print {
   body:has([data-printing]) * {
     visibility: hidden;

@@ -16,6 +16,7 @@ import com.sanigest.billing.dtos.CashSessionDetail;
 import com.sanigest.billing.dtos.CashSessionQuery;
 import com.sanigest.billing.dtos.CloseSessionCommand;
 import com.sanigest.billing.dtos.CollectionResult;
+import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.OpenSessionCommand;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
@@ -25,11 +26,13 @@ import com.sanigest.billing.enums.CashSessionStatus;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.policy.CashPolicy;
 import com.sanigest.billing.service.CashSessionService;
+import com.sanigest.contract.billing.v1.CashDocument;
 import com.sanigest.contract.billing.v1.CashSessionDetailResponse;
 import com.sanigest.contract.billing.v1.CashSessionResponse;
 import com.sanigest.contract.billing.v1.CashSessionTotals;
 import com.sanigest.contract.billing.v1.CashTender;
 import com.sanigest.contract.billing.v1.CloseSessionRequest;
+import com.sanigest.contract.billing.v1.ExtendSessionRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.ListSessionsRequest;
 import com.sanigest.contract.billing.v1.ListSessionsResponse;
@@ -41,15 +44,18 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
+import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
 /**
- * Traduce entre el contrato gRPC de caja y el dominio, con las mismas reglas de forma que {@link InvoiceGrpcMapper}
- * (UUID canónico, fechas AAAA-MM-DD, decimales sin signo ni exponente, enums con prefijo) y después {@link CashPolicy}.
- * Un único INVALID_ARGUMENT con todos los errores ({@code campo: mensaje; ...}).
+ * Translates between the cash register gRPC contract and the domain, with the same form rules as
+ * {@link InvoiceGrpcMapper} (canonical UUID, dates YYYY-MM-DD, decimals without sign or exponent, prefixed enums) and
+ * then {@link CashPolicy}.
+ * A single INVALID_ARGUMENT with all the errors ({@code campo: mensaje; ...}).
  */
 @Component
 public class CashGrpcMapper {
@@ -60,11 +66,27 @@ public class CashGrpcMapper {
     static final int MAX_SIZE = 100;
     static final int MAX_PAGE = 10_000;
 
+    private final Clock clock;
+
+    public CashGrpcMapper(Clock clock) {
+        this.clock = clock;
+    }
+
     public OpenSessionCommand toCommand(OpenSessionRequest r) {
         company(r.getCompanyId());
         var errors = new ValidationErrors();
         var command = new OpenSessionCommand(r.getCompanyId(), decimal(r.getOpeningFloat(), "openingFloat", errors),
-            uuid(r.getIdempotencyKey(), "idempotencyKey", errors));
+            r.getDurationHours(), uuid(r.getIdempotencyKey(), "idempotencyKey", errors));
+        CashPolicy.validate(command, errors);
+        throwIfInvalid(errors);
+        return command;
+    }
+
+    public ExtendSessionCommand toCommand(ExtendSessionRequest r) {
+        company(r.getCompanyId());
+        UUID sessionId = toSessionId(r.getSessionId());
+        var errors = new ValidationErrors();
+        var command = new ExtendSessionCommand(r.getCompanyId(), sessionId, r.getHours(), r.getVersion());
         CashPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
@@ -82,7 +104,7 @@ public class CashGrpcMapper {
         return command;
     }
 
-    /** @throws ServiceException NOT_FOUND si el turno o la factura no son UUID; INVALID_ARGUMENT con los errores */
+    /** @throws ServiceException NOT_FOUND if the shift or the invoice are not UUIDs; INVALID_ARGUMENT with the errors */
     public RegisterCollectionCommand toCommand(RegisterCollectionRequest r) {
         company(r.getCompanyId());
         UUID sessionId = toSessionId(r.getSessionId());
@@ -95,6 +117,7 @@ public class CashGrpcMapper {
             String field = "tenders[" + i + "].";
             tenders.add(new RegisterCollectionCommand.Tender(
                 toDomain(PaymentMethod.class, t.getMethod(), METHOD, null, field + "method", errors),
+                uuid(t.getAccountId(), field + "account", errors),
                 decimal(t.getAmount(), field + "amount", errors), blankToNull(t.getReference())));
         }
         var command = new RegisterCollectionCommand(r.getCompanyId(), sessionId, invoiceId, r.getInvoiceVersion(),
@@ -121,7 +144,7 @@ public class CashGrpcMapper {
         return query;
     }
 
-    /** Un id que no es un UUID canónico no identifica a ningún turno: NOT_FOUND. */
+    /** An id that is not a canonical UUID does not identify any shift: NOT_FOUND. */
     public UUID toSessionId(String value) {
         var errors = new ValidationErrors();
         UUID id = value == null || value.isBlank() ? null : uuid(value, "sessionId", errors);
@@ -140,6 +163,9 @@ public class CashGrpcMapper {
     public CashSessionDetailResponse toResponse(CashSessionDetail d) {
         var builder = CashSessionDetailResponse.newBuilder().setSession(session(d.session()));
         d.collections().forEach(c -> builder.addCollections(collection(c)));
+        d.sales().forEach(i -> builder.addSales(document(i.getId(), i.getNumber(), i.getCustomerName(), i.getTotal())));
+        d.refunds().forEach(n -> builder.addRefunds(
+            document(n.getInvoiceId(), n.getNumber(), n.getCustomerName(), n.getRefunded())));
         return builder.build();
     }
 
@@ -176,9 +202,16 @@ public class CashGrpcMapper {
             .setCountedCash(s.getCountedCash() == null ? "" : money(s.getCountedCash()))
             .setDifference(s.getDifference() == null ? "" : money(s.getDifference()))
             .setClosedBy(orEmpty(s.getClosedByName()))
-            .setNotes(orEmpty(s.getNotes()));
+            .setNotes(orEmpty(s.getNotes()))
+            .setExpired(s.isExpired(clock.instant()));
+        if (s.getExpiresAt() != null) builder.setExpiresAt(timestamp(s.getExpiresAt()));
         if (s.getClosedAt() != null) builder.setClosedAt(timestamp(s.getClosedAt()));
         return builder.build();
+    }
+
+    private static CashDocument document(UUID invoiceId, String number, String customerName, BigDecimal amount) {
+        return CashDocument.newBuilder().setInvoiceId(invoiceId.toString()).setNumber(number)
+            .setCustomerName(customerName).setAmount(money(amount)).build();
     }
 
     private static CashSessionTotals totals(CashSession s) {
@@ -190,6 +223,8 @@ public class CashGrpcMapper {
             .setOtherMethods(money(s.getOtherMethods()))
             .setExpectedCash(money(s.expectedCash()))
             .setCount(s.getCollectionsCount())
+            .setCashSales(money(s.getCashSales()))
+            .setCashRefunds(money(s.getCashRefunds()))
             .build();
     }
 

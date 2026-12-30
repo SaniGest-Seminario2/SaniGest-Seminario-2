@@ -1,15 +1,19 @@
+import { translator } from '@/shared/i18n'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 
-/** Períodos rápidos del dashboard, en días de calendario de la empresa (`todayIso`). */
+const t = translator('dashboard')
+
+/** Quick periods of the dashboard, in the company's calendar days (`todayIso`). */
 export const DASHBOARD_PERIODS = ['last7', 'last30', 'month', 'lastMonth', 'year'] as const
 export type DashboardPeriod = (typeof DASHBOARD_PERIODS)[number]
 export type Range = { from: string; to: string }
 
 export const DASHBOARD_PERIOD_LABELS: Readonly<Record<DashboardPeriod, string>> = {
-  last7: '7 días', last30: '30 días', month: 'Este mes', lastMonth: 'Mes anterior', year: 'Este año',
+  last7: t('period_last7'), last30: t('period_last30'), month: t('period_month'), lastMonth: t('period_lastMonth'),
+  year: t('period_year'),
 }
 export const DEFAULT_DASHBOARD_PERIOD: DashboardPeriod = 'last30'
-/** El mismo tope que analytics-service. */
+/** The same maximum as analytics-service. */
 export const MAX_RANGE_DAYS = 366
 export const MIN_DATE = '2000-01-01'
 
@@ -35,6 +39,13 @@ export function dashboardRange(period: DashboardPeriod, now: Date = new Date()):
   }
 }
 
+/** From the start of the current fiscal year to today. */
+export function fiscalYearRange(startMonth: number, now: Date = new Date()): Range {
+  const today = todayIso(now)
+  const [year, month] = today.split('-').map(Number)
+  return { from: `${month >= startMonth ? year : year - 1}-${pad(startMonth)}-01`, to: today }
+}
+
 export function dashboardPeriodOf(range: Range, now: Date = new Date()): DashboardPeriod | null {
   return DASHBOARD_PERIODS.find((p) => {
     const r = dashboardRange(p, now)
@@ -42,22 +53,22 @@ export function dashboardPeriodOf(range: Range, now: Date = new Date()): Dashboa
   }) ?? null
 }
 
-/** Días entre dos fechas ISO, ambas incluidas. */
+/** Days between two ISO dates, both included. */
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
 }
 
-/** Mismo largo, justo antes: contra qué se comparan los indicadores. */
+/** Same length, right before: what the indicators are compared with. */
 export function previousRange({ from, to }: Range): Range {
   const span = daysBetween(from, to)
   return { from: addDays(from, -span), to: addDays(from, -1) }
 }
 
-/** Mensaje de validación del rango, o `null` si es válido. */
+/** Validation message of the range, or `null` if it is valid. */
 export function rangeError(from: string | undefined, to: string | undefined): string | null {
-  if (!from || !to) return 'Indica las fechas "Desde" y "Hasta".'
-  if (from < MIN_DATE || to < MIN_DATE) return 'Las fechas deben ser posteriores al 01/01/2000.'
-  if (from > to) return '"Desde" debe ser anterior o igual a "Hasta".'
-  if (daysBetween(from, to) > MAX_RANGE_DAYS) return `El rango no puede superar ${MAX_RANGE_DAYS} días.`
+  if (!from || !to) return t('rangeMissing')
+  if (from < MIN_DATE || to < MIN_DATE) return t('rangeTooOld')
+  if (from > to) return t('rangeOrder')
+  if (daysBetween(from, to) > MAX_RANGE_DAYS) return t('rangeTooLong', { max: MAX_RANGE_DAYS })
   return null
 }

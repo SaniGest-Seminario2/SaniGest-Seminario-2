@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import type { UseFormSetError } from 'react-hook-form'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { isApiError, isUncertainWrite } from '@/shared/api'
+import { RecordStatus } from '@/shared/components/RecordStatus'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { LEAVE_CONFIRMED } from '@/shared/lib/unsavedChanges'
 import { Alert, Button, LinkButton, PageHeader } from '@/shared/ui'
@@ -16,23 +18,56 @@ import { usePurchasesAccess } from './model/purchasesAccess'
 import { PURCHASE_FORM_FIELDS, type PurchaseFormValues } from './model/schemas'
 import { PurchaseForm, type PurchaseSubmit } from './PurchaseForm'
 import { PurchasesGuard } from './PurchasesGuard'
-import { PURCHASES_DESCRIPTION, PURCHASES_TITLE } from './PurchasesListPage'
+import { UNCERTAIN, PURCHASES_TITLE } from './model/texts'
+import { useGetReceivedInvoiceQuery } from './received/receivedInvoicesApi'
+import { receivedPath, type ReceivedInvoice } from './received/types'
 
-const FORBIDDEN = 'No tienes permiso para registrar compras ni gastos en esta empresa.'
-const NOT_AVAILABLE = 'El registro de compras y gastos aún no está disponible.'
-export const UNCERTAIN = 'No sabemos si se guardó la operación: el servidor no respondió a tiempo. Revisa el listado antes de '
-  + 'intentarlo otra vez.'
+const t = translator('purchases')
+const common = translator('common')
+
+const FORBIDDEN = t('forbidden')
+const NOT_AVAILABLE = t('unavailable')
 
 export function NewPurchaseRoute() {
-  return <PurchasesGuard need="create"><NewPurchasePage /></PurchasesGuard>
+  const receivedId = useSearchParams()[0].get('received')
+  return (
+    <PurchasesGuard need="create">
+      {receivedId ? <FromReceived key={receivedId} id={receivedId} /> : <NewPurchasePage />}
+    </PurchasesGuard>
+  )
 }
 
-function NewPurchasePage() {
+/** Creation from a received invoice (`?received=`): it waits to have it so as to fill in the form. */
+function FromReceived({ id }: { id: string }) {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const { data, error, isFetching, refetch } = useGetReceivedInvoiceQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
+  // It is set on opening: when the purchase is registered it is read again and would no longer be "sin registrar".
+  const [invoice, setInvoice] = useState<ReceivedInvoice | null>(null)
+  if (!invoice && data && !isFetching && data.supplierId !== null && data.purchase === null && data.status !== 'REJECTED') setInvoice(data)
+  if (invoice) return <NewPurchasePage received={invoice} />
+  return (
+    <>
+      <PageHeader nested title={PURCHASES_TITLE} />
+      {data && !error && !isFetching
+        ? (
+          <Alert variant="info">
+            <p>{data.purchase ? t('receivedAlready', { number: data.purchase.number })
+              : data.status === 'REJECTED' ? t('receivedRejected') : t('supplierFirst')}</p>
+            <LinkButton to={receivedPath(id)}>{t('seeInvoice')}</LinkButton>
+          </Alert>
+        )
+        : <RecordStatus error={isFetching ? undefined : error} listPath="/purchases/received" onRetry={() => void refetch()}
+            notFoundText={t('invoiceNotFound')} />}
+    </>
+  )
+}
+
+function NewPurchasePage({ received }: { received?: ReceivedInvoice }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const navigate = useNavigate()
   const { state } = useLocation()
   const listPath = listPathFrom(state, '/purchases')
-  const leave = useLeaveForm('/purchases')
+  const leave = useLeaveForm(received ? receivedPath(received.id) : '/purchases')
   const [createPurchase] = useCreatePurchaseMutation()
   const { creatableTypes } = usePurchasesAccess()
   const idempotency = useIdempotencyKey()
@@ -43,16 +78,16 @@ function NewPurchasePage() {
     const body = toPurchaseRequest(input.values, input.status)
     try {
       const created = await createPurchase({ companyId, body, idempotencyKey: idempotency.keyFor(body) }).unwrap()
-      // Reemplaza el alta: "atrás" desde la ficha no vuelve a un formulario ya guardado.
+      // Replaces the creation: "back" from the record does not return to an already saved form.
       void navigate(`/purchases/${created.id}`, { replace: true, state: { from: listPath, ...LEAVE_CONFIRMED, saved: true } })
     } catch (error) {
-      // Sin reintentos automáticos: tras un 504 pudo haberse guardado.
+      // Without automatic retries: after a 504 it may have been saved.
       if (isUncertainWrite(error)) {
         setNotice(
           <Alert variant="error">
             <p>{UNCERTAIN}</p>
-            <Button onClick={() => void submit(input, setError)}>Reintentar</Button>
-            <LinkButton to={listPath}>Revisar el listado</LinkButton>
+            <Button onClick={() => void submit(input, setError)}>{common('retry')}</Button>
+            <LinkButton to={listPath}>{common('checkList')}</LinkButton>
           </Alert>,
         )
         return
@@ -68,8 +103,8 @@ function NewPurchasePage() {
 
   return (
     <>
-      <PageHeader title={PURCHASES_TITLE} description={PURCHASES_DESCRIPTION} />
-      <PurchaseForm companyId={companyId} onSubmit={submit} onCancel={leave} notice={notice} allowedTypes={creatableTypes} />
+      <PageHeader nested title={PURCHASES_TITLE} />
+      <PurchaseForm companyId={companyId} onSubmit={submit} onCancel={leave} received={received} notice={notice} allowedTypes={creatableTypes} />
     </>
   )
 }

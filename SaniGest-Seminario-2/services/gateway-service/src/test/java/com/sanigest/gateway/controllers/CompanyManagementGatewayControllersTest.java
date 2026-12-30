@@ -32,8 +32,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * Endpoints REST de consulta y administración de empresa, miembros e invitaciones contra un Company Service gRPC
- * simulado: forma de la solicitud, reenvío del header Authorization, correlación, mapeo de respuestas y errores.
+ * REST endpoints for querying and administering company, members and invitations against a simulated gRPC
+ * Company
+ * Service: form of the request, forwarding of the Authorization header, correlation, mapping of responses and
+ * errors.
  */
 class CompanyManagementGatewayControllersTest {
 
@@ -81,7 +83,7 @@ class CompanyManagementGatewayControllersTest {
         server.close();
     }
 
-    // --- Autenticación y forma ------------------------------------------------------------------------------------
+    // --- Authentication and form ------------------------------------------------------------------------------------
 
     @ParameterizedTest
     @CsvSource({
@@ -115,7 +117,7 @@ class CompanyManagementGatewayControllersTest {
         assertTrue(received.isEmpty());
     }
 
-    // --- Usuario autenticado ------------------------------------------------------------------------------------
+    // --- Authenticated user ------------------------------------------------------------------------------------
 
     @Test
     void myCompaniesAreMappedAndTheOriginalAuthorizationIsForwarded() {
@@ -140,7 +142,7 @@ class CompanyManagementGatewayControllersTest {
             .jsonPath("$.data[0].token").doesNotExist();
     }
 
-    // --- Empresa activa ---------------------------------------------------------------------------------------
+    // --- Active company ---------------------------------------------------------------------------------------
 
     @Test
     void companyMembershipAndPermissions() {
@@ -196,7 +198,7 @@ class CompanyManagementGatewayControllersTest {
             .jsonPath("$.message").isEqualTo("Propiedad transferida")
             .jsonPath("$.data.previousOwner.role").isEqualTo("CASHIER")
             .jsonPath("$.data.newOwner.userId").isEqualTo(USER);
-        assertEquals(USER, ((TransferOwnershipRequest) received.get(0)).getNewOwnerUserId(), "UUID canónico");
+        assertEquals(USER, ((TransferOwnershipRequest) received.get(0)).getNewOwnerUserId(), "Canonical UUID");
 
         web.post().uri("/companies/10/transfer-ownership").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("newOwnerUserId", "x", "extra", 1))
@@ -209,7 +211,7 @@ class CompanyManagementGatewayControllersTest {
         assertEquals(1, received.size());
     }
 
-    // --- Miembros -------------------------------------------------------------------------------------------
+    // --- Members -------------------------------------------------------------------------------------------
 
     @Test
     void listMembersMapsQueryParametersAndPagination() {
@@ -233,7 +235,7 @@ class CompanyManagementGatewayControllersTest {
         get("/companies/10/members").expectStatus().isOk();
         var defaults = (ListMembersRequest) received.get(1);
         assertEquals("", defaults.getQuery());
-        assertEquals(0, defaults.getSize(), "0 = tamaño por defecto del servicio");
+        assertEquals(0, defaults.getSize(), "0 = the service's default size");
         assertEquals(MembershipStatus.MEMBERSHIP_STATUS_UNSPECIFIED, defaults.getStatus());
     }
 
@@ -250,7 +252,7 @@ class CompanyManagementGatewayControllersTest {
             .expectBody().jsonPath("$.data").isEqualTo(
                 "page: Debe ser un entero entre 0 y 10000; size: Debe ser un entero entre 1 y 100; "
                 + "status: Valor no permitido. Valores: ACTIVE, SUSPENDED, INACTIVE; "
-                + "role: Valor no permitido. Valores: OWNER, ADMIN, BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER");
+                + "role: Valor no permitido. Valores: OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER");
         assertTrue(received.isEmpty());
     }
 
@@ -279,7 +281,7 @@ class CompanyManagementGatewayControllersTest {
         web.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("role", "biller", "status", "ACTIVE"))
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
-                "role: Valor no permitido. Valores: OWNER, ADMIN, BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER; "
+                "role: Valor no permitido. Valores: OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER; "
                 + "status: campo no permitido");
         web.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("role", 3))
@@ -287,7 +289,7 @@ class CompanyManagementGatewayControllersTest {
         assertEquals(1, received.size());
     }
 
-    // --- Invitaciones ------------------------------------------------------------------------------------------
+    // --- Invitations ------------------------------------------------------------------------------------------
 
     @Test
     void invitationListGetRevokeAndResend() {
@@ -312,7 +314,7 @@ class CompanyManagementGatewayControllersTest {
         assertEquals(4, received.size());
     }
 
-    // --- Errores y correlación ---------------------------------------------------------------------------------
+    // --- Errors and correlation ---------------------------------------------------------------------------------
 
     @ParameterizedTest
     @CsvSource({
@@ -325,7 +327,7 @@ class CompanyManagementGatewayControllersTest {
             .expectBody().jsonPath("$.success").isEqualTo(false);
     }
 
-    // --- Rechazo por el destinatario -----------------------------------------------------------------------------
+    // --- Declined by the recipient -----------------------------------------------------------------------------
 
     @Test
     void recipientDeclinesWithoutBodyAndOnlyMetadataIsReturned() {
@@ -349,7 +351,7 @@ class CompanyManagementGatewayControllersTest {
             .expectBody().jsonPath("$.data").isEqualTo("invitationId: Debe ser un UUID válido");
         assertTrue(received.isEmpty());
 
-        failWith.set(Status.PERMISSION_DENIED.withDescription("La invitación no es válida o no corresponde a su cuenta"));
+        failWith.set(Status.PERMISSION_DENIED.withDescription("La invitación no es válida o no corresponde a tu cuenta"));
         post("/invitations/" + INVITATION + "/decline").expectStatus().isForbidden();
         failWith.set(Status.INVALID_ARGUMENT.withDescription("La invitación ya fue aceptada"));
         post("/invitations/" + INVITATION + "/decline").expectStatus().isBadRequest();
@@ -365,7 +367,7 @@ class CompanyManagementGatewayControllersTest {
         responseRole.set(CompanyRole.UNRECOGNIZED);
         get("/companies/10/members/me").expectStatus().isEqualTo(500)
             .expectBody().jsonPath("$.success").isEqualTo(false);
-        assertEquals(2, received.size(), "La segunda respuesta sí llegó: el 500 lo produce el mapeo del Gateway");
+        assertEquals(2, received.size(), "The second response did arrive: the 500 comes from the Gateway's mapping");
     }
 
     @Test
@@ -382,7 +384,7 @@ class CompanyManagementGatewayControllersTest {
         assertEquals(unsafe, receivedCorrelation.get(1));
     }
 
-    // --- Utilidades ------------------------------------------------------------------------------------------
+    // --- Utilities ------------------------------------------------------------------------------------------
 
     private final List<String> calls = Collections.synchronizedList(new ArrayList<>());
 
@@ -397,7 +399,7 @@ class CompanyManagementGatewayControllersTest {
     private MembershipResponse membership() {
         var builder = MembershipResponse.newBuilder().setMembershipId(MEMBERSHIP).setCompanyId(10).setUserId(USER)
             .setStatus(MembershipStatus.MEMBERSHIP_STATUS_ACTIVE).setJoinedAt(T0);
-        // Número de enum que este Gateway no conoce (contrato más nuevo en el servicio).
+        // Enum number that this Gateway does not know (a newer contract in the service).
         return (responseRole.get() == CompanyRole.UNRECOGNIZED ? builder.setRoleValue(99) : builder.setRole(responseRole.get()))
             .build();
     }

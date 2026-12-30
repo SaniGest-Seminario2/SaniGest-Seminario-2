@@ -9,11 +9,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Resultado interno de aceptar una invitación: solo metadatos, sin token, hash ni correo. No es un contrato REST
- * ni Protobuf. {@code membershipStatus} es el estado <b>actual</b> de la membresía (una repetición idempotente
- * no lo presenta como ACTIVE si fue suspendida después).
+ * Internal result of accepting an invitation: metadata only, without token, hash or email. It is not a REST or
+ * Protobuf contract. {@code membershipStatus} is the membership's <b>current</b> status (an idempotent repetition
+ * does not present it as ACTIVE if it was suspended later).
  *
- * @param replayed {@code true} si la invitación ya estaba aceptada por este mismo usuario y no hubo efectos nuevos
+ * @param replayed {@code true} if this same user had already accepted the invitation and there were no new effects
  */
 public record AcceptedCompanyInvitation(
     UUID invitationId,

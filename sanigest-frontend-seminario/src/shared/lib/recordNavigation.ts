@@ -1,19 +1,19 @@
-/** Navegación entre un listado (`/customers`, `/suppliers`, `/products`, `/purchases`), la ficha de un registro y su edición. */
+/** Navigation among a list (`/customers`, `/suppliers`, `/products`, `/purchases`), a record's page and its edit. */
 
-/** Estado de navegación que lleva la URL del listado, con sus filtros y su página, para poder volver a ella. */
+/** Navigation state that carries the list's URL, with its filters and its page, to be able to return to it. */
 export type FromList = { from: string }
 
-/** Estado con el que la edición abre la ficha tras guardar. */
+/** State the edit opens the record with after saving. */
 export type SavedState = { saved?: boolean }
 
-/** URL del listado de origen, o el listado sin filtros si se entró por un enlace directo. */
+/** URL of the list it came from, or the list without filters if it was entered through a direct link. */
 export function listPathFrom(state: unknown, listPath: string): string {
   const from = (state as Partial<FromList> | null)?.from
   return typeof from === 'string' && (from === listPath || from.startsWith(`${listPath}?`)) ? from : listPath
 }
 
-/** Si la ruta es de un registro concreto (ficha o edición, no el alta), su listado; si no, null. */
+/** If the route belongs to a specific record (its page or edit, not the creation), its list; if not, null. */
 export function recordListPath(pathname: string): string | null {
-  const match = /^(\/(?:customers|suppliers|products|purchases))\/(?!new\/?$)[^/]+(?:\/edit)?\/?$/.exec(pathname)
+  const match = /^(\/(?:customers|suppliers|products|purchases\/received|purchases))\/(?!(?:new|received)\/?$)[^/]+(?:\/edit)?\/?$/.exec(pathname)
   return match ? match[1] : null
 }

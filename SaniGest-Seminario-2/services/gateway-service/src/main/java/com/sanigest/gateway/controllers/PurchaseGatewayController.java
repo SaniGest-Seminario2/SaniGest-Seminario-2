@@ -2,32 +2,42 @@ package com.sanigest.gateway.controllers;
 
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
+import com.sanigest.contract.purchasing.v1.AddedTaxes;
 import com.sanigest.contract.purchasing.v1.AssetCategory;
+import com.sanigest.contract.purchasing.v1.CostType;
 import com.sanigest.contract.purchasing.v1.CreatePurchaseRequest;
 import com.sanigest.contract.purchasing.v1.ExpenseCategory;
 import com.sanigest.contract.purchasing.v1.ExpenseInput;
 import com.sanigest.contract.purchasing.v1.GetPurchaseRequest;
 import com.sanigest.contract.purchasing.v1.ListPurchasesRequest;
 import com.sanigest.contract.purchasing.v1.ListReceptionsRequest;
+import com.sanigest.contract.purchasing.v1.ListSupplierNotesRequest;
 import com.sanigest.contract.purchasing.v1.PaymentCondition;
 import com.sanigest.contract.purchasing.v1.PurchaseInput;
 import com.sanigest.contract.purchasing.v1.PurchaseLineInput;
 import com.sanigest.contract.purchasing.v1.PurchaseListStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseSort;
 import com.sanigest.contract.purchasing.v1.PurchaseStatus;
+import com.sanigest.contract.purchasing.v1.PurchaseTaxes;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.ReceiptType;
 import com.sanigest.contract.purchasing.v1.ReceptionLineInput;
 import com.sanigest.contract.purchasing.v1.ReceptionStatus;
 import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
+import com.sanigest.contract.purchasing.v1.RegisterSupplierNoteRequest;
+import com.sanigest.contract.purchasing.v1.SupplierNoteKind;
+import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
 import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
+import com.sanigest.gateway.mappers.PayableRestMapper;
 import com.sanigest.gateway.mappers.PurchaseRestMapper;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.purchasing.PurchaseServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -49,14 +59,14 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Compras, gastos y activos de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a
- * Purchasing Service, que valida el JWT y exige el permiso del tipo de cada operación (compras y activos
- * {@code PURCHASES_*}, gastos {@code EXPENSES_*}). Aquí solo se valida la forma: tipos JSON, obligatorios, valores de
- * enums y propiedades permitidas <b>según el tipo</b>. Fechas, decimales, rangos, NCF y reglas entre campos los valida
- * el servicio. Ver docs/purchase-api.md.
+ * A company's purchases, expenses and assets. It neither authenticates nor authorizes: it forwards the
+ * {@code Authorization} header to Purchasing Service, which validates the JWT and requires the permission of each
+ * operation's type (purchases and assets {@code PURCHASES_*}, expenses {@code EXPENSES_*}). Only the form is validated
+ * here: JSON types, required fields, enum values and allowed properties <b>according to the type</b>. The service
+ * validates dates, decimals, ranges, NCF and rules between fields. See docs/purchase-api.md.
  * <p>
- * El alta exige {@code Idempotency-Key} (UUID): tras un 504 el cliente puede repetirla con la misma clave y recibe el
- * registro ya creado. La edición no se reintenta: repetirla con la misma versión recibe 409.
+ * Creation requires {@code Idempotency-Key} (UUID): after a 504 the client can repeat it with the same key and gets
+ * the already created record. The edit is not retried: repeating it with the same version gets 409.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/purchases")
@@ -68,20 +78,28 @@ public class PurchaseGatewayController {
     static final String UPDATED_MESSAGE = "Operación actualizada correctamente";
     static final String RECEPTIONS_MESSAGE = "Recepciones obtenidas";
     static final String RECEIVED_MESSAGE = "Recepción registrada correctamente";
+    static final String NOTES_MESSAGE = "Notas del proveedor obtenidas";
+    static final String NOTED_MESSAGE = "Nota registrada correctamente";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
-    /** Una más que el máximo del servicio (200): el servicio informa el límite con su mensaje de negocio. */
+    /** One more than the service's maximum (200): the service reports the limit with its business message. */
     static final int MAX_LINES = 201;
 
     static final Set<String> COMMON_PROPERTIES = Set.of("type", "supplierId", "documentDate", "supplierInvoiceNumber",
-        "receiptType", "ncf", "paymentCondition", "dueDate", "notes", "status");
+        "receiptType", "ncf", "paymentCondition", "dueDate", "notes", "status", "paymentMethod", "paymentAccount",
+        "paymentReference", "costType", "withholding", "taxes");
     static final Map<PurchaseType, Set<String>> TYPE_PROPERTIES = Map.of(
         PurchaseType.PURCHASE_TYPE_PURCHASE, Set.of("lines", "receptionStatus", "warehouse"),
-        PurchaseType.PURCHASE_TYPE_ASSET, Set.of("lines", "assetCategory"),
-        PurchaseType.PURCHASE_TYPE_EXPENSE, Set.of("expense"));
+        PurchaseType.PURCHASE_TYPE_ASSET, Set.of("lines", "assetCategory", "servicesAmount"),
+        PurchaseType.PURCHASE_TYPE_EXPENSE, Set.of("expense", "servicesAmount"));
     static final Set<String> LINE_AMOUNTS = Set.of("quantity", "unitCost", "discountPercent", "itbisRate");
     static final Set<String> RECEPTION_PROPERTIES = Set.of("receptionDate", "notes", "lines", "purchaseVersion");
     static final Set<String> RECEPTION_LINE_PROPERTIES = Set.of("productId", "quantity");
+    static final Set<String> NOTE_PROPERTIES = Set.of("kind", "ncf", "noteDate", "reason", "goodsAmount",
+        "servicesAmount", "itbis", "taxes", "returned", "paymentMethod", "paymentAccount", "paymentReference", "purchaseVersion");
+    static final Set<String> NOTE_TAX_PROPERTIES = Set.of("selectiveTax", "otherTaxes", "legalTip");
+    static final Set<String> TAX_PROPERTIES = Set.of("selectiveTax", "otherTaxes", "legalTip", "itbisToCost",
+        "itbisProportional");
     static final Set<String> EXPENSE_PROPERTIES = Set.of("category", "concept", "amount", "itbisRate");
 
     private final PurchaseServiceClient client;
@@ -91,10 +109,10 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Listado paginado con {@code summary}; exige {@code PURCHASES_READ} o {@code EXPENSES_READ} (con uno solo se ven
-     * los tipos que permite). Filtros: {@code search}, {@code type}, {@code status} (PAID, PENDING, PARTIAL, DRAFT),
-     * {@code from}/{@code to} (AAAA-MM-DD, inclusive), {@code sort} ({@code -documentDate} por defecto o
-     * {@code documentDate}). Lectura sin efectos: segura de reintentar.
+     * Paginated list with {@code summary}; it requires {@code PURCHASES_READ} or {@code EXPENSES_READ} (with only
+     * one, the types it allows are visible). Filters: {@code search}, {@code type}, {@code status} (PAID, PENDING,
+     * PARTIAL, DRAFT), {@code from}/{@code to} (YYYY-MM-DD, inclusive), {@code sort} ({@code -documentDate} by
+     * default or {@code documentDate}). Read without effects: safe to retry.
      */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -137,8 +155,9 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Alta como borrador ({@code status: DRAFT}) o registro ({@code REGISTERED}); exige el permiso de creación del tipo.
-     * Responde 201 con la ficha, también cuando la clave ya se había usado (es el mismo registro).
+     * Creation as a draft ({@code status: DRAFT}) or a record ({@code REGISTERED}); it requires the type's creation
+     * permission.
+     * It answers 201 with the record, also when the key had already been used (it is the same record).
      */
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
@@ -164,8 +183,8 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Ficha; exige el permiso de lectura de su tipo. Un {@code purchaseId} que no es un UUID es 404, como cualquier
-     * registro que no existe en la empresa. Segura de reintentar.
+     * Record; it requires the read permission of its type. A {@code purchaseId} that is not a UUID is 404, like any
+     * record that does not exist in the company. Safe to retry.
      */
     @GetMapping("/{purchaseId}")
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
@@ -187,9 +206,10 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Edición de un <b>borrador</b>: el cuerpo del alta más {@code version}. Reemplaza todo lo editable, incluido el
-     * tipo (exige el permiso de edición del tipo actual y del nuevo). 409 si la versión no es la vigente o si ya está
-     * registrado: un registro es inmutable.
+     * Edit of a <b>draft</b>: the creation body plus {@code version}. It replaces everything editable, including the
+     * type (it requires the edit permission of the current type and of the new one). 409 if the version is not the
+     * current one or if it is already
+     * registered: a registered one is immutable.
      */
     @PutMapping("/{purchaseId}")
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
@@ -215,8 +235,8 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Recepciones de una compra registrada y lo pendiente por producto; exige {@code PURCHASES_READ}. 404 si no existe,
-     * si es un borrador, un gasto o un activo. Segura de reintentar.
+     * Receipts of goods of a registered purchase and what is pending per product; it requires {@code PURCHASES_READ}.
+     * 404 if it does not exist, or if it is a draft, an expense or an asset. Safe to retry.
      */
     @GetMapping("/{purchaseId}/receptions")
     public Mono<ResponseEntity<ApiResponse<?>>> receptions(@PathVariable("companyId") String companyId,
@@ -238,9 +258,9 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Registra lo recibido y lo suma a las existencias; exige {@code PURCHASES_UPDATE}. Responde 201 también cuando la
-     * clave ya se había usado (es la misma recepción). 409 si ya se recibió completa o si {@code purchaseVersion} no es
-     * la vigente.
+     * Records what was received and adds it to the stock; it requires {@code PURCHASES_UPDATE}. It answers 201 also
+     * when the key had already been used (it is the same receipt). 409 if it was already received in full or if
+     * {@code purchaseVersion} is not the current one.
      */
     @PostMapping("/{purchaseId}/receptions")
     public Mono<ResponseEntity<ApiResponse<?>>> registerReception(@PathVariable("companyId") String companyId,
@@ -263,16 +283,7 @@ public class PurchaseGatewayController {
                 .setNotes(shape.optionalText(json, "notes"))
                 .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
                 .setIdempotencyKey(key);
-            var lines = shape.objectList(json, "lines", MAX_LINES);
-            for (int i = 0; i < lines.size(); i++) {
-                var line = lines.get(i);
-                if (line == null) continue;
-                var lineShape = shape.nested("lines[" + i + "]");
-                lineShape.onlyAllowed(line, RECEPTION_LINE_PROPERTIES);
-                builder.addLines(ReceptionLineInput.newBuilder()
-                    .setProductId(lineShape.optionalText(line, "productId"))
-                    .setQuantity(lineShape.optionalText(line, "quantity")));
-            }
+            builder.addAllLines(quantities(json, "lines", shape));
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }
@@ -280,6 +291,108 @@ public class PurchaseGatewayController {
             return unary("RegisterReception", observer -> client.registerReception(request, authorization, observer),
                 HttpStatus.CREATED, RECEIVED_MESSAGE, PurchaseRestMapper::registeredReception);
         });
+    }
+
+    /**
+     * The supplier's credit and debit notes and what can still be returned to them; it requires the type's read
+     * permission. 404 as in the record. Safe to retry.
+     */
+    @GetMapping("/{purchaseId}/supplier-notes")
+    public Mono<ResponseEntity<ApiResponse<?>>> supplierNotes(@PathVariable("companyId") String companyId,
+            @PathVariable("purchaseId") String purchaseId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        var shape = new RequestShape();
+        var request = ListSupplierNotesRequest.newBuilder()
+            .setCompanyId(shape.companyId(companyId))
+            .setPurchaseId(purchaseId)
+            .build();
+        if (shape.hasProblems()) {
+            return Mono.just(shape.badRequest());
+        }
+        return unary("ListSupplierNotes", observer -> client.listSupplierNotes(request, authorization, observer),
+            HttpStatus.OK, NOTES_MESSAGE, PurchaseRestMapper::notes);
+    }
+
+    /**
+     * Records a supplier's note: it changes the balance and, if applicable, moves money and takes what was returned out of
+     * stock. It requires the type's edit permission. It answers 201 also when the key had already been used (it is the same
+     * note). 409 if {@code purchaseVersion} is not the current one.
+     */
+    @PostMapping("/{purchaseId}/supplier-notes")
+    public Mono<ResponseEntity<ApiResponse<?>>> registerSupplierNote(@PathVariable("companyId") String companyId,
+            @PathVariable("purchaseId") String purchaseId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestShape.missing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        }
+        return RequestShape.withJsonBody(body, json -> {
+            var shape = new RequestShape();
+            String key = idempotencyKey(idempotencyKey, shape);
+            shape.onlyAllowed(json, NOTE_PROPERTIES);
+            String ncf = shape.requiredText(json, "ncf");
+            String noteDate = shape.requiredText(json, "noteDate");
+            String reason = shape.requiredText(json, "reason");
+            var request = RegisterSupplierNoteRequest.newBuilder()
+                .setCompanyId(shape.companyId(companyId))
+                .setPurchaseId(purchaseId)
+                .setKind(requiredEnum(shape, json, "kind", PurchaseRestMapper::parseNoteKind,
+                    SupplierNoteKind.SUPPLIER_NOTE_KIND_UNSPECIFIED, PurchaseRestMapper.NOTE_KINDS))
+                .setNcf(ncf == null ? "" : ncf)
+                .setNoteDate(noteDate == null ? "" : noteDate)
+                .setReason(reason == null ? "" : reason)
+                .setGoodsAmount(shape.optionalText(json, "goodsAmount"))
+                .setServicesAmount(shape.optionalText(json, "servicesAmount"))
+                .setItbis(shape.optionalText(json, "itbis"))
+                .setTaxes(noteTaxes(json, shape))
+                .addAllReturned(quantities(json, "returned", shape))
+                .setPaymentMethod(shape.enumParam("paymentMethod", shape.optionalText(json, "paymentMethod"),
+                    PayableRestMapper::parseMethod, SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED,
+                    PayableRestMapper.METHODS))
+                .setPaymentAccountId(shape.optionalUuid(json, "paymentAccount"))
+                .setPaymentReference(shape.optionalText(json, "paymentReference"))
+                .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
+                .setIdempotencyKey(key)
+                .build();
+            if (shape.hasProblems()) {
+                return Mono.just(shape.badRequest());
+            }
+            return unary("RegisterSupplierNote", observer -> client.registerSupplierNote(request, authorization, observer),
+                HttpStatus.CREATED, NOTED_MESSAGE, PurchaseRestMapper::note);
+        });
+    }
+
+    private static AddedTaxes noteTaxes(Map<String, Object> json, RequestShape shape) {
+        var taxes = shape.optionalObject(json, "taxes");
+        if (taxes == null) return AddedTaxes.getDefaultInstance();
+        var nested = shape.nested("taxes");
+        nested.onlyAllowed(taxes, NOTE_TAX_PROPERTIES);
+        return AddedTaxes.newBuilder()
+            .setSelectiveTax(nested.optionalText(taxes, "selectiveTax"))
+            .setOtherTaxes(nested.optionalText(taxes, "otherTaxes"))
+            .setLegalTip(nested.optionalText(taxes, "legalTip"))
+            .build();
+    }
+
+    /** Products with their quantity: what was received in a receipt of goods or returned with a note. */
+    private static List<ReceptionLineInput> quantities(Map<String, Object> json, String field, RequestShape shape) {
+        var result = new ArrayList<ReceptionLineInput>();
+        var lines = shape.objectList(json, field, MAX_LINES);
+        for (int i = 0; i < lines.size(); i++) {
+            var line = lines.get(i);
+            if (line == null) continue;
+            var lineShape = shape.nested(field + "[" + i + "]");
+            lineShape.onlyAllowed(line, RECEPTION_LINE_PROPERTIES);
+            result.add(ReceptionLineInput.newBuilder()
+                .setProductId(lineShape.optionalText(line, "productId"))
+                .setQuantity(lineShape.optionalText(line, "quantity"))
+                .build());
+        }
+        return result;
     }
 
     private static String idempotencyKey(String header, RequestShape shape) {
@@ -291,8 +404,8 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Cuerpo común del alta y la edición. {@code type} decide qué otras propiedades se admiten; si falta o no es
-     * válido, se admiten las de todos los tipos para no sumar errores que dependen de él.
+     * Body common to creation and editing. {@code type} decides which other properties are accepted; if it is
+     * missing or not valid, those of all the types are accepted so as not to add errors that depend on it.
      */
     private static PurchaseInput purchaseInput(long companyId, Map<String, Object> json, RequestShape shape,
             Set<String> extra) {
@@ -325,6 +438,11 @@ public class PurchaseGatewayController {
                 PurchaseRestMapper.PAYMENT_CONDITIONS))
             .setDueDate(shape.optionalText(json, "dueDate"))
             .setNotes(shape.optionalText(json, "notes"))
+            .setPaymentMethod(shape.enumParam("paymentMethod", shape.optionalText(json, "paymentMethod"),
+                PayableRestMapper::parseMethod, SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED,
+                PayableRestMapper.METHODS))
+            .setPaymentAccountId(shape.optionalUuid(json, "paymentAccount"))
+            .setPaymentReference(shape.optionalText(json, "paymentReference"))
             .setStatus(requiredEnum(shape, json, "status", PurchaseRestMapper::parseStatus,
                 PurchaseStatus.PURCHASE_STATUS_UNSPECIFIED, PurchaseRestMapper.STATUSES))
             .setReceptionStatus(shape.enumParam("receptionStatus", shape.optionalText(json, "receptionStatus"),
@@ -333,7 +451,10 @@ public class PurchaseGatewayController {
             .setWarehouse(shape.optionalText(json, "warehouse"))
             .setAssetCategory(shape.enumParam("assetCategory", shape.optionalText(json, "assetCategory"),
                 PurchaseRestMapper::parseAssetCategory, AssetCategory.ASSET_CATEGORY_UNSPECIFIED,
-                PurchaseRestMapper.ASSET_CATEGORIES));
+                PurchaseRestMapper.ASSET_CATEGORIES))
+            .setCostType(shape.enumParam("costType", shape.optionalText(json, "costType"),
+                PurchaseRestMapper::parseCostType, CostType.COST_TYPE_UNSPECIFIED, PurchaseRestMapper.COST_TYPES))
+            .setServicesAmount(shape.optionalText(json, "servicesAmount"));
 
         var lineProperties = new HashSet<>(LINE_AMOUNTS);
         if (type != PurchaseType.PURCHASE_TYPE_ASSET) lineProperties.add("productId");
@@ -351,6 +472,23 @@ public class PurchaseGatewayController {
                 .setUnitCost(lineShape.optionalText(line, "unitCost"))
                 .setDiscountPercent(lineShape.optionalText(line, "discountPercent"))
                 .setItbisRate(lineShape.optionalText(line, "itbisRate")));
+        }
+
+        var withholding = PayableRestMapper.withholding(shape, json);
+        if (withholding != null) {
+            builder.setWithholding(withholding);
+        }
+
+        var taxes = shape.optionalObject(json, "taxes");
+        if (taxes != null) {
+            var taxesShape = shape.nested("taxes");
+            taxesShape.onlyAllowed(taxes, TAX_PROPERTIES);
+            builder.setTaxes(PurchaseTaxes.newBuilder()
+                .setSelectiveTax(taxesShape.optionalText(taxes, "selectiveTax"))
+                .setOtherTaxes(taxesShape.optionalText(taxes, "otherTaxes"))
+                .setLegalTip(taxesShape.optionalText(taxes, "legalTip"))
+                .setItbisToCost(taxesShape.optionalText(taxes, "itbisToCost"))
+                .setItbisProportional(taxesShape.optionalText(taxes, "itbisProportional")));
         }
 
         var expense = shape.optionalObject(json, "expense");

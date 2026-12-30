@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
-/** Pago iniciado por el propietario. Fija plan e importe: un cambio de precio no altera un pago ya abierto. */
+/** Payment started by the owner. It fixes plan and amount: a price change does not alter an already open payment. */
 @Entity
 @Table(name = "subscription_checkouts")
 public class SubscriptionCheckout {
@@ -20,7 +20,7 @@ public class SubscriptionCheckout {
     @Column(nullable = false, updatable = false, precision = 15, scale = 2) private BigDecimal amount;
     @Column(nullable = false, updatable = false, length = 3) private String currency;
     @Column(nullable = false, updatable = false, length = 30) private String provider;
-    /** Paso inmediato de Básico a Pro: cobra la diferencia y no cambia la fecha de renovación. */
+    /** Immediate move from Básico to Pro: it charges the difference and does not change the renewal date. */
     @Column(nullable = false, updatable = false, columnDefinition = "boolean default false") private boolean upgrade;
     @Column(name = "created_by", nullable = false, updatable = false) private UUID createdBy;
     @Column(name = "expires_at", nullable = false, updatable = false) private Instant expiresAt;

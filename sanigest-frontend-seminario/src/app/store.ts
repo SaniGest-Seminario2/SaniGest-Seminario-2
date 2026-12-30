@@ -4,11 +4,11 @@ import { activeCompanyReducer, companyCleared, companySelected } from '@/feature
 import { isApiError } from '@/shared/api/apiResponse'
 import { baseApi } from '@/shared/api/baseApi'
 
-/** Fábrica para que cada test tenga un store aislado. */
+/** Factory so that each test has an isolated store. */
 export function makeStore() {
   const listener = createListenerMiddleware()
-  // La caché de RTK Query no está separada por empresa ni por usuario: se vacía al cambiar de contexto para no
-  // mostrar nunca datos de otra empresa o de la sesión anterior.
+  // RTK Query's cache is not separated by company or by user: it is emptied when the context changes so as
+  // never to show data from another company or from the previous session.
   listener.startListening({
     matcher: isAnyOf(companySelected, companyCleared, loggedOut, sessionExpired),
     effect: (_action, listenerApi) => {
@@ -16,8 +16,8 @@ export function makeStore() {
     },
   })
 
-  // Un 403 indica que los permisos en caché pueden estar viejos (cambio de rol o suspensión durante la sesión): se
-  // vuelven a pedir y el menú y las acciones se ajustan sin recargar. El 403 de la propia consulta se excluye: haría un bucle.
+  // A 403 indicates that the cached permissions may be old (role change or suspension during the session): they are requested
+  // again and the menu and the actions adjust without reloading. The 403 of the query itself is excluded: it would loop.
   listener.startListening({
     matcher: isRejectedWithValue,
     effect: (action, listenerApi) => {

@@ -22,7 +22,7 @@ import com.sanigest.notification.metrics.RenderingMetrics;
 import com.sanigest.notification.security.DecryptedInvitationToken;
 import com.sanigest.notification.security.SecurityTestAccess;
 
-/** §31. Tokens y enlaces exclusivamente sintéticos. */
+/** §31. Exclusively synthetic tokens and links. */
 class InvitationLinkBuilderTest {
 
     static final UUID INVITATION = UUID.fromString("3f2b8c1e-9a4d-4e6f-8b7a-0c1d2e3f4a5b");
@@ -38,20 +38,20 @@ class InvitationLinkBuilderTest {
         rawToken = InvitationEventFixtures.newToken();
     }
 
-    // ---------- 1-7: enlace correcto ----------
+    // ---------- 1-7: correct link ----------
 
     @Test
     void tc01To07BuildsTheExactLinkWithConfiguredBaseAndPathAndUnmodifiedToken() {
         String link = build(INVITATION, rawToken);
         assertEquals("https://app.sanigest.example/invitations/accept#invitationId=" + INVITATION + "&token=" + rawToken, link);
 
-        URI uri = URI.create(link); // URI sintácticamente válida, sin codificaciones pendientes
+        URI uri = URI.create(link); // Syntactically valid URI, without pending encodings
         assertEquals("https", uri.getScheme());
         assertEquals("app.sanigest.example", uri.getHost());
         assertEquals("/invitations/accept", uri.getPath());
-        assertNull(uri.getRawQuery(), "nada en la consulta: los datos van en el fragmento");
+        assertNull(uri.getRawQuery(), "nothing in the query: the data goes in the fragment");
         assertEquals("invitationId=" + INVITATION + "&token=" + rawToken, uri.getRawFragment());
-        assertEquals(uri.getRawFragment(), uri.getFragment(), "componentes sin caracteres que requieran codificación");
+        assertEquals(uri.getRawFragment(), uri.getFragment(), "components without characters that need encoding");
     }
 
     @Test
@@ -64,7 +64,7 @@ class InvitationLinkBuilderTest {
 
     @Test
     void tc06Tc07EveryValidTokenAlphabetCharacterIsKeptVerbatim() {
-        // Token sintético con '-' y '_' (Base64 URL-safe), 43 caracteres.
+        // Synthetic token with '-' and '_' (URL-safe Base64), 43 characters.
         String token = "AZaz09-_" + "x".repeat(35);
         assertTrue(build(INVITATION, token).endsWith("&token=" + token));
     }
@@ -80,7 +80,7 @@ class InvitationLinkBuilderTest {
         }
     }
 
-    // ---------- 8-10: entradas inválidas ----------
+    // ---------- 8-10: invalid inputs ----------
 
     @Test
     void tc08NullOrClosedTokenIsRejected() {
@@ -109,7 +109,7 @@ class InvitationLinkBuilderTest {
         assertEquals(2.0, registry.get("sanigest.notification.link.build.failure").counter().count());
     }
 
-    // ---------- 11-15: configuración de la URL pública ----------
+    // ---------- 11-15: configuration of the public URL ----------
 
     @ParameterizedTest
     @ValueSource(strings = {"app.sanigest.example", "/invitations", "//app.sanigest.example", "sanigest"})
@@ -160,26 +160,26 @@ class InvitationLinkBuilderTest {
     void acceptPathMustBeAControlledAbsolutePath(String path) {
         var e = assertThrows(IllegalArgumentException.class, () -> new FrontendProperties("https://app.sanigest.example", path));
         assertTrue(e.getMessage().startsWith("notification.frontend.invitation-accept-path"));
-        assertFalse(e.getMessage().contains(path.isEmpty() ? "§" : path), "el mensaje no repite el valor");
+        assertFalse(e.getMessage().contains(path.isEmpty() ? "§" : path), "the message does not repeat the value");
     }
 
     @Test
     void tc14TheBuilderApiHasNoWayToReceiveAHost() {
-        // La única entrada variable es (UUID, token). El host sale exclusivamente de la configuración.
+        // The only variable input is (UUID, token). The host comes exclusively from the configuration.
         var publicMethods = Arrays.stream(InvitationLinkBuilder.class.getDeclaredMethods())
             .filter(m -> Modifier.isPublic(m.getModifiers())).toList();
         assertEquals(1, publicMethods.size());
         assertArrayEquals(new Class<?>[] {UUID.class, DecryptedInvitationToken.class}, publicMethods.get(0).getParameterTypes());
     }
 
-    // ---------- 16-18: contenido y representación ----------
+    // ---------- 16-18: content and representation ----------
 
     @Test
     void tc16Tc17OnlyInvitationIdAndTokenTravelInTheLink() {
         String link = build(INVITATION, rawToken);
         String fragment = URI.create(link).getRawFragment();
         assertEquals(2, fragment.split("&").length);
-        assertFalse(link.contains(InvitationEventFixtures.sha256Hex(rawToken)), "sin tokenHash");
+        assertFalse(link.contains(InvitationEventFixtures.sha256Hex(rawToken)), "no tokenHash");
         for (String forbidden : new String[] {"email", "role", "jwt", "hash", "key", "invitedBy", "utm_", "@"}) {
             assertFalse(link.toLowerCase().contains(forbidden.toLowerCase()), forbidden);
         }
@@ -195,10 +195,10 @@ class InvitationLinkBuilderTest {
             link.close();
             assertTrue(link.closed());
             assertThrows(IllegalStateException.class, link::revealForRendering);
-            link.close(); // idempotente
+            link.close(); // idempotent
         }
         assertFalse(java.io.Serializable.class.isAssignableFrom(SensitiveInvitationLink.class));
-        assertEquals(0, SensitiveInvitationLink.class.getConstructors().length, "solo lo crea el builder");
+        assertEquals(0, SensitiveInvitationLink.class.getConstructors().length, "only the builder creates it");
     }
 
     @Test
@@ -211,7 +211,7 @@ class InvitationLinkBuilderTest {
         }
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     private InvitationLinkBuilder builder(String base, String path) {
         return new InvitationLinkBuilder(new FrontendProperties(base, path), new RenderingMetrics(registry));
@@ -236,6 +236,6 @@ class InvitationLinkBuilderTest {
     private static void assertInvalidFrontend(String base) {
         var e = assertThrows(IllegalArgumentException.class, () -> new FrontendProperties(base, "/invitations/accept"), base);
         assertTrue(e.getMessage().startsWith("notification.frontend.base-url"), e.getMessage());
-        assertFalse(e.getMessage().contains(base.strip()), "el mensaje no repite el valor");
+        assertFalse(e.getMessage().contains(base.strip()), "the message does not repeat the value");
     }
 }

@@ -6,13 +6,18 @@ import com.sanigest.errors.ServiceException;
 
 import jakarta.persistence.EntityManager;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Facturas emitidas por empresa y mes calendario en {@code invoice_usage} (db/invoices.sql): mismo mecanismo atómico que
- * {@link InvoiceNumberSequence}. Cuenta el mes en que se emite, no la fecha de la factura. Los borradores no cuentan.
+ * Invoices issued per company and calendar month in {@code invoice_usage} (db/invoices.sql): same atomic mechanism as
+ * {@link InvoiceNumberSequence}. It counts the month of issue, not the invoice's date. Drafts do not count.
  */
 @Repository
 public class InvoiceQuota {
@@ -29,10 +34,10 @@ public class InvoiceQuota {
     }
 
     /**
-     * Debe ejecutarse en la transacción de la emisión: si se revierte, no se cuenta.
+     * It must run in the issue's transaction: if it is rolled back, it is not counted.
      *
-     * @param max 0 = sin límite; se cuenta igual, para que el consumo sea correcto si después lo hay
-     * @throws ServiceException RESOURCE_EXHAUSTED si el plan no incluye más facturas este mes
+     * @param max 0 = no limit; it is counted anyway, so that usage is correct if there is one later
+     * @throws ServiceException RESOURCE_EXHAUSTED if the plan includes no more invoices this month
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void use(long companyId, int max) {
@@ -49,7 +54,7 @@ public class InvoiceQuota {
         }
     }
 
-    /** Emitidas en el mes en curso. */
+    /** Issued in the current month. */
     @Transactional(readOnly = true)
     public int used(long companyId) {
         return ((Number) entityManager.createNativeQuery(
@@ -57,5 +62,17 @@ public class InvoiceQuota {
             .setParameter("companyId", companyId)
             .setParameter("month", calendar.today().withDayOfMonth(1))
             .getSingleResult()).intValue();
+    }
+
+    /** Issued this month by each company; those that issued none do not appear. For the platform panel. */
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> issuedThisMonth(Collection<Long> companyIds) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = entityManager.createNativeQuery(
+                "SELECT company_id, issued FROM invoice_usage WHERE month = :month AND company_id IN (:companyIds)")
+            .setParameter("month", calendar.today().withDayOfMonth(1))
+            .setParameter("companyIds", companyIds)
+            .getResultList();
+        return rows.stream().collect(Collectors.toMap(r -> ((Number) r[0]).longValue(), r -> ((Number) r[1]).intValue()));
     }
 }

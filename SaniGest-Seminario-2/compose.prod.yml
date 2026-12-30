@@ -1,12 +1,12 @@
-# Override de producción (EC2, ver docs/deploy-aws.md). Se usa siempre junto a compose.yml:
+# Production override (EC2, see docs/deploy-aws.md). Always used together with compose.yml:
 #   docker compose -f compose.yml -f compose.prod.yml up -d --no-build
-# Cambios respecto a desarrollo:
-#   - imágenes publicadas en GHCR (IMAGE_REGISTRY/IMAGE_TAG) en lugar de compilar en la máquina;
-#   - límites de memoria para que todo quepa en 8 GB (los JVM usan MaxRAMPercentage=75 del límite);
-#   - Keycloak en modo "start" detrás de Caddy (HTTPS), sin start-dev;
-#   - Caddy ("edge") como único puerto público; el resto sigue solo en la red interna o en 127.0.0.1.
-# Las URL públicas (KEYCLOAK_ISSUER_URI, GATEWAY_CORS_ALLOWED_ORIGINS...) llegan por .env, que genera
-# infrastructure/aws/remote-deploy.sh.
+# Changes with respect to development:
+#   - images published to GHCR (IMAGE_REGISTRY/IMAGE_TAG) instead of compiling on the machine;
+#   - memory limits so that everything fits in 8 GB (the JVMs use MaxRAMPercentage=75 of the limit);
+#   - Keycloak in "start" mode behind Caddy (HTTPS), without start-dev;
+#   - Caddy ("edge") as the only public port; the rest stays on the internal network or on 127.0.0.1.
+# The public URLs (KEYCLOAK_ISSUER_URI, GATEWAY_CORS_ALLOWED_ORIGINS...) come from .env, which
+# infrastructure/aws/remote-deploy.sh generates.
 
 x-java-service: &java-service
   pull_policy: always
@@ -21,15 +21,7 @@ services:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-config-service:${IMAGE_TAG}
     mem_limit: 384m
-    # Con 2 vCPU y todos los JVM arrancando a la vez, el primer arranque tarda más que en un portátil.
-    healthcheck:
-      start_period: 180s
-      retries: 12
-
-  eureka-service:
-    <<: *java-service
-    image: ${IMAGE_REGISTRY}/sanigest-eureka-service:${IMAGE_TAG}
-    mem_limit: 384m
+    # With 2 vCPUs and every JVM starting at once, the first startup takes longer than on a laptop.
     healthcheck:
       start_period: 180s
       retries: 12
@@ -63,7 +55,7 @@ services:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-notification-service:${IMAGE_TAG}
 
-  # Python: sin JVM, cabe en mucho menos memoria.
+  # Python: with no JVM, it fits in much less memory.
   analytics-service:
     pull_policy: always
     image: ${IMAGE_REGISTRY}/sanigest-analytics-service:${IMAGE_TAG}
@@ -86,7 +78,7 @@ services:
     command: ["start", "--import-realm"]
     mem_limit: 1g
     environment:
-      # Caddy termina TLS y reenvía por HTTP en la red interna.
+      # Caddy terminates TLS and forwards over HTTP on the internal network.
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
     healthcheck:
@@ -94,14 +86,14 @@ services:
 
   keycloak-provisioner:
     environment:
-      # Añade la URL pública del frontend a los redirect URIs del cliente sanigest-local.
+      # Adds the public frontend URL to the sanigest-local client's redirect URIs.
       PUBLIC_APP_URL: https://${SANIGEST_DOMAIN:?Define SANIGEST_DOMAIN}
 
   mailpit:
     mem_limit: 128m
     environment:
-      # La UI queda publicada en mail.<dominio>: los correos contienen enlaces de invitación vigentes.
-      MP_UI_AUTH: ${MAILPIT_UI_AUTH:?Define MAILPIT_UI_AUTH (usuario:contrasena)}
+      # The UI is published at mail.<domain>: the emails contain valid invitation links.
+      MP_UI_AUTH: ${MAILPIT_UI_AUTH:?Define MAILPIT_UI_AUTH (user:password)}
 
   edge:
     image: ${IMAGE_REGISTRY}/sanigest-edge:${IMAGE_TAG}
@@ -114,7 +106,7 @@ services:
     environment:
       SANIGEST_DOMAIN: ${SANIGEST_DOMAIN}
     volumes:
-      # Certificados emitidos: perderlos obliga a pedirlos de nuevo (límites de Let's Encrypt).
+      # Issued certificates: losing them means requesting them again (Let's Encrypt limits).
       - caddy-data:/data
       - caddy-config:/config
     depends_on:

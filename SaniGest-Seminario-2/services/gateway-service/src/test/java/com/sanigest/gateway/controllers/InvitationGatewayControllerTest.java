@@ -40,7 +40,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** POST /invitations/{invitationId}/accept contra un Company Service gRPC simulado. Tokens sintéticos. */
+/** POST /invitations/{invitationId}/accept against a simulated gRPC Company Service. Synthetic tokens. */
 class InvitationGatewayControllerTest {
 
     private static final String JWT = "Bearer recipient-token";
@@ -83,7 +83,7 @@ class InvitationGatewayControllerTest {
                 received.add(request);
                 ((ServerCallStreamObserver<AcceptInvitationResponse>) observer).setOnCancelHandler(cancelled::countDown);
                 if (silent) {
-                    return; // deja la llamada abierta sin bloquear el hilo del servidor
+                    return; // leaves the call open without blocking the server's thread
                 }
                 var failure = failWith.get();
                 if (failure != null) {
@@ -140,9 +140,9 @@ class InvitationGatewayControllerTest {
             .jsonPath("$.data.acceptedAt").isEqualTo("2026-12-14T16:00:00.123456Z");
 
         assertEquals(1, received.size());
-        assertEquals(INVITATION_ID, received.get(0).getInvitationId(), "El id sale de la ruta");
-        assertEquals(TOKEN, received.get(0).getToken(), "El token sale del cuerpo, sin transformar");
-        assertEquals(List.of(JWT), receivedAuthorization, "Se propaga el Authorization original");
+        assertEquals(INVITATION_ID, received.get(0).getInvitationId(), "The id comes from the path");
+        assertEquals(TOKEN, received.get(0).getToken(), "The token comes from the body, untransformed");
+        assertEquals(List.of(JWT), receivedAuthorization, "The original Authorization is propagated");
     }
 
     @Test
@@ -181,7 +181,7 @@ class InvitationGatewayControllerTest {
         assertFalse(body.contains(TOKEN));
         assertFalse(body.contains("recipient-token"));
         for (String forbidden : new String[] {"token", "hash", "cipher", "nonce", "aad", "key", "link", "http", "email"}) {
-            assertFalse(body.toLowerCase().contains(forbidden), forbidden + " en " + body);
+            assertFalse(body.toLowerCase().contains(forbidden), forbidden + " on " + body);
         }
     }
 
@@ -219,7 +219,7 @@ class InvitationGatewayControllerTest {
         web.post().uri(URI).header("Authorization", JWT).contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of())
             .exchange().expectStatus().isOk().expectHeader().valueEquals("Cache-Control", "no-store");
         assertEquals(1, received.size());
-        assertFalse(received.get(0).hasToken(), "Ausente, no vacío");
+        assertFalse(received.get(0).hasToken(), "Absent, not empty");
     }
 
     @Test
@@ -232,8 +232,8 @@ class InvitationGatewayControllerTest {
         "corto",
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",     // 42
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzABCD",   // 44
-        " Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",    // no se recorta
-        "Ab+/0123456789abcdefghijklmnopqrstuvwxyzABC",    // Base64 estándar
+        " Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",    // it is not trimmed
+        "Ab+/0123456789abcdefghijklmnopqrstuvwxyzABC",    // Standard Base64
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB=",
         "                                           "})
     void malformedTokenIs400WithoutEchoingIt(String token) {
@@ -331,14 +331,14 @@ class InvitationGatewayControllerTest {
             .expectBody().jsonPath("$.success").isEqualTo(false).returnResult().getResponseBody());
 
         if (code != Status.Code.INVALID_ARGUMENT) {
-            assertFalse(body.contains("detalle interno"), "Solo INVALID_ARGUMENT expone su descripción: " + body);
+            assertFalse(body.contains("detalle interno"), "Only INVALID_ARGUMENT exposes its description: " + body);
         }
         assertFalse(body.contains(TOKEN));
     }
 
     @Test
     void invalidInvitationIsAUniformForbiddenWithoutDetails() {
-        failWith.set(Status.PERMISSION_DENIED.withDescription("La invitación no es válida o no corresponde a su cuenta"));
+        failWith.set(Status.PERMISSION_DENIED.withDescription("La invitación no es válida o no corresponde a tu cuenta"));
 
         web.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isForbidden()
@@ -365,7 +365,7 @@ class InvitationGatewayControllerTest {
         slow.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isEqualTo(504);
 
-        assertEquals(1, received.size(), "Sin reintentos automáticos");
+        assertEquals(1, received.size(), "No automatic retries");
     }
 
     @Test
@@ -379,12 +379,12 @@ class InvitationGatewayControllerTest {
             .subscribe(emitted::set);
         long elapsedMillis = (System.nanoTime() - started) / 1_000_000;
 
-        assertTrue(elapsedMillis < 1_000, "subscribe retornó en " + elapsedMillis + " ms");
+        assertTrue(elapsedMillis < 1_000, "subscribe returned in " + elapsedMillis + " ms");
         awaitTrue(() -> received.size() == 1);
         assertNull(emitted.get());
 
         subscription.dispose();
-        assertTrue(cancelled.await(5, TimeUnit.SECONDS), "La cancelación HTTP cancela la llamada gRPC");
+        assertTrue(cancelled.await(5, TimeUnit.SECONDS), "HTTP cancellation cancels the gRPC call");
         assertNull(emitted.get());
     }
 
@@ -413,14 +413,14 @@ class InvitationGatewayControllerTest {
             .jsonPath("$.message").isEqualTo("Error de validación")
             .jsonPath("$.data").value(v -> details.set(v.toString()));
         assertTrue(details.get().contains(expectedFragment), details.get());
-        assertTrue(received.isEmpty(), "Una solicitud inválida no llega a Company Service");
+        assertTrue(received.isEmpty(), "An invalid request does not reach Company Service");
         return details.get();
     }
 
     private static void awaitTrue(java.util.function.BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > deadline) fail("Condición no alcanzada");
+            if (System.nanoTime() > deadline) fail("Condition not reached");
             Thread.sleep(10);
         }
     }

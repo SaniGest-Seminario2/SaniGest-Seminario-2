@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 const DEBOUNCE_MS = 400
 
 type Props = {
-  /** Valor aplicado (el de la URL). */
+  /** Applied value (the URL's). */
   value: string
   onChange: (value: string) => void
   label: string
@@ -12,8 +12,8 @@ type Props = {
 }
 
 /**
- * Buscador con debounce: el filtro es del servidor y no conviene una consulta por tecla. Recorta espacios antes de
- * aplicar; si la URL cambia desde fuera (atrás/adelante), el texto se sincroniza con ella.
+ * Search box with debounce: the filter belongs to the server and one query per keystroke is not a good idea. It
+ * trims spaces before applying; if the URL changes from outside (back/forward), the text is synchronized with it.
  */
 export function SearchFilter({ value, onChange, label, placeholder = label, maxLength }: Props) {
   const [text, setText] = useState(value)

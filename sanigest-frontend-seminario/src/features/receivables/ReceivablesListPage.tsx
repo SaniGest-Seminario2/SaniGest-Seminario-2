@@ -7,6 +7,7 @@ import { usePermission } from '@/features/company/usePermission'
 import { CustomerPicker } from '@/features/customers/CustomerPicker'
 import { getErrorMessage } from '@/shared/api'
 import { useToast } from '@/shared/components/Toast'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
@@ -16,8 +17,11 @@ import type { FromList } from '@/shared/lib/recordNavigation'
 import { Badge, Button, LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetReceivablesQuery } from './api/receivablesApi'
 import { AgingIndicators } from '@/features/shared-ledger/AgingIndicators'
+import { isAnnulled } from '@/features/invoices/model/creditNotes'
+import { IMPORT_OPENING, OPENING_BALANCE } from '@/features/shared-ledger/model/openingBalance'
 import { LedgerStatusBadge } from '@/features/shared-ledger/LedgerStatusBadge'
 import { useUuidParam } from '@/features/shared-ledger/useUuidParam'
+import { AutomaticReminders } from './AutomaticReminders'
 import { InvoiceLink } from './InvoiceLink'
 import { hasBalance } from './model/aging'
 import { useReceivablesAccess } from './model/receivablesAccess'
@@ -25,36 +29,33 @@ import {
   AGING_BUCKETS, AGING_LABELS, STATUS_FILTER_LABELS, STATUS_FILTERS,
   type AgingBucket, type ReceivableStatusFilter, type ReceivableSummary,
 } from './model/types'
-import { overdueText, registeredToast } from './model/texts'
+import { overdueText, registeredToast, ALREADY_PAID, RECEIVABLES_TITLE, RECEIVABLES_DESCRIPTION, MOCK_BADGE, EMPTY, NO_RESULTS, RANGE_ERROR, SEARCH_PLACEHOLDER, INCLUDE_PAID } from './model/texts'
 import { ReceivablesGuard } from './ReceivablesGuard'
-import { ALREADY_PAID, RegisterPaymentModal } from './RegisterPaymentModal'
+import { RegisterPaymentModal } from './RegisterPaymentModal'
 import styles from '@/features/shared-ledger/Ledger.module.css'
+import { translator } from '@/shared/i18n'
 
-export const RECEIVABLES_TITLE = 'Cuentas por cobrar'
-export const RECEIVABLES_DESCRIPTION = 'Consulta la información de cuentas por cobrar.'
-export const MOCK_BADGE = 'Datos de prueba'
-export const EMPTY = 'No hay cuentas por cobrar pendientes'
-export const NO_RESULTS = 'No hay cuentas por cobrar para mostrar'
-export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
-export const SEARCH_PLACEHOLDER = 'Buscar cliente, factura o NCF'
-export const INCLUDE_PAID = 'Incluir pagadas'
+const t = translator('receivables')
+const common = translator('common')
+const doc = translator('documents')
+
 const PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de cuentas por cobrar aún no está disponible.'
+const NOT_AVAILABLE = t('listUnavailable')
 
 type Filters = { status: ReceivableStatusFilter; aging: AgingBucket; includePaid: 'true' }
 const FILTERS = { status: STATUS_FILTERS, aging: AGING_BUCKETS, includePaid: ['true'] } as const
 const DATES = ['from', 'to'] as const
-const STATUS_OPTIONS = [{ value: '', label: 'Todos' }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }))]
-const AGING_OPTIONS = [{ value: '', label: 'Toda la antigüedad' }, ...AGING_BUCKETS.map((value) => ({ value, label: AGING_LABELS[value] }))]
+const STATUS_OPTIONS = [{ value: '', label: common('all') }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }))]
+const AGING_OPTIONS = [{ value: '', label: doc('anyAging') }, ...AGING_BUCKETS.map((value) => ({ value, label: AGING_LABELS[value] }))]
 
 export function ReceivablesListRoute() {
   return <ReceivablesGuard><ReceivablesListPage /></ReceivablesGuard>
 }
 
-/** `#cobrar` de la maqueta (pages/cobrar.html): listado paginado y filtrado en el servidor. */
+/** `#cobrar` of the mockup (pages/cobrar.html): list paginated and filtered on the server. */
 function ReceivablesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { canCollect } = useReceivablesAccess()
+  const { canCollect, canImport, canManage } = useReceivablesAccess()
   const canPickCustomer = usePermission('CUSTOMERS_READ')
   const location = useLocation()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
@@ -71,72 +72,82 @@ function ReceivablesListPage() {
   const fromList: FromList = { from: location.pathname + location.search }
 
   const columns: readonly Column<ReceivableSummary>[] = [
-    { key: 'customer', header: 'Cliente', render: (r) => r.customerName },
+    { key: 'customer', header: doc('customer'), render: (r) => <RecordLink to={`/receivables/${r.invoiceId}`}>{r.customerName}</RecordLink> },
     {
-      key: 'document', header: 'Documento', render: (r) => (
-        <><InvoiceLink invoiceId={r.invoiceId} state={fromList}>{r.invoiceNumber}</InvoiceLink><span className={styles.sub}>{r.ncf}</span></>
+      key: 'document', header: doc('document'), render: (r) => (
+        <>
+          {r.openingBalance ? r.invoiceNumber : <InvoiceLink invoiceId={r.invoiceId} state={fromList}>{r.invoiceNumber}</InvoiceLink>}
+          <span className={styles.sub}>{r.openingBalance ? OPENING_BALANCE : r.ncf}</span>
+        </>
       ),
     },
     {
-      key: 'dueDate', header: 'Vencimiento', render: (r) => (
+      key: 'dueDate', header: doc('due'), render: (r) => (
         <>{formatBusinessDate(r.dueDate)}{r.daysOverdue > 0 && <span className={styles.overdue}>{overdueText(r.daysOverdue)}</span>}</>
       ),
     },
-    { key: 'total', header: 'Monto original', render: (r) => formatMoney(r.total) },
-    { key: 'balance', header: 'Saldo', render: (r) => formatMoney(r.balance) },
-    { key: 'status', header: 'Estado', render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} /> },
+    { key: 'total', header: doc('originalAmount'), align: 'end', render: (r) => formatMoney(r.total) },
+    { key: 'balance', header: doc('balance'), align: 'end', render: (r) => formatMoney(r.balance) },
+    { key: 'status', header: doc('status'), render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} annulled={isAnnulled(r)} /> },
   ]
 
   return (
     <>
-      <PageHeader title={RECEIVABLES_TITLE} description={RECEIVABLES_DESCRIPTION} />
-      <AgingIndicators summary={rangeError ? undefined : data?.summary} paidLabel="Cobrado en el período"
+      <PageHeader title={RECEIVABLES_TITLE} description={RECEIVABLES_DESCRIPTION}
+        actions={(
+          <>
+            {canImport && <LinkButton to="/receivables/import" state={fromList}>{IMPORT_OPENING}</LinkButton>}
+            {canManage && <AutomaticReminders companyId={companyId} onSaved={showToast} />}
+            <LinkButton to="/receivables/by-customer">{t('agingByCustomer')}</LinkButton>
+          </>
+        )} />
+      <AgingIndicators summary={rangeError ? undefined : data?.summary} paidLabel={t('collectedInPeriod')}
         paidInRange={rangeError ? undefined : data?.summary.collectedInRange} aging={aging}
         onAging={(bucket) => list.setFilter('aging', bucket === aging ? undefined : bucket)} />
       <ListPanel
-        caption="Cuentas por cobrar"
-        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: 'Buscar' }}
+        caption={t('title')}
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: common('search') }}
         filter={[
           {
-            label: 'Estado', value: status ?? '', options: STATUS_OPTIONS,
+            label: doc('status'), value: status ?? '', options: STATUS_OPTIONS,
             onChange: (value) => list.setFilter('status', value === '' ? undefined : (value as ReceivableStatusFilter)),
           },
           {
-            label: 'Antigüedad', value: aging ?? '', options: AGING_OPTIONS,
+            label: doc('agingFilter'), value: aging ?? '', options: AGING_OPTIONS,
             onChange: (value) => list.setFilter('aging', value === '' ? undefined : (value as AgingBucket)),
           },
         ]}
         extraFilters={(
           <>
             <label className={styles.check}>
-              {/* Con un estado elegido no aplica: "Pagada" ya las muestra y los demás las excluyen. */}
+              {/* With a chosen status it does not apply: "Pagada" already shows them and the others exclude them. */}
               <input type="checkbox" checked={status === 'PAID' || (!status && includePaid === 'true')} disabled={status !== undefined}
                 onChange={(event) => list.setFilter('includePaid', event.target.checked ? 'true' : undefined)} />
               {INCLUDE_PAID}
             </label>
             {canPickCustomer && (
               <div className={styles.customerFilter}>
-                <CustomerPicker companyId={companyId} value={customerId ?? ''} required={false} emptyLabel="Todos los clientes"
+                <CustomerPicker companyId={companyId} value={customerId ?? ''} required={false} emptyLabel={t('allCustomers')}
                   currentName={data?.items.find((r) => r.customerId === customerId)?.customerName ?? null}
                   onChange={(id) => setCustomerId(id || undefined)} />
               </div>
             )}
-            <label>Desde <input type="date" value={from ?? ''} max={to}
+            <label>{common('from')} <input type="date" value={from ?? ''} max={to}
               onChange={(event) => list.setDate('from', event.target.value || undefined)} /></label>
-            <label>Hasta <input type="date" value={to ?? ''} min={from}
+            <label>{common('to')} <input type="date" value={to ?? ''} min={from}
               onChange={(event) => list.setDate('to', event.target.value || undefined)} /></label>
           </>
         )}
         filterError={rangeError}
-        // Sin el "Sin conexión al backend" de la maqueta: solo se avisa cuando los datos son simulados.
+        // Without the mockup's "Sin conexión al backend": it is only reported when the data is simulated.
         note={featureFlags.mockReceivables && <Badge tone="info">{MOCK_BADGE}</Badge>}
         columns={columns}
         rowKey={(r) => r.invoiceId}
         actions={(r) => (
           <ListRowActions>
-            <LinkButton to={`/receivables/${r.invoiceId}`} state={fromList}>Ver detalle</LinkButton>
+            <LinkButton to={`/receivables/${r.invoiceId}`} state={fromList}>{common('viewDetail')}</LinkButton>
             {canCollect && hasBalance(r.balance) && (
-              <Button variant="primary" onClick={() => setPaying(r.invoiceId)}>Registrar cobro</Button>
+              <Button variant="primary" onClick={() => setPaying(r.invoiceId)}>{t('collect')}</Button>
             )}
           </ListRowActions>
         )}

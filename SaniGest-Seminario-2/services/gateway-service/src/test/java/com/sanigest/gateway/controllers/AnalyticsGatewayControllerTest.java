@@ -22,7 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Analítica contra un Analytics Service gRPC simulado: parámetros, forma de la respuesta y errores. */
+/** Analytics against a simulated gRPC Analytics Service: parameters, response form and errors. */
 class AnalyticsGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";
@@ -189,7 +189,7 @@ class AnalyticsGatewayControllerTest {
 
     @Test
     void mapsServiceErrors() {
-        failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permiso para ver los reportes"));
+        failWith.set(Status.PERMISSION_DENIED.withDescription("No tienes permiso para ver los reportes"));
         web.get().uri("/companies/10/analytics/summary").header("Authorization", TOKEN).exchange()
             .expectStatus().isForbidden();
         failWith.set(Status.INVALID_ARGUMENT.withDescription("from: No puede ser posterior a to"));

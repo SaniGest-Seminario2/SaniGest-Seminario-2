@@ -1,12 +1,12 @@
 name: Build images
 
-# Reutilizable: construye las imágenes de .github/images.json. Lo llaman deploy.yml (construye y publica en GHCR) e
-# images.yml (solo comprueba que construyen). Los permisos los fija quien lo llama; para publicar: packages: write.
+# Reusable: builds the images in .github/images.json. Called by deploy.yml (builds and publishes to GHCR) and
+# images.yml (only checks that they build). The caller sets the permissions; to publish: packages: write.
 on:
   workflow_call:
     inputs:
       push:
-        description: Publicar en GHCR
+        description: Publish to GHCR
         type: boolean
         default: false
 
@@ -21,25 +21,25 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 2
 
-      - name: Comprobar la configuración
+      - name: Check the configuration
         if: ${{ inputs.push }}
         env:
           DOMAIN: ${{ vars.SANIGEST_DOMAIN }}
         run: |
           source .github/scripts/log.sh
           if [ -z "$DOMAIN" ]; then
-            log_error "Falta la variable del repositorio SANIGEST_DOMAIN (ver docs/deploy-aws.md)"
+            log_error "The repository variable SANIGEST_DOMAIN is missing"
             exit 1
           fi
-          log_ok "Dominio: $DOMAIN"
+          log_ok "Domain: $DOMAIN"
 
-      - name: Elegir las imágenes
+      - name: Select the images
         id: plan
         env:
           PUSH: ${{ inputs.push }}
@@ -52,17 +52,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
-      # Al publicar, un fallo cancela el resto; al comprobar interesa ver todos los fallos.
+      # When publishing, one failure cancels the rest; when checking, we want to see every failure.
       fail-fast: ${{ inputs.push }}
       matrix:
         image: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Nombre de la imagen
+      - name: Image name
         id: image
         env:
           NAME: ${{ matrix.image.name }}
@@ -77,8 +77,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Solo el despliegue escribe en la caché: cabe en el límite de GitHub y las comprobaciones la reutilizan.
-      - name: Construir
+      # Only the deployment writes to the cache: it fits within GitHub's limit and the checks reuse it.
+      - name: Build
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.image.context }}

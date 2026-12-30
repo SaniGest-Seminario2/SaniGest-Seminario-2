@@ -19,23 +19,24 @@ import com.sanigest.notification.exceptions.InvitationDecryptionException;
 import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 
 /**
- * Recupera el token original de una invitación a partir del material que cifró Company Service.
+ * Recovers an invitation's original token from the material Company Service encrypted.
  * <p>
- * Usa exactamente el contrato compartido ({@link InvitationTokenCipher}: AES-256-GCM, nonce de 12 bytes, tag de 128
- * bits al final del texto cifrado, Base64 estándar canónico, AAD canónico v1 de {@link InvitationEncryptionContext})
- * y la validación de formato del token del productor ({@link InvitationTokenFormat}).
+ * It uses exactly the shared contract ({@link InvitationTokenCipher}: AES-256-GCM, 12-byte nonce, 128-bit tag at the
+ * end of the ciphertext, canonical standard Base64, canonical AAD v1 of {@link InvitationEncryptionContext}) and the
+ * producer's token format validation ({@link InvitationTokenFormat}).
  * <ol>
- *   <li>Estructura del material: algoritmo admitido (lista fija, no lo elige el evento), nonce y texto cifrado. Se
- *       comprueba antes de resolver la clave para que un material roto no se clasifique como fallo de clave.</li>
- *   <li>Contexto: debe ser {@code company.invitation.created} v1.</li>
- *   <li>Clave por {@code keyId} ({@link DecryptionKeyProvider}); sin alternativas.</li>
- *   <li>AES-GCM con el AAD reconstruido. {@code doFinal} verifica el tag antes de devolver datos: ante cualquier
- *       manipulación no hay resultado parcial.</li>
- *   <li>Formato del token: 43 caracteres Base64 URL-safe canónicos (32 bytes). No se normaliza.</li>
+ *   <li>Structure of the material: accepted algorithm (fixed list, the event does not choose it), nonce and
+ *   ciphertext. It is
+ *       checked before resolving the key so that broken material is not classified as a key failure.</li>
+ *   <li>Context: it must be {@code company.invitation.created} v1.</li>
+ *   <li>Key by {@code keyId} ({@link DecryptionKeyProvider}); without alternatives.</li>
+ *   <li>AES-GCM with the rebuilt AAD. {@code doFinal} verifies the tag before returning data: with any
+ *       tampering there is no partial result.</li>
+ *   <li>Token format: 43 canonical URL-safe Base64 characters (32 bytes). It is not normalized.</li>
  * </ol>
- * No accede a base de datos, no llama a otros servicios, no publica eventos, no envía correos y no registra nada:
- * los logs los emite el llamador con identificadores técnicos. No comprueba el hash del token: eso corresponde a
- * Company Service al aceptar la invitación.
+ * It does not access a database, call other services, publish events, send emails or log anything: the logs are
+ * emitted by the caller with technical identifiers. It does not check the token's hash: that belongs to Company
+ * Service when the invitation is accepted.
  */
 @Component
 public class InvitationTokenDecryptionService {
@@ -49,8 +50,8 @@ public class InvitationTokenDecryptionService {
     }
 
     /**
-     * @return el token, que el llamador debe cerrar ({@link DecryptedInvitationToken#close()})
-     * @throws InvitationDecryptionException con el {@link DecryptionFailure} correspondiente
+     * @return the token, which the caller must close ({@link DecryptedInvitationToken#close()})
+     * @throws InvitationDecryptionException with the corresponding {@link DecryptionFailure}
      */
     public DecryptedInvitationToken decrypt(EncryptedInvitationToken protectedToken, InvitationEncryptionContext context) {
         long start = System.nanoTime();

@@ -38,8 +38,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 
 /**
- * CreateInvitation en la capa gRPC: delega en la fachada existente (identidad fuera de la transacción) y en
- * CompanyInvitationService (reglas de negocio, aquí simulado). Comprueba traducción, códigos y terminación.
+ * CreateInvitation in the gRPC layer: it delegates to the existing facade (identity outside the
+ * transaction) and to CompanyInvitationService (business rules, simulated here). It checks translation,
+ * codes and termination.
  */
 class CompanyGrpcServiceCreateInvitationTest {
 
@@ -76,7 +77,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         assertEquals(10L, response.getCompanyId());
         assertEquals(com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_ACCOUNTANT, response.getRole());
         assertEquals(com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_PENDING, response.getStatus());
-        assertEquals(ACTOR.toString(), response.getInvitedBy(), "UUID interno de User Service, no el sub de Keycloak");
+        assertEquals(ACTOR.toString(), response.getInvitedBy(), "Internal UUID from User Service, not the Keycloak sub");
         assertEquals(CREATED.getEpochSecond(), response.getCreatedAt().getSeconds());
         assertEquals(EXPIRES.getEpochSecond(), response.getExpiresAt().getSeconds());
 
@@ -104,7 +105,7 @@ class CompanyGrpcServiceCreateInvitationTest {
     @CsvSource({
         "UNAUTHENTICATED,   UNAUTHENTICATED,   Se requiere autenticación",
         "PERMISSION_DENIED, PERMISSION_DENIED, La cuenta no se encuentra activa",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Debe verificar su correo electrónico",
+        "PERMISSION_DENIED, PERMISSION_DENIED, Debes verificar tu correo electrónico",
         "NOT_FOUND,         NOT_FOUND,         Perfil de usuario no encontrado",
         "UNAVAILABLE,       UNAVAILABLE,       El servicio de usuarios no está disponible",
         "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, El servicio de usuarios no respondió a tiempo",
@@ -121,8 +122,8 @@ class CompanyGrpcServiceCreateInvitationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "PERMISSION_DENIED, PERMISSION_DENIED, No tiene permisos para realizar esta operación",
-        "PERMISSION_DENIED, PERMISSION_DENIED, No tiene permisos para asignar el rol solicitado",
+        "PERMISSION_DENIED, PERMISSION_DENIED, No tienes permisos para realizar esta operación",
+        "PERMISSION_DENIED, PERMISSION_DENIED, No tienes permisos para asignar el rol solicitado",
         "INVALID_ARGUMENT,  INVALID_ARGUMENT,  El rol OWNER no puede asignarse mediante invitaciones",
         "INVALID_ARGUMENT,  INVALID_ARGUMENT,  No puede invitarse a sí mismo",
         "ALREADY_EXISTS,    ALREADY_EXISTS,    Ya existe una invitación pendiente para este correo en la empresa",
@@ -149,7 +150,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         assertEquals(Status.Code.INVALID_ARGUMENT, error.getStatus().getCode());
         var command = ArgumentCaptor.forClass(CreateCompanyInvitationCommand.class);
         verify(invitationService).createInvitation(command.capture(), any());
-        assertEquals(CompanyRole.OWNER, command.getValue().role(), "La regla vive en CompanyInvitationService");
+        assertEquals(CompanyRole.OWNER, command.getValue().role(), "The rule lives in CompanyInvitationService");
     }
 
     @Test
@@ -203,7 +204,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         return observer;
     }
 
-    /** Registra el orden de las señales para verificar que hay exactamente una terminación. */
+    /** Records the order of the signals to verify there is exactly one termination. */
     private static final class RecordingObserver implements StreamObserver<CompanyInvitationResponse> {
         final List<String> events = new ArrayList<>();
         CompanyInvitationResponse value;
@@ -214,7 +215,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         @Override public void onCompleted() { events.add("completed"); }
 
         StatusRuntimeException error() {
-            assertEquals(List.of("error"), events, "Tras onError no hay onNext ni onCompleted");
+            assertEquals(List.of("error"), events, "After onError there is no onNext or onCompleted");
             return assertInstanceOf(StatusRuntimeException.class, failure);
         }
     }

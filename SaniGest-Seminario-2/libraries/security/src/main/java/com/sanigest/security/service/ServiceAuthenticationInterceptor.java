@@ -22,17 +22,17 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 
 /**
- * Autenticación y autorización de servicio entrante. Falla cerrado: sin credencial de servicio válida, con un scope
- * insuficiente o con un llamador que la matriz no autoriza para el método, la llamada se cierra antes de llegar al
- * servicio. Solo confía en el token firmado; ningún otro metadato (cabeceras de identidad, userId, nombres de
- * servicio) se considera.
+ * Authentication and authorization of the incoming service. Fails closed: without a valid service credential, with
+ * an insufficient scope or with a caller the matrix does not authorize for the method, the call is closed before
+ * reaching the service. It trusts only the signed token; no other metadata (identity headers, userId, service
+ * names) is considered.
  * <p>
- * Debe ir <b>antes</b> (más externo) que {@code GrpcAuthenticationInterceptor}: todas las operaciones actuales son
- * <i>delegadas</i> y exigen ambas identidades, la del servicio llamador y la del usuario.
+ * It must go <b>before</b> (more external than) {@code GrpcAuthenticationInterceptor}: all current operations are
+ * <i>delegated</i> and require both identities, the calling service's and the user's.
  */
 public final class ServiceAuthenticationInterceptor implements ServerInterceptor {
 
-    /** Cabecera de la credencial de servicio. Distinta de {@code authorization}, que transporta al usuario. */
+    /** Header of the service credential. Different from {@code authorization}, which carries the user. */
     public static final Metadata.Key<String> SERVICE_AUTHORIZATION =
         Metadata.Key.of("x-service-authorization", Metadata.ASCII_STRING_MARSHALLER);
 
@@ -80,8 +80,8 @@ public final class ServiceAuthenticationInterceptor implements ServerInterceptor
 
     private static <Q, R> ServerCall.Listener<Q> reject(ServerCall<Q, R> call, Status status, String reason,
             String method) {
-        // Solo el motivo y el método: nunca el token ni sus claims.
-        log.warn("Llamada de servicio rechazada: reason={}, method={}", reason, method);
+        // Only the reason and the method: never the token or its claims.
+        log.warn("Service call rejected: reason={}, method={}", reason, method);
         call.close(status.withDescription(status.getCode() == Status.Code.UNAUTHENTICATED
             ? "Se requiere autenticación de servicio" : "Servicio no autorizado para esta operación"), new Metadata());
         return new ServerCall.Listener<>() {};

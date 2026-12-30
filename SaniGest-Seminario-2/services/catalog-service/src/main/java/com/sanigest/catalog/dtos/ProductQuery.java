@@ -11,7 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-/** Consulta del listado. {@code text} vacío ⇒ sin búsqueda; un filtro {@code null} ⇒ todos. */
+/** List query. Empty {@code text} and {@code code} ⇒ no search; a {@code null} filter ⇒ all. */
 public record ProductQuery(
     @Positive(message = "Debe ser un identificador positivo")
     long companyId,
@@ -27,6 +27,11 @@ public record ProductQuery(
     @Size(max = MAX_TEXT, message = "No debe superar " + ProductQuery.MAX_TEXT + " caracteres")
     String text,
 
+    /** Exact barcode or SKU: what a scanner sends. */
+    @NotNull
+    @Size(max = MAX_CODE, message = "No debe superar " + ProductQuery.MAX_CODE + " caracteres")
+    String code,
+
     ProductType type,
 
     StockStatus stockStatus,
@@ -39,4 +44,5 @@ public record ProductQuery(
     public static final int DEFAULT_SIZE = 20;
     public static final int MAX_SIZE = 100;
     public static final int MAX_TEXT = 100;
+    public static final int MAX_CODE = 50;
 }

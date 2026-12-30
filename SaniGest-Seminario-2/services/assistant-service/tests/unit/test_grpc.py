@@ -1,4 +1,4 @@
-"""Servidor gRPC real (puerto libre) con servicios y modelo simulados."""
+"""Real gRPC server (free port) with simulated services and model."""
 
 import grpc
 import pytest
@@ -56,10 +56,22 @@ async def code_of(call) -> grpc.StatusCode:
 async def test_capabilities_of_a_cashier(start):
     stub, _ = await start("CASHIER")
     r = await stub.GetCapabilities(pb.GetCapabilitiesRequest(company_id=10), metadata=auth())
-    assert not r.available  # sin ANTHROPIC_API_KEY
+    assert not r.available  # without ANTHROPIC_API_KEY
     assert [t.id for t in r.topics] == ["day", "receivables", "invoices", "customers", "products", "help"]
     assert [s.label for s in r.starters][0] == "¿Qué debo atender hoy?"
     assert not next(s for t in r.topics if t.id == "customers" for s in t.suggestions).complete
+
+
+async def test_capabilities_and_suggestions_in_english(start):
+    stub, _ = await start("CASHIER", FakeModel(reply(stop="refusal")))
+    for language, name, find in (("en-US", "Invoices", "Find invoice FAC-"), ("", "Facturas", "Busca la factura FAC-"),
+                                 ("fr-FR", "Facturas", "Busca la factura FAC-")):
+        r = await stub.GetCapabilities(pb.GetCapabilitiesRequest(company_id=10, language=language), metadata=auth())
+        topic = next(t for t in r.topics if t.id == "invoices")
+        assert (topic.name, topic.suggestions[0].prompt) == (name, find)
+    r = await stub.Ask(pb.AskRequest(company_id=10, question="hi", language="en-US"), metadata=auth())
+    assert r.answer.startswith("I can’t help")
+    assert r.suggestions[0].label == "What needs my attention today?"
 
 
 async def test_ask_and_limit(start):
@@ -97,7 +109,7 @@ async def test_requires_both_identities_and_membership(start):
     assert await code_of(stub.Ask(request, metadata=auth()[:1])) == grpc.StatusCode.UNAUTHENTICATED
     assert await code_of(stub.Ask(request, metadata=auth(service=service_token(azp="otro")))) == (
         grpc.StatusCode.PERMISSION_DENIED)
-    backends.permissions = frozenset()  # suspendido o de otra empresa
+    backends.permissions = frozenset()  # suspended or from another company
     assert await code_of(stub.Ask(request, metadata=auth())) == grpc.StatusCode.PERMISSION_DENIED
     backends.fail["check_permissions"] = BackendUnavailable()
     assert await code_of(stub.Ask(request, metadata=auth())) == grpc.StatusCode.UNAVAILABLE

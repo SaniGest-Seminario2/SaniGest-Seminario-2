@@ -2,6 +2,7 @@ package com.sanigest.gateway.config;
 
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.company.CompanyServiceClient;
+import com.sanigest.grpc.company.PlatformServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
 import com.sanigest.security.service.ServiceClientCredentialsConfig;
@@ -17,9 +18,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 /**
- * Canal gRPC hacia Company Service. Cada llamada lleva la credencial client credentials del Gateway
- * ({@code x-service-authorization}) y el header {@code authorization} original del usuario, sin modificar.
- * Transporte según {@code sanigest.grpc.tls}.
+ * gRPC channel to Company Service. Each call carries the Gateway's client credentials
+ * ({@code x-service-authorization}) and the user's original {@code authorization} header, unmodified.
+ * Transport according to {@code sanigest.grpc.tls}.
  */
 @Configuration
 @Import(ServiceClientCredentialsConfig.class)
@@ -42,5 +43,13 @@ public class GrpcClientConfig {
         @Value("${company.grpc.timeout:10s}") Duration timeout
     ) {
         return new CompanyServiceClient(client, timeout);
+    }
+
+    @Bean
+    PlatformServiceClient platformServiceClient(
+        @Qualifier("companyGrpcClient") GrpcClient client,
+        @Value("${company.grpc.timeout:10s}") Duration timeout
+    ) {
+        return new PlatformServiceClient(client, timeout);
     }
 }

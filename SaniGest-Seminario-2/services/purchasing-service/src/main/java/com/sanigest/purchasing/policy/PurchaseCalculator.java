@@ -5,15 +5,15 @@ import java.math.RoundingMode;
 import java.util.List;
 
 /**
- * Importes de compras y gastos en aritmética decimal exacta. Redondeo HALF_UP a 2 decimales <b>por línea</b>; los
- * totales son la suma de los importes ya redondeados (la misma regla que la vista previa del frontend):
+ * Amounts of purchases and expenses in exact decimal arithmetic. HALF_UP rounding to 2 decimals <b>per line</b>;
+ * the totals are the sum of the already rounded amounts (the same rule as the frontend's preview):
  * <pre>
- * subtotal  = round2(cantidad × costo)
- * descuento = round2(subtotal × %descuento / 100)
- * itbis     = round2((subtotal − descuento) × tasa / 100)
- * total     = subtotal − descuento + itbis
+ * subtotal = round2(quantity × cost)
+ * discount = round2(subtotal × %discount / 100)
+ * itbis    = round2((subtotal − discount) × rate / 100)
+ * total    = subtotal − discount + itbis
  * </pre>
- * Gasto: {@code subtotal = importe}, sin descuento, {@code itbis = round2(importe × tasa / 100)}.
+ * Expense: {@code subtotal = amount}, without discount, {@code itbis = round2(amount × rate / 100)}.
  */
 public final class PurchaseCalculator {
 
@@ -49,7 +49,7 @@ public final class PurchaseCalculator {
         return amounts.stream().reduce(Amounts.NONE, Amounts::plus);
     }
 
-    /** División exacta entre 100: mover el punto decimal no redondea. */
+    /** Exact division by 100: moving the decimal point does not round. */
     private static BigDecimal percent(BigDecimal value, BigDecimal rate) {
         return value.multiply(rate).movePointLeft(2);
     }

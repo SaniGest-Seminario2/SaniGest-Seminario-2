@@ -11,39 +11,47 @@ import com.sanigest.company.dtos.MemberProfile;
 import com.sanigest.company.dtos.MemberQuery;
 import com.sanigest.company.dtos.MemberView;
 import com.sanigest.company.dtos.MembershipView;
+import com.sanigest.company.dtos.MonthClosing;
 import com.sanigest.company.dtos.MyCompanyView;
 import com.sanigest.company.dtos.MyInvitationView;
 import com.sanigest.company.dtos.OwnershipTransfer;
 import com.sanigest.company.dtos.PageQuery;
 import com.sanigest.company.dtos.PageResult;
 import com.sanigest.company.dtos.PermissionCheck;
+import com.sanigest.company.dtos.TaxFilings;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.InvitationStatus;
 import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.TaxForm;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
 /**
- * Traducción de las operaciones de gestión entre Protobuf y el modelo interno. Solo valida la forma (ids positivos,
- * UUID canónicos, enums reconocidos, paginación acotada) y acumula todos los problemas como {@code campo: mensaje}.
- * Nunca incluye en los mensajes los valores recibidos ni autoriza nada.
+ * Translation of the management operations between Protobuf and the internal model. It only validates the form
+ * (positive ids, canonical UUIDs, recognized enums, bounded pagination) and accumulates all the problems as
+ * {@code campo: mensaje}.
+ * It never includes the received values in the messages or authorizes anything.
  */
 @Component
 public class CompanyManagementGrpcMapper {
 
-    // ---------------------------------------------------------------- solicitudes
+    // ---------------------------------------------------------------- requests
 
     public Long companyId(long companyId) {
         var errors = new Errors();
@@ -57,7 +65,7 @@ public class CompanyManagementGrpcMapper {
         return errors.uuid("invitationId", invitationId);
     }
 
-    /** Invitación sin empresa en la ruta (operaciones del destinatario, como rechazarla). */
+    /** Invitation without a company in the route (the recipient's operations, such as declining it). */
     public UUID invitationId(String invitationId) {
         var errors = new Errors();
         UUID id = errors.uuid("invitationId", invitationId);
@@ -116,6 +124,85 @@ public class CompanyManagementGrpcMapper {
         return new PermissionsQuery(request.getCompanyId(), List.copyOf(permissions));
     }
 
+    public MonthRequest close(CloseMonthRequest request) {
+        var errors = new Errors();
+        errors.companyId(request.getCompanyId());
+        YearMonth month = errors.month(request.getMonth());
+        errors.throwIfAny();
+        return new MonthRequest(request.getCompanyId(), month, null);
+    }
+
+    public MonthRequest reopen(ReopenMonthRequest request) {
+        var errors = new Errors();
+        errors.companyId(request.getCompanyId());
+        YearMonth month = errors.month(request.getMonth());
+        String reason = request.getReason().strip();
+        if (reason.isEmpty()) {
+            errors.put("reason", "Es obligatorio");
+        } else if (reason.length() < 5 || reason.length() > 300) {
+            errors.put("reason", "Debe tener entre 5 y 300 caracteres");
+        } else if (reason.chars().anyMatch(Character::isISOControl)) {
+            errors.put("reason", "Contiene caracteres no permitidos");
+        }
+        errors.throwIfAny();
+        return new MonthRequest(request.getCompanyId(), month, reason);
+    }
+
+    public MonthClosingResponse toResponse(MonthClosing closing) {
+        var builder = MonthClosingResponse.newBuilder().setCompanyId(closing.companyId())
+            .setLastClosableMonth(closing.lastClosableMonth().toString());
+        if (closing.closedThrough() != null) builder.setClosedThrough(closing.closedThrough().toString());
+        closing.events().forEach(e -> {
+            var event = MonthClosingEvent.newBuilder().setClosed(e.closed()).setMonth(e.month().toString())
+                .setOccurredAt(toTimestamp(e.occurredAt()));
+            if (e.reason() != null) event.setReason(e.reason());
+            if (e.actorName() != null) event.setActorName(e.actorName());
+            builder.addEvents(event);
+        });
+        return builder.build();
+    }
+
+    public FilingRequest filing(GetTaxFilingsRequest request) {
+        var errors = new Errors();
+        errors.companyId(request.getCompanyId());
+        YearMonth month = errors.month(request.getMonth());
+        errors.throwIfAny();
+        return new FilingRequest(request.getCompanyId(), month, null, null);
+    }
+
+    public FilingRequest filing(MarkTaxFilingRequest request) {
+        var errors = new Errors();
+        errors.companyId(request.getCompanyId());
+        YearMonth month = errors.month(request.getMonth());
+        TaxForm form = errors.taxForm(request.getForm());
+        LocalDate filedOn = errors.date("filedOn", request.getFiledOn());
+        errors.throwIfAny();
+        return new FilingRequest(request.getCompanyId(), month, form, filedOn);
+    }
+
+    public FilingRequest filing(UndoTaxFilingRequest request) {
+        var errors = new Errors();
+        errors.companyId(request.getCompanyId());
+        YearMonth month = errors.month(request.getMonth());
+        TaxForm form = errors.taxForm(request.getForm());
+        errors.throwIfAny();
+        return new FilingRequest(request.getCompanyId(), month, form, null);
+    }
+
+    public TaxFilingsResponse toResponse(TaxFilings filings) {
+        return TaxFilingsResponse.newBuilder().setCompanyId(filings.companyId()).setMonth(filings.month().toString())
+            .addAllFilings(filings.filings().stream().map(CompanyManagementGrpcMapper::toEvent).toList())
+            .addAllEvents(filings.events().stream().map(CompanyManagementGrpcMapper::toEvent).toList()).build();
+    }
+
+    private static TaxFilingEvent toEvent(TaxFilings.Event e) {
+        var event = TaxFilingEvent.newBuilder().setForm(e.form().code()).setFiled(e.filedOn() != null)
+            .setOccurredAt(toTimestamp(e.occurredAt()));
+        if (e.filedOn() != null) event.setFiledOn(e.filedOn().toString());
+        if (e.actorName() != null) event.setActorName(e.actorName());
+        return event.build();
+    }
+
     public InvitationQuery invitationQuery(ListInvitationsRequest request, Errors errors) {
         errors.companyId(request.getCompanyId());
         PageQuery page = errors.page(request.getPage(), request.getSize());
@@ -169,7 +256,7 @@ public class CompanyManagementGrpcMapper {
         return new MemberQuery(page, status, role, request.getQuery());
     }
 
-    // ---------------------------------------------------------------- respuestas
+    // ---------------------------------------------------------------- responses
 
     public CompanyResponse toResponse(Company company) {
         return CompanyResponse.newBuilder().setId(company.getId()).setName(company.getName())
@@ -197,7 +284,7 @@ public class CompanyManagementGrpcMapper {
             .setJoinedAt(toTimestamp(m.joinedAt())).setUpdatedAt(toTimestamp(m.updatedAt())).build();
     }
 
-    /** Membresía más perfil; sin perfil (User Service no respondió o el usuario no existe) los campos quedan ausentes. */
+    /** Membership plus profile; without a profile (User Service did not respond or the user does not exist) the fields are absent. */
     public MembershipResponse toResponse(MemberView member) {
         MembershipResponse base = toResponse(member.membership());
         MemberProfile profile = member.profile();
@@ -219,6 +306,7 @@ public class CompanyManagementGrpcMapper {
         if (check.role() != null) {
             builder.setRole(toProto(check.role()));
         }
+        if (check.closedThrough() != null) builder.setClosedThrough(check.closedThrough().toString());
         check.decisions().forEach((permission, allowed) -> builder.addDecisions(
             PermissionDecision.newBuilder().setPermission(permission.name()).setAllowed(allowed)));
         return builder.build();
@@ -279,7 +367,7 @@ public class CompanyManagementGrpcMapper {
             .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()).build();
     }
 
-    // ---------------------------------------------------------------- tipos auxiliares
+    // ---------------------------------------------------------------- auxiliary types
 
     public record Target(Long companyId, UUID id) {}
 
@@ -287,8 +375,16 @@ public class CompanyManagementGrpcMapper {
 
     public record PermissionsQuery(Long companyId, List<CompanyPermission> permissions) {}
 
-    /** Acumula errores de forma, ordenados por campo, y los lanza juntos como INVALID_ARGUMENT. */
+    /** {@code reason}: only when reopening. */
+    public record MonthRequest(Long companyId, YearMonth month, String reason) {}
+
+    /** {@code form} and {@code filedOn}: only the ones the operation asks for. */
+    public record FilingRequest(Long companyId, YearMonth month, TaxForm form, LocalDate filedOn) {}
+
+    /** Accumulates form errors, sorted by field, and throws them together as INVALID_ARGUMENT. */
     public static final class Errors {
+        private static final Pattern MONTH = Pattern.compile("20\\d{2}-(0[1-9]|1[0-2])");
+
         private final Map<String, String> errors = new TreeMap<>();
 
         void put(String field, String message) {
@@ -311,6 +407,39 @@ public class CompanyManagementGrpcMapper {
                 put(field, "Debe ser un UUID válido");
             }
             return parsed;
+        }
+
+        YearMonth month(String value) {
+            if (value.isEmpty()) {
+                put("month", "Es obligatorio");
+            } else if (!MONTH.matcher(value).matches()) {
+                put("month", "Debe ser un mes AAAA-MM");
+            } else {
+                return YearMonth.parse(value);
+            }
+            return null;
+        }
+
+        TaxForm taxForm(String value) {
+            try {
+                return TaxForm.ofCode(value);
+            } catch (IllegalArgumentException e) {
+                put("form", value.isEmpty() ? "Es obligatorio" : "Debe ser 606, 607, 608 o IT1");
+                return null;
+            }
+        }
+
+        LocalDate date(String field, String value) {
+            if (value.isEmpty()) {
+                put(field, "Es obligatorio");
+                return null;
+            }
+            try {
+                return LocalDate.parse(value);
+            } catch (DateTimeException e) {
+                put(field, "Debe ser una fecha AAAA-MM-DD");
+                return null;
+            }
         }
 
         CompanyRole requiredRole(com.sanigest.contract.company.v1.CompanyRole role) {

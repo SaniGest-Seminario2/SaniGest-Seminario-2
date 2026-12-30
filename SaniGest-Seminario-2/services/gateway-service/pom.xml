@@ -25,6 +25,17 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- Versions with security patches of transitive libraries; they are removed when Spring brings an equal or later one. -->
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>33.7.2-android</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents</groupId>
+                <artifactId>httpclient</artifactId>
+                <version>4.5.14</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
     <dependencies>
@@ -101,19 +112,12 @@
             <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-loadbalancer</artifactId>
-        </dependency>
-        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
-        <!-- Primera barrera: valida el access token (firma, issuer, vigencia, audiencia y tipo) antes de llamar por gRPC.
-             Los servicios lo vuelven a validar. La librería security aporta los mismos validadores (sin Spring MVC). -->
+        <!-- First barrier: it validates the access token (signature, issuer, validity, audience and type) before calling
+             over gRPC.
+             The services validate it again. The security library provides the same validators (without Spring MVC). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
@@ -123,7 +127,7 @@
             <artifactId>security</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
-        <!-- Límite de solicitudes por usuario (ratelimit/): contadores en Redis, fail-open. -->
+        <!-- Request limit per user (ratelimit/): counters in Redis, fail-open. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
@@ -138,7 +142,13 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Testcontainers para la suite E2E completa -->
+        <!-- Jackson 2, only for the E2E suite's HTTP helper (e2e/E2EHttp). The service itself uses Jackson 3. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Testcontainers for the full E2E suite -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-testcontainers</artifactId>

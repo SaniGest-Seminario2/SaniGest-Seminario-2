@@ -8,9 +8,9 @@ import com.sanigest.notification.dtos.NotificationDeliveryData;
 import com.sanigest.notification.dtos.RenderedEmail;
 
 /**
- * Prepara el contenido de un tipo de notificación para un canal. Sin efectos secundarios: no envía, no cambia estados,
- * no incrementa intentos, no publica eventos y no persiste el resultado. Cada par tipo/canal tiene a lo sumo un
- * renderer ({@link NotificationRendererRegistry} lo comprueba al arrancar).
+ * Prepares the content of a notification type for a channel. Without side effects: it does not send, change statuses,
+ * increment attempts, publish events or persist the result. Each type/channel pair has at most one renderer
+ * ({@link NotificationRendererRegistry} checks it on startup).
  */
 public interface NotificationRenderer {
 
@@ -19,9 +19,9 @@ public interface NotificationRenderer {
     NotificationChannel supportedChannel();
 
     /**
-     * @param notification datos cargados por {@link NotificationDeliveryDataLoader}
-     * @param claimId      {@code null} para una notificación PENDING; el {@code claimId} del lease para PROCESSING
-     * @throws NotificationRenderingException con un {@link RenderingFailure} controlado
+     * @param notification data loaded by {@link NotificationDeliveryDataLoader}
+     * @param claimId      {@code null} for a PENDING notification; the lease's {@code claimId} for PROCESSING
+     * @throws NotificationRenderingException with a controlled {@link RenderingFailure}
      */
     RenderedEmail render(NotificationDeliveryData notification, UUID claimId);
 }

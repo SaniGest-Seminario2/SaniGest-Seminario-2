@@ -5,7 +5,7 @@ import { apiUrl, server } from '@/test/server'
 import { createPayablesHandlers, PAYABLES_SEED, payableIdOf, resetPayablesMock } from './payables'
 import { resetSuppliersMock } from './suppliers'
 
-/** Fecha fija: el mock fecha sus datos y calcula la antigüedad respecto de ella. */
+/** Fixed date: the mock dates its data and calculates the aging relative to it. */
 const NOW = new Date('2026-12-23T15:00:00Z')
 const TODAY = '2026-12-23'
 
@@ -31,10 +31,10 @@ async function call(method: string, path: string, { body, key }: { body?: unknow
 const list = async (query = '') => (await call('GET', `/payables${query}`)).data as { items: Row[]; totalElements: number; summary: Record<string, string> }
 const detail = async (i: number) => (await call('GET', `/payables/${idOf(i)}`)).data as Row & { purchaseVersion: number; documentDate: string; payments: Json[] }
 const pay = (i: number, body: Json, key?: string) => call('POST', `/purchases/${idOf(i)}/payments`, { body, key })
-const valid = (purchaseVersion: number, changes: Json = {}) => ({ amount: '100.00', paymentDate: TODAY, method: 'CASH', purchaseVersion, ...changes })
+const valid = (purchaseVersion: number, changes: Json = {}) => ({ amount: '100.00', paymentDate: TODAY, method: 'CASH', account: '00000000-0000-4000-ac00-000100000000', purchaseVersion, ...changes })
 
-describe('mock de cuentas por pagar', () => {
-  it('15 cuentas de los tres tipos: por vencer, en cada tramo, 3 parciales y 2 pagadas; proveedores repetidos', async () => {
+describe('payables mock', () => {
+  it('15 accounts of the three types: coming due, in each bucket, 3 partial and 2 paid; repeated suppliers', async () => {
     const all = await list('?includePaid=true&size=100')
     expect(all.totalElements).toBe(PAYABLES_SEED)
     const count = (f: (r: Row) => boolean) => all.items.filter(f).length
@@ -47,7 +47,7 @@ describe('mock de cuentas por pagar', () => {
     }
   })
 
-  it('por defecto excluye las pagadas; summary sobre el filtro con daysOverdue de "hoy" inyectado', async () => {
+  it('excludes paid ones by default; summary over the filter with daysOverdue from the injected "today"', async () => {
     const open = await list()
     expect(open.totalElements).toBe(13)
     const oldest = open.items.find((r) => r.purchaseId === idOf(10)) as Row
@@ -57,20 +57,20 @@ describe('mock de cuentas por pagar', () => {
     expect(Object.keys(open.summary).sort()).toEqual(['current', 'd1_30', 'd31_60', 'd61_90', 'd90Plus', 'outstanding', 'overdue', 'paidInRange'])
   })
 
-  it('búsqueda por concepto, factura del proveedor y proveedor; filtro por tipo', async () => {
+  it('search by concept, supplier invoice and supplier; filter by type', async () => {
     expect((await list('?search=toner')).items.map((r) => r.purchaseId)).toEqual([idOf(9)])
     expect((await list('?search=F-10234')).items.map((r) => r.purchaseId)).toEqual([idOf(0)])
     expect((await list('?search=oficentro')).totalElements).toBe(3)
     expect((await list('?type=ASSET')).items.every((r) => r.type === 'ASSET')).toBe(true)
   })
 
-  it('contado y borradores no son cuentas por pagar: 404', async () => {
+  it('cash ones and drafts are not payables: 404', async () => {
     expect((await call('GET', `/payables/${idOf(15)}`)).status).toBe(404)
     expect((await call('GET', `/payables/${idOf(16)}`)).status).toBe(404)
     expect((await pay(15, valid(1))).status).toBe(404)
   })
 
-  it('un pago baja el saldo, pasa a PARTIAL y luego a PAID, y sube la versión', async () => {
+  it('a payment lowers the balance, moves to PARTIAL and then to PAID, and raises the version', async () => {
     const before = await detail(0)
     const first = await pay(0, valid(before.purchaseVersion, { amount: '450.00' }))
     expect(first.status).toBe(201)
@@ -79,13 +79,13 @@ describe('mock de cuentas por pagar', () => {
     expect(rest.data).toMatchObject({ balance: '0.00', paymentStatus: 'PAID' })
   })
 
-  it('409 si está pagada o la versión no es la vigente', async () => {
+  it('409 if it is paid or the version is not the current one', async () => {
     const paid = await detail(13)
     expect((await pay(13, valid(paid.purchaseVersion))).status).toBe(409)
     expect((await pay(0, valid(99))).status).toBe(409)
   })
 
-  it('400: monto mayor que el saldo, referencia con transferencia, fecha anterior al documento, campos de más', async () => {
+  it('400: amount greater than the balance, reference with transfer, date before the document, extra fields', async () => {
     const d = await detail(0)
     const message = async (changes: Json) => String((await pay(0, valid(d.purchaseVersion, changes))).data)
     expect(await message({ amount: '21450.01' })).toContain(AMOUNT_OVER_BALANCE)
@@ -95,7 +95,7 @@ describe('mock de cuentas por pagar', () => {
     expect((await pay(0, valid(d.purchaseVersion), undefined)).status).toBe(201)
   })
 
-  it('idempotencia: la misma clave devuelve el primer resultado sin duplicar', async () => {
+  it('idempotency: the same key returns the first result without duplicating', async () => {
     const d = await detail(0)
     const key = crypto.randomUUID()
     const a = await pay(0, valid(d.purchaseVersion), key)

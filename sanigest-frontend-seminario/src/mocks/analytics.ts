@@ -7,9 +7,9 @@ import { averageOf } from './sales'
 import { companyOf, dateParam, enumParam, MOCK_LATENCY_MS, queryInt, respond } from './support'
 
 /**
- * Backend simulado de analítica (docs/analytics-api.md del backend): mismas reglas que analytics-service. Sin `from`/`to`
- * son los últimos 30 días; el rango no puede superar 366 días. Datos deterministas: una venta cada día con día del mes
- * par (contado) y cada múltiplo de 3 (crédito); una compra los lunes y un gasto el día 15.
+ * Simulated analytics backend (the backend's docs/analytics-api.md): same rules as analytics-service. Without `from`/`to`
+ * it is the last 30 days; the range cannot exceed 366 days. Deterministic data: one sale each day with an even day of the
+ * month (cash) and each multiple of 3 (credit); one purchase on Mondays and one expense on the 15th.
  */
 
 const MAX_DAYS = 366
@@ -55,7 +55,7 @@ function purchasesOf(range: Range): DailyPurchase[] {
   ])
 }
 
-/** Los mismos promedios que analytics-service (56 días por día de la semana), con historial siempre completo. */
+/** The same averages as analytics-service (56 days per day of the week), with the history always complete. */
 function projectionOf(today: string): SalesProjection {
   const totalOf = (range: Range) => sum(salesOf(range).map((d) => d.total))
   const [year, month] = today.split('-').map(Number)
@@ -63,7 +63,7 @@ function projectionOf(today: string): SalesProjection {
   const last = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
   const previousLast = addDays(first, -1)
   const history = salesOf({ from: addDays(today, -HISTORY_DAYS), to: addDays(today, -1) })
-  /** Suma de las 8 muestras de ese día de la semana: el promedio × 8, para dividir una sola vez. */
+  /** Sum of the 8 samples of that day of the week: the average × 8, so as to divide only once. */
   const samples = (day: string) => history.filter((d) => weekday(d.day) === weekday(day)).reduce((n, d) => n + toCents(d.total), 0n)
   const weeks = BigInt(HISTORY_DAYS / 7)
   const soldToday = toCents(totalOf({ from: today, to: today })) * weeks
@@ -77,7 +77,7 @@ function projectionOf(today: string): SalesProjection {
   }
 }
 
-/** Ejemplo fijo relativo a hoy. Los ids son los de los dos primeros clientes del mock de clientes. */
+/** Fixed example relative to today. The ids are those of the first two customers of the customer mock. */
 function alertsOf(companyId: number, today: string): Alerts {
   const customer = (i: number, daysSince: number, usualIntervalDays: number, total: string) => ({
     customerId: `00000000-0000-4000-9000-${String(companyId).padStart(4, '0')}${String(i).padStart(8, '0')}`,
@@ -100,7 +100,7 @@ const PRODUCTS: readonly Omit<TopProduct, 'quantity' | 'total'>[] = [
   { productId: '00000000-0000-4000-8000-0000000000a7', productName: 'Jabón líquido 1 gal', itemType: 'PRODUCT' },
   { productId: '00000000-0000-4000-8000-0000000000a8', productName: 'Bolsas de basura', itemType: 'PRODUCT' },
 ]
-/** Peso de cada producto en las ventas: 8, 7, …, 1 de 36 partes. */
+/** Weight of each product in the sales: 8, 7, …, 1 out of 36 parts. */
 const WEIGHT_TOTAL = BigInt((PRODUCTS.length * (PRODUCTS.length + 1)) / 2)
 
 const sum = (list: readonly string[]) => addMoney('0.00', ...list)

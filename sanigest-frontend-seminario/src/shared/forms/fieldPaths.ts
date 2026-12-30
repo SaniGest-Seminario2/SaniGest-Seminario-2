@@ -1,8 +1,8 @@
 import { isApiError } from '@/shared/api'
 
 /**
- * Los errores por campo de los contratos usan `lines[0].quantity`; react-hook-form (`useFieldArray`), `lines.0.quantity`.
- * Se traducen en el `transformErrorResponse` de cada API para que las pantallas no dependan del formato del servidor.
+ * The contracts' per-field errors use `lines[0].quantity`; react-hook-form (`useFieldArray`), `lines.0.quantity`.
+ * They are translated in each API's `transformErrorResponse` so that the screens do not depend on the server's format.
  */
 export function toFormFieldErrors(error: unknown): unknown {
   if (!isApiError(error)) return error
@@ -10,6 +10,6 @@ export function toFormFieldErrors(error: unknown): unknown {
   return { ...error, fieldErrors }
 }
 
-/** Ruta de un issue de zod → la del contrato (`lines[0].quantity`), para los mocks. */
+/** Path of a zod issue → the contract's (`lines[0].quantity`), for the mocks. */
 export const toApiPath = (path: readonly PropertyKey[]) =>
   path.map((part, i) => (typeof part === 'number' ? `[${part}]` : `${i === 0 ? '' : '.'}${String(part)}`)).join('')

@@ -13,8 +13,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Indicador configServer: sin configuración legible para los clientes (config-data vacío o mal montado) la
- * readiness es DOWN (503) y la liveness sigue UP, para no provocar reinicios por un problema de datos.
+ * configServer indicator: without a readable configuration for the clients (config-data empty or badly
+ * mounted) readiness is DOWN (503) and liveness is still UP, so as not to cause restarts because of a data
+ * problem.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ConfigServiceReadinessDownTest {
@@ -34,13 +35,13 @@ class ConfigServiceReadinessDownTest {
         assertEquals(503, readiness.statusCode(), readiness.body());
         assertTrue(readiness.body().contains("\"status\":\"DOWN\""), readiness.body());
         assertFalse(readiness.body().contains("components"), readiness.body());
-        assertFalse(readiness.body().contains("exception"), "sin detalles del error: " + readiness.body());
+        assertFalse(readiness.body().contains("exception"), "no error details: " + readiness.body());
 
         var liveness = get(port, "/actuator/health/liveness");
         assertEquals(200, liveness.statusCode());
         assertTrue(liveness.body().contains("\"status\":\"UP\""), liveness.body());
 
         var health = get(port, "/actuator/health");
-        assertEquals(503, health.statusCode(), "la salud agregada también refleja el fallo");
+        assertEquals(503, health.statusCode(), "the aggregate health also reflects the failure");
     }
 }

@@ -12,9 +12,9 @@ import io.grpc.Status;
 import java.util.Objects;
 
 /**
- * Añade la credencial de servicio ({@code x-service-authorization}) a cada llamada gRPC saliente. Si no se puede
- * obtener un token, la llamada termina con {@code UNAVAILABLE} sin enviarse: nunca sale una llamada sin identidad de
- * servicio. El JWT del usuario (cabecera {@code authorization}) lo pone el cliente de cada servicio y no se toca.
+ * Adds the service credential ({@code x-service-authorization}) to every outgoing gRPC call. If a token cannot be
+ * obtained, the call ends with {@code UNAVAILABLE} without being sent: a call never goes out without a service
+ * identity. The user's JWT ({@code authorization} header) is set by each service's client and is not touched.
  */
 public final class ServiceCredentialsInterceptor implements ClientInterceptor {
 

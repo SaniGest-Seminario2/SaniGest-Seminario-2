@@ -16,12 +16,12 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * Autorización distribuida: los roles y permisos por empresa viven en Company Service, que evalúa la membresía ACTIVE
- * del usuario del JWT reenviado ({@code CheckPermissions}). Sin caché: una suspensión o un cambio de rol aplica en la
- * siguiente llamada.
+ * Distributed authorization: the roles and permissions per company live in Company Service, which evaluates the
+ * ACTIVE membership of the forwarded JWT's user ({@code CheckPermissions}). No cache: a suspension or a role change
+ * applies on the next call.
  * <p>
- * <b>Fail-closed</b>: cualquier error o respuesta ambigua es denegación, nunca permiso concedido. Llamada remota con
- * deadline: invocarla fuera de la transacción.
+ * <b>Fail-closed</b>: any error or ambiguous response is a denial, never a granted permission. Remote call with a
+ * deadline: call it outside the transaction.
  */
 @Component
 public class CompanyPermissionClient {
@@ -32,12 +32,12 @@ public class CompanyPermissionClient {
         this.client = Objects.requireNonNull(client, "client");
     }
 
-    /** @throws ServiceException PERMISSION_DENIED con mensaje genérico si el permiso no está concedido */
+    /** @throws ServiceException PERMISSION_DENIED with a generic message if the permission is not granted */
     public void requirePermission(long companyId, String permission, String authorization) {
         require(grantedPermissions(companyId, Set.of(permission), authorization), permission);
     }
 
-    /** Sobre el resultado de {@link #grantedPermissions}: PERMISSION_DENIED genérico si falta {@code permission}. */
+    /** On the result of {@link #grantedPermissions}: generic PERMISSION_DENIED if {@code permission} is missing. */
     public static void require(Set<String> granted, String permission) {
         if (!granted.contains(permission)) {
             throw new ServiceException(ErrorCode.PERMISSION_DENIED, RemoteErrors.DENIED);
@@ -45,8 +45,8 @@ public class CompanyPermissionClient {
     }
 
     /**
-     * Cuáles de {@code permissions} tiene concedidos el usuario, en una sola llamada. Solo cuenta una decisión
-     * explícita {@code allowed}.
+     * Which of {@code permissions} the user has been granted, in a single call. Only an explicit
+     * {@code allowed} decision counts.
      */
     public Set<String> grantedPermissions(long companyId, Collection<String> permissions, String authorization) {
         CheckPermissionsResponse response;

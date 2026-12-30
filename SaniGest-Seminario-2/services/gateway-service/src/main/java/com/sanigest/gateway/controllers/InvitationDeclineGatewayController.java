@@ -21,9 +21,10 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * {@code POST /invitations/{invitationId}/decline}: el destinatario rechaza su invitación. No lleva cuerpo ni token;
- * Company Service autoriza con el correo verificado vigente del JWT contrastado con User Service. Aquí solo se valida
- * la forma (UUID) y la presencia de credenciales. Idempotente para el mismo destinatario; no se reintenta.
+ * {@code POST /invitations/{invitationId}/decline}: the recipient declines their invitation. It carries no body or
+ * token;
+ * Company Service authorizes with the JWT's current verified email checked against User Service. Only the form (UUID)
+ * and the presence of credentials are validated here. Idempotent for the same recipient; it is not retried.
  */
 @RestController
 @RequestMapping("/invitations")

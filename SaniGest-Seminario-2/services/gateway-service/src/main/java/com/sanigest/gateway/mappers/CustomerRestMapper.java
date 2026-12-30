@@ -21,8 +21,8 @@ import java.time.Instant;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de clientes. En REST los enums van sin prefijo ({@code INDIVIDUAL}); en el contrato, con él
- * ({@code CUSTOMER_TYPE_INDIVIDUAL}). Un valor desconocido en la respuesta indica contratos desalineados (INTERNAL).
+ * REST ↔ gRPC translation of customers. In REST enums have no prefix ({@code INDIVIDUAL}); in the contract, they do
+ * ({@code CUSTOMER_TYPE_INDIVIDUAL}). An unknown value in the response means misaligned contracts (INTERNAL).
  */
 public final class CustomerRestMapper {
 
@@ -62,7 +62,7 @@ public final class CustomerRestMapper {
         return parse(value, STATUS, CustomerStatus.class, CustomerStatus.CUSTOMER_STATUS_UNSPECIFIED);
     }
 
-    /** {@code name,asc} (por defecto) o {@code createdAt,desc}. */
+    /** {@code name,asc} (default) or {@code createdAt,desc}. */
     public static CustomerSort parseSort(String value) {
         return switch (value) {
             case "name,asc" -> CustomerSort.CUSTOMER_SORT_NAME_ASC;
@@ -71,7 +71,7 @@ public final class CustomerRestMapper {
         };
     }
 
-    /** {@code outstandingBalance} siempre {@code null}: ver {@code CustomerListItemBody}. */
+    /** {@code outstandingBalance} always {@code null}: see {@code CustomerListItemBody}. */
     public static PageBody<CustomerListItemBody> customers(ListCustomersResponse r) {
         var page = r.getPage();
         return new PageBody<>(r.getCustomersList().stream().map(CustomerRestMapper::listItem).toList(),

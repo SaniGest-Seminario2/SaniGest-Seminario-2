@@ -1,8 +1,8 @@
--- Inbox Pattern, payloads de notificacion y cuarentena de Kafka. Mismo mecanismo que notifications.sql: se ejecuta
--- tras la DDL de Hibernate en cada arranque y es idempotente. Sin claves foraneas hacia otros servicios.
+-- Inbox Pattern, notification payloads and Kafka quarantine. Same mechanism as notifications.sql: it runs after
+-- Hibernate's DDL on each startup and is idempotent. Without foreign keys to other services.
 
 -- ===== inbox_events =====
--- Identidad del evento para un consumidor logico. ON CONFLICT (consumer_name, event_id) usa este indice.
+-- Identity of the event for a logical consumer. ON CONFLICT (consumer_name, event_id) uses this index.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_inbox_events_consumer_event
     ON inbox_events (consumer_name, event_id);
 
@@ -25,7 +25,7 @@ ALTER TABLE inbox_events
     DROP CONSTRAINT IF EXISTS ck_inbox_events_fingerprint,
     ADD CONSTRAINT ck_inbox_events_fingerprint CHECK (payload_fingerprint ~ '^[0-9a-f]{64}$');
 
--- PROCESSED <=> processed_at; REJECTED <=> codigo de error.
+-- PROCESSED <=> processed_at; REJECTED <=> error code.
 ALTER TABLE inbox_events
     DROP CONSTRAINT IF EXISTS ck_inbox_events_status,
     ADD CONSTRAINT ck_inbox_events_status
@@ -38,8 +38,8 @@ ALTER TABLE inbox_events
         CHECK (updated_at >= created_at AND (processed_at IS NULL OR processed_at >= created_at));
 
 -- ===== notification_payloads =====
--- Uno a uno con notifications (la PK notification_id ya es unica). FK local: borrar la notificacion borra su
--- payload y su material cifrado.
+-- One to one with notifications (the notification_id PK is already unique). Local FK: deleting the
+-- notification deletes its payload and its encrypted material.
 ALTER TABLE notification_payloads
     DROP CONSTRAINT IF EXISTS fk_notification_payloads_notification,
     ADD CONSTRAINT fk_notification_payloads_notification
@@ -59,17 +59,17 @@ ALTER TABLE notification_payloads
     DROP CONSTRAINT IF EXISTS ck_notification_payloads_dates,
     ADD CONSTRAINT ck_notification_payloads_dates CHECK (updated_at >= created_at);
 
--- Limpieza de secretos (NotificationPayloadCleanupService): solo recorre payloads que aun guardan material cifrado.
+-- Cleanup of secrets (NotificationPayloadCleanupService): it only goes through payloads that still store encrypted material.
 CREATE INDEX IF NOT EXISTS idx_notification_payloads_protected
     ON notification_payloads (notification_id)
     WHERE protected_data IS NOT NULL;
 
 -- ===== rejected_kafka_messages =====
--- Un registro Kafka (consumidor + ubicacion) se pone en cuarentena una sola vez.
+-- A Kafka record (consumer + location) is quarantined only once.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_rejected_kafka_messages_record
     ON rejected_kafka_messages (consumer_name, topic, partition_number, kafka_offset);
 
--- Diagnostico por evento (conflictos de eventId). Parcial: muchos rechazos no tienen eventId.
+-- Diagnosis per event (eventId conflicts). Partial: many rejections have no eventId.
 CREATE INDEX IF NOT EXISTS idx_rejected_kafka_messages_event
     ON rejected_kafka_messages (event_id)
     WHERE event_id IS NOT NULL;

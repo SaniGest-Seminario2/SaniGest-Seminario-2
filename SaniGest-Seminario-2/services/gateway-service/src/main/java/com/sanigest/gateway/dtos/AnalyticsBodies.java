@@ -2,12 +2,12 @@ package com.sanigest.gateway.dtos;
 
 import java.util.List;
 
-/** Respuestas REST de analítica ({@code /companies/{companyId}/analytics/...}). Dinero y cantidades como texto decimal. */
+/** Analytics REST responses ({@code /companies/{companyId}/analytics/...}). Money and quantities as decimal text. */
 public final class AnalyticsBodies {
 
     private AnalyticsBodies() {}
 
-    /** Rango efectivo, con los valores por defecto ya aplicados. */
+    /** Effective range, with the default values already applied. */
     public record Range(String from, String to) {}
 
     public record SalesTotals(long count, String subtotal, String discount, String itbis, String total, String cash,
@@ -25,7 +25,7 @@ public final class AnalyticsBodies {
 
     public record DailyPurchases(Range range, List<DailyPurchase> days) {}
 
-    /** {@code projected} es {@code null} si no hay historial suficiente para estimar. */
+    /** {@code projected} is {@code null} if there is not enough history to estimate. */
     public record SalesProjection(Range month, String asOf, String actual, String projected, String previousMonth,
             int historyDays) {}
 
@@ -34,7 +34,7 @@ public final class AnalyticsBodies {
     public record InactiveCustomer(String customerId, String lastPurchase, int daysSince, int usualIntervalDays,
             String total) {}
 
-    /** {@code salesDrop} es {@code null} si no hay caída o si no se pudo evaluar ({@code salesEvaluated}). */
+    /** {@code salesDrop} is {@code null} if there is no drop or if it could not be evaluated ({@code salesEvaluated}). */
     public record Alerts(String asOf, boolean salesEvaluated, SalesDrop salesDrop, long inactiveCustomerCount,
             List<InactiveCustomer> inactiveCustomers) {}
 

@@ -1,7 +1,7 @@
-"""Bucle modelo -> herramientas -> modelo con la API de Claude.
+"""Model -> tools -> model loop with the Claude API.
 
-El modelo decide qué consultar; el código decide qué puede consultar. Cada herramienta pedida se comprueba contra las
-permitidas aunque el modelo invente un nombre, y los enlaces y las sugerencias los arma el servicio.
+The model decides what to query; the code decides what it can query. Each requested tool is checked against the
+allowed ones even if the model makes up a name, and the service builds the links and the suggestions.
 """
 
 import asyncio
@@ -19,6 +19,7 @@ from pydantic import Field, ValidationError
 
 from app.assistant import catalog, figures
 from app.assistant.catalog import Suggestion
+from app.assistant.english import translate
 from app.assistant.prompt import system_prompt
 from app.assistant.tools import TOOLS, Args, Context, Link, Tool, allowed_tools
 from app.clients.backends import (
@@ -54,11 +55,11 @@ _UNREADABLE = "No pude preparar bien la respuesta. Prueba a preguntarlo de otra 
 _RETRY_FIGURES = ("Estos importes de tu respuesta no están en los datos: {}. Escribe la respuesta otra vez, sin "
                   "mencionar este aviso. Copia los importes tal cual de los resultados, sin sumar filas. Si necesitas "
                   "otro dato, consulta su herramienta; si ninguna lo da, llama a informar_sin_respuesta.")
-_RETRY_TEXT = "Escribiste una llamada en lugar de hacerla. Haz la llamada, o responde al usuario en español claro."
+_RETRY_TEXT = "Escribiste una llamada en lugar de hacerla. Haz la llamada, o responde al usuario con un texto claro."
 
 
 class ModelUnavailable(Exception):
-    """Sin configurar, o el proveedor de IA no respondió."""
+    """Not configured, or the AI provider did not answer."""
 
 
 class ReportArgs(Args):
@@ -88,8 +89,8 @@ class _State:
     outcome: str = ANSWERED
     topic: str | None = None
     links: list[Link] = field(default_factory=list)
-    figures: set[Decimal] = field(default_factory=set)  # importes que la respuesta puede afirmar
-    asked: set[Decimal] = field(default_factory=set)  # los que escribió el usuario: valen si se consultó algo
+    figures: set[Decimal] = field(default_factory=set)  # amounts the answer may state
+    asked: set[Decimal] = field(default_factory=set)  # the ones the user wrote: valid if something was queried
     consulted: bool = False
 
 
@@ -105,7 +106,7 @@ def _definitions(tools: Sequence[Tool]) -> list[dict[str, Any]]:
 
 
 def _plain(text: str) -> str:
-    """El panel muestra texto plano: quita las negritas y los títulos de Markdown que el modelo añada igualmente."""
+    """The panel shows plain text: it removes the Markdown bold and headings the model may add anyway."""
     return re.sub(r"^#{1,6} +", "", re.sub(r"\*\*(.+?)\*\*", r"\1", text), flags=re.MULTILINE).strip()
 
 
@@ -116,12 +117,12 @@ _TOOL_SENTENCE = re.compile(rf"[^.\n]*{_TOOL_NAME.pattern}[^.\n]*\.?")
 
 
 def _is_call(text: str) -> bool:
-    """Un modelo pequeño a veces escribe la llamada a la herramienta en lugar de hacerla."""
+    """A small model sometimes writes the tool call instead of making it."""
     return bool(re.match(r"(?:```\w*\s*)?\[?\s*\{", text))
 
 
 def _after_fallback(content: Sequence[Any]) -> tuple[list[Any], list[Any]]:
-    """Qué devolver a la API y qué bloques ejecutar. De lo anterior a un relevo de modelo solo queda el texto."""
+    """What to return to the API and which blocks to run. Only the text is left of what came before a model fallback."""
     last = max((i for i, b in enumerate(content) if b.type == "fallback"), default=-1)
     return [*(b for b in content[:last + 1] if b.type in ("text", "fallback")), *content[last + 1:]], [
         b for b in content[last + 1:] if b.type == "tool_use"]
@@ -133,7 +134,7 @@ class Agent:
         self._backends = backends
         self._client = client
         if client is None and settings.base_url:
-            # La clave real nunca se envía a un servidor que no es el de Claude.
+            # The real key is never sent to a server that is not Claude's.
             self._client = anthropic.AsyncAnthropic(api_key="local", base_url=settings.base_url)
         elif client is None and settings.anthropic_api_key:
             self._client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
@@ -142,31 +143,34 @@ class Agent:
     def available(self) -> bool:
         return self._client is not None
 
-    async def ask(self, caller: Caller, access: Access, question: str, history: Sequence[Turn], today: date) -> Answer:
+    async def ask(self, caller: Caller, access: Access, question: str, history: Sequence[Turn], today: date,
+                  english: bool = False) -> Answer:
         if self._client is None:
-            raise ModelUnavailable("sin ANTHROPIC_API_KEY ni ASSISTANT_BASE_URL")
+            raise ModelUnavailable("no ANTHROPIC_API_KEY or ASSISTANT_BASE_URL")
         tools = allowed_tools(access)
-        state = _State(Context(self._backends, caller, access, today), {t.name: t for t in tools})
+        state = _State(Context(self._backends, caller, access, today, english), {t.name: t for t in tools})
         try:
             async with asyncio.timeout(self._settings.answer_timeout):
-                text = await self._loop(state, _definitions(tools), system_prompt(access, today), question, history)
+                text = await self._loop(state, _definitions(tools), system_prompt(access, today, english),
+                                        question, history)
         except TimeoutError:
             raise ModelUnavailable("tiempo agotado") from None
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError, anthropic.NotFoundError) as e:
-            log.error("Configuración del proveedor de IA inválida: %s (revisar ANTHROPIC_API_KEY y ASSISTANT_MODEL)",
+            log.error("Invalid AI provider configuration: %s (check ANTHROPIC_API_KEY and ASSISTANT_MODEL)",
                       type(e).__name__)
             raise ModelUnavailable(type(e).__name__) from None
         except anthropic.APIStatusError as e:
-            log.warning("El proveedor de IA respondió %s (request_id=%s)", e.status_code, e.request_id)
+            log.warning("The AI provider answered %s (request_id=%s)", e.status_code, e.request_id)
             raise ModelUnavailable(type(e).__name__) from None
         except anthropic.APIConnectionError as e:
             raise ModelUnavailable(type(e).__name__) from None
 
-        # Sin el texto de la pregunta: basta para saber qué se pide y no se puede responder, y con qué rol.
+        # Without the question's text: it is enough to know what is asked and cannot be answered, and with which role.
         log.info("Pregunta atendida: outcome=%s, topic=%s, role=%s, tools=%s", state.outcome, state.topic or "-",
                  access.role, state.calls)
         suggestions = [] if state.outcome == ANSWERED else catalog.alternatives(access, state.topic)
-        return Answer(text, state.outcome, state.links[:MAX_LINKS], suggestions)
+        links = [Link(translate(link.label, english), link.path) for link in state.links[:MAX_LINKS]]
+        return Answer(text, state.outcome, links, suggestions)
 
     async def _loop(self, state: _State, tools: list[dict], system: str, question: str, history: Sequence[Turn]) -> str:
         messages: list[dict[str, Any]] = [{"role": t.role, "content": t.text} for t in history]
@@ -184,13 +188,13 @@ class Agent:
             response = await self._create(tools, system, messages, final=last)
             if response.stop_reason == "refusal":
                 state.outcome, state.topic = OFF_TOPIC, None
-                return _DECLINED
+                return translate(_DECLINED, state.context.english)
             content, calls = _after_fallback(response.content)
             if response.stop_reason != "tool_use" or not calls:
                 raw = _plain("\n".join(b.text for b in content if b.type == "text"))
                 if not raw:
-                    raise ModelUnavailable(f"respuesta vacía ({response.stop_reason})")
-                # «Puedes usar detalle_de_cuenta_por_cobrar»: esa frase no le sirve al usuario.
+                    raise ModelUnavailable(f"empty response ({response.stop_reason})")
+                # «Puedes usar detalle_de_cuenta_por_cobrar»: that sentence is no use to the user.
                 text = raw if _is_call(raw) else _TOOL_SENTENCE.sub("", raw).strip()
                 problem = self._problem(state, text)
                 if problem is None:
@@ -200,8 +204,8 @@ class Agent:
                     log.warning("Respuesta descartada: %s", reason)
                     if state.outcome == ANSWERED:
                         state.outcome = NO_DATA
-                        return shown
-                    return _EXPLAINED[state.outcome]
+                        return translate(shown, state.context.english)
+                    return translate(_EXPLAINED[state.outcome], state.context.english)
                 retried = True
                 messages += [{"role": "assistant", "content": content},
                              {"role": "user", "content": retry}]
@@ -213,7 +217,7 @@ class Agent:
 
     @staticmethod
     def _problem(state: _State, text: str) -> tuple[str, str, str] | None:
-        """Si un texto no se puede mostrar: el motivo para el log (sin citarlo), el aviso al modelo y qué decir."""
+        """If a text cannot be shown: reason for the log (without quoting it), the notice to the model and the reply."""
         if not text or _is_call(text):
             reason = re.search(rf'{_REPORT}.*?"motivo"\s*:\s*"(\w+)"', text, re.DOTALL)
             if reason and reason[1] in _REASONS:
@@ -229,16 +233,16 @@ class Agent:
 
     async def _create(self, tools: list[dict], system: str, messages: list[dict], final: bool):
         if self._settings.base_url:
-            # Ollama no admite tool_choice, caché ni relevo de modelo: la última vuelta va sin herramientas.
+            # Ollama does not support tool_choice, caching or model fallback: the last round goes without tools.
             return await self._client.beta.messages.create(
                 model=self._settings.model, max_tokens=self._settings.max_tokens, system=system,
                 tools=[] if final else tools, messages=messages, thinking={"type": "disabled"})
         extra: dict[str, Any] = {}
-        # Si las protecciones del modelo rechazan por error una pregunta, la atiende otro modelo en la misma llamada.
-        if not self._settings.model.startswith("claude-haiku"):  # Haiku no lo admite
+        # If the model's safeguards reject a question by mistake, another model handles it in the same call.
+        if not self._settings.model.startswith("claude-haiku"):  # Haiku does not support it
             extra = {"betas": [_FALLBACK_BETA], "fallbacks": "default"}
         if final:
-            extra["tool_choice"] = {"type": "none"}  # última vuelta: responder con lo que ya se consultó
+            extra["tool_choice"] = {"type": "none"}  # last round: answer with what was already queried
         return await self._client.beta.messages.create(
             model=self._settings.model, max_tokens=self._settings.max_tokens, system=system, tools=tools,
             messages=messages, output_config={"effort": self._settings.effort}, cache_control={"type": "ephemeral"},
@@ -265,7 +269,7 @@ class Agent:
         except ValidationError as e:
             return {"error": "; ".join(f"{'.'.join(map(str, p['loc']))}: {p['msg']}" for p in e.errors())}, True
         except BackendDenied:
-            # Los permisos cambiaron a mitad de la pregunta, o el servicio es más estricto que el catálogo.
+            # The permissions changed halfway through the question, or the service is stricter than the catalog.
             state.outcome, state.topic = NO_PERMISSION, state.tools[name].topic
             return {"error": "Sin permiso para ver esta información"}, True
         except BackendNotFound:

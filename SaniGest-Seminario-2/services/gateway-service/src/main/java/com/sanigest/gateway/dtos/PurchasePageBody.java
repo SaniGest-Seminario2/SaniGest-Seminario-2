@@ -2,7 +2,7 @@ package com.sanigest.gateway.dtos;
 
 import java.util.List;
 
-/** Página del listado ({@code page} en base 0) más {@code summary}, calculado sobre el filtro completo. */
+/** Page of the list ({@code page} 0-based) plus {@code summary}, calculated over the full filter. */
 public record PurchasePageBody(
     List<PurchaseListItemBody> items,
     int page,

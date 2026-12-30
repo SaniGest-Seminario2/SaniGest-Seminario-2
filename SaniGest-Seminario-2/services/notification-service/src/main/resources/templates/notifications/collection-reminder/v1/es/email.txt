@@ -1,0 +1,16 @@
+/*[- collection-reminder v1 (es), version de texto plano. Modo TEXT: sin escapado HTML (no es HTML).
+      Variables: applicationName, companyName, customerName, message, documents, total, contact.
+      Opcionales: issuerTaxId. -]*/Recordatorio de pago de [(${companyName})][# th:if="${issuerTaxId}"] ([(${issuerTaxId})])[/]
+
+Hola, [(${customerName})]:
+
+[(${message})]
+
+[(${documents})]
+
+Total: [(${total})]
+
+[(${contact})]
+
+--
+Enviado por [(${applicationName})] en nombre de [(${companyName})].

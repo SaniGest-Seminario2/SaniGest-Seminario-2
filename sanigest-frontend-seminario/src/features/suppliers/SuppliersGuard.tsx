@@ -5,8 +5,8 @@ import { Spinner } from '@/shared/ui'
 import { useSuppliersAccess } from './model/suppliersAccess'
 
 /**
- * Rutas de proveedores: detrás de VITE_FEATURE_SUPPLIERS (apagado responde "Página no encontrada") y del permiso
- * que pide la pantalla. El backend vuelve a autorizar; esto solo evita mostrar lo que fallaría.
+ * Supplier routes: behind VITE_FEATURE_SUPPLIERS (off, it answers "Página no encontrada") and the permission the
+ * screen asks for. The backend authorizes again; this only avoids showing what would fail.
  */
 export function SuppliersGuard({ need, children }: { need: 'read' | 'create' | 'update'; children: ReactNode }) {
   const { canRead, canCreate, canUpdate, isLoading } = useSuppliersAccess()

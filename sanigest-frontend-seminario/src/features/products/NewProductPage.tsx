@@ -6,39 +6,43 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
+import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
-import { Alert, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useCreateProductMutation } from './api/productsApi'
 import { toCreateProductRequest } from './model/mappers'
 import { useProductsAccess } from './model/productsAccess'
 import { DUPLICATE_SKU, PRODUCT_FORM_FIELDS, type ProductFormInput, type ProductFormOutput } from './model/schemas'
 import {
-  PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, TAX_RATE_LABELS, type ProductDetail,
+  PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, taxOptionOf, type ProductDetail,
 } from './model/types'
 import { ProductForm } from './ProductForm'
 import { ProductsGuard } from './ProductsGuard'
-import styles from './ProductForm.module.css'
 
-const FORBIDDEN = 'No tienes permiso para registrar artículos en esta empresa.'
-const NOT_AVAILABLE = 'El registro de artículos aún no está disponible.'
-const UNAVAILABLE = 'El servicio de productos no está disponible. Inténtalo en unos minutos.'
-// Sin SKU propio, repetir el alta no choca: el servidor generaría otro código y el artículo quedaría duplicado.
-const UNCERTAIN = 'No pudimos confirmar si el artículo se registró. Antes de intentarlo otra vez, verifica en el listado que '
-  + 'no exista; si lo repites y ya se guardó, puede quedar duplicado.'
+const t = translator('products')
+const common = translator('common')
+const doc = translator('documents')
+
+const FORBIDDEN = t('createForbidden')
+const NOT_AVAILABLE = t('createUnavailable')
+const UNAVAILABLE = t('unavailable')
+// Without its own SKU, repeating the creation does not clash: the server would generate another code and the item would be
+// duplicated.
+const UNCERTAIN = t('uncertain')
 
 export function NewProductRoute() {
   return <ProductsGuard need="create"><NewProductPage /></ProductsGuard>
 }
 
-/** `#editor-articulo` de la maqueta (pages/productos.html), sin la administración de categorías. */
+/** `#editor-articulo` of the mockup (pages/productos.html), without the category administration. */
 function NewProductPage() {
   const [created, setCreated] = useState<ProductDetail | null>(null)
-  // La `key` remonta el formulario vacío al registrar otro artículo.
+  // The `key` remounts the empty form when another item is recorded.
   const [formKey, setFormKey] = useState(0)
   return (
     <>
-      <PageHeader title="Productos y servicios" description="Administra el catálogo de tu empresa." />
+      <PageHeader nested title={t('title')} />
       {created
         ? <CreatedProduct product={created} onAnother={() => { setCreated(null); setFormKey((k) => k + 1) }} />
         : <NewProductForm key={formKey} onCreated={setCreated} />}
@@ -51,24 +55,24 @@ function CreatedProduct({ product, onAnother }: { product: ProductDetail; onAnot
   const { canRead } = useProductsAccess()
   return (
     <Panel as="article" className={styles.panel}>
-      <Alert variant="success">Artículo registrado correctamente</Alert>
+      <Alert variant="success">{t('created')}</Alert>
       <DetailList items={[
-        { label: 'Nombre', value: product.name },
+        { label: t('name'), value: product.name },
         { label: 'SKU', value: product.sku },
-        { label: 'Tipo de artículo', value: PRODUCT_TYPE_LABELS[product.type] },
-        { label: 'Categoría', value: product.category ? PRODUCT_CATEGORY_LABELS[product.category] : null },
-        { label: 'Unidad de medida', value: PRODUCT_UNIT_LABELS[product.unit] },
-        ...(product.cost === null ? [] : [{ label: 'Costo', value: formatMoney(product.cost) }]),
-        { label: 'Precio sin ITBIS', value: formatMoney(product.price) },
-        { label: 'ITBIS', value: TAX_RATE_LABELS[product.taxRate] },
-        { label: 'Precio final', value: formatMoney(product.finalPrice) },
-        ...(product.currentStock === null ? [] : [{ label: 'Existencias', value: formatQuantity(product.currentStock) }]),
-        { label: 'Estado', value: PRODUCT_STATUS_LABELS[product.status] },
+        { label: t('itemType'), value: PRODUCT_TYPE_LABELS[product.type] },
+        { label: common('category'), value: product.category ? PRODUCT_CATEGORY_LABELS[product.category] : null },
+        { label: t('unitOfMeasure'), value: PRODUCT_UNIT_LABELS[product.unit] },
+        ...(product.cost === null ? [] : [{ label: t('cost'), value: formatMoney(product.cost) }]),
+        { label: t('priceBeforeTax'), value: formatMoney(product.price) },
+        { label: 'ITBIS', value: TAX_OPTION_LABELS[taxOptionOf(product)] },
+        { label: t('finalPrice'), value: formatMoney(product.finalPrice) },
+        ...(product.currentStock === null ? [] : [{ label: t('stock'), value: formatQuantity(product.currentStock) }]),
+        { label: doc('status'), value: PRODUCT_STATUS_LABELS[product.status] },
       ]} />
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={() => navigate('/')}>Ir al inicio</Button>
-        {canRead && <LinkButton to="/products">Ver artículos</LinkButton>}
-        <Button onClick={onAnother}>Registrar otro artículo</Button>
+        <Button variant="secondary" onClick={() => navigate('/')}>{common('goHome')}</Button>
+        {canRead && <LinkButton to="/products">{t('viewItems')}</LinkButton>}
+        <Button onClick={onAnother}>{t('addAnother')}</Button>
       </div>
     </Panel>
   )

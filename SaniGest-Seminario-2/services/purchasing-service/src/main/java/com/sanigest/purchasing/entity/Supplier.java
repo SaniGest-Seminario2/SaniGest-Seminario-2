@@ -22,11 +22,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Proveedor de una empresa. Pertenece siempre a un único {@code companyId}: toda consulta debe filtrar por él.
+ * A company's supplier. It always belongs to a single {@code companyId}: every query must filter by it.
  * <p>
- * {@code taxId} se guarda normalizado (solo dígitos) para que el índice único {@code (company_id, tax_id)} detecte el
- * mismo documento escrito con o sin guiones. {@code creditTermDays} es {@code null} con pago de contado.
- * {@code createdBy} es el UUID interno de User Service, nunca el {@code sub} de Keycloak.
+ * {@code taxId} is stored normalized (digits only) so that the unique index {@code (company_id, tax_id)} detects the
+ * same document written with or without hyphens. {@code creditTermDays} is {@code null} with cash payment.
+ * {@code createdBy} is User Service's internal UUID, never Keycloak's {@code sub}.
  */
 @Entity
 @Table(name = "suppliers")
@@ -92,7 +92,7 @@ public class Supplier {
 
     protected Supplier() {}
 
-    /** Crea un proveedor a partir de un comando ya validado y normalizado por {@code SupplierPolicy}. */
+    /** Creates a supplier from a command already validated and normalized by {@code SupplierPolicy}. */
     public static Supplier create(CreateSupplierCommand command, UUID createdBy) {
         Objects.requireNonNull(command, "command");
         var supplier = new Supplier();
@@ -104,12 +104,13 @@ public class Supplier {
     }
 
     /**
-     * Reemplaza todos los campos editables con valores ya validados y normalizados por {@code SupplierPolicy}. La
-     * empresa, el autor y la fecha de alta no cambian. Hibernate sube la versión solo si algún valor es distinto.
+     * Replaces all the editable fields with values already validated and normalized by {@code SupplierPolicy}.
+     * The company, the author and the creation date do not change. Hibernate raises the version only if some
+     * value is different.
      */
     public void update(CreateSupplierCommand values) {
         if (values.companyId() != companyId) {
-            throw new IllegalArgumentException("Un proveedor no puede cambiar de empresa");
+            throw new IllegalArgumentException("A supplier cannot change company");
         }
         assign(values);
     }
@@ -129,7 +130,7 @@ public class Supplier {
         notes = values.notes();
     }
 
-    /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
+    /** PostgreSQL stores microseconds: truncating prevents a write's response from differing from the GET's. */
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
@@ -165,7 +166,7 @@ public class Supplier {
     public Instant getUpdatedAt() { return updatedAt; }
     public long getVersion() { return version; }
 
-    /** Sin datos de contacto: un log accidental no debe registrar documento, correo ni teléfono. */
+    /** Without contact data: an accidental log must not record document, email or phone number. */
     @Override
     public String toString() {
         return "Supplier[id=" + id + ", companyId=" + companyId + "]";

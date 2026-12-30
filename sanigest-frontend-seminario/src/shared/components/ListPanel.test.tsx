@@ -36,7 +36,7 @@ function renderPanel(props: Partial<Parameters<typeof ListPanel<Row>>[0]> = {}) 
 }
 
 describe('ListPanel', () => {
-  it('filtros de la maqueta y avisa cada cambio', async () => {
+  it('mockup filters, and reports every change', async () => {
     const handlers = renderPanel()
     const search = screen.getByRole('searchbox', { name: 'Buscar registros' })
     expect(search.getAttribute('placeholder')).toBe('Buscar registros...')
@@ -46,13 +46,13 @@ describe('ListPanel', () => {
     expect(handlers.filter).toHaveBeenCalledWith('X')
   })
 
-  it('pie con el conteo y sin paginación cuando hay una sola página', () => {
+  it('footer with the count and no pagination when there is a single page', () => {
     renderPanel()
     expect(screen.getByText('Mostrando 1 registros')).toBeTruthy()
     expect(screen.queryByRole('navigation', { name: 'Paginación' })).toBeNull()
   })
 
-  it('Anterior/Siguiente con más de una página', async () => {
+  it('Anterior/Siguiente with more than one page', async () => {
     const handlers = renderPanel({ data: page([{ id: '1', name: 'Uno' }], { page: 1, totalPages: 3, totalElements: 41 }) })
     const nav = screen.getByRole('navigation', { name: 'Paginación' })
     await userEvent.click(within(nav).getByRole('button', { name: 'Siguiente' }))
@@ -60,26 +60,26 @@ describe('ListPanel', () => {
     expect(handlers.pageChange.mock.calls).toEqual([[2], [0]])
   })
 
-  it('vacío inicial y sin resultados con filtros', () => {
+  it('initially empty and without results with filters', () => {
     renderPanel({ data: page([]) })
     expect(screen.getByText('Vacío.')).toBeTruthy()
   })
 
-  it('"No hay resultados." cuando hay filtros', () => {
+  it('"No hay resultados." when there are filters', () => {
     renderPanel({ data: page([]), filtered: true })
     expect(screen.getByText('No hay resultados.')).toBeTruthy()
   })
 
-  it('error dentro del panel con Reintentar', async () => {
+  it('error inside the panel with Reintentar', async () => {
     const handlers = renderPanel({ data: undefined, errorMessage: 'Falló.' })
     expect(screen.getByRole('alert').textContent).toContain('Falló.')
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(handlers.retry).toHaveBeenCalledOnce()
-    // Los filtros siguen disponibles.
+    // The filters are still available.
     expect(screen.getByRole('searchbox', { name: 'Buscar registros' })).toBeTruthy()
   })
 
-  it('filas esqueleto mientras carga la primera vez', () => {
+  it('skeleton rows during the first load', () => {
     renderPanel({ data: undefined, loading: true })
     expect(screen.getByRole('status').textContent).toBe('Cargando…')
     expect(screen.queryByText(/Mostrando/)).toBeNull()

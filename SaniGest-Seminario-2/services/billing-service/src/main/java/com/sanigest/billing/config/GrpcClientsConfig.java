@@ -2,7 +2,9 @@ package com.sanigest.billing.config;
 
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
+import com.sanigest.grpc.company.CompanyAutomationClient;
 import com.sanigest.grpc.company.CompanyServiceClient;
+import com.sanigest.grpc.customer.CustomerAutomationClient;
 import com.sanigest.grpc.customer.CustomerServiceClient;
 import com.sanigest.grpc.user.UserServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
@@ -20,10 +22,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 /**
- * Canales gRPC salientes: User Service (identidad del actor), Company Service (autorización con
- * {@code CheckPermissions}), Catalog Service (productos y servicios de las líneas) y Customer Service (cliente de la
- * factura). Uno por destino, cerrados al apagar. Cada llamada lleva la credencial client credentials
- * de Billing Service ({@code x-service-authorization}) y el JWT del usuario. Deadline obligatorio; sin reintentos.
+ * Outgoing gRPC channels: User Service (actor identity), Company Service (authorization with
+ * {@code CheckPermissions}), Catalog Service (products and services on the lines) and Customer Service (invoice
+ * customer). One per target, closed on shutdown. Each call carries Billing Service's client credentials
+ * ({@code x-service-authorization}) and, except for the automatic reminders' calls, the user's JWT. Mandatory deadline; no retries.
  */
 @Configuration
 @Import(ServiceClientCredentialsConfig.class)
@@ -67,6 +69,15 @@ public class GrpcClientsConfig {
         return new CompanyServiceClient(client, timeout);
     }
 
+    /** No user: only for the automatic reminders. */
+    @Bean
+    CompanyAutomationClient companyAutomationClient(
+        @Qualifier("companyGrpcClient") GrpcClient client,
+        @Value("${company.grpc.timeout:10s}") Duration timeout
+    ) {
+        return new CompanyAutomationClient(client, timeout);
+    }
+
     @Bean(destroyMethod = "close")
     GrpcClient catalogGrpcClient(
         @Value("${catalog.grpc.target:localhost:50055}") String target,
@@ -103,5 +114,14 @@ public class GrpcClientsConfig {
         @Value("${customer.grpc.timeout:3s}") Duration timeout
     ) {
         return new CustomerServiceClient(client, timeout);
+    }
+
+    /** No user: only for the automatic reminders. */
+    @Bean
+    CustomerAutomationClient customerAutomationClient(
+        @Qualifier("customerGrpcClient") GrpcClient client,
+        @Value("${customer.grpc.timeout:3s}") Duration timeout
+    ) {
+        return new CustomerAutomationClient(client, timeout);
     }
 }

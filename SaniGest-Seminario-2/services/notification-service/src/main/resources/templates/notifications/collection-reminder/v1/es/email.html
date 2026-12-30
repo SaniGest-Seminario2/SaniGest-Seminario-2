@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!--/*
+  collection-reminder v1 (es). Template controlled by the SaniGest team: versioned, packaged in the JAR.
+  Rules: external data ONLY with th:text (it escapes). Never th:utext, never preprocessing (__...__).
+  Variables: applicationName, companyName, customerName, message, documents (one receivable per line), total,
+  contact.
+  Optional (th:if): issuerTaxId.
+  Compatibility: tables + inline CSS, maximum width 600 px, system fonts, without JavaScript, images, external
+  stylesheets, remote fonts, forms or tracking resources.
+*/-->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>Recordatorio de pago</title>
+  <style>
+    @media only screen and (max-width: 620px) {
+      .sg-container { width: 100% !important; }
+      .sg-pad { padding-left: 24px !important; padding-right: 24px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0; padding:0; background-color:#F3F5F8; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F3F5F8;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        <table role="presentation" class="sg-container" width="600" cellpadding="0" cellspacing="0" border="0"
+               style="width:600px; max-width:600px; background-color:#FFFFFF; border:1px solid #E5E7EB; border-radius:8px;">
+
+          <tr>
+            <td class="sg-pad" style="background-color:#14254D; padding:24px 40px; border-radius:8px 8px 0 0;">
+              <span style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:22px; line-height:28px; font-weight:700; color:#FFFFFF;"
+                    th:text="${companyName}">Ferretería Central</span>
+              <div th:if="${issuerTaxId}" th:text="${issuerTaxId}" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:20px; color:#D5DBE8;">RNC 131-00000-9</div>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="sg-pad" style="padding:36px 40px 8px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#1F2937;">
+              <h1 style="margin:0 0 24px 0; font-size:22px; line-height:30px; font-weight:700; color:#14254D;">Recordatorio de pago</h1>
+              <p style="margin:0 0 16px 0; font-size:16px; line-height:24px;">
+                Hola, <span th:text="${customerName}">Comercial Duarte SRL</span>:
+              </p>
+              <p style="margin:0 0 16px 0; font-size:16px; line-height:24px;"
+                 th:text="${message}">Ferretería Central le recuerda que tiene un pago vencido.</p>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="sg-pad" style="padding:8px 40px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="background-color:#F3F5F8; border:1px solid #E5E7EB; border-radius:6px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#1F2937;">
+                <tr><td colspan="2" style="padding:16px 20px; font-size:14px; line-height:26px; white-space:pre-line; word-break:break-word;"
+                        th:text="${documents}">FAC-000001 · venció el 15/12/2026 · RD$ 1,180.00</td></tr>
+                <tr><td style="padding:12px 20px; border-top:1px solid #E5E7EB; font-size:16px; line-height:24px; font-weight:700; color:#14254D;">Total</td>
+                    <td align="right" style="padding:12px 20px; border-top:1px solid #E5E7EB; font-size:16px; line-height:24px; font-weight:700; color:#14254D;"
+                        th:text="${total}">RD$ 1,180.00</td></tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="sg-pad" style="padding:16px 40px 32px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#1F2937;">
+              <p style="margin:0; overflow-wrap:anywhere;" th:text="${contact}">Si ya realizó el pago o tiene alguna consulta, responda a este correo.</p>
+            </td>
+          </tr>
+        </table>
+
+        <table role="presentation" class="sg-container" width="600" cellpadding="0" cellspacing="0" border="0"
+               style="width:600px; max-width:600px;">
+          <tr>
+            <td class="sg-pad" align="center" style="padding:20px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#64748B;">
+              Enviado por <span th:text="${applicationName}">SaniGest</span> en nombre de
+              <span th:text="${companyName}">Ferretería Central</span>.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

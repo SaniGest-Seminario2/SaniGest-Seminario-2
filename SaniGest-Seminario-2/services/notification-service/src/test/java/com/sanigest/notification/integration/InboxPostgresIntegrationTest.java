@@ -61,9 +61,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Inbox Pattern contra PostgreSQL real (§38, TC-01…TC-09). El consumidor Kafka está deshabilitado en el perfil de
- * pruebas: se ejercita el mismo camino que usa el consumidor ({@link EventValidator} → {@link InboxEventService}).
- * Los fallos se inyectan con espías de repositorio; no hay endpoints de prueba.
+ * Inbox Pattern against a real PostgreSQL (§38, TC-01…TC-09). The Kafka consumer is disabled in the test
+ * profile: the same path the consumer uses is exercised ({@link EventValidator} → {@link InboxEventService}).
+ * The failures are injected with repository spies; there are no test endpoints.
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
@@ -92,7 +92,8 @@ class InboxPostgresIntegrationTest {
     @BeforeEach
     void clean() {
         jdbc.execute("TRUNCATE inbox_events, rejected_kafka_messages, notification_payloads, notifications");
-        reset(payloads, notifications);
+        reset(payloads);
+        reset(notifications);
     }
 
     @AfterEach
@@ -110,7 +111,7 @@ class InboxPostgresIntegrationTest {
             json.getBytes(StandardCharsets.UTF_8).length);
     }
 
-    /** Lo mismo que hace el consumidor con un registro válido. */
+    /** The same thing the consumer does with a valid record. */
     private InboxProcessingResult deliver(String json, int partition) {
         return inbox.process(validator.validate(json, null), metadata(json, partition));
     }
@@ -167,9 +168,9 @@ class InboxPostgresIntegrationTest {
         JsonNode template = JSON.readTree(p.getTemplateData());
         assertEquals("Comercial del Caribe", template.get("companyName").asString());
         assertEquals("CASHIER", template.get("role").asString());
-        assertFalse(template.has("invitedBy"), "sin invitedBy");
+        assertFalse(template.has("invitedBy"), "without invitedBy");
 
-        // El material cifrado se conserva sin cambios: con la clave SOLO DE PRUEBA se recupera el token ficticio.
+        // The encrypted material is kept unchanged: with the TEST ONLY key the dummy token is recovered.
         JsonNode protectedData = JSON.readTree(p.getProtectedData());
         JsonNode t = protectedData.get("token");
         var original = f.event().protectedToken();
@@ -184,7 +185,7 @@ class InboxPostgresIntegrationTest {
             t.get("nonce").asString(), t.get("ciphertext").asString());
         assertEquals(f.rawToken(), InvitationTokenCipher.decrypt(InvitationEventFixtures.TEST_KEY, token, context));
 
-        // Ninguna tabla contiene el token en claro.
+        // No table contains the token in clear text.
         for (String table : List.of("inbox_events", "notifications", "notification_payloads", "rejected_kafka_messages")) {
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + table + " t WHERE t::text LIKE ?",
                 Integer.class, "%" + f.rawToken() + "%"), table);
@@ -202,8 +203,8 @@ class InboxPostgresIntegrationTest {
         }
         assertCounts(1, 1, 1, 0);
         var after = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).orElseThrow();
-        assertEquals(first.getKafkaOffset(), after.getKafkaOffset(), "se conservan las coordenadas originales");
-        assertEquals(first.getVersion(), after.getVersion(), "el duplicado no modifica la fila");
+        assertEquals(first.getKafkaOffset(), after.getKafkaOffset(), "the original coordinates are kept");
+        assertEquals(first.getVersion(), after.getVersion(), "the duplicate does not modify the row");
     }
 
     // TC-03
@@ -226,10 +227,10 @@ class InboxPostgresIntegrationTest {
         assertEquals(before.getAttempts(), after.getAttempts());
         assertEquals(before.getNextAttemptAt(), after.getNextAttemptAt());
         assertEquals(before.getUpdatedAt(), after.getUpdatedAt());
-        assertEquals(before.getVersion(), after.getVersion(), "la fila no se toca");
+        assertEquals(before.getVersion(), after.getVersion(), "the row is not touched");
     }
 
-    // TC-04a: carrera real de N transacciones con el mismo eventId.
+    // TC-04a: real race of N transactions with the same eventId.
     @Test
     void tc04ConcurrentDeliveriesProduceExactlyOneNotification() throws Exception {
         var f = fresh();
@@ -253,7 +254,7 @@ class InboxPostgresIntegrationTest {
         assertCounts(1, 1, 1, 0);
     }
 
-    // TC-04b: la segunda transacción espera al índice único y ve el resultado de la primera (commit o rollback).
+    // TC-04b: the second transaction waits on the unique index and sees the first one's result (commit or rollback).
     @Test
     void tc04SecondTransactionWaitsForTheFirstAndSeesItsOutcome() throws Exception {
         for (boolean firstCommits : new boolean[] {true, false}) {
@@ -274,7 +275,7 @@ class InboxPostgresIntegrationTest {
             Future<InboxProcessingResult> second = pool.submit(() -> inbox.process(event, metadata(f.json(), 1)));
 
             assertThrows(TimeoutException.class, () -> second.get(500, TimeUnit.MILLISECONDS),
-                "la segunda transacción queda bloqueada por la fila no confirmada");
+                "the second transaction is blocked by the uncommitted row");
             release.countDown();
             assertEquals(InboxProcessingResult.PROCESSED, first.get(10, TimeUnit.SECONDS));
             assertEquals(firstCommits ? InboxProcessingResult.DUPLICATE : InboxProcessingResult.PROCESSED,
@@ -301,8 +302,8 @@ class InboxPostgresIntegrationTest {
         assertThrows(QueryTimeoutException.class, () -> deliver(f.json()));
         assertCounts(0, 0, 0, 0);
 
-        reset(notifications); // la base vuelve a responder
-        assertEquals(InboxProcessingResult.PROCESSED, deliver(f.json()), "la reentrega se procesa normalmente");
+        reset(notifications); // the database responds again
+        assertEquals(InboxProcessingResult.PROCESSED, deliver(f.json()), "the redelivery is processed normally");
         assertCounts(1, 1, 1, 0);
     }
 
@@ -310,13 +311,13 @@ class InboxPostgresIntegrationTest {
     @Test
     void tc06FailureWritingPayloadRollsBackEverything() {
         var f = fresh();
-        // Falla la última escritura de la transacción, cuando Inbox y Notification ya se insertaron.
-        doThrow(new IllegalStateException("fallo tras escribir")).when(payloads).saveAndFlush(any());
+        // The transaction's last write fails, when Inbox and Notification have already been inserted.
+        doThrow(new IllegalStateException("failure after writing")).when(payloads).saveAndFlush(any());
         var event = validator.validate(f.json(), null);
         assertThrows(IllegalStateException.class, () -> inbox.process(event, metadata(f.json(), 0)));
         assertCounts(0, 0, 0, 0);
         assertTrue(inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).isEmpty(),
-            "sin Inbox no hay deduplicación falsa: el evento podrá procesarse");
+            "without Inbox there is no false deduplication: the event can still be processed");
         reset(payloads);
         assertEquals(InboxProcessingResult.PROCESSED, inbox.process(event, metadata(f.json(), 0)));
     }
@@ -341,7 +342,7 @@ class InboxPostgresIntegrationTest {
         assertEquals("Comercial del Caribe", JSON.readTree(payloads.findAll().getFirst().getTemplateData())
             .get("companyName").asString());
 
-        // Reentrega del mismo mensaje en conflicto (mismo offset): no duplica la cuarentena.
+        // Redelivery of the same conflicting message (same offset): it does not duplicate the quarantine.
         var m = new KafkaRecordMetadata(conflict.getConsumerName(), TOPIC, 5, conflict.getKafkaOffset(), now(), now(),
             EventFingerprint.sha256Hex(altered), altered.length());
         assertEquals(InboxProcessingResult.CONFLICT, inbox.process(validator.validate(altered, null), m));
@@ -357,9 +358,9 @@ class InboxPostgresIntegrationTest {
         assertCounts(1, 1, 0, 0);
         var n = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(f.eventId()).getFirst();
         assertEquals(NotificationStatus.EXPIRED, n.getStatus());
-        assertFalse(n.isPending(), "no queda disponible para envío");
+        assertFalse(n.isPending(), "it does not become available for sending");
         assertTrue(notifications.findByStatus(NotificationStatus.PENDING, PageRequest.of(0, 10)).isEmpty());
-        assertTrue(payloads.findById(n.getId()).isEmpty(), "sin material cifrado");
+        assertTrue(payloads.findById(n.getId()).isEmpty(), "no encrypted material");
         assertEquals(InboxStatus.PROCESSED, inboxEvents
             .findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).orElseThrow().getStatus());
         assertEquals(f.event().data().expiresAt(), n.getExpiresAt());
@@ -367,7 +368,7 @@ class InboxPostgresIntegrationTest {
         assertCounts(1, 1, 0, 0);
     }
 
-    // Rechazo identificable (rol OWNER): Inbox REJECTED + cuarentena, estable frente a reentregas.
+    // Identifiable rejection (OWNER role): Inbox REJECTED + quarantine, stable against redeliveries.
     @Test
     void identifiableInvalidEventIsRejectedOnceAndCreatesNoNotification() {
         var f = fresh();
@@ -392,13 +393,13 @@ class InboxPostgresIntegrationTest {
         }
         assertEquals(1, jdbc.queryForObject("""
             SELECT count(*) FROM pg_constraint WHERE conname = 'fk_notification_payloads_notification' AND confdeltype = 'c'
-            """, Integer.class), "FK con ON DELETE CASCADE");
+            """, Integer.class), "FK with ON DELETE CASCADE");
 
         var f = fresh();
         deliver(f.json());
         var row = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).orElseThrow();
 
-        // Unicidad (consumer_name, event_id) aplicada por la base, no solo por el código.
+        // Uniqueness (consumer_name, event_id) enforced by the database, not only by the code.
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
             INSERT INTO inbox_events (id, consumer_name, event_id, event_type, event_version, source_service,
               aggregate_type, aggregate_id, topic, partition_number, kafka_offset, payload_fingerprint, status,
@@ -407,7 +408,7 @@ class InboxPostgresIntegrationTest {
               aggregate_type, aggregate_id, topic, partition_number, kafka_offset + 1000, payload_fingerprint,
               'RECEIVED', occurred_at, received_at, created_at, updated_at, 0
             FROM inbox_events WHERE id = ?""", row.getId()));
-        // El mismo eventId con otro consumidor lógico sí se admite.
+        // The same eventId with another logical consumer is accepted.
         assertEquals(1, jdbc.update("""
             INSERT INTO inbox_events (id, consumer_name, event_id, event_type, event_version, source_service,
               aggregate_type, aggregate_id, topic, partition_number, kafka_offset, payload_fingerprint, status,
@@ -417,7 +418,7 @@ class InboxPostgresIntegrationTest {
               'RECEIVED', occurred_at, received_at, created_at, updated_at, 0
             FROM inbox_events WHERE id = ?""", row.getId()));
 
-        // Estados coherentes: PROCESSED exige processed_at; REJECTED exige código; huella hexadecimal de 64.
+        // Consistent statuses: PROCESSED requires processed_at; REJECTED requires a code; 64-character hexadecimal fingerprint.
         assertThrows(DataIntegrityViolationException.class,
             () -> jdbc.update("UPDATE inbox_events SET processed_at = NULL WHERE id = ?", row.getId()));
         assertThrows(DataIntegrityViolationException.class,
@@ -425,18 +426,18 @@ class InboxPostgresIntegrationTest {
         assertThrows(DataIntegrityViolationException.class,
             () -> jdbc.update("UPDATE inbox_events SET payload_fingerprint = 'xyz' WHERE id = ?", row.getId()));
 
-        // Payload sin notificación y payload no objeto JSON.
+        // Payload without a notification and payload that is not a JSON object.
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
             INSERT INTO notification_payloads (notification_id, payload_version, template_data, created_at, updated_at, version)
             VALUES (gen_random_uuid(), 1, '{}'::jsonb, now(), now(), 0)"""));
         assertThrows(DataIntegrityViolationException.class,
             () -> jdbc.update("UPDATE notification_payloads SET template_data = '[]'::jsonb"));
 
-        // Cuarentena: un registro por coordenada Kafka y sin columna para el payload original.
+        // Quarantine: one record per Kafka coordinate and without a column for the original payload.
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
             INSERT INTO rejected_kafka_messages (id, consumer_name, topic, partition_number, kafka_offset, error_code,
               payload_bytes, record_timestamp, received_at, rejected_at)
-            VALUES (gen_random_uuid(), 'c', 't', 0, -1, 'X', 0, now(), now(), now())"""), "offset negativo");
+            VALUES (gen_random_uuid(), 'c', 't', 0, -1, 'X', 0, now(), now(), now())"""), "negative offset");
         jdbc.update("""
             INSERT INTO rejected_kafka_messages (id, consumer_name, topic, partition_number, kafka_offset, error_code,
               payload_bytes, record_timestamp, received_at, rejected_at)
@@ -445,13 +446,13 @@ class InboxPostgresIntegrationTest {
             INSERT INTO rejected_kafka_messages (id, consumer_name, topic, partition_number, kafka_offset, error_code,
               payload_bytes, record_timestamp, received_at, rejected_at)
             VALUES (gen_random_uuid(), 'c', 't', 0, 1, 'Y', 0, now(), now(), now())"""));
-        // logServerErrorDetail=false: el mensaje (que Hibernate/Spring pueden registrar) no incluye los valores.
-        assertFalse(duplicate.getMessage().contains("Key ("), "sin Detail del servidor en la excepción");
+        // logServerErrorDetail=false: the message (which Hibernate/Spring may log) does not include the values.
+        assertFalse(duplicate.getMessage().contains("Key ("), "no server Detail in the exception");
         List<String> columns = jdbc.queryForList("""
             SELECT column_name FROM information_schema.columns WHERE table_name = 'rejected_kafka_messages'""", String.class);
         assertFalse(columns.stream().anyMatch(c -> c.equals("payload") || c.contains("raw_payload") && !c.endsWith("sha256")),
             columns.toString());
-        // Borrar la notificación elimina su payload (sin huérfanos con material cifrado).
+        // Deleting the notification deletes its payload (without orphans holding encrypted material).
         jdbc.update("DELETE FROM notifications");
         assertEquals(0, count("notification_payloads"));
     }

@@ -1,7 +1,7 @@
 [project]
 name = "analytics-service"
 version = "0.1.0"
-description = "Analítica de SaniGest: proyecciones de ventas y compras a partir de eventos de Kafka."
+description = "SaniGest analytics: sales and purchase projections built from Kafka events."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115,<1",
@@ -12,7 +12,7 @@ dependencies = [
     "psycopg[binary]>=3.2,<4",
     "psycopg-pool>=3.2,<4",
     "grpcio>=1.68,<2",
-    "protobuf>=6.31,<8",  # >= la versión del generador (grpcio-tools)
+    "protobuf>=6.31,<8",  # >= the generator's version (grpcio-tools)
     "pyjwt[crypto]>=2.10,<3",
     "httpx>=0.27,<1",
     "tzdata>=2024.2",

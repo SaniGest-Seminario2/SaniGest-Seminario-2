@@ -5,43 +5,44 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * Token de invitación descifrado, de vida corta. Uso exclusivamente interno y con try-with-resources:
+ * Decrypted invitation token, short-lived. For internal use only and with try-with-resources:
  * <pre>{@code
  * try (DecryptedInvitationToken token = resolver.resolveInvitationToken(notificationId, claimId)) {
  *     token.withToken(chars -> builder.append(chars));
  * }
  * }</pre>
  * <ul>
- *   <li>Guarda los bytes ASCII del token en un único arreglo, recibido del descifrado sin copias intermedias.
- *       {@link #close()} lo sobrescribe con ceros; después, cualquier acceso falla.</li>
- *   <li>El acceso es controlado: {@link #withToken} entrega una vista {@link CharSequence} de solo lectura que deja
- *       de funcionar al volver del callback. La vista no crea {@link String}s: su {@code toString()} devuelve
- *       {@code [REDACTED]} y {@code subSequence} no está soportado. Para componer un texto se usa
- *       {@link StringBuilder#append(CharSequence)}, que copia carácter a carácter.</li>
- *   <li>{@link #toString()} no muestra el token. No es {@link java.io.Serializable}, no es entidad JPA, no tiene
- *       getters de JavaBean (un serializador JSON no encuentra propiedades) y no debe devolverse por REST ni gRPC.</li>
- *   <li>No es seguro entre hilos: pertenece al hilo que lo obtuvo.</li>
+ *   <li>It keeps the token's ASCII bytes in a single array, received from the decryption without intermediate copies.
+ *       {@link #close()} overwrites it with zeros; after that, any access fails.</li>
+ *   <li>Access is controlled: {@link #withToken} hands over a read-only {@link CharSequence} view that stops
+ *       working when the callback returns. The view creates no {@link String}s: its {@code toString()} returns
+ *       {@code [REDACTED]} and {@code subSequence} is not supported. To compose a text use
+ *       {@link StringBuilder#append(CharSequence)}, which copies character by character.</li>
+ *   <li>{@link #toString()} does not show the token. It is not {@link java.io.Serializable}, is not a JPA entity, has
+ *   no
+ *       JavaBean getters (a JSON serializer finds no properties) and must not be returned over REST or gRPC.</li>
+ *   <li>It is not thread-safe: it belongs to the thread that obtained it.</li>
  * </ul>
- * <b>Limitaciones:</b> sobrescribir el arreglo reduce la exposición, pero en la JVM no garantiza que no queden
- * copias. El proveedor criptográfico puede usar buffers internos; el recolector de basura puede haber movido o
- * copiado el arreglo; un {@link String} que el llamador cree a partir de la vista es inmutable y no se puede borrar;
- * un volcado de heap o de memoria del proceso tomado mientras el token vive lo contiene. El objetivo es minimizar
- * el tiempo y el número de copias, no prometer un borrado absoluto.
+ * <b>Limitations:</b> overwriting the array reduces the exposure, but on the JVM it does not guarantee that no copies
+ * remain. The cryptographic provider may use internal buffers; the garbage collector may have moved or copied the
+ * array; a {@link String} the caller creates from the view is immutable and cannot be erased; a heap or process memory
+ * dump taken while the token is alive contains it. The goal is to minimize the time and the number of copies, not to
+ * promise an absolute erasure.
  */
 public final class DecryptedInvitationToken implements AutoCloseable {
 
     private final byte[] value;
     private boolean closed;
 
-    /** Toma la propiedad de {@code owned} (no lo copia). Solo lo crea {@link InvitationTokenDecryptionService}. */
+    /** Takes ownership of {@code owned} (it does not copy it). Only {@link InvitationTokenDecryptionService} creates it. */
     DecryptedInvitationToken(byte[] owned) {
         this.value = Objects.requireNonNull(owned, "owned");
     }
 
     /**
-     * Ejecuta {@code action} con una vista de solo lectura del token, válida solo durante la llamada.
+     * Runs {@code action} with a read-only view of the token, valid only during the call.
      *
-     * @throws IllegalStateException si ya se cerró
+     * @throws IllegalStateException if it was already closed
      */
     public <R> R withToken(Function<? super CharSequence, ? extends R> action) {
         Objects.requireNonNull(action, "action");
@@ -54,7 +55,7 @@ public final class DecryptedInvitationToken implements AutoCloseable {
         }
     }
 
-    /** Longitud del token en caracteres. */
+    /** Length of the token in characters. */
     public int length() {
         requireOpen();
         return value.length;
@@ -64,7 +65,7 @@ public final class DecryptedInvitationToken implements AutoCloseable {
         return closed;
     }
 
-    /** Sobrescribe el token con ceros. Idempotente. */
+    /** Overwrites the token with zeros. Idempotent. */
     @Override
     public void close() {
         if (!closed) {
@@ -80,7 +81,7 @@ public final class DecryptedInvitationToken implements AutoCloseable {
 
     private void requireOpen() {
         if (closed) {
-            throw new IllegalStateException("El token de invitación ya fue cerrado");
+            throw new IllegalStateException("The invitation token was already closed");
         }
     }
 
@@ -100,13 +101,13 @@ public final class DecryptedInvitationToken implements AutoCloseable {
             return (char) value[Objects.checkIndex(index, value.length)];
         }
 
-        /** No crea subcadenas: serían copias fuera de control. */
+        /** It does not create substrings: they would be copies out of control. */
         @Override
         public CharSequence subSequence(int start, int end) {
-            throw new UnsupportedOperationException("subSequence no está soportado para el token de invitación");
+            throw new UnsupportedOperationException("subSequence is not supported for the invitation token");
         }
 
-        /** No devuelve el token (incumple a propósito el contrato de CharSequence para evitar fugas a logs). */
+        /** It does not return the token (it deliberately breaks CharSequence's contract to avoid leaks to logs). */
         @Override
         public String toString() {
             return "[REDACTED]";
@@ -114,7 +115,7 @@ public final class DecryptedInvitationToken implements AutoCloseable {
 
         private void check() {
             if (!valid || closed) {
-                throw new IllegalStateException("La vista del token ya no es válida");
+                throw new IllegalStateException("The token view is no longer valid");
             }
         }
     }

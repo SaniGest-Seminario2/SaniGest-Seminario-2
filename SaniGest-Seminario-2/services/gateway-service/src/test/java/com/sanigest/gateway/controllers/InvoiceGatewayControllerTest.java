@@ -26,8 +26,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * {@code /companies/{companyId}/invoices} contra un Billing Service gRPC simulado: forma de la solicitud, cabecera
- * Idempotency-Key, {@code ncf} no admitido, reenvío del header Authorization y mapeo de la respuesta y de los errores.
+ * {@code /companies/{companyId}/invoices} against a simulated gRPC Billing Service: form of the request,
+ * Idempotency-Key header, {@code ncf} not accepted, forwarding of the Authorization header and mapping of the response
+ * and of the errors.
  */
 class InvoiceGatewayControllerTest {
 
@@ -42,6 +43,7 @@ class InvoiceGatewayControllerTest {
     private final List<CreateInvoiceRequest> created = Collections.synchronizedList(new ArrayList<>());
     private final List<UpdateInvoiceRequest> updated = Collections.synchronizedList(new ArrayList<>());
     private final List<ListInvoicesRequest> listed = Collections.synchronizedList(new ArrayList<>());
+    private final List<CreateCreditNoteRequest> credited = Collections.synchronizedList(new ArrayList<>());
     private final List<String> receivedAuthorization = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
@@ -134,6 +136,51 @@ class InvoiceGatewayControllerTest {
     }
 
     @Test
+    void forwardsTheIncomeTypeAndOtherTaxes() {
+        var body = invoiceBody();
+        post(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.incomeType").isEqualTo("OPERATIONS");
+        assertFalse(created.getFirst().getInvoice().hasTaxes());
+
+        body.put("incomeType", "RENTAL");
+        body.put("taxes", Map.of("selectiveTax", "1.00", "otherTaxes", "2.00", "legalTip", "18.00"));
+        post(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.incomeType").isEqualTo("RENTAL")
+            .jsonPath("$.data.taxes.selectiveTax").isEqualTo("1.00")
+            .jsonPath("$.data.taxes.otherTaxes").isEqualTo("2.00")
+            .jsonPath("$.data.taxes.legalTip").isEqualTo("18.00");
+
+        body.put("incomeType", "SALARY");
+        body.put("taxes", Map.of("tip", "18.00"));
+        post(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").value(data -> {
+            String text = (String) data;
+            assertTrue(text.contains("incomeType: "), text);
+            assertTrue(text.contains("taxes.tip: campo no permitido"), text);
+        });
+        assertEquals(2, created.size());
+    }
+
+    @Test
+    void forwardsHowACashInvoiceWasPaid() {
+        var body = invoiceBody();
+        body.put("paymentCondition", "CASH");
+        body.remove("dueDate");
+        body.put("paymentMethod", "TRANSFER");
+        body.put("paymentAccount", "5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b");
+        body.put("paymentReference", "TRX-9");
+        post(body, KEY).expectStatus().isCreated();
+        var invoice = created.getFirst().getInvoice();
+        assertEquals("PAYMENT_METHOD_TRANSFER", invoice.getPaymentMethod().name());
+        assertEquals("5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b", invoice.getPaymentAccountId());
+        assertEquals("TRX-9", invoice.getPaymentReference());
+
+        body.put("paymentMethod", "BITCOIN");
+        body.put("paymentAccount", "caja");
+        post(body, KEY).expectStatus().isBadRequest();
+        assertEquals(1, created.size());
+    }
+
+    @Test
     void aDraftHasNoNcfNorPaymentStatus() {
         var body = invoiceBody();
         body.put("status", "DRAFT");
@@ -218,6 +265,66 @@ class InvoiceGatewayControllerTest {
         assertEquals(ID, updated.getFirst().getInvoiceId());
     }
 
+    private static Map<String, Object> creditNoteBody() {
+        var body = new HashMap<String, Object>();
+        body.put("invoiceVersion", 4);
+        body.put("reason", "Mercancía defectuosa");
+        body.put("restock", true);
+        body.put("lines", List.of(Map.of("line", 0, "quantity", "1")));
+        return body;
+    }
+
+    private WebTestClient.ResponseSpec postCreditNote(Map<String, Object> body, String key) {
+        var spec = web.post().uri("/companies/10/invoices/" + ID + "/credit-notes").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON);
+        if (key != null) spec = spec.header("Idempotency-Key", key);
+        return spec.bodyValue(body).exchange();
+    }
+
+    @Test
+    void createsACreditNoteWithItsRefund() {
+        var body = creditNoteBody();
+        body.put("refundMethod", "CASH");
+        body.put("refundAccount", PRODUCT);
+        postCreditNote(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.number").isEqualTo("NC-000001")
+            .jsonPath("$.data.ncf").isEqualTo("B0400000001")
+            .jsonPath("$.data.totals.total").isEqualTo("90.00")
+            .jsonPath("$.data.lines[0].line").isEqualTo(0)
+            .jsonPath("$.data.lines[0].productName").isEqualTo("Instalación")
+            .jsonPath("$.data.refundMethod").isEqualTo("CASH")
+            .jsonPath("$.data.electronic").isEmpty();
+        var sent = credited.getFirst();
+        assertEquals(10, sent.getCompanyId());
+        assertEquals(ID, sent.getInvoiceId());
+        assertEquals(4, sent.getInvoiceVersion());
+        assertEquals(KEY, sent.getIdempotencyKey());
+        assertTrue(sent.getRestock());
+        assertEquals("1", sent.getLines(0).getQuantity());
+        assertEquals(PaymentMethod.PAYMENT_METHOD_CASH, sent.getRefundMethod());
+    }
+
+    @Test
+    void rejectsACreditNoteWithoutKeyOrWithForeignFields() {
+        postCreditNote(creditNoteBody(), null).expectStatus().isBadRequest();
+        var body = creditNoteBody();
+        body.put("total", "90.00");
+        postCreditNote(body, KEY).expectStatus().isBadRequest();
+        body = creditNoteBody();
+        body.remove("restock");
+        postCreditNote(body, KEY).expectStatus().isBadRequest();
+        assertTrue(credited.isEmpty());
+    }
+
+    @Test
+    void listsAndResendsCreditNotes() {
+        web.get().uri("/companies/10/invoices/" + ID + "/credit-notes").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].id").isEqualTo(ID).jsonPath("$.data[0].refundMethod").isEmpty();
+        web.post().uri("/companies/10/invoices/credit-notes/" + ID + "/electronic/resend")
+            .header("Authorization", TOKEN).exchange().expectStatus().isOk();
+    }
+
     @Test
     void mapsServiceErrors() {
         var body = invoiceBody();
@@ -290,6 +397,42 @@ class InvoiceGatewayControllerTest {
             observer.onCompleted();
         }
 
+        @Override
+        public void createCreditNote(CreateCreditNoteRequest request, StreamObserver<CreditNote> observer) {
+            credited.add(request);
+            if (failed(observer)) return;
+            observer.onNext(note().setRefundMethod(request.getRefundMethod())
+                .setRefundAccountId(request.getRefundAccountId()).setRefunded("90.00").build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void listCreditNotes(ListCreditNotesRequest request, StreamObserver<ListCreditNotesResponse> observer) {
+            if (failed(observer)) return;
+            observer.onNext(ListCreditNotesResponse.newBuilder().addCreditNotes(note()).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void resendCreditNote(ResendCreditNoteRequest request, StreamObserver<CreditNote> observer) {
+            if (failed(observer)) return;
+            observer.onNext(note().setId(request.getCreditNoteId()).build());
+            observer.onCompleted();
+        }
+
+        private CreditNote.Builder note() {
+            return CreditNote.newBuilder().setId(ID).setNumber("NC-000001").setNcf("B0400000001").setInvoiceId(ID)
+                .setInvoiceNumber("FAC-000001").setInvoiceNcf("B0100000001").setIssueDate("2026-12-25")
+                .setReason("Mercancía defectuosa").setRestocked(true).setSubtotal("100.00").setDiscount("10.00")
+                .setItbis("0.00").setTotal("90.00").setRefunded("0.00")
+                .addLines(CreditNoteLine.newBuilder().setLine(0).setCredited(
+                    com.sanigest.contract.billing.v1.InvoiceLine.newBuilder().setProductId(PRODUCT)
+                        .setProductName("Instalación").setProductType(InvoiceProductType.INVOICE_PRODUCT_TYPE_SERVICE)
+                        .setQuantity("1").setUnitPrice("100.00").setDiscountPercent("10.00").setItbisRate("0.00")
+                        .setItbisExempt(true).setSubtotal("100.00").setDiscount("10.00").setItbis("0.00")
+                        .setTotal("90.00")));
+        }
+
         private InvoiceResponse response(InvoiceInput input, long version) {
             boolean issued = input.getStatus() == InvoiceStatus.INVOICE_STATUS_ISSUED;
             var builder = InvoiceResponse.newBuilder()
@@ -305,6 +448,9 @@ class InvoiceGatewayControllerTest {
                     : InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_UNSPECIFIED)
                 .setCreatedBy("16e6b328-d953-4ebc-a277-c301a0ac182d")
                 .setVersion(version)
+                .setIncomeType(input.getIncomeType() == IncomeType.INCOME_TYPE_UNSPECIFIED
+                    ? IncomeType.INCOME_TYPE_OPERATIONS : input.getIncomeType())
+                .setTaxes(input.getTaxes())
                 .addLines(com.sanigest.contract.billing.v1.InvoiceLine.newBuilder().setProductId(PRODUCT)
                     .setProductName("Instalación").setProductType(InvoiceProductType.INVOICE_PRODUCT_TYPE_SERVICE)
                     .setQuantity("2").setUnitPrice("100.00").setDiscountPercent("10.00").setItbisRate("0.00")

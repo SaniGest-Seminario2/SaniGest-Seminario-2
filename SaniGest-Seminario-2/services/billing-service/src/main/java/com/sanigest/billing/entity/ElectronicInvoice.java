@@ -3,6 +3,7 @@ package com.sanigest.billing.entity;
 import com.sanigest.billing.dtos.ElectronicInvoiceResult;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoiceSender;
+import com.sanigest.billing.enums.ElectronicDocumentType;
 import com.sanigest.billing.enums.ElectronicStatus;
 
 import jakarta.persistence.Column;
@@ -18,8 +19,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Envío a la DGII de una factura electrónica: comparte el id de la factura, que sigue siendo inmutable. Guarda el correo
- * pendiente del cliente, que sale cuando la DGII la acepta: una rechazada no tiene validez y cambia de e-NCF.
+ * Submission of an electronic invoice or credit note to the DGII: it shares its id. For an invoice it stores
+ * the customer's pending email, which goes out when the DGII accepts it: a rejected one has no validity and
+ * changes its e-NCF.
  */
 @Entity
 @Table(name = "electronic_invoices")
@@ -31,6 +33,11 @@ public class ElectronicInvoice implements Persistable<UUID> {
     @Column(name = "invoice_id")
     private UUID invoiceId;
 
+    /** {@code null} in submissions from before credit notes: they are invoices. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "document_type", updatable = false, length = 20)
+    private ElectronicDocumentType documentType;
+
     @Column(name = "company_id", nullable = false, updatable = false)
     private long companyId;
 
@@ -41,7 +48,7 @@ public class ElectronicInvoice implements Persistable<UUID> {
     @Column(nullable = false, length = 30)
     private ElectronicStatus status;
 
-    /** Emitida con el proveedor simulado: sin validez fiscal. */
+    /** Issued with the simulated provider: no fiscal validity. */
     @Column(nullable = false, updatable = false)
     private boolean simulated;
 
@@ -60,15 +67,15 @@ public class ElectronicInvoice implements Persistable<UUID> {
     @Column(name = "signed_at")
     private Instant signedAt;
 
-    /** e-NCF rechazados antes del actual, separados por coma. */
+    /** e-NCFs rejected before the current one, separated by commas. */
     @Column(name = "rejected_ncfs", columnDefinition = "text")
     private String rejectedNcfs;
 
-    /** Intentos seguidos sin respuesta. */
+    /** Consecutive attempts without an answer. */
     @Column(nullable = false)
     private int attempts;
 
-    /** Cuándo enviarla o consultarla; {@code null} con un resultado final. */
+    /** When to send it or query it; {@code null} with a final result. */
     @Column(name = "next_attempt_at")
     private Instant nextAttemptAt;
 
@@ -91,10 +98,13 @@ public class ElectronicInvoice implements Persistable<UUID> {
 
     protected ElectronicInvoice() {}
 
-    /** @param mailing correo para cuando se acepte; {@code null} si no se envía */
-    public ElectronicInvoice(Invoice invoice, String issuerTaxId, boolean simulated, InvoiceMailing mailing, Instant now) {
-        this.invoiceId = invoice.getId();
-        this.companyId = invoice.getCompanyId();
+    /** @param mailing email for when it is accepted; {@code null} if it is not sent */
+    public ElectronicInvoice(FiscalDocument document, String issuerTaxId, boolean simulated, InvoiceMailing mailing,
+            Instant now) {
+        this.invoiceId = document.getId();
+        this.documentType = document instanceof CreditNote ? ElectronicDocumentType.CREDIT_NOTE
+            : ElectronicDocumentType.INVOICE;
+        this.companyId = document.getCompanyId();
         this.issuerTaxId = issuerTaxId;
         this.simulated = simulated;
         this.status = ElectronicStatus.PENDING;
@@ -109,7 +119,7 @@ public class ElectronicInvoice implements Persistable<UUID> {
         }
     }
 
-    /** El id viene asignado: sin esto Spring Data haría {@code merge}. */
+    /** The id comes assigned: without this Spring Data would do a {@code merge}. */
     @Override
     public boolean isNew() {
         return fresh;
@@ -120,13 +130,13 @@ public class ElectronicInvoice implements Persistable<UUID> {
         return invoiceId;
     }
 
-    /** Reserva el intento: nadie más lo toma hasta {@code leaseUntil}, aunque el proceso muera a medias. */
+    /** Reserves the attempt: nobody else takes it until {@code leaseUntil}, even if the process dies halfway. */
     public void claim(Instant leaseUntil) {
         attempts++;
         nextAttemptAt = leaseUntil;
     }
 
-    /** @param checkAt cuándo consultar de nuevo si quedó en proceso */
+    /** @param checkAt when to query again if it was left in process */
     public void record(ElectronicInvoiceResult result, Instant checkAt) {
         status = result.status();
         message = result.message() == null || result.message().length() <= MAX_MESSAGE ? result.message()
@@ -144,10 +154,10 @@ public class ElectronicInvoice implements Persistable<UUID> {
         nextAttemptAt = retryAt;
     }
 
-    /** Vuelve a la cola tras un rechazo, ya con otro e-NCF en la factura. */
+    /** Goes back to the queue after a rejection, now with another e-NCF on the invoice. */
     public void resend(String rejectedNcf, Instant now) {
         if (status != ElectronicStatus.REJECTED) {
-            throw new IllegalStateException("Solo se reenvía una factura rechazada");
+            throw new IllegalStateException("Only a rejected invoice is resent");
         }
         rejectedNcfs = rejectedNcfs == null ? rejectedNcf : rejectedNcfs + "," + rejectedNcf;
         status = ElectronicStatus.PENDING;
@@ -160,12 +170,13 @@ public class ElectronicInvoice implements Persistable<UUID> {
         nextAttemptAt = now;
     }
 
-    /** Correo pendiente, una sola vez; {@code null} si no hay. */
+    /** Pending email, only once; {@code null} if there is none. */
     public InvoiceMailing takeMailing() {
         if (mailTo == null) {
             return null;
         }
-        var mailing = new InvoiceMailing(mailTo, new InvoiceSender(mailCompanyName, mailCompanyEmail, true, mailFooter));
+        var mailing = new InvoiceMailing(mailTo, new InvoiceSender(mailCompanyName, mailCompanyEmail, true, mailFooter,
+            issuerTaxId, true));
         mailTo = null;
         mailCompanyName = null;
         mailCompanyEmail = null;
@@ -174,6 +185,7 @@ public class ElectronicInvoice implements Persistable<UUID> {
     }
 
     public UUID getInvoiceId() { return invoiceId; }
+    public boolean isCreditNote() { return documentType == ElectronicDocumentType.CREDIT_NOTE; }
     public long getCompanyId() { return companyId; }
     public String getIssuerTaxId() { return issuerTaxId; }
     public ElectronicStatus getStatus() { return status; }
@@ -187,7 +199,7 @@ public class ElectronicInvoice implements Persistable<UUID> {
     public int getAttempts() { return attempts; }
     public Instant getNextAttemptAt() { return nextAttemptAt; }
 
-    /** Sin datos fiscales ni correos. */
+    /** No fiscal data or emails. */
     @Override
     public String toString() {
         return "ElectronicInvoice[invoiceId=" + invoiceId + ", status=" + status + "]";

@@ -1,7 +1,7 @@
 name: Dependencies
 
-# Vulnerabilidades conocidas en las dependencias. En un pull request solo avisa (la mayoría no las introduce ese
-# cambio); la revisión semanal y la manual sí fallan, para que no pasen inadvertidas.
+# Known vulnerabilities in the dependencies. On a pull request it only warns (most are not introduced by that
+# change); the weekly and manual reviews do fail, so that they do not go unnoticed.
 on:
   pull_request:
     branches: [main, release-dev]
@@ -12,7 +12,7 @@ on:
       - .github/workflows/dependencies.yml
       - .github/scripts/audit.sh
   schedule:
-    # Lunes 07:30 UTC.
+    # Mondays 07:30 UTC.
     - cron: "30 7 * * 1"
   workflow_dispatch:
 
@@ -33,17 +33,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Java 21 y la caché de Maven
+      - name: Set up Java 21 and the Maven cache
         uses: ./.github/actions/setup-maven
 
-      # Un inventario (SBOM) por servicio, con las versiones que de verdad van dentro de su jar. Leer los pom.xml
-      # directamente no sirve: no resuelve las librerías internas ni las versiones que fija Spring Boot.
-      - name: Inventariar las dependencias de cada servicio
+      # One inventory (SBOM) per service, with the versions that really go inside its jar. Reading the pom.xml
+      # files directly does not work: it resolves neither the internal libraries nor the versions Spring Boot
+      # sets.
+      - name: List the dependencies of each service
         working-directory: SaniGest-Seminario-2
         run: |
           mvn -q -T1C install -DskipTests
@@ -55,7 +56,7 @@ jobs:
             cp "$sbom" "$RUNNER_TEMP/audit/$(cut -d/ -f2 <<< "$sbom").cdx.json"
           done
 
-      - name: Buscar vulnerabilidades
+      - name: Scan for vulnerabilities
         run: bash .github/scripts/audit.sh "Java" osv "$RUNNER_TEMP/audit"
 
   frontend:
@@ -63,12 +64,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Buscar vulnerabilidades
+      - name: Scan for vulnerabilities
         run: |
           mkdir -p "$RUNNER_TEMP/audit"
           cp sanigest-frontend-seminario/package-lock.json "$RUNNER_TEMP/audit/"
@@ -83,17 +84,17 @@ jobs:
       matrix:
         service: [analytics-service, assistant-service]
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Python 3.12
+      - name: Set up Python 3.12
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
-      - name: Buscar vulnerabilidades
+      - name: Scan for vulnerabilities
         env:
           SERVICE: ${{ matrix.service }}
         run: |

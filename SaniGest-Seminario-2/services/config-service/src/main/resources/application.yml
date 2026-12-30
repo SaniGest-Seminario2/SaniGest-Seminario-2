@@ -8,10 +8,10 @@ spring:
       server:
         native:
           search-locations: ${CONFIG_DATA_LOCATION:file:./config-data/}
-        # Indicador "configServer" (readiness): lee la configuracion de los clientes. DOWN si el repositorio no se
-        # puede leer (YAML invalido, repositorio Git inaccesible) o si ninguna de estas aplicaciones tiene fuentes
-        # (p. ej. config-data vacio o mal montado). accept-empty aqui solo afecta al indicador, no a las respuestas
-        # HTTP del Config Server.
+        # "configServer" indicator (readiness): it reads the clients' configuration. DOWN if the repository cannot
+        # be read (invalid YAML, unreachable Git repository) or if none of these applications has sources (e.g.
+        # config-data empty or badly mounted). accept-empty here only affects the indicator, not Config Server's
+        # HTTP responses.
         health:
           accept-empty: false
           repositories:
@@ -27,8 +27,8 @@ spring:
 server:
   port: ${PORT:8081}
 
-# Configuracion local: Config Service no se configura a si mismo desde config-data.
-# Las rutas de Actuator se resuelven antes que las del Config Server (/{application}/{profile}).
+# Local configuration: Config Service does not configure itself from config-data.
+# Actuator's routes are resolved before Config Server's (/{application}/{profile}).
 management:
   endpoints:
     web:

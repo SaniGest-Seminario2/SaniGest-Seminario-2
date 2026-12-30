@@ -3,11 +3,16 @@ import { getErrorMessage } from '@/shared/api'
 import { Alert } from './Alert'
 import { Button } from './Button'
 import styles from './data.module.css'
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 export type Column<T> = {
   key: string
   header: string
   render: (row: T) => ReactNode
+  /** `end`: amounts and quantities, aligned to the right. */
+  align?: 'end'
 }
 
 type DataTableProps<T> = {
@@ -16,22 +21,22 @@ type DataTableProps<T> = {
   rows: readonly T[] | undefined
   rowKey: (row: T) => string
   loading?: boolean
-  /** Error de la consulta (cualquier valor; se muestra con `getErrorMessage`). */
+  /** Error of the query (any value; it is shown with `getErrorMessage`). */
   error?: unknown
   onRetry?: () => void
   emptyState?: ReactNode
-  /** Columna final de acciones; si se omite, no se dibuja. */
+  /** Final column of actions; if it is omitted, it is not drawn. */
   actions?: (row: T) => ReactNode
   actionsHeader?: string
   footer?: ReactNode
-  /** Sin tarjeta propia: la tabla vive dentro de un panel (como en la maqueta). */
+  /** Without its own card: the table lives inside a panel (as in the mockup). */
   bare?: boolean
 }
 
 const SKELETON_ROWS = 3
 
 export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, error, onRetry, emptyState, actions,
-  actionsHeader = 'Acciones', footer, bare = false }: DataTableProps<T>) {
+  actionsHeader = t('actions'), footer, bare = false }: DataTableProps<T>) {
   const wrapper = bare ? styles.bare : styles.wrapper
   const columnCount = columns.length + (actions ? 1 : 0)
   const showSkeleton = loading && rows === undefined
@@ -43,7 +48,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
         <div className={styles.state}>
           <Alert variant="error">
             <p>{getErrorMessage(error)}</p>
-            {onRetry && <Button variant="link" onClick={onRetry}>Reintentar</Button>}
+            {onRetry && <Button variant="link" onClick={onRetry}>{t('retry')}</Button>}
           </Alert>
         </div>
       </div>
@@ -55,11 +60,11 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
       </tr>
     ))
   } else if (!rows || rows.length === 0) {
-    return <div className={wrapper}><div className={styles.state}>{emptyState ?? <p>No hay registros.</p>}</div></div>
+    return <div className={wrapper}><div className={styles.state}>{emptyState ?? <p>{t('noRecords')}</p>}</div></div>
   } else {
     body = rows.map((row) => (
       <tr key={rowKey(row)}>
-        {columns.map((column) => <td key={column.key}>{column.render(row)}</td>)}
+        {columns.map((column) => <td key={column.key} className={column.align && styles.end}>{column.render(row)}</td>)}
         {actions && <td className={styles.actionsCell}>{actions(row)}</td>}
       </tr>
     ))
@@ -67,20 +72,20 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
 
   return (
     <div className={wrapper}>
-      {/* En pantallas angostas la tabla se desplaza en horizontal en vez de romper el diseño. */}
+      {/* On narrow screens the table scrolls horizontally instead of breaking the design. */}
       <div className={styles.scroll} tabIndex={0} role="region" aria-label={caption}>
         <table className={styles.table} aria-busy={loading || undefined}>
           <caption className="visually-hidden">{caption}</caption>
           <thead>
             <tr>
-              {columns.map((column) => <th key={column.key} scope="col">{column.header}</th>)}
+              {columns.map((column) => <th key={column.key} scope="col" className={column.align && styles.end}>{column.header}</th>)}
               {actions && <th scope="col" className={styles.actionsCell}>{actionsHeader}</th>}
             </tr>
           </thead>
           <tbody>{body}</tbody>
         </table>
       </div>
-      {showSkeleton && <span className="visually-hidden" role="status">Cargando…</span>}
+      {showSkeleton && <span className="visually-hidden" role="status">{t('loading')}</span>}
       {footer}
     </div>
   )

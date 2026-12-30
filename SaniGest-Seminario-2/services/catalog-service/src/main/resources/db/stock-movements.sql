@@ -1,8 +1,8 @@
--- Movimientos de existencias recibidos de Billing y Purchasing Service por Kafka (inventory.stock-movements.v1).
--- Idempotente: se ejecuta en cada arranque.
+-- Stock movements received from Billing and Purchasing Service through Kafka (inventory.stock-movements.v1).
+-- Idempotent: it runs on each startup.
 
--- Inbox: un movimiento aplicado por eventId. Deduplica reentregas (el outbox del productor es at-least-once) en la
--- misma transaccion que actualiza current_stock.
+-- Inbox: one movement applied per eventId. It deduplicates redeliveries (the producer's outbox is at-least-once)
+-- in the same transaction that updates current_stock.
 CREATE TABLE IF NOT EXISTS processed_stock_movements (
     event_id      UUID PRIMARY KEY,
     company_id    BIGINT NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS processed_stock_movements (
     processed_at  TIMESTAMPTZ NOT NULL
 );
 
--- Mensajes invalidos (permanentes): se guardan para revision y el offset avanza. Sin payload: solo coordenadas.
+-- Invalid messages (permanent): they are stored for review and the offset advances. Without a payload: only coordinates.
 CREATE TABLE IF NOT EXISTS rejected_stock_messages (
     topic        VARCHAR(249) NOT NULL,
     partition_no INT NOT NULL,

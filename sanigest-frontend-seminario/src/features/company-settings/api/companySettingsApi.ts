@@ -1,7 +1,7 @@
 import { baseApi, companyPath } from '@/shared/api'
 import type { CompanySettingsBody, UpdateCompanySettingsRequest } from '../model/types'
 
-/** Contrato: docs/api/company-settings.md (implementado en company-service y el gateway). */
+/** Contract: docs/api/company-settings.md (implemented in company-service and the gateway). */
 export const companySettingsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getCompanySettings: build.query<CompanySettingsBody, number>({
@@ -9,8 +9,8 @@ export const companySettingsApi = baseApi.injectEndpoints({
       providesTags: (_result, _error, companyId) => [{ type: 'CompanySettings', id: companyId }],
     }),
     /**
-     * No se reintenta (tras un 504 pudo confirmarse). La respuesta reemplaza la caché en lugar de invalidarla: es la
-     * versión recién guardada y un refetch no aportaría nada.
+     * It is not retried (after a 504 it may have been committed). The response replaces the cache instead of
+     * invalidating it: it is the version just saved and a refetch would add nothing.
      */
     updateCompanySettings: build.mutation<CompanySettingsBody, { companyId: number; body: UpdateCompanySettingsRequest }>({
       query: ({ companyId, body }) => ({ url: companyPath(companyId, '/settings'), method: 'PUT', body }),
@@ -19,7 +19,7 @@ export const companySettingsApi = baseApi.injectEndpoints({
           const { data } = await queryFulfilled
           dispatch(companySettingsApi.util.upsertQueryData('getCompanySettings', companyId, data))
         } catch {
-          // El error lo maneja la pantalla.
+          // The screen handles the error.
         }
       },
     }),

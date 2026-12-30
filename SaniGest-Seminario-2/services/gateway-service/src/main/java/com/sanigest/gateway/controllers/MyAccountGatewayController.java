@@ -21,8 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Consultas del usuario autenticado que cruzan empresas: sus empresas (selector de empresa activa) y sus invitaciones
- * pendientes. El usuario sale siempre del JWT que Company Service vuelve a validar; nunca de la URL.
+ * Queries of the authenticated user that span companies: their companies (active company selector) and their pending
+ * invitations. The user always comes from the JWT that Company Service validates again; never from the URL.
  */
 @RestController
 @RequestMapping("/users/me")

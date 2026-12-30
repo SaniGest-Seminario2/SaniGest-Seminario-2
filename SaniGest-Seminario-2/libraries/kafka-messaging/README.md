@@ -14,7 +14,7 @@ Ejecute `mvn install` en `libraries/kafka-messaging` y agregue al servicio:
 </dependency>
 ```
 
-Instale también la librería en el proceso de construcción de la imagen del servicio. El broker local está documentado en `infrastructure/kafka/README.md`.
+Instale también la librería en el proceso de construcción de la imagen del servicio. El broker local se describe en [Broker](#broker).
 
 ## Uso
 
@@ -90,6 +90,21 @@ Subscription s = messaging.subscribeRecords("mi.topic.v1", ConsumerOptions.defau
 - **Logs:** solo topic, partición, offset, intento y nombre simple de la excepción. Nunca la clave, el valor, las cabeceras ni mensajes de excepción. `IncomingRecord.toString()` tampoco los incluye.
 - **Sin productor:** `forConsumers(bootstrap, groupId, properties)` crea la fachada sin productor. En ella, `publish*` devuelve un `CompletionStage` fallido (`IllegalStateException`).
 - **Compatibilidad:** `MessagingService.subscribeRecords` es un método `default` que lanza `UnsupportedOperationException`, de modo que las implementaciones existentes de la interfaz siguen compilando.
+
+## Broker
+
+The local broker and its topics are defined in `compose.yml` (services `kafka` and `kafka-init`). That file is the source of truth for topic names, partitions and retention.
+
+- Inside Compose, connect to `kafka:19092`.
+- From the host machine, connect to `localhost:9092`. Change the port with `KAFKA_PORT` in `.env`.
+- Access is PLAINTEXT, without authentication or encryption. This single-node setup is for local development only.
+
+Production also needs:
+
+- TLS and SASL.
+- ACLs per topic. `company.invitation.delivery.v1` carries encrypted tokens: restrict it to its authorized consumer.
+- `auto.create.topics.enable=false`.
+- `replication.factor >= 3` and `min.insync.replicas >= 2`, so that `acks=all` offers real durability.
 
 ## Organización
 

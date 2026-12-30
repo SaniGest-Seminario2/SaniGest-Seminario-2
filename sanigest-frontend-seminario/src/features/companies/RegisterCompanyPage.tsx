@@ -1,16 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { useAppDispatch } from '@/app/hooks'
 import { selectCompany } from '@/features/company/lastCompany'
 import { sessionApi } from '@/features/session/sessionApi'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
+import { translator } from '@/shared/i18n'
 import { COMPANY_TYPE_LABELS, ECONOMIC_ACTIVITY_LABELS } from '@/shared/types/company'
 import {
   Actions, Alert, Button, LinkButton, OnboardingLayout, onboardingStyles as s, Panel, SelectField, TextField,
 } from '@/shared/ui'
+import { municipalityOptions, provinceOptions } from '@/shared/lib/dominicanPlaces'
 import { formatTaxId, isValidTaxId } from '@/shared/lib/dominicanTaxId'
 import formStyles from './RegisterCompanyPage.module.css'
 import { useCreateCompanyMutation } from './companiesApi'
@@ -18,9 +20,13 @@ import {
   COMPANY_FORM_FIELDS, COMPANY_TYPES, companySchema, ECONOMIC_ACTIVITIES, type CompanyFormInput, type CompanyFormOutput,
 } from './companySchema'
 
-const FORBIDDEN = 'Tu correo debe estar verificado y tu cuenta activa para crear una empresa.'
-const UNCERTAIN = 'No pudimos confirmar si la empresa se creó. Revisa tus empresas antes de intentarlo otra vez.'
+const t = translator('onboarding')
+const common = translator('common')
 
+const FORBIDDEN = t('registerForbidden')
+const UNCERTAIN = t('registerUncertain')
+
+const NO_PLACE = { province: '', municipality: '' }
 const companyTypeOptions = COMPANY_TYPES.map((value) => ({ value, label: COMPANY_TYPE_LABELS[value] }))
 const activityOptions = ECONOMIC_ACTIVITIES.map((value) => ({ value, label: ECONOMIC_ACTIVITY_LABELS[value] }))
 
@@ -29,10 +35,11 @@ export function RegisterCompanyPage() {
   const navigate = useNavigate()
   const [createCompany, { isLoading }] = useCreateCompanyMutation()
   const [formError, setFormError] = useState<string | null>(null)
-  // Candado síncrono contra el doble envío: `isLoading` solo cambia en el siguiente render, así que dos submits seguidos
-  // (doble clic, Enter repetido) pasarían ambos. POST /companies no es idempotente: crearía dos empresas.
+  // Synchronous lock against double submission: `isLoading` only changes on the next render, so two submits in a row
+  // (double click, repeated Enter) would both get through. POST /companies is not idempotent: it would create two
+  // companies.
   const submitting = useRef(false)
-  const { register, handleSubmit, setError, setValue, getValues, trigger, formState: { errors } } = useForm<CompanyFormInput, unknown, CompanyFormOutput>({
+  const { control, register, handleSubmit, setError, setValue, getValues, trigger, formState: { errors } } = useForm<CompanyFormInput, unknown, CompanyFormOutput>({
     resolver: zodResolver(companySchema),
     defaultValues: {
       name: '', legalName: '', taxId: '', companyType: 'PERSONA_JURIDICA', economicActivity: 'COMERCIO',
@@ -45,7 +52,7 @@ export function RegisterCompanyPage() {
     submitting.current = true
     setFormError(null)
     try {
-      // La moneda es fija por ahora (DOP); el backend la valida como código ISO.
+      // The currency is fixed for now (DOP); the backend validates it as an ISO code.
       const company = await createCompany({ ...values, currency: 'DOP' }).unwrap()
       selectCompany(dispatch, company.id)
       navigate('/companies/plan', { replace: true })
@@ -63,7 +70,7 @@ export function RegisterCompanyPage() {
     }
   }
 
-  // El tipo de empresa decide qué documento vale: se revalida si ya se escribió uno.
+  // The company type decides which document is valid: it is revalidated if one was already typed.
   const companyTypeField = register('companyType', {
     onChange: () => { if (getValues('taxId').trim() !== '') void trigger('taxId') },
   })
@@ -73,26 +80,29 @@ export function RegisterCompanyPage() {
     },
   })
 
+  const province = useWatch({ control, name: 'province' })
+
   return (
-    <OnboardingLayout title="Registra tu empresa" subtitle="Completa los datos básicos de tu negocio.">
+    <OnboardingLayout title={t('registerTitle')} subtitle={t('registerSubtitle')}>
       <Panel as="article">
         {formError && <Alert variant="error">{formError}</Alert>}
         <form onSubmit={(event) => void handleSubmit(submit)(event)} noValidate className={s.form}>
           <div className={s.formGrid}>
-            <TextField label="Nombre comercial" placeholder="Ej.: Ferretería El Progreso" required autoComplete="organization" {...register('name')} error={errors.name?.message} />
-            <TextField label="Razón social" placeholder="Ej.: Ferretería El Progreso SRL" hint="Si la dejas vacía se usa el nombre comercial." {...register('legalName')} error={errors.legalName?.message} />
-            <TextField label="RNC o cédula" placeholder="000-00000-0 o 000-0000000-0" required inputMode="numeric" hint="Persona jurídica: RNC (9 dígitos). Persona física: cédula (11) o RNC." {...taxIdField} error={errors.taxId?.message} />
-            <SelectField label="Tipo de empresa" required options={companyTypeOptions} {...companyTypeField} error={errors.companyType?.message} />
-            <SelectField label="Actividad económica" required options={activityOptions} {...register('economicActivity')} error={errors.economicActivity?.message} />
-            <TextField label="Correo de empresa" placeholder="info@tuempresa.com.do" required type="email" autoComplete="email" {...register('email')} error={errors.email?.message} />
-            <TextField label="Provincia" placeholder="Ej.: Santo Domingo" required {...register('province')} error={errors.province?.message} />
-            <TextField label="Municipio" placeholder="Ej.: Santo Domingo Este" required {...register('municipality')} error={errors.municipality?.message} />
+            <TextField label={common('tradeName')} placeholder={t('nameExample')} required autoComplete="organization" {...register('name')} error={errors.name?.message} />
+            <TextField label={common('legalName')} placeholder={t('legalNameExample')} hint={t('legalNameHint')} {...register('legalName')} error={errors.legalName?.message} />
+            <TextField label={common('rncOrCedula')} placeholder={t('taxIdExample')} required inputMode="numeric" hint={t('taxIdHint')} {...taxIdField} error={errors.taxId?.message} />
+            <SelectField label={common('companyType')} required options={companyTypeOptions} {...companyTypeField} error={errors.companyType?.message} />
+            <SelectField label={common('economicActivity')} required options={activityOptions} {...register('economicActivity')} error={errors.economicActivity?.message} />
+            <TextField label={t('companyEmail')} placeholder={t('emailExample')} required type="email" autoComplete="email" {...register('email')} error={errors.email?.message} />
+            <SelectField label={common('province')} required options={provinceOptions(NO_PLACE)} error={errors.province?.message}
+              {...register('province', { onChange: () => setValue('municipality', '') })} />
+            <SelectField label={common('municipality')} required options={municipalityOptions(province, NO_PLACE)} {...register('municipality')} error={errors.municipality?.message} />
           </div>
-          <TextField label="Dirección" placeholder="Calle, número y sector" autoComplete="street-address" {...register('address')} error={errors.address?.message} />
-          <p className={formStyles.note}>Moneda: DOP — Peso dominicano.</p>
+          <TextField label={common('address')} placeholder={common('addressPlaceholder')} autoComplete="street-address" {...register('address')} error={errors.address?.message} />
+          <p className={formStyles.note}>{t('currency')}</p>
           <Actions>
-            <LinkButton to="/" className={s.link}>Cancelar</LinkButton>
-            <Button type="submit" loading={isLoading} loadingText="Registrando…">Registrar empresa</Button>
+            <LinkButton to="/" className={s.link}>{common('cancel')}</LinkButton>
+            <Button type="submit" loading={isLoading} loadingText={t('registering')}>{t('registerCompany')}</Button>
           </Actions>
         </form>
       </Panel>

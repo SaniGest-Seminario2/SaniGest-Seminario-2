@@ -26,7 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Adquisición, caché y renovación del token client credentials contra un endpoint de tokens local. */
+/** Acquisition, caching and renewal of the client credentials token against a local token endpoint. */
 class ServiceTokenProviderTest {
 
     private static final String SECRET = "s3cr3t:con&caracteres";
@@ -88,9 +88,9 @@ class ServiceTokenProviderTest {
         assertEquals("token-1", provider.token());
 
         clock.advance(Duration.ofSeconds(239));
-        assertEquals("token-1", provider.token(), "Aún fuera del margen de 60 s");
+        assertEquals("token-1", provider.token(), "Still outside the 60 s margin");
         clock.advance(Duration.ofSeconds(2));
-        assertEquals("token-2", provider.token(), "Dentro del margen: se renueva");
+        assertEquals("token-2", provider.token(), "Inside the margin: it is renewed");
         assertEquals(2, requests.get());
     }
 
@@ -116,7 +116,7 @@ class ServiceTokenProviderTest {
         } finally {
             pool.shutdownNow();
         }
-        assertEquals(1, requests.get(), "Single-flight: una sola solicitud al endpoint de tokens");
+        assertEquals(1, requests.get(), "Single-flight: only one request to the token endpoint");
     }
 
     @Test
@@ -128,7 +128,7 @@ class ServiceTokenProviderTest {
 
         assertTrue(e.getMessage().contains("401"));
         assertFalse(e.getMessage().contains(SECRET));
-        assertFalse(e.getMessage().contains("Invalid client"), "El cuerpo de error no se propaga");
+        assertFalse(e.getMessage().contains("Invalid client"), "The error body is not propagated");
     }
 
     @Test
@@ -137,14 +137,14 @@ class ServiceTokenProviderTest {
         assertEquals("token-1", provider.token());
 
         status.set(503);
-        clock.advance(Duration.ofSeconds(250)); // dentro del margen de renovación, token aún vigente
+        clock.advance(Duration.ofSeconds(250)); // within the renewal margin, token still valid
         assertEquals("token-1", provider.token());
 
-        clock.advance(Duration.ofSeconds(48)); // a 2 s de exp: ya no se usa
+        clock.advance(Duration.ofSeconds(48)); // 2 s before exp: no longer used
         assertThrows(ServiceTokenException.class, provider::token);
 
         status.set(200);
-        assertTrue(provider.token().startsWith("token-"), "Se recupera cuando el endpoint vuelve");
+        assertTrue(provider.token().startsWith("token-"), "It recovers when the endpoint comes back");
     }
 
     @Test

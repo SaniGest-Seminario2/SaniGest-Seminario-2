@@ -1,9 +1,17 @@
 package com.sanigest.company.dtos;
 
+import com.sanigest.company.enums.FiscalReceiptType;
+
+import java.util.List;
+
 /**
- * Lo que Billing Service necesita de la empresa para enviar una factura: el nombre visible (nombre en facturas o, si
- * está vacío, el comercial), el correo de la empresa, si el envío al emitir está activado, el pie de
- * factura, su RNC y si factura electrónicamente.
+ * What Billing Service needs from the company to send an invoice: the visible name (name on invoices or, if empty, the trade one), the
+ * company's email, whether sending on issue is turned on, the invoice
+ * footer, its RNC, whether it invoices electronically and what the DGII requires on the printed one: legal name and address. Also the
+ * prefixes of its quotes and receipts, the receipts it issues (empty = all), whether the documents carry its email and what its plan
+ * includes.
  */
 public record InvoiceSenderView(Long companyId, String displayName, String email, boolean emailInvoiceOnIssue,
-        String invoiceFooter, String taxId, boolean electronicInvoicing) {}
+        String invoiceFooter, String taxId, boolean electronicInvoicing, String legalName, String address,
+        String municipality, String province, String quotePrefix, boolean collectionReminders,
+        boolean bankReconciliation, String receiptPrefix, List<FiscalReceiptType> receiptTypes, boolean showContact) {}

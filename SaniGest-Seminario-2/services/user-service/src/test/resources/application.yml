@@ -15,11 +15,8 @@ spring:
     init:
       mode: never
 
-eureka:
-  client:
-    enabled: false
 
-# Matriz de servicios como en config-data (las pruebas de gRPC construyen sus propios servidores).
+# Service matrix as in config-data (the gRPC tests build their own servers).
 sanigest:
   keycloak:
     server-url: http://127.0.0.1:1

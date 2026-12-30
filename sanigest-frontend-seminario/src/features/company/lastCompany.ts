@@ -2,9 +2,9 @@ import type { Dispatch } from '@reduxjs/toolkit'
 import { companySelected } from './activeCompanySlice'
 
 /**
- * Empresa abierta en esta pestaña, para que recargar no saque de ella (Keycloak siempre vuelve a `/`). Vive en
- * sessionStorage y se olvida al cerrar sesión: cada inicio de sesión empieza en la bienvenida. Es solo un id (no un secreto); aun así se valida
- * contra las membresías activas antes de usarlo, porque pudo perderse el acceso desde la última visita.
+ * Company open in this tab, so that reloading does not leave it (Keycloak always returns to `/`). It lives in sessionStorage and is forgotten
+ * on logout: each login starts on the welcome page. It is only an id (not a secret); even so it is validated against the active memberships
+ * before using it, because the access may have been lost since the last visit.
  */
 const KEY = 'sanigest.lastCompanyId'
 
@@ -23,20 +23,20 @@ function rememberCompanyId(id: number): void {
   try {
     globalThis.sessionStorage?.setItem(KEY, String(id))
   } catch {
-    // Sin storage (modo privado, cuota): solo se pierde la comodidad.
+    // Without storage (private mode, quota): only the convenience is lost.
   }
 }
 
-/** Al cerrar sesión o volver a iniciarla: el siguiente arranque muestra la bienvenida. */
+/** On logout or on logging in again: the next startup shows the welcome page. */
 export function forgetLastCompany(): void {
   try {
     globalThis.sessionStorage?.removeItem(KEY)
   } catch {
-    // Sin storage no había nada recordado.
+    // Without storage there was nothing remembered.
   }
 }
 
-/** Activa la empresa y la recuerda. La validación del id está en el `prepare` de `companySelected`. */
+/** Activates the company and remembers it. The id's validation is in the `prepare` of `companySelected`. */
 export function selectCompany(dispatch: Dispatch, id: number): void {
   dispatch(companySelected(id))
   rememberCompanyId(id)

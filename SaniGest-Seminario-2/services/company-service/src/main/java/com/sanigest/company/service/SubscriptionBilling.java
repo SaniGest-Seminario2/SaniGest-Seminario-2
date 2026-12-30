@@ -2,6 +2,7 @@ package com.sanigest.company.service;
 
 import com.sanigest.company.config.SubscriptionProperties;
 import com.sanigest.company.dtos.CheckoutResult;
+import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.dtos.RenewalCharge;
 import com.sanigest.company.dtos.SubscriptionView;
 import com.sanigest.company.entity.SubscriptionCheckout;
@@ -18,8 +19,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
- * Coordina la pasarela con {@link SubscriptionService}: leer → cobrar <b>sin</b> transacción → aplicar. Si el proceso
- * cae después de cobrar, repetir la operación usa la misma clave y no cobra dos veces.
+ * Coordinates the gateway with {@link SubscriptionService}: read → charge <b>without</b> a transaction → apply. If
+ * the process crashes after charging, repeating the operation uses the same key and does not charge twice.
  */
 @Component
 public class SubscriptionBilling {
@@ -59,6 +60,10 @@ public class SubscriptionBilling {
         return service.updateRenewal(companyId, actorId, autoRenew, plan);
     }
 
+    public void contactSupport(Long companyId, CurrentUserIdentity actor, String message) {
+        service.contactSupport(companyId, actor, message);
+    }
+
     public void useAssistantQuestion(Long companyId, UUID actorId) {
         service.useAssistantQuestion(companyId, actorId);
     }
@@ -67,7 +72,7 @@ public class SubscriptionBilling {
         service.returnAssistantQuestion(companyId, actorId);
     }
 
-    /** Un fallo en una empresa no detiene a las demás; se reintenta en la siguiente ronda con la misma clave. */
+    /** A failure in one company does not stop the others; it is retried in the next round with the same key. */
     public void renewDue() {
         if (gateway == null) {
             return;
@@ -77,7 +82,21 @@ public class SubscriptionBilling {
                 service.applyRenewal(charge, gateway.charge(charge.idempotencyKey(), charge.amount(),
                     SubscriptionProperties.CURRENCY, charge.cardToken()));
             } catch (RuntimeException e) {
-                log.error("No se pudo renovar la suscripción: companyId={}", charge.companyId(), e);
+                log.error("Could not renew the subscription: companyId={}", charge.companyId(), e);
+            }
+        }
+    }
+
+    /** Expiry notices. Without a gateway there are none: nothing is blocked and nobody could pay. */
+    public void notifyDue() {
+        if (gateway == null) {
+            return;
+        }
+        for (Long companyId : service.companiesWithDueNotice(BATCH)) {
+            try {
+                service.sendDueNotice(companyId);
+            } catch (RuntimeException e) {
+                log.error("Could not notify the expiry: companyId={}", companyId, e);
             }
         }
     }

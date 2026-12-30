@@ -1,6 +1,6 @@
 package com.sanigest.customer.enums;
 
-/** Condición de pago habitual del cliente. */
+/** The customer's usual payment terms. */
 public enum PaymentTerm {
     CASH, CREDIT, BOTH
 }

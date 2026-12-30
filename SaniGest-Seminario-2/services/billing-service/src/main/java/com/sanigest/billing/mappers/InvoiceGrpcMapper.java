@@ -3,6 +3,7 @@ package com.sanigest.billing.mappers;
 import static com.sanigest.billing.utils.Texts.blankToNull;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.billing.dtos.CashPayment;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.FiscalSequences;
 import com.sanigest.billing.dtos.InvoiceCommand;
@@ -13,14 +14,19 @@ import com.sanigest.billing.dtos.InvoiceTotals;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.InvoiceLine;
+import com.sanigest.billing.entity.IssuerDetails;
+import com.sanigest.billing.entity.SaleTaxes;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceListStatus;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceSort;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.SimulatedResult;
 import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.billing.service.InvoiceService;
+import com.sanigest.billing.service.VoidedRangeService;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
@@ -35,6 +41,7 @@ import com.sanigest.contract.billing.v1.InvoiceSummary;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
+import com.sanigest.contract.billing.v1.VoidedFiscalRange;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -46,6 +53,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -54,15 +62,15 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
- * Traduce entre el contrato gRPC y el dominio. Interpreta la <b>forma</b> (UUID, fechas AAAA-MM-DD, decimales sin
- * signo ni exponente, enums) y después aplica {@link InvoicePolicy}; responde un único INVALID_ARGUMENT con todos los
- * errores ({@code campo: mensaje; ...}, rutas como {@code lines[0].quantity}). Un enum {@code UNSPECIFIED} es "sin
- * valor"; uno desconocido, un error.
+ * Translates between the gRPC contract and the domain. It interprets the <b>form</b> (UUID, dates YYYY-MM-DD,
+ * decimals without sign or exponent, enums) and then applies {@link InvoicePolicy}; it answers a single
+ * INVALID_ARGUMENT with all the errors ({@code campo: mensaje; ...}, paths like {@code lines[0].quantity}). An
+ * {@code UNSPECIFIED} enum is "no value"; an unknown one, an error.
  */
 @Component
 public class InvoiceGrpcMapper {
 
-    /** Sin signo ni exponente; el número de decimales y los rangos los valida {@link InvoicePolicy}. */
+    /** Without sign or exponent; {@link InvoicePolicy} validates the number of decimals and the ranges. */
     private static final Pattern DECIMAL = Pattern.compile("^\\d{1,18}(\\.\\d{1,10})?$");
     static final String INVALID_UUID = "Debe ser un UUID válido";
     static final String INVALID_DATE = "Debe ser una fecha AAAA-MM-DD";
@@ -71,10 +79,12 @@ public class InvoiceGrpcMapper {
     private static final String STATUS = "INVOICE_STATUS_";
     private static final String RECEIPT_TYPE = "INVOICE_RECEIPT_TYPE_";
     private static final String PAYMENT_CONDITION = "INVOICE_PAYMENT_CONDITION_";
+    private static final String METHOD = "PAYMENT_METHOD_";
+    private static final String INCOME_TYPE = "INCOME_TYPE_";
     static final String PAYMENT_STATUS = "INVOICE_PAYMENT_STATUS_";
     private static final String PRODUCT_TYPE = "INVOICE_PRODUCT_TYPE_";
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public CreateInvoiceCommand toCommand(CreateInvoiceRequest request) {
         var errors = new ValidationErrors();
         var values = toValues(request.getInvoice(), errors);
@@ -85,9 +95,10 @@ public class InvoiceGrpcMapper {
     }
 
     /**
-     * Mismos campos y reglas que el alta.
+     * Same fields and rules as creation.
      *
-     * @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}; NOT_FOUND si el id no es un UUID
+     * @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...}; NOT_FOUND if the id is not a
+     * UUID
      */
     public UpdateInvoiceCommand toCommand(UpdateInvoiceRequest request) {
         UUID id = toInvoiceId(request.getInvoiceId());
@@ -99,8 +110,8 @@ public class InvoiceGrpcMapper {
     }
 
     /**
-     * Un id que no es un UUID no identifica a ninguna factura: NOT_FOUND, como cualquier otra inexistente. Se exige la
-     * forma canónica de 36 caracteres ({@code UUID.fromString} acepta formas abreviadas).
+     * An id that is not a UUID does not identify any invoice: NOT_FOUND, like any other nonexistent one. The canonical
+     * 36-character form is required ({@code UUID.fromString} accepts abbreviated forms).
      */
     public UUID toInvoiceId(String value) {
         UUID id = canonicalUuid(value);
@@ -108,7 +119,7 @@ public class InvoiceGrpcMapper {
         return id;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public InvoiceQuery toQuery(ListInvoicesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
@@ -141,10 +152,6 @@ public class InvoiceGrpcMapper {
 
     private InvoiceCommand toValues(InvoiceInput input, ValidationErrors errors) {
         if (input.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-        var lines = new ArrayList<InvoiceLineCommand>();
-        for (int i = 0; i < input.getLinesCount(); i++) {
-            lines.add(line(input.getLines(i), "lines[" + i + "].", errors));
-        }
         var values = new InvoiceCommand(
             input.getCompanyId(),
             uuid(input.getCustomerId(), "customerId", errors),
@@ -155,9 +162,43 @@ public class InvoiceGrpcMapper {
             date(input.getDueDate(), "dueDate", errors),
             blankToNull(input.getNotes()),
             toDomain(InvoiceStatus.class, input.getStatus(), STATUS, null, "status", errors),
-            lines);
+            lines(input.getLinesList(), errors),
+            new CashPayment(
+                toDomain(PaymentMethod.class, input.getPaymentMethod(), METHOD, null, "paymentMethod", errors),
+                uuid(input.getPaymentAccountId(), "paymentAccount", errors),
+                blankToNull(input.getPaymentReference())),
+            incomeType(input.getIncomeType(), errors),
+            taxes(input.getTaxes(), errors));
         InvoicePolicy.validate(values, errors);
         return values;
+    }
+
+    /** Without a value, {@code null}: from operations. */
+    static IncomeType incomeType(com.sanigest.contract.billing.v1.IncomeType value, ValidationErrors errors) {
+        return toDomain(IncomeType.class, value, INCOME_TYPE, null, "incomeType", errors);
+    }
+
+    static com.sanigest.contract.billing.v1.IncomeType incomeType(IncomeType value) {
+        return proto(com.sanigest.contract.billing.v1.IncomeType.class, INCOME_TYPE, value);
+    }
+
+    /** What is absent is zero. */
+    private static SaleTaxes taxes(com.sanigest.contract.billing.v1.SaleTaxes t, ValidationErrors errors) {
+        return new SaleTaxes(decimal(t.getSelectiveTax(), "taxes.selectiveTax", errors),
+            decimal(t.getOtherTaxes(), "taxes.otherTaxes", errors), decimal(t.getLegalTip(), "taxes.legalTip", errors));
+    }
+
+    static com.sanigest.contract.billing.v1.SaleTaxes taxes(SaleTaxes t) {
+        return com.sanigest.contract.billing.v1.SaleTaxes.newBuilder().setSelectiveTax(money(t.selectiveTax()))
+            .setOtherTaxes(money(t.otherTaxes())).setLegalTip(money(t.legalTip())).build();
+    }
+
+    static List<InvoiceLineCommand> lines(List<InvoiceLineInput> input, ValidationErrors errors) {
+        var lines = new ArrayList<InvoiceLineCommand>();
+        for (int i = 0; i < input.size(); i++) {
+            lines.add(line(input.get(i), "lines[" + i + "].", errors));
+        }
+        return lines;
     }
 
     private static InvoiceLineCommand line(InvoiceLineInput line, String path, ValidationErrors errors) {
@@ -166,18 +207,23 @@ public class InvoiceGrpcMapper {
             uuid(line.getProductId(), path + "productId", errors),
             decimal(line.getQuantity(), path + "quantity", errors),
             decimal(line.getUnitPrice(), path + "unitPrice", errors),
-            // Sin descuento es 0, salvo que el valor enviado sea inválido (ya informado).
+            // Without a discount it is 0, unless the value sent is invalid (already reported).
             discount == null && line.getDiscountPercent().isBlank() ? BigDecimal.ZERO : discount,
             decimal(line.getItbisRate(), path + "itbisRate", errors),
             line.getItbisExempt());
     }
 
-    /** @param electronic su envío a la DGII; {@code null} si no es electrónica */
+    /** @param electronic its submission to the DGII; {@code null} if it is not electronic */
     public InvoiceResponse toResponse(Invoice i, com.sanigest.billing.entity.ElectronicInvoice electronic) {
         var response = toResponse(i);
         if (electronic == null) {
             return response;
         }
+        return response.toBuilder().setElectronic(electronic(electronic)).build();
+    }
+
+    static com.sanigest.contract.billing.v1.ElectronicInvoice electronic(
+            com.sanigest.billing.entity.ElectronicInvoice electronic) {
         var detail = com.sanigest.contract.billing.v1.ElectronicInvoice.newBuilder()
             .setStatus(electronicStatus(electronic))
             .setMessage(orEmpty(electronic.getMessage()))
@@ -185,10 +231,10 @@ public class InvoiceGrpcMapper {
             .setQrUrl(orEmpty(electronic.getQrUrl()))
             .setSimulated(electronic.isSimulated());
         if (electronic.getSignedAt() != null) detail.setSignedAt(timestamp(electronic.getSignedAt()));
-        return response.toBuilder().setElectronic(detail).build();
+        return detail.build();
     }
 
-    /** Añade a cada fila del listado su estado ante la DGII. */
+    /** Adds to each row of the list its status with the DGII. */
     public ListInvoicesResponse withElectronicStatus(ListInvoicesResponse response,
             Map<UUID, com.sanigest.billing.entity.ElectronicInvoice> electronic) {
         if (electronic.isEmpty()) {
@@ -214,10 +260,29 @@ public class InvoiceGrpcMapper {
                 .setNext(s.next()).setRangeEnd(s.rangeEnd() == null ? 0 : s.rangeEnd())
                 .setExpiresOn(s.expiresOn() == null ? "" : s.expiresOn().toString()));
         }
+        for (var v : view.voids()) {
+            var range = VoidedFiscalRange.newBuilder().setId(v.getId().toString()).setSeries(v.getSeries())
+                .setFrom(v.getFrom()).setTo(v.getTo()).setReason(v.getReason()).setCreatedBy(v.getCreatedByName())
+                .setCreatedAt(timestamp(v.getCreatedAt())).setMessage(v.getMessage() == null ? "" : v.getMessage())
+                .setDgiiType(v.getType() == null ? "" : v.getType().code());
+            if (v.getStatus() != null) {
+                range.setStatus(ElectronicInvoiceStatus.valueOf("ELECTRONIC_INVOICE_STATUS_" + v.getStatus().name()));
+            }
+            builder.addVoids(range);
+        }
         return builder.build();
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT si no es AAAA-MM-DD; {@code null} si está vacía */
+    /** @throws ServiceException NOT_FOUND if it is not a UUID, like a voiding that does not exist */
+    public UUID toVoidId(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(ErrorCode.NOT_FOUND, VoidedRangeService.NOT_FOUND);
+        }
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT if it is not YYYY-MM-DD; {@code null} if it is empty */
     public LocalDate toExpiresOn(String value) {
         var errors = new ValidationErrors();
         var date = date(value, "expiresOn", errors);
@@ -245,36 +310,64 @@ public class InvoiceGrpcMapper {
             .setCustomerId(i.getCustomerId().toString())
             .setCustomerName(i.getCustomerName())
             .setCustomerTaxId(orEmpty(i.getCustomerTaxId()))
+            .setIssuerName(orEmpty(i.getIssuerName()))
+            .setIssuerTaxId(orEmpty(i.getIssuerTaxId()))
             .setPaymentCondition(proto(InvoicePaymentCondition.class, PAYMENT_CONDITION, i.getPaymentCondition()))
             .setIssueDate(i.getIssueDate().toString())
             .setDueDate(i.getDueDate() == null ? "" : i.getDueDate().toString())
             .setNotes(orEmpty(i.getNotes()))
+            .setPaymentAccountId(i.getPaymentAccountId() == null ? "" : i.getPaymentAccountId().toString())
+            .setPaymentReference(orEmpty(i.getPaymentReference()))
             .setSubtotal(money(i.getSubtotal()))
             .setDiscount(money(i.getDiscount()))
             .setItbis(money(i.getItbis()))
             .setTotal(money(i.getTotal()))
             .setBalance(money(i.getBalance()))
+            .setCredited(money(i.getCredited()))
+            .setIsrWithheld(money(i.getIsrWithheld()))
+            .setItbisWithheld(money(i.getItbisWithheld()))
+            .setIncomeType(incomeType(i.getIncomeType()))
+            .setTaxes(taxes(i.getTaxes()))
             .setPaymentStatus(paymentStatus(i))
             .setCreatedBy(i.getCreatedBy().toString())
             .setVersion(i.getVersion());
+        if (i.getIssuerDetails() != null) builder.setIssuer(issuer(i.getIssuerDetails()));
+        if (i.getQuoteId() != null) builder.setQuoteId(i.getQuoteId().toString()).setQuoteNumber(i.getQuoteNumber());
+        if (i.getRecurringInvoiceId() != null) builder.setRecurringInvoiceId(i.getRecurringInvoiceId().toString());
+        if (i.getNcfExpiresOn() != null) builder.setNcfExpiresOn(i.getNcfExpiresOn().toString());
+        if (i.getPaymentMethod() != null) {
+            builder.setPaymentMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD,
+                i.getPaymentMethod()));
+        }
         for (InvoiceLine line : i.getLines()) {
-            builder.addLines(com.sanigest.contract.billing.v1.InvoiceLine.newBuilder()
-                .setProductId(line.getProductId().toString())
-                .setProductName(line.getProductName())
-                .setProductType(proto(InvoiceProductType.class, PRODUCT_TYPE, line.getProductType()))
-                .setQuantity(quantity(line.getQuantity()))
-                .setUnitPrice(money(line.getUnitPrice()))
-                .setDiscountPercent(money(line.getDiscountPercent()))
-                .setItbisRate(money(line.getItbisRate()))
-                .setItbisExempt(line.isItbisExempt())
-                .setSubtotal(money(line.getSubtotal()))
-                .setDiscount(money(line.getDiscount()))
-                .setItbis(money(line.getItbis()))
-                .setTotal(money(line.getTotal())));
+            builder.addLines(line(line));
         }
         if (i.getCreatedAt() != null) builder.setCreatedAt(timestamp(i.getCreatedAt()));
         if (i.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(i.getUpdatedAt()));
         return builder.build();
+    }
+
+    static com.sanigest.contract.billing.v1.IssuerDetails issuer(IssuerDetails d) {
+        return com.sanigest.contract.billing.v1.IssuerDetails.newBuilder().setLegalName(orEmpty(d.legalName()))
+            .setAddress(orEmpty(d.address())).setMunicipality(orEmpty(d.municipality()))
+            .setProvince(orEmpty(d.province())).setEmail(orEmpty(d.email())).build();
+    }
+
+    static com.sanigest.contract.billing.v1.InvoiceLine line(InvoiceLine line) {
+        return com.sanigest.contract.billing.v1.InvoiceLine.newBuilder()
+            .setProductId(line.getProductId().toString())
+            .setProductName(line.getProductName())
+            .setProductType(proto(InvoiceProductType.class, PRODUCT_TYPE, line.getProductType()))
+            .setQuantity(quantity(line.getQuantity()))
+            .setUnitPrice(money(line.getUnitPrice()))
+            .setDiscountPercent(money(line.getDiscountPercent()))
+            .setItbisRate(money(line.getItbisRate()))
+            .setItbisExempt(line.isItbisExempt())
+            .setSubtotal(money(line.getSubtotal()))
+            .setDiscount(money(line.getDiscount()))
+            .setItbis(money(line.getItbis()))
+            .setTotal(money(line.getTotal()))
+            .setUnit(orEmpty(line.getUnit())).build();
     }
 
     public InvoiceSummary toSummary(Invoice i) {
@@ -288,6 +381,7 @@ public class InvoiceGrpcMapper {
             .setPaymentCondition(proto(InvoicePaymentCondition.class, PAYMENT_CONDITION, i.getPaymentCondition()))
             .setTotal(money(i.getTotal()))
             .setBalance(money(i.getBalance()))
+            .setCredited(money(i.getCredited()))
             .setPaymentStatus(paymentStatus(i))
             .setStatus(proto(com.sanigest.contract.billing.v1.InvoiceStatus.class, STATUS, i.getStatus()))
             .build();
@@ -310,7 +404,7 @@ public class InvoiceGrpcMapper {
         return response.build();
     }
 
-    /** Compartidos con {@link ReceivableGrpcMapper}: mismas reglas de forma en todo el servicio. */
+    /** Shared with {@link ReceivableGrpcMapper}: same form rules throughout the service. */
     static InvoicePaymentStatus paymentStatus(Invoice i) {
         return i.getPaymentStatus() == null ? InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_UNSPECIFIED
             : proto(InvoicePaymentStatus.class, PAYMENT_STATUS, i.getPaymentStatus());
@@ -322,7 +416,7 @@ public class InvoiceGrpcMapper {
         }
     }
 
-    /** Vacío ⇒ {@code null}; un valor que no es un UUID canónico se informa en {@code field}. */
+    /** Empty ⇒ {@code null}; a value that is not a canonical UUID is reported on {@code field}. */
     static UUID uuid(String value, String field, ValidationErrors errors) {
         if (value == null || value.isBlank()) return null;
         UUID id = canonicalUuid(value.strip());
@@ -336,7 +430,7 @@ public class InvoiceGrpcMapper {
             UUID id = UUID.fromString(value);
             if (id.toString().equals(value.toLowerCase(Locale.ROOT))) return id;
         } catch (IllegalArgumentException ignored) {
-            // inválido
+            // invalid
         }
         return null;
     }
@@ -361,7 +455,7 @@ public class InvoiceGrpcMapper {
         return new BigDecimal(text);
     }
 
-    /** Los enums del contrato llevan prefijo ({@code INVOICE_STATUS_DRAFT}); los del dominio no. */
+    /** The contract's enums are prefixed ({@code INVOICE_STATUS_DRAFT}); the domain's are not. */
     static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
             String field, ValidationErrors errors) {
         String name = proto.name();
@@ -374,12 +468,12 @@ public class InvoiceGrpcMapper {
         return Enum.valueOf(type, prefix + domain.name());
     }
 
-    /** Dinero, porcentajes y tasas: siempre con 2 decimales ({@code "18.00"}). */
+    /** Money, percentages and rates: always with 2 decimals ({@code "18.00"}). */
     static String money(BigDecimal value) {
         return value.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 
-    /** Cantidad sin ceros a la derecha ({@code "2"}, {@code "2.5"}). */
+    /** Quantity without trailing zeros ({@code "2"}, {@code "2.5"}). */
     private static String quantity(BigDecimal value) {
         BigDecimal stripped = value.stripTrailingZeros();
         return (stripped.scale() < 0 ? stripped.setScale(0) : stripped).toPlainString();

@@ -16,7 +16,7 @@ import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Test;
 
-/** Publicación sin broker: {@link MockProducer} con confirmaciones manuales. */
+/** Publishing without a broker: {@link MockProducer} with manual confirmations. */
 class KafkaEventPublisherTest {
 
     record SampleEvent(String id, String name) implements DomainEvent {}
@@ -33,7 +33,7 @@ class KafkaEventPublisherTest {
         ProducerRecord<String, String> sent = producer.history().getFirst();
         assertEquals("evt-1", sent.key());
         assertEquals("topic.a", sent.topic());
-        assertFalse(result.isDone(), "no se confirma antes de la respuesta del broker");
+        assertFalse(result.isDone(), "not confirmed before the broker's response");
         producer.completeNext();
         assertNull(result.get());
     }
@@ -55,7 +55,7 @@ class KafkaEventPublisherTest {
         CompletableFuture<Void> result = publisher.publishSerialized("topic.b", "inv-1", "e-3", json).toCompletableFuture();
 
         ProducerRecord<String, String> sent = producer.history().getFirst();
-        assertEquals(json, sent.value(), "sin reserializar ni escapar");
+        assertEquals(json, sent.value(), "without reserializing or escaping");
         assertEquals("inv-1", sent.key());
         assertEquals("e-3", header(sent));
         assertFalse(result.isDone());
@@ -69,7 +69,7 @@ class KafkaEventPublisherTest {
             var result = publisher.publishSerialized("t", "k", "e", invalid).toCompletableFuture();
             var error = assertThrows(ExecutionException.class, result::get);
             assertInstanceOf(IllegalArgumentException.class, error.getCause());
-            assertFalse(error.getCause().getMessage().contains("roto"), "el mensaje no cita el payload");
+            assertFalse(error.getCause().getMessage().contains("roto"), "the message does not quote the payload");
         }
         assertTrue(producer.history().isEmpty());
     }
@@ -77,7 +77,7 @@ class KafkaEventPublisherTest {
     @Test
     void brokerErrorPropagatesToCaller() {
         var result = publisher.publishSerialized("t", "k", "e", "{}").toCompletableFuture();
-        producer.errorNext(new TimeoutException("sin broker"));
+        producer.errorNext(new TimeoutException("no broker"));
 
         var error = assertThrows(ExecutionException.class, result::get);
         assertInstanceOf(TimeoutException.class, error.getCause());

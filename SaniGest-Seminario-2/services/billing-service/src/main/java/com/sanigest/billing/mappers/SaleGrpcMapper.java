@@ -35,8 +35,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Traduce entre el contrato gRPC de ventas y el dominio, con las mismas reglas de forma que {@link InvoiceGrpcMapper}
- * (UUID canónico, fechas AAAA-MM-DD, enums con prefijo). Un único INVALID_ARGUMENT con todos los errores.
+ * Translates between the sales gRPC contract and the domain, with the same form rules as {@link InvoiceGrpcMapper}
+ * (canonical UUID, dates YYYY-MM-DD, prefixed enums). A single INVALID_ARGUMENT with all the errors.
  */
 @Component
 public class SaleGrpcMapper {
@@ -74,7 +74,7 @@ public class SaleGrpcMapper {
         return query;
     }
 
-    /** Un id que no es un UUID canónico no identifica a ninguna venta: NOT_FOUND. */
+    /** An id that is not a canonical UUID does not identify any sale: NOT_FOUND. */
     public UUID toInvoiceId(String value) {
         var errors = new ValidationErrors();
         UUID id = value == null || value.isBlank() ? null : uuid(value, "invoiceId", errors);
@@ -93,7 +93,8 @@ public class SaleGrpcMapper {
             .setIssueDate(i.getIssueDate().toString())
             .setPaymentCondition(proto(InvoicePaymentCondition.class, PAYMENT_CONDITION, i.getPaymentCondition()))
             .setTotal(money(i.getTotal()))
-            .setCollected(money(i.getTotal().subtract(i.getBalance())))
+            .setCollected(money(i.getCollected()))
+            .setCredited(money(i.getCredited()))
             .setBalance(money(i.getBalance()))
             .setPaymentStatus(paymentStatus(i))
             .build();

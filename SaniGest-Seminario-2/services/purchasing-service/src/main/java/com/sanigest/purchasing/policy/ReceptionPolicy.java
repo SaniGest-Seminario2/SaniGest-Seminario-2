@@ -8,8 +8,8 @@ import java.util.HashSet;
 import java.util.UUID;
 
 /**
- * Forma de una recepción, sin estado: lo que depende de la compra (productos, pendiente, versión) y de la fecha de hoy lo
- * comprueba {@code ReceptionService}. Los valores que el mapper no pudo interpretar llegan {@code null} y ya informados.
+ * Form of a receipt of goods, without state: {@code ReceptionService} checks what depends on the purchase (products,
+ * pending, version) and on today's date. The values the mapper could not parse arrive {@code null} and already reported.
  */
 public final class ReceptionPolicy {
 

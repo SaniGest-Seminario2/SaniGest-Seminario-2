@@ -1,8 +1,10 @@
 package com.sanigest.purchasing.entity;
 
+import com.sanigest.purchasing.dtos.OpeningPayable;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchaseLineCommand;
 import com.sanigest.purchasing.enums.AssetCategory;
+import com.sanigest.purchasing.enums.CostType;
 import com.sanigest.purchasing.enums.ExpenseCategory;
 import com.sanigest.purchasing.enums.PaymentCondition;
 import com.sanigest.purchasing.enums.PaymentStatus;
@@ -10,12 +12,15 @@ import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceiptType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.enums.SupplierNoteKind;
+import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 import com.sanigest.purchasing.policy.PurchaseCalculator;
 import com.sanigest.purchasing.utils.SearchText;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -40,17 +45,19 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
- * Compra, gasto o activo de una empresa. Pertenece siempre a un único {@code companyId}: toda consulta debe filtrar
- * por él. Un borrador ({@code DRAFT}) se edita; un registro ({@code REGISTERED}) es inmutable.
+ * A company's purchase, expense or asset. It always belongs to a single {@code companyId}: every query must filter by
+ * it. A draft ({@code DRAFT}) can be edited; a registered one ({@code REGISTERED}) is immutable.
  * <p>
- * Los importes los calcula {@link PurchaseCalculator} al asignar los valores. {@code supplierName} y el nombre de cada
- * producto se guardan al escribir. {@code concept}, {@code lineCount} y {@code searchText} son derivados para el
- * listado (evitan leer las líneas de cada fila). {@code paymentStatus} y {@code balance} los mueven los pagos de Cuentas
- * por pagar ({@link #applyPayment}).
+ * {@link PurchaseCalculator} calculates the amounts when the values are assigned. {@code supplierName} and each
+ * product's name are stored when writing. {@code concept}, {@code lineCount} and {@code searchText} are derived for the
+ * list (they avoid reading each row's lines). {@code paymentStatus} and {@code balance} are moved by the payments in
+ * Cuentas por pagar ({@link #applyPayment}) and by the supplier notes ({@link #applyNote}).
  */
 @Entity
 @Table(name = "purchases")
 public class Purchase {
+
+    static final String OPENING_CONCEPT = "Saldo inicial";
 
     @Id
     private UUID id;
@@ -58,7 +65,7 @@ public class Purchase {
     @Column(name = "company_id", nullable = false, updatable = false)
     private long companyId;
 
-    /** Correlativo por empresa ({@code CMP-000123}); se asigna en el alta y no cambia. */
+    /** Sequence per company ({@code CMP-000123}); it is assigned on creation and does not change. */
     @Column(nullable = false, updatable = false, length = 20)
     private String number;
 
@@ -99,6 +106,22 @@ public class Purchase {
     @Column(length = 1000)
     private String notes;
 
+    /** How it was paid in cash; {@code null} on credit and in those registered before it was requested. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", length = 20)
+    private SupplierPaymentMethod paymentMethod;
+
+    /** Money account (Billing Service) it came out of; {@code null} like {@code paymentMethod}. */
+    @Column(name = "payment_account_id")
+    private UUID paymentAccountId;
+
+    @Column(name = "payment_reference", length = 50)
+    private String paymentReference;
+
+    /** What was withheld when paying in cash; on credit each payment carries it ({@link SupplierPayment#getWithholding}). */
+    @Embedded
+    private Withholding cashWithholding;
+
     @ElementCollection
     @CollectionTable(name = "purchase_lines", joinColumns = @JoinColumn(name = "purchase_id"))
     @OrderColumn(name = "line_index")
@@ -128,6 +151,15 @@ public class Purchase {
     @Column(name = "expense_itbis_rate", precision = 5, scale = 2)
     private BigDecimal expenseItbisRate;
 
+    /** The 606's expense type; earlier records take the usual one in db/purchases.sql. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cost_type", length = 30)
+    private CostType costType;
+
+    /** Part of the amount without ITBIS that is services; the rest is goods ({@link #getGoodsAmount}). */
+    @Column(name = "services_amount", precision = 18, scale = 2)
+    private BigDecimal servicesAmount;
+
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal subtotal;
 
@@ -137,28 +169,47 @@ public class Purchase {
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal itbis;
 
+    /** {@code null} in the records without any of these amounts. */
+    @Embedded
+    private PurchaseTaxes taxes;
+
+    /** Amount without ITBIS, ITBIS and what {@link PurchaseTaxes#added} adds. */
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal total;
 
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal balance;
 
+    /** Sum of its credit and debit notes ({@link #applyNote}); {@code null} in earlier records. */
+    @Column(precision = 18, scale = 2)
+    private BigDecimal credited;
+
+    @Column(precision = 18, scale = 2)
+    private BigDecimal debited;
+
+    /** Sum of what was withheld from the supplier in its payments; {@code null} in earlier records. */
+    @Column(name = "isr_withheld", precision = 18, scale = 2)
+    private BigDecimal isrWithheld;
+
+    @Column(name = "itbis_withheld", precision = 18, scale = 2)
+    private BigDecimal itbisWithheld;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", length = 20)
     private PaymentStatus paymentStatus;
 
-    /** Concepto del gasto o primera línea, para el listado. */
+    /** The expense's concept or the first line, for the list. */
     @Column(nullable = false, length = 200)
     private String concept;
 
     @Column(name = "line_count", nullable = false)
     private int lineCount;
 
-    /** Número, concepto, líneas, proveedor y factura sin acentos ni mayúsculas ({@link SearchText}). */
+    /** Number, concept, lines, supplier and invoice without accents or uppercase ({@link SearchText}). */
     @Column(name = "search_text", nullable = false, columnDefinition = "text")
     private String searchText;
 
-    /** Clave del alta; única por empresa (índice parcial en db/purchases.sql). */
+    /** Creation key; unique per company (partial index in db/purchases.sql). */
     @Column(name = "idempotency_key", updatable = false)
     private UUID idempotencyKey;
 
@@ -177,9 +228,10 @@ public class Purchase {
     protected Purchase() {}
 
     /**
-     * Crea un borrador o registro a partir de un comando ya validado por {@code PurchasePolicy}.
+     * Creates a draft or a registered document from a command already validated by
+     * {@code PurchasePolicy}.
      *
-     * @param productNames nombre de cada producto de las líneas (compras), ya comprobados en el catálogo
+     * @param productNames name of each product of the lines (purchases), already checked in the catalog
      */
     public static Purchase create(PurchaseCommand command, String number, String supplierName,
             Map<UUID, String> productNames, UUID idempotencyKey, UUID createdBy) {
@@ -195,17 +247,47 @@ public class Purchase {
     }
 
     /**
-     * Reemplaza todo lo editable de un borrador, incluido el tipo. La empresa, el número, el autor y la fecha de alta
-     * no cambian. Hibernate sube la versión solo si algún valor es distinto.
+     * Replaces everything editable in a draft, including the type. The company, the number, the author and the
+     * creation date do not change. Hibernate raises the version only if some value is different.
      */
     public void update(PurchaseCommand values, String supplierName, Map<UUID, String> productNames) {
         if (values.companyId() != companyId) {
-            throw new IllegalArgumentException("Un registro no puede cambiar de empresa");
+            throw new IllegalArgumentException("A record cannot change company");
         }
         if (status != PurchaseStatus.DRAFT) {
-            throw new IllegalStateException("Un registro es inmutable");
+            throw new IllegalStateException("A registered record is immutable");
         }
         assign(values, supplierName, productNames);
+    }
+
+    /** What was already owed to a supplier ({@link PurchaseStatus#OPENING_BALANCE}), already validated by {@code OpeningPayablePolicy}. */
+    public static Purchase openingBalance(long companyId, OpeningPayable values, Supplier supplier, UUID createdBy) {
+        var purchase = new Purchase();
+        purchase.id = UUID.randomUUID();
+        purchase.companyId = companyId;
+        purchase.number = values.number();
+        purchase.createdBy = Objects.requireNonNull(createdBy, "createdBy");
+        purchase.type = values.type();
+        purchase.status = PurchaseStatus.OPENING_BALANCE;
+        purchase.supplierId = supplier.getId();
+        purchase.supplierName = supplier.getName();
+        purchase.documentDate = values.documentDate();
+        purchase.supplierInvoiceNumber = values.number();
+        purchase.receiptType = ReceiptType.OTRO;
+        purchase.paymentCondition = PaymentCondition.CREDIT;
+        purchase.dueDate = values.dueDate();
+        purchase.concept = OPENING_CONCEPT;
+        purchase.subtotal = values.balance().subtract(values.itbis());
+        purchase.discount = PurchaseCalculator.ZERO;
+        purchase.itbis = values.itbis();
+        purchase.total = values.balance();
+        purchase.balance = values.balance();
+        purchase.paymentStatus = PaymentStatus.PENDING;
+        // What decides whether it accepts withholding ISR when paying it, as in a registered document.
+        purchase.costType = CostType.defaultFor(purchase.type, null);
+        purchase.servicesAmount = purchase.type == PurchaseType.EXPENSE ? purchase.subtotal : PurchaseCalculator.ZERO;
+        purchase.searchText = SearchText.join(Stream.of(purchase.number, purchase.supplierName, purchase.concept));
+        return purchase;
     }
 
     private void assign(PurchaseCommand c, String supplierName, Map<UUID, String> productNames) {
@@ -220,6 +302,9 @@ public class Purchase {
         paymentCondition = Objects.requireNonNull(c.paymentCondition(), "paymentCondition");
         dueDate = c.dueDate();
         notes = c.notes();
+        paymentMethod = c.cashPayment().method();
+        paymentAccountId = c.cashPayment().accountId();
+        paymentReference = c.cashPayment().reference();
         receptionStatus = c.receptionStatus();
         warehouse = c.warehouse();
         assetCategory = c.assetCategory();
@@ -235,7 +320,7 @@ public class Purchase {
                 PurchaseCalculator.round2(line.itbisRate()), amounts.subtotal(), amounts.discount(), amounts.itbis(),
                 amounts.total()));
         }
-        // Reemplazar el contenido (no la lista) para que Hibernate siga la colección.
+        // Replace the content (not the list) so that Hibernate tracks the collection.
         lines.clear();
         lines.addAll(newLines);
         lineCount = lines.size();
@@ -261,9 +346,13 @@ public class Purchase {
         subtotal = amounts.subtotal();
         discount = amounts.discount();
         itbis = amounts.itbis();
-        total = amounts.total();
+        taxes = c.taxes();
+        total = amounts.total().add(taxes.added());
+        costType = c.costType() != null ? c.costType() : CostType.defaultFor(type, expenseCategory);
+        servicesAmount = c.servicesAmount() != null ? PurchaseCalculator.round2(c.servicesAmount())
+            : type == PurchaseType.EXPENSE ? getNetAmount() : PurchaseCalculator.ZERO;
 
-        // Saldo inicial; lo mueven los pagos (applyPayment). Un borrador no genera obligación.
+        // Initial balance; the payments move it (applyPayment). A draft creates no obligation.
         if (status == PurchaseStatus.DRAFT) {
             paymentStatus = null;
             balance = PurchaseCalculator.ZERO;
@@ -280,46 +369,110 @@ public class Purchase {
             newLines.stream().map(PurchaseLine::label)));
     }
 
-    /** Cuenta por pagar: un registro a crédito. Los borradores no generan obligación y los de contado nacen pagados. */
+    /**
+     * Payable: a document registered on credit or an opening balance. Drafts create no obligation and cash ones start
+     * out paid.
+     */
     public boolean isPayable() {
-        return status == PurchaseStatus.REGISTERED && paymentCondition == PaymentCondition.CREDIT;
+        return isOpeningBalance() || status == PurchaseStatus.REGISTERED && paymentCondition == PaymentCondition.CREDIT;
+    }
+
+    public boolean isOpeningBalance() {
+        return status == PurchaseStatus.OPENING_BALANCE;
     }
 
     /**
-     * Baja el saldo con un pago ya validado ({@code 0 < amount <= balance}) y actualiza el estado de pago: PARTIAL si
-     * queda saldo, PAID si llega a cero. Hibernate sube la versión: una lectura previa queda desactualizada.
+     * Lowers the balance with an already validated payment ({@code 0 < amount <= balance}) and updates the payment
+     * status: PARTIAL if a balance is left, PAID if it reaches zero. Hibernate raises the version: an earlier read
+     * becomes outdated.
+     *
+     * @param amount amount with what was withheld: everything is settled with the supplier, even though they receive
+     * less money
      */
-    public void applyPayment(BigDecimal amount) {
+    public void applyPayment(BigDecimal amount, Withholding withholding) {
         if (!isPayable()) {
-            throw new IllegalStateException("Solo un registro a crédito recibe pagos");
+            throw new IllegalStateException("Only a credit record receives payments");
         }
         if (amount == null || amount.signum() <= 0 || amount.compareTo(balance) > 0) {
-            throw new IllegalArgumentException("El pago debe ser mayor que 0 y no superar el saldo");
+            throw new IllegalArgumentException("The payment must be greater than 0 and not exceed the balance");
         }
         balance = PurchaseCalculator.round2(balance.subtract(amount));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
+        addWithheld(withholding);
     }
 
-    /** Compra de productos registrada: la única que recibe mercancía. */
+    /** Withholding of the payment of a cash document, which is the document itself. */
+    public void withholdInCash(Withholding withholding) {
+        if (!isPaidInCash()) {
+            throw new IllegalStateException("Only a cash record withholds on registration");
+        }
+        cashWithholding = withholding;
+        addWithheld(withholding);
+    }
+
+    private void addWithheld(Withholding withholding) {
+        isrWithheld = getIsrWithheld().add(withholding.getIsrAmount());
+        itbisWithheld = getItbisWithheld().add(withholding.getItbisAmount());
+    }
+
+    /**
+     * Applies an already validated supplier note. A credit one first lowers the balance; a debit one raises it if the
+     * document is on credit. The invoice's amount does not change: the net is {@link #getNetTotal}.
+     *
+     * @return the money that moves: what the supplier returns because it had already been paid to them, or what is paid to
+     * them for a debit note of a cash document. They never return more than they received: what was withheld did not reach
+     * them
+     */
+    public BigDecimal applyNote(SupplierNoteKind kind, BigDecimal amount) {
+        if (status != PurchaseStatus.REGISTERED) {
+            throw new IllegalStateException("Only a registered record allows notes");
+        }
+        if (amount.signum() <= 0 || (kind == SupplierNoteKind.CREDIT && amount.compareTo(getNetTotal()) > 0)) {
+            throw new IllegalArgumentException("The note must be greater than 0 and not exceed what is left of the record");
+        }
+        BigDecimal received = getNetTotal().subtract(balance).subtract(getIsrWithheld()).subtract(getItbisWithheld())
+            .max(PurchaseCalculator.ZERO);
+        BigDecimal toBalance;
+        if (kind == SupplierNoteKind.CREDIT) {
+            toBalance = amount.min(balance);
+            credited = PurchaseCalculator.round2(getCredited().add(amount));
+            balance = PurchaseCalculator.round2(balance.subtract(toBalance));
+        } else {
+            toBalance = isPayable() ? amount : BigDecimal.ZERO;
+            debited = PurchaseCalculator.round2(getDebited().add(amount));
+            balance = PurchaseCalculator.round2(balance.add(toBalance));
+        }
+        paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID
+            : balance.compareTo(getNetTotal()) == 0 ? PaymentStatus.PENDING : PaymentStatus.PARTIAL;
+        BigDecimal moved = amount.subtract(toBalance);
+        return kind == SupplierNoteKind.CREDIT ? moved.min(received) : moved;
+    }
+
+    /** Cash document with an amount: its money out is the document itself, without a separate payment. */
+    public boolean isPaidInCash() {
+        return status == PurchaseStatus.REGISTERED && paymentCondition == PaymentCondition.CASH && total.signum() > 0;
+    }
+
+    /** Registered purchase of products: the only one that receives goods. */
     public boolean isReceivable() {
         return status == PurchaseStatus.REGISTERED && type == PurchaseType.PURCHASE;
     }
 
     /**
-     * Actualiza el estado tras una recepción ya validada. Toca {@code updatedAt} para que Hibernate suba la versión
-     * también entre dos recepciones parciales: una lectura previa queda desactualizada.
+     * Updates the status after an already validated receipt of goods. It touches {@code updatedAt} so that
+     * Hibernate raises the version between two partial receipts too: an earlier read becomes outdated.
      *
-     * @param complete no queda nada pendiente
+     * @param complete nothing is left pending
      */
     public void applyReception(boolean complete) {
         if (!isReceivable() || receptionStatus == ReceptionStatus.COMPLETE) {
-            throw new IllegalStateException("Solo una compra registrada con mercancía pendiente recibe recepciones");
+            throw new IllegalStateException("Only a registered purchase with pending goods gets receptions");
         }
         receptionStatus = complete ? ReceptionStatus.COMPLETE : ReceptionStatus.PARTIAL;
         updatedAt = now();
     }
 
-    /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
+    /** PostgreSQL stores microseconds: truncating prevents a write's response from differing from the GET's. */
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
@@ -350,6 +503,9 @@ public class Purchase {
     public PaymentCondition getPaymentCondition() { return paymentCondition; }
     public LocalDate getDueDate() { return dueDate; }
     public String getNotes() { return notes; }
+    public SupplierPaymentMethod getPaymentMethod() { return paymentMethod; }
+    public UUID getPaymentAccountId() { return paymentAccountId; }
+    public String getPaymentReference() { return paymentReference; }
     public List<PurchaseLine> getLines() { return Collections.unmodifiableList(lines); }
     public ReceptionStatus getReceptionStatus() { return receptionStatus; }
     public String getWarehouse() { return warehouse; }
@@ -358,10 +514,25 @@ public class Purchase {
     public String getExpenseConcept() { return expenseConcept; }
     public BigDecimal getExpenseAmount() { return expenseAmount; }
     public BigDecimal getExpenseItbisRate() { return expenseItbisRate; }
+    public CostType getCostType() { return costType; }
+    public BigDecimal getServicesAmount() { return servicesAmount; }
+    public BigDecimal getGoodsAmount() { return getNetAmount().subtract(servicesAmount); }
+    /** Amount without ITBIS, with the discount already applied. */
+    public BigDecimal getNetAmount() { return subtotal.subtract(discount); }
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getDiscount() { return discount; }
     public BigDecimal getItbis() { return itbis; }
+    /** Never {@code null}. */
+    public PurchaseTaxes getTaxes() { return taxes == null ? PurchaseTaxes.NONE : taxes; }
     public BigDecimal getTotal() { return total; }
+    public BigDecimal getCredited() { return credited == null ? PurchaseCalculator.ZERO : credited; }
+    public BigDecimal getDebited() { return debited == null ? PurchaseCalculator.ZERO : debited; }
+    public BigDecimal getIsrWithheld() { return isrWithheld == null ? PurchaseCalculator.ZERO : isrWithheld; }
+    public BigDecimal getItbisWithheld() { return itbisWithheld == null ? PurchaseCalculator.ZERO : itbisWithheld; }
+    /** Empty if nothing was withheld; never {@code null}. */
+    public Withholding getCashWithholding() { return cashWithholding == null ? new Withholding() : cashWithholding; }
+    /** Total with its supplier notes. */
+    public BigDecimal getNetTotal() { return total.add(getDebited()).subtract(getCredited()); }
     public BigDecimal getBalance() { return balance; }
     public PaymentStatus getPaymentStatus() { return paymentStatus; }
     public String getConcept() { return concept; }
@@ -372,7 +543,7 @@ public class Purchase {
     public Instant getUpdatedAt() { return updatedAt; }
     public long getVersion() { return version; }
 
-    /** Sin NCF, notas ni importes: un log accidental no debe registrar datos fiscales. */
+    /** Without NCF, notes or amounts: an accidental log must not record fiscal data. */
     @Override
     public String toString() {
         return "Purchase[id=" + id + ", companyId=" + companyId + ", status=" + status + "]";

@@ -1,32 +1,37 @@
 /**
- * Exportación CSV de lo filtrado, como `movimientos.js` de la maqueta: separador `;`, BOM UTF-8 (Excel reconoce los
- * acentos), cada campo entre comillas con las comillas duplicadas y las fórmulas neutralizadas. Importes como
- * decimales sin formato de moneda y fechas ISO, para que la hoja los lea como números y fechas.
+ * CSV export of what is filtered, like the mockup's `movimientos.js`: `;` separator, UTF-8 BOM (Excel recognizes
+ * the accents), each field in quotes with the quotes doubled and the formulas neutralized. Amounts as decimals
+ * without currency format and ISO dates, so that the spreadsheet reads them as numbers and dates.
  */
+
+import { locale, translator } from '@/shared/i18n'
+import { downloadFile } from './download'
+
+const common = translator('common')
 
 export const CSV_MAX_ROWS = 5000
 export const CSV_PAGE_SIZE = 100
 export const BOM = '\uFEFF'
 
-const count = new Intl.NumberFormat('es-DO')
+const count = new Intl.NumberFormat(locale)
 
-/** `noun` en plural: "ventas", "movimientos". */
+/** `noun` in plural: "ventas", "movimientos". */
 export const tooManyRowsMessage = (total: number, noun: string) =>
-  `Hay ${count.format(total)} ${noun} y el máximo para exportar es ${count.format(CSV_MAX_ROWS)}. Acota el período.`
+  common('tooManyRows', { total: count.format(total), noun, max: count.format(CSV_MAX_ROWS) })
 
 /**
- * Un campo entre comillas. Si empieza por `=`, `+`, `-` o `@` (Excel lo ejecutaría como fórmula: inyección CSV), se
- * antepone `'`. Se aplica a todo texto, incluso al que viene del servidor (nombres de clientes).
+ * A field in quotes. If it starts with `=`, `+`, `-` or `@` (Excel would run it as a formula: CSV injection), `'`
+ * is put in front. It applies to all text, even the one that comes from the server (customer names).
  */
 export function escapeCsv(value: string | number | null | undefined): string {
   const text = String(value ?? '').replace(/^[=+\-@]/, "'$&")
   return `"${text.replaceAll('"', '""')}"`
 }
 
-/** Los importes no son texto libre: van sin neutralizar. */
+/** The amounts are not free text: they go without being neutralized. */
 export const csvAmount = (value: string) => `"${value}"`
 
-/** Encabezados y filas de campos **ya escapados** (`escapeCsv`, `csvAmount`) → el archivo, con BOM y CRLF. */
+/** Headers and rows of **already escaped** fields (`escapeCsv`, `csvAmount`) → the file, with BOM and CRLF. */
 export function csvContent(headers: readonly string[], rows: readonly (readonly string[])[]): string {
   return BOM + [headers.map(escapeCsv), ...rows].map((fields) => fields.join(';')).join('\r\n')
 }
@@ -34,8 +39,8 @@ export function csvContent(headers: readonly string[], rows: readonly (readonly 
 export type CollectResult<T> = { ok: true; rows: T[] } | { ok: false; total: number }
 
 /**
- * Recorre las páginas (`size=100`) del filtro actual. Si el filtro supera `CSV_MAX_ROWS`, se detiene tras la primera
- * página sin descargar el resto.
+ * Goes through the pages (`size=100`) of the current filter. If the filter exceeds `CSV_MAX_ROWS`, it stops after
+ * the first page without downloading the rest.
  */
 export async function collectPages<T>(
   fetchPage: (page: number) => Promise<{ items: T[]; totalElements: number; totalPages: number }>,
@@ -47,11 +52,5 @@ export async function collectPages<T>(
   return { ok: true, rows }
 }
 
-export function downloadCsv(filename: string, content: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+export const downloadCsv = (filename: string, content: string): void =>
+  downloadFile(filename, new Blob([content], { type: 'text/csv;charset=utf-8' }))

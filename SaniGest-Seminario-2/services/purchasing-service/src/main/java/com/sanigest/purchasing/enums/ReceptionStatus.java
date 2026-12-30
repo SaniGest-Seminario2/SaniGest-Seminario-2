@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Recepción de la mercancía de una compra. Informativo hasta que exista el módulo de inventario. */
+/** Receipt of a purchase's goods. Informative until the inventory module exists. */
 public enum ReceptionStatus {
     PENDING, COMPLETE, PARTIAL
 }

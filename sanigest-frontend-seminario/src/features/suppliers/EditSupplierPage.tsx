@@ -3,6 +3,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { PageHeader } from '@/shared/ui'
 import { useGetSupplierQuery, useLazyGetSupplierQuery, useUpdateSupplierMutation } from './api/suppliersApi'
@@ -12,7 +13,9 @@ import type { SupplierDetail } from './model/types'
 import { SupplierForm } from './SupplierForm'
 import { SuppliersGuard } from './SuppliersGuard'
 
-const NOT_FOUND = 'Este proveedor no existe o ya no está disponible.'
+const t = translator('suppliers')
+
+const NOT_FOUND = t('notFound')
 
 export function EditSupplierRoute() {
   const { supplierId = '' } = useParams()
@@ -40,7 +43,7 @@ function EditSupplierPage({ id }: { id: string }) {
   if (editor.isGone) {
     content = <RecordNotFound text={NOT_FOUND} listPath={listPath} />
   } else if (editor.record) {
-    // La `key` remonta el formulario al cargar otra versión.
+    // The `key` remounts the form when another version is loaded.
     content = (
       <SupplierForm key={editor.record.version} mode="edit" defaultValues={toSupplierFormValues(editor.record)}
         onSubmit={editor.submit} onCancel={editor.cancel} notice={editor.notice} />
@@ -53,7 +56,7 @@ function EditSupplierPage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title="Proveedores" description="Consulta la información de proveedores." />
+      <PageHeader nested title={t('title')} />
       {content}
     </>
   )

@@ -13,11 +13,11 @@ import java.util.ArrayList;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Filtros del listado. Siempre por {@code companyId} y por los tipos que el usuario puede leer: autorizar no sustituye
- * el filtro por empresa.
+ * Filters of the list. Always by {@code companyId} and by the types the user can read: authorizing does not replace
+ * the filter by company.
  * <p>
- * El texto busca, sin acentos ni mayúsculas, en {@code search_text} (número, concepto, líneas, proveedor y factura).
- * Los comodines {@code %} y {@code _} del usuario se escapan: buscan el carácter literal.
+ * The text searches, ignoring accents and case, in {@code search_text} (number, concept, lines, supplier and invoice).
+ * The user's {@code %} and {@code _} wildcards are escaped: they look for the literal character.
  */
 public final class PurchaseSpecifications {
 
@@ -29,6 +29,7 @@ public final class PurchaseSpecifications {
         return (root, criteria, cb) -> {
             var predicates = new ArrayList<Predicate>();
             predicates.add(cb.equal(root.get("companyId"), query.companyId()));
+            predicates.add(cb.notEqual(root.get("status"), PurchaseStatus.OPENING_BALANCE));
             predicates.add(root.get("type").in(query.visibleTypes()));
             if (query.type() != null) {
                 predicates.add(cb.equal(root.get("type"), query.type()));

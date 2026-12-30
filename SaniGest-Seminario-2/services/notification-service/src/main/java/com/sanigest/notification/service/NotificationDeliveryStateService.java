@@ -16,19 +16,19 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sanigest.notification.dtos.EmailDeliveryResult;
 
 /**
- * Transiciones de una notificación reclamada, cada una en su propia transacción corta. Todas exigen
- * {@code status = PROCESSING} y el {@code claimId} vigente (fencing token): si devuelven {@code false}, la reclamación
- * ya no era la vigente (lease recuperado, notificación cerrada) y el estado actual no se modifica.
+ * Transitions of a claimed notification, each in its own short transaction. All of them require
+ * {@code status = PROCESSING} and the current {@code claimId} (fencing token): if they return {@code false}, the claim
+ * was no longer the current one (lease recovered, notification closed) and the current status is not modified.
  * <p>
- * El fencing token protege las escrituras en PostgreSQL; no puede cancelar retroactivamente una conversación SMTP ya
- * iniciada.
+ * The fencing token protects the writes in PostgreSQL; it cannot retroactively cancel an SMTP conversation already
+ * started.
  */
 @Service
 public class NotificationDeliveryStateService {
 
-    /** Códigos permitidos en {@code last_error_code}: enumerados del servicio y nombres simples de clase. */
+    /** Codes allowed in {@code last_error_code}: the service's enums and simple class names. */
     private static final Pattern SAFE_CODE = Pattern.compile("[A-Za-z0-9_.:]{1," + Notification.LAST_ERROR_CODE_MAX + "}");
-    /** {@code <uuid@dominio>} como lo genera {@link SmtpEmailSender}; cualquier otra forma no se guarda. */
+    /** {@code <uuid@domain>} as {@link SmtpEmailSender} generates it; any other form is not stored. */
     private static final Pattern SAFE_MESSAGE_ID = Pattern.compile("<[A-Za-z0-9._-]{1,128}@[A-Za-z0-9.-]{1,120}>");
     static final String UNKNOWN_ERROR = "UNKNOWN_ERROR";
 
@@ -44,13 +44,14 @@ public class NotificationDeliveryStateService {
     }
 
     /**
-     * Registra de forma durable que la operación SMTP va a empezar. Comprueba de nuevo la reclamación, el lease y la
-     * expiración. Debe confirmarse <b>antes</b> de llamar a {@code EmailSender}.
+     * Durably records that the SMTP operation is about to start. It checks the claim, the lease and the expiration
+     * again. It must be committed <b>before</b> calling {@code EmailSender}.
      * <p>
-     * Si el proceso cae tras este commit y antes de hablar con SMTP, la recuperación lo tratará como DELIVERY_UNKNOWN:
-     * es un estado ambiguo conservador. Este registro reduce la ventana de incertidumbre, no la elimina.
+     * If the process crashes after this commit and before talking to SMTP, the recovery will treat it as
+     * DELIVERY_UNKNOWN: it is a conservative ambiguous state. This record reduces the uncertainty window, it does not
+     * eliminate it.
      *
-     * @return {@code false} si la reclamación ya no es válida, el lease venció o la notificación expiró
+     * @return {@code false} if the claim is no longer valid, the lease expired or the notification expired
      */
     @Transactional
     public boolean markDeliveryStarted(UUID notificationId, UUID claimId) {
@@ -58,8 +59,9 @@ public class NotificationDeliveryStateService {
     }
 
     /**
-     * PROCESSING → SENT tras la aceptación SMTP y, <b>en la misma transacción</b>, eliminación del material cifrado.
-     * Si cualquiera de las dos falla, no se confirma ninguna (el correo ya aceptado no se puede deshacer).
+     * PROCESSING → SENT after the SMTP acceptance and, <b>in the same transaction</b>, deletion of the encrypted
+     * material.
+     * If either of the two fails, neither is committed (the already accepted email cannot be undone).
      */
     @Transactional
     public boolean markSent(UUID notificationId, UUID claimId, EmailDeliveryResult result) {
@@ -74,8 +76,9 @@ public class NotificationDeliveryStateService {
     }
 
     /**
-     * PROCESSING → PENDING en {@code nextAttemptAt}. Solo para fallos en los que consta que el servidor no aceptó el
-     * mensaje: reinicia el marcador de inicio de entrega. Conserva el material cifrado para el próximo intento.
+     * PROCESSING → PENDING at {@code nextAttemptAt}. Only for failures in which it is known that the server did not
+     * accept the
+     * message: it resets the delivery start marker. It keeps the encrypted material for the next attempt.
      */
     @Transactional
     public boolean scheduleRetry(UUID notificationId, UUID claimId, Instant nextAttemptAt, String errorCode,
@@ -85,15 +88,15 @@ public class NotificationDeliveryStateService {
             refundAttempt, now());
     }
 
-    /** PROCESSING → FAILED. Conserva el registro histórico; el material cifrado lo retira la limpieza al vencer. */
+    /** PROCESSING → FAILED. It keeps the historical record; the cleanup withdraws the encrypted material on expiry. */
     @Transactional
     public boolean markFailed(UUID notificationId, UUID claimId, String errorCode) {
         return notifications.markFailed(id(notificationId), claim(claimId), sanitize(errorCode), now());
     }
 
     /**
-     * PROCESSING → EXPIRED y eliminación del material cifrado en la misma transacción. Solo debe llamarse cuando consta
-     * que no hay entrega externa ambigua.
+     * PROCESSING → EXPIRED and deletion of the encrypted material in the same transaction. It must only be called when
+     * it is known that there is no ambiguous external delivery.
      */
     @Transactional
     public boolean markExpired(UUID notificationId, UUID claimId, String errorCode) {
@@ -106,8 +109,9 @@ public class NotificationDeliveryStateService {
     }
 
     /**
-     * PROCESSING → DELIVERY_UNKNOWN. No se reprograma: el material cifrado se conserva solo hasta que la invitación
-     * vence (lo retira la limpieza) para una eventual revisión autorizada; nunca para reenviar automáticamente.
+     * PROCESSING → DELIVERY_UNKNOWN. It is not rescheduled: the encrypted material is kept only until the
+     * invitation expires (the cleanup withdraws it) for a possible authorized review; never to resend
+     * automatically.
      */
     @Transactional
     public boolean markDeliveryUnknown(UUID notificationId, UUID claimId, String errorCode) {
@@ -115,8 +119,8 @@ public class NotificationDeliveryStateService {
     }
 
     /**
-     * Una reclamación perdida recibió la aceptación SMTP después de que la recuperación marcara DELIVERY_UNKNOWN. No
-     * cambia el estado: guarda el Message-ID como evidencia sanitizada para una revisión autorizada.
+     * A lost claim received the SMTP acceptance after the recovery marked DELIVERY_UNKNOWN. It does not change the
+     * status: it stores the Message-ID as sanitized evidence for an authorized review.
      */
     @Transactional
     public boolean recordLateAcceptance(UUID notificationId, EmailDeliveryResult result) {
@@ -125,7 +129,7 @@ public class NotificationDeliveryStateService {
         return messageId != null && notifications.recordLateAcceptance(id(notificationId), messageId, now());
     }
 
-    /** Solo códigos con caracteres seguros; cualquier otra cosa se sustituye, nunca se guarda tal cual. */
+    /** Only codes with safe characters; anything else is replaced, never stored as is. */
     static String sanitize(String errorCode) {
         if (errorCode == null || !SAFE_CODE.matcher(errorCode).matches()) {
             return UNKNOWN_ERROR;

@@ -1,18 +1,22 @@
 import { useState } from 'react'
 import { signIn, type SignInMode } from '@/features/auth/keycloak'
+import { translator } from '@/shared/i18n'
 import { Alert, AuthLayout, Button } from '@/shared/ui'
 
-const FAILED = 'No fue posible conectar con el servicio de autenticación. Inténtalo de nuevo.'
+const t = translator('onboarding')
+
+const FAILED = t('authFailed')
 
 /**
- * Primera pantalla al abrir el enlace del correo, antes de ir a Keycloak: quien no tiene cuenta debe poder crearla sin
- * buscar el registro en el login. No se consulta si el correo ya está registrado, porque lo revelaría a cualquiera.
+ * First screen when the email's link is opened, before going to Keycloak: whoever has no account must be able to
+ * create it without looking for the sign-up on the login page. It is not checked whether the email is already
+ * registered, because that would reveal it to anyone.
  */
 export function InvitationLanding() {
   const [pending, setPending] = useState<SignInMode | null>(null)
   const [failed, setFailed] = useState(false)
 
-  // Si todo va bien el navegador sale hacia Keycloak; `pending` solo se limpia cuando falla.
+  // If all goes well the browser leaves for Keycloak; `pending` is only cleared when it fails.
   function go(mode: SignInMode) {
     setPending(mode)
     setFailed(false)
@@ -23,11 +27,11 @@ export function InvitationLanding() {
   }
 
   return (
-    <AuthLayout title="Te invitaron a una empresa" subtitle="Entra con el mismo correo en el que recibiste la invitación."
+    <AuthLayout title={t('landingTitle')} subtitle={t('landingSubtitle')}
       actions={<>
-        <Button loading={pending === 'register'} disabled={pending !== null} onClick={() => go('register')}>Crear cuenta</Button>
+        <Button loading={pending === 'register'} disabled={pending !== null} onClick={() => go('register')}>{t('createAccount')}</Button>
         <Button variant="secondary" loading={pending === 'login'} disabled={pending !== null} onClick={() => go('login')}>
-          Ya tengo cuenta
+          {t('haveAccount')}
         </Button>
       </>}>
       {failed && <Alert variant="error">{FAILED}</Alert>}

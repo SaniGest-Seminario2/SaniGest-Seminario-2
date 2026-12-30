@@ -20,6 +20,7 @@ import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.dtos.OutboxMessage;
 import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.contract.company.event.CompanyInvitationCreatedEvent;
 import com.sanigest.contract.company.event.InvitationEncryptionContext;
@@ -70,8 +71,9 @@ class CompanyInvitationServiceTest {
     private final Company company = mock(Company.class);
     private final OutboxEventService outbox = mock(OutboxEventService.class);
     private final AuditTrail audit = mock(AuditTrail.class);
+    private final CompanySettingsRepository settings = mock(CompanySettingsRepository.class);
 
-    /** Clave SOLO DE PRUEBA (bytes 0..31). */
+    /** TEST ONLY key (bytes 0..31). */
     static final String TEST_KEY_BASE64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     private final ConfiguredInvitationEncryptionKeyProvider keys = new ConfiguredInvitationEncryptionKeyProvider(
         new InvitationEncryptionProperties("test-key-v1", TEST_KEY_BASE64));
@@ -82,7 +84,7 @@ class CompanyInvitationServiceTest {
         org.mockito.Mockito.mock(SubscriptionAccess.class), new CompanyRoleDelegationPolicy(),
         tokens, new InvitationProperties(Duration.ofHours(48)),
         new InvitationDeliveryOutbox(encryption, outbox,
-            new OutboxProperties(new OutboxProperties.Topics("company.invitation.delivery.v1"))),
+            new OutboxProperties(new OutboxProperties.Topics("company.invitation.delivery.v1", "company.subscription-notifications.v1")), settings),
         audit, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
@@ -99,7 +101,7 @@ class CompanyInvitationServiceTest {
         });
     }
 
-    // --- Casos válidos ---
+    // --- Valid cases ---
 
     @Test
     void ownerCreatesValidInvitation() {
@@ -138,7 +140,7 @@ class CompanyInvitationServiceTest {
         assertEquals(CompanyRole.ADMIN, result.role());
     }
 
-    // --- Autorización y delegación ---
+    // --- Authorization and delegation ---
 
     @Test
     void adminCannotInviteAdmin() {
@@ -155,18 +157,18 @@ class CompanyInvitationServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
+    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
     void rolesWithoutMembersInviteAreDenied(CompanyRole actorRole) {
         givenMembership(COMPANY_ID, actorRole, MembershipStatus.ACTIVE);
         var e = assertRejected(ErrorCode.PERMISSION_DENIED, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals("No tiene permisos para realizar esta operación en la empresa", e.getMessage());
+        assertEquals("No tienes permisos para realizar esta operación en la empresa", e.getMessage());
         assertNothingQueriedOrGenerated();
     }
 
     @Test
     void actorWithoutMembershipIsDenied() {
         var e = assertRejected(ErrorCode.PERMISSION_DENIED, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals("No tiene permisos para realizar esta operación en la empresa", e.getMessage());
+        assertEquals("No tienes permisos para realizar esta operación en la empresa", e.getMessage());
         assertNothingQueriedOrGenerated();
     }
 
@@ -204,7 +206,7 @@ class CompanyInvitationServiceTest {
         verifyNoInteractions(memberships);
     }
 
-    // --- Validación de la solicitud ---
+    // --- Request validation ---
 
     @ParameterizedTest
     @ValueSource(strings = {"no-es-correo", "a@b", "@example.com", "dos@@example.com"})
@@ -264,7 +266,7 @@ class CompanyInvitationServiceTest {
         verify(tokens, never()).generate();
     }
 
-    // --- Invitaciones pendientes ---
+    // --- Pending invitations ---
 
     @Test
     void rejectsWhenCurrentPendingInvitationExists() {
@@ -300,7 +302,7 @@ class CompanyInvitationServiceTest {
 
     @Test
     void createsNewInvitationWhenOnlyTerminalHistoryExists() {
-        // REVOKED, EXPIRED y ACCEPTED no aparecen en la búsqueda de PENDING: no bloquean.
+        // REVOKED, EXPIRED and ACCEPTED do not appear in the PENDING search: they do not block.
         givenMembership(COMPANY_ID, CompanyRole.OWNER, MembershipStatus.ACTIVE);
         when(invitations.findByCompanyIdAndEmailAndStatus(any(), any(), any())).thenReturn(Optional.empty());
 
@@ -360,7 +362,7 @@ class CompanyInvitationServiceTest {
         assertFalse(command("privado@example.com", CompanyRole.VIEWER).toString().contains("privado@example.com"));
     }
 
-    // --- Errores de persistencia ---
+    // --- Persistence errors ---
 
     @Test
     void mapsOnlyThePendingInvitationConflictToAlreadyExists() {
@@ -405,7 +407,7 @@ class CompanyInvitationServiceTest {
         verify(tokens, never()).generate();
     }
 
-    // --- Lo que el servicio no hace ---
+    // --- What the service does not do ---
 
     @Test
     void createsNoMembershipsUsersOrEvents() {
@@ -413,12 +415,13 @@ class CompanyInvitationServiceTest {
 
         service.createInvitation(command("x@example.com", CompanyRole.VIEWER), IDENTITY);
 
-        // Solo lectura de la membresía del actor.
+        // Only a read of the actor's membership.
         verify(memberships).findActiveByCompanyIdAndUserId(COMPANY_ID, ACTOR);
         verifyNoMoreInteractions(memberships);
 
-        // Sus únicas dependencias: ni User Service, ni repositorio de membresías, ni publicadores de eventos.
-        // El evento sale por InvitationDeliveryOutbox (solo outbox transaccional) y la auditoría por AuditTrail.
+        // Its only dependencies: no User Service, membership repository or event publishers.
+        // The event goes out through InvitationDeliveryOutbox (transactional outbox only) and the audit through
+        // AuditTrail.
         var dependencies = Arrays.stream(CompanyInvitationService.class.getConstructors()[0].getParameterTypes())
             .map(Class::getSimpleName).sorted().toList();
         assertEquals(List.of("AuditTrail", "Clock", "CompanyAuthorizationService", "CompanyInvitationRepository",
@@ -426,11 +429,24 @@ class CompanyInvitationServiceTest {
             "InvitationTokenGenerator", "SubscriptionAccess"), dependencies);
         var outboxDependencies = Arrays.stream(InvitationDeliveryOutbox.class.getConstructors()[0].getParameterTypes())
             .map(Class::getSimpleName).sorted().toList();
-        assertEquals(List.of("InvitationTokenEncryptionService", "OutboxEventService", "OutboxProperties"),
-            outboxDependencies);
+        assertEquals(List.of("CompanySettingsRepository", "InvitationTokenEncryptionService", "OutboxEventService",
+            "OutboxProperties"), outboxDependencies);
     }
 
     // --- Outbox ---
+
+    @Test
+    void theInvitationTravelsInTheLanguageOfTheCompanySettings() {
+        givenMembership(COMPANY_ID, CompanyRole.OWNER, MembershipStatus.ACTIVE);
+        when(settings.languageOf(COMPANY_ID)).thenReturn("en-US");
+
+        service.createInvitation(command("nuevo@example.com", CompanyRole.CASHIER), IDENTITY);
+
+        var captor = org.mockito.ArgumentCaptor.forClass(com.sanigest.company.dtos.OutboxMessage.class);
+        verify(outbox).append(captor.capture());
+        var event = (com.sanigest.contract.company.event.CompanyInvitationCreatedEvent) captor.getValue().payload();
+        assertEquals("en-US", event.data().language());
+    }
 
     @Test
     void appendsInvitationCreatedEventWithStableIdTopicAndPartitionKey() {
@@ -443,7 +459,7 @@ class CompanyInvitationServiceTest {
         String invitationId = result.invitationId().toString();
         assertEquals(message.eventId(), event.eventId());
         assertEquals(message.eventId().toString(), event.id());
-        assertNotEquals(result.invitationId(), message.eventId(), "El id del evento no es el de la invitación");
+        assertNotEquals(result.invitationId(), message.eventId(), "The event id is not the invitation's");
         assertEquals("company.invitation.created", message.eventType());
         assertEquals(1, message.eventVersion());
         assertEquals("COMPANY_INVITATION", message.aggregateType());
@@ -506,7 +522,7 @@ class CompanyInvitationServiceTest {
             () -> service.createInvitation(command("x@example.com", CompanyRole.VIEWER), IDENTITY)));
     }
 
-    // --- Utilidades ---
+    // --- Utilities ---
 
     private OutboxMessage appendedMessage() {
         var captor = ArgumentCaptor.forClass(OutboxMessage.class);
@@ -514,7 +530,7 @@ class CompanyInvitationServiceTest {
         return captor.getValue();
     }
 
-    /** Lo que haría el consumidor autorizado: reconstruir el contexto desde el evento y descifrar. */
+    /** What the authorized consumer would do: rebuild the context from the event and decrypt. */
     private String decryptAppendedToken() {
         var event = (CompanyInvitationCreatedEvent) appendedMessage().payload();
         return InvitationTokenCipher.decrypt(keys.activeKey().key(), event.protectedToken(), InvitationEncryptionContext.of(event));
@@ -561,7 +577,7 @@ class CompanyInvitationServiceTest {
         return e;
     }
 
-    /** Sin consultas de invitaciones, sin token, sin cifrado y sin escrituras (ni invitación ni outbox). */
+    /** No invitation queries, no token, no encryption and no writes (neither invitation nor outbox). */
     private void assertNothingQueriedOrGenerated() {
         verifyNoInteractions(invitations, outbox, encryption);
         verify(tokens, never()).generate();

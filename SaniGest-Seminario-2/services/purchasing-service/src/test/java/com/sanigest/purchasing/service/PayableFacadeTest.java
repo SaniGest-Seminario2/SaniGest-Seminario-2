@@ -32,8 +32,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Permisos de cuentas por pagar: PAYABLES_READ para leer, PAYABLES_MANAGE para pagar, y además el de lectura del tipo
- * (PURCHASES_READ para compras y activos, EXPENSES_READ para gastos). Una sola consulta a Company Service.
+ * Accounts payable permissions: PAYABLES_READ to read, PAYABLES_MANAGE to pay, and also the read one of the type
+ * (PURCHASES_READ for purchases and assets, EXPENSES_READ for expenses). A single query to Company Service.
  */
 class PayableFacadeTest {
 
@@ -41,22 +41,27 @@ class PayableFacadeTest {
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
     private static final UUID KEY = UUID.fromString("b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d");
     private static final UUID ID = UUID.fromString("a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d");
-    /** 2027-01-25 a las 12:00 en Santo Domingo. */
+    /** 2027-01-25 at 12:00 in Santo Domingo. */
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2027-01-25T16:00:00Z"), ZoneOffset.UTC);
     private static final LocalDate TODAY = LocalDate.parse("2027-01-25");
 
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
     private final PayableService service = mock(PayableService.class);
-    private final PayableFacade facade = new PayableFacade(users, permissions, service, new BusinessCalendar(CLOCK));
+    private final WithholdingService withholdings = mock(WithholdingService.class);
+    private final PayableFacade facade = new PayableFacade(users, permissions, service, new BusinessCalendar(CLOCK),
+        withholdings);
 
     @BeforeEach
     void actor() {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Carla Contable"));
     }
 
+    private com.sanigest.grpc.company.ClosedMonths closed = com.sanigest.grpc.company.ClosedMonths.NONE;
+
     private void grant(String... granted) {
-        when(permissions.grantedPermissions(eq(10L), anyCollection(), eq(TOKEN))).thenReturn(Set.of(granted));
+        when(permissions.grant(eq(10L), anyCollection(), eq(TOKEN)))
+            .thenReturn(new CompanyPermissionClient.Grant(Set.of(granted), closed));
     }
 
     private static PayableQuery query(PurchaseType type) {
@@ -65,7 +70,7 @@ class PayableFacadeTest {
 
     private static RegisterSupplierPaymentCommand pay() {
         return new RegisterSupplierPaymentCommand(10, ID, new BigDecimal("10.00"), TODAY, SupplierPaymentMethod.CASH,
-            null, null, 1, KEY);
+            com.sanigest.purchasing.support.PurchaseCommands.ACCOUNT, null, null, 1, KEY);
     }
 
     private static Purchase stored(PurchaseType type) {
@@ -79,6 +84,14 @@ class PayableFacadeTest {
     }
 
     @Test
+    void aPaymentIsNotRegisteredInAClosedMonth() {
+        closed = new com.sanigest.grpc.company.ClosedMonths(TODAY);
+        grant("PAYABLES_MANAGE", "PURCHASES_READ");
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> facade.register(pay(), TOKEN)));
+        verify(service, never()).register(any(), any(), any(), any(), any());
+    }
+
+    @Test
     void listIsLimitedToTheReadableTypes() {
         grant("PAYABLES_READ", "PURCHASES_READ");
 
@@ -86,8 +99,20 @@ class PayableFacadeTest {
 
         verify(service).list(argThat(q -> q.visibleTypes().equals(EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET))
             && q.today().equals(TODAY)), any());
-        verify(permissions, times(1)).grantedPermissions(eq(10L), argThat(c -> c.containsAll(
+        verify(permissions, times(1)).grant(eq(10L), argThat(c -> c.containsAll(
             Set.of("PAYABLES_READ", "PURCHASES_READ", "EXPENSES_READ"))), eq(TOKEN));
+    }
+
+    @Test
+    void agingIsLimitedToTheReadableTypes() {
+        grant("PAYABLES_READ", "PURCHASES_READ");
+        facade.bySupplier(query(null), TOKEN);
+        verify(service).bySupplier(argThat(q ->
+            q.visibleTypes().equals(EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET))));
+
+        reset(permissions);
+        grant("PURCHASES_READ");
+        assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.bySupplier(query(null), TOKEN)));
     }
 
     @Test
@@ -111,7 +136,7 @@ class PayableFacadeTest {
     @Test
     void detailRequiresTheReadPermissionOfItsType() {
         var expense = stored(PurchaseType.EXPENSE);
-        when(service.get(10, ID, TODAY)).thenReturn(new PayableDetail(expense, List.of(), TODAY));
+        when(service.get(10, ID, TODAY)).thenReturn(new PayableDetail(expense, List.of(), TODAY, null));
 
         grant("PAYABLES_READ", "PURCHASES_READ");
         assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.get(10, ID, TOKEN)));
@@ -123,7 +148,7 @@ class PayableFacadeTest {
 
     @Test
     void payingRequiresPayablesManage() {
-        // PURCHASING_MANAGER y VIEWER: leen pero no pagan.
+        // PURCHASING_MANAGER and VIEWER: they read but do not pay.
         grant("PAYABLES_READ", "PURCHASES_READ", "EXPENSES_READ");
 
         assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.register(pay(), TOKEN)));
@@ -155,7 +180,7 @@ class PayableFacadeTest {
     void aConcurrentDuplicateKeyReturnsThePaymentOfTheOtherRequest() {
         grant("PAYABLES_MANAGE", "PURCHASES_READ");
         var other = mock(com.sanigest.purchasing.dtos.SupplierPaymentResult.class);
-        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty(), Optional.of(other));
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty()).thenReturn(Optional.of(other));
         when(service.register(any(), any(), any(), any(), any()))
             .thenThrow(new DuplicateIdempotencyKeyException(new RuntimeException()));
 

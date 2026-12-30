@@ -1,22 +1,28 @@
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
 import { NOTES_MAX, REFERENCE_MAX, REFERENCE_REQUIRED } from '@/features/shared-ledger/model/schemas'
-import { METHODS_WITH_REFERENCE } from '@/features/shared-ledger/model/types'
+import { METHODS_WITH_REFERENCE, takesReference } from '@/features/shared-ledger/model/types'
 import { AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE } from '@/shared/forms/decimalFields'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import {
-  MANUAL_CATEGORIES, MOVEMENT_ACCOUNTS, MOVEMENT_TYPES, PAYMENT_METHODS,
-  type CreateMovementRequest, type MovementAccount, type MovementType, type PaymentMethod,
+  MANUAL_CATEGORIES, MONEY_ACCOUNT_TYPES, MOVEMENT_TYPES, PAYMENT_METHODS, SUPPORT_MAX_BYTES, SUPPORT_TYPES,
+  type CreateMovementRequest, type MovementType, type PaymentMethod,
 } from './types'
 
+const t = translator('movements')
+
 export { NOTES_MAX, REFERENCE_MAX }
-/** Límites de `MovementPolicy` en billing-service. */
+/** Limits of billing-service's `MovementPolicy`. */
 export const CONCEPT_MAX = 200
 export const PARTY_MAX = 200
-export const SAME_ACCOUNT = 'Selecciona una cuenta diferente.'
+export const ACCOUNT_NAME_MAX = 60
+export const VOID_REASON_MAX = 500
+export const FILE_NAME_MAX = 150
+export const SAME_ACCOUNT = t('sameAccount')
 
 export type MovementFormValues = {
   type: MovementType
@@ -24,19 +30,42 @@ export type MovementFormValues = {
   category: string
   concept: string
   method: PaymentMethod
-  /** `MovementAccount`, o vacía hasta elegirla. */
+  /** Id of the account, or empty until it is chosen. The server checks that it exists and is active. */
   account: string
   destinationAccount: string
   party: string
   reference: string
-  /** Normalizado (`"1234.50"`) o vacío. */
+  /** Normalized (`"1234.50"`) or empty. */
   amount: string
   notes: string
 }
 
-const isAccount = (value: string) => (MOVEMENT_ACCOUNTS as readonly string[]).includes(value)
+export const accountSchema = z.object({
+  name: z.string().trim().min(1, REQUIRED).max(ACCOUNT_NAME_MAX, maxLengthMessage(ACCOUNT_NAME_MAX)),
+  type: z.enum(MONEY_ACCOUNT_TYPES, { error: REQUIRED }),
+  active: z.boolean(),
+})
+export type AccountFormValues = z.infer<typeof accountSchema>
 
-/** Reglas del contrato, compartidas por el formulario y el mock. Lo que el tipo oculta no se valida. */
+export const voidSchema = z.object({
+  reason: z.string().trim().min(1, REQUIRED).max(VOID_REASON_MAX, maxLengthMessage(VOID_REASON_MAX)),
+})
+
+/** What prevents attaching the file, or `null`. The server also checks that the content corresponds to the type. */
+export function supportProblem({ name, type, size }: Pick<File, 'name' | 'type' | 'size'>): string | null {
+  if (!SUPPORT_TYPES.some((t) => t === type)) return t('supportType')
+  if (size === 0) return t('supportEmpty')
+  if (size > SUPPORT_MAX_BYTES) return t('supportSize')
+  return name.length > FILE_NAME_MAX ? t('supportName', { max: FILE_NAME_MAX }) : null
+}
+
+/** Opening balance: it can be 0, but not negative or with a future date. */
+export const startingBalanceSchema = ({ today }: { today: string }) => z.object({
+  amount: z.string().min(1, REQUIRED).refine((v) => v === '' || NORMALIZED_MONEY.test(v), t('invalidAmount')),
+  date: z.string().refine(isIsoDate, DATE_MESSAGE).refine((v) => !isIsoDate(v) || v <= today, DATE_IN_FUTURE),
+})
+
+/** Contract rules, shared by the form and the mock. What the type hides is not validated. */
 export const movementSchema = ({ today }: { today: string }) => z.object({
   type: z.enum(MOVEMENT_TYPES, { error: REQUIRED }),
   date: z.string(),
@@ -56,9 +85,9 @@ export const movementSchema = ({ today }: { today: string }) => z.object({
   if (!isIsoDate(v.date)) fail('date', DATE_MESSAGE)
   else if (v.date > today) fail('date', DATE_IN_FUTURE)
 
-  if (!isAccount(v.account)) fail('account', REQUIRED)
+  if (v.account === '') fail('account', REQUIRED)
   if (transfer) {
-    if (!isAccount(v.destinationAccount)) fail('destinationAccount', REQUIRED)
+    if (v.destinationAccount === '') fail('destinationAccount', REQUIRED)
     else if (v.destinationAccount === v.account) fail('destinationAccount', SAME_ACCOUNT)
   } else {
     if (!MANUAL_CATEGORIES[v.type].includes(v.category)) fail('category', REQUIRED)
@@ -66,7 +95,7 @@ export const movementSchema = ({ today }: { today: string }) => z.object({
   }
 
   if (v.amount === '') fail('amount', REQUIRED)
-  else if (!NORMALIZED_MONEY.test(v.amount)) fail('amount', 'Debe ser un monto válido con 2 decimales')
+  else if (!NORMALIZED_MONEY.test(v.amount)) fail('amount', t('invalidAmount'))
   else if (toCents(v.amount) <= 0n) fail('amount', AMOUNT_POSITIVE)
 })
 
@@ -77,18 +106,19 @@ export const movementFormDefaults = (today: string): MovementFormValues => ({
   destinationAccount: '', party: '', reference: '', amount: '', notes: '',
 })
 
-/** Formulario validado → cuerpo del `POST`: sin los campos que el tipo oculta y con `null` en lo opcional vacío. */
+/** Validated form → body of the `POST`: without the fields the type hides and with `null` in what is optional and empty. */
 export function toMovementRequest(v: MovementFormOutput): CreateMovementRequest {
+  const hasReference = v.type === 'INTERNAL_TRANSFER' || takesReference(v.method)
   const common = {
-    date: v.date, concept: v.concept, account: v.account as MovementAccount, reference: v.reference || null,
+    date: v.date, concept: v.concept, account: v.account, reference: (hasReference && v.reference) || null,
     amount: v.amount, notes: v.notes || null,
   }
   return v.type === 'INTERNAL_TRANSFER'
-    ? { ...common, type: v.type, destinationAccount: v.destinationAccount as MovementAccount }
+    ? { ...common, type: v.type, destinationAccount: v.destinationAccount }
     : { ...common, type: v.type, category: v.category, method: v.method, party: v.party || null }
 }
 
 const COMMON_FIELDS = ['type', 'date', 'concept', 'account', 'reference', 'amount', 'notes'] as const satisfies readonly Path<MovementFormValues>[]
-/** Campos visibles según el tipo: los errores 400 de los demás van al aviso general. */
+/** Visible fields according to the type: the others' 400 errors go to the general notice. */
 export const visibleFields = (type: MovementType): readonly Path<MovementFormValues>[] =>
   [...COMMON_FIELDS, ...(type === 'INTERNAL_TRANSFER' ? ['destinationAccount'] as const : ['category', 'method', 'party'] as const)]

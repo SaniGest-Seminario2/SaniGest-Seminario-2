@@ -1,4 +1,4 @@
-"""Configuración por variables de entorno (mismos nombres que usa compose.yml)."""
+"""Configuration through environment variables (same names that compose.yml uses)."""
 
 from functools import lru_cache
 from typing import Literal
@@ -11,27 +11,27 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore")
 
     port: int = Field(default=8092, alias="PORT")
-    # Solo PLAINTEXT: TLS se añadirá al preparar producción.
+    # PLAINTEXT only: TLS will be added when preparing production.
     grpc_port: int = Field(default=50058, alias="ASSISTANT_GRPC_PORT")
 
-    # --- Proveedor de IA. Sin clave el servicio arranca y responde "no disponible": no bloquea al resto. ---
+    # --- AI provider. Without a key the service starts and answers "unavailable": it does not block the rest. ---
     anthropic_api_key: str | None = Field(default=None, alias="ANTHROPIC_API_KEY", repr=False)
-    # Solo desarrollo: servidor local compatible con la API de Claude (Ollama). Vacío: la API de Claude.
+    # Development only: local server compatible with the Claude API (Ollama). Empty: the Claude API.
     base_url: str | None = Field(default=None, alias="ASSISTANT_BASE_URL")
     model: str = Field(default="claude-opus-5-6", alias="ASSISTANT_MODEL")
     effort: Literal["low", "medium", "high", "xhigh", "max"] = Field(default="low", alias="ASSISTANT_EFFORT")
     max_tokens: int = Field(default=16000, alias="ASSISTANT_MAX_TOKENS")
-    # Vueltas modelo -> herramientas y consultas por pregunta: acotan el costo y el tiempo de una respuesta.
+    # Model -> tools rounds and queries per question: they bound the cost and the time of an answer.
     max_rounds: int = Field(default=6, alias="ASSISTANT_MAX_ROUNDS")
     max_tool_calls: int = Field(default=12, alias="ASSISTANT_MAX_TOOL_CALLS")
-    # Menor que el deadline del gateway (ASSISTANT_GRPC_TIMEOUT, 65 s).
+    # Lower than the gateway's deadline (ASSISTANT_GRPC_TIMEOUT, 65 s).
     answer_timeout: float = Field(default=60.0, alias="ASSISTANT_ANSWER_TIMEOUT")
 
-    # --- Límite de preguntas por usuario (en memoria: se reinicia con el servicio y es por instancia). ---
+    # --- Question limit per user (in memory: it resets with the service and is per instance). ---
     questions_per_minute: int = Field(default=10, alias="ASSISTANT_QUESTIONS_PER_MINUTE")
     questions_per_day: int = Field(default=200, alias="ASSISTANT_QUESTIONS_PER_DAY")
 
-    # --- Seguridad: las mismas reglas que libraries/security (docs/service-to-service-auth.md). ---
+    # --- Security: the same rules as libraries/security (docs/service-to-service-auth.md). ---
     keycloak_issuer_uri: str = Field(default="http://localhost:8080/realms/sanigest", alias="KEYCLOAK_ISSUER_URI")
     keycloak_jwk_set_uri: str = Field(
         default="http://localhost:8080/realms/sanigest/protocol/openid-connect/certs", alias="KEYCLOAK_JWK_SET_URI")
@@ -41,13 +41,13 @@ class Settings(BaseSettings):
     service_required_scope: str = Field(default="sanigest.assistant.delegated", alias="ASSISTANT_SERVICE_SCOPE")
     allowed_callers: str = Field(default="sanigest-gateway-service", alias="ASSISTANT_ALLOWED_CALLERS")
 
-    # Credencial client credentials propia. El secreto no tiene valor por defecto.
+    # Its own client credentials. The secret has no default value.
     keycloak_token_uri: str = Field(
         default="http://localhost:8080/realms/sanigest/protocol/openid-connect/token", alias="KEYCLOAK_TOKEN_URI")
     service_client_id: str = Field(default="sanigest-assistant-service", alias="ASSISTANT_SERVICE_CLIENT_ID")
     service_client_secret: str | None = Field(default=None, alias="ASSISTANT_SERVICE_CLIENT_SECRET", repr=False)
 
-    # --- Servicios consultados ---
+    # --- Services queried ---
     company_grpc_target: str = Field(default="localhost:50051", alias="COMPANY_GRPC_TARGET")
     customer_grpc_target: str = Field(default="localhost:50053", alias="CUSTOMER_GRPC_TARGET")
     catalog_grpc_target: str = Field(default="localhost:50055", alias="CATALOG_GRPC_TARGET")

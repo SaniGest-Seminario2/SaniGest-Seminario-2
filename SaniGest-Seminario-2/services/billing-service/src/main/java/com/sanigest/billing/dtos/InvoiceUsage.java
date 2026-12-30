@@ -1,4 +1,4 @@
 package com.sanigest.billing.dtos;
 
-/** Facturas emitidas en el mes en curso y las que incluye el plan ({@code max} 0 = sin límite). */
+/** Invoices issued in the current month and those the plan includes ({@code max} 0 = no limit). */
 public record InvoiceUsage(int used, int max) {}

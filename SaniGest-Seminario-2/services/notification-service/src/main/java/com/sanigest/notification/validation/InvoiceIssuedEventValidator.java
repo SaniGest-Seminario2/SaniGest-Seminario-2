@@ -11,6 +11,7 @@ import com.sanigest.notification.security.EventFingerprint;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -23,22 +24,22 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Interpreta y valida {@code billing.invoice.issued} v1 ({@link InvoiceIssuedEvent}) tal como lo publica Billing
- * Service. Mismas reglas de lectura segura que {@link EventValidator} (árbol JSON, campo a campo, límites), del que
- * reutiliza el parser y los lectores.
+ * Parses and validates {@code billing.invoice.issued} v1 ({@link InvoiceIssuedEvent}) exactly as Billing Service publishes it.
+ * Same safe reading rules as {@link EventValidator} (JSON tree, field by field, limits), whose parser and readers it reuses.
  * <p>
- * Los opcionales ({@code ncf}, {@code dueDate}, {@code companyEmail}, {@code invoiceFooter}) pueden faltar o ser
- * {@code null}; en el fingerprint cuentan como texto vacío.
+ * The optional ones ({@code ncf}, {@code dueDate}, {@code companyEmail}, {@code invoiceFooter}) may be missing or {@code null};
+ * in the fingerprint they count as empty text. {@code companyTaxId}, {@code electronic} and {@code addedTaxes} were added
+ * later: they enter the fingerprint only if they come, so that of earlier events does not change.
  */
 @Component
 public class InvoiceIssuedEventValidator implements IncomingEventValidator {
 
-    /** Servicio de origen del contrato (no se toma del mensaje). */
+    /** The contract's source service (it is not taken from the message). */
     public static final String SOURCE_SERVICE = "billing-service";
 
     /**
-     * Canonicalización v1 del fingerprint. Campos, en orden: eventId, eventType, eventVersion, occurredAt,
-     * aggregateType, aggregateId y los de {@code data} en el orden del contrato.
+     * Canonicalization v1 of the fingerprint. Fields, in order: eventId, eventType, eventVersion,
+     * occurredAt, aggregateType, aggregateId and those of {@code data} in the contract's order.
      */
     public static final String FINGERPRINT_LABEL = "sanigest:inbox:billing.invoice.issued.v1:fingerprint:v1";
 
@@ -46,6 +47,9 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
     static final int FOOTER_MAX = 500;
     private static final Pattern AMOUNT = Pattern.compile("-?[0-9]{1,15}\\.[0-9]{2}");
     private static final Pattern DOCUMENT = Pattern.compile("[A-Za-z0-9-]{1,40}");
+    private static final Pattern TAX_ID = Pattern.compile("[0-9]{9}|[0-9]{11}");
+    private static final Pattern SECURITY_CODE = Pattern.compile("[\\x21-\\x7E]+");
+    private static final Pattern QR_URL = Pattern.compile("https://[\\x21-\\x7E]+");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
     private final EventValidator reader;
@@ -96,11 +100,27 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
         String companyEmail = optional(data, "companyEmail", 1000, eventId);
         String invoiceFooter = optional(data, "invoiceFooter", 2000, eventId);
 
-        String fingerprint = EventFingerprint.of(FINGERPRINT_LABEL, Arrays.asList(
+        String companyTaxId = optional(data, "companyTaxId", 11, eventId);
+        InvoiceIssuedEvent.Electronic electronic = electronic(data, eventId);
+        String addedTaxes = optional(data, "addedTaxes", 20, eventId);
+
+        var canonical = new ArrayList<>(Arrays.asList(
             eventId.toString(), eventType, Integer.toString(eventVersion), EventValidator.iso(occurredAt), aggregateType,
             aggregateId, invoiceId.toString(), Long.toString(companyId), number, empty(ncf), issueDate, empty(dueDate),
             paymentCondition, subtotal, discount, itbis, total, customerName, recipientEmail, companyName,
             empty(companyEmail), empty(invoiceFooter)));
+        if (companyTaxId != null || electronic != null) {
+            canonical.add(empty(companyTaxId));
+        }
+        if (electronic != null) {
+            canonical.addAll(List.of(empty(electronic.securityCode()), empty(electronic.qrUrl()),
+                electronic.signedAt() == null ? "" : EventValidator.iso(electronic.signedAt()),
+                Boolean.toString(electronic.simulated())));
+        }
+        if (addedTaxes != null) {
+            canonical.add("addedTaxes=" + addedTaxes);
+        }
+        String fingerprint = EventFingerprint.of(FINGERPRINT_LABEL, canonical);
         var identified = new InvalidEventException.Identified(eventId, eventType, eventVersion, occurredAt,
             SOURCE_SERVICE, aggregateType, aggregateId, fingerprint);
 
@@ -116,6 +136,13 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
         if (!DOCUMENT.matcher(number).matches() || (ncf != null && !DOCUMENT.matcher(ncf).matches())) {
             throw new InvalidEventException("INVALID_DOCUMENT_NUMBER", identified);
         }
+        if (companyTaxId != null && !TAX_ID.matcher(companyTaxId).matches()) {
+            throw new InvalidEventException("INVALID_TAX_ID", identified);
+        }
+        if (electronic != null && (electronic.qrUrl() != null && !QR_URL.matcher(electronic.qrUrl()).matches()
+                || electronic.securityCode() != null && !SECURITY_CODE.matcher(electronic.securityCode()).matches())) {
+            throw new InvalidEventException("INVALID_ELECTRONIC_SEAL", identified);
+        }
         LocalDate issued = date(issueDate, identified);
         if (dueDate != null && date(dueDate, identified).isBefore(issued)) {
             throw new InvalidEventException("INVALID_DUE_DATE", identified);
@@ -130,6 +157,9 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
             if (!AMOUNT.matcher(amount).matches()) {
                 throw new InvalidEventException("INVALID_AMOUNT", identified);
             }
+        }
+        if (addedTaxes != null && !AMOUNT.matcher(addedTaxes).matches()) {
+            throw new InvalidEventException("INVALID_AMOUNT", identified);
         }
         if (!name(customerName, NAME_MAX) || !name(companyName, NAME_MAX)) {
             throw new InvalidEventException("INVALID_NAME", identified);
@@ -148,9 +178,27 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
 
         var event = new InvoiceIssuedEvent(eventId, eventType, eventVersion, occurredAt, aggregateType, aggregateId,
             new InvoiceIssuedEvent.Data(invoiceId, companyId, number, ncf, issueDate, dueDate, condition, subtotal,
-                discount, itbis, total, customerName, recipientEmail, companyName, companyEmail, invoiceFooter));
+                discount, itbis, total, customerName, recipientEmail, companyName, companyEmail, invoiceFooter,
+                companyTaxId, electronic, addedTaxes));
         return new ValidatedEvent(eventId, eventType, eventVersion, occurredAt, SOURCE_SERVICE, aggregateType,
             aggregateId, fingerprint, event);
+    }
+
+    private static InvoiceIssuedEvent.Electronic electronic(JsonNode data, UUID eventId) {
+        JsonNode node = data.get("electronic");
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        JsonNode seal = EventValidator.object(data, "electronic", "data.electronic", eventId);
+        JsonNode simulated = seal.get("simulated");
+        if (simulated == null || !simulated.isBoolean()) {
+            throw new InvalidEventException("INVALID_ELECTRONIC_SEAL", eventId);
+        }
+        JsonNode signedAt = seal.get("signedAt");
+        return new InvoiceIssuedEvent.Electronic(optional(seal, "securityCode", 20, eventId),
+            optional(seal, "qrUrl", 1000, eventId), signedAt == null || signedAt.isNull() ? null
+                : EventValidator.instant(seal, "signedAt", "data.electronic.signedAt", eventId),
+            simulated.booleanValue());
     }
 
     private static String text(JsonNode data, String name, int max, UUID eventId) {

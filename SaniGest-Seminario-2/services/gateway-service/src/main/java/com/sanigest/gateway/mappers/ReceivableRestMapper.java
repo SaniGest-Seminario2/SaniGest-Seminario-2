@@ -1,6 +1,8 @@
 package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.billing.v1.CustomerAgingRow;
+import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
 import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
@@ -12,6 +14,11 @@ import com.sanigest.contract.billing.v1.ReceivableSort;
 import com.sanigest.contract.billing.v1.ReceivableStatusFilter;
 import com.sanigest.contract.billing.v1.ReceivableSummary;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
+import com.sanigest.contract.billing.v1.ReminderScheduleResponse;
+import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
+import com.sanigest.gateway.dtos.AgingPageBody;
+import com.sanigest.gateway.dtos.AgingTotalsBody;
+import com.sanigest.gateway.dtos.CustomerAgingBody;
 import com.sanigest.gateway.dtos.CustomerBalanceBody;
 import com.sanigest.gateway.dtos.PaymentBody;
 import com.sanigest.gateway.dtos.ReceivableBody;
@@ -19,6 +26,8 @@ import com.sanigest.gateway.dtos.ReceivableListItemBody;
 import com.sanigest.gateway.dtos.ReceivablePageBody;
 import com.sanigest.gateway.dtos.ReceivableTotalsBody;
 import com.sanigest.gateway.dtos.RegisteredPaymentBody;
+import com.sanigest.gateway.dtos.ReminderScheduleBody;
+import com.sanigest.gateway.dtos.SentReminderBody;
 
 import io.grpc.Status;
 
@@ -27,8 +36,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de cuentas por cobrar y cobros. En REST los enums van sin prefijo ({@code OVERDUE}); en el
- * contrato, con él. Un valor desconocido en la respuesta indica contratos desalineados (INTERNAL).
+ * REST ↔ gRPC translation of accounts receivable and collections. In REST enums have no prefix ({@code OVERDUE});
+ * in the contract, they do. An unknown value in the response means misaligned contracts (INTERNAL).
  */
 public final class ReceivableRestMapper {
 
@@ -62,7 +71,7 @@ public final class ReceivableRestMapper {
         return parse(value, METHOD, PaymentMethod.class, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED);
     }
 
-    /** {@code dueDate} (por defecto), {@code -dueDate} o {@code -balance}. */
+    /** {@code dueDate} (default), {@code -dueDate} or {@code -balance}. */
     public static ReceivableSort parseSort(String value) {
         return switch (value) {
             case "dueDate" -> ReceivableSort.RECEIVABLE_SORT_DUE_DATE_ASC;
@@ -89,32 +98,60 @@ public final class ReceivableRestMapper {
                 s.getD6190(), s.getD90Plus(), s.getCollectedInRange()));
     }
 
+    public static AgingPageBody<CustomerAgingBody> byCustomer(ListReceivablesByCustomerResponse r) {
+        var page = r.getPage();
+        var s = r.getSummary();
+        return new AgingPageBody<>(r.getCustomersList().stream().map(ReceivableRestMapper::customerAging).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
+            new AgingTotalsBody(s.getOutstanding(), s.getOverdue(), s.getCurrent(), s.getD130(), s.getD3160(),
+                s.getD6190(), s.getD90Plus()), r.getAsOf());
+    }
+
+    private static CustomerAgingBody customerAging(CustomerAgingRow row) {
+        var a = row.getAmounts();
+        return new CustomerAgingBody(row.getCustomerId(), row.getCustomerName(), a.getOutstanding(), a.getOverdue(), a.getCurrent(),
+            a.getD130(), a.getD3160(), a.getD6190(), a.getD90Plus());
+    }
+
     public static ReceivableBody detail(ReceivableResponse r) {
         var s = r.getReceivable();
         return new ReceivableBody(s.getInvoiceId(), s.getInvoiceNumber(), s.getNcf(), s.getCustomerId(),
             s.getCustomerName(), s.getIssueDate(), s.getDueDate(), s.getTotal(), s.getCollected(), s.getBalance(),
             paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(), r.getInvoiceVersion(),
-            r.getPaymentsList().stream().map(ReceivableRestMapper::payment).toList());
+            r.getPaymentsList().stream().map(ReceivableRestMapper::payment).toList(), s.getCredited(),
+            s.getIsrWithheld(), s.getItbisWithheld(), r.getIsrWithholdable(), r.getItbisWithholdable(),
+            s.getOpeningBalance(), r.getLastReminderOn().isEmpty() ? null : r.getLastReminderOn());
+    }
+
+    public static ReminderScheduleBody schedule(ReminderScheduleResponse r) {
+        return new ReminderScheduleBody(r.getDaysList(), r.getIncluded());
+    }
+
+    public static SentReminderBody reminded(SendCollectionReminderResponse r) {
+        return new SentReminderBody(r.getRecipientEmail(), r.getDocuments(), r.getTotal(), r.getSentOn());
     }
 
     public static RegisteredPaymentBody registered(RegisterPaymentResponse r) {
         return new RegisteredPaymentBody(payment(r.getPayment()), r.getBalance(), paymentStatus(r.getPaymentStatus()),
-            r.getInvoiceVersion());
+            r.getInvoiceVersion(), r.getIsrWithheld(), r.getItbisWithheld());
     }
 
     private static ReceivableListItemBody listItem(ReceivableSummary s) {
         return new ReceivableListItemBody(s.getInvoiceId(), s.getInvoiceNumber(), s.getNcf(), s.getCustomerId(),
             s.getCustomerName(), s.getIssueDate(), s.getDueDate(), s.getTotal(), s.getCollected(), s.getBalance(),
-            paymentStatus(s.getPaymentStatus()), s.getDaysOverdue());
+            paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(), s.getCredited(), s.getOpeningBalance());
     }
 
+    /** Without a method, the customer only handed over the withholding certificate: no money came in. */
     private static PaymentBody payment(Payment p) {
         return new PaymentBody(p.getId(), p.getNumber(), p.getAmount(), p.getPaymentDate(),
-            domainName(p.getMethod(), METHOD), emptyToNull(p.getReference()), emptyToNull(p.getNotes()),
-            p.getCreatedBy(), p.hasCreatedAt() ? instant(p.getCreatedAt()) : null);
+            p.getMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null : domainName(p.getMethod(), METHOD),
+            emptyToNull(p.getReference()), emptyToNull(p.getNotes()), p.getCreatedBy(),
+            p.hasCreatedAt() ? instant(p.getCreatedAt()) : null, p.getIsrWithheld(), p.getItbisWithheld(),
+            p.getReceived(), null);
     }
 
-    /** Una cuenta por cobrar siempre está emitida: tiene estado de pago. */
+    /** A receivable is always issued: it has a payment status. */
     private static String paymentStatus(InvoicePaymentStatus value) {
         return domainName(value, PAYMENT_STATUS);
     }

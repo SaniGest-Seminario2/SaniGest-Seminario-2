@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.config.SubscriptionConfig;
 import com.sanigest.company.dtos.CompanyRequest;
+import com.sanigest.company.dtos.CompanySettingsValues;
 import com.sanigest.company.entity.CompanyMembership;
+import com.sanigest.company.entity.CompanySettings;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.CompanyType;
@@ -15,6 +17,7 @@ import com.sanigest.company.enums.SubscriptionStatus;
 import com.sanigest.company.payment.SimulatedPaymentGateway;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.company.support.MutableClock;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -47,14 +50,17 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Ciclo completo de la suscripción con PostgreSQL real, la pasarela simulada y un reloj que se adelanta. */
+/** Full subscription cycle with a real PostgreSQL, the simulated gateway and a clock that moves forward. */
 @Testcontainers
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "company.subscription.gateway=simulated"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({CompanyService.class, SubscriptionService.class, SubscriptionBilling.class, SubscriptionAccess.class,
     SubscriptionConfig.class, SimulatedPaymentGateway.class, CompanyAuthorizationService.class, CompanyQueryService.class,
-    AuditTrail.class, SubscriptionIntegrationTest.Beans.class})
+    CompanySettingsService.class,
+    AuditTrail.class, SubscriptionNotices.class, OutboxEventService.class,
+    com.sanigest.company.repository.MonthClosingRepository.class,
+    com.sanigest.company.mappers.OutboxPayloadSerializer.class, SubscriptionIntegrationTest.Beans.class})
 @DirtiesContext
 class SubscriptionIntegrationTest {
 
@@ -83,6 +89,8 @@ class SubscriptionIntegrationTest {
     @Autowired private SubscriptionService service;
     @Autowired private CompanyAuthorizationService authorization;
     @Autowired private CompanyQueryService queries;
+    @Autowired private CompanySettingsService settings;
+    @Autowired private CompanySettingsRepository settingsRows;
     @Autowired private CompanyMembershipRepository memberships;
     @Autowired private CompanyRepository companies;
     @Autowired private MutableClock clock;
@@ -104,7 +112,7 @@ class SubscriptionIntegrationTest {
         assertEquals(SubscriptionStatus.TRIAL, status(id));
         clock.advance(Duration.ofDays(30));
         assertEquals(SubscriptionStatus.PAST_DUE, status(id));
-        assertTrue(can(id, CompanyPermission.INVOICES_CREATE), "La gracia no bloquea");
+        assertTrue(can(id, CompanyPermission.INVOICES_CREATE), "The grace period does not block");
         clock.advance(Duration.ofDays(5));
         assertEquals(SubscriptionStatus.READ_ONLY, status(id));
 
@@ -112,7 +120,7 @@ class SubscriptionIntegrationTest {
         assertTrue(can(id, CompanyPermission.INVOICES_READ));
         assertTrue(can(id, CompanyPermission.REPORTS_EXPORT));
         assertTrue(can(id, CompanyPermission.SUBSCRIPTION_MANAGE));
-        // Una factura ya emitida que la DGII rechazó se puede corregir y reenviar.
+        // An already issued invoice that the DGII rejected can be corrected and resent.
         assertTrue(can(id, CompanyPermission.INVOICES_RESEND));
         assertTrue(can(id, CompanyPermission.CUSTOMERS_UPDATE));
         var effective = queries.getMyPermissions(id, OWNER);
@@ -121,6 +129,21 @@ class SubscriptionIntegrationTest {
         var denied = assertThrows(ServiceException.class,
             () -> authorization.requirePermission(id, OWNER, CompanyPermission.COMPANY_SETTINGS_UPDATE));
         assertEquals(CompanyAuthorizationService.READ_ONLY, denied.getMessage());
+    }
+
+    @Test
+    void automaticRemindersNeedThePlanAndAnActiveSubscription() {
+        long id = company();
+        var sender = settings.reminderSender(id).orElseThrow();
+        assertEquals(companies.findById(id).orElseThrow().getName(), sender.displayName());
+
+        jdbc.update("UPDATE company_subscriptions SET plan = 'BASIC' WHERE company_id = ?", id);
+        assertTrue(settings.reminderSender(id).isEmpty());
+        jdbc.update("UPDATE company_subscriptions SET plan = 'PRO' WHERE company_id = ?", id);
+        clock.advance(Duration.ofDays(35));
+        assertEquals(SubscriptionStatus.READ_ONLY, status(id));
+        assertTrue(settings.reminderSender(id).isEmpty());
+        assertThrows(ServiceException.class, () -> settings.reminderSender(-1L));
     }
 
     @Test
@@ -193,7 +216,7 @@ class SubscriptionIntegrationTest {
         pay(id, "APPROVED");
         var firstEnd = billing.get(id, OWNER).periodEnd();
         billing.updateRenewal(id, OWNER, true, SubscriptionPlan.BASIC);
-        assertEquals(SubscriptionPlan.PRO, billing.get(id, OWNER).plan(), "El cambio espera a la renovación");
+        assertEquals(SubscriptionPlan.PRO, billing.get(id, OWNER).plan(), "The change waits for the renewal");
 
         clock.set(firstEnd.plus(Duration.ofMinutes(3)));
         assertEquals(SubscriptionStatus.ACTIVE, status(id));
@@ -215,7 +238,7 @@ class SubscriptionIntegrationTest {
         billing.renewDue();
         assertEquals(SubscriptionStatus.PAST_DUE, status(id));
         billing.renewDue();
-        assertEquals(1, declined(id), "No reintenta antes del intervalo");
+        assertEquals(1, declined(id), "It does not retry before the interval");
         for (int day = 0; day < 8; day++) {
             clock.advance(Duration.ofDays(1));
             billing.renewDue();
@@ -280,7 +303,7 @@ class SubscriptionIntegrationTest {
         for (int i = 0; i < 4; i++) {
             memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.CASHIER));
         }
-        assertTrue(can(id, CompanyPermission.INSIGHTS_READ), "La prueba es del plan Pro");
+        assertTrue(can(id, CompanyPermission.INSIGHTS_READ), "The trial is of the Pro plan");
         seat(id);
 
         pay(id, SubscriptionPlan.BASIC);
@@ -289,8 +312,41 @@ class SubscriptionIntegrationTest {
         assertTrue(can(id, CompanyPermission.REPORTS_READ));
         assertTrue(can(id, CompanyPermission.REPORTS_EXPORT));
         assertEquals(300, queries.checkPermissions(id, OWNER, List.of(CompanyPermission.COMPANY_READ)).invoicesPerMonth());
-        assertEquals(5, billing.get(id, OWNER).activeUsers(), "Bajar de plan no expulsa a nadie");
+        assertEquals(5, billing.get(id, OWNER).activeUsers(), "Downgrading the plan expels nobody");
         assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> seat(id));
+    }
+
+    @Test
+    void oneAccountantDoesNotTakeASeat() {
+        long id = company();
+        var company = companies.findById(id).orElseThrow();
+        pay(id, SubscriptionPlan.BASIC);
+        memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.CASHIER));
+        memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.ACCOUNTANT));
+
+        assertEquals(2, billing.get(id, OWNER).activeUsers());
+        seat(id);
+        memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.CASHIER));
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> seat(id));
+        // The second accountant does take up a seat, and so does the first one if they change role.
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED,
+            () -> transaction.executeWithoutResult(s -> access.requireSeatToInvite(id, CompanyRole.ACCOUNTANT)));
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> transaction.executeWithoutResult(
+            s -> access.requireSeatToChangeRole(id, CompanyRole.ACCOUNTANT, CompanyRole.ADMIN)));
+        transaction.executeWithoutResult(s -> access.requireSeatToChangeRole(id, CompanyRole.CASHIER, CompanyRole.ADMIN));
+    }
+
+    @Test
+    void aCompanyOverItsPlanCanStillInviteItsAccountant() {
+        long id = company();
+        var company = companies.findById(id).orElseThrow();
+        for (int i = 0; i < 4; i++) {
+            memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.CASHIER));
+        }
+        pay(id, SubscriptionPlan.BASIC);
+        transaction.executeWithoutResult(s -> access.requireSeatToInvite(id, CompanyRole.ACCOUNTANT));
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED,
+            () -> transaction.executeWithoutResult(s -> access.requireSeatToInvite(id, CompanyRole.CASHIER)));
     }
 
     @Test
@@ -364,7 +420,7 @@ class SubscriptionIntegrationTest {
     void companiesFromBeforeSubscriptionsGetATrialOnce() {
         long id = company("131000001");
         jdbc.update("DELETE FROM company_subscriptions WHERE company_id = ?", id);
-        assertTrue(can(id, CompanyPermission.INVOICES_CREATE), "Sin fila todavía no se bloquea");
+        assertTrue(can(id, CompanyPermission.INVOICES_CREATE), "Without a row yet it is not blocked");
 
         assertTrue(service.companiesWithoutSubscription().contains(id));
         service.backfillTrial(id);
@@ -372,6 +428,169 @@ class SubscriptionIntegrationTest {
         service.backfillTrial(id);
 
         assertEquals(START.plus(Duration.ofDays(30)), billing.get(id, OWNER).periodEnd());
+    }
+
+    @Test
+    void theTrialWarnsOnceBeforeEndingOnceWhenItEndsAndOnceWhenItBlocks() {
+        long id = company();
+        clock.advance(Duration.ofDays(27).minusSeconds(1));
+        notifyTwice();
+        assertEquals(List.of(), notices(id));
+
+        clock.advance(Duration.ofSeconds(1));
+        notifyTwice();
+        assertEquals(List.of("TRIAL_ENDING"), notices(id));
+        clock.advance(Duration.ofDays(3));
+        notifyTwice();
+        assertEquals(List.of("TRIAL_ENDING", "TRIAL_ENDED"), notices(id));
+        clock.advance(Duration.ofDays(5));
+        notifyTwice();
+        assertEquals(List.of("TRIAL_ENDING", "TRIAL_ENDED", "READ_ONLY"), notices(id));
+
+        var data = jdbc.queryForMap("SELECT topic, partition_key, payload #>> '{data,recipientEmail}' AS email, "
+            + "payload #>> '{data,date}' AS date FROM outbox_events WHERE aggregate_type = 'COMPANY_SUBSCRIPTION' "
+            + "AND aggregate_id = ? AND payload #>> '{data,kind}' = 'TRIAL_ENDED'", String.valueOf(id));
+        assertEquals("company.subscription-notifications.v1", data.get("topic"));
+        assertEquals(String.valueOf(id), data.get("partition_key"));
+        assertEquals("contacto@example.com", data.get("email"));
+        assertEquals(START.plus(Duration.ofDays(35)).toString(), data.get("date"));
+    }
+
+    @Test
+    void aCompanyWritesToSaniGestAtMostOnceEveryTenMinutes() {
+        long id = company();
+        var ana = new com.sanigest.company.dtos.CurrentUserIdentity(OWNER, "ana@example.com", true);
+        assertThrows(ServiceException.class, () -> billing.contactSupport(id, ana, "   corto   "));
+        assertThrows(ServiceException.class, () -> billing.contactSupport(id, ana, "x".repeat(1001)));
+        assertThrows(ServiceException.class, () -> billing.contactSupport(id,
+            new com.sanigest.company.dtos.CurrentUserIdentity(java.util.UUID.randomUUID(), "otra@example.com", true),
+            "No soy de esta empresa"));
+        assertEquals(List.of(), notices(id));
+
+        clock.advance(Duration.ofDays(40)); // In read-only it is also possible to write.
+        billing.contactSupport(id, ana, " Hola:\r\n¿me ayudan?\t");
+        clock.advance(Duration.ofMinutes(9));
+        assertEquals(ErrorCode.RESOURCE_EXHAUSTED, assertThrows(ServiceException.class,
+            () -> billing.contactSupport(id, ana, "Otro mensaje distinto")).getCode());
+        clock.advance(Duration.ofMinutes(1));
+        billing.contactSupport(id, ana, "Otro mensaje distinto");
+
+        assertEquals(List.of("SUPPORT_REQUEST", "SUPPORT_REQUEST"), notices(id));
+        var data = jdbc.queryForList("SELECT payload #>> '{data,recipientEmail}' AS email, payload #>> '{data,replyTo}' AS reply, "
+            + "payload #>> '{data,message}' AS message FROM outbox_events WHERE aggregate_type = 'COMPANY_SUBSCRIPTION' "
+            + "AND aggregate_id = ? ORDER BY created_at", String.valueOf(id)).getFirst();
+        assertEquals("soporte@sanigest.local", data.get("email"));
+        assertEquals("ana@example.com", data.get("reply"));
+        assertEquals("Hola:\n¿me ayudan?", data.get("message"));
+    }
+
+    @Test
+    void aLongExpiredCompanyAndOneWithoutTrialAreNotWarned() {
+        long expired = company("401007552");
+        long withoutTrial = company("401007552");
+        notifyTwice();
+        clock.advance(Duration.ofDays(36));
+        notifyTwice();
+        assertEquals(List.of(), notices(expired));
+        assertEquals(List.of(), notices(withoutTrial));
+    }
+
+    @Test
+    void everyChargeIsConfirmedAndOnlyTheFirstDeclinedRenewalIsWarned() {
+        long id = company();
+        var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.PRO);
+        billing.confirmCheckout(id, OWNER, checkout.getId(), "DECLINED");
+        assertEquals(List.of(), notices(id), "The rejection is already shown on screen");
+        billing.confirmCheckout(id, OWNER, checkout.getId(), "RENEWAL_FAILS");
+        billing.confirmCheckout(id, OWNER, checkout.getId(), "RENEWAL_FAILS");
+        assertEquals(List.of("PAYMENT_APPROVED"), notices(id));
+
+        clock.set(billing.get(id, OWNER).periodEnd());
+        for (int day = 0; day < 6; day++) {
+            billing.renewDue();
+            notifyTwice();
+            clock.advance(Duration.ofDays(1));
+        }
+        assertEquals(List.of("PAYMENT_APPROVED", "RENEWAL_DECLINED", "READ_ONLY"), notices(id));
+        var declined = jdbc.queryForMap("SELECT payload #>> '{data,amount}' AS amount, payload #>> '{data,card}' AS card, "
+            + "payload #>> '{data,language}' AS language, "
+            + "payload #>> '{data,declineReason}' AS reason FROM outbox_events WHERE aggregate_type = 'COMPANY_SUBSCRIPTION' "
+            + "AND aggregate_id = ? AND payload #>> '{data,kind}' = 'RENEWAL_DECLINED'", String.valueOf(id));
+        assertEquals("es-DO", declined.get("language"), "no saved settings");
+        assertEquals("3500.00", declined.get("amount"));
+        assertEquals("Mastercard terminada en 0341", declined.get("card"));
+        assertEquals("Fondos insuficientes", declined.get("reason"));
+
+        pay(id, "APPROVED");
+        clock.set(billing.get(id, OWNER).periodEnd());
+        billing.renewDue();
+        notifyTwice();
+        assertEquals(List.of("PAYMENT_APPROVED", "RENEWAL_DECLINED", "READ_ONLY", "PAYMENT_APPROVED", "PAYMENT_APPROVED"),
+            notices(id));
+    }
+
+    @Test
+    void theNoticesAreInTheLanguageOfTheCompanySettings() {
+        long id = company();
+        var d = CompanySettingsValues.defaults("Empresa");
+        settingsRows.saveAndFlush(CompanySettings.create(id, new CompanySettingsValues(
+            new CompanySettingsValues.General("en-US", "America/Santo_Domingo", 1, 2), d.fiscal(), d.finance(), d.inventory(),
+            d.documents()), OWNER));
+        pay(id, "RENEWAL_FAILS");
+        clock.set(billing.get(id, OWNER).periodEnd());
+        billing.renewDue();
+        var declined = jdbc.queryForMap("SELECT payload #>> '{data,language}' AS language, payload #>> '{data,card}' AS card, "
+            + "payload #>> '{data,declineReason}' AS reason FROM outbox_events WHERE aggregate_type = 'COMPANY_SUBSCRIPTION' "
+            + "AND aggregate_id = ? AND payload #>> '{data,kind}' = 'RENEWAL_DECLINED'", String.valueOf(id));
+        assertEquals("en-US", declined.get("language"));
+        assertEquals("Mastercard ending in 0341", declined.get("card"));
+        assertEquals("Insufficient funds", declined.get("reason"));
+    }
+
+    @Test
+    void aCanceledPlanWarnsBeforeItEndsAndAnActiveOneDoesNot() {
+        long canceled = company();
+        long active = company();
+        pay(canceled, "APPROVED");
+        pay(active, "APPROVED");
+        billing.updateRenewal(canceled, OWNER, false, SubscriptionPlan.PRO);
+        var end = billing.get(canceled, OWNER).periodEnd();
+
+        clock.set(end.minus(Duration.ofDays(3)));
+        notifyTwice();
+        // Reactivating and canceling again does not repeat the notice.
+        billing.updateRenewal(canceled, OWNER, true, SubscriptionPlan.PRO);
+        billing.updateRenewal(canceled, OWNER, false, SubscriptionPlan.PRO);
+        notifyTwice();
+        assertEquals(List.of("PAYMENT_APPROVED", "PLAN_ENDING"), notices(canceled));
+        clock.set(end);
+        notifyTwice();
+        assertEquals(List.of("PAYMENT_APPROVED", "PLAN_ENDING", "READ_ONLY"), notices(canceled));
+        assertEquals(List.of("PAYMENT_APPROVED"), notices(active));
+    }
+
+    @Test
+    void twoInstancesAtOnceSendASingleNotice() throws Exception {
+        long id = company();
+        clock.advance(Duration.ofDays(28));
+        Callable<Void> send = () -> {
+            service.sendDueNotice(id);
+            return null;
+        };
+        try (var pool = Executors.newFixedThreadPool(4)) {
+            for (var result : pool.invokeAll(List.of(send, send, send, send))) result.get();
+        }
+        assertEquals(List.of("TRIAL_ENDING"), notices(id));
+    }
+
+    private void notifyTwice() {
+        billing.notifyDue();
+        billing.notifyDue();
+    }
+
+    private List<String> notices(long id) {
+        return jdbc.queryForList("SELECT payload #>> '{data,kind}' FROM outbox_events WHERE aggregate_type = "
+            + "'COMPANY_SUBSCRIPTION' AND aggregate_id = ? ORDER BY created_at", String.class, String.valueOf(id));
     }
 
     private long company() {
@@ -388,9 +607,9 @@ class SubscriptionIntegrationTest {
         assertTrue(billing.confirmCheckout(id, OWNER, billing.startCheckout(id, OWNER, plan).getId(), "APPROVED").approved());
     }
 
-    /** Como al reactivar a un miembro: exige una plaza libre dentro de una transacción. */
+    /** As when reactivating a member: it requires a free seat within a transaction. */
     private void seat(long id) {
-        transaction.executeWithoutResult(status -> access.requireSeatToActivate(id));
+        transaction.executeWithoutResult(status -> access.requireSeatToActivate(id, CompanyRole.CASHIER));
     }
 
     private com.sanigest.company.dtos.CheckoutResult pay(long id, String card) {

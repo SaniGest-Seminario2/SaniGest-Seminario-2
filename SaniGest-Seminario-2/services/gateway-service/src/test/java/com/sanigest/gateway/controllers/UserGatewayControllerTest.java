@@ -30,7 +30,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** PATCH /users/me y POST /users/me/password contra un User Service gRPC simulado. */
+/** PATCH /users/me and POST /users/me/password against a simulated gRPC User Service. */
 class UserGatewayControllerTest {
 
     private final List<UpdateCurrentUserRequest> received = new CopyOnWriteArrayList<>();
@@ -96,10 +96,20 @@ class UserGatewayControllerTest {
     void nullRemovesThePhone() {
         patch("{\"phone\":null}").expectStatus().isOk().expectBody().jsonPath("$.data.phone").isEmpty();
         assertEquals("", received.getFirst().getPhone());
+        assertTrue(received.getFirst().hasPhone());
+        assertTrue(!received.getFirst().hasLocale());
+    }
+
+    @Test
+    void theLocaleAloneLeavesThePhoneUntouched() {
+        patch("{\"locale\":\"en-US\"}").expectStatus().isOk();
+        assertEquals("en-US", received.getFirst().getLocale());
+        assertTrue(!received.getFirst().hasPhone());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{}", "[]", "{", "{\"phone\":8095550100}", "{\"phone\":\"809-555-0100\",\"email\":\"x@example.com\"}"})
+    @ValueSource(strings = {"{}", "[]", "{", "{\"locale\":null}", "{\"locale\":1}", "{\"phone\":8095550100}",
+        "{\"phone\":\"809-555-0100\",\"email\":\"x@example.com\"}"})
     void invalidBodiesNeverReachTheService(String json) {
         patch(json).expectStatus().isBadRequest();
         assertTrue(received.isEmpty());

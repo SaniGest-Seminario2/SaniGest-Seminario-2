@@ -13,14 +13,15 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
-  // Keycloak (cliente sanigest-local) solo acepta el redirect http://localhost:3000/.
+  // Keycloak (client sanigest-local) only accepts the redirect http://localhost:3000/.
   server: { port: 3000, strictPort: true },
   test: {
-    // Node por defecto; los *.test.tsx declaran `// @vitest-environment jsdom`.
+    // Node by default; the *.test.tsx files declare `// @vitest-environment jsdom`.
     environment: 'node',
     setupFiles: ['./src/test/setupDom.ts'],
-    // Los flags no dependen del .env.local de cada uno: apagados, y cada test los enciende con `vi.stubEnv`.
+    // The flags do not depend on each person's .env.local: off, and each test turns them on with `vi.stubEnv`.
     env: {
+      VITE_FEATURE_ENGLISH: 'false',
       VITE_FEATURE_COMPANY_SETTINGS: 'false', VITE_FEATURE_CUSTOMERS: 'false',
       VITE_FEATURE_SUPPLIERS: 'false',
       VITE_FEATURE_PRODUCTS: 'false', VITE_MOCK_PRODUCTS: 'false',

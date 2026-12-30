@@ -1,6 +1,9 @@
 package com.sanigest.gateway.dtos;
 
-/** Fila del listado de cuentas por cobrar (una factura emitida a crédito). Dinero como string con 2 decimales. */
+/**
+ * Row of the accounts receivable list: an invoice issued on credit or, with {@code openingBalance}, an opening balance
+ * (without an {@code ncf} or an invoice to open). Money as a string with 2 decimals.
+ */
 public record ReceivableListItemBody(
     String invoiceId,
     String invoiceNumber,
@@ -13,5 +16,7 @@ public record ReceivableListItemBody(
     String collected,
     String balance,
     String paymentStatus,
-    int daysOverdue
+    int daysOverdue,
+    String credited,
+    boolean openingBalance
 ) {}

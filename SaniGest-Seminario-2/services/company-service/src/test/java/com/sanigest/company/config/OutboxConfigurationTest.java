@@ -15,7 +15,7 @@ import com.sanigest.company.utils.OutboxLogThrottle;
 import com.sanigest.company.service.OutboxStateService;
 import com.sanigest.company.support.MutableClock;
 
-/** Validación de arranque del publicador y del productor Kafka, y limitación de logs. */
+/** Startup validation of the publisher and the Kafka producer, and log throttling. */
 class OutboxConfigurationTest {
 
     static final Duration S5 = Duration.ofSeconds(5);
@@ -36,7 +36,7 @@ class OutboxConfigurationTest {
         assertThrows(IllegalArgumentException.class, () -> publisher(501, 5, Duration.ofMinutes(2), Duration.ofSeconds(15)));
         assertThrows(IllegalArgumentException.class, () -> publisher(50, 0, Duration.ofMinutes(2), Duration.ofSeconds(15)));
         assertThrows(IllegalArgumentException.class, () -> publisher(50, 65, Duration.ofMinutes(2), Duration.ofSeconds(15)));
-        // El lease debe cubrir la publicación y el registro del resultado.
+        // The lease must cover the publication and recording the result.
         assertThrows(IllegalArgumentException.class, () -> publisher(50, 5, Duration.ofSeconds(20), Duration.ofSeconds(15)));
         assertThrows(IllegalArgumentException.class, () -> publisher(50, 5, Duration.ofMinutes(2), Duration.ZERO));
         assertThrows(IllegalArgumentException.class, () -> new OutboxPublisherProperties(true, Duration.ZERO, 50, 5,
@@ -68,7 +68,7 @@ class OutboxConfigurationTest {
                 assertEquals(Duration.ofMinutes(30), props.maxBackoff());
                 var kafka = context.getBean(CompanyKafkaProperties.class);
                 assertEquals("localhost:9092", kafka.bootstrapServers());
-                // El productor es perezoso: no se crea (ni conecta) al arrancar.
+                // The producer is lazy: it is neither created nor connected on startup.
                 assertTrue(props.publishTimeout().compareTo(kafka.producer().worstCaseCompletion()) > 0);
             });
     }
@@ -104,7 +104,7 @@ class OutboxConfigurationTest {
             assertFalse(error.getMessage().contains("secreto-valor"));
         }
         assertThrows(IllegalArgumentException.class, () -> producer(S5, S5, 5), "delivery < request + linger");
-        assertThrows(IllegalArgumentException.class, () -> producer(S5, Duration.ofSeconds(10), 6), "idempotencia exige <= 5");
+        assertThrows(IllegalArgumentException.class, () -> producer(S5, Duration.ofSeconds(10), 6), "idempotence requires <= 5");
         assertThrows(IllegalArgumentException.class, () -> new CompanyKafkaProperties(" ", "company-service", S5,
             producer(S5, Duration.ofSeconds(10), 5), null));
     }
@@ -127,7 +127,7 @@ class OutboxConfigurationTest {
         assertNull(throttle.admit("broker"));
         assertEquals(0, throttle.admit("otra-clave"));
         clock.advance(Duration.ofMinutes(1));
-        assertEquals(2, throttle.admit("broker"), "informa las repeticiones omitidas");
+        assertEquals(2, throttle.admit("broker"), "reports the skipped repetitions");
         assertNull(throttle.admit("broker"));
     }
 

@@ -3,6 +3,9 @@ package com.sanigest.company.service;
 import com.sanigest.company.dtos.CompanySettingsView;
 import com.sanigest.company.dtos.InvoiceSenderView;
 import com.sanigest.company.dtos.DeclinedInvitation;
+import com.sanigest.company.dtos.MonthClosing;
+import com.sanigest.company.dtos.TaxFilings;
+import com.sanigest.company.enums.TaxForm;
 import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
 
 import com.sanigest.company.client.CurrentUserResolver;
@@ -32,10 +35,13 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,22 +50,23 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Punto de entrada de aplicación de las operaciones de gestión. Igual que {@link CompanyInvitationFacade}:
+ * Application entry point of the management operations. Same as {@link CompanyInvitationFacade}:
  * <ol>
- *   <li>resuelve la identidad del actor con {@link CurrentUserResolver} (gRPC a User Service) <b>sin</b> transacción
- *       abierta: un usuario no ACTIVE o sin correo verificado se rechaza aquí;</li>
- *   <li>delega en el servicio transaccional (otro bean, para que su {@code @Transactional} aplique).</li>
+ *   <li>it resolves the actor's identity with {@link CurrentUserResolver} (gRPC to User Service) <b>without</b> an
+ *   open
+ *       transaction: a user who is not ACTIVE or without a verified email is rejected here;</li>
+ *   <li>it delegates to the transactional service (another bean, so that its {@code @Transactional} applies).</li>
  * </ol>
- * Un interbloqueo o tiempo de espera de bloqueo detectado por PostgreSQL se traduce a un conflicto reintentable por
- * el usuario (nunca se reintenta solo: las escrituras no se reintentan automáticamente). Registra métricas por
- * operación sin datos de alta cardinalidad.
+ * A deadlock or lock timeout detected by PostgreSQL is translated into a conflict the user can retry (it is never
+ * retried on its own: writes are not retried automatically). It records metrics per operation without
+ * high-cardinality data.
  */
 @Component
 public class CompanyManagementFacade {
 
     private static final Logger log = LoggerFactory.getLogger(CompanyManagementFacade.class);
 
-    static final String CONCURRENT_CHANGE = "La operación coincidió con otro cambio; intente nuevamente";
+    static final String CONCURRENT_CHANGE = "La operación coincidió con otro cambio; inténtalo de nuevo";
 
     private final CurrentUserResolver currentUser;
     private final CompanyQueryService queries;
@@ -69,12 +76,19 @@ public class CompanyManagementFacade {
     private final MemberProfileClient profiles;
     private final CompanySettingsService settings;
     private final SubscriptionBilling subscriptions;
+    private final CompanyActivity activity;
+    private final MonthClosingService monthClosing;
+    private final TaxFilingService taxFilings;
 
     public CompanyManagementFacade(CurrentUserResolver currentUser, CompanyQueryService queries,
             InvitationManagementService invitations, MembershipManagementService members,
             CompanyOperationMetrics metrics, MemberProfileClient profiles, CompanySettingsService settings,
-            SubscriptionBilling subscriptions) {
+            SubscriptionBilling subscriptions, CompanyActivity activity, MonthClosingService monthClosing,
+            TaxFilingService taxFilings) {
         this.subscriptions = subscriptions;
+        this.activity = activity;
+        this.monthClosing = monthClosing;
+        this.taxFilings = taxFilings;
         this.profiles = profiles;
         this.settings = settings;
         this.currentUser = currentUser;
@@ -97,11 +111,17 @@ public class CompanyManagementFacade {
     }
 
     public EffectivePermissions getMyPermissions(Long companyId) {
-        return run("get_my_permissions", actor -> queries.getMyPermissions(companyId, actor.userId()));
+        var permissions = run("get_my_permissions", actor -> queries.getMyPermissions(companyId, actor.userId()));
+        activity.used(companyId);
+        return permissions;
     }
 
     public PermissionCheck checkPermissions(Long companyId, List<CompanyPermission> permissions) {
-        return run("check_permissions", actor -> queries.checkPermissions(companyId, actor.userId(), permissions));
+        var check = run("check_permissions", actor -> queries.checkPermissions(companyId, actor.userId(), permissions));
+        if (check.role() != null) {
+            activity.used(companyId);
+        }
+        return check;
     }
 
     public PageResult<InvitationView> listInvitations(Long companyId, InvitationQuery query) {
@@ -120,25 +140,25 @@ public class CompanyManagementFacade {
         return run("resend_invitation", actor -> invitations.resend(companyId, actor.userId(), invitationId));
     }
 
-    /** El correo del JWT debe coincidir con el del perfil: la bandeja depende de ese correo. */
+    /** The JWT's email must match the profile's: the inbox depends on that email. */
     public List<MyInvitationView> listMyInvitations() {
         return run("list_my_invitations", true, invitations::listForRecipient);
     }
 
-    /** El destinatario rechaza su invitación; exige que el correo del JWT coincida con el del perfil. */
+    /** The recipient declines their invitation; it requires the JWT's email to match the profile's. */
     public DeclinedInvitation declineInvitation(UUID invitationId) {
         return run("decline_invitation", true, actor -> invitations.decline(invitationId, actor));
     }
 
     /**
-     * Miembros con nombre y correo (User Service). Cada lectura en Company Service autoriza {@code MEMBERS_READ} en
-     * su propia transacción; las llamadas a User Service van entre ellas, sin transacción abierta, y solo con IDs de
-     * esta empresa ya autorizados.
+     * Members with name and email (User Service). Each read in Company Service authorizes {@code MEMBERS_READ} in its
+     * own transaction; the calls to User Service go between them, without an open transaction, and only with already
+     * authorized IDs of this company.
      * <ul>
-     *   <li>Sin texto: página de membresías y luego sus perfiles. Si User Service no está disponible, se devuelve la
-     *       página sin perfiles (degradación): el rol y el estado siguen siendo útiles.</li>
-     *   <li>Con texto: candidatos por estado y rol → coincidencias en User Service → página restringida a ellas. Aquí
-     *       un fallo de User Service sí se propaga: sin él no se puede filtrar.</li>
+     *   <li>Without text: page of memberships and then their profiles. If User Service is not available, the
+     *       page is returned without profiles (degradation): the role and the status are still useful.</li>
+     *   <li>With text: candidates by status and role → matches in User Service → page restricted to them. Here
+     *       a User Service failure is propagated: without it there is no filtering.</li>
      * </ul>
      */
     public PageResult<MemberView> listMembers(Long companyId, MemberQuery query) {
@@ -149,15 +169,18 @@ public class CompanyManagementFacade {
 
     private PageResult<MemberView> listMembersWithProfiles(Long companyId, UUID actorId, MemberQuery query) {
         PageResult<MembershipView> page = members.list(companyId, actorId, query);
-        Map<UUID, MemberProfile> found;
+        return withProfiles(page, optionalProfiles(page.items().stream().map(MembershipView::userId).toList()));
+    }
+
+    /** Empty if User Service is not available: the names go along with the data, they do not condition it. */
+    private Map<UUID, MemberProfile> optionalProfiles(List<UUID> userIds) {
         try {
-            found = profiles.find(page.items().stream().map(MembershipView::userId).toList(), null);
+            return profiles.find(userIds, null);
         } catch (ServiceException e) {
             if (e.getCode() != ErrorCode.UNAVAILABLE && e.getCode() != ErrorCode.DEADLINE_EXCEEDED) throw e;
-            log.warn("Listado de miembros sin perfiles: User Service respondió {}", e.getCode());
-            found = Map.of();
+            log.warn("Response without profiles: User Service answered {}", e.getCode());
+            return Map.of();
         }
-        return withProfiles(page, found);
     }
 
     private PageResult<MemberView> searchMembers(Long companyId, UUID actorId, MemberQuery query) {
@@ -208,6 +231,51 @@ public class CompanyManagementFacade {
         return run("update_company_settings", actor -> settings.update(companyId, actor.userId(), command));
     }
 
+    public MonthClosing getMonthClosing(Long companyId) {
+        return run("get_month_closing", actor -> withActorNames(monthClosing.get(companyId, actor.userId())));
+    }
+
+    public MonthClosing closeMonth(Long companyId, YearMonth month) {
+        return run("close_month", actor -> withActorNames(monthClosing.close(companyId, actor.userId(), month)));
+    }
+
+    public MonthClosing reopenMonth(Long companyId, YearMonth month, String reason) {
+        return run("reopen_month",
+            actor -> withActorNames(monthClosing.reopen(companyId, actor.userId(), month, reason)));
+    }
+
+    /** Outside the close's transaction, which was already committed. */
+    private MonthClosing withActorNames(MonthClosing closing) {
+        var found = optionalProfiles(closing.events().stream().map(MonthClosing.Event::actorId).distinct().toList());
+        return closing.withEvents(closing.events().stream().map(e -> {
+            var profile = found.get(e.actorId());
+            return profile == null ? e : e.withActorName((profile.firstName() + " " + profile.lastName()).strip());
+        }).toList());
+    }
+
+    public TaxFilings getTaxFilings(Long companyId, YearMonth month) {
+        return run("get_tax_filings", actor -> withActorNames(taxFilings.get(companyId, actor.userId(), month)));
+    }
+
+    public TaxFilings markTaxFiling(Long companyId, YearMonth month, TaxForm form, LocalDate filedOn) {
+        return run("mark_tax_filing",
+            actor -> withActorNames(taxFilings.mark(companyId, actor.userId(), month, form, filedOn)));
+    }
+
+    public TaxFilings undoTaxFiling(Long companyId, YearMonth month, TaxForm form) {
+        return run("undo_tax_filing", actor -> withActorNames(taxFilings.undo(companyId, actor.userId(), month, form)));
+    }
+
+    /** {@code filings} are also events of the month: the names of both are enough. */
+    private TaxFilings withActorNames(TaxFilings filings) {
+        var found = optionalProfiles(Stream.concat(filings.filings().stream(), filings.events().stream())
+            .map(TaxFilings.Event::actorId).distinct().toList());
+        return filings.map(e -> {
+            var profile = found.get(e.actorId());
+            return profile == null ? e : e.withActorName((profile.firstName() + " " + profile.lastName()).strip());
+        });
+    }
+
     public SubscriptionView getSubscription(Long companyId) {
         return run("get_subscription", actor -> subscriptions.get(companyId, actor.userId()));
     }
@@ -224,6 +292,13 @@ public class CompanyManagementFacade {
     public SubscriptionView updateSubscriptionRenewal(Long companyId, boolean autoRenew, SubscriptionPlan plan) {
         return run("update_subscription_renewal",
             actor -> subscriptions.updateRenewal(companyId, actor.userId(), autoRenew, plan));
+    }
+
+    public void contactSupport(Long companyId, String message) {
+        run("contact_support", actor -> {
+            subscriptions.contactSupport(companyId, actor, message);
+            return null;
+        });
     }
 
     public void useAssistantQuestion(Long companyId) {
@@ -246,7 +321,7 @@ public class CompanyManagementFacade {
 
     private <T> T run(String operation, boolean requireTokenEmail, Function<CurrentUserIdentity, T> action) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("CompanyManagementFacade no debe invocarse dentro de una transacción");
+            throw new IllegalStateException("CompanyManagementFacade must not be invoked inside a transaction");
         }
         long started = System.nanoTime();
         try {
@@ -258,7 +333,7 @@ public class CompanyManagementFacade {
             metrics.failed(operation, e.getCode(), Duration.ofNanos(System.nanoTime() - started));
             throw e;
         } catch (PessimisticLockingFailureException e) {
-            // Incluye CannotAcquireLockException (interbloqueo o lock_timeout de PostgreSQL).
+            // It includes CannotAcquireLockException (PostgreSQL deadlock or lock_timeout).
             metrics.failed(operation, ErrorCode.ALREADY_EXISTS, Duration.ofNanos(System.nanoTime() - started));
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
         } catch (RuntimeException e) {

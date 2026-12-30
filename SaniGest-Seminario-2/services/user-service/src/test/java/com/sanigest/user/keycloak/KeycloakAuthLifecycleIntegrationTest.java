@@ -51,13 +51,13 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Ciclo de vida real de la autenticación contra Keycloak 26 con el realm del repositorio (item 16).
+ * Real life cycle of authentication against Keycloak 26 with the repository's realm (item 16).
  *
- * <p>Sin Direct Access Grants. Cada usuario entra por Authorization Code + PKCE S256 con el cliente público
- * {@code sanigest-local}: la prueba hace lo mismo que un navegador (formulario de login, cookies, redirección con
- * {@code code}) y canjea el código. La API de administración (cliente {@code admin-cli} del realm {@code master}) solo
- * prepara los usuarios de prueba en esta instancia efímera; el realm {@code sanigest} no se modifica. Los correos
- * (recuperación y verificación) los captura Mailpit, con direcciones ficticias.
+ * <p>Without Direct Access Grants. Each user enters through Authorization Code + PKCE S256 with the public client
+ * {@code sanigest-local}: the test does the same as a browser (login form, cookies, redirect with {@code code}) and
+ * exchanges the code. The administration API (client {@code admin-cli} of the {@code master} realm) only prepares the
+ * test users in this ephemeral instance; the {@code sanigest} realm is not modified. The emails (recovery and
+ * verification) are captured by Mailpit, with dummy addresses.
  */
 @Testcontainers
 class KeycloakAuthLifecycleIntegrationTest {
@@ -66,7 +66,7 @@ class KeycloakAuthLifecycleIntegrationTest {
     static final String CLIENT = "sanigest-local";
     static final String REDIRECT = "http://localhost:3000/";
     static final String ADMIN = "tc-admin";
-    /** Solo existe en este contenedor efímero. */
+    /** It only exists in this ephemeral container. */
     static final String ADMIN_PASSWORD = UUID.randomUUID().toString();
     static final Path INFRA = Path.of("..", "..", "infrastructure", "keycloak").toAbsolutePath().normalize();
     static final SecureRandom RANDOM = new SecureRandom();
@@ -102,14 +102,14 @@ class KeycloakAuthLifecycleIntegrationTest {
         issuer = base + "/realms/" + REALM;
     }
 
-    // ---- Escenarios ---------------------------------------------------------------------------------------------
+    // ---- Scenarios ---------------------------------------------------------------------------------------------
 
     @Test
     void realmClientsDoNotAllowDirectAccessGrants() throws Exception {
         var response = post(issuer + "/protocol/openid-connect/token", Map.of("grant_type", "password",
             "client_id", CLIENT, "username", "nadie@example.com", "password", "x".repeat(12)));
         assertEquals("unauthorized_client", json(response.body()).get("error"),
-            "El password grant está deshabilitado en el cliente del frontend");
+            "The password grant is disabled in the frontend client");
     }
 
     @Test
@@ -122,7 +122,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         assertEquals("Bearer", claims.get("typ"));
         assertTrue(String.valueOf(claims.get("aud")).contains("sanigest-api"));
         assertEquals(900L, ((Number) claims.get("exp")).longValue() - ((Number) claims.get("iat")).longValue(),
-            "access token de 15 minutos");
+            "15-minute access token");
         decoder(Clock.systemUTC()).decode(tokens.access());
     }
 
@@ -132,7 +132,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         Tokens tokens = new Browser().login(user.email, user.password);
         Instant exp = Instant.ofEpochSecond(((Number) claims(tokens.access()).get("exp")).longValue());
 
-        // Más allá del exp + 60 s de tolerancia del validador de Spring.
+        // Beyond the exp + 60 s of tolerance of Spring's validator.
         var afterExpiry = Clock.fixed(exp.plus(Duration.ofSeconds(61)), ZoneOffset.UTC);
         assertThrows(JwtException.class, () -> decoder(afterExpiry).decode(tokens.access()));
     }
@@ -143,11 +143,11 @@ class KeycloakAuthLifecycleIntegrationTest {
         Tokens first = new Browser().login(user.email, user.password);
 
         Tokens second = refresh(first.refresh()).tokens();
-        assertNotEquals(first.refresh(), second.refresh(), "rotación: refresh token nuevo");
+        assertNotEquals(first.refresh(), second.refresh(), "rotation: new refresh token");
         decoder(Clock.systemUTC()).decode(second.access());
 
         var replay = refresh(first.refresh());
-        assertEquals("invalid_grant", replay.error(), "reutilizar un refresh token ya usado se rechaza");
+        assertEquals("invalid_grant", replay.error(), "reusing an already used refresh token is rejected");
     }
 
     @Test
@@ -169,7 +169,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         admin("PUT", "/users/" + user.id, "{\"enabled\":false}");
 
         assertEquals("invalid_grant", refresh(tokens.refresh()).error());
-        assertNull(new Browser().tryLogin(user.email, user.password), "sin código de autorización");
+        assertNull(new Browser().tryLogin(user.email, user.password), "no authorization code");
     }
 
     @Test
@@ -180,7 +180,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         admin("PUT", "/users/" + user.id + "/reset-password",
             "{\"type\":\"password\",\"value\":\"" + newPassword + "\",\"temporary\":false}");
 
-        assertNull(new Browser().tryLogin(user.email, user.password), "la contraseña anterior ya no sirve");
+        assertNull(new Browser().tryLogin(user.email, user.password), "the previous password no longer works");
         assertNotNull(new Browser().login(user.email, newPassword).access());
     }
 
@@ -198,7 +198,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         var updatePage = browser.followToPage(actionLink);
         var done = browser.submit(updatePage.body(), "kc-passwd-update-form",
             Map.of("password-new", newPassword, "password-confirm", newPassword));
-        assertNotNull(browser.codeFrom(done), "tras restablecer la contraseña se completa el login");
+        assertNotNull(browser.codeFrom(done), "after resetting the password the login completes");
 
         assertNull(new Browser().tryLogin(user.email, user.password));
         assertNotNull(new Browser().login(user.email, newPassword).access());
@@ -207,26 +207,26 @@ class KeycloakAuthLifecycleIntegrationTest {
     @Test
     void anUnverifiedEmailBlocksLoginUntilItIsVerifiedAgain() throws Exception {
         var user = TestUser.create();
-        // Como un cambio de correo en Keycloak: vuelve a quedar sin verificar.
+        // Like an email change in Keycloak: it becomes unverified again.
         admin("PUT", "/users/" + user.id, "{\"emailVerified\":false,\"requiredActions\":[\"VERIFY_EMAIL\"]}");
         var browser = new Browser();
 
         var page = browser.submitLogin(user.email, user.password);
-        assertNull(browser.codeFrom(page), "sin correo verificado no se emite código");
+        assertNull(browser.codeFrom(page), "without a verified email no code is issued");
 
         String verifyLink = awaitEmailLink(user.email, "action-token");
         var verified = browser.followToPage(verifyLink);
         String code = browser.codeFrom(verified);
         if (code == null) {
-            // Algunas versiones muestran una página intermedia con un enlace para continuar.
+            // Some versions show an intermediate page with a link to continue.
             code = browser.codeFrom(browser.followToPage(absolute(link(verified.body(), "login-actions"))));
         }
-        assertNotNull(code, "tras verificar el correo se completa el login");
+        assertNotNull(code, "after verifying the email the login completes");
         Map<String, Object> claims = claims(browser.exchange(code).access());
         assertEquals(Boolean.TRUE, claims.get("email_verified"));
     }
 
-    // ---- Navegador mínimo (Authorization Code + PKCE) -----------------------------------------------------------
+    // ---- Minimal browser (Authorization Code + PKCE) -----------------------------------------------------------
 
     record Tokens(String access, String refresh) {}
 
@@ -251,7 +251,7 @@ class KeycloakAuthLifecycleIntegrationTest {
 
         Tokens login(String email, String password) throws Exception {
             String code = tryLogin(email, password);
-            assertNotNull(code, "login correcto");
+            assertNotNull(code, "successful login");
             return exchange(code);
         }
 
@@ -280,7 +280,7 @@ class KeycloakAuthLifecycleIntegrationTest {
             return followKeycloakRedirects(get(url));
         }
 
-        /** Sigue redirecciones dentro de Keycloak; se detiene en la del cliente (que contiene el código). */
+        /** Follows redirects within Keycloak; it stops at the client's one (which contains the code). */
         HttpResponse<String> followKeycloakRedirects(HttpResponse<String> response) throws Exception {
             for (int i = 0; i < 10 && response.statusCode() / 100 == 3; i++) {
                 String location = response.headers().firstValue("Location").orElseThrow();
@@ -301,7 +301,7 @@ class KeycloakAuthLifecycleIntegrationTest {
                 return null;
             }
             Map<String, String> query = query(URI.create(location).getRawQuery());
-            assertEquals(state, query.get("state"), "state devuelto sin alterar");
+            assertEquals(state, query.get("state"), "state returned unaltered");
             return query.get("code");
         }
 
@@ -315,9 +315,9 @@ class KeycloakAuthLifecycleIntegrationTest {
     }
 
     /**
-     * Keycloak marca sus cookies de sesión de autenticación {@code Secure; SameSite=None} incluso por HTTP. Un navegador
-     * (y curl) trata {@code http://localhost} como contexto seguro y las envía; {@link CookieManager} no. Aquí se
-     * reproduce el comportamiento del navegador solo para el host local del contenedor de prueba.
+     * Keycloak marks its authentication session cookies {@code Secure; SameSite=None} even over HTTP. A browser (and
+     * curl) treats {@code http://localhost} as a secure context and sends them; {@link CookieManager} does not. Here the
+     * browser's behavior is reproduced only for the test container's local host.
      */
     static final class LocalhostCookies extends java.net.CookieHandler {
         private final CookieManager delegate = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
@@ -341,7 +341,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         }
     }
 
-    // ---- Usuarios de prueba (solo en esta instancia efímera) ----------------------------------------------------
+    // ---- Test users (only in this ephemeral instance) ----------------------------------------------------------
 
     record TestUser(String id, String email, String password) {
         static TestUser create() throws Exception {
@@ -370,7 +370,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         return response;
     }
 
-    // ---- Utilidades ---------------------------------------------------------------------------------------------
+    // ---- Utilities ---------------------------------------------------------------------------------------------
 
     static TokenResult refresh(String refreshToken) throws Exception {
         var response = post(issuer + "/protocol/openid-connect/token",
@@ -412,7 +412,7 @@ class KeycloakAuthLifecycleIntegrationTest {
             }
             Thread.sleep(250);
         }
-        return fail("sin correo para el destinatario de prueba");
+        return fail("no email for the test recipient");
     }
 
     static HttpResponse<String> post(String url, Map<String, String> fields) throws Exception {
@@ -435,16 +435,16 @@ class KeycloakAuthLifecycleIntegrationTest {
             String tag = forms.group();
             if (tag.contains("id=\"" + formId + "\"")) {
                 Matcher action = Pattern.compile("action=\"([^\"]+)\"").matcher(tag);
-                assertTrue(action.find(), "formulario sin action");
+                assertTrue(action.find(), "form without action");
                 return unescape(action.group(1));
             }
         }
-        return fail("no se encontró el formulario " + formId);
+        return fail("the form was not found " + formId);
     }
 
     static String link(String html, String containing) {
         Matcher m = Pattern.compile("href=\"([^\"]*" + Pattern.quote(containing) + "[^\"]*)\"").matcher(html);
-        assertTrue(m.find(), "sin enlace " + containing);
+        assertTrue(m.find(), "no link " + containing);
         return unescape(m.group(1));
     }
 

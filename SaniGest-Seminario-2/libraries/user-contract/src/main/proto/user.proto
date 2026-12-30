@@ -10,12 +10,12 @@ import "google/protobuf/timestamp.proto";
 service UserService {
   rpc BootstrapUser(BootstrapUserRequest) returns (UserResponse);
   rpc GetCurrentUser(GetCurrentUserRequest) returns (UserResponse);
-  // Datos de contacto propios de SaniGest. Nombre y correo son de Keycloak. Ver docs/user-profile.md.
+  // SaniGest's own contact data. Name and email belong to Keycloak. See docs/user-profile.md.
   rpc UpdateCurrentUser(UpdateCurrentUserRequest) returns (UserResponse);
-  // Comprueba la contraseña actual y guarda la nueva en Keycloak; SaniGest no la almacena.
+  // Checks the current password and saves the new one in Keycloak; SaniGest does not store it.
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
-  // Solo servicio a servicio (company-service): el llamador ya autorizó al usuario sobre esos IDs. No se expone en
-  // el gateway. Ver docs/company-members-list.md.
+  // Service to service only (company-service): the caller already authorized the user over those IDs. It is not
+  // exposed on the gateway. See docs/company-members-list.md.
   rpc GetUserProfiles(GetUserProfilesRequest) returns (GetUserProfilesResponse);
 }
 
@@ -23,12 +23,14 @@ message BootstrapUserRequest {}
 
 message GetCurrentUserRequest {}
 
-// SENSIBLE: datos personales. No loguear.
+// SENSITIVE: personal data. Do not log.
 message UpdateCurrentUserRequest {
-  string phone = 1;                           // vacío = quitar el teléfono
+  // An absent field does not change.
+  optional string phone = 1;                  // empty = remove the phone number
+  optional string locale = 2;                 // "es-DO" or "en-US"
 }
 
-// SECRETO: contraseñas en claro. No loguear.
+// SECRET: cleartext passwords. Do not log.
 message ChangePasswordRequest {
   string current_password = 1;
   string new_password = 2;
@@ -44,7 +46,7 @@ message UserResponse {
   optional string phone = 5;
   optional string avatar_url = 6;
   bool email_verified = 7;
-  string locale = 8;
+  string locale = 8;                          // interface language; empty if they have not chosen yet
   string timezone = 9;
   UserStatus status = 10;
   google.protobuf.Timestamp created_at = 11;
@@ -60,11 +62,11 @@ enum UserStatus {
 }
 
 message GetUserProfilesRequest {
-  repeated string user_ids = 1;               // UUID internos; entre 1 y 500, sin duplicados
-  string query = 2;                           // opcional: filtra por nombre, apellido o correo (máx. 100 caracteres)
+  repeated string user_ids = 1;               // internal UUIDs; between 1 and 500, no duplicates
+  string query = 2;                           // optional: filters by first name, last name or email (max. 100 characters)
 }
 
-// SENSIBLE: datos personales (nombre y correo). No loguear.
+// SENSITIVE: personal data (name and email). Do not log.
 message UserProfile {
   string id = 1;
   string first_name = 2;
@@ -72,5 +74,5 @@ message UserProfile {
   string email = 4;
 }
 
-// SENSIBLE: datos personales. Solo los IDs pedidos que existen (y coinciden con query, si se envió).
+// SENSITIVE: personal data. Only the requested IDs that exist (and match query, if it was sent).
 message GetUserProfilesResponse { repeated UserProfile profiles = 1; }

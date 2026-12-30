@@ -24,7 +24,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-/** El filtro queda registrado detrás de la cadena de seguridad y cuenta en Redis real. */
+/** The filter is registered behind the security chain and counts in a real Redis. */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "user.grpc.target=127.0.0.1:1", "user.grpc.timeout=2s",
@@ -35,7 +35,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 })
 class GatewayRateLimitTest {
 
-    @SuppressWarnings("resource") // Testcontainers cierra el contenedor al terminar la clase.
+    @SuppressWarnings("resource") // Testcontainers closes the container when the class finishes.
     @Container
     static final GenericContainer<?> REDIS = new GenericContainer<>("redis:8-alpine").withExposedPorts(6379);
 
@@ -64,13 +64,13 @@ class GatewayRateLimitTest {
     }
 
     @Test
-    void superadoElCupoDelUsuarioResponde429YLasAnonimasNoCuentan() {
+    void aboveTheUserQuotaAnswers429AndAnonymousRequestsDoNotCount() {
         String bearer = "Bearer " + token(KEYS, b -> b.subject("rate-limit-user"));
         for (int i = 0; i < 3; i++) {
             web.get().uri("/users/me").exchange().expectStatus().isUnauthorized();
             web.get().uri("/actuator/health").exchange().expectStatus().isOk();
         }
-        // 503: el token pasó y el gateway llamó al servicio (inalcanzable en esta prueba).
+        // 503: the token passed and the gateway called the service (unreachable in this test).
         web.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, bearer).exchange().expectStatus().isEqualTo(503);
         web.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, bearer).exchange().expectStatus().isEqualTo(503);
         web.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, bearer).exchange()

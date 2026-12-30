@@ -1,6 +1,9 @@
 package com.sanigest.billing.entity;
 
+import com.sanigest.billing.dtos.CatalogItem;
+import com.sanigest.billing.dtos.InvoiceLineCommand;
 import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.policy.InvoiceCalculator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
@@ -8,12 +11,16 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
- * Línea de una factura: un producto o servicio del catálogo. {@code productName} y {@code productType} son los del
- * catálogo al guardar: no cambian si luego se editan allí. {@code itbisExempt} distingue "exento" de "gravado a tasa 0"
- * (mismo importe; importa en los reportes fiscales 606/607). Los importes los calcula el servicio.
+ * Line of an invoice, quote or recurring invoice: a catalog product or service. {@code productName} and
+ * {@code productType} are the catalog's when saving: they do not change if they are later edited there. {@code itbisExempt} distinguishes "exempt" from
+ * "taxed at rate 0" (same amount; it matters in the 606/607 tax reports). The service calculates the amounts.
  */
 @Embeddable
 public class InvoiceLine {
@@ -27,6 +34,10 @@ public class InvoiceLine {
     @Enumerated(EnumType.STRING)
     @Column(name = "product_type", nullable = false, length = 20)
     private ProductType productType;
+
+    /** The catalog's unit of measure when saving; {@code null} in lines from before it was stored. */
+    @Column(length = 20)
+    private String unit;
 
     @Column(nullable = false, precision = 18, scale = 4)
     private BigDecimal quantity;
@@ -57,12 +68,13 @@ public class InvoiceLine {
 
     protected InvoiceLine() {}
 
-    InvoiceLine(UUID productId, String productName, ProductType productType, BigDecimal quantity,
-            BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal itbisRate, boolean itbisExempt,
+    InvoiceLine(UUID productId, String productName, ProductType productType, String unit,
+            BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal itbisRate, boolean itbisExempt,
             BigDecimal subtotal, BigDecimal discount, BigDecimal itbis, BigDecimal total) {
         this.productId = productId;
         this.productName = productName;
         this.productType = productType;
+        this.unit = unit;
         this.quantity = quantity;
         this.unitPrice = unitPrice;
         this.discountPercent = discountPercent;
@@ -74,9 +86,48 @@ public class InvoiceLine {
         this.total = total;
     }
 
+    /** Already validated line of an invoice or quote, with the item's data that are stored. */
+    static InvoiceLine of(InvoiceLineCommand line, CatalogItem item) {
+        Objects.requireNonNull(item, "product");
+        var amounts = InvoiceCalculator.line(line.quantity(), line.unitPrice(), line.discountPercent(), line.itbisRate());
+        return new InvoiceLine(line.productId(), item.name(), item.type(), item.unit(), line.quantity(),
+            InvoiceCalculator.round2(line.unitPrice()), InvoiceCalculator.round2(line.discountPercent()),
+            InvoiceCalculator.round2(line.itbisRate()), line.itbisExempt(), amounts.subtotal(), amounts.discount(),
+            amounts.itbis(), amounts.total());
+    }
+
+    /** Price of each product. A repeated one has the same price on all its lines: the one it had when saved. */
+    public static Map<UUID, BigDecimal> prices(List<InvoiceLine> lines) {
+        return lines.stream().collect(Collectors.toMap(l -> l.productId, l -> l.unitPrice, (first, same) -> first));
+    }
+
+    static InvoiceCalculator.Amounts sum(List<InvoiceLine> lines) {
+        return InvoiceCalculator.sum(lines.stream()
+            .map(l -> new InvoiceCalculator.Amounts(l.subtotal, l.discount, l.itbis, l.total)).toList());
+    }
+
+    /**
+     * The part of this line that a note credits. The amount is the difference between what was credited after and
+     * before: that way several partial notes add up exactly to the line, without a cent too many or too few.
+     *
+     * @param before       quantity already credited by earlier notes
+     * @param withoutItbis the note only returns the price ({@link com.sanigest.billing.policy.TaxRules})
+     */
+    InvoiceLine credit(BigDecimal before, BigDecimal credited, boolean withoutItbis) {
+        var until = InvoiceCalculator.line(before.add(credited), unitPrice, discountPercent, itbisRate);
+        var already = InvoiceCalculator.line(before, unitPrice, discountPercent, itbisRate);
+        var creditedItbis = until.itbis().subtract(already.itbis());
+        var creditedTotal = until.total().subtract(already.total());
+        return new InvoiceLine(productId, productName, productType, unit, credited, unitPrice, discountPercent, itbisRate,
+            itbisExempt, until.subtotal().subtract(already.subtotal()), until.discount().subtract(already.discount()),
+            withoutItbis ? InvoiceCalculator.ZERO : creditedItbis,
+            withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal);
+    }
+
     public UUID getProductId() { return productId; }
     public String getProductName() { return productName; }
     public ProductType getProductType() { return productType; }
+    public String getUnit() { return unit; }
     public BigDecimal getQuantity() { return quantity; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public BigDecimal getDiscountPercent() { return discountPercent; }

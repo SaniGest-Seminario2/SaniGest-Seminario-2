@@ -101,8 +101,9 @@ public class UserGatewayController {
     }
 
     /**
-     * Datos de contacto del propio usuario (docs/user-profile.md). Cuerpo: {@code {phone}}; {@code null} o vacío quita
-     * el teléfono, pero el campo debe venir. Nombre y correo son de Keycloak: aquí son 400.
+     * The user's own phone number and language (docs/user-profile.md). Body: {@code {phone, locale}}, at least one;
+     * an absent one does not change. A null or empty {@code phone} removes the phone number. Name and email belong to
+     * Keycloak: here they are 400.
      */
     @PatchMapping
     public Mono<ResponseEntity<ApiResponse<?>>> updateCurrentUser(
@@ -114,21 +115,30 @@ public class UserGatewayController {
         }
         return RequestShape.withJsonBody(body, json -> {
             var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("phone"));
-            if (!json.containsKey("phone")) {
-                shape.add("phone: Es obligatorio");
+            shape.onlyAllowed(json, Set.of("phone", "locale"));
+            var request = UpdateCurrentUserRequest.newBuilder();
+            if (json.isEmpty()) {
+                shape.add("body: Debe indicar phone o locale");
             }
-            var request = UpdateCurrentUserRequest.newBuilder().setPhone(shape.optionalText(json, "phone")).build();
+            if (json.containsKey("phone")) {
+                request.setPhone(shape.optionalText(json, "phone"));
+            }
+            if (json.containsKey("locale")) {
+                String locale = shape.requiredText(json, "locale");
+                if (locale != null) {
+                    request.setLocale(locale);
+                }
+            }
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }
             return GatewayGrpcCalls.unary("UpdateCurrentUser",
-                observer -> client.updateCurrentUser(request, authorization, observer),
+                observer -> client.updateCurrentUser(request.build(), authorization, observer),
                 HttpStatus.OK, "Perfil actualizado", UserGatewayController::toBody);
         });
     }
 
-    /** Cuerpo: {@code {currentPassword, newPassword}}. Una contraseña actual incorrecta es 400 en ese campo, no 401. */
+    /** Body: {@code {currentPassword, newPassword}}. A wrong current password is 400 on that field, not 401. */
     @PostMapping("/password")
     public Mono<ResponseEntity<ApiResponse<?>>> changePassword(
         @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

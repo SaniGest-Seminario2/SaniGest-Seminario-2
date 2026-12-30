@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 
 /**
- * La hora actual, refrescada cada `intervalMs`. Las reglas que dependen del tiempo reciben `now` en lugar de llamar a
- * `new Date()`, para que los tests las controlen con fake timers.
+ * The current time, refreshed every `intervalMs`. The rules that depend on time receive `now` instead of calling
+ * `new Date()`, so that the tests control them with fake timers.
  */
 export function useNow(intervalMs: number): Date {
   const [now, setNow] = useState(() => new Date(Date.now()))

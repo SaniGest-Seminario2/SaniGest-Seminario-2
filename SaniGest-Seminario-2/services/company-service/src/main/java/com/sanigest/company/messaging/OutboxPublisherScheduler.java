@@ -6,9 +6,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * Ejecuta periódicamente el publicador. Solo existe (y solo habilita scheduling) con
- * {@code company.outbox.publisher.enabled=true}. {@code fixedDelay} en el scheduler de un hilo de Spring evita
- * rondas solapadas en la misma instancia; cada ronda solo encola trabajo y vuelve de inmediato.
+ * Runs the publisher periodically. It only exists (and only enables scheduling) with
+ * {@code company.outbox.publisher.enabled=true}. {@code fixedDelay} on Spring's single-thread scheduler avoids
+ * overlapping rounds in the same instance; each round only queues work and returns immediately.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling

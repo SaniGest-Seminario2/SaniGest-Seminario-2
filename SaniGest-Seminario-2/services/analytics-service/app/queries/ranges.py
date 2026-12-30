@@ -1,4 +1,4 @@
-"""Rango de fechas de las consultas: ``from``/``to`` inclusivos en AAAA-MM-DD (fecha de negocio)."""
+"""Date range of the queries: inclusive ``from``/``to`` in YYYY-MM-DD (business date)."""
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 
 class InvalidRange(ValueError):
-    """Mensaje apto para el cliente (INVALID_ARGUMENT)."""
+    """Client-facing message (INVALID_ARGUMENT)."""
 
 
 @dataclass(frozen=True)
@@ -16,7 +16,7 @@ class DateRange:
 
 
 def _parse(field: str, value: str) -> date | None:
-    """``None`` si está vacío; error si no es exactamente AAAA-MM-DD válido."""
+    """``None`` if empty; error if it is not exactly a valid YYYY-MM-DD."""
     value = value.strip()
     if not value:
         return None
@@ -34,7 +34,7 @@ def business_today(timezone: str) -> date:
 
 def resolve(start: str, end: str, *, timezone: str, default_days: int, max_days: int,
             today: date | None = None) -> DateRange:
-    """Vacíos = últimos ``default_days`` días hasta hoy; con uno solo, el otro se completa con ``default_days``."""
+    """Empty = last ``default_days`` days up to today; with only one, the other is completed with ``default_days``."""
     first, last = _parse("from", start), _parse("to", end)
     span = timedelta(days=default_days - 1)
     if first is None and last is None:

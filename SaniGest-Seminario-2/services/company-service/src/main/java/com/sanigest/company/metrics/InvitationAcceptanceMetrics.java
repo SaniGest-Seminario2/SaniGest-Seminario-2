@@ -11,8 +11,8 @@ import java.time.Duration;
 import org.springframework.stereotype.Component;
 
 /**
- * Métricas de AcceptInvitation. Solo etiquetas de baja cardinalidad ({@code replayed}, {@code code},
- * {@code outcome}); nunca token, correo, userId, invitationId, companyId ni membershipId.
+ * AcceptInvitation metrics. Only low-cardinality tags ({@code replayed}, {@code code},
+ * {@code outcome}); never token, email, userId, invitationId, companyId or membershipId.
  */
 @Component
 public class InvitationAcceptanceMetrics {
@@ -29,23 +29,23 @@ public class InvitationAcceptanceMetrics {
     }
 
     public void succeeded(boolean replayed, Duration elapsed) {
-        Counter.builder(SUCCESS).description("Invitaciones aceptadas (replayed=true: repetición sin efectos)")
+        Counter.builder(SUCCESS).description("Accepted invitations (replayed=true: repeated without effects)")
             .tag("replayed", Boolean.toString(replayed)).register(registry).increment();
         timer("success").record(elapsed);
     }
 
-    /** {@code ALREADY_EXISTS} se cuenta además como conflicto (membresía existente o carrera). */
+    /** {@code ALREADY_EXISTS} is also counted as a conflict (existing membership or race). */
     public void failed(ErrorCode code, Duration elapsed) {
-        Counter.builder(FAILURE).description("Aceptaciones rechazadas o fallidas, por código")
+        Counter.builder(FAILURE).description("Rejected or failed acceptances, by code")
             .tag("code", code.name()).register(registry).increment();
         if (code == ErrorCode.ALREADY_EXISTS) {
-            Counter.builder(CONFLICT).description("Aceptaciones en conflicto").register(registry).increment();
+            Counter.builder(CONFLICT).description("Conflicting acceptances").register(registry).increment();
         }
         timer("failure").record(elapsed);
     }
 
     private Timer timer(String outcome) {
-        return Timer.builder(DURATION).description("Duración de AcceptInvitation en Company Service")
+        return Timer.builder(DURATION).description("Duration of AcceptInvitation in Company Service")
             .tag("outcome", outcome).register(registry);
     }
 }

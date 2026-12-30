@@ -1,4 +1,4 @@
 package com.sanigest.purchasing.dtos;
 
-/** Página del listado de cuentas por pagar más los totales del filtro completo. */
+/** Page of the accounts payable list plus the totals of the full filter. */
 public record PayablePage<T>(PageResult<T> page, PayableTotals totals) {}

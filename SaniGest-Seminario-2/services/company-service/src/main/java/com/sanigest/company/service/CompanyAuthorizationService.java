@@ -18,26 +18,27 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sanigest.company.dtos.CompanyAccess;
 
 /**
- * Evalúa la autorización empresarial (RBAC) de un actor dentro de una empresa concreta.
+ * Evaluates an actor's company authorization (RBAC) within a specific company.
  * <ul>
- *   <li>Deniega por defecto: sin membresía ACTIVE, sin rol o sin permiso explícito, no hay acceso.</li>
- *   <li>Siempre en el contexto de {@code companyId}: un rol en una empresa nunca autoriza en otra.</li>
- *   <li>{@code userId} es el UUID interno del actor ya resuelto (CurrentUserResolver), nunca el {@code sub}
- *       de Keycloak ni un valor enviado por el cliente. Este servicio no llama a User Service.</li>
- *   <li>Una sola consulta por evaluación y sin caché: una suspensión se aplica en la siguiente consulta.</li>
- *   <li>Los errores de base de datos se propagan; nunca se convierten en una concesión.</li>
+ *   <li>It denies by default: without an ACTIVE membership, a role or an explicit permission, there is no
+ *   access.</li>
+ *   <li>Always in the context of {@code companyId}: a role in one company never authorizes in another.</li>
+ *   <li>{@code userId} is the already resolved actor's internal UUID (CurrentUserResolver), never Keycloak's
+ *       {@code sub} or a value sent by the client. This service does not call User Service.</li>
+ *   <li>A single query per evaluation and no cache: a suspension applies on the next query.</li>
+ *   <li>Database errors are propagated; they are never turned into a grant.</li>
  * </ul>
- * Una comprobación aislada no es atómica con la modificación posterior: las operaciones sensibles deben
- * autorizar y modificar dentro de la misma transacción.
+ * An isolated check is not atomic with the later modification: sensitive operations must authorize and modify
+ * within the same transaction.
  */
 @Service
 public class CompanyAuthorizationService {
 
-    /** Mensaje único para cualquier denegación: no revela si la empresa o la membresía existen. */
-    static final String ACCESS_DENIED = "No tiene permisos para realizar esta operación en la empresa";
+    /** Single message for any denial: it does not reveal whether the company or the membership exist. */
+    static final String ACCESS_DENIED = "No tienes permisos para realizar esta operación en la empresa";
 
-    /** Se muestra solo a un miembro cuyo rol sí tiene el permiso: no revela nada a terceros. */
-    static final String READ_ONLY = "La suscripción de la empresa venció: solo puede consultar sus datos";
+    /** It is only shown to a member whose role does have the permission: it reveals nothing to third parties. */
+    static final String READ_ONLY = "La empresa está en solo lectura: puede consultar sus datos, pero no modificarlos";
 
     private final CompanyMembershipRepository memberships;
     private final SubscriptionAccess subscriptions;
@@ -62,9 +63,10 @@ public class CompanyAuthorizationService {
     }
 
     /**
-     * Como {@link #requirePermission} pero leyendo la membresía del actor con {@code FOR SHARE}: debe invocarse
-     * <b>dentro</b> de la transacción de escritura que se autoriza. Una suspensión o cambio de rol concurrente del
-     * actor espera al commit, y uno ya confirmado se ve aquí: la autorización no queda obsoleta antes de modificar.
+     * Like {@link #requirePermission} but reading the actor's membership with {@code FOR SHARE}: it must be invoked
+     * <b>within</b> the write transaction being authorized. A concurrent suspension or role change of the actor
+     * waits for the commit, and an already committed one is seen here: the authorization does not become outdated
+     * before modifying.
      */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public CompanyAccess requirePermissionLocked(Long companyId, UUID userId, CompanyPermission permission) {
@@ -75,7 +77,7 @@ public class CompanyAuthorizationService {
             .map(m -> access(m, companyId, userId)), permission);
     }
 
-    /** Autoriza una membresía ACTIVE que el caso de uso ya bloqueó en su transacción. */
+    /** Authorizes an ACTIVE membership that the use case already locked in its transaction. */
     CompanyAccess requirePermission(CompanyMembership locked, Long companyId, UUID userId, CompanyPermission permission) {
         return require(Optional.of(access(locked, companyId, userId)), permission);
     }
@@ -96,7 +98,7 @@ public class CompanyAuthorizationService {
             subscriptions.planOf(companyId));
     }
 
-    /** Acceso ACTIVE, si existe, sin lanzar: para decisiones informativas (CheckPermissions). */
+    /** ACTIVE access, if it exists, without throwing: for informative decisions (CheckPermissions). */
     @Transactional(readOnly = true)
     public Optional<CompanyAccess> findActiveAccessFor(Long companyId, UUID userId) {
         validate(companyId, userId);
@@ -111,7 +113,7 @@ public class CompanyAuthorizationService {
 
     private Optional<CompanyAccess> findActiveAccess(Long companyId, UUID userId) {
         return memberships.findActiveByCompanyIdAndUserId(companyId, userId)
-            // Defensa en profundidad: se vuelve a comprobar lo que la consulta ya filtra.
+            // Defense in depth: what the query already filters is checked again.
             .filter(m -> m.getStatus() == MembershipStatus.ACTIVE && m.getRole() != null && m.getId() != null)
             .map(m -> access(m, companyId, userId));
     }
@@ -126,11 +128,11 @@ public class CompanyAuthorizationService {
     }
 
     private static void requireDefined(CompanyPermission permission) {
-        // Un permiso ausente es un error de programación: se rechaza en lugar de evaluarse.
+        // A missing permission is a programming error: it is rejected instead of evaluated.
         Objects.requireNonNull(permission, "permission");
     }
 
-    /** La misma denegación genérica para cualquier caso de uso que evalúe membresías directamente. */
+    /** The same generic denial for any use case that evaluates memberships directly. */
     public static ServiceException denied() {
         return new ServiceException(ErrorCode.PERMISSION_DENIED, ACCESS_DENIED);
     }

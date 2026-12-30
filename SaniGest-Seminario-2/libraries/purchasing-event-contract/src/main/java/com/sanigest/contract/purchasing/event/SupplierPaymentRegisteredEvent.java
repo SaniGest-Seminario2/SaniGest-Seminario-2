@@ -8,14 +8,21 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Pago a proveedor registrado ({@code PAG-000001}). Purchasing Service lo publica para que Billing Service lo muestre
- * como egreso en "Ingresos y egresos" (docs/movement-api.md). Un pago es inmutable, así que produce un único evento.
+ * Recorded supplier payment ({@code PAG-000001}). Purchasing Service publishes it so that Billing Service shows it as an
+ * expense in "Ingresos y egresos" (docs/movement-api.md). A payment is immutable, so it produces a single event.
  *
- * <p>Se publica en {@value #DEFAULT_TOPIC} con la empresa como clave de partición. El {@code eventId} se deriva del
- * pago ({@link #eventIdFor}) y el consumidor deduplica por {@code paymentId}.
+ * <p>A purchase recorded as cash ({@code CMP-000001}) is also published here: it is an expense without a separate
+ * payment. In that case {@code paymentId} is the purchase's id ({@link Data#ofCashPurchase()}).
  *
- * <p><b>Sensible</b>: lleva el nombre del proveedor y del autor, la referencia bancaria y las notas. El topic tiene
- * retención corta y {@link #toString()} no los incluye. Fechas {@code yyyy-MM-dd} e importe como texto con 2 decimales.
+ * <p>The money moved by a supplier note ({@code NPR-000001}) goes the same way, with {@link #NOTE_EVENT_TYPE} and
+ * {@link Data#noteKind}: {@code paymentId} is the note's id.
+ *
+ * <p>It is published to {@value #DEFAULT_TOPIC} with the company as the partition key. The {@code eventId} is derived
+ * from the payment ({@link #eventIdFor}) and the consumer deduplicates by {@code paymentId}.
+ *
+ * <p><b>Sensitive</b>: it carries the supplier's and the author's names, the bank reference and the notes. The topic has
+ * short retention and {@link #toString()} does not include them. Dates {@code yyyy-MM-dd} and amount as text with 2
+ * decimals.
  */
 public record SupplierPaymentRegisteredEvent(
     UUID eventId,
@@ -31,18 +38,33 @@ public record SupplierPaymentRegisteredEvent(
     public static final int EVENT_VERSION = 1;
     public static final String LOGICAL_NAME = EVENT_TYPE + ".v" + EVENT_VERSION;
     public static final String AGGREGATE_TYPE = "SUPPLIER_PAYMENT";
+    public static final String CASH_PURCHASE_AGGREGATE_TYPE = "CASH_PURCHASE";
     public static final String DEFAULT_TOPIC = "purchasing.supplier-payments.v1";
+
+    /**
+     * Money moved by a supplier note: same envelope and topic, another type. That way a consumer that does not know it sets
+     * it aside instead of counting a refund as a payment.
+     */
+    public static final String NOTE_EVENT_TYPE = "purchasing.supplier-note.settled";
+    public static final String NOTE_AGGREGATE_TYPE = "SUPPLIER_NOTE";
 
     public enum Method { CASH, TRANSFER, CARD, CHECK }
 
+    public enum NoteKind { CREDIT, DEBIT }
+
     /**
-     * @param purchaseType    tipo del documento pagado
-     * @param concept         concepto del documento (gasto o primera línea); puede estar vacío
-     * @param expenseCategory nombre de la categoría del gasto; {@code null} fuera de {@code EXPENSE}
-     * @param assetCategory   nombre de la categoría del activo; {@code null} fuera de {@code ASSET}
-     * @param reference       obligatoria con {@code TRANSFER} y {@code CHECK}
-     * @param createdByName   nombre visible del autor al registrar
-     * @param createdAt       instante del registro (no el de publicación)
+     * @param purchaseType    type of the document paid
+     * @param concept         concept of the document (expense or first line); may be empty
+     * @param expenseCategory name of the expense category; {@code null} outside {@code EXPENSE}
+     * @param assetCategory   name of the asset category; {@code null} outside {@code ASSET}
+     * @param reference       required with {@code TRANSFER} and {@code CHECK}
+     * @param createdByName   author's display name when recording; {@code null} in a cash purchase
+     * @param method          {@code null} only in a cash purchase that did not record it
+     * @param accountId       Billing Service money account it came out of, unchecked; {@code null} if it was not
+     *                        recorded
+     * @param createdAt       instant of the recording (not of the publication)
+     * @param noteKind        supplier note that moved the money; {@code null} in payments and cash purchases. With
+     *                        {@code CREDIT} the money <b>comes in</b>
      */
     public record Data(
         UUID paymentId,
@@ -61,7 +83,9 @@ public record SupplierPaymentRegisteredEvent(
         String reference,
         String notes,
         String createdByName,
-        Instant createdAt
+        Instant createdAt,
+        UUID accountId,
+        NoteKind noteKind
     ) {
         public Data {
             Objects.requireNonNull(paymentId, "paymentId");
@@ -71,13 +95,20 @@ public record SupplierPaymentRegisteredEvent(
             Objects.requireNonNull(purchaseType, "purchaseType");
             Objects.requireNonNull(supplierName, "supplierName");
             Objects.requireNonNull(paymentDate, "paymentDate");
-            Objects.requireNonNull(method, "method");
             Objects.requireNonNull(amount, "amount");
-            Objects.requireNonNull(createdByName, "createdByName");
             Objects.requireNonNull(createdAt, "createdAt");
             if (companyId <= 0) {
-                throw new IllegalArgumentException("companyId debe ser positivo");
+                throw new IllegalArgumentException("companyId must be positive");
             }
+            if (!paymentId.equals(purchaseId)) {
+                Objects.requireNonNull(method, "method");
+                Objects.requireNonNull(createdByName, "createdByName");
+            }
+        }
+
+        /** Purchase recorded as cash, not a payment on credit. */
+        public boolean ofCashPurchase() {
+            return paymentId.equals(purchaseId);
         }
 
         @Override
@@ -96,16 +127,18 @@ public record SupplierPaymentRegisteredEvent(
     }
 
     public static SupplierPaymentRegisteredEvent of(Instant occurredAt, Data data) {
-        return new SupplierPaymentRegisteredEvent(eventIdFor(data.paymentId()), EVENT_TYPE, EVENT_VERSION, occurredAt,
-            AGGREGATE_TYPE, data.paymentId().toString(), data);
+        boolean note = data.noteKind() != null;
+        return new SupplierPaymentRegisteredEvent(eventIdFor(data.paymentId()), note ? NOTE_EVENT_TYPE : EVENT_TYPE,
+            EVENT_VERSION, occurredAt, note ? NOTE_AGGREGATE_TYPE
+                : data.ofCashPurchase() ? CASH_PURCHASE_AGGREGATE_TYPE : AGGREGATE_TYPE, data.paymentId().toString(), data);
     }
 
-    /** Identificador estable: el mismo pago siempre produce el mismo id. */
+    /** Stable identifier: the same payment always produces the same id. */
     public static UUID eventIdFor(UUID paymentId) {
         return UUID.nameUUIDFromBytes((LOGICAL_NAME + ":" + paymentId).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Clave de partición: la empresa. */
+    /** Partition key: the company. */
     public String partitionKey() {
         return Long.toString(data.companyId());
     }

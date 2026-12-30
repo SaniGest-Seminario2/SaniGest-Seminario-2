@@ -9,8 +9,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import com.sanigest.notification.service.NotificationPayloadCleanupService;
 
 /**
- * Limpieza periódica del material cifrado retirado ({@link NotificationPayloadCleanupService}). Independiente del Delivery
- * Worker: también retira secretos de invitaciones vencidas cuando el envío está deshabilitado. Desactivable con
+ * Periodic cleanup of the withdrawn encrypted material ({@link NotificationPayloadCleanupService}). Independent of the
+ * Delivery
+ * Worker: it also withdraws secrets of expired invitations when sending is disabled. It can be turned off with
  * {@code notification.delivery.cleanup-enabled=false}.
  */
 @Configuration(proxyBeanMethods = false)
@@ -34,7 +35,7 @@ public class NotificationPayloadCleanupScheduler {
         try {
             cleanup.clearRetiredSecrets();
         } catch (RuntimeException error) {
-            log.warn("Delivery: limpieza de material cifrado no completada ({}); se reintentará",
+            log.warn("Delivery: cleanup of encrypted material not completed ({}); it will be retried",
                 error.getClass().getSimpleName());
         }
     }

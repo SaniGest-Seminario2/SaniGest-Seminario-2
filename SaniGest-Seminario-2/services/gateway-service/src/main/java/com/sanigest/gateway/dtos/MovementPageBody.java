@@ -2,6 +2,6 @@ package com.sanigest.gateway.dtos;
 
 import java.util.List;
 
-/** Página de ingresos y egresos con el resumen de todo el filtro. */
+/** Page of income and expenses with the summary of the whole filter. */
 public record MovementPageBody(List<MovementBody> items, int page, int size, long totalElements, int totalPages,
         MovementSummaryBody summary) {}

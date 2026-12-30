@@ -2,6 +2,7 @@ package com.sanigest.billing.client;
 
 import com.sanigest.billing.dtos.ElectronicInvoiceDocument;
 import com.sanigest.billing.dtos.ElectronicInvoiceResult;
+import com.sanigest.billing.entity.VoidedRange;
 import com.sanigest.billing.enums.ElectronicStatus;
 import com.sanigest.billing.enums.SimulatedResult;
 import com.sanigest.billing.repository.ElectronicSimulation;
@@ -12,13 +13,15 @@ import java.time.Clock;
 import java.util.UUID;
 
 /**
- * Proveedor simulado (solo desarrollo): no firma ni envía nada. Responde lo que la empresa eligió en Comprobantes
- * fiscales. El QR apunta a un dominio que no existe, para que nadie lo confunda con uno de la DGII.
+ * Simulated provider (development only): it neither signs nor sends anything. It answers what the company chose
+ * in Comprobantes fiscales. The QR points to a domain that does not exist, so that nobody mistakes it for one of
+ * the DGII's.
  */
 public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProvider {
 
-    static final String REJECTED = "El RNC del comprador no está activo en la DGII (rechazo simulado)";
-    static final String CONDITIONAL = "El correo del comprador no tiene un formato válido (observación simulada)";
+    static final String REJECTED = "El RNC del comprador no está activo en la DGII";
+    static final String VOID_REJECTED = "El rango no está autorizado para la empresa";
+    static final String CONDITIONAL = "El correo del comprador no tiene un formato válido";
 
     private final ElectronicSimulation simulation;
     private final Clock clock;
@@ -35,26 +38,41 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
 
     @Override
     public ElectronicInvoiceResult submit(ElectronicInvoiceDocument document) {
-        var invoice = document.invoice();
+        var fiscal = document.document();
         var result = resultFor(document);
-        String code = UUID.nameUUIDFromBytes((document.issuerTaxId() + invoice.getNcf()).getBytes(StandardCharsets.UTF_8))
+        String code = UUID.nameUUIDFromBytes((document.issuerTaxId() + fiscal.getNcf()).getBytes(StandardCharsets.UTF_8))
             .toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
         String qr = "https://dgii-simulada.invalid/ConsultaTimbre?RncEmisor=" + encode(document.issuerTaxId())
-            + "&ENCF=" + invoice.getNcf() + "&MontoTotal=" + invoice.getTotal().toPlainString()
+            + "&ENCF=" + fiscal.getNcf() + "&MontoTotal=" + fiscal.getTotal().toPlainString()
             + "&CodigoSeguridad=" + code;
-        return new ElectronicInvoiceResult(status(result), message(result), "SIM-" + invoice.getNcf(), code, qr,
+        return new ElectronicInvoiceResult(status(result), message(result), "SIM-" + fiscal.getNcf(), code, qr,
             clock.instant());
     }
 
-    /** Un envío en proceso sigue así hasta que se elige otra respuesta. */
+    /** A submission in process stays that way until another response is chosen. */
     @Override
     public ElectronicInvoiceResult status(ElectronicInvoiceDocument document) {
         var result = resultFor(document);
         return new ElectronicInvoiceResult(status(result), message(result), null, null, null, null);
     }
 
+    @Override
+    public ElectronicVoidResult voidRange(VoidedRange range) {
+        var result = resultFor(range.getCompanyId());
+        // The DGII makes no remarks on a voiding: it only accepts or rejects it.
+        return switch (result) {
+            case REJECTED -> new ElectronicVoidResult(ElectronicStatus.REJECTED, VOID_REJECTED);
+            case IN_PROCESS -> new ElectronicVoidResult(ElectronicStatus.IN_PROCESS, null);
+            default -> new ElectronicVoidResult(ElectronicStatus.ACCEPTED, null);
+        };
+    }
+
     private SimulatedResult resultFor(ElectronicInvoiceDocument document) {
-        var result = simulation.get(document.invoice().getCompanyId());
+        return resultFor(document.document().getCompanyId());
+    }
+
+    private SimulatedResult resultFor(long companyId) {
+        var result = simulation.get(companyId);
         if (result == SimulatedResult.UNAVAILABLE) {
             throw new ElectronicProviderUnavailableException("DGII simulada sin respuesta");
         }

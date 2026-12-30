@@ -8,22 +8,20 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
+import { initialCompanySettings } from '@/features/company-settings/support/companySettingsBackend'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
-import { createInvoicesHandlers, EXEMPT_RATE, exhaustNcfSequence, NCF_EXHAUSTED, resetInvoicesMock } from '@/mocks/invoices'
+import { createInvoicesHandlers, EXEMPT_RATE, exhaustNcfSequence, MOCK_ISSUER, NCF_EXHAUSTED, resetInvoicesMock } from '@/mocks/invoices'
+import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
-import { OUT_OF_STOCK_SUFFIX } from '@/features/products/ProductPicker'
+import { ONLY_CASH } from '@/features/shared-ledger/model/cashPayment'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { ALREADY_ISSUED } from './EditInvoicePage'
-import { DRAFT_NOTE, NCF_PENDING } from './InvoiceDetailPage'
-import { EMPTY_CATALOG, ISSUE_WARNING, NO_TAX_ID_HINT, PRELIMINARY_NOTE, SERVER_TOTALS_NOTE } from './InvoiceForm'
-import { DRAFTS_DONT_COUNT, EMPTY, MOCK_BADGE, RANGE_ERROR } from './InvoicesListPage'
+import { ALREADY_ISSUED, ADDED_TAXES_LABEL, ISSUE_WARNING, NO_TAX_ID_HINT, PRELIMINARY_NOTE, SERVER_TOTALS_NOTE, SPECIAL_REGIME_HINT, EMPTY_CATALOG, DRAFTS_DONT_COUNT, EMPTY, MOCK_BADGE, RANGE_ERROR, UNCERTAIN } from './model/texts'
 import { NEEDS_CUSTOMERS_AND_PRODUCTS } from './model/invoicesAccess'
 import { availableHint, insufficientStock } from './model/stock'
 import { inactiveCustomerNote, inactiveProductNote, TAX_ID_REQUIRED } from './model/schemas'
-import { UNCERTAIN } from './NewInvoicePage'
 
-/** Pantallas de facturación sobre las rutas reales, con el menú y los mocks de clientes y productos. */
+/** Invoicing screens on the real routes, with the menu and the customer and product mocks. */
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
@@ -35,24 +33,27 @@ afterEach(() => {
   resetInvoicesMock()
   resetCustomersMock()
   resetProductsMock()
+  resetMovementsMock()
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
 afterAll(() => server.close())
 
-/** Facturador (BILLER en company-service). */
+/** Biller (BILLER in company-service). */
 const BILLER = ['SALES_READ', 'INVOICES_READ', 'INVOICES_CREATE', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'COMPANY_READ']
-/** Cajero: lee facturas, no las crea. */
+/** Cashier: reads invoices, does not create them. */
 const CASHIER = ['INVOICES_READ', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'COMPANY_READ']
 const invoicePath = (index: number) => `/invoices/00000000-0000-4000-c000-0001${String(index).padStart(8, '0')}`
 const customerId = (index: number) => `00000000-0000-4000-9000-0001${String(index).padStart(8, '0')}`
-/** FAC-000001: Sarai Rodríguez, crédito fiscal al contado, 1 × Consultoría administrativa. */
+/** FAC-000001: Sarai Rodríguez, tax credit in cash, 1 × Consultoría administrativa. */
 const FIRST = invoicePath(0)
-/** FAC-000011: borrador de Sarai Rodríguez a crédito. */
+/** FAC-000011: draft of Sarai Rodríguez on credit. */
 const DRAFT = invoicePath(10)
 const INVOICES_URL = apiUrl('/companies/1/invoices')
 const ANGEL = customerId(2)
 const JOAN = customerId(1)
+const CASH_ACCOUNT = accountIdOf(1, 'GENERAL_CASH')
+const PAID = { paymentMethod: 'CASH', paymentAccount: CASH_ACCOUNT }
 
 type Json = Record<string, unknown>
 
@@ -72,6 +73,7 @@ function setup(entry: InitialEntry, { permissions = BILLER } = {}) {
     ...createInvoicesHandlers({ latencyMs: 0 }),
     ...createCustomersHandlers({ latencyMs: 0 }),
     ...createProductsHandlers({ latencyMs: 0 }),
+    ...createMovementsHandlers({ latencyMs: 0 }),
   )
   const store = makeStore()
   store.dispatch(tokenReceived('t'))
@@ -81,14 +83,14 @@ function setup(entry: InitialEntry, { permissions = BILLER } = {}) {
   return { router, writes }
 }
 
-/** Otra sesión escribe directamente en la API. */
+/** Another session writes directly to the API. */
 async function callApi(method: string, path: string, body?: Json, headers: Record<string, string> = {}) {
   const response = await fetch(apiUrl(`/companies/1${path}`), {
     method, headers: { Authorization: 'Bearer otro', 'Content-Type': 'application/json', ...headers }, body: body && JSON.stringify(body),
   })
   return { status: response.status, json: await response.json() as { data: unknown } }
 }
-/** Reescribe el borrador desde otra sesión, cambiando `changes`. */
+/** Rewrites the draft from another session, changing `changes`. */
 async function editElsewhere(path: string, changes: Json) {
   const d = (await callApi('GET', path)).json.data as Json
   const lines = (d.lines as Json[]).map((l) => ({ productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice, itbisRate: l.itbisRate }))
@@ -109,11 +111,11 @@ const totalOf = (label: string) => within(screen.getByLabelText('Totales')).getB
 const line = (n: number) => screen.getByRole('group', { name: `Artículo ${n}` })
 const productOf = (n: number) => within(line(n)).getByLabelText(/^Producto o servicio/) as HTMLSelectElement
 
-describe('listado', () => {
+describe('list', () => {
   const rowOf = async (text: string) => (await screen.findByRole('cell', { name: text })).closest('tr') as HTMLElement
   const cells = (row: HTMLElement) => within(row).getAllByRole('cell').slice(0, 5).map((td) => td.textContent)
 
-  it('encabezado, menú, filtros, columnas y pie de la maqueta, sin "Sin conexión al backend"', async () => {
+  it('header, menu, filters, columns and footer from the mockup, without "Sin conexión al backend"', async () => {
     setup('/invoices')
     await screen.findByRole('table')
     expect(screen.getByRole('heading', { level: 1, name: 'Facturación' })).toBeTruthy()
@@ -131,14 +133,14 @@ describe('listado', () => {
     expect(screen.queryByText(MOCK_BADGE)).toBeNull()
   })
 
-  it('con el mock activo se marca "Datos de prueba"', async () => {
+  it('with the mock on it is marked "Datos de prueba"', async () => {
     vi.stubEnv('VITE_MOCK_INVOICES', 'true')
     setup('/invoices')
     await screen.findByRole('table')
     expect(screen.getByText(MOCK_BADGE)).toBeTruthy()
   })
 
-  it('filas con su estado (borradores como "Borrador"); "Ver detalle" lleva a la ficha', async () => {
+  it('rows with their status (drafts as "Borrador"); "Ver detalle" leads to the detail page', async () => {
     const { router } = setup('/invoices')
     expect(cells(await rowOf('FAC-000001'))).toEqual(['FAC-000001', 'Sarai Rodríguez', '02/11/2026', 'RD$ 21,830.00', 'Pagada'])
     expect(cells(await rowOf('FAC-000002')).at(-1)).toBe('Pendiente')
@@ -149,7 +151,7 @@ describe('listado', () => {
     expect(router.state.location.pathname).toBe(FIRST)
   })
 
-  it('los filtros van a la URL; Desde > Hasta no consulta', async () => {
+  it('filters go to the URL; Desde > Hasta does not query', async () => {
     const { router } = setup('/invoices')
     await screen.findByRole('table')
     await userEvent.selectOptions(select('Estado'), 'Borrador')
@@ -167,7 +169,7 @@ describe('listado', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('indicadores del filtro (sin borradores); con "Borrador" en cero, atenuados y con la nota', async () => {
+  it('indicators of the filter (without drafts); with "Borrador" at zero, dimmed and with the note', async () => {
     setup('/invoices')
     await waitFor(() => expect(indicator('Facturas emitidas')).toBe('10'))
     expect(indicator('Facturado')).toMatch(/^RD\$ [\d,]+\.\d{2}$/)
@@ -180,7 +182,7 @@ describe('listado', () => {
     expect(cards.getAttribute('aria-describedby')).toBe('borradores-no-suman')
   })
 
-  it('los filtros de la URL se aplican al abrir; sin coincidencias, el estado vacío', async () => {
+  it('the URL filters are applied on opening; without matches, the empty state', async () => {
     const { router } = setup('/invoices?q=angel&status=PAID')
     await waitFor(() => expect(screen.getByText('Mostrando 2 de 2 registros')).toBeTruthy())
     expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('angel')
@@ -192,33 +194,33 @@ describe('listado', () => {
   })
 })
 
-describe('acceso', () => {
-  it('sin VITE_FEATURE_INVOICES las rutas no existen ni está en el menú', async () => {
+describe('access', () => {
+  it('without VITE_FEATURE_INVOICES the routes do not exist and it is not in the menu', async () => {
     vi.stubEnv('VITE_FEATURE_INVOICES', 'false')
     setup('/invoices')
     expect(await screen.findByText('Página no encontrada')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Facturación' })).toBeNull()
   })
 
-  it('sin INVOICES_READ: sin acceso y sin menú', async () => {
+  it('without INVOICES_READ: no access and no menu', async () => {
     setup('/invoices', { permissions: ['COMPANY_READ', 'CUSTOMERS_READ'] })
     expect(await screen.findByText(/no tienes acceso|sin acceso/i)).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Facturación' })).toBeNull()
   })
 
-  it('un cajero (solo INVOICES_READ) ve el menú y el listado, sin "+ Nueva factura" ni alta', async () => {
+  it('a cashier (only INVOICES_READ) sees the menu and the list, without "+ Nueva factura" or the creation form', async () => {
     setup('/invoices', { permissions: CASHIER })
     await screen.findByRole('table')
     expect(screen.getByRole('link', { name: 'Facturación' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: '+ Nueva factura' })).toBeNull()
-    // Sin SALES_READ no ve cuánto factura la empresa.
+    // Without SALES_READ they do not see how much the company invoices.
     expect(screen.queryByText('Facturado')).toBeNull()
     cleanup()
     setup('/invoices/new', { permissions: CASHIER })
     expect(await screen.findByText(/no tienes acceso|sin acceso/i)).toBeTruthy()
   })
 
-  it.each(['PRODUCTS_READ', 'CUSTOMERS_READ'])('sin %s no se puede crear ni editar, y se explica por qué', async (missing) => {
+  it.each(['PRODUCTS_READ', 'CUSTOMERS_READ'])('without %s it cannot be created or edited, and the reason is explained', async (missing) => {
     const permissions = BILLER.filter((p) => p !== missing)
     setup('/invoices', { permissions })
     await screen.findByRole('table')
@@ -234,7 +236,7 @@ describe('acceso', () => {
     expect(await screen.findByText(/no tienes acceso|sin acceso/i)).toBeTruthy()
   })
 
-  it('BILLER crea y edita borradores', async () => {
+  it('BILLER creates and edits drafts', async () => {
     setup('/invoices')
     expect(await screen.findByRole('link', { name: '+ Nueva factura' })).toBeTruthy()
     expect(screen.queryByRole('note')).toBeNull()
@@ -243,8 +245,8 @@ describe('acceso', () => {
     expect(await screen.findByRole('link', { name: 'Editar' })).toBeTruthy()
   })
 
-  // Permisos de CompanyRolePermissions: los tres leen facturas, clientes y productos, pero no tienen INVOICES_CREATE.
-  it.each([['CASHIER', CASHIER], ['ACCOUNTANT', CASHIER], ['VIEWER', CASHIER]])('%s solo lee: sin alta ni "Editar" y sin nota', async (_role, permissions) => {
+  // Permissions of CompanyRolePermissions: the three read invoices, customers and products, but do not have INVOICES_CREATE.
+  it.each([['CASHIER', CASHIER], ['ACCOUNTANT', CASHIER], ['VIEWER', CASHIER]])('%s only reads: no creation form or "Editar", and no note', async (_role, permissions) => {
     setup('/invoices', { permissions })
     await screen.findByRole('table')
     expect(screen.queryByRole('link', { name: '+ Nueva factura' })).toBeNull()
@@ -256,7 +258,7 @@ describe('acceso', () => {
   })
 })
 
-describe('formulario', () => {
+describe('form', () => {
   async function openNew(options?: Parameters<typeof setup>[1]) {
     const view = setup({ pathname: '/invoices/new', state: { from: '/invoices' } }, options)
     await screen.findByRole('heading', { name: 'Nueva factura' })
@@ -273,20 +275,25 @@ describe('formulario', () => {
   }
   async function chooseProduct(n: number, name: string) {
     await userEvent.selectOptions(productOf(n), name)
-    // El ITBIS sale de la ficha del artículo.
+    // The ITBIS comes from the item's record.
     await waitFor(() => expect((within(line(n)).getByLabelText(/^ITBIS\*?$/) as HTMLSelectElement).value).not.toBe(''))
   }
   async function fillMinimal() {
     await chooseCustomer(ANGEL)
     await chooseProduct(1, 'Cartucho de tinta')
+    await chooseAccount('Caja general')
+  }
+  async function chooseAccount(name: string) {
+    await waitFor(() => expect(optionsOf(select(/^Cuenta\*?$/))).toContain(name))
+    await userEvent.selectOptions(select(/^Cuenta\*?$/), name)
   }
 
-  it('estructura de la maqueta: encabezado con chip, campos, hoy por defecto, vencimiento deshabilitado', async () => {
+  it('mockup structure: header with chip, fields, today by default, due date disabled', async () => {
     await openNew()
     const heading = screen.getByRole('heading', { level: 2, name: 'Nueva factura' })
     expect(within(heading.parentElement as HTMLElement).getByText('Borrador')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Información general' })).toBeTruthy()
-    expect(optionsOf(select(/^Tipo de comprobante/))).toEqual(['Consumidor final', 'Crédito fiscal'])
+    expect(optionsOf(select(/^Tipo de comprobante/))).toEqual(['Consumidor final', 'Crédito fiscal', 'Regímenes especiales', 'Gubernamental'])
     expect(optionsOf(select(/^Condición de pago/))).toEqual(['Contado', 'Crédito'])
     expect(field(/^Fecha de emisión/).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(field(/^Fecha de vencimiento/).disabled).toBe(true)
@@ -303,7 +310,7 @@ describe('formulario', () => {
     expect(button('Emitir factura')).toBeTruthy()
   })
 
-  it('crédito: vencimiento obligatorio, con mínimo en la emisión y propuesto con el plazo; contado lo vacía', async () => {
+  it('credit: due date required, no earlier than the issue date and proposed from the term; cash clears it', async () => {
     await openNew()
     await userEvent.clear(field(/^Fecha de emisión/))
     await userEvent.type(field(/^Fecha de emisión/), '2026-12-15')
@@ -318,7 +325,7 @@ describe('formulario', () => {
     expect(field(/^Fecha de vencimiento/).disabled).toBe(true)
   })
 
-  it('crédito fiscal se deshabilita, con su motivo, si el cliente no tiene RNC ni cédula', async () => {
+  it('the tax credit receipt is disabled, with its reason, if the customer has no RNC or cédula', async () => {
     await openNew()
     await chooseCustomer(JOAN, 'joan')
     await userEvent.selectOptions(select(/^Tipo de comprobante/), 'Crédito fiscal')
@@ -332,7 +339,33 @@ describe('formulario', () => {
     expect(screen.getByText(NO_TAX_ID_HINT)).toBeTruthy()
   })
 
-  it('el producto propone su precio de venta y su ITBIS; importes de la línea y totales', async () => {
+  it("proposes the customer's usual receipt; with special regimes no ITBIS is charged", async () => {
+    await openNew()
+    server.use(http.get(apiUrl(`/companies/1/customers/${JOAN}`), () => ok({ id: JOAN, fiscalReceiptType: 'SPECIAL_REGIME' })))
+    await chooseProduct(1, 'Cartucho de tinta')
+    const itbis = () => within(line(1)).getByLabelText(/^ITBIS\*?$/) as HTMLSelectElement
+    await waitFor(() => expect(itbis().value).toBe('18.00'))
+    await chooseCustomer(JOAN, 'joan')
+    await waitFor(() => expect(select(/^Tipo de comprobante/).value).toBe('REGIMEN_ESPECIAL'))
+    expect(screen.getByText(SPECIAL_REGIME_HINT)).toBeTruthy()
+    await waitFor(() => expect(itbis().value).toBe('0.00'))
+    expect(optionsOf(itbis())).toEqual(['0%', 'Exento'])
+    expect(totalOf('ITBIS')).toBe('RD$ 0.00')
+
+    // With another receipt, the line recovers its item's rate.
+    await userEvent.selectOptions(select(/^Tipo de comprobante/), 'Gubernamental')
+    await waitFor(() => expect(itbis().value).toBe('18.00'))
+  })
+
+  it('only offers the receipts the company issues', async () => {
+    const settings = initialCompanySettings(1, 'Empresa 1')
+    server.use(http.get(apiUrl('/companies/1/settings'), () => (
+      ok({ ...settings, fiscal: { ...settings.fiscal, enabledReceiptTypes: ['B02', 'B15'] } }))))
+    await openNew({ permissions: [...BILLER, 'COMPANY_READ'] })
+    await waitFor(() => expect(optionsOf(select(/^Tipo de comprobante/))).toEqual(['Consumidor final', 'Gubernamental']))
+  })
+
+  it('the product proposes its sale price and its ITBIS; line amounts and totals', async () => {
     await openNew()
     await chooseProduct(1, 'Cartucho de tinta')
     expect((within(line(1)).getByLabelText('Precio unitario (RD$)') as HTMLInputElement).value).toBe('1,250.00')
@@ -347,7 +380,7 @@ describe('formulario', () => {
     expect(totalOf('ITBIS')).toBe('RD$ 427.50')
     expect(totalOf('Total de la factura')).toBe('RD$ 2,802.50')
 
-    // Un artículo exento en el catálogo (taxRate 0.00) se propone como "Exento".
+    // An item exempt in the catalog (taxRate 0.00) is proposed as "Exento".
     await userEvent.click(button('+ Agregar artículo'))
     await userEvent.type(within(line(2)).getByLabelText('Buscar producto o servicio'), 'mochila esencial')
     await waitFor(() => expect(optionsOf(productOf(2))).toContain('Mochila esencial'))
@@ -356,7 +389,7 @@ describe('formulario', () => {
     expect(totalOf('ITBIS')).toBe('RD$ 427.50')
   })
 
-  it('"Guardar borrador" guarda sin preguntar; con doble clic, una sola petición, sin ncf ni dueDate', async () => {
+  it('"Guardar borrador" saves without asking; with a double click, a single request, without ncf or dueDate', async () => {
     const { writes, router } = await openNew()
     await fillMinimal()
     await userEvent.dblClick(button('Guardar borrador'))
@@ -368,11 +401,11 @@ describe('formulario', () => {
     expect(writes[0].body).not.toHaveProperty('dueDate')
     expect(router.state.location.pathname).toMatch(/^\/invoices\/[0-9a-f-]{36}$/)
     expect(await screen.findByRole('heading', { name: 'FAC-000013 · Ángel Manuel Francis Santana' })).toBeTruthy()
-    expect(detail('NCF')).toBe(NCF_PENDING)
-    expect(screen.getByText(DRAFT_NOTE)).toBeTruthy()
+    expect(detail('NCF')).toBe('Se asigna al emitir')
+    expect(screen.getByText('Este borrador aún no tiene NCF ni genera cuentas por cobrar.')).toBeTruthy()
   })
 
-  it('"Emitir factura" confirma que se asignará un NCF y emite; la ficha muestra el NCF y no se edita', async () => {
+  it('"Emitir factura" confirms that an NCF will be assigned and issues; the detail page shows the NCF and it is not editable', async () => {
     const { writes } = await openNew()
     await fillMinimal()
     await userEvent.click(button('Emitir factura'))
@@ -382,15 +415,75 @@ describe('formulario', () => {
     await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Emitir factura' }))
     await screen.findByText('Factura guardada')
     expect(writes).toHaveLength(1)
-    expect(writes[0].body.status).toBe('ISSUED')
+    expect(writes[0].body).toMatchObject({ status: 'ISSUED', ...PAID })
+    expect(writes[0].body).not.toHaveProperty('paymentReference')
     await screen.findByRole('heading', { name: 'FAC-000013 · Ángel Manuel Francis Santana' })
-    // Consumidor final: serie B02, siguiente a las 4 de ejemplo emitidas.
+    // Final consumer: series B02, next after the 4 issued sample ones.
     expect(detail('NCF')).toBe('B0200000005')
+    expect(detail('Medio de pago')).toBe('Efectivo')
+    await waitFor(() => expect(detail('Cuenta')).toBe('Caja general'))
     expect(screen.getByText('Pagada', { selector: 'span' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
   })
 
-  it('no emite con fecha futura; un borrador sí la admite', async () => {
+  it('income type and tip: they go in the body, add to the total and come back when editing', async () => {
+    const { writes } = await openNew()
+    await fillMinimal()
+    expect(select(/^Tipo de ingreso/).value).toBe('OPERATIONS')
+    expect(screen.queryByLabelText(/^Propina legal/)).toBeNull()
+    await userEvent.selectOptions(select(/^Tipo de ingreso/), 'Ingresos por arrendamientos')
+    await userEvent.click(screen.getByLabelText(ADDED_TAXES_LABEL))
+    expect(screen.getByText('El 10 % del importe sin ITBIS son RD$ 125.00.')).toBeTruthy()
+    await userEvent.clear(field(/^Propina legal/))
+    await userEvent.type(field(/^Propina legal/), '125')
+    expect(totalOf('Propina legal')).toBe('RD$ 125.00')
+    expect(totalOf('Total de la factura')).toBe('RD$ 1,600.00')
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Factura guardada')
+    expect(writes[0].body).toMatchObject({ incomeType: 'RENTAL', taxes: { selectiveTax: '0.00', otherTaxes: '0.00', legalTip: '125.00' } })
+    await screen.findByRole('heading', { name: 'FAC-000013 · Ángel Manuel Francis Santana' })
+    expect(detail('Tipo de ingreso')).toBe('Ingresos por arrendamientos')
+    expect(indicator('Total')).toBe('RD$ 1,600.00')
+    await userEvent.click(screen.getByRole('link', { name: 'Editar' }))
+    await screen.findByRole('heading', { name: 'Editar factura' })
+    expect(field(/^Propina legal/).value).toContain('125.00')
+    expect(totalOf('Total de la factura')).toBe('RD$ 1,600.00')
+  })
+
+  it('cash: asks for payment method and account to issue, and the reference with a transfer; a draft may leave them out', async () => {
+    const { writes } = await openNew()
+    await chooseCustomer(ANGEL)
+    await chooseProduct(1, 'Cartucho de tinta')
+    await waitFor(() => expect(optionsOf(select(/^Cuenta\*?$/))).toContain('Caja general'))
+    // There are two cash accounts and two banks: none is chosen for the user. The card one is the only one.
+    expect(select(/^Cuenta\*?$/).value).toBe('')
+    await userEvent.selectOptions(select(/^Medio de pago/), 'Tarjeta')
+    await waitFor(() => expect(select(/^Cuenta\*?$/).value).toBe(accountIdOf(1, 'CARDS_RECEIVABLE')))
+    await userEvent.selectOptions(select(/^Medio de pago/), 'Transferencia')
+    await waitFor(() => expect(select(/^Cuenta\*?$/).value).toBe(''))
+    await userEvent.click(button('Emitir factura'))
+    await waitFor(() => expect(select(/^Cuenta\*?$/).getAttribute('aria-invalid')).toBe('true'))
+    expect(field(/^Referencia del pago/).getAttribute('aria-invalid')).toBe('true')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(writes).toHaveLength(0)
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Factura guardada')
+    expect(writes[0].body).toMatchObject({ status: 'DRAFT', paymentMethod: 'TRANSFER' })
+    expect(writes[0].body).not.toHaveProperty('paymentAccount')
+  })
+
+  it('credit: neither shows nor sends the payment method', async () => {
+    const { writes } = await openNew()
+    await fillMinimal()
+    await userEvent.selectOptions(select(/^Condición de pago/), 'Crédito')
+    expect(screen.queryByLabelText(/^Medio de pago/)).toBeNull()
+    expect(screen.queryByLabelText(/^Cuenta\*?$/)).toBeNull()
+    await userEvent.click(button('Guardar borrador'))
+    await screen.findByText('Factura guardada')
+    for (const key of ['paymentMethod', 'paymentAccount', 'paymentReference']) expect(writes[0].body).not.toHaveProperty(key)
+  })
+
+  it('does not issue with a future date; a draft does allow it', async () => {
     const { writes } = await openNew()
     await fillMinimal()
     await userEvent.clear(field(/^Fecha de emisión/))
@@ -404,7 +497,7 @@ describe('formulario', () => {
     expect(writes[0].body.status).toBe('DRAFT')
   })
 
-  it('crédito fiscal rechazado por el servidor (cliente sin RNC) se muestra en el campo', async () => {
+  it('a tax credit receipt rejected by the server (customer without RNC) is shown in the field', async () => {
     await openNew()
     server.use(http.post(INVOICES_URL, () => fail(400, 'Error de validación', `receiptType: ${TAX_ID_REQUIRED}`)))
     await fillMinimal()
@@ -412,7 +505,7 @@ describe('formulario', () => {
     expect(await screen.findByText(TAX_ID_REQUIRED)).toBeTruthy()
   })
 
-  it('400 de secuencia de NCF agotada: en "Tipo de comprobante" y sin reintentar', async () => {
+  it('400 for an exhausted NCF sequence: in "Tipo de comprobante" and without retrying', async () => {
     const { writes } = await openNew()
     exhaustNcfSequence(1, 'CONSUMIDOR_FINAL')
     await fillMinimal()
@@ -424,7 +517,7 @@ describe('formulario', () => {
     expect(writes).toHaveLength(1)
   })
 
-  it('400 en una línea (`lines[0].quantity`) se muestra en su campo', async () => {
+  it('400 in a line (`lines[0].quantity`) is shown in its field', async () => {
     await openNew()
     server.use(http.post(INVOICES_URL, () => fail(400, 'Error de validación', 'lines[0].quantity: Excede la existencia')))
     await fillMinimal()
@@ -432,14 +525,14 @@ describe('formulario', () => {
     expect(await within(line(1)).findByText('Excede la existencia')).toBeTruthy()
   })
 
-  it('existencias: muestra lo disponible y marca los productos sin existencias', async () => {
+  it('stock: shows what is available and marks the out-of-stock products', async () => {
     await openNew()
     await chooseProduct(1, 'Cartucho de tinta')
     expect(await within(line(1)).findByText(availableHint('3'))).toBeTruthy()
-    expect(optionsOf(productOf(1))).toContain(`Computadora portátil${OUT_OF_STOCK_SUFFIX}`)
+    expect(optionsOf(productOf(1))).toContain('Computadora portátil (sin existencias)')
   })
 
-  it('existencias: emitir más de lo disponible se avisa en la cantidad, sin enviar ni confirmar', async () => {
+  it('stock: issuing more than available is flagged in the quantity, without sending or confirming', async () => {
     const { writes } = await openNew()
     await fillMinimal()
     await userEvent.clear(within(line(1)).getByLabelText(/^Cantidad/))
@@ -452,7 +545,7 @@ describe('formulario', () => {
     expect(writes).toHaveLength(0)
   })
 
-  it('existencias: un borrador sí admite más de lo disponible', async () => {
+  it('stock: a draft does allow more than available', async () => {
     const { writes } = await openNew()
     await fillMinimal()
     await userEvent.clear(within(line(1)).getByLabelText(/^Cantidad/))
@@ -462,7 +555,7 @@ describe('formulario', () => {
     expect(writes).toHaveLength(1)
   })
 
-  it('504: "No sabemos si se guardó", sin reintento automático; "Reintentar" usa la misma clave', async () => {
+  it('504: "No sabemos si se guardó", no automatic retry; "Reintentar" uses the same key', async () => {
     const keys: (string | null)[] = []
     const { writes } = await openNew()
     server.use(http.post(INVOICES_URL, ({ request }) => {
@@ -482,14 +575,14 @@ describe('formulario', () => {
   })
 })
 
-describe('edición de borradores', () => {
+describe('editing drafts', () => {
   const openEdit = async (path: string, options?: Parameters<typeof setup>[1]) => {
     const view = setup(`${path}/edit`, options)
     await screen.findByRole('heading', { name: 'Editar factura' })
     return view
   }
 
-  it('carga el borrador con los importes del servidor y guarda con su versión', async () => {
+  it("loads the draft with the server's amounts and saves with its version", async () => {
     const { writes } = await openEdit(DRAFT)
     await waitFor(() => expect(productOf(1).selectedOptions[0].text).toBe('Consultoría administrativa'))
     expect(select(/^Cliente/).value).toBe(customerId(0))
@@ -508,7 +601,7 @@ describe('edición de borradores', () => {
     expect(indicator('Total')).toBe('RD$ 65,490.00')
   })
 
-  it('409 por versión: aviso con "Cargar la versión actual"', async () => {
+  it('409 by version: notice with "Cargar la versión actual"', async () => {
     await openEdit(DRAFT)
     await editElsewhere(DRAFT, { notes: 'De otra sesión' })
     await userEvent.type(field('Observaciones'), 'Mío')
@@ -518,7 +611,7 @@ describe('edición de borradores', () => {
     await waitFor(() => expect(field('Observaciones').value).toBe('De otra sesión'))
   })
 
-  it('409 porque otra sesión la emitió: ya no se puede editar', async () => {
+  it('409 because another session issued it: it can no longer be edited', async () => {
     await openEdit(DRAFT)
     await editElsewhere(DRAFT, { status: 'ISSUED' })
     await userEvent.type(field('Observaciones'), 'Mío')
@@ -526,7 +619,7 @@ describe('edición de borradores', () => {
     expect(await screen.findByText(ALREADY_ISSUED)).toBeTruthy()
   })
 
-  it('cliente o producto que ya no están activos: nombre guardado y aviso para cambiarlos', async () => {
+  it('customer or product no longer active: saved name and a notice to change them', async () => {
     const productId = '00000000-0000-4000-a000-000100000000'
     setup(`${DRAFT}/edit`)
     server.use(
@@ -537,22 +630,22 @@ describe('edición de borradores', () => {
     expect(await screen.findByText(inactiveCustomerNote('Sarai Rodríguez'))).toBeTruthy()
     expect(await within(line(1)).findByText(inactiveProductNote('Consultoría administrativa'))).toBeTruthy()
     expect(select(/^Cliente/).selectedOptions[0].text).toBe('Sarai Rodríguez')
-    // Al cambiar de cliente el aviso desaparece. Antes hay que esperar a la lista de activos: hasta entonces el
-    // select solo tiene el cliente guardado.
+    // When the customer changes the notice disappears. First it is necessary to wait for the active list: until
+    // then the select only has the stored customer.
     await waitFor(() => expect([...select(/^Cliente/).options].some((o) => o.value === ANGEL)).toBe(true))
     await userEvent.selectOptions(select(/^Cliente/), ANGEL)
     expect(screen.queryByText(inactiveCustomerNote('Sarai Rodríguez'))).toBeNull()
   })
 
-  it('una factura emitida no abre el formulario', async () => {
+  it('an issued invoice does not open the form', async () => {
     setup(`${FIRST}/edit`)
     expect(await screen.findByText(ALREADY_ISSUED)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Guardar borrador' })).toBeNull()
   })
 })
 
-describe('ficha', () => {
-  it('título, estado, indicadores, detalle, líneas, totales e Imprimir', async () => {
+describe('detail page', () => {
+  it('title, status, indicators, detail, lines, totals and Imprimir', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {})
     setup({ pathname: invoicePath(3), state: { from: '/invoices?status=PARTIAL' } })
     expect(await screen.findByRole('heading', { name: 'FAC-000004 · Ana Pérez 1' })).toBeTruthy()
@@ -570,22 +663,41 @@ describe('ficha', () => {
     expect(screen.getByRole('cell', { name: 'Licencia SaniGest mensual' })).toBeTruthy()
     expect(totalOf('Total de la factura')).toBe('RD$ 11,505.00')
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
-    expect(screen.queryByText(/cobro|anular|nota de crédito/i)).toBeNull()
+    expect(within(screen.getByRole('main')).queryByText(/cobro|anular|nota de crédito/i)).toBeNull()
     await userEvent.click(button('Imprimir'))
     expect(print).toHaveBeenCalledOnce()
   })
 
-  it('líneas exentas y gravadas a tasa 0 se distinguen', async () => {
+  it("the printed one carries the issuer saved on issuing and the document type; a draft, the company's data", async () => {
+    let asked = 0
+    server.use(http.get(apiUrl('/companies/1'), () => {
+      asked += 1
+      return ok({ id: 1, name: 'Nombre actual', taxId: '00100000008' })
+    }))
+    const issuer = async () => (await screen.findByRole('group', { name: 'Emisor' })).textContent
+    setup(FIRST)
+    expect(await issuer()).toBe(`${MOCK_ISSUER.name}Ferretería Central SRLRNC 131-00000-9`
+      + 'Av. Duarte 10, Santiago de los Caballeros, Santiagoventas@central.exampleFactura de Crédito Fiscal')
+    expect(detail('Vencimiento de la secuencia')).toBe('31/12/2027')
+    expect(asked).toBe(0)
+    cleanup()
+    setup(DRAFT)
+    expect(await issuer()).toBe('Nombre actualCédula 001-0000000-8')
+  })
+
+  it('exempt lines and lines taxed at rate 0 are told apart', async () => {
     setup(invoicePath(6))
     await screen.findByRole('heading', { name: /^FAC-000007/ })
     expect(screen.getByRole('cell', { name: 'Exento · RD$ 0.00' })).toBeTruthy()
     expect(screen.getByRole('cell', { name: '18% · RD$ 315.00' })).toBeTruthy()
+    expect(totalOf('Gravado 18%')).toBe('RD$ 1,750.00')
+    expect(within(screen.getByLabelText('Totales')).getByText('Exento')).toBeTruthy()
   })
 
-  it('"Editar" solo en borradores y con permiso de crear', async () => {
+  it('"Editar" only in drafts and with the creation permission', async () => {
     setup(DRAFT)
     await screen.findByRole('heading', { name: 'FAC-000011 · Sarai Rodríguez' })
-    expect(detail('NCF')).toBe(NCF_PENDING)
+    expect(detail('NCF')).toBe('Se asigna al emitir')
     expect(screen.getByRole('link', { name: 'Editar' }).getAttribute('href')).toBe(`${DRAFT}/edit`)
     cleanup()
     setup(DRAFT, { permissions: CASHIER })
@@ -595,57 +707,67 @@ describe('ficha', () => {
     setup(FIRST)
     await screen.findByRole('heading', { name: 'FAC-000001 · Sarai Rodríguez' })
     expect(detail('NCF')).toBe('B0100000001')
+    // Issued before the payment method was requested.
+    expect(detail('Medio de pago')).toBe('No especificado')
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
   })
 })
 
-describe('API simulada', () => {
+describe('simulated API', () => {
   const body = (changes: Json = {}): Json => ({
     customerId: JOAN, receiptType: 'CREDITO_FISCAL', paymentCondition: 'CASH', issueDate: '2026-12-20', status: 'ISSUED',
     lines: [{ productId: '00000000-0000-4000-a000-000100000000', quantity: '1', unitPrice: '100.00', itbisRate: '18.00' }],
-    ...changes,
+    ...(changes.paymentCondition === 'CREDIT' ? {} : PAID), ...changes,
   })
   const post = (data: Json, key: string = crypto.randomUUID()) => callApi('POST', '/invoices', data, { 'Idempotency-Key': key })
   beforeEach(() => server.use(...createInvoicesHandlers({ latencyMs: 0 }), ...createCustomersHandlers({ latencyMs: 0 }),
     ...createProductsHandlers({ latencyMs: 0 })))
 
-  it('el NCF lo asigna el servidor, correlativo por serie; enviarlo es 400', async () => {
+  it('the server assigns the NCF, sequential per series; sending it is a 400', async () => {
     expect((await post(body())).json.data).toMatchObject({ ncf: 'B0100000007', paymentStatus: 'PAID', balance: '0.00' })
     expect((await post(body({ customerId: ANGEL, receiptType: 'CONSUMIDOR_FINAL' }))).json.data).toMatchObject({ ncf: 'B0200000005' })
     const credit = await post(body({ paymentCondition: 'CREDIT', dueDate: '2027-01-19' }))
     expect(credit.json.data).toMatchObject({ ncf: 'B0100000008', paymentStatus: 'PENDING' })
-    // Saldo = total, calculado con el precio del catálogo (no con el que envía el cuerpo).
+    // Balance = total, calculated with the catalog's price (not with the one the body sends).
     expect((credit.json.data as Json).balance).toBe(((credit.json.data as Json).totals as Json).total)
     expect(await post(body({ ncf: 'B0100009999' }))).toMatchObject({ status: 400, json: { data: 'ncf: campo no permitido' } })
   })
 
-  it('emitir con fecha futura es 400; en borrador se admite', async () => {
+  it('issuing with a future date is a 400; allowed in a draft', async () => {
     expect(await post(body({ issueDate: '2999-01-01' }))).toMatchObject({ status: 400, json: { data: 'issueDate: No puede ser posterior a hoy' } })
     expect(await post(body({ issueDate: '2999-01-01', status: 'DRAFT' }))).toMatchObject({ status: 201 })
   })
 
-  it('el precio unitario es el del catálogo aunque el cuerpo envíe otro', async () => {
+  it("the unit price is the catalog's even if the body sends another", async () => {
     const line = (body().lines as Json[])[0]
     const created = (await post(body({ lines: [{ ...line, unitPrice: '0.01' }] }))).json.data as { lines: { unitPrice: string }[] }
     expect(created.lines[0]?.unitPrice).not.toBe('0.01')
   })
 
-  it('validaciones: crédito fiscal sin RNC, vencimiento con contado, clave ausente', async () => {
+  it('validations: tax credit receipt without RNC, due date with cash, missing key', async () => {
     expect(await post(body({ customerId: ANGEL }))).toMatchObject({ status: 400, json: { data: `receiptType: ${TAX_ID_REQUIRED}` } })
     expect(await post(body({ dueDate: '2027-01-01' }))).toMatchObject({ status: 400, json: { data: expect.stringContaining('dueDate:') } })
     expect((await callApi('POST', '/invoices', body())).status).toBe(400)
   })
 
-  it('exento exige tasa 0; la secuencia agotada es 400 en receiptType y no consume NCF', async () => {
+  it('exempt requires rate 0; an exhausted sequence is a 400 on receiptType and does not use up an NCF', async () => {
     const exempt = { productId: '00000000-0000-4000-a000-000100000000', quantity: '1', unitPrice: '100.00', itbisRate: '18.00', itbisExempt: true }
     expect(await post(body({ lines: [exempt] }))).toMatchObject({ status: 400, json: { data: `lines[0].itbisRate: ${EXEMPT_RATE}` } })
     exhaustNcfSequence(1, 'CREDITO_FISCAL')
     expect(await post(body())).toMatchObject({ status: 400, json: { data: `receiptType: ${NCF_EXHAUSTED}` } })
-    // Los borradores no consumen NCF: se siguen guardando.
+    // Drafts do not consume an NCF: they can still be saved.
     expect((await post(body({ status: 'DRAFT' }))).status).toBe(201)
   })
 
-  it('409 enmascarado: versión vieja y factura ya emitida', async () => {
+  it('cash without payment method or account is a 400 on issuing; not allowed with credit', async () => {
+    const missing = await post(body({ paymentMethod: undefined, paymentAccount: undefined }))
+    expect(missing).toMatchObject({ status: 400, json: { data: expect.stringContaining('paymentMethod: Es obligatorio') } })
+    expect(missing.json.data).toContain('paymentAccount: Es obligatorio')
+    expect(await post(body({ paymentCondition: 'CREDIT', dueDate: '2027-01-19', paymentMethod: 'CASH' })))
+      .toMatchObject({ status: 400, json: { data: `paymentMethod: ${ONLY_CASH}` } })
+  })
+
+  it('masked 409: old version and invoice already issued', async () => {
     const created = (await post(body({ status: 'DRAFT' }))).json.data as Json
     const put = (changes: Json) => callApi('PUT', `/invoices/${String(created.id)}`, body({ status: 'DRAFT', ...changes }))
     expect((await put({ version: 5 })).status).toBe(409)
@@ -653,7 +775,7 @@ describe('API simulada', () => {
     expect((await put({ version: 1 })).status).toBe(409)
   })
 
-  it('idempotencia: la misma clave devuelve la misma factura sin gastar otro NCF', async () => {
+  it('idempotency: the same key returns the same invoice without spending another NCF', async () => {
     const key = crypto.randomUUID()
     const first = (await post(body(), key)).json.data as Json
     const second = (await post(body({ notes: 'otra' }), key)).json.data as Json

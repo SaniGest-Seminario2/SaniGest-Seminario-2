@@ -20,21 +20,23 @@ import com.sanigest.notification.dtos.ValidatedEvent;
 import com.sanigest.notification.metrics.InboxMetrics;
 
 /**
- * {@code company.invitation.created} v1 → una {@link Notification} EMAIL de tipo COMPANY_INVITATION.
+ * {@code company.invitation.created} v1 → one EMAIL {@link Notification} of type COMPANY_INVITATION.
  * <ul>
- *   <li>Vigente ({@code now < expiresAt}): Notification PENDING + {@link NotificationPayload} con los datos de
- *       plantilla y el token cifrado tal como llegó, más los metadatos del AAD.</li>
- *   <li>Vencida ({@code now >= expiresAt}): Notification EXPIRED, sin payload ni material cifrado.</li>
+ *   <li>Valid ({@code now < expiresAt}): PENDING Notification + {@link NotificationPayload} with the template
+ *       data and the encrypted token exactly as it arrived, plus the AAD's metadata.</li>
+ *   <li>Expired ({@code now >= expiresAt}): EXPIRED Notification, without a payload or encrypted
+ *   material.</li>
  * </ul>
- * No consulta Company Service, no modifica la invitación, no crea membresías, no descifra ni envía nada.
- * El id de la notificación es propio: no es el eventId ni el invitationId.
+ * It does not query Company Service, does not modify the invitation, creates no memberships, and decrypts and
+ * sends nothing.
+ * The notification's id is its own: it is neither the eventId nor the invitationId.
  */
 @Component
 public class CompanyInvitationEventHandler implements IncomingEventHandler {
 
     public static final String TEMPLATE_KEY = "company-invitation";
     public static final int TEMPLATE_VERSION = 1;
-    /** Formato de {@code protected_data}. */
+    /** Format of {@code protected_data}. */
     public static final String PROTECTED_FORMAT = "company-invitation-token.v1";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -70,14 +72,14 @@ public class CompanyInvitationEventHandler implements IncomingEventHandler {
             data.invitationId().toString(), NotificationType.COMPANY_INVITATION, NotificationChannel.EMAIL,
             data.recipientEmail(), TEMPLATE_KEY, TEMPLATE_VERSION, data.expiresAt());
 
-        // Ya vencida: nace EXPIRED y nunca se envía, esté o no cerrada o reemplazada.
+        // Already expired: it starts as EXPIRED and is never sent, whether or not it is closed or replaced.
         if (!now.isBefore(data.expiresAt())) {
             notifications.saveAndFlush(Notification.createExpired(draft, now));
             metrics.notificationExpired();
             return;
         }
-        // Obsolescencia: el reenvío renueva la vigencia (versión de entrega estrictamente creciente en Company
-        // Service), y el cierre es definitivo. Se decide con la invitación bloqueada, en la transacción del Inbox.
+        // Obsolescence: a resend renews the validity (strictly increasing delivery version in Company Service),
+        // and the close is final. It is decided with the invitation locked, in the Inbox's transaction.
         obsolescence.lock(data.invitationId());
         if (obsolescence.isClosed(data.invitationId())) {
             bornCancelled(draft, now, InvitationObsolescenceRepository.CLOSED);
@@ -97,8 +99,8 @@ public class CompanyInvitationEventHandler implements IncomingEventHandler {
         metrics.notificationCreated();
     }
 
-    /** Variables de la plantilla. Sin invitedBy ni datos que la plantilla no necesita. */
-    /** Se registra (trazabilidad e idempotencia por eventId) pero nunca se envía; no se guarda el token cifrado. */
+    /** The template's variables. Without invitedBy or data the template does not need. */
+    /** It is recorded (traceability and idempotence by eventId) but never sent; the encrypted token is not stored. */
     private void bornCancelled(Notification.Draft draft, Instant now, String reason) {
         Notification notification = Notification.create(draft, now);
         notification.cancel(now, reason);
@@ -114,13 +116,16 @@ public class CompanyInvitationEventHandler implements IncomingEventHandler {
         node.put("recipientEmail", data.recipientEmail());
         node.put("role", data.role());
         node.put("expiresAt", DateTimeFormatter.ISO_INSTANT.format(data.expiresAt()));
+        if (data.language() != null) {
+            node.put("language", data.language());
+        }
         return JSON.writeValueAsString(node);
     }
 
     /**
-     * Token cifrado sin modificar (mismos algorithm, keyId, nonce y ciphertext+tag en Base64) y los valores
-     * exactos que forman el AAD v1 ({@code InvitationEncryptionContext}): el futuro worker podrá reconstruir el
-     * contexto sin volver a leer el evento. No hay token en claro ni claves.
+     * Unmodified encrypted token (same algorithm, keyId, nonce and ciphertext+tag in Base64) and the exact
+     * values that form the AAD v1 ({@code InvitationEncryptionContext}): the future worker will be able to
+     * rebuild the context without reading the event again. There is no clear-text token or keys.
      */
     static String protectedData(CompanyInvitationCreatedEvent event) {
         var data = event.data();

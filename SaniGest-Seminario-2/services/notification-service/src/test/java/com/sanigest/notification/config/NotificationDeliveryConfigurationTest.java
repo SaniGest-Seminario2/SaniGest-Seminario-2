@@ -28,8 +28,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 
 /**
- * Activación del Delivery Worker y validación de {@code notification.delivery.*} (§8, §19, TC-07, TC-08). Contexto mínimo
- * sin PostgreSQL ni SMTP: los colaboradores con base de datos son simulados.
+ * Activation of the Delivery Worker and validation of {@code notification.delivery.*} (§8, §19, TC-07, TC-08). Minimal
+ * context without PostgreSQL or SMTP: the collaborators with a database are mocks.
  */
 class NotificationDeliveryConfigurationTest {
 
@@ -62,7 +62,7 @@ class NotificationDeliveryConfigurationTest {
             assertFalse(ctx.getBean(NotificationDeliveryProperties.class).enabled());
             assertTrue(ctx.getBeansOfType(NotificationDeliveryWorker.class).isEmpty());
             assertTrue(ctx.getBeansOfType(NotificationDeliveryScheduler.class).isEmpty());
-            assertEquals(1, ctx.getBeansOfType(NotificationPayloadCleanupScheduler.class).size(), "limpieza independiente");
+            assertEquals(1, ctx.getBeansOfType(NotificationPayloadCleanupScheduler.class).size(), "independent cleanup");
         });
     }
 
@@ -70,7 +70,7 @@ class NotificationDeliveryConfigurationTest {
     void tc07WorkerNeedsBothDeliveryAndMailEnabled() {
         runner.withPropertyValues("notification.delivery.enabled=true", "notification.mail.enabled=false").run(ctx -> {
             assertNull(ctx.getStartupFailure());
-            assertTrue(ctx.getBeansOfType(NotificationDeliveryWorker.class).isEmpty(), "sin envío no hay worker");
+            assertTrue(ctx.getBeansOfType(NotificationDeliveryWorker.class).isEmpty(), "without sending there is no worker");
             assertTrue(ctx.getBeansOfType(NotificationDeliveryScheduler.class).isEmpty());
         });
         runner.withPropertyValues("notification.delivery.enabled=true", "notification.mail.enabled=true").run(ctx -> {
@@ -85,7 +85,7 @@ class NotificationDeliveryConfigurationTest {
     void tc08ExternalSmtpIsRejectedAtStartupEvenWithTheWorkerEnabled() {
         runner.withPropertyValues("notification.delivery.enabled=true", "notification.mail.enabled=true",
                 "spring.mail.host=smtp.gmail.com", "spring.mail.port=587")
-            .run(ctx -> assertNotNull(ctx.getStartupFailure(), "ningún worker llega a hablar con un SMTP externo"));
+            .run(ctx -> assertNotNull(ctx.getStartupFailure(), "no worker gets to talk to an external SMTP"));
     }
 
     @Test

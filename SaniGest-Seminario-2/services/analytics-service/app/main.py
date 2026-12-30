@@ -1,10 +1,11 @@
-"""Analytics Service: arranque de la aplicación (equivalente a ``*Application.java``).
+"""Analytics Service: application startup (equivalent to ``*Application.java``).
 
-- HTTP (FastAPI, ``PORT``): solo salud. No se publica hacia el host.
-- gRPC (``ANALYTICS_GRPC_PORT``): ``AnalyticsService`` para el gateway, con los dos JWT y ``REPORTS_READ``.
-- Kafka: proyección de ventas y compras en segundo plano.
+- HTTP (FastAPI, ``PORT``): health only. It is not published to the host.
+- gRPC (``ANALYTICS_GRPC_PORT``): ``AnalyticsService`` for the gateway, with both JWTs and
+  ``REPORTS_READ``.
+- Kafka: projection of sales and purchases in the background.
 
-Arranque: ``python -m app``.
+Startup: ``python -m app``.
 """
 
 import logging
@@ -26,7 +27,7 @@ from app.security.tokens import TokenValidator
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s - %(message)s")
 log = logging.getLogger("analytics")
 
-# Gracia para terminar las llamadas en curso al apagar.
+# Grace period to finish the calls in progress when shutting down.
 _GRPC_SHUTDOWN_GRACE_SECONDS = 5
 
 
@@ -45,7 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         server, port = create_server(AnalyticsServicer(settings, pool, permissions),
                                      AuthenticationInterceptor(TokenValidator(settings)), settings.grpc_port)
         await server.start()
-        log.info("gRPC escuchando en el puerto %s", port)
+        log.info("gRPC listening on port %s", port)
 
         consumer = EventConsumer(settings, pool)
         if settings.kafka_enabled:

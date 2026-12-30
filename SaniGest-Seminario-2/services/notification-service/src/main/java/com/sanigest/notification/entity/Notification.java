@@ -14,25 +14,28 @@ import java.util.regex.Pattern;
 import com.sanigest.notification.policy.RecipientPolicy;
 
 /**
- * Registro de entrega de una notificación por un canal a un destinatario.
+ * Delivery record of a notification through a channel to a recipient.
  * <ul>
- *   <li>{@code id} identifica la entrega. Es distinto de {@code sourceEventId} (el {@code eventId} del evento
- *       Kafka que la originó) y de {@code referenceId} (el agregado de negocio, p. ej. la invitación).</li>
- *   <li>{@code companyId} y {@code referenceId} son referencias lógicas a otros servicios: no hay relaciones
- *       JPA ni claves foráneas entre bases de datos.</li>
- *   <li>Unicidad de la entrega: {@code (source_event_id, type, channel, recipient)}, ver
- *       {@code db/notifications.sql}. Un evento duplicado no puede crear una segunda entrega equivalente.</li>
- *   <li>{@code templateKey}/{@code templateVersion} identifican la plantilla; no se guarda el contenido
- *       renderizado, ni tokens, enlaces de invitación, claves o credenciales.</li>
+ *   <li>{@code id} identifies the delivery. It is different from {@code sourceEventId} (the {@code eventId} of the
+ *   Kafka
+ *       event that caused it) and from {@code referenceId} (the business aggregate, e.g. the invitation).</li>
+ *   <li>{@code companyId} and {@code referenceId} are logical references to other services: there are no JPA
+ *       relations or foreign keys between databases.</li>
+ *   <li>Uniqueness of the delivery: {@code (source_event_id, type, channel, recipient)}, see
+ *       {@code db/notifications.sql}. A duplicate event cannot create a second equivalent delivery.</li>
+ *   <li>{@code templateKey}/{@code templateVersion} identify the template; the rendered content is not
+ *       stored, nor are tokens, invitation links, keys or credentials.</li>
  *   <li>{@code attempts}, {@code nextAttemptAt}, {@code lockedBy}/{@code lockedUntil}/{@code claimId},
- *       {@code lastErrorCode}, {@code deliveryStartedAt} y {@code smtpMessageId} los gestiona el worker de entrega
- *       ({@code NotificationClaimService}, {@code NotificationDeliveryStateService}) con SQL condicional sobre
- *       {@code claimId} (fencing token); la entidad no expone esas transiciones para no competir con él.</li>
- *   <li>{@code attempts} cuenta <b>reclamaciones</b> (se incrementa al reclamar), no conexiones SMTP.</li>
- *   <li>{@code deliveryStartedAt} se registra (y confirma) justo antes de llamar al servidor SMTP: distingue una
- *       reclamación abandonada antes del envío (recuperable) de una que pudo haber enviado (DELIVERY_UNKNOWN).</li>
+ *       {@code lastErrorCode}, {@code deliveryStartedAt} and {@code smtpMessageId} are managed by the delivery
+ *       worker
+ *       ({@code NotificationClaimService}, {@code NotificationDeliveryStateService}) with SQL conditional on
+ *       {@code claimId} (fencing token); the entity does not expose those transitions so as not to compete with
+ *       it.</li>
+ *   <li>{@code attempts} counts <b>claims</b> (it is incremented when claiming), not SMTP connections.</li>
+ *   <li>{@code deliveryStartedAt} is recorded (and committed) right before calling the SMTP server: it tells a
+ *       claim abandoned before sending (recoverable) from one that may have sent (DELIVERY_UNKNOWN).</li>
  * </ul>
- * Todas las fechas son {@link Instant} truncados a microsegundos (precisión de PostgreSQL).
+ * All dates are {@link Instant} truncated to microseconds (PostgreSQL's precision).
  */
 @Entity
 @Table(name = "notifications")
@@ -47,11 +50,11 @@ public class Notification {
     public static final int LOCKED_BY_MAX = 100;
     public static final int SMTP_MESSAGE_ID_MAX = 255;
 
-    /** Nombres de servicio en kebab-case: {@code company-service}. */
+    /** Service names in kebab-case: {@code company-service}. */
     private static final Pattern SERVICE_NAME = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
-    /** Claves de plantilla: {@code company-invitation}, {@code invoice.created}. */
+    /** Template keys: {@code company-invitation}, {@code invoice.created}. */
     private static final Pattern TEMPLATE_KEY = Pattern.compile("[a-z0-9]+(?:[.-][a-z0-9]+)*");
-    /** Identificadores técnicos: sin espacios ni caracteres de control. */
+    /** Technical identifiers: without spaces or control characters. */
     private static final Pattern TECHNICAL_ID = Pattern.compile("[A-Za-z0-9._:-]+");
 
     @Id
@@ -123,11 +126,11 @@ public class Notification {
     @Column(name = "claim_id")
     private UUID claimId;
 
-    /** Inicio de la última operación SMTP confirmado en PostgreSQL; {@code null} si no empezó o no fue aceptada. */
+    /** Start of the last SMTP operation committed in PostgreSQL; {@code null} if it did not start or was not accepted. */
     @Column(name = "delivery_started_at")
     private Instant deliveryStartedAt;
 
-    /** {@code Message-ID} enviado en el correo aceptado. Sin datos de negocio; no deduplica nada. */
+    /** {@code Message-ID} sent in the accepted email. Without business data; it deduplicates nothing. */
     @Column(name = "smtp_message_id", length = SMTP_MESSAGE_ID_MAX)
     private String smtpMessageId;
 
@@ -138,8 +141,8 @@ public class Notification {
     protected Notification() {}
 
     /**
-     * Datos de origen de una nueva notificación. {@code correlationId}, {@code companyId},
-     * {@code referenceId} y {@code expiresAt} pueden ser nulos salvo que el {@link NotificationType} los exija.
+     * Source data of a new notification. {@code correlationId}, {@code companyId}, {@code referenceId} and
+     * {@code expiresAt} may be null unless the {@link NotificationType} requires them.
      */
     public record Draft(
         UUID sourceEventId,
@@ -154,7 +157,7 @@ public class Notification {
         int templateVersion,
         Instant expiresAt
     ) {
-        /** Sin el destinatario: es un dato personal. */
+        /** Without the recipient: it is personal data. */
         @Override
         public String toString() {
             return "Draft[sourceEventId=" + sourceEventId + ", sourceService=" + sourceService + ", type=" + type
@@ -164,9 +167,11 @@ public class Notification {
     }
 
     /**
-     * Crea una notificación PENDING, elegible desde {@code now}, sin intentos, sin lease y sin error.
+     * Creates a PENDING notification, eligible from {@code now}, without attempts, without a lease and
+     * without an error.
      *
-     * @throws IllegalArgumentException si algún dato es inválido; el mensaje nombra el campo, no su valor
+     * @throws IllegalArgumentException if some value is invalid; the message names the field, not its
+     * value
      */
     public static Notification create(Draft draft, Instant now) {
         Objects.requireNonNull(draft, "draft");
@@ -184,7 +189,7 @@ public class Notification {
         n.recipient = RecipientPolicy.normalize(n.channel, draft.recipient());
         n.templateKey = matching(draft.templateKey(), "templateKey", TEMPLATE_KEY_MAX, TEMPLATE_KEY);
         if (draft.templateVersion() <= 0) {
-            throw new IllegalArgumentException("templateVersion debe ser mayor que cero");
+            throw new IllegalArgumentException("templateVersion must be greater than zero");
         }
         n.templateVersion = draft.templateVersion();
         n.expiresAt = expiresAt(draft.expiresAt(), n.type, at);
@@ -197,21 +202,21 @@ public class Notification {
     }
 
     /**
-     * Registra una notificación que ya había vencido al recibirse ({@code now >= expiresAt}): nace
-     * {@link NotificationStatus#EXPIRED}, terminal, para conservar la trazabilidad sin quedar disponible para
-     * envío. Valida los mismos campos que {@link #create}; solo cambia la regla de expiración, que aquí es
-     * obligatoria y no posterior a {@code now}. Las notificaciones PENDING conservan su invariante.
+     * Records a notification that had already expired when received ({@code now >= expiresAt}): it starts as
+     * {@link NotificationStatus#EXPIRED}, terminal, to keep traceability without being available for sending.
+     * It validates the same fields as {@link #create}; only the expiration rule changes, which here is
+     * required and not later than {@code now}. PENDING notifications keep their invariant.
      */
     public static Notification createExpired(Draft draft, Instant now) {
         Objects.requireNonNull(draft, "draft");
         Instant at = micros(Objects.requireNonNull(now, "now"));
         if (draft.expiresAt() == null) {
-            throw new IllegalArgumentException("expiresAt es obligatorio para una notificación expirada");
+            throw new IllegalArgumentException("expiresAt is required for an expired notification");
         }
         if (micros(draft.expiresAt()).isAfter(at)) {
-            throw new IllegalArgumentException("expiresAt debe ser anterior o igual a now para una notificación expirada");
+            throw new IllegalArgumentException("expiresAt must be before or equal to now for an expired notification");
         }
-        // Se valida con una expiración futura provisional y después se fija la real: reutiliza todas las reglas.
+        // It is validated with a provisional future expiration and then the real one is set: it reuses all the rules.
         var probe = new Draft(draft.sourceEventId(), draft.sourceService(), draft.correlationId(), draft.companyId(),
             draft.referenceId(), draft.type(), draft.channel(), draft.recipient(), draft.templateKey(),
             draft.templateVersion(), at.plusSeconds(1));
@@ -221,7 +226,7 @@ public class Notification {
         return n;
     }
 
-    /** {@code true} si tiene expiración y {@code now} la alcanzó o superó (vence exactamente en expiresAt). */
+    /** {@code true} if it has an expiration and {@code now} reached or passed it (it expires exactly at expiresAt). */
     public boolean isExpired(Instant now) {
         Objects.requireNonNull(now, "now");
         return expiresAt != null && !now.isBefore(expiresAt);
@@ -235,14 +240,14 @@ public class Notification {
         return status.isTerminal();
     }
 
-    /** PENDING → CANCELLED. Una notificación reclamada por un worker (PROCESSING) no se cancela aquí. */
+    /** PENDING → CANCELLED. A notification claimed by a worker (PROCESSING) is not cancelled here. */
     public void cancel(Instant now) {
         cancel(now, null);
     }
 
     /**
-     * PENDING → CANCELLED con el motivo en {@code lastErrorCode} (p. ej. la invitación se cerró o fue reemplazada
-     * antes de registrarse este correo).
+     * PENDING → CANCELLED with the reason in {@code lastErrorCode} (e.g. the invitation was closed or replaced
+     * before this email was recorded).
      */
     public void cancel(Instant now, String reasonCode) {
         requirePending("cancelar");
@@ -252,12 +257,12 @@ public class Notification {
         this.updatedAt = at;
     }
 
-    /** PENDING → EXPIRED, solo si ya alcanzó {@code expiresAt}. */
+    /** PENDING → EXPIRED, only if it already reached {@code expiresAt}. */
     public void expire(Instant now) {
         requirePending("expirar");
         Instant at = validTransitionTime(now);
         if (!isExpired(now)) {
-            throw new IllegalStateException("La notificación no ha expirado");
+            throw new IllegalStateException("The notification has not expired");
         }
         this.status = NotificationStatus.EXPIRED;
         this.updatedAt = at;
@@ -265,15 +270,15 @@ public class Notification {
 
     private void requirePending(String action) {
         if (status != NotificationStatus.PENDING) {
-            throw new IllegalStateException("No se puede " + action + " una notificación en estado " + status);
+            throw new IllegalStateException("Cannot " + action + " a notification in status " + status);
         }
     }
 
-    /** Valida el instante antes de cambiar nada, para que una transición rechazada no deje estado parcial. */
+    /** It validates the instant before changing anything, so that a rejected transition leaves no partial state. */
     private Instant validTransitionTime(Instant now) {
         Instant at = micros(Objects.requireNonNull(now, "now"));
         if (at.isBefore(createdAt)) {
-            throw new IllegalArgumentException("now es anterior a createdAt");
+            throw new IllegalArgumentException("now is before createdAt");
         }
         return at;
     }
@@ -281,12 +286,12 @@ public class Notification {
     private static Long companyId(Long companyId, NotificationType type) {
         if (companyId == null) {
             if (type.requiresCompany()) {
-                throw new IllegalArgumentException("companyId es obligatorio para " + type);
+                throw new IllegalArgumentException("companyId is required for " + type);
             }
             return null;
         }
         if (companyId <= 0) {
-            throw new IllegalArgumentException("companyId debe ser mayor que cero");
+            throw new IllegalArgumentException("companyId must be greater than zero");
         }
         return companyId;
     }
@@ -294,7 +299,7 @@ public class Notification {
     private static String referenceId(String referenceId, NotificationType type) {
         if (referenceId == null) {
             if (type.requiresReference()) {
-                throw new IllegalArgumentException("referenceId es obligatorio para " + type);
+                throw new IllegalArgumentException("referenceId is required for " + type);
             }
             return null;
         }
@@ -304,33 +309,33 @@ public class Notification {
     private static Instant expiresAt(Instant expiresAt, NotificationType type, Instant createdAt) {
         if (expiresAt == null) {
             if (type.requiresExpiration()) {
-                throw new IllegalArgumentException("expiresAt es obligatorio para " + type);
+                throw new IllegalArgumentException("expiresAt is required for " + type);
             }
             return null;
         }
         Instant value = micros(expiresAt);
         if (!value.isAfter(createdAt)) {
-            throw new IllegalArgumentException("expiresAt debe ser posterior a createdAt");
+            throw new IllegalArgumentException("expiresAt must be after createdAt");
         }
         return value;
     }
 
     private static <T> T required(T value, String field) {
         if (value == null) {
-            throw new IllegalArgumentException(field + " es obligatorio");
+            throw new IllegalArgumentException(field + " is required");
         }
         return value;
     }
 
     private static String matching(String value, String field, int max, Pattern pattern) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " es obligatorio");
+            throw new IllegalArgumentException(field + " is required");
         }
         if (value.length() > max) {
             throw new IllegalArgumentException(field + " excede " + max + " caracteres");
         }
         if (!pattern.matcher(value).matches()) {
-            throw new IllegalArgumentException(field + " tiene un formato inválido");
+            throw new IllegalArgumentException(field + " has an invalid format");
         }
         return value;
     }
@@ -365,7 +370,7 @@ public class Notification {
     public String getSmtpMessageId() { return smtpMessageId; }
     public Long getVersion() { return version; }
 
-    /** Sin destinatario ni correlationId: solo identificadores técnicos y estado. */
+    /** Without recipient or correlationId: only technical identifiers and status. */
     @Override
     public String toString() {
         return "Notification[id=" + id + ", sourceEventId=" + sourceEventId + ", type=" + type + ", channel="

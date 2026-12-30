@@ -36,7 +36,7 @@ import com.sanigest.company.enums.OutboxStatus;
 import com.sanigest.company.service.OutboxEventService;
 import com.sanigest.company.mappers.OutboxPayloadSerializer;
 
-/** outbox_events contra PostgreSQL real, con las restricciones de db/outbox-events.sql (TC-10). */
+/** outbox_events against a real PostgreSQL, with the constraints of db/outbox-events.sql (TC-10). */
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -96,12 +96,12 @@ class OutboxEventRepositoryTest {
         String invitationId = UUID.randomUUID().toString();
         repository.saveAndFlush(event(UUID.randomUUID(), "COMPANY_INVITATION", invitationId, "company.invitation.created", now));
 
-        // Un payload sin data.expiresAt no evade la restricción (NULLS NOT DISTINCT).
+        // A payload without data.expiresAt does not bypass the constraint (NULLS NOT DISTINCT).
         var e = assertThrows(DataIntegrityViolationException.class, () -> repository.saveAndFlush(
             event(UUID.randomUUID(), "COMPANY_INVITATION", invitationId, "company.invitation.created", now)));
         assertViolates(e, "uk_outbox_invitation_delivery");
 
-        // Reenvío: misma invitación, vigencia nueva ⇒ se permite; repetir esa misma vigencia no.
+        // Resend: same invitation, new validity ⇒ allowed; repeating that same validity is not.
         String renewed = "{\"data\":{\"expiresAt\":\"2026-03-03T10:00:00Z\"}}";
         repository.saveAndFlush(new OutboxEvent(UUID.randomUUID(), "COMPANY_INVITATION", invitationId,
             "company.invitation.created", 1, "test.topic", invitationId, renewed, now));
@@ -110,7 +110,7 @@ class OutboxEventRepositoryTest {
                 "test.topic", invitationId, renewed, now)));
         assertViolates(again, "uk_outbox_invitation_delivery");
 
-        // Otro tipo de evento del mismo agregado sí se permite.
+        // Another event type of the same aggregate is allowed.
         repository.saveAndFlush(event(UUID.randomUUID(), "COMPANY_INVITATION", invitationId, "company.invitation.revoked", now));
     }
 
@@ -143,14 +143,14 @@ class OutboxEventRepositoryTest {
         var valid = UUID.randomUUID();
         insertRaw(valid, "PUBLISHED", 1, 1, "{}", t, null, null);
         insertRaw(UUID.randomUUID(), "PROCESSING", 1, 1, "{}", null, "publisher-1", t.plusSeconds(30));
-        // claim_id solo existe mientras el evento está reclamado.
+        // claim_id only exists while the event is claimed.
         assertViolates(assertThrows(DataIntegrityViolationException.class,
             () -> jdbc.update("UPDATE outbox_events SET claim_id = gen_random_uuid() WHERE id = ?", valid)), "ck_outbox_events_claim");
-        // Un evento reclamado ha contado al menos un intento.
+        // A claimed event has counted at least one attempt.
         assertViolates(assertThrows(DataIntegrityViolationException.class,
             () -> insertRaw(UUID.randomUUID(), "PROCESSING", 0, 1, "{}", null, "publisher-1", t.plusSeconds(30))),
             "ck_outbox_events_claimed_attempts");
-        // last_error tiene longitud limitada.
+        // last_error has a limited length.
         assertThrows(DataIntegrityViolationException.class,
             () -> jdbc.update("UPDATE outbox_events SET last_error = ? WHERE id = ?", "x".repeat(1001), valid));
     }
@@ -169,7 +169,7 @@ class OutboxEventRepositoryTest {
         assertIndex(indexes, "idx_outbox_aggregate", "(aggregate_type, aggregate_id)");
         assertIndex(indexes, "uk_outbox_invitation_delivery", "UNIQUE INDEX");
         assertTrue(indexes.stream().noneMatch(i -> i.startsWith("uk_outbox_invitation_created ")),
-            "El índice anterior (uno por invitación) se elimina: impedía el reenvío");
+            "The previous index (one per invitation) is dropped: it prevented resending");
         assertEquals("jsonb", jdbc.queryForObject(
             "SELECT data_type FROM information_schema.columns WHERE table_name = 'outbox_events' AND column_name = 'payload'", String.class));
     }
@@ -194,7 +194,7 @@ class OutboxEventRepositoryTest {
             VALUES (?, 'TEST', ?, 'test.raw', ?, 'test.topic', ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)""",
             id, id.toString(), version, id.toString(), payload, status, attempts, ts(now), ts(now), ts(now),
             publishedAt == null ? null : ts(publishedAt), lockedBy, lockedUntil == null ? null : ts(lockedUntil),
-            // Toda reclamación PROCESSING lleva claim_id (ck_outbox_events_claim, db/outbox-publisher.sql).
+            // Every PROCESSING claim carries a claim_id (ck_outbox_events_claim, db/outbox-publisher.sql).
             "PROCESSING".equals(status) ? UUID.randomUUID() : null);
     }
 
@@ -204,7 +204,7 @@ class OutboxEventRepositoryTest {
 
     private static void assertIndex(List<String> indexes, String name, String fragment) {
         assertTrue(indexes.stream().anyMatch(i -> i.startsWith(name + " ") && i.contains(fragment)),
-            () -> name + " con " + fragment + " no encontrado en " + indexes);
+            () -> name + " with " + fragment + " not found in " + indexes);
     }
 
     private static void assertViolates(Throwable e, String constraint) {
@@ -213,6 +213,6 @@ class OutboxEventRepositoryTest {
                 return;
             }
         }
-        fail("Se esperaba una violación de " + constraint + ": " + e);
+        fail("Expected a violation of " + constraint + ": " + e);
     }
 }

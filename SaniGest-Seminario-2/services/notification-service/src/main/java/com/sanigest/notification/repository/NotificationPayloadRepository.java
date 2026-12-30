@@ -7,9 +7,9 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
- * Datos de entrega por {@code notificationId}. Solo para uso interno (consumidor y Delivery Worker); nunca se
- * expone ni se devuelve en DTOs. La eliminación controlada del material cifrado la hacen las operaciones de
- * {@link NotificationPayloadRepositoryCustom} (SQL condicional, sin cargar la entidad).
+ * Delivery data by {@code notificationId}. Only for internal use (consumer and Delivery Worker); it is never
+ * exposed or returned in DTOs. The controlled deletion of the encrypted material is done by the operations of
+ * {@link NotificationPayloadRepositoryCustom} (conditional SQL, without loading the entity).
  */
 public interface NotificationPayloadRepository extends JpaRepository<NotificationPayload, UUID>,
     NotificationPayloadRepositoryCustom {

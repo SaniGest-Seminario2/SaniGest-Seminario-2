@@ -8,8 +8,8 @@ import io.micrometer.core.instrument.Timer;
 import org.springframework.stereotype.Component;
 
 /**
- * Métricas del publicador. Solo etiquetas de baja cardinalidad ({@code reason}, {@code outcome}); nunca
- * eventId, correo, companyId ni invitationId.
+ * Publisher metrics. Only low-cardinality tags ({@code reason}, {@code outcome}); never eventId, email,
+ * companyId or invitationId.
  */
 @Component
 public class OutboxMetrics {
@@ -32,14 +32,14 @@ public class OutboxMetrics {
 
     public OutboxMetrics(MeterRegistry registry) {
         this.registry = registry;
-        this.claimed = Counter.builder(CLAIMED).description("Eventos reclamados para publicar").register(registry);
+        this.claimed = Counter.builder(CLAIMED).description("Events claimed for publication").register(registry);
         this.leaseExpired = Counter.builder(LEASE_EXPIRED)
-            .description("Eventos PROCESSING con lease vencido reclamados de nuevo").register(registry);
+            .description("PROCESSING events with an expired lease claimed again").register(registry);
         this.processingStale = Counter.builder(PROCESSING_STALE)
-            .description("Eventos PROCESSING con lease vencido y sin intentos restantes, pasados a FAILED").register(registry);
-        this.success = Counter.builder(PUBLISH_SUCCESS).description("Publicaciones confirmadas por Kafka").register(registry);
+            .description("PROCESSING events with an expired lease and no attempts left, moved to FAILED").register(registry);
+        this.success = Counter.builder(PUBLISH_SUCCESS).description("Publications confirmed by Kafka").register(registry);
         this.claimStale = Counter.builder(CLAIM_STALE)
-            .description("Resultados descartados porque la reclamación ya no era la vigente").register(registry);
+            .description("Results discarded because the claim was no longer the current one").register(registry);
     }
 
     public void claimed(int count, int reclaimedAfterExpiry) {
@@ -71,7 +71,7 @@ public class OutboxMetrics {
         Timer.builder(PUBLISH_DURATION).tag("outcome", outcome).register(registry).record(duration);
     }
 
-    /** Solo el código, sin el detalle tras ':' (nombre de clase), para acotar la cardinalidad. */
+    /** Only the code, without the detail after ':' (class name), to bound the cardinality. */
     public static String tag(String reason) {
         int separator = reason.indexOf(':');
         return separator < 0 ? reason : reason.substring(0, separator);

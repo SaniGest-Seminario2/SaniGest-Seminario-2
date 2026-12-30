@@ -1,6 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 
-/** Empresa activa: decide el `companyId` de las rutas `/companies/{id}/...`. Es un entero > 0. */
+/** Active company: it decides the `companyId` of the `/companies/{id}/...` routes. It is an integer > 0. */
 export type ActiveCompanyState = {
   companyId: number | null
 }
@@ -15,10 +15,10 @@ const activeCompanySlice = createSlice({
       reducer(state, action: PayloadAction<number>) {
         state.companyId = action.payload
       },
-      // Un id inválido es un error de programación: se detecta al despachar, no al construir la URL.
+      // An invalid id is a programming error: it is detected on dispatch, not when building the URL.
       prepare(id: number) {
         if (!Number.isInteger(id) || id <= 0) {
-          throw new Error('companySelected: el id de empresa debe ser un entero positivo')
+          throw new Error('companySelected: the company id must be a positive integer')
         }
         return { payload: id }
       },

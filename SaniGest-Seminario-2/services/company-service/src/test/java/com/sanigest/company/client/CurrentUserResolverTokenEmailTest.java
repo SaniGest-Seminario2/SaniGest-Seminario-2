@@ -16,7 +16,7 @@ import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/** {@link CurrentUserResolver#resolveWithTokenEmail()}: el correo del JWT validado debe coincidir con el perfil. */
+/** {@link CurrentUserResolver#resolveWithTokenEmail()}: the validated JWT's email must match the profile's. */
 class CurrentUserResolverTokenEmailTest {
 
     private static final UUID INTERNAL_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
@@ -43,12 +43,12 @@ class CurrentUserResolverTokenEmailTest {
         var e = assertThrows(ServiceException.class, resolver::resolveWithTokenEmail);
 
         assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
-        assertFalse(e.getMessage().contains("@"), "No revela correos");
+        assertFalse(e.getMessage().contains("@"), "It does not reveal emails");
     }
 
     @Test
     void rejectsAnOldJwtAfterTheEmailChangeWasSynchronized() {
-        // User Service ya aplicó el correo nuevo; el JWT anterior conserva el correo antiguo.
+        // User Service already applied the new email; the earlier JWT keeps the old one.
         when(client.getCurrentUser("Bearer t")).thenReturn(user("new@example.com"));
         var resolver = resolver(b -> b.claim("email", "old@example.com").claim("email_verified", true));
 
@@ -63,7 +63,7 @@ class CurrentUserResolverTokenEmailTest {
 
         var identity = resolver.resolveWithTokenEmail();
 
-        assertEquals(INTERNAL_ID, identity.userId(), "El UUID interno no cambia con el correo");
+        assertEquals(INTERNAL_ID, identity.userId(), "The internal UUID does not change with the email");
         assertEquals("new@example.com", identity.email());
     }
 
@@ -88,7 +88,7 @@ class CurrentUserResolverTokenEmailTest {
         when(client.getCurrentUser("Bearer t")).thenReturn(user("old@example.com"));
         var resolver = resolver(b -> b.claim("email", "new@example.com"));
 
-        assertEquals("old@example.com", resolver.resolve().email(), "CreateCompany y CreateInvitation no cambian");
+        assertEquals("old@example.com", resolver.resolve().email(), "CreateCompany and CreateInvitation do not change");
     }
 
     private CurrentUserResolver resolver(UnaryOperator<Jwt.Builder> claims) {

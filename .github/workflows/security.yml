@@ -1,13 +1,13 @@
 name: Security
 
-# Secretos subidos por error y análisis estático del código. Las dependencias se revisan en dependencies.yml.
+# Secrets committed by mistake and static analysis of the code. Dependencies are reviewed in dependencies.yml.
 on:
   pull_request:
     branches: [main, release-dev]
   push:
     branches: [main]
   schedule:
-    # Lunes 07:00 UTC: las reglas de análisis cambian aunque el código no.
+    # Mondays 07:00 UTC: the analysis rules change even if the code does not.
     - cron: "0 7 * * 1"
   workflow_dispatch:
 
@@ -24,22 +24,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # Historial completo: un secreto borrado en un commit posterior sigue siendo público.
-      - name: Obtener el repositorio
+      # Full history: a secret deleted in a later commit is still public.
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      # Falsos positivos: .gitleaks.toml (reglas) y .gitleaksignore (hallazgos concretos).
+      # False positives: .gitleaks.toml (rules) and .gitleaksignore (specific findings).
       - name: Gitleaks
         run: |
           source .github/scripts/log.sh
           if docker run --rm -v "$PWD:/repo:ro" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
               git . --verbose --redact --no-banner; then
-            log_ok "Sin secretos en el historial"
+            log_ok "No secrets in the history"
           else
-            log_error "Posibles secretos en el historial. Si alguno es real, revócalo: borrarlo del código no basta."
+            log_error "Possible secrets in the history. If any is real, revoke it: deleting it from the code is not enough."
             exit 1
           fi
 
@@ -55,19 +55,19 @@ jobs:
       matrix:
         language: [java-kotlin, javascript-typescript, python, actions]
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      # build-mode none: analiza el código sin compilarlo.
-      - name: Preparar CodeQL
+      # build-mode none: analyzes the code without compiling it.
+      - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
           build-mode: none
 
-      - name: Analizar
+      - name: Analyze
         uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}

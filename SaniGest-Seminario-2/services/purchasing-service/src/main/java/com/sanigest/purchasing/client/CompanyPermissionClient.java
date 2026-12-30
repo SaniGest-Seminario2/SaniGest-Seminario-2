@@ -4,6 +4,7 @@ import com.sanigest.contract.company.v1.CheckPermissionsRequest;
 import com.sanigest.contract.company.v1.CheckPermissionsResponse;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.grpc.company.ClosedMonths;
 import com.sanigest.grpc.company.CompanyServiceClient;
 
 import io.grpc.StatusRuntimeException;
@@ -16,12 +17,12 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * Autorización distribuida: los roles y permisos por empresa viven en Company Service, que evalúa la membresía ACTIVE
- * del usuario del JWT reenviado ({@code CheckPermissions}). Sin caché: una suspensión o un cambio de rol aplica en la
- * siguiente llamada.
+ * Distributed authorization: the roles and permissions per company live in Company Service, which evaluates the
+ * ACTIVE membership of the forwarded JWT's user ({@code CheckPermissions}). No cache: a suspension or a role change
+ * applies on the next call.
  * <p>
- * <b>Fail-closed</b>: cualquier error o respuesta ambigua es denegación, nunca permiso concedido. Llamada remota con
- * deadline: invocarla fuera de la transacción.
+ * <b>Fail-closed</b>: any error or ambiguous response is a denial, never a granted permission. Remote call with a
+ * deadline: call it outside the transaction.
  */
 @Component
 public class CompanyPermissionClient {
@@ -32,18 +33,32 @@ public class CompanyPermissionClient {
         this.client = Objects.requireNonNull(client, "client");
     }
 
-    /** @throws ServiceException PERMISSION_DENIED con mensaje genérico si el permiso no está concedido */
-    public void requirePermission(long companyId, String permission, String authorization) {
-        if (!grantedPermissions(companyId, Set.of(permission), authorization).contains(permission)) {
+    /** Permissions granted and closed months: whoever writes something dated checks them. */
+    public record Grant(Set<String> permissions, ClosedMonths closedMonths) {}
+
+    /**
+     * @return the closed months, which whoever writes something dated must check
+     * @throws ServiceException PERMISSION_DENIED with a generic message if the permission is not
+     * granted
+     */
+    public ClosedMonths requirePermission(long companyId, String permission, String authorization) {
+        var grant = grant(companyId, Set.of(permission), authorization);
+        if (!grant.permissions().contains(permission)) {
             throw new ServiceException(ErrorCode.PERMISSION_DENIED, RemoteErrors.DENIED);
         }
+        return grant.closedMonths();
     }
 
     /**
-     * Cuáles de {@code permissions} tiene concedidos el usuario, en una sola llamada (p. ej. el listado de compras y
-     * gastos, que muestra los tipos que el rol puede leer). Solo cuenta una decisión explícita {@code allowed}.
+     * Which of {@code permissions} the user has been granted, in a single call (e.g. the list of purchases and
+     * expenses, which shows the types the role can read). Only an explicit {@code allowed} decision counts.
      */
     public Set<String> grantedPermissions(long companyId, Collection<String> permissions, String authorization) {
+        return grant(companyId, permissions, authorization).permissions();
+    }
+
+    /** Like {@link #grantedPermissions}, plus the closed months. */
+    public Grant grant(long companyId, Collection<String> permissions, String authorization) {
         CheckPermissionsResponse response;
         try {
             response = client.checkPermissions(CheckPermissionsRequest.newBuilder()
@@ -51,9 +66,10 @@ public class CompanyPermissionClient {
         } catch (StatusRuntimeException e) {
             throw RemoteErrors.translate(e.getStatus(), "empresas");
         }
-        return response.getDecisionsList().stream()
+        var granted = response.getDecisionsList().stream()
             .filter(d -> d.getAllowed() && permissions.contains(d.getPermission()))
             .map(d -> d.getPermission())
             .collect(Collectors.toUnmodifiableSet());
+        return new Grant(granted, ClosedMonths.of(response));
     }
 }

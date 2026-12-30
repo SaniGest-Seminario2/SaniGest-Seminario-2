@@ -21,9 +21,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 /**
- * Servidor gRPC de Customer Service. Todas sus operaciones son <b>delegadas</b>: exigen la identidad del servicio que
- * llama (token client credentials, matriz {@code sanigest.security.service-auth}) y la del usuario (JWT con
- * {@code aud=sanigest-api}). Transporte según {@code sanigest.grpc.tls}.
+ * Customer Service's gRPC server. {@code CustomerService}'s operations are <b>delegated</b>: they require the identity of the
+ * calling service (client credentials token, {@code sanigest.security.service-auth} matrix) and the user's (JWT with
+ * {@code aud=sanigest-api}). Transport according to {@code sanigest.grpc.tls}.
  */
 @Configuration
 @EnableConfigurationProperties({ServiceAuthenticationProperties.class, GrpcTlsProperties.class})
@@ -50,6 +50,7 @@ public class GrpcServerConfig {
     GrpcServer grpcServer(
         @Value("${customer.grpc.port:50053}") int port,
         CustomerGrpcService service,
+        CustomerAutomationGrpcService automation,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
         GrpcTlsProperties tls,
@@ -60,8 +61,10 @@ public class GrpcServerConfig {
         GrpcServer server = new GrpcServer(
             port,
             GrpcTransportCredentials.server(tls),
-            // El último interceptor se ejecuta primero: correlación, luego servicio llamador, luego usuario.
-            ServerInterceptors.intercept(service, auth, serviceAuth, CorrelationId.serverInterceptor())
+            // The last interceptor runs first: correlation, then calling service, then user.
+            ServerInterceptors.intercept(service, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            // Other services' scheduled tasks: no user, only the calling service.
+            ServerInterceptors.intercept(automation, serviceAuth, CorrelationId.serverInterceptor())
         );
 
         try {

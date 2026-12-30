@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { calculateLine } from '@/features/purchases/model/totals'
-import { calculateLineAmounts } from '@/shared/lib/decimal'
+import { NO_ADDED_TAXES } from '@/features/shared-ledger/model/addedTaxes'
+import { addMoney, calculateLineAmounts } from '@/shared/lib/decimal'
+import { creditedTaxes } from './creditNotes'
 import { itbisOfProduct, previewLine, previewTotals, proposeDueDate, toInvoiceFormValues, toInvoiceRequest } from './mappers'
 import {
   DUE_BEFORE_ISSUE, DUE_DATE_REQUIRED, DUE_NOT_ALLOWED, emptyInvoiceLine, EXEMPT, invoiceFormDefaults, invoiceSchema, LINES_MIN,
-  TAX_ID_REQUIRED, type InvoiceFormValues,
+  TAX_ID_REQUIRED, TAXES_WITHOUT_NET, type InvoiceFormValues,
 } from './schemas'
 import type { InvoiceDetail } from './types'
+import { taxBreakdown } from './taxBreakdown'
 
 const valid = (changes: Partial<InvoiceFormValues> = {}): InvoiceFormValues => ({
   ...invoiceFormDefaults({ issueDate: '2026-12-15', itbisRate: '18.00' }),
@@ -17,76 +20,76 @@ const valid = (changes: Partial<InvoiceFormValues> = {}): InvoiceFormValues => (
 const issuesOf = (values: InvoiceFormValues) =>
   (invoiceSchema(2).safeParse(values).error?.issues ?? []).map((i) => ({ path: i.path.join('.'), message: i.message }))
 
-describe('cálculo: misma regla que compras', () => {
+describe('calculation: same rule as purchases', () => {
   const cases = [
     { quantity: '2.5', price: '0.33', discountPercent: '10', itbisRate: '18.00' },
     { quantity: '3', price: '1.15', discountPercent: '0', itbisRate: '16.00' },
     { quantity: '1.0005', price: '99999.99', discountPercent: '12.5', itbisRate: '18.00' },
   ]
 
-  it.each(cases)('$quantity × $price con $discountPercent% e ITBIS $itbisRate da lo mismo que una compra', (c) => {
+  it.each(cases)('$quantity × $price with $discountPercent% and ITBIS $itbisRate gives the same as a purchase', (c) => {
     const invoice = calculateLineAmounts({ quantity: c.quantity, unitPrice: c.price, discountPercent: c.discountPercent, itbisRate: c.itbisRate })
     expect(invoice).toEqual(calculateLine({ quantity: c.quantity, unitCost: c.price, discountPercent: c.discountPercent, itbisRate: c.itbisRate }))
   })
 
-  it('precio: HALF_UP por línea, y los totales suman lo ya redondeado', () => {
-    // 2.5 × 0.33 = 0.825 → 0.83; descuento 10% = 0.083 → 0.08; ITBIS 18% de 0.75 = 0.135 → 0.14.
+  it('price: HALF_UP per line, and the totals add up what is already rounded', () => {
+    // 2.5 × 0.33 = 0.825 → 0.83; discount 10% = 0.083 → 0.08; ITBIS 18% of 0.75 = 0.135 → 0.14.
     expect(previewLine({ productId: 'p', quantity: '2.5', unitPrice: '0.33', discountPercent: '10', itbis: '18.00' }))
       .toEqual({ subtotal: '0.83', discount: '0.08', itbis: '0.14', total: '0.89' })
     const line = { productId: 'p', quantity: '1', unitPrice: '0.05', discountPercent: '0', itbis: '18.00' }
     expect(previewTotals([line, line])).toEqual({ subtotal: '0.10', discount: '0.00', itbis: '0.02', total: '0.12' })
   })
 
-  it('descuento del 100%: sin base, sin ITBIS, total 0', () => {
+  it('100% discount: no base, no ITBIS, total 0', () => {
     expect(previewLine({ productId: 'p', quantity: '3', unitPrice: '1250.00', discountPercent: '100', itbis: '18.00' }))
       .toEqual({ subtotal: '3750.00', discount: '3750.00', itbis: '0.00', total: '0.00' })
   })
 
-  // Regla de InvoiceCalculator (billing-service). Su primer vector (3 × 33.335) usa un precio de 3 decimales que el API
-  // rechaza (`unitPrice` ≤ 2): aquí el equivalente con datos válidos.
-  it('paridad con InvoiceCalculator: HALF_UP (no HALF_EVEN) por línea', () => {
-    // 0.5 × 0.01 = 0.005 → 0.01; 10% de 0.01 = 0.001 → 0.00; 18% de 0.01 = 0.0018 → 0.00.
+  // Rule of InvoiceCalculator (billing-service). Its first vector (3 × 33.335) uses a price with 3 decimals that the
+  // API rejects (`unitPrice` ≤ 2): here the equivalent with valid data.
+  it('parity with InvoiceCalculator: HALF_UP (not HALF_EVEN) per line', () => {
+    // 0.5 × 0.01 = 0.005 → 0.01; 10% of 0.01 = 0.001 → 0.00; 18% of 0.01 = 0.0018 → 0.00.
     expect(calculateLineAmounts({ quantity: '0.5', unitPrice: '0.01', discountPercent: '10', itbisRate: '18' }))
       .toEqual({ subtotal: '0.01', discount: '0.00', itbis: '0.00', total: '0.01' })
-    // 3 × 33.34 = 100.02; 10% = 10.002 → 10.00; 18% de 90.02 = 16.2036 → 16.20.
+    // 3 × 33.34 = 100.02; 10% = 10.002 → 10.00; 18% of 90.02 = 16.2036 → 16.20.
     expect(calculateLineAmounts({ quantity: '3', unitPrice: '33.34', discountPercent: '10', itbisRate: '18' }))
       .toEqual({ subtotal: '100.02', discount: '10.00', itbis: '16.20', total: '106.22' })
   })
 
-  it('paridad con InvoiceCalculator: los totales suman importes ya redondeados (2 × 0.05 al 18%)', () => {
+  it('parity with InvoiceCalculator: the totals add up already rounded amounts (2 × 0.05 at 18%)', () => {
     const line = { productId: 'p', quantity: '1', unitPrice: '0.05', discountPercent: '0', itbis: '18.00' }
     expect(previewTotals([line, line])).toMatchObject({ itbis: '0.02', total: '0.12' })
   })
 
-  it('exento: ITBIS 0, igual que la tasa 0', () => {
+  it('exempt: ITBIS 0, same as rate 0', () => {
     const exempt = previewLine({ productId: 'p', quantity: '2', unitPrice: '3250.00', discountPercent: '0', itbis: EXEMPT })
     expect(exempt).toEqual({ subtotal: '6500.00', discount: '0.00', itbis: '0.00', total: '6500.00' })
     expect(previewLine({ productId: 'p', quantity: '2', unitPrice: '3250.00', discountPercent: '0', itbis: '0.00' })).toEqual(exempt)
   })
 })
 
-describe('esquema', () => {
-  it('una factura válida pasa', () => {
+describe('schema', () => {
+  it('a valid invoice passes', () => {
     expect(issuesOf(valid())).toEqual([])
   })
 
-  it('vencimiento: obligatorio con crédito y no anterior a la emisión', () => {
+  it('due date: required with credit and not before the issue date', () => {
     expect(issuesOf(valid({ paymentCondition: 'CREDIT' }))).toEqual([{ path: 'dueDate', message: DUE_DATE_REQUIRED }])
     expect(issuesOf(valid({ paymentCondition: 'CREDIT', dueDate: '2026-12-14' }))).toEqual([{ path: 'dueDate', message: DUE_BEFORE_ISSUE }])
     expect(issuesOf(valid({ paymentCondition: 'CREDIT', dueDate: '2026-12-15' }))).toEqual([])
   })
 
-  it('vencimiento: con contado no se admite', () => {
+  it('due date: not allowed with cash', () => {
     expect(issuesOf(valid({ paymentCondition: 'CASH', dueDate: '2027-01-14' }))).toEqual([{ path: 'dueDate', message: DUE_NOT_ALLOWED }])
   })
 
-  it('crédito fiscal exige un cliente con RNC o cédula; consumidor final no', () => {
+  it('the tax credit receipt requires a customer with an RNC or cédula; final consumer does not', () => {
     expect(issuesOf(valid({ receiptType: 'CREDITO_FISCAL', customerTaxId: '' }))).toEqual([{ path: 'receiptType', message: TAX_ID_REQUIRED }])
     expect(issuesOf(valid({ receiptType: 'CREDITO_FISCAL' }))).toEqual([])
     expect(issuesOf(valid({ receiptType: 'CONSUMIDOR_FINAL', customerTaxId: '' }))).toEqual([])
   })
 
-  it('líneas: al menos una; ITBIS solo de la lista o exento', () => {
+  it('lines: at least one; ITBIS only from the list or exempt', () => {
     expect(issuesOf(valid({ lines: [] }))).toEqual([{ path: 'lines', message: LINES_MIN }])
     const line = { ...emptyInvoiceLine(EXEMPT), productId: 'p' }
     expect(issuesOf(valid({ lines: [line] }))).toEqual([])
@@ -97,18 +100,37 @@ describe('esquema', () => {
 describe('payload', () => {
   const parse = (values: InvoiceFormValues) => invoiceSchema(2).parse(values)
 
-  it('nunca lleva ncf ni el documento del cliente; con contado, sin dueDate', () => {
+  it("never carries ncf or the customer's document; with cash, no dueDate", () => {
     const body = toInvoiceRequest(parse(valid()), 'ISSUED')
     expect(body).not.toHaveProperty('ncf')
     expect(body).not.toHaveProperty('customerTaxId')
     expect(body).not.toHaveProperty('dueDate')
     expect(body).toEqual({
-      customerId: 'c1', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CASH', issueDate: '2026-12-15', status: 'ISSUED',
+      customerId: 'c1', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CASH', issueDate: '2026-12-15', status: 'ISSUED', paymentMethod: 'CASH',
+      incomeType: 'OPERATIONS',
       lines: [{ productId: 'p1', quantity: '2', unitPrice: '100.00', discountPercent: '10.00', itbisRate: '18.00' }],
     })
   })
 
-  it('con crédito envía dueDate; exento como 0.00 + itbisExempt; cantidad y porcentajes normalizados', () => {
+  it('tip and other taxes: only if ticked, and with an amount to invoice', () => {
+    const taxes = { added: true, selectiveTax: '0.00', otherTaxes: '2.00', legalTip: '18.00' }
+    expect(toInvoiceRequest(parse(valid({ taxes, incomeType: 'RENTAL' })), 'ISSUED')).toMatchObject({
+      incomeType: 'RENTAL', taxes: { selectiveTax: '0.00', otherTaxes: '2.00', legalTip: '18.00' },
+    })
+    expect(toInvoiceRequest(parse(valid({ taxes: { ...taxes, added: false } })), 'ISSUED')).not.toHaveProperty('taxes')
+    const free = [{ productId: 'p1', quantity: '2', unitPrice: '100.00', discountPercent: '100', itbis: '18.00' }]
+    expect(issuesOf(valid({ taxes, lines: free }))).toEqual([{ path: 'taxes.added', message: TAXES_WITHOUT_NET }])
+    expect(issuesOf(valid({ taxes: { ...taxes, added: false }, lines: free }))).toEqual([])
+  })
+
+  it("several partial notes credit exactly the invoice's taxes", () => {
+    const taxes = { selectiveTax: '0.10', otherTaxes: '7.77', legalTip: '9.26' }
+    const parts = ['0.00', '33.33', '66.66'].map((before) => creditedTaxes(taxes, before, before === '66.66' ? '33.34' : '33.33', '100.00'))
+    for (const name of ['selectiveTax', 'otherTaxes', 'legalTip'] as const) expect(addMoney(...parts.map((p) => p[name]))).toBe(taxes[name])
+    expect(creditedTaxes(taxes, '0.00', '0.00', '0.00')).toEqual(NO_ADDED_TAXES)
+  })
+
+  it('with credit it sends dueDate; exempt as 0.00 + itbisExempt; quantity and percentages normalized', () => {
     const body = toInvoiceRequest(parse(valid({
       paymentCondition: 'CREDIT', dueDate: '2027-01-14', notes: 'Nota',
       lines: [{ productId: 'p1', quantity: '1.50', unitPrice: '10.00', discountPercent: '0', itbis: EXEMPT }],
@@ -117,7 +139,7 @@ describe('payload', () => {
     expect(body.lines).toEqual([{ productId: 'p1', quantity: '1.5', unitPrice: '10.00', discountPercent: '0.00', itbisRate: '0.00', itbisExempt: true }])
   })
 
-  it('una línea exenta frente a una de tasa 0: solo la exenta lleva itbisExempt; descuento vacío se omite', () => {
+  it('an exempt line versus one at rate 0: only the exempt one carries itbisExempt; an empty discount is omitted', () => {
     const body = toInvoiceRequest(parse(valid({
       lines: [
         { productId: 'p1', quantity: '1', unitPrice: '10.00', discountPercent: '', itbis: EXEMPT },
@@ -130,28 +152,43 @@ describe('payload', () => {
     ])
   })
 
-  it('un borrador vuelve al formulario: exento, porcentaje sin ceros y vencimiento', () => {
+  it('a draft goes back to the form: exempt, percentage without trailing zeros and due date', () => {
     const detail = {
       customerId: 'c1', customerTaxId: null, receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CREDIT', issueDate: '2026-12-01',
-      dueDate: '2026-12-31', notes: null,
+      dueDate: '2026-12-31', notes: null, incomeType: 'RENTAL', taxes: { ...NO_ADDED_TAXES, legalTip: '1.00' },
       lines: [{ productId: 'p1', quantity: '2', unitPrice: '5.00', discountPercent: '10.00', itbisRate: '0.00', itbisExempt: true }],
     } as unknown as InvoiceDetail
     expect(toInvoiceFormValues(detail, '18.00')).toEqual({
       customerId: 'c1', customerTaxId: '', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CREDIT', issueDate: '2026-12-01',
-      dueDate: '2026-12-31', notes: '', lines: [{ productId: 'p1', quantity: '2', unitPrice: '5.00', discountPercent: '10', itbis: EXEMPT }],
+      dueDate: '2026-12-31', paymentMethod: 'CASH', paymentAccount: '', paymentReference: '', notes: '',
+      incomeType: 'RENTAL', taxes: { ...NO_ADDED_TAXES, legalTip: '1.00', added: true },
+      lines: [{ productId: 'p1', quantity: '2', unitPrice: '5.00', discountPercent: '10', itbis: EXEMPT }],
     })
   })
 })
 
-describe('valores propuestos', () => {
-  it('vencimiento: emisión + defaultCreditTermDays de la configuración', () => {
+describe('proposed values', () => {
+  it('due date: issue date + defaultCreditTermDays from the settings', () => {
     expect(proposeDueDate('2026-12-15', 45)).toBe('2027-01-29')
     expect(proposeDueDate('2026-12-15', 30)).toBe('2027-01-14')
   })
 
-  it('ITBIS del producto: 0.00 del catálogo es exento; sin tasa, el de la configuración', () => {
-    expect(itbisOfProduct('16.00', '18.00')).toBe('16.00')
-    expect(itbisOfProduct('0.00', '18.00')).toBe(EXEMPT)
-    expect(itbisOfProduct(null, '18.00')).toBe('18.00')
+  it('product ITBIS: exempt and taxed at 0 % are told apart; without a rate, the one from the settings', () => {
+    expect(itbisOfProduct({ taxRate: '16.00', taxExempt: false }, '18.00')).toBe('16.00')
+    expect(itbisOfProduct({ taxRate: '0.00', taxExempt: false }, '18.00')).toBe('0.00')
+    expect(itbisOfProduct({ taxRate: '0.00', taxExempt: true }, '18.00')).toBe(EXEMPT)
+    expect(itbisOfProduct({}, '18.00')).toBe('18.00')
+  })
+})
+
+describe('breakdown by rate', () => {
+  it('groups by rate without discounts or ITBIS; 0 % and exempt go separately', () => {
+    const line = (itbisRate: string, subtotal: string, discount = '0.00', itbisExempt = false) => ({ itbisRate, subtotal, discount, itbisExempt })
+    expect(taxBreakdown([
+      line('0.00', '5.00', '0.00', true), line('0.00', '7.00'), line('16.00', '10.00'), line('18.00', '100.00', '10.00'), line('18.00', '1.50'),
+    ])).toEqual([
+      { label: 'Gravado 18%', amount: '91.50' }, { label: 'Gravado 16%', amount: '10.00' },
+      { label: 'Gravado 0%', amount: '7.00' }, { label: 'Exento', amount: '5.00' },
+    ])
   })
 })

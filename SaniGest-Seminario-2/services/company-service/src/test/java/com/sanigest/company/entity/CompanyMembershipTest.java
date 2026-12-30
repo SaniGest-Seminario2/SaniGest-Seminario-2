@@ -13,7 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Máquina de estados de la membresía: transiciones válidas, inválidas y protección del OWNER. */
+/** State machine of the membership: valid and invalid transitions and OWNER protection. */
 class CompanyMembershipTest {
 
     private static final UUID USER = UUID.fromString("0b7ad3f4-2f63-4d6c-9a54-0b5b6f0c1a11");
@@ -88,7 +88,7 @@ class CompanyMembershipTest {
         m.suspend();
         m.changeRole(CompanyRole.BILLER);
         assertEquals(CompanyRole.BILLER, m.getRole());
-        assertEquals(MembershipStatus.SUSPENDED, m.getStatus(), "Cambiar el rol no levanta una suspensión");
+        assertEquals(MembershipStatus.SUSPENDED, m.getStatus(), "Changing the role does not lift a suspension");
     }
 
     @Test

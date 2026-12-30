@@ -1,14 +1,18 @@
 import { useState } from 'react'
 import { getErrorMessage, isApiError } from '@/shared/api'
+import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'
 import { Actions, Alert, Button, Modal, TextField } from '@/shared/ui'
 import { useSetFiscalSequenceMutation } from './fiscalSequencesApi'
-import { isElectronic, SERIES_LABELS, type FiscalSequence } from './types'
+import { canVoid, isElectronic, SERIES_LABELS, type FiscalSequence } from './types'
 import styles from './FiscalSequencesTab.module.css'
+
+const t = translator('sequences')
+const common = translator('common')
 
 type Props = { companyId: number; sequence: FiscalSequence; onSaved: () => void; onClose: () => void }
 
-/** Rango que autorizó la DGII para una serie. El servidor impide repetir un número ya emitido. */
+/** Range the DGII authorized for a series. The server prevents repeating an already issued number. */
 export function SequenceRangeDialog({ companyId, sequence, onSaved, onClose }: Props) {
   const [from, setFrom] = useState(String(sequence.next))
   const [to, setTo] = useState(sequence.rangeEnd === null ? '' : String(sequence.rangeEnd))
@@ -24,19 +28,24 @@ export function SequenceRangeDialog({ companyId, sequence, onSaved, onClose }: P
   }
 
   return (
-    <Modal open title={`Rango ${sequence.series} · ${SERIES_LABELS[sequence.series]}`} onClose={onClose} busy={isLoading}>
+    <Modal open title={t('rangeTitle', { series: sequence.series, name: SERIES_LABELS[sequence.series] })} onClose={onClose} busy={isLoading}>
       <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        <p>Copia los números de la autorización de la DGII, sin la serie.</p>
+        <p>{t('copyNumbers')}</p>
+        {canVoid(sequence) && (
+          <Alert variant="info">
+            {t('stillUnused', { from: sequence.next, to: sequence.rangeEnd })}
+          </Alert>
+        )}
         {error && Object.keys(fields).length === 0 && <Alert variant="error">{getErrorMessage(error)}</Alert>}
-        <TextField label="Desde" type="number" min={1} max={max} step={1} required value={from} error={fields.from}
+        <TextField label={common('from')} type="number" min={1} max={max} step={1} required value={from} error={fields.from}
           onChange={(event) => setFrom(event.target.value)} />
-        <TextField label="Hasta" type="number" min={Number(from) || 1} max={max} step={1} required value={to} error={fields.to}
+        <TextField label={t('last')} type="number" min={Number(from) || 1} max={max} step={1} required value={to} error={fields.to}
           onChange={(event) => setTo(event.target.value)} />
-        <TextField label="Vence" type="date" min={todayIso()} value={expiresOn} error={fields.expiresOn}
-          hint="Vacío si la autorización no tiene vencimiento" onChange={(event) => setExpiresOn(event.target.value)} />
+        <TextField label={t('expires')} type="date" min={todayIso()} value={expiresOn} error={fields.expiresOn}
+          hint={t('noExpiryHint')} onChange={(event) => setExpiresOn(event.target.value)} />
         <Actions>
-          <Button variant="secondary" onClick={onClose} disabled={isLoading}>Cancelar</Button>
-          <Button type="submit" loading={isLoading}>Guardar rango</Button>
+          <Button variant="secondary" onClick={onClose} disabled={isLoading}>{common('cancel')}</Button>
+          <Button type="submit" loading={isLoading}>{t('saveRange')}</Button>
         </Actions>
       </form>
     </Modal>

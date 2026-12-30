@@ -11,14 +11,14 @@ import {
 } from './support'
 
 /**
- * Backend simulado de proveedores, fiel al contrato de docs/api/suppliers.md: para los tests (MSW en Node) y, con
- * VITE_MOCK_SUPPLIERS, en el navegador. Valida con el mismo esquema que el formulario y agrega las reglas propias del
- * contrato (tipos, plazo prohibido con Contado). Guarda el detalle completo de cada proveedor; el listado se deriva de
- * él. Cada empresa arranca con datos de ejemplo deterministas (las 3 filas de la maqueta y {@link SEED_EXTRA} más),
- * sin `Math.random`.
+ * Simulated supplier backend, faithful to the contract of docs/api/suppliers.md: for the tests (MSW in Node) and, with
+ * VITE_MOCK_SUPPLIERS, in the browser. It validates with the same schema as the form and adds the contract's own rules
+ * (types, term forbidden with Contado). It stores the full detail of each supplier; the list is derived from it. Each
+ * company starts with deterministic sample data (the mockup's 3 rows and {@link SEED_EXTRA} more), without
+ * `Math.random`.
  */
 
-/** Usuario ficticio que figura como autor de los altas simuladas. */
+/** Fictitious user who appears as the author of the simulated creations. */
 export const MOCK_CREATED_BY = '00000000-0000-4000-8000-00000000500a'
 
 const CREDIT_TERM_REQUIRED = 'Es obligatorio cuando la condición de pago es a crédito'
@@ -47,7 +47,7 @@ const SEED_NAMES = ['Distribuidora', 'Suministros', 'Ferretería', 'Importadora'
 const SEED_PLACES = ['del Cibao', 'Caribe', 'Santo Domingo', 'La Romana', 'Quisqueya']
 const SEED_CONTACTS = ['Ana Pérez', 'José Rodríguez', 'Carmen Báez', 'Luis Peña', 'Rosa Tavárez']
 
-/** Datos de ejemplo de una empresa: siempre los mismos, para que los tests y las capturas sean reproducibles. */
+/** Sample data of a company: always the same, so that the tests and the screenshots are reproducible. */
 function seed(companyId: number): SupplierDetail[] {
   const make = (i: number, row: SeedRow, active: boolean): SupplierDetail => {
     const at = new Date(SEED_BASE_TIME + i * DAY_MS).toISOString()
@@ -85,7 +85,7 @@ function suppliersOf(companyId: number): SupplierDetail[] {
   return rows
 }
 
-/** Misma semántica que `SupplierSpecifications` de purchasing-service. */
+/** Same semantics as purchasing-service's `SupplierSpecifications`. */
 export function matchesSupplier(s: SupplierDetail, q: string): boolean {
   const text = q.toLowerCase()
   if ([s.name, s.contactName, s.phone].some((v) => v != null && v.toLowerCase().includes(text))) return true
@@ -100,18 +100,21 @@ const toListItem = (s: SupplierDetail): SupplierListItem => ({
   outstandingBalance: s.outstandingBalance,
 })
 
-/** Para otros mocks (compras): el proveedor de los datos simulados con ese id, si existe. */
-export function findMockSupplier(companyId: number, id: string): { name: string; status: string } | null {
+/** For other mocks (purchases): the supplier of the simulated data with that id, if it exists. */
+export function findMockSupplier(companyId: number, id: string): { name: string; status: string; taxId: string | null } | null {
   const supplier = suppliersOf(companyId).find((s) => s.id === id)
-  return supplier ? { name: supplier.name, status: supplier.status ?? 'ACTIVE' } : null
+  return supplier ? { name: supplier.name, status: supplier.status ?? 'ACTIVE', taxId: supplier.taxId ?? null } : null
 }
 
-/** Vacía la memoria (entre tests). */
+/** To import balances: the suppliers the rows are compared with. */
+export const mockSuppliers = (companyId: number) => suppliersOf(companyId).map(({ id, name, taxId }) => ({ id, name, taxId: taxId ?? null }))
+
+/** Empties the memory (between tests). */
 export function resetSuppliersMock(): void {
   store.clear()
 }
 
-/** Devuelve los errores como `campo: mensaje` (uno por campo), o el cuerpo ya con los valores por defecto. */
+/** Returns the errors as `field: message` (one per field), or the body already with the default values. */
 export function validateCreateSupplier(raw: unknown): { errors: string[] } | { request: Required<Pick<CreateSupplierRequest, 'name' | 'supplyType' | 'paymentTerm' | 'status'>> & CreateSupplierRequest } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
   const body = raw as Record<string, unknown>
@@ -204,9 +207,35 @@ export function createSuppliersHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const created: SupplierBody = {
         ...result.request, id: crypto.randomUUID(), companyId, createdBy: MOCK_CREATED_BY, createdAt: now, updatedAt: now,
       }
-      // El alta no devuelve versión ni saldo: la respuesta sigue siendo el `SupplierBody` del contrato.
+      // The creation returns no version or balance: the response is still the contract's `SupplierBody`.
       store.set(companyId, [...suppliers, { ...created, version: 0, outstandingBalance: null }])
       return respond(201, true, 'Proveedor registrado correctamente', created)
+    }),
+    http.post(`${collection}/import`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { rows, validateOnly } = await request.json() as { rows: unknown[]; validateOnly?: boolean }
+      const results = rows.map((row) => validateCreateSupplier(row))
+      const errors = results.flatMap((r, i) => ('errors' in r ? r.errors.map((error) => `rows[${i}].${error}`) : []))
+      if (errors.length > 0) return respond(400, false, 'Error de validación', errors.join('; '))
+      const suppliers = [...suppliersOf(companyId)]
+      const existingRows: number[] = []
+      const now = new Date().toISOString()
+      results.forEach((result, i) => {
+        if (!('request' in result)) return
+        if (suppliers.some((s) => s.taxId === result.request.taxId)) {
+          existingRows.push(i)
+          return
+        }
+        suppliers.push({
+          ...result.request, id: crypto.randomUUID(), companyId, createdBy: MOCK_CREATED_BY, createdAt: now, updatedAt: now,
+          version: 0, outstandingBalance: null,
+        })
+      })
+      if (!validateOnly) store.set(companyId, suppliers)
+      return respond(200, true, validateOnly ? 'Archivo comprobado' : 'Importación completada',
+        { newCount: rows.length - existingRows.length, existingRows })
     }),
     http.get(`${collection}/:id`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -230,7 +259,7 @@ export function createSuppliersHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const { taxId } = result.request
       const duplicated = taxId !== undefined && suppliers.some((s) => s !== current && s.taxId === taxId)
       if (version !== current.version || duplicated) return maskedConflict()
-      // Reemplazo completo: de lo anterior solo queda lo que no es editable.
+      // Full replacement: of what was there before only what is not editable stays.
       const updated: SupplierDetail = {
         ...result.request, id: current.id, companyId, createdBy: current.createdBy, createdAt: current.createdAt,
         updatedAt: new Date().toISOString(), version: current.version + 1, outstandingBalance: current.outstandingBalance,

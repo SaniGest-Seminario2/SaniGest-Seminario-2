@@ -4,8 +4,8 @@ import com.sanigest.customer.enums.CustomerSort;
 import com.sanigest.customer.enums.CustomerStatus;
 
 /**
- * Filtros del listado. {@code text} ya viene sin espacios en los extremos; puede ser un documento o un teléfono, por
- * eso {@code toString()} no lo incluye.
+ * List filters. {@code text} already comes without leading or trailing spaces; it may be a document or a phone
+ * number, so {@code toString()} does not include it.
  */
 public record CustomerQuery(long companyId, int page, int size, String text, CustomerStatus status,
         CustomerSort sort) {

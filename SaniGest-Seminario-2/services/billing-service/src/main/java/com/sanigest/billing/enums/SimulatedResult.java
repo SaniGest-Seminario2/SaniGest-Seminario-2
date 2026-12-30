@@ -1,6 +1,6 @@
 package com.sanigest.billing.enums;
 
-/** Lo que responde la DGII con el proveedor simulado; se elige por empresa. */
+/** What the DGII answers with the simulated provider; it is chosen per company. */
 public enum SimulatedResult {
     ACCEPTED, ACCEPTED_CONDITIONAL, REJECTED, IN_PROCESS, UNAVAILABLE
 }

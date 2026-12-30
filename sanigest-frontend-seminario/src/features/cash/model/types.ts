@@ -1,72 +1,97 @@
 import type { Page } from '@/shared/api'
+import { translator } from '@/shared/i18n'
+
+const t = translator('cash')
 
 /**
- * Caja y cobros de billing-service (docs/cash-api.md del backend; notas en ../api/contract.md). Si cambia algo, se
- * actualizan este archivo, el mock (src/mocks/cash.ts) y esas notas en el mismo PR. Dinero: string con 2 decimales.
+ * billing-service's cash register (the backend's docs/cash-api.md; notes in ../api/contract.md). If something
+ * changes, this file, the mock (src/mocks/cash.ts) and those notes are updated in the same PR. Money: string with 2
+ * decimals.
  */
 
-/** El backend solo tiene `CARD`: la maqueta separa crédito y débito, aquí es una sola opción "Tarjeta". */
+/** The backend only has `CARD`: the mockup separates credit and debit, here it is a single "Tarjeta" option. */
 export type TenderMethod = 'CASH' | 'CARD' | 'TRANSFER' | 'CHECK'
 export type SessionStatus = 'OPEN' | 'CLOSED'
 
 export const TENDER_METHODS = ['CASH', 'CARD', 'TRANSFER', 'CHECK'] as const satisfies readonly TenderMethod[]
 export const SESSION_STATUSES = ['OPEN', 'CLOSED'] as const satisfies readonly SessionStatus[]
 export const TENDER_METHOD_LABELS: Readonly<Record<TenderMethod, string>> = {
-  CASH: 'Efectivo', CARD: 'Tarjeta', TRANSFER: 'Transferencia', CHECK: 'Cheque',
+  CASH: t('methodCash'), CARD: t('methodCard'), TRANSFER: t('methodTransfer'), CHECK: t('methodCheck'),
 }
-export const SESSION_STATUS_LABELS: Readonly<Record<SessionStatus, string>> = { OPEN: 'Abierto', CLOSED: 'Cerrado' }
-/** Medios que exigen referencia (número de la transferencia o del cheque). */
+export const SESSION_STATUS_LABELS: Readonly<Record<SessionStatus, string>> = { OPEN: t('statusOpenLabel'), CLOSED: t('statusClosedLabel') }
+/** Payment methods that require a reference (the transfer's or the check's number). */
 export const TENDERS_WITH_REFERENCE: readonly TenderMethod[] = ['TRANSFER', 'CHECK']
 
-/** Totales del turno, calculados por el servidor. */
+/** Totals of the shift, calculated by the server. */
 export type SessionTotals = {
-  /** Suma de lo aplicado a facturas. */
+  /** Sum of what was applied to invoices. */
   collected: string
-  /** Efectivo recibido (antes del cambio). */
+  /** Cash received (before the change). */
   cash: string
-  /** Cambio entregado. */
+  /** Change given. */
   cashChange: string
   /** `cash − cashChange`. */
   netCash: string
-  /** Tarjeta, transferencia y cheque. */
+  /** Card, transfer and check. */
   otherMethods: string
-  /** `openingFloat + cash − cashChange`. */
+  /** `openingFloat + cash − cashChange + cashSales − cashRefunds`. */
   expectedCash: string
-  /** Número de cobros. */
+  /** Number of collections. */
   count: number
+  /** Cash invoices paid with cash that the cashier issued during the shift. */
+  cashSales: string
+  /** What they returned in cash with credit notes. */
+  cashRefunds: string
 }
 
-/** Turno de caja: `CAJ-000001`, correlativo de la empresa. Un único turno abierto por usuario y empresa. */
+/** Cash invoice (`FAC-…`) or credit note (`NC-…`) that moved the shift's cash. */
+export type CashDocument = { invoiceId: string; number: string; customerName: string; amount: string }
+
+/** Cash register shift: `CAJ-000001`, the company's sequence. A single open shift per user and company. */
 export type CashSession = {
   id: string
   number: string
   cashierId: string
-  /** Nombre visible de quien lo abrió. */
+  /** Visible name of whoever opened it. */
   openedBy: string
   openedAt: string
+  /** From here on it only accepts the count. `null` in the shifts opened before the duration was requested: they do not expire. */
+  expiresAt: string | null
+  /** Open and expired, according to the server. */
+  expired: boolean
   openingFloat: string
   status: SessionStatus
   version: number
   totals: SessionTotals
-  /** Solo en los cerrados. */
+  /** Only in the closed ones. */
   countedCash: string | null
-  /** `countedCash − expectedCash`; negativa si falta efectivo. */
+  /** `countedCash − expectedCash`; negative if cash is short. */
   difference: string | null
   closedAt: string | null
   closedBy: string | null
   notes: string | null
 }
 
+/** A payment method in the body of the `POST`. */
+export type TenderInput = {
+  method: TenderMethod
+  /** Id of the account the money goes into. */
+  account: string
+  amount: string
+  /** Only if it has a value. */
+  reference?: string
+}
+
 export type Tender = {
   method: TenderMethod
   amount: string
-  /** En el cuerpo del `POST`, solo si tiene valor; en las respuestas, `null` si no hay. */
+  /** `null` if there is none. */
   reference?: string | null
-  /** Solo en respuestas: el cobro de factura (`REC-…`) que creó este medio; `null` si no aplicó importe. */
+  /** Only in responses: the invoice payment (`REC-…`) this method created; `null` if it applied no amount. */
   paymentId?: string | null
 }
 
-/** Cobro en caja: `RCJ-000001`. En el backend crea un pago de factura por medio, con el cambio descontado del efectivo. */
+/** Register collection: `RCJ-000001`. In the backend it creates one invoice payment per payment method, with the change deducted from the cash. */
 export type Collection = {
   id: string
   number: string
@@ -82,8 +107,10 @@ export type Collection = {
 }
 
 export type CashSessionDetail = CashSession & {
-  /** Del más reciente al más antiguo. */
+  /** From most recent to oldest. */
   collections: Collection[]
+  sales: CashDocument[]
+  refunds: CashDocument[]
 }
 
 export type CashSessionsPage = Page<CashSession>
@@ -91,7 +118,7 @@ export type CashSessionsPage = Page<CashSession>
 export type CashSessionsParams = {
   companyId: number
   status?: SessionStatus
-  /** Sobre la fecha de apertura (America/Santo_Domingo). */
+  /** On the opening date (America/Santo_Domingo). */
   from?: string
   to?: string
   cashierId?: string
@@ -99,13 +126,16 @@ export type CashSessionsParams = {
   size?: number
 }
 
-export type OpenSessionRequest = { openingFloat: string }
+/** `durationHours`: from 1 to 12. */
+export type OpenSessionRequest = { openingFloat: string; durationHours: number }
+/** `version` prevents adding the hours twice: this write carries no `Idempotency-Key`. */
+export type ExtendSessionRequest = { hours: number; version: number }
 export type CloseSessionRequest = { countedCash: string; notes: string | null; version: number }
 
 export type CreateCollectionRequest = {
   invoiceId: string
   invoiceVersion: number
-  tenders: Tender[]
+  tenders: TenderInput[]
   notes: string | null
   sessionVersion: number
 }

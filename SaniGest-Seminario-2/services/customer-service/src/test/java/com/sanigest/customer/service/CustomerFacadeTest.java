@@ -11,6 +11,7 @@ import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -56,6 +57,29 @@ class CustomerFacadeTest {
     }
 
     @Test
+    void importAuthorizesOnceAndNormalizesEveryRow() {
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+
+        facade.importAll(10, List.of(individual(10, "001-1391820-5"), individual(10, null)), false, TOKEN);
+
+        verify(permissions).requirePermission(10, "CUSTOMERS_CREATE", TOKEN);
+        verify(service).importAll(10, List.of(individual(10, CEDULA), individual(10, null)), ACTOR, false);
+    }
+
+    @Test
+    void importWithAnInvalidRowOrWithoutPermissionNeverPersists() {
+        var e = assertThrows(ServiceException.class,
+            () -> facade.importAll(10, List.of(individual(10, null), individual(10, "123")), false, TOKEN));
+        assertTrue(e.getMessage().startsWith("rows[1].taxId: "), e.getMessage());
+
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
+            .when(permissions).requirePermission(10, "CUSTOMERS_CREATE", TOKEN);
+        assertThrows(ServiceException.class, () -> facade.importAll(10, List.of(individual(10, null)), true, TOKEN));
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void readingRequiresCustomersReadWithoutResolvingTheActor() {
         UUID id = UUID.fromString("3f2504e0-4f89-41d3-9a0c-0305e82c3301");
 
@@ -64,6 +88,10 @@ class CustomerFacadeTest {
         verify(permissions).requirePermission(10, "CUSTOMERS_READ", TOKEN);
         verify(service).get(10, id);
         verifyNoInteractions(users);
+
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No")).when(permissions).requirePermission(20, "CUSTOMERS_READ", TOKEN);
+        assertThrows(ServiceException.class, () -> facade.find(20, List.of(CEDULA), List.of(), TOKEN));
+        verify(service, never()).find(anyLong(), any(), any());
     }
 
     @Test

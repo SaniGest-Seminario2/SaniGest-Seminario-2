@@ -1,4 +1,4 @@
-"""Payloads de ejemplo con la misma forma JSON que serializa Jackson desde los records de Java."""
+"""Sample payloads with the same JSON shape that Jackson serializes from the Java records."""
 
 import json
 import uuid
@@ -46,6 +46,30 @@ def sale(sale_id: str | None = None, *, event_id: str | None = None, issue_date:
     }
 
 
+def credit(sale_id: str, quantity: str = "1", *, number: str = "NC-000001") -> dict:
+    """Returns ``quantity`` of the 2 reams in :func:`sale`; with ``"all"``, the whole sale."""
+    note_id = str(uuid.uuid4())
+    part = {"1": ("1000.00", "100.00", "162.00", "1062.00"), "2": ("2000.00", "200.00", "324.00", "2124.00")}
+    keys = ("subtotal", "discount", "itbis", "total")
+    lines = [{"saleLine": 1, "quantity": "2" if quantity == "all" else quantity,
+              **dict(zip(keys, part["2" if quantity == "all" else quantity], strict=True))}]
+    totals = lines[0]
+    if quantity == "all":
+        lines.append({"saleLine": 2, "quantity": "1", "subtotal": "500.00", "discount": "0.00", "itbis": "0.00",
+                      "total": "500.00"})
+        totals = dict(zip(keys, ("2500.00", "200.00", "324.00", "2624.00"), strict=True))
+    return {
+        "eventId": str(uuid.uuid5(uuid.NAMESPACE_URL, "credit:" + note_id)),
+        "eventType": "billing.sale.credited",
+        "eventVersion": 1,
+        "occurredAt": "2026-12-22T14:30:00Z",
+        "aggregateType": "SALES_INVOICE",
+        "aggregateId": sale_id,
+        "data": {"creditNoteId": note_id, "saleId": sale_id, "companyId": COMPANY, "number": number,
+                 "creditDate": "2026-12-22", **{k: totals[k] for k in keys}, "lines": lines},
+    }
+
+
 def purchase(kind: str = "PURCHASE", purchase_id: str | None = None, *, document_date: str = "2026-12-20") -> dict:
     purchase_id = purchase_id or str(uuid.uuid4())
     lines = {
@@ -82,6 +106,34 @@ def purchase(kind: str = "PURCHASE", purchase_id: str | None = None, *, document
             "total": "1180.00",
             "lines": lines,
         },
+    }
+
+
+def supplier_note(purchase_id: str, kind: str = "CREDIT", *, purchase_type: str = "EXPENSE",
+                  note_date: str = "2026-12-22") -> dict:
+    """A supplier's note for 100.00 + 18.00 of ITBIS."""
+    note_id = str(uuid.uuid4())
+    return {
+        "eventId": str(uuid.uuid5(uuid.NAMESPACE_URL, "supplier-note:" + note_id)),
+        "eventType": "purchasing.supplier-note.recorded",
+        "eventVersion": 1,
+        "occurredAt": "2026-12-22T15:00:00Z",
+        "aggregateType": "PURCHASE",
+        "aggregateId": purchase_id,
+        "data": {"noteId": note_id, "purchaseId": purchase_id, "companyId": COMPANY, "number": "NPR-000001",
+                 "kind": kind, "noteDate": note_date, "purchaseType": purchase_type,
+                 "expenseCategory": "ELECTRICITY" if purchase_type == "EXPENSE" else None,
+                 "net": "100.00", "itbis": "18.00", "total": "118.00"},
+    }
+
+
+def product_cost(unit_cost: str, opening_stock: str = "0", *, product: str = PRODUCT, version: int = 0) -> dict:
+    return {
+        "eventId": str(uuid.uuid5(uuid.NAMESPACE_URL, f"product-cost:{product}:{version}")),
+        "eventType": "catalog.product.cost",
+        "eventVersion": 1,
+        "occurredAt": "2026-12-01T12:00:00Z",
+        "data": {"productId": product, "companyId": COMPANY, "openingStock": opening_stock, "unitCost": unit_cost},
     }
 
 

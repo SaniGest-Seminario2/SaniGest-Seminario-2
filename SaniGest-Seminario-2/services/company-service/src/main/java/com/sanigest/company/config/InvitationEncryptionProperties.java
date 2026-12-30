@@ -3,18 +3,18 @@ package com.sanigest.company.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Clave activa para cifrar tokens de invitación ({@code company.invitation.encryption.*}).
- * Los valores llegan de variables de entorno o secretos ({@code INVITATION_ENCRYPTION_KEY},
- * {@code INVITATION_ENCRYPTION_KEY_ID}); nunca de archivos versionados. La validación ocurre en
- * {@code ConfiguredInvitationEncryptionKeyProvider}, que impide arrancar sin una clave válida.
+ * Active key for encrypting invitation tokens ({@code company.invitation.encryption.*}).
+ * The values come from environment variables or secrets ({@code INVITATION_ENCRYPTION_KEY},
+ * {@code INVITATION_ENCRYPTION_KEY_ID}); never from versioned files. The validation happens in
+ * {@code ConfiguredInvitationEncryptionKeyProvider}, which prevents startup without a valid key.
  *
- * @param keyId identificador de la clave (se guarda junto a cada token cifrado para permitir rotación)
- * @param key   clave AES de 32 bytes codificada en Base64
+ * @param keyId the key's identifier (stored with each encrypted token to allow rotation)
+ * @param key   32-byte AES key encoded in Base64
  */
 @ConfigurationProperties("company.invitation.encryption")
 public record InvitationEncryptionProperties(String keyId, String key) {
 
-    /** Nunca muestra la clave. */
+    /** It never shows the key. */
     @Override
     public String toString() {
         return "InvitationEncryptionProperties[keyId=" + keyId + ", key=<redacted>]";

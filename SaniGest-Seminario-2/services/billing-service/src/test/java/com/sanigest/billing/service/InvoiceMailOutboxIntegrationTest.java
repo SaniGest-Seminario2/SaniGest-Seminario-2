@@ -11,6 +11,7 @@ import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
+import com.sanigest.billing.support.Invoices;
 
 import java.util.List;
 import java.util.Map;
@@ -25,7 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Emitir con correo registra el evento del correo en el outbox, en la misma transacción que la emisión. */
+/** Issuing with email records the email's event in the outbox, in the same transaction as the issue. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -36,7 +37,7 @@ class InvoiceMailOutboxIntegrationTest {
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final InvoiceMailing MAILING = new InvoiceMailing("compras@duarte.example",
-        new InvoiceSender("Ferretería Central", "ventas@central.example", true, "Gracias por su compra"));
+        new InvoiceSender("Ferretería Central", "ventas@central.example", true, "Gracias por su compra", "131000009", false));
 
     @Autowired private InvoiceService service;
     @Autowired private InvoiceRepository repository;
@@ -44,11 +45,13 @@ class InvoiceMailOutboxIntegrationTest {
 
     @BeforeEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         jdbc.update("DELETE FROM invoice_payments");
         jdbc.update("DELETE FROM payment_sequences");
         repository.deleteAll();
         jdbc.update("DELETE FROM invoice_sequences");
         jdbc.update("DELETE FROM ncf_sequences");
+        NcfRanges.load(jdbc);
         jdbc.update("TRUNCATE outbox_events");
     }
 
@@ -57,7 +60,7 @@ class InvoiceMailOutboxIntegrationTest {
         var key = UUID.randomUUID();
         var invoice = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS,
             ACTOR, MAILING);
-        // Reintento idempotente: no registra otro correo.
+        // Idempotent retry: it does not record another email.
         service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS, ACTOR,
             MAILING);
 
@@ -76,6 +79,18 @@ class InvoiceMailOutboxIntegrationTest {
         assertEquals("compras@duarte.example", data.recipientEmail());
         assertEquals("Ferretería Central", data.companyName());
         assertEquals("Gracias por su compra", data.invoiceFooter());
+        assertEquals("131000009", data.companyTaxId());
+        assertNull(data.electronic());
+        assertNull(data.addedTaxes());
+    }
+
+    @Test
+    void theEmailSaysHowMuchOfTheTotalIsTipAndOtherTaxes() {
+        service.create(new CreateInvoiceCommand(taxed(cash(10, InvoiceStatus.ISSUED), null, taxes("10.00", "0", "230.00")),
+            UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR, MAILING);
+        var data = JSON.readValue((String) mails().getFirst().get("payload"), InvoiceIssuedEvent.class).data();
+        assertEquals("240.00", data.addedTaxes());
+        assertEquals("2864.00", data.total());
     }
 
     @Test
@@ -87,7 +102,7 @@ class InvoiceMailOutboxIntegrationTest {
         assertTrue(mails().isEmpty());
 
         service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), cash(10, InvoiceStatus.ISSUED)),
-            WITH_TAX_ID, ITEMS, MAILING);
+            WITH_TAX_ID, ITEMS, ACTOR, MAILING);
         assertEquals(1, mails().size());
     }
 

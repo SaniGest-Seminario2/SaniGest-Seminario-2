@@ -25,15 +25,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Ingresos y egresos contra un Billing Service gRPC simulado: forma de las peticiones, respuestas y errores. */
+/** Income and expenses against a simulated gRPC Billing Service: form of the requests, responses and errors. */
 class MovementGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";
     private static final String MOVEMENT = "00000000-0000-4000-a000-000000000001";
     private static final String KEY = "b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d";
 
+    private static final String CASH = "00000000-0000-4000-b000-000000000001";
+    private static final String PETTY = "00000000-0000-4000-b000-000000000002";
+
     private final List<ListMovementsRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<RegisterMovementRequest> registered = Collections.synchronizedList(new ArrayList<>());
+    private final List<AttachSupportRequest> attached = Collections.synchronizedList(new ArrayList<>());
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -42,10 +46,12 @@ class MovementGatewayControllerTest {
 
     @BeforeEach
     void start() throws Exception {
-        server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
+        server = new GrpcServer(0, InsecureServerCredentials.create(), MovementServiceClient.MAX_FILE_MESSAGE_BYTES,
+            new Backend().bindService()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
-                new MovementGatewayController(new MovementServiceClient(channel, Duration.ofSeconds(5))))
+        var client = new MovementServiceClient(channel, Duration.ofSeconds(5));
+        web = WebTestClient.bindToController(new MovementGatewayController(client),
+                new MoneyAccountGatewayController(client))
             .webFilter(new CorrelationIdWebFilter())
             .build();
     }
@@ -72,8 +78,8 @@ class MovementGatewayControllerTest {
         body.put("type", "INTERNAL_TRANSFER");
         body.put("date", "2026-12-23");
         body.put("concept", " Reposición de caja chica ");
-        body.put("account", "GENERAL_CASH");
-        body.put("destinationAccount", "PETTY_CASH");
+        body.put("account", CASH);
+        body.put("destinationAccount", PETTY);
         body.put("reference", null);
         body.put("amount", "5000.00");
         body.put("notes", null);
@@ -101,6 +107,7 @@ class MovementGatewayControllerTest {
             .jsonPath("$.data.items[0].category").isEmpty()
             .jsonPath("$.data.summary.net").isEqualTo("-25.00")
             .jsonPath("$.data.summary.openingBalance").isEmpty()
+            .jsonPath("$.data.summary.closingBalance").isEqualTo("1070.00")
             .jsonPath("$.data.summary.byDay[0].day").isEqualTo("2026-12-23")
             .jsonPath("$.data.summary.expensesByCategory[0].category").isEqualTo("Alquiler")
             .jsonPath("$.data.summary.categories[0]").isEqualTo("Alquiler");
@@ -130,8 +137,8 @@ class MovementGatewayControllerTest {
         get("/" + MOVEMENT).expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.number").isEqualTo("MOV-000001")
-            .jsonPath("$.data.account").isEqualTo("GENERAL_CASH")
-            .jsonPath("$.data.destinationAccount").isEqualTo("PETTY_CASH")
+            .jsonPath("$.data.account.name").isEqualTo("Caja general")
+            .jsonPath("$.data.destinationAccount.id").isEqualTo(PETTY)
             .jsonPath("$.data.party").isEmpty()
             .jsonPath("$.data.sourceId").isEmpty()
             .jsonPath("$.data.createdBy").isEqualTo("Carla Contable")
@@ -150,7 +157,8 @@ class MovementGatewayControllerTest {
             .jsonPath("$.data.id").isEqualTo(MOVEMENT);
         var request = registered.getFirst();
         assertEquals("Reposición de caja chica", request.getConcept());
-        assertEquals(MovementAccount.MOVEMENT_ACCOUNT_PETTY_CASH, request.getDestinationAccount());
+        assertEquals(CASH, request.getAccountId());
+        assertEquals(PETTY, request.getDestinationAccountId());
         assertEquals(PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, request.getMethod());
         assertEquals("", request.getReference());
         assertEquals(KEY, request.getIdempotencyKey());
@@ -171,6 +179,70 @@ class MovementGatewayControllerTest {
     }
 
     @Test
+    void voidsWithAReason() {
+        String path = "/companies/10/movements/" + MOVEMENT + "/void";
+        web.post().uri(path).contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("reason", "x")).exchange()
+            .expectStatus().isUnauthorized();
+        voidIt(path, Map.of()).expectStatus().isBadRequest();
+        voidIt(path, Map.of("reason", "x", "otro", "y")).expectStatus().isBadRequest();
+        voidIt(path, Map.of("reason", " Duplicado ")).expectStatus().isOk().expectBody()
+            .jsonPath("$.data.voided").isEqualTo(true)
+            .jsonPath("$.data.voidReason").isEqualTo("Duplicado")
+            .jsonPath("$.data.voidedBy").isEqualTo("Ana")
+            .jsonPath("$.data.voidedAt").isEqualTo("2027-01-15T08:00:00Z");
+        failWith.set(Status.ALREADY_EXISTS.withDescription("El movimiento ya está anulado"));
+        voidIt(path, Map.of("reason", "x")).expectStatus().isEqualTo(409);
+    }
+
+    private WebTestClient.ResponseSpec voidIt(String path, Map<String, Object> body) {
+        return web.post().uri(path).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(body).exchange();
+    }
+
+    private WebTestClient.ResponseSpec attach(String query, String type, byte[] content) {
+        return web.put().uri("/companies/10/movements/" + MOVEMENT + "/support" + query).header("Authorization", TOKEN)
+            .header("Content-Type", type).bodyValue(content).exchange();
+    }
+
+    @Test
+    void forwardsFilesUpToFiveMegabytes() {
+        byte[] largest = new byte[MovementGatewayController.MAX_SUPPORT_BYTES];
+        largest[largest.length - 1] = 7;
+        attach("?fileName=recibo.pdf", "application/pdf", largest).expectStatus().isOk().expectBody()
+            .jsonPath("$.data.support.fileName").isEqualTo("recibo.pdf")
+            .jsonPath("$.data.support.size").isEqualTo(largest.length);
+        attach("?fileName=a.pdf", "application/pdf", new byte[largest.length + 1]).expectStatus().isEqualTo(413);
+        attach("?fileName=a.html", "text/html", new byte[1]).expectStatus().isEqualTo(415);
+        attach("", "application/pdf", new byte[1]).expectStatus().isBadRequest();
+        assertEquals(1, attached.size());
+        assertEquals(7, attached.getFirst().getContent().byteAt(largest.length - 1));
+    }
+
+    @Test
+    void downloadsTheSupportWithoutLettingTheBrowserRenderIt() {
+        web.get().uri("/companies/10/movements/" + MOVEMENT + "/support").exchange().expectStatus().isUnauthorized();
+        get("/" + MOVEMENT + "/support").expectStatus().isOk()
+            .expectHeader().contentType("application/pdf")
+            .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")
+            .expectHeader().value("Content-Disposition", v -> assertTrue(v.startsWith("attachment;"), v))
+            .expectBody(byte[].class).isEqualTo(new byte[] {1, 2, 3});
+        failWith.set(Status.NOT_FOUND.withDescription("El movimiento no tiene soporte"));
+        get("/" + MOVEMENT + "/support").expectStatus().isNotFound().expectBody().jsonPath("$.success").isEqualTo(false);
+    }
+
+    @Test
+    void exportsTheFilterAsCsv() {
+        get("/export?type=EXPENSE&from=2026-12-01").expectStatus().isOk()
+            .expectHeader().contentType("text/csv;charset=UTF-8")
+            .expectBody(byte[].class).isEqualTo(new byte[] {4, 5});
+        assertEquals(MovementType.MOVEMENT_TYPE_EXPENSE, listed.getFirst().getType());
+        assertEquals("2026-12-01", listed.getFirst().getFrom());
+        get("/export?type=x").expectStatus().isBadRequest();
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("Hay 5,001 movimientos"));
+        get("/export").expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("Hay 5,001 movimientos");
+    }
+
+    @Test
     void mapsServiceErrors() {
         failWith.set(Status.NOT_FOUND.withDescription("El movimiento no existe en la empresa"));
         get("/" + MOVEMENT).expectStatus().isNotFound();
@@ -182,6 +254,55 @@ class MovementGatewayControllerTest {
         post(transfer(), KEY).expectStatus().isEqualTo(504);
     }
 
+    @Test
+    void managesAccounts() {
+        web.get().uri("/companies/10/money-accounts").exchange().expectStatus().isUnauthorized();
+        web.get().uri("/companies/10/money-accounts").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].id").isEqualTo(CASH)
+            .jsonPath("$.data[0].type").isEqualTo("CASH")
+            .jsonPath("$.data[0].active").isEqualTo(true);
+
+        account("", Map.of("name", "Banco BHD", "type", "BANK")).expectStatus().isCreated()
+            .expectBody().jsonPath("$.data.name").isEqualTo("Banco BHD");
+        account("/" + CASH, Map.of("name", "Caja", "type", "CASH", "active", false)).expectStatus().isOk()
+            .expectBody().jsonPath("$.data.active").isEqualTo(false);
+
+        account("", Map.of("name", "X", "type", "OTRO")).expectStatus().isBadRequest();
+        account("", Map.of("name", "X", "type", "BANK", "active", true)).expectStatus().isBadRequest();
+        account("/" + CASH, Map.of("name", "X", "type", "BANK")).expectStatus().isBadRequest();
+        failWith.set(Status.ALREADY_EXISTS.withDescription("Ya existe una cuenta con ese nombre"));
+        account("", Map.of("name", "Banco BHD", "type", "BANK")).expectStatus().isEqualTo(409);
+    }
+
+    @Test
+    void readsBalancesAndSetsTheStartingOne() {
+        web.get().uri("/companies/10/money-accounts/balances").exchange().expectStatus().isUnauthorized();
+        web.get().uri("/companies/10/money-accounts/balances?from=2026-12-01&to=2026-12-31")
+            .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].id").isEqualTo(CASH)
+            .jsonPath("$.data[0].openingBalance").isEqualTo("2026-12-01")
+            .jsonPath("$.data[0].closingBalance").isEqualTo("2026-12-31")
+            .jsonPath("$.data[0].startingBalance").isEmpty()
+            .jsonPath("$.data[0].startingDate").isEmpty();
+
+        String path = "/" + CASH + "/starting-balance";
+        account(path, Map.of("amount", "1000.00", "date", "2026-12-01")).expectStatus().isOk().expectBody()
+            .jsonPath("$.data.id").isEqualTo(CASH)
+            .jsonPath("$.data.startingBalance").isEqualTo("1000.00")
+            .jsonPath("$.data.startingDate").isEqualTo("2026-12-01");
+        account(path, Map.of("amount", "1000.00")).expectStatus().isBadRequest();
+        account(path, Map.of("amount", "1.00", "date", "2026-12-01", "x", "y")).expectStatus().isBadRequest();
+        failWith.set(Status.PERMISSION_DENIED.withDescription("denied"));
+        account(path, Map.of("amount", "1.00", "date", "2026-12-01")).expectStatus().isForbidden();
+    }
+
+    /** POST without a path; PUT with it. */
+    private WebTestClient.ResponseSpec account(String path, Map<String, Object> body) {
+        return (path.isEmpty() ? web.post() : web.put()).uri("/companies/10/money-accounts" + path)
+            .header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
     private static Movement row() {
         return Movement.newBuilder().setId(MOVEMENT).setNumber("MOV-000001").setDate("2026-12-23")
             .setConcept("Reposición de caja chica").setType(MovementType.MOVEMENT_TYPE_INTERNAL_TRANSFER)
@@ -190,8 +311,8 @@ class MovementGatewayControllerTest {
 
     private static MovementDetailResponse detail() {
         return MovementDetailResponse.newBuilder().setMovement(row())
-            .setAccount(MovementAccount.MOVEMENT_ACCOUNT_GENERAL_CASH)
-            .setDestinationAccount(MovementAccount.MOVEMENT_ACCOUNT_PETTY_CASH).setCreatedBy("Carla Contable")
+            .setAccount(MoneyAccountRef.newBuilder().setId(CASH).setName("Caja general"))
+            .setDestinationAccount(MoneyAccountRef.newBuilder().setId(PETTY).setName("Caja chica")).setCreatedBy("Carla Contable")
             .setCreatedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800000000)).build();
     }
 
@@ -215,7 +336,7 @@ class MovementGatewayControllerTest {
                 .setSummary(MovementSummary.newBuilder().setIncome("0.00").setExpense("25.00").setNet("-25.00")
                     .addByDay(MovementDayFlow.newBuilder().setDay("2026-12-23").setIncome("0.00").setExpense("25.00"))
                     .addExpensesByCategory(MovementCategoryTotal.newBuilder().setCategory("Alquiler").setTotal("25.00"))
-                    .addCategories("Alquiler"))
+                    .addCategories("Alquiler").setClosingBalance("1070.00"))
                 .build());
         }
 
@@ -228,6 +349,72 @@ class MovementGatewayControllerTest {
         public void registerMovement(RegisterMovementRequest request, StreamObserver<MovementDetailResponse> observer) {
             registered.add(request);
             reply(observer, detail());
+        }
+
+        @Override
+        public void voidMovement(VoidMovementRequest request, StreamObserver<MovementDetailResponse> observer) {
+            reply(observer, detail().toBuilder().setMovement(row().toBuilder().setVoided(true))
+                .setVoidReason(request.getReason()).setVoidedBy("Ana")
+                .setVoidedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800000000)).build());
+        }
+
+        @Override
+        public void attachSupport(AttachSupportRequest request, StreamObserver<MovementDetailResponse> observer) {
+            attached.add(request);
+            reply(observer, detail().toBuilder().setSupport(MovementSupport.newBuilder().setFileName(request.getFileName())
+                .setContentType(request.getContentType()).setSize(request.getContent().size()).setUploadedBy("Ana")
+                .setUploadedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800000000))).build());
+        }
+
+        @Override
+        public void getSupport(GetMovementRequest request, StreamObserver<SupportFile> observer) {
+            reply(observer, SupportFile.newBuilder().setFileName("recibo.pdf").setContentType("application/pdf")
+                .setContent(com.google.protobuf.ByteString.copyFrom(new byte[] {1, 2, 3})).build());
+        }
+
+        @Override
+        public void exportMovements(ListMovementsRequest request, StreamObserver<MovementExport> observer) {
+            listed.add(request);
+            reply(observer, MovementExport.newBuilder()
+                .setContent(com.google.protobuf.ByteString.copyFrom(new byte[] {4, 5})).build());
+        }
+
+        @Override
+        public void listMoneyAccounts(ListMoneyAccountsRequest request,
+                StreamObserver<ListMoneyAccountsResponse> observer) {
+            reply(observer, ListMoneyAccountsResponse.newBuilder().addAccounts(MoneyAccount.newBuilder().setId(CASH)
+                .setName("Caja general").setType(MoneyAccountType.MONEY_ACCOUNT_TYPE_CASH).setActive(true)).build());
+        }
+
+        /** Returns the requested period as balances, to check that it is forwarded. */
+        @Override
+        public void listAccountBalances(ListAccountBalancesRequest request,
+                StreamObserver<ListAccountBalancesResponse> observer) {
+            reply(observer, ListAccountBalancesResponse.newBuilder().addBalances(AccountBalance.newBuilder()
+                .setAccount(cash()).setOpeningBalance(request.getFrom()).setClosingBalance(request.getTo())).build());
+        }
+
+        @Override
+        public void setStartingBalance(SetStartingBalanceRequest request, StreamObserver<AccountBalance> observer) {
+            reply(observer, AccountBalance.newBuilder().setAccount(cash().setId(request.getAccountId()))
+                .setStartingBalance(request.getAmount()).setStartingDate(request.getDate()).build());
+        }
+
+        private static MoneyAccount.Builder cash() {
+            return MoneyAccount.newBuilder().setId(CASH).setName("Caja general")
+                .setType(MoneyAccountType.MONEY_ACCOUNT_TYPE_CASH).setActive(true);
+        }
+
+        @Override
+        public void createMoneyAccount(CreateMoneyAccountRequest request, StreamObserver<MoneyAccount> observer) {
+            reply(observer, MoneyAccount.newBuilder().setId(PETTY).setName(request.getName())
+                .setType(request.getType()).setActive(true).build());
+        }
+
+        @Override
+        public void updateMoneyAccount(UpdateMoneyAccountRequest request, StreamObserver<MoneyAccount> observer) {
+            reply(observer, MoneyAccount.newBuilder().setId(request.getAccountId()).setName(request.getName())
+                .setType(request.getType()).setActive(request.getActive()).build());
         }
     }
 }

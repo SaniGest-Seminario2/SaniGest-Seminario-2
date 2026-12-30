@@ -14,13 +14,13 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sanigest.notification.metrics.NotificationDeliveryMetrics;
 
 /**
- * Elimina, por lotes acotados, el material cifrado ({@code protected_data}) que ya no puede necesitarse: notificaciones
- * SENT, EXPIRED o CANCELLED, y cualquier otra cuya invitación venció (FAILED, DELIVERY_UNKNOWN, PENDING sin procesar o
- * PROCESSING abandonada). Así ningún token cifrado se conserva indefinidamente.
+ * Deletes, in bounded batches, the encrypted material ({@code protected_data}) that can no longer be needed: SENT,
+ * EXPIRED or CANCELLED notifications, and any other whose invitation expired (FAILED, DELIVERY_UNKNOWN, unprocessed
+ * PENDING or abandoned PROCESSING). That way no encrypted token is kept indefinitely.
  * <p>
- * <b>No</b> elimina notificaciones, {@code InboxEvent} (deduplicación de redeliveries y replays), historial de entrega
- * ni {@code template_data}; no modifica la retención de Kafka ni del Outbox de Company Service. Borrar la columna no
- * borra copias en backups, Kafka, Mailpit ni Company DB. No es una plataforma de retención general.
+ * It does <b>not</b> delete notifications, {@code InboxEvent} (deduplication of redeliveries and replays), delivery
+ * history or {@code template_data}; it does not modify the retention of Kafka or of Company Service's Outbox. Clearing
+ * the column does not delete copies in backups, Kafka, Mailpit or Company DB. It is not a general retention platform.
  */
 @Service
 public class NotificationPayloadCleanupService {
@@ -41,14 +41,14 @@ public class NotificationPayloadCleanupService {
         this.clock = clock;
     }
 
-    /** Una ronda, en una transacción corta. @return payloads limpiados */
+    /** One round, in a short transaction. @return payloads cleaned */
     @Transactional
     public int clearRetiredSecrets() {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         int cleared = payloads.clearRetiredProtectedData(now, properties.cleanupBatchSize());
         if (cleared > 0) {
             metrics.payloadCleanup(cleared);
-            log.info("Delivery: material cifrado eliminado de {} payloads retirados", cleared);
+            log.info("Delivery: encrypted material removed from {} retired payloads", cleared);
         }
         return cleared;
     }

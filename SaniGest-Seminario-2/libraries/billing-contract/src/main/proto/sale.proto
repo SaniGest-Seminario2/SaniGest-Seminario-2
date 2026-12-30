@@ -5,20 +5,20 @@ option java_multiple_files = true;
 
 import "invoice.proto";
 
-// Ventas de una empresa: consulta de solo lectura de las facturas EMITIDAS (nunca borradores), cobradas o no, de
-// contado o a crédito. Toda operación es delegada: el actor sale del JWT reenviado y la autorización se evalúa en
-// Company Service (CheckPermissions). Exige SALES_READ. Ver docs/sale-api.md.
+// A company's sales: read-only query of the ISSUED invoices (never drafts), collected or not, cash or credit.
+// Every operation is delegated: the actor comes from the forwarded JWT and authorization is evaluated in Company
+// Service (CheckPermissions). Requires SALES_READ. See docs/sale-api.md.
 //
-// Dinero como cadena decimal con 2 decimales; fechas de negocio AAAA-MM-DD (America/Santo_Domingo).
+// Money as a decimal string with 2 decimals; business dates YYYY-MM-DD (America/Santo_Domingo).
 service SaleService {
-  // Listado paginado con los totales del filtro completo. Solo lectura.
+  // Paginated list with the totals of the full filter. Read-only.
   rpc ListSales(ListSalesRequest) returns (ListSalesResponse);
-  // Una venta. NOT_FOUND si la factura no existe en la empresa o es un borrador.
+  // One sale. NOT_FOUND if the invoice does not exist in the company or is a draft.
   rpc GetSale(GetSaleRequest) returns (SaleResponse);
 }
 
 enum SaleSort {
-  SALE_SORT_UNSPECIFIED = 0;                  // El servicio asume ISSUE_DATE_DESC
+  SALE_SORT_UNSPECIFIED = 0;                  // The service assumes ISSUE_DATE_DESC
   SALE_SORT_ISSUE_DATE_DESC = 1;
   SALE_SORT_ISSUE_DATE_ASC = 2;
   SALE_SORT_TOTAL_DESC = 3;
@@ -26,14 +26,14 @@ enum SaleSort {
 
 message ListSalesRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  string query = 4;                           // Opcional (máx. 100): número, NCF o cliente; sin acentos
-  string from = 5;                            // AAAA-MM-DD sobre issue_date, inclusive; vacío = sin límite
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Optional (max. 100): number, NCF or customer; accent-insensitive
+  string from = 5;                            // YYYY-MM-DD on issue_date, inclusive; empty = no limit
   string to = 6;
-  InvoicePaymentCondition payment_condition = 7;  // UNSPECIFIED = todas
-  InvoicePaymentStatus payment_status = 8;        // UNSPECIFIED = todos
-  string customer_id = 9;                     // UUID; vacío = todos
+  InvoicePaymentCondition payment_condition = 7;  // UNSPECIFIED = all
+  InvoicePaymentStatus payment_status = 8;        // UNSPECIFIED = all of them
+  string customer_id = 9;                     // UUID; empty = all
   SaleSort sort = 10;
 }
 
@@ -42,7 +42,7 @@ message GetSaleRequest {
   string invoice_id = 2;
 }
 
-// SENSIBLE: datos fiscales (NCF, importes).
+// SENSITIVE: fiscal data (NCF, amounts).
 message SaleSummary {
   string invoice_id = 1;
   string number = 2;
@@ -53,23 +53,24 @@ message SaleSummary {
   string issue_date = 7;
   InvoicePaymentCondition payment_condition = 8;
   string total = 9;
-  string collected = 10;                      // total − balance
+  string collected = 10;                      // total − credited − balance
   string balance = 11;
   InvoicePaymentStatus payment_status = 12;
+  string credited = 13;                       // Sum of its credit notes
 }
 
 message SaleResponse {
   SaleSummary sale = 1;
 }
 
-// Sumas sobre todas las ventas del filtro (no solo la página).
+// Sums over all the sales in the filter (not just the page).
 message SaleTotals {
   string total = 1;
-  string cash = 2;                            // Total de las de contado
-  string credit = 3;                          // Total de las de crédito
+  string cash = 2;                            // Total of the cash ones
+  string credit = 3;                          // Total of the credit ones
   int64 count = 4;
-  string average_ticket = 5;                  // total / count, HALF_UP a 2 decimales; "0.00" sin ventas
-  string outstanding = 6;                     // Suma de saldos
+  string average_ticket = 5;                  // total / count, HALF_UP to 2 decimals; "0.00" without sales
+  string outstanding = 6;                     // Sum of balances
 }
 
 message ListSalesResponse {

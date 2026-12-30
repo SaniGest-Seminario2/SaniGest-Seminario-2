@@ -9,6 +9,7 @@ import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
+import com.sanigest.billing.support.Invoices;
 
 import java.util.List;
 import java.util.Map;
@@ -23,7 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** La emisión de una factura registra en el outbox, en la misma transacción, la salida de sus productos. */
+/** Issuing an invoice records in the outbox, in the same transaction, its products going out. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -40,11 +41,13 @@ class InvoiceStockOutboxIntegrationTest {
 
     @BeforeEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         jdbc.update("DELETE FROM invoice_payments");
         jdbc.update("DELETE FROM payment_sequences");
         repository.deleteAll();
         jdbc.update("DELETE FROM invoice_sequences");
         jdbc.update("DELETE FROM ncf_sequences");
+        NcfRanges.load(jdbc);
         jdbc.update("TRUNCATE outbox_events");
     }
 
@@ -53,7 +56,7 @@ class InvoiceStockOutboxIntegrationTest {
         var key = UUID.randomUUID();
         var invoice = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS,
             ACTOR);
-        // Reintento con la misma clave: devuelve la factura existente y no registra otro movimiento.
+        // Retry with the same key: it returns the existing invoice and does not record another movement.
         service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS, ACTOR);
 
         var rows = outbox();
@@ -69,7 +72,7 @@ class InvoiceStockOutboxIntegrationTest {
         assertEquals(10, event.companyId());
         assertEquals(StockMovementEvent.SourceType.SALES_INVOICE, event.source().type());
         assertEquals(invoice.getNumber(), event.source().documentNumber());
-        // El servicio (Instalación) no mueve existencias.
+        // The service (Instalación) does not move stock.
         assertEquals(1, event.lines().size());
         assertEquals(PRODUCT, event.lines().getFirst().productId());
         assertEquals(0, event.lines().getFirst().quantity().compareTo(new java.math.BigDecimal("2")));
@@ -83,7 +86,7 @@ class InvoiceStockOutboxIntegrationTest {
         assertTrue(outbox().isEmpty());
 
         service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), cash(10, InvoiceStatus.ISSUED)),
-            WITH_TAX_ID, ITEMS);
+            WITH_TAX_ID, ITEMS, ACTOR);
 
         assertEquals(1, outbox().size());
     }
@@ -92,7 +95,8 @@ class InvoiceStockOutboxIntegrationTest {
     void invoiceWithOnlyServicesRegistersNothing() {
         var onlyService = new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER,
             com.sanigest.billing.enums.InvoiceReceiptType.CONSUMIDOR_FINAL, com.sanigest.billing.enums.PaymentCondition.CASH,
-            ISSUE_DATE, null, null, InvoiceStatus.ISSUED, List.of(lines().get(1)));
+            ISSUE_DATE, null, null, InvoiceStatus.ISSUED, List.of(lines().get(1)), Invoices.paid(10),
+            null, null);
         service.create(new CreateInvoiceCommand(onlyService, UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
 
         assertTrue(outbox().isEmpty());

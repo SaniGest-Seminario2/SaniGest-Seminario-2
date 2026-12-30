@@ -1,4 +1,4 @@
-/* `.panel.table-panel` de la maqueta: filtros, tabla y pie dentro de una misma tarjeta. */
+/* `.panel.table-panel` of the mockup: filters, table and footer inside the same card. */
 .panel {
   padding: 0;
   overflow: hidden;
@@ -6,23 +6,30 @@
 .filters {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 14px;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-border-soft);
   flex-wrap: wrap;
 }
 .filters input,
 .filters select {
-  padding: 11px;
-  border: 1px solid var(--color-border);
-  border-radius: 5px;
-  background: var(--color-white);
   font-size: var(--font-size-sm);
-  color: var(--color-text);
 }
-.filters input {
-  width: min(310px, 55%);
+/* Each row is filled from edge to edge: the controls share what is left over, the search box more than any other. The
+   buttons and the checkboxes keep their width. */
+.filters > select,
+.filters > div,
+.filters > label:has(input[type='date'], input[type='month'], select) {
+  flex: 1 1 auto;
 }
-/* `label` con un control dentro ("Desde" y "Hasta" de compras). */
+.filters > input[type='search'] {
+  flex: 4 1 260px;
+  min-width: 0;
+}
+.filters > div select {
+  width: 100%;
+}
+/* `label` with a control inside ("Desde" and "Hasta" in purchases). */
 .filters label {
   display: inline-flex;
   align-items: center;
@@ -33,6 +40,33 @@
 .filters label input {
   width: auto;
 }
+.filters label :is(input[type='date'], input[type='month'], select) {
+  flex: 1;
+}
+/* Without a search box or dropdowns, the button (e.g. "Exportar CSV") goes on the right and the clarification on the left. */
+.filters > button:first-child {
+  order: 1;
+  margin-left: auto;
+}
+/* With many filters, two rows of equal columns: so that a loose one does not fall to the second row and stretch on its own. */
+@media (min-width: 1200px) {
+  .filters:has(> :nth-child(6)) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* A notice under a control does not move its neighbors. */
+    align-items: start;
+  }
+  .filters:has(> :nth-child(7)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .filters:has(> :nth-child(7):last-child) > input[type='search'] {
+    grid-column: span 2;
+  }
+  .filters:has(> :nth-child(6)) > * {
+    min-width: 0;
+    min-height: var(--control-height);
+  }
+}
 .filterNote {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
@@ -40,14 +74,24 @@
 .state {
   padding: 16px;
 }
-/* `.sin-registros` de la maqueta. */
+/* `.sin-registros` of the mockup. */
 .empty {
   margin: 0;
-  padding: 32px 18px;
+  padding: 44px 18px;
   text-align: center;
   color: var(--color-text-soft);
   font-size: var(--font-size-sm);
-  border-top: 1px solid var(--color-border-soft);
+}
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: var(--color-info-bg);
+  color: var(--color-link);
+  font-size: 18px;
 }
 .footer {
   display: flex;
@@ -59,12 +103,16 @@
   padding: 13px 16px;
   font-size: var(--font-size-sm);
 }
+.pageButtons button {
+  min-height: 34px;
+  padding: 5px 12px;
+}
 .pageButtons {
   display: flex;
   margin-left: auto;
   gap: 6px;
 }
-/* Botones de acción de cada fila (`Ver ficha`, `Editar`). */
+/* Action buttons of each row (`Ver ficha`, `Editar`). */
 .rowActions {
   display: inline-flex;
   gap: 6px;

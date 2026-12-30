@@ -15,11 +15,11 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 /**
- * Alta de un cliente. Las restricciones de forma se validan con Bean Validation; las reglas que combinan campos
- * (documento según el tipo de cliente y el comprobante) las aplica {@code CustomerPolicy}. El actor no forma parte del
- * comando: sale del JWT.
+ * Creation of a customer. The form constraints are validated with Bean Validation; {@code CustomerPolicy} applies the
+ * rules that combine fields (document according to the customer type and the receipt). The actor is not part of the
+ * command: it comes from the JWT.
  * <p>
- * Los textos opcionales llegan ya como {@code null} cuando están vacíos.
+ * Optional texts already arrive as {@code null} when they are empty.
  */
 public record CreateCustomerCommand(
     @Positive(message = "Debe ser un identificador positivo")
@@ -75,14 +75,14 @@ public record CreateCustomerCommand(
 ) {
     public static final String DEFAULT_COUNTRY = "República Dominicana";
 
-    /** Copia con el documento ya normalizado por la política. */
+    /** Copy with the document already normalized by the policy. */
     public CreateCustomerCommand withTaxId(String normalizedTaxId) {
         return new CreateCustomerCommand(companyId, customerType, fullName, normalizedTaxId, primaryPhone, email,
             secondaryPhone, address, province, municipality, country, fiscalReceiptType, paymentTerm, category, status,
             notes);
     }
 
-    /** Sin datos personales (documento, correo, teléfonos, dirección). */
+    /** No personal data (document, email, phone numbers, address). */
     @Override
     public String toString() {
         return "CreateCustomerCommand[companyId=" + companyId + ", customerType=" + customerType + "]";

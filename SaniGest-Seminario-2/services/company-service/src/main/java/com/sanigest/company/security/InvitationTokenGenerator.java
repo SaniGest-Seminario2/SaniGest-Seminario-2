@@ -15,21 +15,23 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
- * Genera tokens de invitación y calcula su hash.
+ * Generates invitation tokens and calculates their hash.
  * <ul>
- *   <li>Token: 32 bytes de {@link SecureRandom} (256 bits de entropía) en Base64 URL-safe sin relleno:
- *       43 caracteres {@code [A-Za-z0-9_-]}, aptos para un enlace. No deriva de fechas, correos ni
- *       identificadores.</li>
- *   <li>Hash: SHA-256 en hexadecimal en minúsculas (64 caracteres). Con 256 bits de entropía no hace falta
- *       un algoritmo de hashing de contraseñas: la fuerza bruta sobre el hash es inviable.</li>
+ *   <li>Token: 32 bytes from {@link SecureRandom} (256 bits of entropy) in URL-safe Base64 without
+ *   padding:
+ *       43 characters {@code [A-Za-z0-9_-]}, suitable for a link. It does not derive from dates, emails or
+ *       identifiers.</li>
+ *   <li>Hash: SHA-256 in lowercase hexadecimal (64 characters). With 256 bits of entropy there is no need
+ *   for
+ *       a password hashing algorithm: brute force over the hash is infeasible.</li>
  * </ul>
- * Ningún mensaje de error incluye el token ni el hash.
+ * No error message includes the token or the hash.
  */
 @Component
 public class InvitationTokenGenerator {
 
     public static final int TOKEN_BYTES = 32;
-    /** Longitud del token codificado: ceil(32 * 8 / 6) = 43 caracteres. */
+    /** Length of the encoded token: ceil(32 * 8 / 6) = 43 characters. */
     public static final int TOKEN_LENGTH = 43;
     public static final int HASH_LENGTH = 64;
 
@@ -56,9 +58,10 @@ public class InvitationTokenGenerator {
     }
 
     /**
-     * SHA-256 hexadecimal del token.
+     * Hexadecimal SHA-256 of the token.
      *
-     * @throws ServiceException INVALID_ARGUMENT si el token es nulo, vacío o no tiene el formato generado
+     * @throws ServiceException INVALID_ARGUMENT if the token is null, empty or does not have the
+     * generated format
      */
     public String hash(String rawToken) {
         if (!isWellFormedToken(rawToken)) {
@@ -68,14 +71,14 @@ public class InvitationTokenGenerator {
     }
 
     /**
-     * Compara en tiempo constante el hash de {@code rawToken} con {@code expectedHash}.
-     * Un token mal formado nunca coincide.
+     * Compares {@code rawToken}'s hash with {@code expectedHash} in constant time.
+     * A malformed token never matches.
      *
-     * @throws IllegalArgumentException si {@code expectedHash} no es un hash válido (dato interno corrupto)
+     * @throws IllegalArgumentException if {@code expectedHash} is not a valid hash (corrupt internal value)
      */
     public boolean matches(String rawToken, String expectedHash) {
         if (!isValidHash(expectedHash)) {
-            throw new IllegalArgumentException("El hash esperado no tiene el formato SHA-256 hexadecimal");
+            throw new IllegalArgumentException("The expected hash does not have the hexadecimal SHA-256 format");
         }
         if (!isWellFormedToken(rawToken)) {
             return false;
@@ -83,14 +86,14 @@ public class InvitationTokenGenerator {
         return MessageDigest.isEqual(digest(rawToken), HEX.parseHex(expectedHash));
     }
 
-    /** {@code true} si el valor es un SHA-256 hexadecimal en minúsculas de 64 caracteres. */
+    /** {@code true} if the value is a 64-character lowercase hexadecimal SHA-256. */
     public static boolean isValidHash(String value) {
         return value != null && HASH_FORMAT.matcher(value).matches();
     }
 
     /**
-     * {@code true} si el valor tiene exactamente el formato generado (43 caracteres Base64 URL-safe sin relleno).
-     * No transforma el valor: no recorta espacios ni cambia mayúsculas.
+     * {@code true} if the value has exactly the generated format (43 URL-safe Base64 characters without padding).
+     * It does not transform the value: it neither trims spaces nor changes case.
      */
     public static boolean isWellFormedToken(String rawToken) {
         return rawToken != null && TOKEN_FORMAT.matcher(rawToken).matches();
@@ -100,7 +103,7 @@ public class InvitationTokenGenerator {
         try {
             return MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.US_ASCII));
         } catch (NoSuchAlgorithmException e) {
-            // Todo JRE debe proveer SHA-256.
+            // Every JRE must provide SHA-256.
             throw new IllegalStateException("SHA-256 no disponible", e);
         }
     }

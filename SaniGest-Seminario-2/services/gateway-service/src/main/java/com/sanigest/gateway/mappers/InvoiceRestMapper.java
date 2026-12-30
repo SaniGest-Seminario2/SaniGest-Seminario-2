@@ -1,10 +1,13 @@
 package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.billing.v1.CreditNote;
 import com.sanigest.contract.billing.v1.ElectronicInvoice;
 import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
+import com.sanigest.contract.billing.v1.IncomeType;
 import com.sanigest.contract.billing.v1.InvoiceLine;
+import com.sanigest.contract.billing.v1.IssuerDetails;
 import com.sanigest.contract.billing.v1.InvoiceListStatus;
 import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
 import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
@@ -14,31 +17,40 @@ import com.sanigest.contract.billing.v1.InvoiceSort;
 import com.sanigest.contract.billing.v1.InvoiceStatus;
 import com.sanigest.contract.billing.v1.InvoiceSummary;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
+import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.contract.billing.v1.ListCreditNotesResponse;
+import com.sanigest.contract.billing.v1.SaleTaxes;
+import com.sanigest.gateway.dtos.CreditNoteBody;
+import com.sanigest.gateway.dtos.DocumentRefBody;
 import com.sanigest.gateway.dtos.ElectronicInvoiceBody;
 import com.sanigest.gateway.dtos.FiscalSequencesBody;
 import com.sanigest.gateway.dtos.InvoiceAmountsBody;
 import com.sanigest.gateway.dtos.InvoiceBody;
 import com.sanigest.gateway.dtos.InvoiceLineBody;
+import com.sanigest.gateway.dtos.IssuerDetailsBody;
 import com.sanigest.gateway.dtos.InvoiceListItemBody;
 import com.sanigest.gateway.dtos.InvoicePageBody;
 import com.sanigest.gateway.dtos.InvoiceTotalsBody;
+import com.sanigest.gateway.dtos.SaleTaxesBody;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de facturas. En REST los enums van sin prefijo ({@code ISSUED}); en el contrato, con él
- * ({@code INVOICE_STATUS_ISSUED}). Un valor desconocido en la respuesta indica contratos desalineados (INTERNAL).
+ * REST ↔ gRPC translation of invoices. In REST enums have no prefix ({@code ISSUED}); in the contract, they do
+ * ({@code INVOICE_STATUS_ISSUED}). An unknown value in the response means misaligned contracts (INTERNAL).
  */
 public final class InvoiceRestMapper {
 
     public static final String STATUSES = "DRAFT, ISSUED";
     public static final String LIST_STATUSES = "PAID, PENDING, PARTIAL, DRAFT";
-    public static final String RECEIPT_TYPES = "CONSUMIDOR_FINAL, CREDITO_FISCAL";
+    public static final String RECEIPT_TYPES = "CONSUMIDOR_FINAL, CREDITO_FISCAL, REGIMEN_ESPECIAL, GUBERNAMENTAL";
     public static final String PAYMENT_CONDITIONS = "CASH, CREDIT";
+    public static final String INCOME_TYPES = "OPERATIONS, FINANCIAL, EXTRAORDINARY, RENTAL, ASSET_SALE, OTHER";
     public static final String SORTS = "-issueDate, issueDate";
 
     private static final String STATUS = "INVOICE_STATUS_";
@@ -46,6 +58,7 @@ public final class InvoiceRestMapper {
     private static final String PAYMENT_STATUS = "INVOICE_PAYMENT_STATUS_";
     private static final String RECEIPT_TYPE = "INVOICE_RECEIPT_TYPE_";
     private static final String PAYMENT_CONDITION = "INVOICE_PAYMENT_CONDITION_";
+    private static final String INCOME_TYPE = "INCOME_TYPE_";
     private static final String PRODUCT_TYPE = "INVOICE_PRODUCT_TYPE_";
 
     private InvoiceRestMapper() {}
@@ -72,7 +85,19 @@ public final class InvoiceRestMapper {
             InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_UNSPECIFIED);
     }
 
-    /** {@code -issueDate} (más recientes primero, por defecto) o {@code issueDate}. */
+    public static IncomeType parseIncomeType(String value) {
+        return parse(value, INCOME_TYPE, IncomeType.class, IncomeType.INCOME_TYPE_UNSPECIFIED);
+    }
+
+    static String incomeType(IncomeType value) {
+        return domainName(value, INCOME_TYPE);
+    }
+
+    static SaleTaxesBody taxes(SaleTaxes t) {
+        return new SaleTaxesBody(t.getSelectiveTax(), t.getOtherTaxes(), t.getLegalTip());
+    }
+
+    /** {@code -issueDate} (most recent first, default) or {@code issueDate}. */
     public static InvoiceSort parseSort(String value) {
         return switch (value) {
             case "-issueDate" -> InvoiceSort.INVOICE_SORT_ISSUE_DATE_DESC;
@@ -102,7 +127,8 @@ public final class InvoiceRestMapper {
             s.getBalance(),
             paymentStatus(s.getPaymentStatus()),
             domainName(s.getStatus(), STATUS),
-            electronicStatus(s.getElectronicStatus()));
+            electronicStatus(s.getElectronicStatus()),
+            s.getCredited());
     }
 
     public static InvoiceBody detail(InvoiceResponse r) {
@@ -120,6 +146,10 @@ public final class InvoiceRestMapper {
             r.getIssueDate(),
             emptyToNull(r.getDueDate()),
             emptyToNull(r.getNotes()),
+            r.getPaymentMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null
+                : domainName(r.getPaymentMethod(), "PAYMENT_METHOD_"),
+            emptyToNull(r.getPaymentAccountId()),
+            emptyToNull(r.getPaymentReference()),
             r.getLinesList().stream().map(InvoiceRestMapper::line).toList(),
             new InvoiceAmountsBody(r.getSubtotal(), r.getDiscount(), r.getItbis(), r.getTotal()),
             r.getBalance(),
@@ -127,7 +157,45 @@ public final class InvoiceRestMapper {
             r.getVersion(),
             r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
             r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
-            r.hasElectronic() ? electronic(r.getElectronic()) : null);
+            r.hasElectronic() ? electronic(r.getElectronic()) : null,
+            emptyToNull(r.getIssuerName()),
+            emptyToNull(r.getIssuerTaxId()),
+            r.getCredited(),
+            r.hasIssuer() ? issuer(r.getIssuer()) : null,
+            emptyToNull(r.getNcfExpiresOn()),
+            r.getIsrWithheld(),
+            r.getItbisWithheld(),
+            reference(r.getQuoteId(), r.getQuoteNumber()),
+            emptyToNull(r.getRecurringInvoiceId()),
+            incomeType(r.getIncomeType()),
+            taxes(r.getTaxes()));
+    }
+
+    public static List<CreditNoteBody> creditNotes(ListCreditNotesResponse r) {
+        return r.getCreditNotesList().stream().map(InvoiceRestMapper::creditNote).toList();
+    }
+
+    public static CreditNoteBody creditNote(CreditNote n) {
+        return new CreditNoteBody(n.getId(), n.getNumber(), n.getNcf(), n.getInvoiceId(), n.getInvoiceNumber(),
+            n.getInvoiceNcf(), n.getCustomerName(), emptyToNull(n.getCustomerTaxId()), n.getIssuerName(),
+            n.getIssuerTaxId(), n.getIssueDate(), n.getReason(), n.getRestocked(),
+            n.getLinesList().stream().map(l -> {
+                var c = l.getCredited();
+                return new CreditNoteBody.Line(l.getLine(), c.getProductName(), domainName(c.getProductType(), PRODUCT_TYPE),
+                    c.getQuantity(), c.getUnitPrice(), c.getDiscountPercent(), c.getItbisRate(), c.getItbisExempt(),
+                    c.getSubtotal(), c.getDiscount(), c.getItbis(), c.getTotal(), emptyToNull(c.getUnit()));
+            }).toList(),
+            new InvoiceAmountsBody(n.getSubtotal(), n.getDiscount(), n.getItbis(), n.getTotal()), n.getRefunded(),
+            n.getRefundMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null
+                : domainName(n.getRefundMethod(), "PAYMENT_METHOD_"),
+            emptyToNull(n.getRefundAccountId()), emptyToNull(n.getRefundReference()), n.getCreatedBy(),
+            instant(n.getCreatedAt()), n.hasElectronic() ? electronic(n.getElectronic()) : null,
+            n.hasIssuer() ? issuer(n.getIssuer()) : null, n.getItbisExcluded(), taxes(n.getTaxes()));
+    }
+
+    private static IssuerDetailsBody issuer(IssuerDetails i) {
+        return new IssuerDetailsBody(emptyToNull(i.getLegalName()), emptyToNull(i.getAddress()),
+            emptyToNull(i.getMunicipality()), emptyToNull(i.getProvince()), emptyToNull(i.getEmail()));
     }
 
     private static ElectronicInvoiceBody electronic(ElectronicInvoice e) {
@@ -145,22 +213,25 @@ public final class InvoiceRestMapper {
         return new FiscalSequencesBody(r.getSequencesList().stream()
             .map(s -> new FiscalSequencesBody.Sequence(s.getSeries(), s.getNext(),
                 s.getRangeEnd() == 0 ? null : s.getRangeEnd(), emptyToNull(s.getExpiresOn()))).toList(),
-            r.getElectronicAvailable(), emptyToNull(r.getSimulatedResult()));
+            r.getElectronicAvailable(), emptyToNull(r.getSimulatedResult()),
+            r.getVoidsList().stream().map(v -> new FiscalSequencesBody.Voided(v.getId(), v.getSeries(), v.getFrom(), v.getTo(),
+                v.getReason(), v.getCreatedBy(), instant(v.getCreatedAt()), electronicStatus(v.getStatus()), emptyToNull(v.getMessage()),
+                emptyToNull(v.getDgiiType()))).toList());
     }
 
-    private static InvoiceLineBody line(InvoiceLine l) {
+    static InvoiceLineBody line(InvoiceLine l) {
         return new InvoiceLineBody(l.getProductId(), l.getProductName(), domainName(l.getProductType(), PRODUCT_TYPE),
             l.getQuantity(), l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate(), l.getItbisExempt(),
-            l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal());
+            l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal(), emptyToNull(l.getUnit()));
     }
 
-    /** Los borradores no tienen estado de cobro. */
+    /** Drafts have no collection status. */
     private static String paymentStatus(InvoicePaymentStatus value) {
         return value == InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_UNSPECIFIED ? null
             : domainName(value, PAYMENT_STATUS);
     }
 
-    private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {
+    static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {
         if (value == null || value.isBlank() || !value.equals(value.toUpperCase(Locale.ROOT))) {
             return null;
         }
@@ -172,7 +243,7 @@ public final class InvoiceRestMapper {
         }
     }
 
-    private static String domainName(Enum<?> value, String prefix) {
+    static String domainName(Enum<?> value, String prefix) {
         String name = value.name();
         if (!name.startsWith(prefix) || name.equals(prefix + "UNSPECIFIED")) {
             throw unexpected();
@@ -180,11 +251,15 @@ public final class InvoiceRestMapper {
         return name.substring(prefix.length());
     }
 
-    private static String emptyToNull(String value) {
+    static String emptyToNull(String value) {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static Instant instant(Timestamp t) {
+    static DocumentRefBody reference(String id, String number) {
+        return id.isEmpty() ? null : new DocumentRefBody(id, number);
+    }
+
+    static Instant instant(Timestamp t) {
         return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
     }
 

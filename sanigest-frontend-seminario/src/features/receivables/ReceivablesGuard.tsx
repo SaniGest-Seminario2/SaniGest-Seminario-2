@@ -5,8 +5,8 @@ import { Spinner } from '@/shared/ui'
 import { useReceivablesAccess } from './model/receivablesAccess'
 
 /**
- * Rutas de cuentas por cobrar: detrás de VITE_FEATURE_RECEIVABLES (apagado responde "Página no encontrada") y de
- * `RECEIVABLES_READ`. El backend volverá a autorizar; esto solo evita mostrar lo que fallaría.
+ * Accounts receivable routes: behind VITE_FEATURE_RECEIVABLES (off, it answers "Página no encontrada") and
+ * `RECEIVABLES_READ`. The backend will authorize again; this only avoids showing what would fail.
  */
 export function ReceivablesGuard({ children }: { children: ReactNode }) {
   const { canRead, isLoading } = useReceivablesAccess()

@@ -7,9 +7,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Credencial de servicio saliente compartida por todos los canales gRPC de un servicio llamador: un único
- * {@link ServiceTokenProvider} (una caché y un single-flight por servicio) y su interceptor. Se importa explícitamente
- * desde la configuración de clientes gRPC de cada servicio.
+ * Outgoing service credential shared by all the gRPC channels of a calling service: a single
+ * {@link ServiceTokenProvider} (one cache and one single-flight per service) and its interceptor. It is imported
+ * explicitly from each service's gRPC client configuration.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({ServiceClientProperties.class, GrpcTlsProperties.class})

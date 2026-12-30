@@ -1,4 +1,4 @@
-"""Espejo de ``SaleRecordedEvent`` (``billing.sale.recorded`` v1, ``libraries/billing-event-contract``)."""
+"""Mirror of ``SaleRecordedEvent`` (``billing.sale.recorded`` v1, ``libraries/billing-event-contract``)."""
 
 from datetime import date, datetime
 from decimal import Decimal
@@ -29,7 +29,9 @@ class SaleData(EventModel):
     issue_date: date = Field(alias="issueDate")
     due_date: date | None = Field(default=None, alias="dueDate")
     payment_condition: PaymentCondition = Field(alias="paymentCondition")
-    receipt_type: Literal["CONSUMIDOR_FINAL", "CREDITO_FISCAL"] = Field(alias="receiptType")
+    receipt_type: Literal["CONSUMIDOR_FINAL", "CREDITO_FISCAL", "REGIMEN_ESPECIAL", "GUBERNAMENTAL"] = Field(
+        alias="receiptType"
+    )
     customer_id: UUID = Field(alias="customerId")
     created_by: UUID = Field(alias="createdBy")
     subtotal: Decimal

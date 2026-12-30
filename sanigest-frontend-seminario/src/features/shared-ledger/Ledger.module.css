@@ -1,7 +1,7 @@
-/* Cuentas por cobrar y por pagar: `#cobrar` y `#pagar` de la maqueta (`.table-panel`, `.filters`) y, para la ficha y el cobro, las mismas
-   piezas que Facturación y Compras (`.cliente-indicadores`, `.factura-panel`, `.modal-acciones`). */
+/* Accounts receivable and payable: `#cobrar` and `#pagar` of the mockup (`.table-panel`, `.filters`) and, for the record and the
+   collection, the same pieces as invoicing and purchases (`.cliente-indicadores`, `.factura-panel`, `.modal-acciones`). */
 
-/* Indicadores: 8 tarjetas en dos filas de `.cliente-indicadores`. Los tramos de antigüedad son botones (filtran). */
+/* Indicators: 8 cards in two rows of `.cliente-indicadores`. The aging buckets are buttons (they filter). */
 .summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -12,8 +12,9 @@
 .summary > button {
   background: var(--color-white);
   border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 18px;
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-card);
   text-align: left;
   font: inherit;
   color: inherit;
@@ -36,6 +37,7 @@
 }
 .summary strong {
   display: block;
+  font-variant-numeric: tabular-nums;
   font-size: 22px;
   overflow-wrap: anywhere;
 }
@@ -53,7 +55,7 @@
   }
 }
 
-/* Filtros extra dentro de `.filters`. */
+/* Extra filters inside `.filters`. */
 .customerFilter {
   min-width: 220px;
 }
@@ -72,7 +74,7 @@
   color: var(--color-text-soft);
 }
 
-/* Celdas del listado. */
+/* Cells of the list. */
 .sub {
   display: block;
   color: var(--color-text-muted);
@@ -80,6 +82,7 @@
 }
 .overdue {
   display: block;
+  white-space: nowrap;
   color: var(--color-error-text);
   font-size: 13px;
   font-weight: 600;
@@ -89,9 +92,9 @@
   cursor: not-allowed;
 }
 
-/* Ficha (`.factura-panel`). */
+/* Record (`.factura-panel`). */
 .panel {
-  padding: 28px;
+  padding: 24px 28px 28px;
 }
 .header {
   display: flex;
@@ -102,6 +105,7 @@
 }
 .header h2 {
   margin: 0;
+  font-size: 22px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -110,7 +114,7 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin: 12px 0 20px;
+  margin: 8px 0 20px;
 }
 .section {
   margin-top: 24px;
@@ -132,13 +136,13 @@
   }
 }
 
-/* Modal de cobro. */
+/* Collection modal. */
 .paymentForm {
   display: grid;
-  gap: 4px;
+  gap: 16px;
 }
 .paymentInvoice {
-  margin: 0 0 12px;
+  margin: 0;
   line-height: 1.6;
 }
 .amountRow {
@@ -150,13 +154,45 @@
   flex: 1;
 }
 .amountRow > button {
-  margin-bottom: 18px;
+  min-height: var(--control-height);
 }
 .after,
 .afterError {
-  margin: 0 0 12px;
+  margin: -6px 0 0;
   font-size: var(--font-size-sm);
 }
 .afterError {
   color: var(--color-error-text);
+}
+
+/* Withholdings: inside the payment modal and the purchase form. */
+.withholding {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.withholdingGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.withholdingHint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+@media (max-width: 600px) {
+  .withholdingGrid {
+    grid-template-columns: 1fr;
+  }
+}
+/* While it loads, the dash is seen only if the wait goes over 200 ms: before, it looked like a flicker. */
+.pending {
+  animation: reveal 0.01s 0.2s backwards;
+}
+@keyframes reveal {
+  from {
+    visibility: hidden;
+  }
 }

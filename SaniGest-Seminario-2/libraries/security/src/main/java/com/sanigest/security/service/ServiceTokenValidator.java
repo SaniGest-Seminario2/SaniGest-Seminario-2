@@ -12,12 +12,13 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
- * Reglas de un token <b>de servicio</b> (client credentials), además de firma, emisor y vigencia: {@code typ=Bearer},
- * {@code aud} contiene la audiencia de este servicio y {@code azp} identifica al cliente confidencial.
+ * Rules of a <b>service</b> token (client credentials), in addition to signature, issuer and validity:
+ * {@code typ=Bearer}, {@code aud} contains this service's audience and {@code azp} identifies the confidential
+ * client.
  * <p>
- * Un access token de usuario lleva {@code aud=sanigest-api} y no la audiencia interna del servicio, de modo que no
- * sirve como credencial de servicio; y un token de servicio no lleva {@code sanigest-api}, de modo que
- * {@link AccessTokenValidator} lo rechaza como token de usuario.
+ * A user access token carries {@code aud=sanigest-api} and not the service's internal audience, so it does not work
+ * as a service credential; and a service token does not carry {@code sanigest-api}, so {@link AccessTokenValidator}
+ * rejects it as a user token.
  */
 public final class ServiceTokenValidator implements OAuth2TokenValidator<Jwt> {
 
@@ -30,15 +31,15 @@ public final class ServiceTokenValidator implements OAuth2TokenValidator<Jwt> {
     @Override
     public OAuth2TokenValidatorResult validate(Jwt jwt) {
         if (!AccessTokenValidator.ACCESS_TOKEN_TYPE.equals(jwt.getClaimAsString("typ"))) {
-            return failure("El token de servicio no es un access token");
+            return failure("The service token is not an access token");
         }
         List<String> audiences = jwt.getAudience();
         if (audiences == null || !audiences.contains(audience)) {
-            return failure("El token de servicio no está destinado a este servicio");
+            return failure("The service token is not intended for this service");
         }
         String azp = jwt.getClaimAsString("azp");
         if (azp == null || azp.isBlank()) {
-            return failure("El token de servicio no identifica al cliente (azp)");
+            return failure("The service token does not identify the client (azp)");
         }
         return OAuth2TokenValidatorResult.success();
     }

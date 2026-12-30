@@ -1,0 +1,82 @@
+package com.sanigest.billing.service;
+
+import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.billing.client.CustomerLookupClient;
+import com.sanigest.billing.config.BusinessCalendar;
+import com.sanigest.billing.dtos.ImportResult;
+import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.OpeningReceivable;
+import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.billing.policy.OpeningReceivablePolicy;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ImportRows;
+import com.sanigest.errors.ServiceException;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * Customers' opening balances: it authorizes ({@code RECEIVABLES_MANAGE}: OWNER, ADMIN and ACCOUNTANT) and finds the
+ * customers in Customer Service <b>outside</b> the transaction; then it delegates to {@link OpeningReceivableService}.
+ */
+@Component
+public class OpeningReceivableFacade {
+
+    static final String UNKNOWN_TAX_ID = "No hay un cliente con este documento. Regístralo antes";
+    static final String UNKNOWN_NAME = "No hay un cliente con este nombre. Regístralo antes";
+    static final String AMBIGUOUS_NAME = "Hay varios clientes con este nombre. Indica su cédula o RNC";
+    private static final String MANAGE = BillingPermission.RECEIVABLES_MANAGE.name();
+
+    private final CurrentUserResolver currentUser;
+    private final CompanyPermissionClient permissions;
+    private final CustomerLookupClient customers;
+    private final OpeningReceivableService service;
+    private final BusinessCalendar calendar;
+
+    public OpeningReceivableFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
+            CustomerLookupClient customers, OpeningReceivableService service, BusinessCalendar calendar) {
+        this.currentUser = currentUser;
+        this.permissions = permissions;
+        this.customers = customers;
+        this.service = service;
+        this.calendar = calendar;
+    }
+
+    /** An inactive customer can also owe money: they only have to exist. */
+    public ImportResult importAll(long companyId, List<OpeningReceivable> rows, boolean validateOnly, String authorization) {
+        var today = calendar.today();
+        var valid = ImportRows.map(rows, row -> OpeningReceivablePolicy.apply(row, today));
+        var actor = currentUser.resolve(authorization);
+        permissions.requirePermission(companyId, MANAGE, authorization);
+        var found = customers.findAll(companyId,
+            valid.stream().map(OpeningReceivable::customerTaxId).filter(Objects::nonNull).distinct().toList(),
+            valid.stream().filter(r -> r.customerTaxId() == null).map(OpeningReceivable::customerName).distinct().toList(),
+            authorization);
+        var customerOf = ImportRows.map(valid, row -> customerOf(row, found));
+        return service.importAll(companyId, valid, customerOf, actor.userId(), validateOnly);
+    }
+
+    public void delete(long companyId, UUID invoiceId, String authorization) {
+        permissions.requirePermission(companyId, MANAGE, authorization);
+        service.delete(companyId, invoiceId);
+    }
+
+    private static InvoiceCustomer customerOf(OpeningReceivable row, List<InvoiceCustomer> found) {
+        if (row.customerTaxId() != null) {
+            return found.stream().filter(c -> row.customerTaxId().equals(c.taxId())).findFirst()
+                .orElseThrow(() -> invalid("customerTaxId", UNKNOWN_TAX_ID));
+        }
+        var named = found.stream().filter(c -> c.name().equalsIgnoreCase(row.customerName())).toList();
+        if (named.isEmpty()) throw invalid("customerName", UNKNOWN_NAME);
+        if (named.size() > 1) throw invalid("customerName", AMBIGUOUS_NAME);
+        return named.getFirst();
+    }
+
+    private static ServiceException invalid(String field, String message) {
+        return new ServiceException(ErrorCode.INVALID_ARGUMENT, field + ": " + message);
+    }
+}

@@ -17,7 +17,7 @@ import io.grpc.Status;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/** La autorización remota es fail-closed: solo un "allowed" explícito para el permiso pedido concede acceso. */
+/** The remote authorization is fail-closed: only an explicit "allowed" for the requested permission grants access. */
 class CompanyPermissionClientTest {
 
     private static final String TOKEN = "Bearer t";

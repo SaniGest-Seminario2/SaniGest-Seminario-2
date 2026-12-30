@@ -2,7 +2,7 @@ package com.sanigest.company.dtos;
 
 import java.util.UUID;
 
-/** Nombre y correo de un miembro, leídos de User Service. Datos personales: {@code toString()} solo muestra el ID. */
+/** A member's name and email, read from User Service. Personal data: {@code toString()} only shows the ID. */
 public record MemberProfile(UUID userId, String firstName, String lastName, String email) {
 
     @Override

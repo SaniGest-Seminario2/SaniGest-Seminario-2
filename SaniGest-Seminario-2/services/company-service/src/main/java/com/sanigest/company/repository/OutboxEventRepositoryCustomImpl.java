@@ -17,15 +17,16 @@ import com.sanigest.company.dtos.OutboxClaimedEvent;
 import com.sanigest.company.enums.OutboxStatus;
 
 /**
- * Implementación JDBC de {@link OutboxEventRepositoryCustom}. Usa la misma conexión que JPA dentro de la
- * transacción activa. No carga entidades: no hay contexto de persistencia que pueda quedar desactualizado.
+ * JDBC implementation of {@link OutboxEventRepositoryCustom}. It uses the same connection as JPA within
+ * the active transaction. It loads no entities: there is no persistence context that could become
+ * outdated.
  */
 @Transactional(propagation = Propagation.MANDATORY)
 public class OutboxEventRepositoryCustomImpl implements OutboxEventRepositoryCustom {
 
-    // Una sola sentencia: bloquea candidatos saltando los ya bloqueados por otra transacción y persiste la
-    // reclamación antes del commit. PostgreSQL reevalúa el WHERE tras obtener el bloqueo, así que una fila
-    // reclamada y confirmada por otro worker mientras tanto ya no se selecciona.
+    // A single statement: it locks candidates skipping those already locked by another transaction and
+    // persists the claim before the commit. PostgreSQL reevaluates the WHERE after obtaining the lock, so
+    // a row claimed and committed by another worker in the meantime is no longer selected.
     private static final String CLAIM = """
         WITH candidates AS (
             SELECT id, status AS previous_status
@@ -120,7 +121,7 @@ public class OutboxEventRepositoryCustomImpl implements OutboxEventRepositoryCus
             .param("limit", limit)
             .query(OutboxEventRepositoryCustomImpl::row)
             .list();
-        // RETURNING no garantiza orden: se restaura el orden determinista de la selección.
+        // RETURNING does not guarantee order: the selection's deterministic order is restored.
         return rows.stream()
             .sorted(Comparator.comparing(Row::nextAttemptAt).thenComparing(Row::createdAt).thenComparing(r -> r.event().eventId()))
             .map(Row::event)
@@ -181,7 +182,7 @@ public class OutboxEventRepositoryCustomImpl implements OutboxEventRepositoryCus
         return rs.getObject(column, OffsetDateTime.class).toInstant();
     }
 
-    /** Misma precisión que las columnas (microsegundos) y en UTC. */
+    /** Same precision as the columns (microseconds) and in UTC. */
     private static OffsetDateTime ts(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }

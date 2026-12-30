@@ -3,7 +3,9 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { getErrorMessage } from '@/shared/api'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { LinkButton, PageHeader, type Column } from '@/shared/ui'
@@ -12,29 +14,32 @@ import { useSuppliersAccess } from './model/suppliersAccess'
 import { SUPPLIER_STATUSES, type SupplierListItem, type SupplierStatus } from './model/types'
 import { SuppliersGuard } from './SuppliersGuard'
 
+const t = translator('suppliers')
+const common = translator('common')
+
 export const SUPPLIERS_PAGE_SIZE = 20
-const NOT_AVAILABLE = 'El listado de proveedores aún no está disponible.'
+const NOT_AVAILABLE = t('listUnavailable')
 const EMPTY = '—'
 
 const STATUS_OPTIONS = [
-  { value: '', label: 'Todos' },
-  { value: 'ACTIVE', label: 'Activo' },
-  { value: 'INACTIVE', label: 'Inactivo' },
+  { value: '', label: common('all') },
+  { value: 'ACTIVE', label: common('status_ACTIVE') },
+  { value: 'INACTIVE', label: common('status_INACTIVE') },
 ] as const
 
 const COLUMNS: readonly Column<SupplierListItem>[] = [
-  { key: 'name', header: 'Proveedor', render: (s) => s.name },
-  { key: 'contact', header: 'Contacto', render: (s) => s.contactName || EMPTY },
-  { key: 'phone', header: 'Teléfono', render: (s) => s.phone || EMPTY },
-  // `null` sin permiso para ver Cuentas por pagar.
-  { key: 'balance', header: 'Balance pendiente', render: (s) => (s.outstandingBalance ? formatMoney(s.outstandingBalance) : EMPTY) },
+  { key: 'name', header: t('supplier'), render: (s) => <RecordLink to={`/suppliers/${s.id}`}>{s.name}</RecordLink> },
+  { key: 'contact', header: t('contact'), render: (s) => s.contactName || EMPTY },
+  { key: 'phone', header: common('phone'), render: (s) => s.phone || EMPTY },
+  // `null` without permission to see Cuentas por pagar.
+  { key: 'balance', header: common('outstandingBalance'), align: 'end', render: (s) => (s.outstandingBalance ? formatMoney(s.outstandingBalance) : EMPTY) },
 ]
 
 export function SuppliersListRoute() {
   return <SuppliersGuard need="read"><SuppliersListPage /></SuppliersGuard>
 }
 
-/** `pages/proveedores.html` de la maqueta: listado sin indicadores, con búsqueda y filtro del servidor. */
+/** `pages/proveedores.html` of the mockup: list without indicators, with the server's search and filter. */
 export function SuppliersListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canCreate, canUpdate } = useSuppliersAccess()
@@ -43,15 +48,20 @@ export function SuppliersListPage() {
   const { data, error, isFetching, refetch } = useGetSuppliersQuery({
     companyId, page: list.page, size: SUPPLIERS_PAGE_SIZE, q: list.q || undefined, status: list.status,
   })
-  // Lo llevan el alta, la ficha y la edición para volver al listado con los mismos filtros.
+  // Creation, record and edit carry it so as to return to the list with the same filters.
   const from: FromList = { from: location.pathname + location.search }
 
   return (
     <>
-      <PageHeader title="Proveedores" description="Consulta la información de proveedores."
-        actions={canCreate && <LinkButton variant="primary" to="/suppliers/new" state={from}>+ Nuevo proveedor</LinkButton>} />
+      <PageHeader title={t('title')} description={t('listDescription')}
+        actions={canCreate && (
+          <>
+            <LinkButton to="/suppliers/import" state={from}>{common('importExcel')}</LinkButton>
+            <LinkButton variant="primary" to="/suppliers/new" state={from}>{t('addNew')}</LinkButton>
+          </>
+        )} />
       <ListPanel
-        caption="Proveedores"
+        caption={t('title')}
         search={{ value: list.searchText, onChange: list.setSearchText }}
         filter={{
           value: list.status ?? '',
@@ -62,8 +72,8 @@ export function SuppliersListPage() {
         rowKey={(s) => s.id}
         actions={(s) => (
           <ListRowActions>
-            <LinkButton to={`/suppliers/${s.id}`} state={from}>Ver ficha</LinkButton>
-            {canUpdate && <LinkButton to={`/suppliers/${s.id}/edit`} state={from}>Editar</LinkButton>}
+            <LinkButton to={`/suppliers/${s.id}`} state={from}>{common('viewRecord')}</LinkButton>
+            {canUpdate && <LinkButton to={`/suppliers/${s.id}/edit`} state={from}>{common('edit')}</LinkButton>}
           </ListRowActions>
         )}
         data={data}
@@ -71,8 +81,8 @@ export function SuppliersListPage() {
         errorMessage={error ? getErrorMessage(error, { 404: NOT_AVAILABLE }) : null}
         onRetry={() => void refetch()}
         onPageChange={list.setPage}
-        emptyText="No hay proveedores para mostrar."
-        noResultsText="No hay resultados."
+        emptyText={t('noSuppliers')}
+        noResultsText={common('nothingFound')}
         filtered={list.hasFilters}
       />
     </>

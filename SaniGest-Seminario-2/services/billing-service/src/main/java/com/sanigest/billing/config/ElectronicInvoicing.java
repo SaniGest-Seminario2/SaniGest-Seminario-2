@@ -2,7 +2,7 @@ package com.sanigest.billing.config;
 
 import com.sanigest.billing.client.ElectronicInvoiceProvider;
 
-/** Proveedor de facturación electrónica del servicio, si hay uno. */
+/** The service's electronic invoicing provider, if there is one. */
 public class ElectronicInvoicing {
 
     private final ElectronicInvoiceProvider provider;
@@ -21,7 +21,7 @@ public class ElectronicInvoicing {
 
     public ElectronicInvoiceProvider provider() {
         if (provider == null) {
-            throw new IllegalStateException("No hay proveedor de facturación electrónica configurado");
+            throw new IllegalStateException("No electronic invoicing provider is configured");
         }
         return provider;
     }

@@ -2,15 +2,20 @@ package com.sanigest.purchasing.mappers;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
+import com.sanigest.contract.purchasing.v1.ImportSuppliersRequest;
+import com.sanigest.contract.purchasing.v1.ImportSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.ListSuppliersRequest;
 import com.sanigest.contract.purchasing.v1.ListSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.PageInfo;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
 import com.sanigest.contract.purchasing.v1.SupplierSummary;
 import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
+import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.ImportResult;
 import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.SupplierDetail;
 import com.sanigest.purchasing.dtos.SupplierQuery;
@@ -29,6 +34,7 @@ import jakarta.validation.Validator;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -37,9 +43,9 @@ import org.springframework.stereotype.Component;
 import static com.sanigest.purchasing.utils.Texts.blankToNull;
 
 /**
- * Traduce entre el contrato gRPC y el dominio. Valida la <b>forma</b> (Bean Validation y enums) y aplica los valores
- * por defecto del formulario: productos y servicios, contado y activo. Un enum {@code UNSPECIFIED} es "sin valor"
- * (en la categoría, "sin categoría"); uno desconocido es un error de validación. Un plazo 0 es "sin plazo".
+ * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation and enums) and
+ * applies the form's default values: products and services, cash and active. An {@code UNSPECIFIED} enum is "no
+ * value" (in the category, "no category"); an unknown one is a validation error. A term of 0 is "no term".
  */
 @Component
 public class SupplierGrpcMapper {
@@ -50,7 +56,7 @@ public class SupplierGrpcMapper {
         this.validator = validator;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public CreateSupplierCommand toCommand(CreateSupplierRequest request) {
         var errors = new ValidationErrors();
         var command = new CreateSupplierCommand(
@@ -76,10 +82,23 @@ public class SupplierGrpcMapper {
         return command;
     }
 
+    /** @throws ServiceException INVALID_ARGUMENT with {@code rows[i].campo: mensaje; ...} */
+    public List<CreateSupplierCommand> toCommands(ImportSuppliersRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        return ImportRows.map(request.getRowsList(),
+            row -> toCommand(row.toBuilder().setCompanyId(request.getCompanyId()).build()));
+    }
+
+    public ImportSuppliersResponse toResponse(ImportResult result) {
+        return ImportSuppliersResponse.newBuilder().setNewCount(result.newCount())
+            .addAllExistingRows(result.existing()).build();
+    }
+
     /**
-     * Mismos campos, valores por defecto y validaciones que el alta.
+     * Same fields, default values and validations as the creation.
      *
-     * @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}; NOT_FOUND si el id no es un UUID
+     * @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...}; NOT_FOUND if the id is not a
+     * UUID
      */
     public UpdateSupplierCommand toCommand(UpdateSupplierRequest request) {
         return new UpdateSupplierCommand(toSupplierId(request.getSupplierId()), request.getVersion(),
@@ -87,20 +106,20 @@ public class SupplierGrpcMapper {
     }
 
     /**
-     * Un id que no es un UUID no identifica a ningún proveedor: NOT_FOUND, como cualquier otro inexistente.
-     * {@code UUID.fromString} acepta formas abreviadas; se exige la forma canónica de 36 caracteres.
+     * An id that is not a UUID identifies no supplier: NOT_FOUND, like any other nonexistent one.
+     * {@code UUID.fromString} accepts abbreviated forms; the canonical 36-character form is required.
      */
     public UUID toSupplierId(String value) {
         try {
             UUID id = UUID.fromString(value);
             if (id.toString().equals(value.toLowerCase(Locale.ROOT))) return id;
         } catch (IllegalArgumentException ignored) {
-            // se informa abajo
+            // reported below
         }
         throw new ServiceException(ErrorCode.NOT_FOUND, SupplierService.NOT_FOUND);
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public SupplierQuery toQuery(ListSuppliersRequest request) {
         var errors = new ValidationErrors();
         var query = new SupplierQuery(
@@ -117,7 +136,7 @@ public class SupplierGrpcMapper {
         return query;
     }
 
-    /** @param outstanding {@code null} si el usuario no puede ver cuentas por pagar */
+    /** @param outstanding {@code null} if the user cannot see accounts payable */
     public SupplierSummary toSummary(Supplier supplier, BigDecimal outstanding) {
         return SupplierSummary.newBuilder()
             .setId(supplier.getId().toString())
@@ -181,7 +200,7 @@ public class SupplierGrpcMapper {
         return builder.build();
     }
 
-    /** Los enums del contrato llevan prefijo ({@code SUPPLY_TYPE_BOTH}); los del dominio no. */
+    /** The contract's enums have a prefix ({@code SUPPLY_TYPE_BOTH}); the domain's do not. */
     private static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
             String field, ValidationErrors errors) {
         String name = proto.name();

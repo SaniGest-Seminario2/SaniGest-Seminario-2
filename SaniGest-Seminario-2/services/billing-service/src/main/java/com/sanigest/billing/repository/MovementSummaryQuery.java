@@ -1,11 +1,14 @@
 package com.sanigest.billing.repository;
 
+import com.sanigest.billing.dtos.CashFlow;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.MovementSummary;
 import com.sanigest.billing.dtos.MovementSummary.CategoryTotal;
 import com.sanigest.billing.dtos.MovementSummary.DayFlow;
 import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.enums.MovementOrigin;
 import com.sanigest.billing.enums.MovementType;
+import com.sanigest.billing.policy.CashFlowPolicy;
 import com.sanigest.billing.policy.InvoiceCalculator;
 
 import jakarta.persistence.EntityManager;
@@ -16,14 +19,16 @@ import jakarta.persistence.criteria.Root;
 import java.math.BigDecimal;
 import java.text.Collator;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
 import org.springframework.stereotype.Repository;
 
 /**
- * Resumen de ingresos y egresos en tres consultas: flujo por día (los totales son su suma), egresos por categoría y
- * opciones del filtro Categoría. Las transferencias internas no suman.
+ * Income and expense summary in three queries: flow per day (the totals are its sum), expenses by category and
+ * options of the Categoría filter. Internal transfers and what is
+ * voided do not add up.
  */
 @Repository
 public class MovementSummaryQuery {
@@ -42,14 +47,38 @@ public class MovementSummaryQuery {
             byDay, expensesByCategory(query), categories(query.withoutCategory()));
     }
 
+    /** The same money in and out as {@link #summary}, by category and section, in the order in which they are presented. */
+    public List<CashFlow.Line> cashFlow(long companyId, LocalDate from, LocalDate to) {
+        var query = new MovementQuery(companyId, 0, 1, "", from, to, null, null, null, null);
+        var cb = entityManager.getCriteriaBuilder();
+        var criteria = cb.createTupleQuery();
+        var root = criteria.from(Movement.class);
+        Expression<MovementType> type = root.get("type");
+        Expression<String> category = root.get("category");
+        Expression<Boolean> manual = cb.<Boolean>selectCase()
+            .when(cb.equal(root.get("origin"), MovementOrigin.MANUAL), true).otherwise(false);
+        criteria.select(cb.tuple(type, category, manual, cb.sum(root.<BigDecimal>get("amount"))))
+            .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
+                cb.notEqual(type, MovementType.INTERNAL_TRANSFER), cb.isNull(root.get("voidedAt")))
+            .groupBy(type, category, manual);
+        return entityManager.createQuery(criteria).getResultList().stream()
+            .map(row -> new CashFlow.Line(CashFlowPolicy.activity(row.get(1, String.class)),
+                row.get(0, MovementType.class), row.get(1, String.class), money(row.get(3, BigDecimal.class)),
+                row.get(2, Boolean.class)))
+            .sorted(Comparator.comparing(CashFlow.Line::activity).thenComparing(CashFlow.Line::type)
+                .thenComparing(CashFlow.Line::total, Comparator.reverseOrder())
+                .thenComparing(CashFlow.Line::category))
+            .toList();
+    }
+
     private List<DayFlow> byDay(MovementQuery query) {
         var cb = entityManager.getCriteriaBuilder();
         var criteria = cb.createTupleQuery();
         var root = criteria.from(Movement.class);
         Expression<LocalDate> day = root.get("date");
-        criteria.multiselect(day, sumOf(MovementType.INCOME, root, cb), sumOf(MovementType.EXPENSE, root, cb))
+        criteria.select(cb.tuple(day, sumOf(MovementType.INCOME, root, cb), sumOf(MovementType.EXPENSE, root, cb)))
             .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
-                cb.notEqual(root.get("type"), MovementType.INTERNAL_TRANSFER))
+                cb.notEqual(root.get("type"), MovementType.INTERNAL_TRANSFER), cb.isNull(root.get("voidedAt")))
             .groupBy(day).orderBy(cb.asc(day));
         return entityManager.createQuery(criteria).getResultList().stream()
             .map(row -> new DayFlow(row.get(0, LocalDate.class), money(row.get(1, BigDecimal.class)),
@@ -63,9 +92,9 @@ public class MovementSummaryQuery {
         var root = criteria.from(Movement.class);
         Expression<String> category = root.get("category");
         Expression<BigDecimal> total = cb.sum(root.<BigDecimal>get("amount"));
-        criteria.multiselect(category, total)
+        criteria.select(cb.tuple(category, total))
             .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
-                cb.equal(root.get("type"), MovementType.EXPENSE))
+                cb.equal(root.get("type"), MovementType.EXPENSE), cb.isNull(root.get("voidedAt")))
             .groupBy(category).orderBy(cb.desc(total), cb.asc(category));
         return entityManager.createQuery(criteria).getResultList().stream()
             .map(row -> new CategoryTotal(row.get(0, String.class), money(row.get(1, BigDecimal.class))))
@@ -79,7 +108,7 @@ public class MovementSummaryQuery {
         criteria.select(root.get("category")).distinct(true)
             .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
                 cb.isNotNull(root.get("category")));
-        // Orden alfabético en español, sin depender de la intercalación de la base.
+        // Spanish alphabetical order, without depending on the database's collation.
         return entityManager.createQuery(criteria).getResultList().stream()
             .sorted(Collator.getInstance(Locale.of("es", "DO"))).toList();
     }

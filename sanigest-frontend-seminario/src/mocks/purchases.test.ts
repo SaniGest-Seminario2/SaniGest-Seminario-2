@@ -31,11 +31,12 @@ const purchase = (changes: Json = {}): Json => ({
   type: 'PURCHASE', supplierId: SUPPLIER, documentDate: '2026-12-10', receiptType: 'CREDITO_FISCAL', ncf: 'B0100000001', paymentCondition: 'CASH',
   status: 'REGISTERED', receptionStatus: 'PENDING',
   lines: [{ productId: PAPER, quantity: '10', unitCost: '250.00', discountPercent: '0.00', itbisRate: '18.00' }],
+  ...(changes.paymentCondition === 'CREDIT' ? {} : { paymentMethod: 'CASH', paymentAccount: '00000000-0000-4000-ac00-000100000000' }),
   ...changes,
 })
 
-describe('mock de compras y gastos', () => {
-  it('12 registros de ejemplo con nombres de los otros mocks; los borradores no cuentan en el resumen', async () => {
+describe('purchases and expenses mock', () => {
+  it('12 sample records with names from the other mocks; drafts do not count in the summary', async () => {
     const all = await list('?size=100')
     expect(all.totalElements).toBe(PURCHASES_SEED)
     expect(new Set(all.items.map((i) => i.type))).toEqual(new Set(['PURCHASE', 'EXPENSE', 'ASSET']))
@@ -43,14 +44,14 @@ describe('mock de compras y gastos', () => {
     expect(all.items.some((i) => i.paymentStatus === 'PARTIAL')).toBe(true)
     expect(all.items.map((i) => i.supplierName)).toContain('OfiCentro Dominicana')
     expect(all.items.map((i) => i.concept)).toContain('Papel bond A4')
-    // Ordenado por fecha descendente.
+    // Sorted by date descending.
     const dates = all.items.map((i) => i.documentDate as string)
     expect(dates).toEqual([...dates].sort().reverse())
     const drafts = await list('?status=DRAFT')
     expect(drafts.summary.total).toBe('0.00')
   })
 
-  it('el resumen cubre todo el filtro, no solo la página', async () => {
+  it('the summary covers the whole filter, not just the page', async () => {
     const whole = await list('?size=100')
     const paged = await list('?size=2')
     expect(paged.items).toHaveLength(2)
@@ -61,7 +62,7 @@ describe('mock de compras y gastos', () => {
     expect(sum(s.paid, s.outstanding)).toBe(sum(s.total))
   })
 
-  it('filtros: tipo, estado de pago, búsqueda y rango de fechas (inválido → 400)', async () => {
+  it('filters: type, payment status, search and date range (invalid → 400)', async () => {
     expect((await list('?type=EXPENSE')).items.every((i) => i.type === 'EXPENSE')).toBe(true)
     expect((await list('?status=PENDING')).items.every((i) => i.paymentStatus === 'PENDING' && i.status === 'REGISTERED')).toBe(true)
     expect((await list('?search=electricidad')).items.map((i) => i.concept)).toEqual(['Factura de electricidad de noviembre'])
@@ -72,7 +73,7 @@ describe('mock de compras y gastos', () => {
     expect(bad.data).toBe('from: Debe ser anterior o igual a to')
   })
 
-  it('alta: contado nace pagada y crédito pendiente con saldo = total; borrador sin estado de pago', async () => {
+  it('creation: cash starts paid and credit pending with balance = total; draft without payment status', async () => {
     const cash = (await call('POST', '', { body: purchase() })).data as Json
     expect(cash).toMatchObject({ number: 'CMP-000013', status: 'REGISTERED', paymentStatus: 'PAID', balance: '0.00', total: '2950.00' })
     expect((cash.lines as Json[])[0]).toMatchObject({ productName: 'Papel bond A4', itbis: '450.00' })
@@ -82,7 +83,7 @@ describe('mock de compras y gastos', () => {
     expect(draft).toMatchObject({ status: 'DRAFT', paymentStatus: null, balance: '0.00' })
   })
 
-  it('400 con el formato "campo: mensaje" y rutas de línea', async () => {
+  it('400 with the "field: message" format and line paths', async () => {
     const response = await call('POST', '', {
       body: purchase({
         paymentCondition: 'CREDIT', ncf: 'B01', expense: {},
@@ -100,7 +101,7 @@ describe('mock de compras y gastos', () => {
     expect(detail).toContain('ncf: Debe ser un NCF')
   })
 
-  it('Idempotency-Key: obligatoria; repetida devuelve el mismo registro sin crear otro', async () => {
+  it('Idempotency-Key: required; when repeated it returns the same record without creating another', async () => {
     expect((await call('POST', '', { body: purchase(), key: null })).status).toBe(400)
     const key = crypto.randomUUID()
     const [first, second] = await Promise.all([call('POST', '', { body: purchase(), key }), call('POST', '', { body: purchase(), key })])
@@ -108,7 +109,7 @@ describe('mock de compras y gastos', () => {
     expect((await list('?size=100')).totalElements).toBe(PURCHASES_SEED + 1)
   })
 
-  it('recepciones: suma lo recibido, no se duplica con la misma clave y no pasa de lo pendiente', async () => {
+  it('receptions: adds what was received, does not duplicate with the same key and does not exceed what is pending', async () => {
     const created = (await call('POST', '', { body: purchase() })).data as Json
     const path = `/${String(created.id)}/receptions`
     const body = (quantity: string, purchaseVersion: number, changes: Json = {}) =>
@@ -127,7 +128,7 @@ describe('mock de compras y gastos', () => {
     expect((await call('POST', path, { body: body('1', 2) })).status).toBe(409)
   })
 
-  it('registrar exige NCF, costo y fecha no futura; un borrador no', async () => {
+  it('registering requires NCF, cost and a date not in the future; a draft does not', async () => {
     const incomplete = { ncf: undefined, documentDate: '2999-01-01', lines: [{ productId: PAPER, quantity: '1', unitCost: '0.00', discountPercent: '0.00', itbisRate: '18.00' }] }
     const rejected = await call('POST', '', { body: purchase(incomplete) })
     expect(rejected.status).toBe(400)
@@ -136,7 +137,7 @@ describe('mock de compras y gastos', () => {
     expect((await call('POST', '', { body: purchase({ receptionStatus: 'PARTIAL' }) })).status).toBe(400)
   })
 
-  it('PUT: 409 por versión y por editar un registro; un borrador se puede registrar', async () => {
+  it('PUT: 409 by version and for editing a registered record; a draft can be registered', async () => {
     const all = await list('?size=100')
     const draftId = all.items.find((i) => i.status === 'DRAFT' && i.type === 'PURCHASE')?.id as string
     const registeredId = all.items.find((i) => i.status === 'REGISTERED')?.id as string

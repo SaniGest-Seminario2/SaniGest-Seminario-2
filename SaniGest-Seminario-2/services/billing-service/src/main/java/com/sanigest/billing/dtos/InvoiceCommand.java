@@ -1,5 +1,7 @@
 package com.sanigest.billing.dtos;
 
+import com.sanigest.billing.entity.SaleTaxes;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
@@ -9,8 +11,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Campos editables de una factura, comunes al alta y la edición. Lo construye el mapper gRPC y lo valida
- * {@code InvoicePolicy}; los importes y el NCF no viajan: los asigna el servicio.
+ * Editable fields of an invoice, common to creation and editing. The gRPC mapper builds it and
+ * {@code InvoicePolicy} validates it; the amounts and the NCF do not travel: the service assigns them.
+ *
+ * @param incomeType {@code null}: from operations
+ * @param taxes      {@code null}: none
  */
 public record InvoiceCommand(
     long companyId,
@@ -21,29 +26,26 @@ public record InvoiceCommand(
     LocalDate dueDate,
     String notes,
     InvoiceStatus status,
-    List<InvoiceLineCommand> lines
+    List<InvoiceLineCommand> lines,
+    CashPayment cashPayment,
+    IncomeType incomeType,
+    SaleTaxes taxes
 ) {
 
     public InvoiceCommand {
         lines = lines == null ? List.of() : List.copyOf(lines);
+        cashPayment = cashPayment == null ? CashPayment.NONE : cashPayment;
+        incomeType = incomeType == null ? IncomeType.OPERATIONS : incomeType;
+        taxes = taxes == null ? SaleTaxes.NONE : taxes;
     }
 
-    /**
-     * Las mismas líneas con el precio unitario del catálogo: el precio no lo decide quien factura (para rebajar está el
-     * descuento). Los productos que no estén en {@code prices} conservan la línea tal cual (ya tienen su error).
-     */
+    /** See {@link InvoiceLineCommand#withUnitPrices}. */
     public InvoiceCommand withUnitPrices(java.util.Map<UUID, java.math.BigDecimal> prices) {
-        var priced = lines.stream()
-            .map(l -> prices.containsKey(l.productId())
-                ? new InvoiceLineCommand(l.productId(), l.quantity(), prices.get(l.productId()), l.discountPercent(),
-                    l.itbisRate(), l.itbisExempt())
-                : l)
-            .toList();
         return new InvoiceCommand(companyId, customerId, receiptType, paymentCondition, issueDate, dueDate, notes,
-            status, priced);
+            status, InvoiceLineCommand.withUnitPrices(lines, prices), cashPayment, incomeType, taxes);
     }
 
-    /** Sin notas: un log accidental no debe registrar datos fiscales. */
+    /** Without notes: an accidental log must not record fiscal data. */
     @Override
     public String toString() {
         return "InvoiceCommand[companyId=" + companyId + ", status=" + status + "]";

@@ -1,17 +1,19 @@
 package com.sanigest.catalog.enums;
 
 /**
- * Permisos de Company Service ({@code CompanyPermission}) que usa este servicio. Los nombres deben coincidir
- * exactamente: Company Service responde INVALID_ARGUMENT ante un nombre desconocido. La matriz rol → permiso vive allí
- * (docs/company-rbac.md), nunca aquí.
+ * Company Service permissions ({@code CompanyPermission}) that this service uses. The names must match
+ * exactly: Company Service answers INVALID_ARGUMENT to an unknown name. The role → permission matrix lives there
+ * (docs/company-rbac.md), never here.
  */
 public enum CatalogPermission {
     PRODUCTS_READ,
-    /** Costo, beneficio, margen y valor de las existencias; sin él, las lecturas llegan sin esos importes. */
+    /** Cost, profit, margin and stock value; without it, reads come without those amounts. */
     PRODUCTS_COST_READ,
     PRODUCTS_CREATE, PRODUCTS_UPDATE,
-    /** Historial de existencias. */
+    /** Stock history. */
     INVENTORY_READ,
-    /** Reservar existencias: quien puede emitir la factura puede apartar lo que vende. */
+    /** Adjusting stock and recording physical counts. */
+    INVENTORY_MANAGE,
+    /** Reserving stock: whoever can issue the invoice can set aside what they sell. */
     INVOICES_CREATE
 }

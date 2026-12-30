@@ -8,18 +8,18 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Cliente confidencial con el que User Service comprueba y cambia contraseñas en Keycloak (docs/user-profile.md). El
- * secreto llega por variable de entorno y no tiene valor por defecto.
+ * Confidential client with which User Service checks and changes passwords in Keycloak (docs/user-profile.md). The
+ * secret arrives through an environment variable and has no default value.
  *
- * @param serverUrl raíz de Keycloak, sin {@code /realms} ni barra final
- * @param timeout   límite de cada petición; un cambio hace varias y todas deben caber en el deadline del Gateway
+ * @param serverUrl Keycloak's root, without {@code /realms} or a trailing slash
+ * @param timeout   limit of each request; a change makes several and all of them must fit in the Gateway's deadline
  */
 @ConfigurationProperties("sanigest.keycloak")
 public record KeycloakAccountProperties(URI serverUrl, String realm, String clientId, String clientSecret,
                                         @DefaultValue("3s") Duration timeout) {
 
     public KeycloakAccountProperties {
-        Objects.requireNonNull(serverUrl, "sanigest.keycloak.server-url es obligatorio");
+        Objects.requireNonNull(serverUrl, "sanigest.keycloak.server-url is required");
         requireText(realm, "realm");
         requireText(clientId, "client-id");
         requireText(clientSecret, "client-secret");
@@ -27,11 +27,11 @@ public record KeycloakAccountProperties(URI serverUrl, String realm, String clie
 
     private static void requireText(String value, String name) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("sanigest.keycloak." + name + " es obligatorio");
+            throw new IllegalArgumentException("sanigest.keycloak." + name + " is required");
         }
     }
 
-    /** Sin el secreto. */
+    /** Without the secret. */
     @Override
     public String toString() {
         return "KeycloakAccountProperties[serverUrl=" + serverUrl + ", realm=" + realm + ", clientId=" + clientId + "]";

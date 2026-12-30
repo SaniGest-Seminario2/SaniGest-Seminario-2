@@ -27,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class RateLimitWebFilterTest {
 
-    /** 10 s dentro de la ventana de 1 min que empieza en el minuto 1000. */
+    /** 10 s into the 1-min window that starts at minute 1000. */
     static final Clock CLOCK = Clock.fixed(Instant.ofEpochMilli(1000 * 60_000L + 10_000), ZoneOffset.UTC);
 
     static class FakeLimiter implements RequestCounter {
@@ -74,7 +74,7 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void dejaPasarHastaElLimiteYLuegoResponde429ConRetryAfter() {
+    void allowsUpToTheLimitAndThenAnswers429WithRetryAfter() {
         var filter = filter(2, 10);
         filter.filter(get("ana"), chain).block();
         filter.filter(get("ana"), chain).block();
@@ -85,12 +85,12 @@ class RateLimitWebFilterTest {
         var response = (org.springframework.mock.http.server.reactive.MockServerHttpResponse) third.getResponse();
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(response.getHeaders().getFirst("Retry-After")).isEqualTo("50");
-        assertThat(response.getBodyAsString().block()).contains(RateLimitWebFilter.MESSAGE);
+        assertThat(response.getBodyAsString().block()).contains(RateLimitWebFilter.MESSAGE, "\"code\":\"rateLimited\"");
         assertThat(meters.counter("gateway.rate_limit.rejected").count()).isEqualTo(1);
     }
 
     @Test
-    void cadaUsuarioTieneSuPropioCupo() {
+    void eachUserHasTheirOwnQuota() {
         var filter = filter(1, 10);
         filter.filter(get("ana"), chain).block();
         filter.filter(get("luis"), chain).block();
@@ -99,7 +99,7 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void lasEscriturasTienenUnLimiteAparteYCuentanEnElTotal() {
+    void writesHaveASeparateLimitAndCountTowardsTheTotal() {
         var filter = filter(10, 1);
         filter.filter(post("ana"), chain).block();
         filter.filter(post("ana"), chain).block();
@@ -113,7 +113,7 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void laClaveNoContieneElSubjectEnClaroEIncluyeLaVentana() {
+    void theKeyDoesNotContainThePlainSubjectAndIncludesTheWindow() {
         filter(10, 10).filter(get("ana@example.com"), chain).block();
 
         assertThat(limiter.counts.keySet()).singleElement().satisfies(key -> {
@@ -123,7 +123,7 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void sinUsuarioAutenticadoNoCuentaNiTocaRedis() {
+    void withoutAnAuthenticatedUserItNeitherCountsNorTouchesRedis() {
         filter(1, 1).filter(get(null), chain).block();
         filter(1, 1).filter(get(null), chain).block();
 
@@ -132,8 +132,8 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void siRedisFallaLaSolicitudSigue() {
-        limiter.failure = new IllegalStateException("redis caido");
+    void ifRedisFailsTheRequestGoesOn() {
+        limiter.failure = new IllegalStateException("redis down");
         filter(1, 1).filter(post("ana"), chain).block();
 
         assertThat(passed).hasValue(1);
@@ -141,7 +141,7 @@ class RateLimitWebFilterTest {
     }
 
     @Test
-    void siRedisTardaMasQueElTimeoutLaSolicitudSigue() {
+    void ifRedisTakesLongerThanTheTimeoutTheRequestGoesOn() {
         limiter.delay = Duration.ofSeconds(2);
         filter(1, 1).filter(get("ana"), chain).block(Duration.ofSeconds(5));
 

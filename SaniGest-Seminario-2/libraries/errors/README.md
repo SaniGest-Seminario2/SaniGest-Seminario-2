@@ -1,9 +1,9 @@
-# Manejo compartido de errores
+# Shared error handling
 
-La libreria `com.sanigest:errors` define categorias comunes (`ErrorCode`), `ServiceException` y conversiones para gRPC y HTTP. Agregue la dependencia al servicio y lance una excepcion clasificada cuando el mensaje sea seguro para el cliente:
+The `com.sanigest:errors` library defines common categories (`ErrorCode`), `ServiceException` and conversions for gRPC and HTTP. Add the dependency to the service and throw a classified exception when the message is safe for the client:
 
 ```java
 throw new ServiceException(ErrorCode.NOT_FOUND, "Company not found");
 ```
 
-En el limite gRPC utilice `ErrorMapper.toGrpc(error)`. En el gateway, `ErrorMapper.toHttp(status)` proporciona el codigo HTTP, mensaje y detalles para `ApiResponse.error`. Los errores inesperados y los errores internos no exponen sus detalles. Registre las excepciones inesperadas en el servicio que las captura. La libreria no instala manejadores globales automaticamente; cada punto de entrada debe usar el conversor apropiado.
+At the gRPC boundary use `ErrorMapper.toGrpc(error)`. In the gateway, `ErrorMapper.toHttp(status)` provides the HTTP code, message and details for `ApiResponse.error`. Unexpected errors and internal errors do not expose their details. Log unexpected exceptions in the service that catches them. The library does not install global handlers automatically; each entry point must use the appropriate converter.

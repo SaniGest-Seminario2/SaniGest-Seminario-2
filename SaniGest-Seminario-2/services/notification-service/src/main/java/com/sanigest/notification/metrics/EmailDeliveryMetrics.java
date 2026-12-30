@@ -12,8 +12,8 @@ import org.springframework.stereotype.Component;
 import com.sanigest.notification.enums.MailDeliveryFailure;
 
 /**
- * Métricas de entrega SMTP. Etiquetas acotadas: {@code mode}, {@code errorCategory} ({@link MailDeliveryFailure}),
- * {@code disposition} y {@code result}. Nunca correo, token, invitationId, notificationId, Message-ID ni empresa.
+ * SMTP delivery metrics. Bounded labels: {@code mode}, {@code errorCategory} ({@link MailDeliveryFailure}),
+ * {@code disposition} and {@code result}. Never email, token, invitationId, notificationId, Message-ID or company.
  * <ul>
  *   <li>{@code sanigest.notification.email.accepted{mode}}</li>
  *   <li>{@code sanigest.notification.email.failure{errorCategory,disposition}}</li>
@@ -33,7 +33,7 @@ public class EmailDeliveryMetrics {
 
     public void accepted(MailDeliveryMode mode, Duration duration) {
         Counter.builder("sanigest.notification.email.accepted")
-            .description("Correos aceptados por el servidor SMTP (en CAPTURE: capturados por Mailpit)")
+            .description("Emails accepted by the SMTP server (in CAPTURE: captured by Mailpit)")
             .tag("mode", mode.name())
             .register(registry).increment();
         timer("ACCEPTED").record(duration);
@@ -41,19 +41,19 @@ public class EmailDeliveryMetrics {
 
     public void failure(MailDeliveryFailure failure, Duration duration) {
         Counter.builder("sanigest.notification.email.failure")
-            .description("Correos no aceptados por el servidor SMTP o con resultado desconocido")
+            .description("Emails not accepted by the SMTP server or with an unknown result")
             .tag("errorCategory", failure.name())
             .tag("disposition", failure.disposition().name())
             .register(registry).increment();
         if (failure == MailDeliveryFailure.MAIL_CONNECTION_FAILED || failure == MailDeliveryFailure.MAIL_CONNECTION_TIMEOUT) {
             Counter.builder("sanigest.notification.email.connection.failure")
-                .description("Fallos de conexión con el servidor SMTP")
+                .description("Connection failures with the SMTP server")
                 .tag("errorCategory", failure.name())
                 .register(registry).increment();
         }
         if (failure.disposition() == MailDeliveryFailure.Disposition.UNKNOWN) {
             Counter.builder("sanigest.notification.email.delivery.unknown")
-                .description("Envíos cuyo resultado es desconocido (el servidor pudo aceptar el mensaje)")
+                .description("Sends whose result is unknown (the server may have accepted the message)")
                 .register(registry).increment();
         }
         timer("FAILED").record(duration);
@@ -61,7 +61,7 @@ public class EmailDeliveryMetrics {
 
     private Timer timer(String result) {
         return Timer.builder("sanigest.notification.email.duration")
-            .description("Duración de un intento de entrega SMTP")
+            .description("Duration of an SMTP delivery attempt")
             .tag("result", result)
             .register(registry);
     }

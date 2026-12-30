@@ -6,7 +6,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-/** Matriz llamador → métodos: deniega por defecto y rechaza configuraciones ambiguas. */
+/** Caller → methods matrix: denies by default and rejects ambiguous configurations. */
 class ServiceAuthenticationPropertiesTest {
 
     private static final ServiceAuthenticationProperties.Caller GATEWAY = new ServiceAuthenticationProperties.Caller(

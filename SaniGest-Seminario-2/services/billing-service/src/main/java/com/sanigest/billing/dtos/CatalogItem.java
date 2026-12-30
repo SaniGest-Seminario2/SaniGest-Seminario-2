@@ -5,15 +5,21 @@ import com.sanigest.billing.enums.ProductType;
 import java.math.BigDecimal;
 
 /**
- * Lo que una línea de factura necesita de un artículo del catálogo: nombre y tipo (se guardan), si está activo, sus
- * existencias y su precio de venta. {@code type} es {@code null} si Catalog Service devolvió un tipo desconocido.
- * {@code stock} es {@code null} si el artículo no controla existencias (servicios y productos sin inventario): entonces
- * no se limita. {@code price} es el precio sin ITBIS que usa la factura; {@code null} solo fuera de
- * {@code CatalogProductClient} (que siempre lo informa o falla).
+ * What an invoice line needs from a catalog item: name and type (they are stored), whether it is active, its stock and
+ * its sale price. {@code type} is {@code null} if Catalog Service returned an unknown type. {@code stock} is
+ * {@code null} if the item does not track stock (services and products without inventory): then it is not limited.
+ * {@code price} is the price without ITBIS that the invoice uses; {@code null} only outside
+ * {@code CatalogProductClient} (which always provides it or fails). {@code unit} is the catalog's unit of measure
+ * ({@code UNIT}, {@code HOUR}...).
  */
-public record CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price) {
+public record CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price,
+        String unit) {
 
-    /** Artículo sin control de existencias ni precio. */
+    public CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price) {
+        this(name, type, active, stock, price, null);
+    }
+
+    /** Item without stock tracking or price. */
     public CatalogItem(String name, ProductType type, boolean active) {
         this(name, type, active, null, null);
     }

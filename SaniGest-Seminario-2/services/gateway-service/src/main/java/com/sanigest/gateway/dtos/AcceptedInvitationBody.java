@@ -3,9 +3,9 @@ package com.sanigest.gateway.dtos;
 import java.time.Instant;
 
 /**
- * Representación REST de una invitación aceptada. Solo metadatos: nunca el token, su hash, material cifrado, el
- * enlace ni el JWT. {@code membershipStatus} es el estado actual de la membresía; {@code userId} es el UUID interno
- * de User Service.
+ * REST representation of an accepted invitation. Metadata only: never the token, its hash, encrypted material, the
+ * link or the JWT. {@code membershipStatus} is the membership's current status; {@code userId} is User Service's
+ * internal UUID.
  */
 public record AcceptedInvitationBody(
     String invitationId,

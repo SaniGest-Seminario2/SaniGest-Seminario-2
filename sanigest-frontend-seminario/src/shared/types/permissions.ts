@@ -1,14 +1,14 @@
 /**
- * Permisos que usa el frontend (los nombres coinciden con `CompanyPermission` de Company Service). Tiparlos evita que
- * un error de escritura oculte una pantalla para siempre sin que nadie lo note: `usePermission('MEMBER_READ')` no
- * compila. Agregar aquí solo los que alguna pantalla consulte.
+ * Permissions the frontend uses (the names match Company Service's `CompanyPermission`). Typing them prevents a
+ * misspelling from hiding a screen forever without anyone noticing: `usePermission('MEMBER_READ')` does not compile.
+ * Add here only the ones some screen checks.
  */
 export const PERMISSIONS = [
   'COMPANY_READ',
   'COMPANY_OWNERSHIP_TRANSFER',
   'COMPANY_SETTINGS_READ',
   'COMPANY_SETTINGS_UPDATE',
-  // Suscripción a SaniGest: pagar y cambiar el plan es solo del propietario.
+  // Subscription to SaniGest: paying and changing the plan belong only to the owner.
   'SUBSCRIPTION_READ',
   'SUBSCRIPTION_MANAGE',
   'MEMBERS_READ',
@@ -26,48 +26,55 @@ export const PERMISSIONS = [
   'SUPPLIERS_CREATE',
   'SUPPLIERS_UPDATE',
   'PRODUCTS_READ',
-  // Costo, beneficio, margen y valor de existencias: BILLER y CASHIER no lo tienen (el servidor los omite).
+  // Cost, profit, margin and stock value: BILLER, CASHIER and SELLER do not have it (the server omits them).
   'PRODUCTS_COST_READ',
   'PRODUCTS_CREATE',
   'PRODUCTS_UPDATE',
-  // Historial de existencias de un producto: lo tienen todos los roles.
+  // Stock history of a product: all the roles have it.
   'INVENTORY_READ',
-  // Compras y activos (PURCHASES_*) y gastos (EXPENSES_*): ver src/features/purchases/api/contract.md.
+  // Adjustments and physical count: OWNER, ADMIN and PURCHASING_MANAGER.
+  'INVENTORY_MANAGE',
+  // Purchases and assets (PURCHASES_*) and expenses (EXPENSES_*): see src/features/purchases/api/contract.md.
   'PURCHASES_READ',
   'PURCHASES_CREATE',
   'PURCHASES_UPDATE',
   'EXPENSES_READ',
   'EXPENSES_CREATE',
   'EXPENSES_UPDATE',
-  // Ventas (src/features/sales/api/contract.md): consulta de facturas emitidas.
+  // Sales (src/features/sales/api/contract.md): query of issued invoices.
   'SALES_READ',
-  // Dashboard (docs/analytics-api.md del backend): lo tienen OWNER, ADMIN, ACCOUNTANT y VIEWER.
+  // Dashboard (the backend's docs/analytics-api.md): OWNER, ADMIN, ACCOUNTANT and VIEWER have it.
   'REPORTS_READ',
-  // Proyección y alertas: los mismos roles que REPORTS_READ, pero solo si el plan de la empresa es Pro.
+  // Projection and alerts: the same roles as REPORTS_READ, but only if the company's plan is Pro.
   'INSIGHTS_READ',
-  // Descargar datos (CSV de ventas): OWNER, ADMIN y ACCOUNTANT.
+  // Downloading data (sales CSV): OWNER, ADMIN and ACCOUNTANT.
   'REPORTS_EXPORT',
-  // Facturación: Company Service no define INVOICES_UPDATE; editar un borrador exige INVOICES_CREATE
-  // (src/features/invoices/api/contract.md). INVOICES_CANCEL es de la anulación, que aún no existe.
+  // Invoicing: Company Service does not define INVOICES_UPDATE; editing a draft requires
+  // INVOICES_CREATE (src/features/invoices/api/contract.md).
   'INVOICES_READ',
   'INVOICES_CREATE',
-  // Reenviar a la DGII una factura rechazada; se conserva con la suscripción vencida.
+  // Resending a rejected invoice to the DGII; it is kept with an expired subscription.
   'INVOICES_RESEND',
-  // Cuentas por cobrar y cobros (src/features/receivables/api/contract.md). RECEIVABLES_MANAGE aún no tiene pantalla;
-  // PAYMENTS_CANCEL (anular cobros) queda fuera de alcance.
+  // Issuing credit notes (that is how an issued invoice is voided): OWNER and ADMIN.
+  'INVOICES_CANCEL',
+  // Accounts receivable and collections (src/features/receivables/api/contract.md).
+  // RECEIVABLES_MANAGE: opening balances.
   'RECEIVABLES_READ',
   'RECEIVABLES_MANAGE',
   'PAYMENTS_READ',
   'PAYMENTS_CREATE',
-  // Cuentas por pagar y pagos a proveedores (src/features/payables/api/contract.md). PAYABLES_MANAGE registra pagos
-  // (propuesta: no hay un PAYMENTS_* del lado de proveedores).
+  // Accounts payable and supplier payments (src/features/payables/api/contract.md). PAYABLES_MANAGE records
+  // payments (proposal: there is no PAYMENTS_* on the supplier side).
   'PAYABLES_READ',
   'PAYABLES_MANAGE',
-  // Caja (src/features/cash/api/contract.md): historial de turnos de todos los cajeros.
+  // Cash register (src/features/cash/api/contract.md): shift history of all the cashiers.
   'CASH_SESSIONS_READ',
-  // Ingresos y egresos (src/features/movements/api/contract.md): FINANCE_MANAGE registra movimientos manuales.
+  // Income and expenses (src/features/movements/api/contract.md): FINANCE_MANAGE records manual movements.
   'FINANCE_READ',
   'FINANCE_MANAGE',
+  // Month close (the backend's docs/month-close.md): closing, OWNER, ADMIN and ACCOUNTANT; reopening, OWNER and ADMIN.
+  'MONTHS_CLOSE',
+  'MONTHS_REOPEN',
 ] as const
 
 export type Permission = (typeof PERMISSIONS)[number]

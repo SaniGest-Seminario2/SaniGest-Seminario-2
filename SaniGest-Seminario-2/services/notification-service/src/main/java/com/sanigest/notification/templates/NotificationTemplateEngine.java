@@ -17,19 +17,19 @@ import com.sanigest.notification.dtos.TemplateIdentifier;
 import com.sanigest.notification.metrics.RenderingMetrics;
 
 /**
- * Renderiza plantillas del {@link NotificationTemplateCatalog}, en HTML y en texto plano, con dos motores Thymeleaf
- * independientes (ver {@code NotificationTemplateConfiguration}): uno solo resuelve {@code *.html} en modo HTML y el
- * otro solo {@code *.txt} en modo TEXT, así una plantilla nunca se procesa en el modo equivocado.
+ * Renders templates of the {@link NotificationTemplateCatalog}, in HTML and in plain text, with two independent Thymeleaf engines
+ * (see {@code NotificationTemplateConfiguration}): one only resolves {@code *.html} in HTML mode and the other only {@code *.txt} in
+ * TEXT mode, so a template is never processed in the wrong mode.
  * <p>
- * Responsabilidades: resolver la plantilla autorizada, comprobar que existe, validar las variables y renderizar.
- * <b>No</b> recupera secretos, no consulta PostgreSQL, no genera enlaces, no envía correos y no cambia estados.
+ * Responsibilities: resolve the authorized template, check that it exists, validate the variables and render. It does <b>not</b>
+ * recover secrets, query PostgreSQL, generate links, send emails or change statuses.
  * <p>
- * <b>Variables</b>: exactamente las que declara el catálogo, todas {@link String} no vacíos y sin caracteres de
- * control. No se aceptan objetos (entidades, beans, mapas anidados): el contexto de la plantilla solo ve valores, y los
- * valores nunca se evalúan como expresiones. En HTML las plantillas usan {@code th:text}/{@code th:href}, que escapan
- * el contenido; {@code th:utext} está prohibido para datos externos.
+ * <b>Variables</b>: only the ones the catalog declares, with all the required ones; all of them non-empty {@link String}s without
+ * control characters. Objects are not accepted (entities, beans, nested maps): the template's context only sees values, and values
+ * are never evaluated as expressions. In HTML the templates use {@code th:text}/{@code th:href}, which escape the content;
+ * {@code th:utext} is forbidden for external data.
  * <p>
- * Los errores no incluyen variables ni contenido renderizado, y no se registra el contenido.
+ * The errors include neither variables nor rendered content, and the content is not logged.
  */
 public class NotificationTemplateEngine {
 
@@ -55,12 +55,12 @@ public class NotificationTemplateEngine {
         this.metrics = Objects.requireNonNull(metrics, "metrics");
     }
 
-    /** @throws NotificationRenderingException sin contenido en el mensaje */
+    /** @throws NotificationRenderingException without content in the message */
     public String renderHtml(TemplateIdentifier template, Map<String, ?> variables) {
         return render(Format.HTML, template, variables);
     }
 
-    /** @throws NotificationRenderingException sin contenido en el mensaje */
+    /** @throws NotificationRenderingException without content in the message */
     public String renderText(TemplateIdentifier template, Map<String, ?> variables) {
         return render(Format.TEXT, template, variables);
     }
@@ -70,7 +70,7 @@ public class NotificationTemplateEngine {
         String resource = format == Format.HTML ? resolved.htmlResource() : resolved.textResource();
         if (classLoader.getResource(NotificationTemplateCatalog.ROOT + resource) == null) {
             metrics.templateNotFound(template.key());
-            log.error("Plantilla no encontrada en el classpath: template={}, format={}", template, format);
+            log.error("Template not found on the classpath: template={}, format={}", template, format);
             throw new NotificationRenderingException(RenderingFailure.TEMPLATE_NOT_FOUND);
         }
         Map<String, Object> values = validate(resolved, variables);
@@ -78,8 +78,8 @@ public class NotificationTemplateEngine {
         try {
             output = (format == Format.HTML ? html : text).process(resource, new Context(template.locale(), values));
         } catch (RuntimeException e) {
-            // Solo el tipo: el mensaje de Thymeleaf/SpEL puede citar fragmentos de la plantilla o valores.
-            log.error("Fallo al renderizar la plantilla: template={}, format={}, error={}", template, format,
+            // Only the type: Thymeleaf's/SpEL's message may quote fragments of the template or values.
+            log.error("Failed to render the template: template={}, format={}, error={}", template, format,
                 e.getClass().getSimpleName());
             throw new NotificationRenderingException(RenderingFailure.TEMPLATE_RENDERING_FAILED);
         }
@@ -90,13 +90,15 @@ public class NotificationTemplateEngine {
     }
 
     private static Map<String, Object> validate(ResolvedTemplate template, Map<String, ?> variables) {
-        if (variables == null || !variables.keySet().equals(template.variables())) {
+        if (variables == null || !variables.keySet().containsAll(template.variables()) || !variables.keySet().stream()
+                .allMatch(name -> template.variables().contains(name) || template.optional().contains(name))) {
             throw new NotificationRenderingException(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
         var values = new LinkedHashMap<String, Object>();
         for (var entry : variables.entrySet()) {
             if (!(entry.getValue() instanceof String value) || value.isBlank() || value.length() > VARIABLE_MAX_LENGTH
-                || CONTROL.matcher(value).find()) {
+                || CONTROL.matcher(NotificationTemplateCatalog.MULTILINE.contains(entry.getKey())
+                    ? value.replace("\n", "") : value).find()) {
                 throw new NotificationRenderingException(RenderingFailure.INVALID_TEMPLATE_DATA);
             }
             values.put(entry.getKey(), value);

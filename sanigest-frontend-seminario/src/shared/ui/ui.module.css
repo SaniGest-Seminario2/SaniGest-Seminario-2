@@ -1,55 +1,53 @@
-/* === Botones === */
+/* === Buttons === */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
+  min-height: 40px;
+  padding: 8px 16px;
   cursor: pointer;
   border: 1px solid transparent;
-  text-decoration: none;
-}
-.button:disabled {
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-/* `.primary` de la maqueta (main.css). */
-.primary {
-  padding: 12px 17px;
-  border: 0;
   border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
   font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.primary {
   background: var(--color-primary);
   color: var(--color-white);
+  box-shadow: var(--shadow-control);
 }
 .primary:hover:not(:disabled) {
   background: var(--color-primary-hover);
 }
-/* `.btn-secondary` de la maqueta (main.css): letra heredada, sin negrita. */
 .secondary {
-  padding: 10px 14px;
-  font: inherit;
-  cursor: pointer;
-  border-radius: var(--radius);
   background: var(--color-white);
   color: var(--color-text);
   border-color: var(--color-border);
+  box-shadow: var(--shadow-control);
 }
 .secondary:hover:not(:disabled) {
   background: var(--color-bg);
+  border-color: color-mix(in srgb, var(--color-focus) 45%, var(--color-border));
 }
 .link {
+  min-height: 0;
   background: none;
   color: var(--color-link);
   padding: 0;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
+}
+.link:hover:not(:disabled) {
+  text-decoration: underline;
 }
 .danger {
-  padding: 10px 17px;
-  border-radius: var(--radius);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
   background: var(--color-error);
   color: var(--color-white);
 }
@@ -59,54 +57,75 @@
 .block {
   width: 100%;
 }
+/* Return link, above a record's title. */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--color-link);
+}
+@media print {
+  .back {
+    display: none;
+  }
+}
 
-/* === Campos === */
+/* === Fields === */
 .field {
   display: grid;
-  gap: 7px;
-  /* Si el campo vecino es más alto (ayuda o error), el espacio sobra abajo en vez de estirar el control. */
+  gap: 6px;
+  /* If the neighboring field is taller (help or error), the extra space goes below instead of stretching the control. */
   align-content: start;
 }
 .label {
-  font-weight: 500;
-  /* Solo el texto es clicable, no toda la fila. */
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  /* Only the text is clickable, not the whole row. */
   justify-self: start;
 }
 .required {
   color: var(--color-error);
   margin-left: 2px;
 }
+/* The look is in `styles/global.css`, common to all the controls. */
 .control {
   width: 100%;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-white);
-  color: var(--color-text);
 }
 .control::placeholder {
-  color: var(--color-text-muted);
+  color: var(--color-text-soft);
   opacity: 1;
-}
-.control:focus {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
 }
 .control[aria-invalid='true'] {
   border-color: var(--color-error);
 }
+.control[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-error) 20%, transparent);
+}
+textarea.control {
+  resize: vertical;
+  line-height: 1.5;
+}
 .hint {
   font-size: var(--font-size-xs);
+  line-height: 1.45;
   color: var(--color-text-muted);
   margin: 0;
 }
 .error {
   font-size: var(--font-size-xs);
+  font-weight: 500;
   color: var(--color-error-text);
   margin: 0;
 }
 
-/* === Contenedores === */
+/* === Containers === */
 .panel {
   background: var(--color-white);
   border: 1px solid var(--color-border);
@@ -125,21 +144,36 @@
 }
 
 .alert {
-  border-radius: var(--radius);
+  display: flex;
+  gap: var(--space-3);
+  border-radius: var(--radius-sm);
   padding: var(--space-3) var(--space-4);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
   border: 1px solid transparent;
   margin: 0 0 var(--space-4);
 }
 .alert p {
   margin: 0;
 }
+.alertIcon {
+  flex: none;
+  /* Centered with the first line of text. */
+  height: 1.5em;
+}
+.alertBody {
+  flex: 1;
+  min-width: 0;
+}
 .alert-info {
   background: var(--color-info-bg);
   color: var(--color-info-text);
+  border-color: color-mix(in srgb, var(--color-info-text) 16%, transparent);
 }
 .alert-success {
   background: var(--color-success-bg);
   color: var(--color-success-text);
+  border-color: color-mix(in srgb, var(--color-success) 24%, transparent);
 }
 .alert-error {
   background: var(--color-error-bg);
@@ -154,8 +188,10 @@
 .badge {
   display: inline-block;
   border-radius: var(--radius-pill);
-  padding: 4px 10px;
-  font-size: 13px;
+  padding: 3px 10px;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  white-space: nowrap;
   font-weight: 600;
 }
 .badge-neutral {
@@ -198,7 +234,10 @@
     animation-duration: 2s;
   }
 }
+/* It is only seen if the wait goes over 200 ms: a skeleton that lasts an instant looks like a flicker. */
+@keyframes reveal { from { visibility: hidden; } }
 .spinner-block {
+  animation: reveal 0.01s 0.2s backwards;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -211,6 +250,17 @@
   padding: var(--space-6) var(--space-4);
   color: var(--color-text-muted);
 }
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto var(--space-4);
+  border-radius: 50%;
+  background: var(--color-info-bg);
+  color: var(--color-link);
+  font-size: 20px;
+}
 .empty h2 {
   color: var(--color-text);
   font-size: var(--font-size-subtitle);
@@ -219,12 +269,13 @@
 
 .actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 10px;
   flex-wrap: wrap;
 }
 
-/* === Monto (MoneyInput) === */
+/* === Amount (MoneyInput) === */
 .money {
   position: relative;
 }
@@ -237,17 +288,18 @@
   font-weight: 600;
   pointer-events: none;
 }
-.moneyControl {
+.control.moneyControl {
   padding-left: 48px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-/* === Casilla en línea (`.sg-form .sg-check` de la maqueta) === */
+/* === Inline checkbox (`.sg-form .sg-check` of the mockup) === */
 .check {
   display: flex;
   align-items: center;
   gap: 9px;
+  font-size: var(--font-size-sm);
   font-weight: 500;
   justify-self: start;
 }

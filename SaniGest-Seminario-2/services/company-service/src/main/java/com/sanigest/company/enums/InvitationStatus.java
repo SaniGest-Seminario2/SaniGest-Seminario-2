@@ -1,26 +1,26 @@
 package com.sanigest.company.enums;
 
 /**
- * Ciclo de vida de una invitación empresarial. Se persiste como texto (EnumType.STRING), nunca por ordinal.
+ * Life cycle of a company invitation. It is persisted as text (EnumType.STRING), never by ordinal.
  * <p>
- * Solo PENDING es no terminal. Una invitación ACCEPTED, EXPIRED, REVOKED o DECLINED nunca vuelve a PENDING:
- * para invitar de nuevo al destinatario se crea una invitación nueva.
+ * Only PENDING is non-terminal. An ACCEPTED, EXPIRED, REVOKED or DECLINED invitation never goes back to
+ * PENDING: to invite the recipient again a new invitation is created.
  * <p>
- * No representa la entrega del correo (enviado, entregado, fallido): eso pertenece al futuro
+ * It does not represent the email's delivery (sent, delivered, failed): that belongs to the future
  * Notification Service.
  */
 public enum InvitationStatus {
-    /** Pendiente de aceptación. */
+    /** Pending acceptance. */
     PENDING,
-    /** Aceptada correctamente. Terminal. */
+    /** Accepted successfully. Terminal. */
     ACCEPTED,
-    /** Superó su fecha de expiración y así quedó registrada. Terminal. */
+    /** It passed its expiry date and was recorded as such. Terminal. */
     EXPIRED,
-    /** Anulada por un actor autorizado. Terminal. */
+    /** Canceled by an authorized actor. Terminal. */
     REVOKED,
     /**
-     * Rechazada por su destinatario. Terminal: no crea membresía e impide aceptarla después. Para volver a invitar
-     * se crea una invitación nueva (el índice único de PENDING solo cuenta pendientes).
+     * Declined by its recipient. Terminal: it creates no membership and prevents accepting it later. To invite
+     * again a new invitation is created (the unique index of PENDING only counts pending ones).
      */
     DECLINED;
 

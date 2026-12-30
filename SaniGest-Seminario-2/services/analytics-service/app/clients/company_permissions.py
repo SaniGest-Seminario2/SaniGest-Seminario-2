@@ -1,7 +1,7 @@
-"""Autorización distribuida con Company Service (``CheckPermissions``), como ``CompanyPermissionClient`` de Java.
+"""Distributed authorization with Company Service (``CheckPermissions``), like Java's ``CompanyPermissionClient``.
 
-Company Service evalúa la membresía ACTIVE del usuario del JWT reenviado. Sin caché: una suspensión o un cambio de
-rol aplica en la siguiente llamada. **Fail-closed**: cualquier error o respuesta ambigua es denegación.
+Company Service evaluates the ACTIVE membership of the forwarded JWT's user. No cache: a suspension or a role
+change applies on the next call. **Fail-closed**: any error or ambiguous response is a denial.
 """
 
 import grpc
@@ -12,15 +12,15 @@ from app.grpc.generated import company_pb2, company_pb2_grpc
 
 
 class PermissionDenied(Exception):
-    """El usuario no tiene el permiso (o la empresa no existe para él)."""
+    """The user does not have the permission (or the company does not exist for them)."""
 
 
 class PermissionCheckUnavailable(Exception):
-    """No se pudo decidir: Company Service o Keycloak no respondieron."""
+    """It could not be decided: Company Service or Keycloak did not answer."""
 
 
 class Unauthenticated(Exception):
-    """Company Service rechazó el JWT del usuario."""
+    """Company Service rejected the user's JWT."""
 
 
 class CompanyPermissionClient:
@@ -51,7 +51,7 @@ class CompanyPermissionClient:
                             grpc.StatusCode.INVALID_ARGUMENT):
                 raise PermissionDenied from None
             raise PermissionCheckUnavailable from None
-        # Solo cuenta una decisión explícita para este permiso.
+        # Only an explicit decision for this permission counts.
         if not any(d.permission == permission and d.allowed for d in response.decisions):
             raise PermissionDenied
 

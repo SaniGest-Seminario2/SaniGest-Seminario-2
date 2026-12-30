@@ -3,6 +3,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { PageHeader } from '@/shared/ui'
 import { useGetProductQuery, useLazyGetProductQuery, useUpdateProductMutation } from './api/productsApi'
@@ -12,7 +13,9 @@ import type { ProductDetail } from './model/types'
 import { ProductForm } from './ProductForm'
 import { ProductsGuard } from './ProductsGuard'
 
-const NOT_FOUND = 'Este artículo no existe o ya no está disponible.'
+const t = translator('products')
+
+const NOT_FOUND = t('notFound')
 
 export function EditProductRoute() {
   const { productId = '' } = useParams()
@@ -41,7 +44,7 @@ function EditProductPage({ id }: { id: string }) {
   if (editor.isGone) {
     content = <RecordNotFound text={NOT_FOUND} listPath={listPath} />
   } else if (editor.record) {
-    // La `key` remonta el formulario al cargar otra versión.
+    // The `key` remounts the form when another version is loaded.
     content = (
       <ProductForm key={editor.record.version} companyId={companyId} product={editor.record}
         onSubmit={editor.submit} onCancel={editor.cancel} notice={editor.notice} />
@@ -54,7 +57,7 @@ function EditProductPage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title="Productos y servicios" description="Administra el catálogo de tu empresa." />
+      <PageHeader nested title={t('title')} />
       {content}
     </>
   )

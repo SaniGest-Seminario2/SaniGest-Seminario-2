@@ -1,32 +1,68 @@
+import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
+import { relativeTime } from './sessionTime'
+import type { CashSession } from './types'
+import { locale, translator } from '@/shared/i18n'
 
-export const CASH_TITLE = 'Caja y cobros'
-export const CASH_DESCRIPTION = 'Consulta facturas y prepara cobros de clientes.'
-export const SESSIONS_TITLE = 'Historial de turnos'
-export const MOCK_BADGE = 'Datos de prueba'
-export const OPEN_LABEL = 'Abrir caja'
-export const CLOSE_LABEL = 'Arqueo y cierre'
-export const CLOSED_STATUS = 'Caja cerrada'
-export const OPEN_FIRST = 'Abre la caja primero'
-export const SEARCH_PLACEHOLDER = 'Buscar factura o cliente'
-export const NO_PENDING = 'Sin facturas pendientes'
-export const NO_PENDING_RESULTS = 'No hay facturas pendientes que coincidan'
-export const NO_COLLECTIONS = 'Aún no hay cobros en este turno'
-export const OPENING_PROMPT = 'Introduce el fondo inicial del turno.'
+const t = translator('cash')
 
-export const SESSION_CHANGED = 'El turno cambió; revisa los datos y vuelve a confirmar.'
-export const ALREADY_OPEN = 'Ya tienes un turno abierto; se muestra ese turno.'
-export const INVOICE_CHANGED = 'La factura o el turno cambiaron; revisa el saldo y vuelve a confirmar.'
-export const ALREADY_PAID = 'Esta factura ya fue saldada'
-/** Tras un 409 al cobrar, el turno ya no estaba abierto (se cerró en otra pestaña, por ejemplo). */
-export const SESSION_NOT_OPEN = 'El turno de caja ya no está abierto.'
-export const SESSION_NOT_FOUND = 'Turno no encontrado'
-export const UNCERTAIN = 'No sabemos si se registró: el servidor tardó demasiado en responder. Reintenta: con la misma clave no se duplica.'
+export const CASH_TITLE = t('title')
+export const CASH_DESCRIPTION = t('description')
+export const SESSIONS_TITLE = t('sessionsTitle')
+export const MOCK_BADGE = translator('common')('mockBadge')
+export const OPEN_LABEL = t('open')
+export const CLOSE_LABEL = t('close')
+export const CLOSED_STATUS = t('closedStatus')
+export const OPEN_FIRST = t('openFirst')
+export const SEARCH_PLACEHOLDER = t('searchPlaceholder')
+export const NO_PENDING = t('noPending')
+export const NO_PENDING_RESULTS = t('noPendingResults')
+export const NO_COLLECTIONS = t('noPayments')
+export const CASH_SALES_TITLE = t('cashSalesTitle')
+export const CASH_REFUNDS_TITLE = t('cashRefunds')
+export const RECEIPT_TITLE = t('receiptTitle')
+export const CLOSING_TITLE = t('closingResult')
+export const GO_TO_CASH = t('goToCash')
+export const SESSIONS_DESCRIPTION = t('sessionsDescription')
+export const OWN_ONLY = t('ownOnly')
+export const CASHIER_FILTER = t('cashier')
+export const EDITOR_TITLE = t('collectTitle')
+export const CONFIRM_COLLECTION = t('confirmCollect')
+export const ADD_TENDER = t('addTender')
+export const OPEN_TITLE = t('openTitle')
+export const CLOSE_TITLE = t('closeTitle')
+export const CONFIRM_CLOSE = t('confirmClose')
+export const OPENING_PROMPT = t('openPrompt')
 
-/** `"2026-12-23T12:03:00Z"` → `"08:03"` en Santo Domingo. */
-const time = new Intl.DateTimeFormat('es-DO', { timeZone: 'America/Santo_Domingo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+export const SESSION_CHANGED = t('sessionChanged')
+export const ALREADY_OPEN = t('alreadyOpen')
+export const INVOICE_CHANGED = t('invoiceChanged')
+export const ALREADY_PAID = t('alreadyPaid')
+/** After a 409 when collecting, the shift was no longer open (it was closed in another tab, for example). */
+export const SESSION_NOT_OPEN = t('sessionNotOpen')
+/** After a 409 when collecting, the shift is still open but expired. */
+export const SESSION_EXPIRED = t('sessionExpired')
+export const EXPIRED_NOTICE = t('expiredNotice')
+export const COUNT_FIRST = t('countFirst')
+export const COUNT_LABEL = t('count')
+export const EXTEND_LABEL = t('extend')
+export const EXTEND_UNCERTAIN = t('extendUncertain')
+export const SESSION_NOT_FOUND = t('sessionNotFound')
+export const UNCERTAIN = t('uncertain')
+
+/** `"2026-12-23T12:03:00Z"` → `"08:03"` in Santo Domingo. */
+const time = new Intl.DateTimeFormat(locale, { timeZone: 'America/Santo_Domingo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 export const formatTime = (iso: string) => time.format(new Date(iso))
 
-export const openStatus = (number: string, openedAt: string, openingFloat: string) =>
-  `Caja abierta · ${number} desde ${formatTime(openedAt)} · Fondo ${formatMoney(openingFloat)}`
-export const closingPrompt = (expected: string) => `Efectivo esperado: ${formatMoney(expected)}. Introduce el efectivo contado.`
+/** With the date: a shift may still be open from another day. */
+export function openStatus(s: CashSession, now: number): string {
+  const opened = t('statusOpened', { number: s.number, date: formatDateTime(s.openedAt), float: formatMoney(s.openingFloat) })
+  if (!s.expiresAt) return t('statusOpen', { opened })
+  const when = relativeTime(s.expiresAt, now)
+  return s.expired ? t('statusExpired', { opened, when }) : t('statusExpires', { opened, when })
+}
+export const expiresSoon = (expiresAt: string, now: number) => t('expiresSoon', { when: relativeTime(expiresAt, now) })
+export const extended = (expiresAt: string, now: number) => t('extended', { when: relativeTime(expiresAt, now) })
+export const sessionClosed = (number: string) => t('sessionClosed', { number })
+export const collected = (number: string) => t('paymentRecorded', { number })
+export const closingPrompt = (expected: string) => t('closePrompt', { expected: formatMoney(expected) })

@@ -8,17 +8,17 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Factura emitida que debe enviarse por correo al cliente. Billing Service solo lo publica si la empresa activó
- * "Enviar factura por correo al emitir" y el cliente tiene correo; Notification Service lo convierte en un correo con
- * el resumen de la factura.
+ * Issued invoice that must be sent to the customer by email. Billing Service only publishes it if the company turned on
+ * "Enviar factura por correo al emitir" and the customer has an email address; Notification Service turns it into an
+ * email with the invoice summary.
  *
- * <p>Se publica en {@value #DEFAULT_TOPIC} con el id de la factura como clave de partición. El {@code eventId} se deriva
- * de la factura ({@link #eventIdFor}): una factura produce como máximo un evento y el consumidor deduplica por
+ * <p>It is published to {@value #DEFAULT_TOPIC} with the invoice's id as the partition key. The {@code eventId} is
+ * derived from the invoice ({@link #eventIdFor}): an invoice produces at most one event and the consumer deduplicates by
  * {@code eventId}.
  *
- * <p>Lleva un snapshot de lo que muestra el correo (nombres, importes, destinatario), tomado al emitir: el correo no
- * cambia si después cambian el cliente o la empresa. Contiene datos personales: no se registra.
- * Fechas en ISO-8601 ({@code yyyy-MM-dd}) e importes como texto decimal con dos decimales.
+ * <p>It carries a snapshot of what the email shows (names, amounts, recipient), taken when issuing: the email does not
+ * change if the customer or the company change later. It contains personal data: it is not logged.
+ * Dates in ISO-8601 ({@code yyyy-MM-dd}) and amounts as decimal text with two decimals.
  */
 public record InvoiceIssuedEvent(
     UUID eventId,
@@ -36,14 +36,17 @@ public record InvoiceIssuedEvent(
     public static final String AGGREGATE_TYPE = "SALES_INVOICE";
     public static final String DEFAULT_TOPIC = "billing.invoice-notifications.v1";
 
-    /** Condición de pago, tal como la guarda la factura. */
+    /** Payment terms, as the invoice stores them. */
     public enum PaymentCondition { CASH, CREDIT }
 
     /**
-     * @param ncf            comprobante fiscal; {@code null} si el tipo de comprobante no lleva
-     * @param dueDate        {@code null} en las facturas de contado
-     * @param companyEmail   correo de contacto de la empresa; {@code null} si no tiene
-     * @param invoiceFooter  pie de factura configurado; {@code null} si no hay
+     * @param ncf            fiscal receipt; {@code null} if the receipt type has none
+     * @param dueDate        {@code null} in cash invoices
+     * @param companyEmail   the company's contact email; {@code null} if it has none
+     * @param invoiceFooter  configured invoice footer; {@code null} if there is none
+     * @param companyTaxId   the company's RNC or national ID; {@code null} in events from before it was sent
+     * @param electronic     DGII seal; {@code null} if the invoice is not electronic
+     * @param addedTaxes     legal tip, selective tax and other taxes, within {@code total}; {@code null} if it has none
      */
     public record Data(
         UUID invoiceId,
@@ -61,7 +64,10 @@ public record InvoiceIssuedEvent(
         String recipientEmail,
         String companyName,
         String companyEmail,
-        String invoiceFooter
+        String invoiceFooter,
+        String companyTaxId,
+        Electronic electronic,
+        String addedTaxes
     ) {
         public Data {
             Objects.requireNonNull(invoiceId, "invoiceId");
@@ -76,16 +82,23 @@ public record InvoiceIssuedEvent(
             Objects.requireNonNull(recipientEmail, "recipientEmail");
             Objects.requireNonNull(companyName, "companyName");
             if (companyId <= 0) {
-                throw new IllegalArgumentException("companyId debe ser positivo");
+                throw new IllegalArgumentException("companyId must be positive");
             }
         }
 
-        /** Sin nombres, correos ni importes. */
+        /** No names, emails or amounts. */
         @Override
         public String toString() {
             return "Data[invoiceId=" + invoiceId + ", companyId=" + companyId + "]";
         }
     }
+
+    /**
+     * Seal of an accepted electronic invoice, to verify it with the DGII.
+     *
+     * @param simulated issued with the simulated DGII: no fiscal validity
+     */
+    public record Electronic(String securityCode, String qrUrl, Instant signedAt, boolean simulated) {}
 
     public InvoiceIssuedEvent {
         Objects.requireNonNull(eventId, "eventId");
@@ -101,12 +114,12 @@ public record InvoiceIssuedEvent(
             AGGREGATE_TYPE, data.invoiceId().toString(), data);
     }
 
-    /** Identificador estable: la misma factura siempre produce el mismo id. */
+    /** Stable identifier: the same invoice always produces the same id. */
     public static UUID eventIdFor(UUID invoiceId) {
         return UUID.nameUUIDFromBytes((LOGICAL_NAME + ":" + invoiceId).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Clave de partición: la factura. */
+    /** Partition key: the invoice. */
     public String partitionKey() {
         return aggregateId;
     }
@@ -116,7 +129,7 @@ public record InvoiceIssuedEvent(
         return eventId.toString();
     }
 
-    /** Sin datos personales. */
+    /** No personal data. */
     @Override
     public String toString() {
         return "InvoiceIssuedEvent[eventId=" + eventId + ", aggregateId=" + aggregateId + "]";

@@ -1,6 +1,6 @@
 package com.sanigest.catalog.enums;
 
-/** Tipo de artículo: decide las categorías, las unidades y si admite inventario. No cambia tras el alta. */
+/** Item type: it decides the categories, the units and whether it accepts inventory. It does not change after creation. */
 public enum ProductType {
     PRODUCT("PRO"), SERVICE("SER");
 
@@ -10,7 +10,7 @@ public enum ProductType {
         this.skuPrefix = skuPrefix;
     }
 
-    /** SKU generado: {@code PRO-007}, {@code SER-008}. */
+    /** Generated SKU: {@code PRO-007}, {@code SER-008}. */
     public String sku(long number) {
         return "%s-%03d".formatted(skuPrefix, number);
     }

@@ -12,15 +12,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Consumidor Kafka de Notification Service ({@code notification.kafka.*}). Se valida al arrancar; los mensajes de
- * error nombran la propiedad, nunca su valor.
+ * Notification Service's Kafka consumer ({@code notification.kafka.*}). It is validated on startup; the error
+ * messages name the property, never its value.
  *
- * @param bootstrapServers brokers (en Docker, {@code kafka:19092})
- * @param clientId         {@code client.id} del consumidor
- * @param consumer         grupo, topic, polling y timeouts
- * @param retry            backoff de los registros que fallan
- * @param properties       propiedades Kafka adicionales (TLS/SASL en producción, con valores secretos solo por
- *                         entorno). No pueden sobrescribir las que fija el servicio.
+ * @param bootstrapServers brokers (in Docker, {@code kafka:19092})
+ * @param clientId         the consumer's {@code client.id}
+ * @param consumer         group, topic, polling and timeouts
+ * @param retry            backoff of the records that fail
+ * @param properties additional Kafka properties (TLS/SASL in production, with secret values only through the
+ *                         environment). They cannot override the ones the service sets.
  */
 @ConfigurationProperties("notification.kafka")
 public record NotificationKafkaProperties(
@@ -31,26 +31,31 @@ public record NotificationKafkaProperties(
     Map<String, String> properties
 ) {
 
-    /** Propiedades que controla el servicio o la librería: no se aceptan en {@code properties}. */
+    /** Properties controlled by the service or the library: they are not accepted in {@code properties}. */
     static final Set<String> PROTECTED_KEYS = Set.of("bootstrap.servers", "group.id", "client.id",
         "enable.auto.commit", "auto.offset.reset", "max.poll.records", "max.poll.interval.ms", "session.timeout.ms",
         "default.api.timeout.ms", "allow.auto.create.topics", "key.deserializer", "value.deserializer");
 
     /**
-     * @param enabled           arranca o no el consumidor (desactivable para pruebas aisladas)
-     * @param groupId           consumer group exclusivo de Notification Service
-     * @param invitationTopic   topic de entrega de invitaciones
-     * @param invoiceTopic      topic de facturas emitidas que se envían por correo
-     * @param autoOffsetReset   {@code earliest} (grupo nuevo: procesa lo retenido) o {@code latest}; no afecta a un
-     *                          grupo con offsets confirmados
-     * @param maxPollRecords    registros por poll
-     * @param maxMessageBytes   tamaño máximo aceptado de un mensaje (UTF-8)
+     * @param enabled           whether the consumer starts (it can be turned off for isolated tests)
+     * @param groupId           consumer group exclusive to Notification Service
+     * @param invitationTopic   invitation delivery topic
+     * @param invoiceTopic      topic of issued invoices sent by email
+     * @param subscriptionTopic topic of notices about the subscription
+     * @param reminderTopic     payment reminder topic
+     * @param autoOffsetReset {@code earliest} (new group: it processes what is retained) or {@code latest}; it does
+     * not affect a
+     *                          group with committed offsets
+     * @param maxPollRecords    records per poll
+     * @param maxMessageBytes   maximum accepted size of a message (UTF-8)
      */
     public record Consumer(
         @DefaultValue("true") boolean enabled,
         @DefaultValue("sanigest-notification-service-v1") String groupId,
         @DefaultValue("company.invitation.delivery.v1") String invitationTopic,
         @DefaultValue("billing.invoice-notifications.v1") String invoiceTopic,
+        @DefaultValue("company.subscription-notifications.v1") String subscriptionTopic,
+        @DefaultValue("billing.collection-reminders.v1") String reminderTopic,
         @DefaultValue("earliest") String autoOffsetReset,
         @DefaultValue("20") int maxPollRecords,
         @DefaultValue("500ms") Duration pollTimeout,
@@ -64,16 +69,18 @@ public record NotificationKafkaProperties(
             requireText(groupId, "notification.kafka.consumer.group-id");
             requireText(invitationTopic, "notification.kafka.consumer.invitation-topic");
             requireText(invoiceTopic, "notification.kafka.consumer.invoice-topic");
+            requireText(subscriptionTopic, "notification.kafka.consumer.subscription-topic");
+            requireText(reminderTopic, "notification.kafka.consumer.reminder-topic");
             requireText(autoOffsetReset, "notification.kafka.consumer.auto-offset-reset");
             autoOffsetReset = autoOffsetReset.strip().toLowerCase(Locale.ROOT);
             if (!Set.of("earliest", "latest").contains(autoOffsetReset)) {
-                throw new IllegalArgumentException("notification.kafka.consumer.auto-offset-reset debe ser earliest o latest");
+                throw new IllegalArgumentException("notification.kafka.consumer.auto-offset-reset must be earliest or latest");
             }
             if (maxPollRecords < 1 || maxPollRecords > 500) {
-                throw new IllegalArgumentException("notification.kafka.consumer.max-poll-records debe estar entre 1 y 500");
+                throw new IllegalArgumentException("notification.kafka.consumer.max-poll-records must be between 1 and 500");
             }
             if (maxMessageBytes < 1024 || maxMessageBytes > 1024 * 1024) {
-                throw new IllegalArgumentException("notification.kafka.consumer.max-message-bytes debe estar entre 1024 y 1048576");
+                throw new IllegalArgumentException("notification.kafka.consumer.max-message-bytes must be between 1024 and 1048576");
             }
             positive(pollTimeout, "notification.kafka.consumer.poll-timeout");
             positive(maxPollInterval, "notification.kafka.consumer.max-poll-interval");
@@ -84,7 +91,8 @@ public record NotificationKafkaProperties(
     }
 
     /**
-     * @param maxImmediateAttempts fallos seguidos antes de declarar la partición suspendida (no descarta nada)
+     * @param maxImmediateAttempts consecutive failures before declaring the partition suspended (it discards
+     * nothing)
      */
     public record Retry(
         @DefaultValue("3") int maxImmediateAttempts,
@@ -93,12 +101,12 @@ public record NotificationKafkaProperties(
     ) {
         public Retry {
             if (maxImmediateAttempts < 1 || maxImmediateAttempts > 100) {
-                throw new IllegalArgumentException("notification.kafka.retry.max-immediate-attempts debe estar entre 1 y 100");
+                throw new IllegalArgumentException("notification.kafka.retry.max-immediate-attempts must be between 1 and 100");
             }
             positive(initialBackoff, "notification.kafka.retry.initial-backoff");
             positive(maxBackoff, "notification.kafka.retry.max-backoff");
             if (maxBackoff.compareTo(initialBackoff) < 0) {
-                throw new IllegalArgumentException("notification.kafka.retry.max-backoff debe ser >= initial-backoff");
+                throw new IllegalArgumentException("notification.kafka.retry.max-backoff must be >= initial-backoff");
             }
         }
     }
@@ -112,14 +120,14 @@ public record NotificationKafkaProperties(
                 throw new IllegalArgumentException("notification.kafka.properties no puede definir " + key);
             }
         }
-        // Una espera de reintento (sin poll durante la creación del consumidor o tras un fallo de poll) no debe
-        // acercarse a max.poll.interval, o el broker expulsaría al consumidor del grupo.
+        // A retry wait (without a poll while the consumer is being created or after a poll failure) must not
+        // come close to max.poll.interval, or the broker would expel the consumer from the group.
         if (retry.maxBackoff().multipliedBy(2).compareTo(consumer.maxPollInterval()) >= 0) {
-            throw new IllegalArgumentException("notification.kafka.retry.max-backoff debe ser menor que la mitad de max-poll-interval");
+            throw new IllegalArgumentException("notification.kafka.retry.max-backoff must be less than half of max-poll-interval");
         }
     }
 
-    /** Propiedades del cliente; {@code enable.auto.commit=false} y los deserializadores los fija kafka-messaging. */
+    /** Client properties; kafka-messaging sets {@code enable.auto.commit=false} and the deserializers. */
     public Properties clientProperties() {
         var p = new Properties();
         p.putAll(properties);
@@ -129,7 +137,7 @@ public record NotificationKafkaProperties(
         p.put("max.poll.interval.ms", Long.toString(consumer.maxPollInterval().toMillis()));
         p.put("session.timeout.ms", Long.toString(consumer.sessionTimeout().toMillis()));
         p.put("default.api.timeout.ms", Long.toString(consumer.defaultApiTimeout().toMillis()));
-        // El topic lo crea la infraestructura (kafka-init) con su retención; el consumidor nunca lo crea.
+        // The infrastructure (kafka-init) creates the topic with its retention; the consumer never creates it.
         p.put("allow.auto.create.topics", "false");
         p.put("enable.auto.commit", "false");
         return p;
@@ -140,7 +148,7 @@ public record NotificationKafkaProperties(
             retry.maxImmediateAttempts(), consumer.closeTimeout());
     }
 
-    /** Sin valores de {@code properties}: pueden contener credenciales. */
+    /** Without the values of {@code properties}: they may contain credentials. */
     @Override
     public String toString() {
         return "NotificationKafkaProperties[bootstrapServers=" + bootstrapServers + ", clientId=" + clientId
@@ -149,13 +157,13 @@ public record NotificationKafkaProperties(
 
     private static void requireText(String value, String name) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " es obligatorio");
+            throw new IllegalArgumentException(name + " is required");
         }
     }
 
     private static void positive(Duration value, String name) {
         if (value == null || value.isZero() || value.isNegative()) {
-            throw new IllegalArgumentException(name + " debe ser positivo");
+            throw new IllegalArgumentException(name + " must be positive");
         }
     }
 }

@@ -1,8 +1,8 @@
 import type { AgingBucket, AgingTotals } from './types'
 
 /**
- * Antigüedad de una cuenta por cobrar o por pagar, con la misma regla que el servidor. `today` es la fecha de negocio
- * (`AAAA-MM-DD`) en la zona horaria de la empresa: se recibe, nunca se calcula aquí, para que sea determinista.
+ * Aging of a receivable or payable, with the same rule as the server. `today` is the business date (`YYYY-MM-DD`) in
+ * the company's time zone: it is received, never calculated here, so that it is deterministic.
  */
 
 const DAY_MS = 86_400_000
@@ -11,19 +11,19 @@ const utc = (isoDate: string) => {
   return Date.UTC(y, m - 1, d)
 }
 
-/** Días entre dos fechas de negocio (`to` − `from`). */
+/** Days between two business dates (`to` − `from`). */
 export const daysBetween = (from: string, to: string) => Math.round((utc(to) - utc(from)) / DAY_MS)
 
-/** Días de atraso: 0 si no tiene saldo o si vence hoy o después. */
+/** Days overdue: 0 if it has no balance or if it is due today or later. */
 export function daysOverdue(dueDate: string, balance: string, today: string): number {
   if (!hasBalance(balance)) return 0
   return Math.max(0, daysBetween(dueDate, today))
 }
 
-/** Vencida: saldo > 0 y vencimiento anterior a hoy (vence hoy → aún no). */
+/** Overdue: balance > 0 and due date before today (due today → not yet). */
 export const isOverdue = (dueDate: string, balance: string, today: string) => daysOverdue(dueDate, balance, today) > 0
 
-/** Tramo de antigüedad, o `null` si ya no tiene saldo. */
+/** Aging bucket, or `null` if it no longer has a balance. */
 export function agingOf(dueDate: string, balance: string, today: string): AgingBucket | null {
   if (!hasBalance(balance)) return null
   const days = daysOverdue(dueDate, balance, today)
@@ -34,10 +34,10 @@ export function agingOf(dueDate: string, balance: string, today: string): AgingB
   return 'D90_PLUS'
 }
 
-/** Saldo > 0 (`"0.00"`, `"0"` y vacío no cuentan). */
+/** Balance > 0 (`"0.00"`, `"0"` and empty do not count). */
 export const hasBalance = (balance: string) => /[1-9]/.test(balance)
 
-/** Campo de `summary` de cada tramo: el filtro de antigüedad y sus indicadores. */
+/** `summary` field of each bucket: the aging filter and its indicators. */
 export const AGING_SUMMARY_FIELD = {
   CURRENT: 'current', D1_30: 'd1_30', D31_60: 'd31_60', D61_90: 'd61_90', D90_PLUS: 'd90Plus',
 } as const satisfies Record<AgingBucket, keyof AgingTotals>

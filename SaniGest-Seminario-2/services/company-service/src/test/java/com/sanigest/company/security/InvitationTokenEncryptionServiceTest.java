@@ -27,7 +27,7 @@ import com.sanigest.company.dtos.InvitationEncryptionKey;
 
 class InvitationTokenEncryptionServiceTest {
 
-    /** Clave SOLO DE PRUEBA (bytes 0..31). */
+    /** TEST ONLY key (bytes 0..31). */
     private static final String TEST_KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
     private final ConfiguredInvitationEncryptionKeyProvider keys =
@@ -75,9 +75,9 @@ class InvitationTokenEncryptionServiceTest {
     }
 
     /**
-     * §34 TC-01/TC-04 (lado productor): el servicio real de Company Service produce material que el camino del
-     * consumidor (Notification Service: {@code InvitationTokenCipher.decryptToBytes} + {@code InvitationTokenFormat})
-     * acepta tras viajar como JSON, y el token recuperado corresponde al {@code tokenHash} persistido.
+     * §34 TC-01/TC-04 (producer side): Company Service's real service produces material that the consumer's path
+     * (Notification Service: {@code InvitationTokenCipher.decryptToBytes} + {@code InvitationTokenFormat}) accepts
+     * after traveling as JSON, and the recovered token corresponds to the persisted {@code tokenHash}.
      */
     @Test
     void producerOutputIsAcceptedByTheConsumerContractAfterJsonAndMatchesTheStoredHash() {
@@ -89,13 +89,13 @@ class InvitationTokenEncryptionServiceTest {
         var event = CompanyInvitationCreatedEvent.of(eventId, Instant.parse("2026-12-13T20:00:00Z"), data,
             service.encrypt(generated.rawToken(), InvitationEncryptionContext.forCreatedEvent(eventId, data)));
 
-        // Misma serialización que OutboxPayloadSerializer; el consumidor reconstruye el AAD desde el evento leído.
+        // Same serialization as OutboxPayloadSerializer; the consumer rebuilds the AAD from the event it read.
         var mapper = JsonMapper.builder().build();
         var read = mapper.readValue(mapper.writeValueAsString(event), CompanyInvitationCreatedEvent.class);
         var key = keys.findKey(read.protectedToken().keyId()).orElseThrow().key();
         byte[] recovered = InvitationTokenCipher.decryptToBytes(key, read.protectedToken(), InvitationEncryptionContext.of(read));
 
-        assertTrue(InvitationTokenFormat.isWellFormed(recovered), "formato aceptado por el consumidor");
+        assertTrue(InvitationTokenFormat.isWellFormed(recovered), "format accepted by the consumer");
         assertTrue(generator.matches(new String(recovered, java.nio.charset.StandardCharsets.US_ASCII), generated.tokenHash()));
     }
 
@@ -110,7 +110,7 @@ class InvitationTokenEncryptionServiceTest {
 
         assertEquals("invitation-key-v1", before.keyId());
         assertEquals("invitation-key-v2", after.keyId());
-        // Cada material se descifra solo con la clave de su keyId.
+        // Each material is only decrypted with the key of its keyId.
         assertEquals(token, InvitationTokenCipher.decrypt(v1.activeKey().key(), before, context));
         assertEquals(token, InvitationTokenCipher.decrypt(v2.activeKey().key(), after, context));
         assertThrows(InvitationTokenCryptoException.class, () -> InvitationTokenCipher.decrypt(v2.activeKey().key(), before, context));
@@ -129,7 +129,7 @@ class InvitationTokenEncryptionServiceTest {
         var e = assertThrows(IllegalStateException.class,
             () -> new ConfiguredInvitationEncryptionKeyProvider(new InvitationEncryptionProperties("k1", key)));
         if (key != null && !key.isBlank()) {
-            assertFalse(e.getMessage().contains(key), "El mensaje no debe incluir la clave");
+            assertFalse(e.getMessage().contains(key), "The message must not include the key");
         }
     }
 

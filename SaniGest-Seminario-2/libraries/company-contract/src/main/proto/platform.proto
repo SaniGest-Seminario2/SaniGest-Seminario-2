@@ -1,0 +1,154 @@
+syntax = "proto3";
+package sanigest.company.v1;
+option java_package = "com.sanigest.contract.company.v1";
+option java_multiple_files = true;
+
+import "company.proto";
+import "google/protobuf/timestamp.proto";
+
+// Platform panel: queries and actions by SaniGest's owners on the companies (docs/platform-panel.md).
+// Requires Keycloak's PLATFORM_ADMIN role and amr=otp in the JWT; no company membership grants it. Every call is
+// kept in the access log. It never returns the companies' sales, customers or invoices.
+//
+// Money as a decimal string with 2 decimals.
+service PlatformService {
+  rpc GetPlatformSummary(GetPlatformSummaryRequest) returns (PlatformSummaryResponse);
+  rpc ListPlatformCompanies(ListPlatformCompaniesRequest) returns (ListPlatformCompaniesResponse);
+  // A company's record. Requires a reason, which is stored with whoever opened it.
+  rpc OpenPlatformCompany(OpenPlatformCompanyRequest) returns (PlatformCompanyDetailResponse);
+  // Grants or removes the Pro plan at no cost. Requires a reason, which is stored. Repeating it changes nothing.
+  rpc SetComplimentaryPlan(SetComplimentaryPlanRequest) returns (PlatformCompanyDetailResponse);
+  // Moves the end of the trial of a company without a paid plan. Requires a reason. Repeating the same date changes nothing.
+  rpc ExtendTrial(ExtendTrialRequest) returns (PlatformCompanyDetailResponse);
+  // Suspends (read-only, no charges) or reactivates a company. Requires a reason. Repeating it changes nothing.
+  rpc SetCompanySuspension(SetCompanySuspensionRequest) returns (PlatformCompanyDetailResponse);
+  rpc ListPlatformPayments(ListPlatformPaymentsRequest) returns (ListPlatformPaymentsResponse);
+  rpc ListPlatformAccesses(ListPlatformAccessesRequest) returns (ListPlatformAccessesResponse);
+}
+
+message GetPlatformSummaryRequest {}
+
+message PlatformStatusCount {
+  string status = 1;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED, SUSPENDED
+  int32 companies = 2;
+}
+
+message PlatformMonth {
+  string month = 1;                           // YYYY-MM (America/Santo_Domingo)
+  int32 new_companies = 2;
+  int32 cancellations = 3;                    // companies that turned renewal off
+  string collected = 4;                       // approved charges
+}
+
+message PlatformSummaryResponse {
+  string currency = 1;
+  repeated PlatformStatusCount statuses = 2;  // all the statuses, including those with 0
+  string expected_monthly = 3;                // what will be charged if all those with renewal on renew
+  repeated PlatformMonth months = 4;          // the last 6, from the oldest to the current one
+  int32 finished_trials = 5;                  // trials that ended or that paid before ending
+  int32 converted_trials = 6;                 // of those, the ones that ever paid
+  int32 ending_trials = 7;                    // trials that end in the next 7 days
+  int32 failed_renewals = 8;                  // renewals declined and still unpaid
+}
+
+message ListPlatformCompaniesRequest {
+  int32 page = 1;                             // 0-based
+  int32 size = 2;                             // 0 = 20
+  string query = 3;                           // name, legal name, RNC or national ID
+  string status = 4;                          // empty = all
+  string plan = 5;                            // empty = all
+  string situation = 6;                       // empty, TRIAL_ENDING, RENEWAL_FAILED, CANCELLATION or COMPLIMENTARY
+}
+
+message PlatformCompany {
+  int64 company_id = 1;
+  string name = 2;
+  string tax_id = 3;
+  string plan = 4;
+  string status = 5;
+  google.protobuf.Timestamp period_end = 6;
+  google.protobuf.Timestamp blocked_at = 7;   // from when it becomes read-only if it does not pay
+  bool auto_renew = 8;
+  int32 failed_renewals = 9;
+  int32 active_users = 10;
+  int32 max_users = 11;
+  int32 assistant_questions = 12;             // current month
+  int32 max_assistant_questions = 13;
+  int32 max_invoices = 14;                    // billing-service counts the issued ones
+  google.protobuf.Timestamp last_activity = 15;   // absent if there is none
+  google.protobuf.Timestamp created_at = 16;
+  bool complimentary = 17;                    // Pro at no cost: it neither expires nor is charged
+  bool paid = 18;                             // it has or had a paid plan; if not, its trial can be extended
+}
+
+message ListPlatformCompaniesResponse {
+  repeated PlatformCompany companies = 1;
+  PageInfo page = 2;
+}
+
+message OpenPlatformCompanyRequest {
+  int64 company_id = 1;
+  string reason = 2;                          // from 5 to 200 characters
+}
+
+message SetComplimentaryPlanRequest {
+  int64 company_id = 1;
+  bool complimentary = 2;
+  string reason = 3;                          // from 5 to 200 characters
+}
+
+message ExtendTrialRequest {
+  int64 company_id = 1;
+  string ends_on = 2;                         // YYYY-MM-DD, including that day (America/Santo_Domingo)
+  string reason = 3;                          // from 5 to 200 characters
+}
+
+message SetCompanySuspensionRequest {
+  int64 company_id = 1;
+  bool suspended = 2;
+  string reason = 3;                          // from 5 to 200 characters; when suspending, the company sees it
+}
+
+message PlatformCompanyDetailResponse {
+  PlatformCompany company = 1;
+  string legal_name = 2;
+  string email = 3;                           // the company's contact email
+  repeated SubscriptionPayment payments = 4;  // the last 12
+}
+
+message ListPlatformPaymentsRequest {
+  int32 page = 1;
+  int32 size = 2;
+  string result = 3;                          // empty, APPROVED or DECLINED
+}
+
+message PlatformPayment {
+  int64 company_id = 1;
+  string company_name = 2;
+  SubscriptionPayment payment = 3;
+}
+
+message ListPlatformPaymentsResponse {
+  repeated PlatformPayment payments = 1;
+  PageInfo page = 2;
+}
+
+message ListPlatformAccessesRequest {
+  int32 page = 1;
+  int32 size = 2;
+}
+
+message PlatformAccess {
+  string id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  string actor_email = 3;
+  string action = 4;                          // SUMMARY_VIEWED, COMPANIES_VIEWED, COMPANY_OPENED, PAYMENTS_VIEWED, ACCESSES_VIEWED, COMPLIMENTARY_GRANTED, COMPLIMENTARY_REVOKED, TRIAL_EXTENDED, COMPANY_SUSPENDED, COMPANY_REACTIVATED
+  int64 company_id = 5;                       // 0 if it is not about a company
+  string company_name = 6;
+  string reason = 7;
+}
+
+message ListPlatformAccessesResponse {
+  repeated PlatformAccess accesses = 1;
+  PageInfo page = 2;
+}

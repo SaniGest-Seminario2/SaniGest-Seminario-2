@@ -19,10 +19,10 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Consumidor de {@code purchasing.supplier-payments.v1}, con las mismas reglas que el de existencias de Catalog Service:
- * devolver normalmente confirma el offset; un mensaje inválido va a cuarentena ({@code rejected_movement_messages}) y
- * un error transitorio se lanza para que la librería lo reintente. Los logs llevan eventId, coordenadas y códigos;
- * nunca el payload.
+ * Consumer of {@code purchasing.supplier-payments.v1}, with the same rules as Catalog Service's stock one: returning
+ * normally commits the offset; an invalid message goes to quarantine ({@code rejected_movement_messages}) and a
+ * transient error is thrown so that the library retries it. The logs carry eventId, coordinates and codes; never the
+ * payload.
  */
 public class SupplierPaymentConsumer implements SmartLifecycle {
 
@@ -54,15 +54,15 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
         }
         try {
             boolean applied = service.apply(event);
-            log.info("Pago a proveedor {}: eventId={} en {}", applied ? "registrado como egreso" : "duplicado, ignorado",
+            log.info("Supplier payment {}: eventId={} on {}", applied ? "recorded as an expense" : "duplicate, ignored",
                 event.eventId(), coordinates(record));
         } catch (DataIntegrityViolationException e) {
-            // Restricción de la base incumplida de forma determinista: reintentar no la resolvería.
+            // Database constraint violated deterministically: retrying would not solve it.
             quarantine(record, event.id(), "PERSISTENCE_REJECTED");
         } catch (DateTimeException | NumberFormatException e) {
             quarantine(record, event.id(), "INVALID_PAYLOAD");
         } catch (RuntimeException e) {
-            log.warn("Fallo transitorio aplicando eventId={} en {} ({}); offset no confirmado, se reintentará",
+            log.warn("Transient failure applying eventId={} on {} ({}); offset not committed, it will be retried",
                 event.eventId(), coordinates(record), e.getClass().getSimpleName());
             throw e;
         }
@@ -76,7 +76,10 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
         } catch (JacksonException e) {
             throw new InvalidMessage("INVALID_PAYLOAD");
         }
-        if (!SupplierPaymentRegisteredEvent.EVENT_TYPE.equals(event.eventType())) {
+        // A supplier note's money has its own type, and has to state its direction: in or out.
+        String expected = event.data().noteKind() == null ? SupplierPaymentRegisteredEvent.EVENT_TYPE
+            : SupplierPaymentRegisteredEvent.NOTE_EVENT_TYPE;
+        if (!expected.equals(event.eventType())) {
             throw new InvalidMessage("UNSUPPORTED_EVENT_TYPE");
         }
         if (event.eventVersion() != SupplierPaymentRegisteredEvent.EVENT_VERSION) {
@@ -88,7 +91,7 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
 
     private void quarantine(IncomingRecord record, String eventId, String reason) {
         service.quarantine(record.topic(), record.partition(), record.offset(), eventId, reason);
-        log.warn("Mensaje rechazado en {}: {} (eventId {}). Registrado en cuarentena", coordinates(record), reason,
+        log.warn("Message rejected on {}: {} (eventId {}). Recorded in quarantine", coordinates(record), reason,
             eventId);
     }
 
@@ -106,7 +109,7 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
     public synchronized void start() {
         if (subscription == null) {
             subscription = messaging.subscribeRecords(topic, options, this::onRecord);
-            log.info("Consumidor de pagos a proveedores suscrito a {}", topic);
+            log.info("Supplier payments consumer subscribed to {}", topic);
         }
     }
 

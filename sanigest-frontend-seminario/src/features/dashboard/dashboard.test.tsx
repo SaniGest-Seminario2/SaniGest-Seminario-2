@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { Provider } from 'react-redux'
@@ -9,6 +9,7 @@ import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
+import { initialCompanySettings } from '@/features/company-settings/support/companySettingsBackend'
 import { createAnalyticsHandlers } from '@/mocks/analytics'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
@@ -18,7 +19,7 @@ import { monthlyBalance, monthsRange } from './model/months'
 import { bucketize, changeOf, granularityOf, niceMax } from './model/days'
 import { dashboardRange, previousRange, rangeError } from './model/period'
 
-/** Dashboard sobre las rutas reales, con el mock de analítica. Hoy: miércoles 23/12/2026. */
+/** Dashboard on the real routes, with the analytics mock. Today: Wednesday 23/12/2026. */
 
 const NOW = new Date('2026-12-23T15:00:00Z')
 
@@ -67,7 +68,7 @@ function setup(entry = '/dashboard', permissions: string[] = ['REPORTS_READ', 'I
 const indicator = (label: string) => screen.getByText(label).nextElementSibling?.textContent
 
 describe('dashboard', () => {
-  it('menú primero, últimos 30 días por defecto, indicadores con comparación y gráfico con leyenda', async () => {
+  it('menu first, last 30 days by default, indicators with comparison and chart with legend', async () => {
     const { urls } = setup()
     expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeTruthy()
     await waitFor(() => expect(indicator('Total vendido')).toMatch(/RD\$/))
@@ -75,7 +76,7 @@ describe('dashboard', () => {
     expect(ranges).toContain('2026-11-24..2026-12-23')
     expect(ranges).toContain('2026-10-25..2026-11-23')
     expect(screen.getByRole('button', { name: '30 días' }).getAttribute('aria-pressed')).toBe('true')
-    expect(within(screen.getByRole('navigation')).getAllByRole('link')[0].textContent).toContain('Dashboard')
+    expect(within(screen.getByRole('navigation', { name: 'Módulos' })).getAllByRole('link')[0].textContent).toContain('Dashboard')
     expect(await screen.findByRole('img', { name: /Ventas por período/ })).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'Leyenda' })).getAllByRole('listitem').map((li) => li.textContent))
       .toEqual(['Contado', 'Crédito'])
@@ -83,14 +84,14 @@ describe('dashboard', () => {
     expect(within(screen.getByRole('list', { name: 'Compras por tipo' })).getAllByRole('listitem')).toHaveLength(3)
   })
 
-  it('la tabla tiene una fila por grupo, no por día, en rangos largos', async () => {
+  it('the table has one row per group, not per day, in long ranges', async () => {
     const { user } = setup('/dashboard?from=2026-01-01&to=2026-12-23')
     expect(await screen.findByRole('heading', { name: 'Ventas por mes' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Ver tabla' }))
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(13)
   })
 
-  it('el ranking muestra 5 y se expande', async () => {
+  it('the ranking shows 5 and expands', async () => {
     const { user } = setup()
     const list = await screen.findByRole('list', { name: 'Productos más vendidos' })
     const visible = within(list).getAllByRole('listitem').length
@@ -99,7 +100,7 @@ describe('dashboard', () => {
     expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(visible)
   })
 
-  it('cambiar el período vuelve a consultar con el nuevo rango', async () => {
+  it('changing the period queries again with the new range', async () => {
     const { urls, user } = setup()
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))
     await user.click(screen.getByRole('button', { name: 'Mes anterior' }))
@@ -112,13 +113,13 @@ describe('dashboard', () => {
     ['/dashboard?from=2026-12-10&to=2026-12-01', /anterior o igual/],
     ['/dashboard?from=2024-01-01&to=2026-12-01', /no puede superar 366 días/],
     ['/dashboard?from=&to=2026-12-01', /Indica las fechas/],
-  ])('rango inválido %s: avisa y no consulta', async (entry, message) => {
+  ])('invalid range %s: warns and does not query', async (entry, message) => {
     const { urls } = setup(entry)
     expect((await screen.findByRole('alert')).textContent).toMatch(message)
     expect(urls).toHaveLength(0)
   })
 
-  it('cuentas por cobrar: vencido, por vencer y las facturas más atrasadas primero', async () => {
+  it('receivables: overdue, coming due and the most overdue invoices first', async () => {
     setup('/dashboard', ['REPORTS_READ', 'RECEIVABLES_READ'])
     const list = await screen.findByRole('list', { name: 'Facturas por cobrar' })
     const rows = within(list).getAllByRole('listitem')
@@ -132,7 +133,17 @@ describe('dashboard', () => {
     expect(screen.queryByRole('heading', { name: 'Stock bajo' })).toBeNull()
   })
 
-  it('cuentas por cobrar: pide lo que vence de hoy a 6 días', async () => {
+  it('without the minimum stock alert it does not show low stock', async () => {
+    const settings = initialCompanySettings(1)
+    server.use(http.get(apiUrl('/companies/1/settings'), () => ok({ ...settings, inventory: { lowStockAlert: false } })))
+    setup('/dashboard', ['REPORTS_READ', 'PRODUCTS_READ', 'COMPANY_READ'])
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Stock bajo' })).toBeNull())
+    cleanup()
+    setup('/dashboard', ['REPORTS_READ', 'PRODUCTS_READ'])
+    expect(await screen.findByRole('heading', { name: 'Stock bajo' })).toBeTruthy()
+  })
+
+  it('receivables: requests what is due from today to 6 days ahead', async () => {
     const ranges: string[] = []
     setup('/dashboard', ['REPORTS_READ', 'RECEIVABLES_READ'])
     server.use(http.get(apiUrl('/companies/1/receivables'), ({ request }) => {
@@ -142,7 +153,7 @@ describe('dashboard', () => {
     await waitFor(() => expect(ranges).toContain('2026-12-23..2026-12-29'))
   })
 
-  it('stock bajo: primero lo agotado, solo productos activos', async () => {
+  it('low stock: out-of-stock first, active products only', async () => {
     const product = (stockStatus: string, i: number) => ({
       id: `${stockStatus}-${i}`, sku: 's', name: `${stockStatus} ${i}`, type: 'PRODUCT', category: 'OTHER', cost: null, price: '1.00',
       minStock: '5', currentStock: stockStatus === 'OUT_OF_STOCK' ? '0' : '2.5', stockStatus, status: 'ACTIVE',
@@ -162,7 +173,7 @@ describe('dashboard', () => {
     expect(screen.queryByRole('heading', { name: 'Cuentas por cobrar' })).toBeNull()
   })
 
-  it('ventas y gastos por mes: gráfico con leyenda y tabla con el desglose', async () => {
+  it('sales and expenses by month: chart with legend and table with the breakdown', async () => {
     const { user } = setup()
     expect(await screen.findByRole('img', { name: 'Ventas contra compras y gastos, por mes' })).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'Leyenda de ventas y gastos' })).getAllByRole('listitem').map((li) => li.textContent))
@@ -173,7 +184,7 @@ describe('dashboard', () => {
     expect(rows[6].textContent).toMatch(/^dic 26.*12,500\.00/)
   })
 
-  it('si fallan las tarjetas de hoy, avisan dentro de cada una y el resto sigue visible', async () => {
+  it("if today's cards fail, each one says so inside and the rest stays visible", async () => {
     setup('/dashboard', ['REPORTS_READ', 'RECEIVABLES_READ', 'PRODUCTS_READ'])
     const down = () => respond(503, false, 'Servicio no disponible', null)
     server.use(
@@ -187,7 +198,7 @@ describe('dashboard', () => {
     expect(screen.queryByText('No se pudo cargar el dashboard')).toBeNull()
   })
 
-  it('alertas: caída de ventas y clientes que dejaron de comprar, con nombre y enlace si se puede', async () => {
+  it('alerts: drop in sales and customers who stopped buying, with name and link if possible', async () => {
     vi.stubEnv('VITE_FEATURE_CUSTOMERS', 'true')
     setup()
     const list = await screen.findByRole('list', { name: 'Alertas' })
@@ -200,7 +211,7 @@ describe('dashboard', () => {
     expect(items[1]).toMatch(/45 días sin comprar.*cada 12 días/)
   })
 
-  it('alertas: muestra 3 clientes, se expande y dice cuántos quedan fuera', async () => {
+  it('alerts: shows 3 customers, expands and says how many are left out', async () => {
     const { user } = setup()
     server.use(http.get(apiUrl('/companies/1/analytics/alerts'), () => ok({
       asOf: '2026-12-23', salesEvaluated: true, salesDrop: null, inactiveCustomerCount: 12,
@@ -218,7 +229,7 @@ describe('dashboard', () => {
   it.each([
     [true, /Sin alertas/, false],
     [false, /Ningún cliente habitual/, true],
-  ])('sin alertas (ventas evaluadas: %s)', async (salesEvaluated, message, notes) => {
+  ])('no alerts (sales evaluated: %s)', async (salesEvaluated, message, notes) => {
     setup()
     server.use(http.get(apiUrl('/companies/1/analytics/alerts'), () => ok({
       asOf: '2026-12-23', salesEvaluated, salesDrop: null, inactiveCustomerCount: 0, inactiveCustomers: [],
@@ -227,7 +238,7 @@ describe('dashboard', () => {
     expect(screen.queryByText(/historial suficiente para detectar/) !== null).toBe(notes)
   })
 
-  it('si fallan las alertas, el resto del dashboard sigue visible', async () => {
+  it('if the alerts fail, the rest of the dashboard stays visible', async () => {
     setup()
     server.use(http.get(apiUrl('/companies/1/analytics/alerts'), () => respond(503, false, 'Servicio no disponible', null)))
     expect(await screen.findByText(/No se pudieron cargar las alertas/)).toBeTruthy()
@@ -235,7 +246,7 @@ describe('dashboard', () => {
     expect(screen.queryByText('No se pudo cargar el dashboard')).toBeNull()
   })
 
-  it('proyección del mes: cierre estimado, vendido a hoy y comparación con el mes anterior', async () => {
+  it('month projection: estimated close, sold to date and comparison with the previous month', async () => {
     setup()
     expect(await screen.findByRole('heading', { name: 'Proyección de ventas del mes' })).toBeTruthy()
     expect(await screen.findByText('Cierre estimado')).toBeTruthy()
@@ -244,7 +255,7 @@ describe('dashboard', () => {
     expect(screen.getByText(/diciembre de 2026/)).toBeTruthy()
   })
 
-  it('proyección sin historial suficiente: lo explica y muestra lo vendido', async () => {
+  it('projection without enough history: explains it and shows what was sold', async () => {
     setup()
     server.use(http.get(apiUrl('/companies/1/analytics/sales/projection'), () => ok({
       month: { from: '2026-12-01', to: '2026-12-31' }, asOf: '2026-12-23', actual: '1500.00', projected: null,
@@ -254,7 +265,7 @@ describe('dashboard', () => {
     expect(screen.queryByText('Cierre estimado')).toBeNull()
   })
 
-  it('si falla la proyección, el resto del dashboard sigue visible', async () => {
+  it('if the projection fails, the rest of the dashboard stays visible', async () => {
     setup()
     server.use(http.get(apiUrl('/companies/1/analytics/sales/projection'), () => respond(503, false, 'Servicio no disponible', null)))
     expect(await screen.findByText(/No se pudo cargar la proyección/)).toBeTruthy()
@@ -262,7 +273,7 @@ describe('dashboard', () => {
     expect(screen.queryByText('No se pudo cargar el dashboard')).toBeNull()
   })
 
-  it('con el plan Básico ofrece la proyección y las alertas sin pedirlas al servidor', async () => {
+  it('with the Básico plan it offers the projection and the alerts without requesting them from the server', async () => {
     let asked = 0
     server.events.on('request:start', ({ request }) => { if (/alerts|projection/.test(request.url)) asked++ })
     setup('/dashboard', ['REPORTS_READ', 'SUBSCRIPTION_READ'])
@@ -273,46 +284,46 @@ describe('dashboard', () => {
     expect(asked).toBe(0)
   })
 
-  it('muestra el error del servidor con reintentar', async () => {
+  it('shows the server error with retry', async () => {
     setup()
     server.use(http.get(apiUrl('/companies/1/analytics/summary'), () => respond(503, false, 'Servicio no disponible', null)))
     expect(await screen.findByText('No se pudo cargar el dashboard')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeTruthy()
   })
 
-  it('sin REPORTS_READ: sin acceso y fuera del menú', async () => {
+  it('without REPORTS_READ: no access and not in the menu', async () => {
     setup('/dashboard', ['SALES_READ'])
     expect(await screen.findByRole('heading', { name: /sin acceso/i })).toBeTruthy()
-    expect(within(screen.getByRole('navigation')).queryByRole('link', { name: /Dashboard/ })).toBeNull()
+    expect(within(screen.getByRole('navigation', { name: 'Módulos' })).queryByRole('link', { name: /Dashboard/ })).toBeNull()
   })
 
-  it('con el flag apagado responde "Página no encontrada"', async () => {
+  it('with the flag off it answers "Página no encontrada"', async () => {
     vi.stubEnv('VITE_FEATURE_DASHBOARD', 'false')
     setup()
     expect(await screen.findByRole('heading', { name: /no encontrada/i })).toBeTruthy()
   })
 })
 
-describe('modelo', () => {
-  it('agrupa por día, semana o mes según el largo del rango', () => {
+describe('model', () => {
+  it('groups by day, week or month depending on the length of the range', () => {
     expect(granularityOf('2026-12-01', '2026-12-31')).toBe('day')
     expect(granularityOf('2026-09-01', '2026-12-31')).toBe('week')
     expect(granularityOf('2026-01-01', '2026-12-31')).toBe('month')
   })
-  it('bucketize completa huecos con cero y recorta la primera semana al rango', () => {
+  it('bucketize fills gaps with zero and trims the first week to the range', () => {
     const sale = { day: '2026-12-02', count: 2, total: '5.50', cash: '5.00', credit: '0.50' }
     expect(bucketize('2026-12-01', '2026-12-03', [sale]).map((b) => b.total)).toEqual(['0.00', '5.50', '0.00'])
     const weeks = bucketize('2026-12-02', '2026-12-14', [sale], 'week')
     expect(weeks.map((b) => [b.from, b.to])).toEqual([['2026-12-02', '2026-12-06'], ['2026-12-07', '2026-12-13'], ['2026-12-14', '2026-12-14']])
     expect(weeks[0]).toMatchObject({ count: 2, cash: '5.00', credit: '0.50' })
   })
-  it('rangos: período anterior y validación', () => {
+  it('ranges: previous period and validation', () => {
     expect(dashboardRange('last7', NOW)).toEqual({ from: '2026-12-17', to: '2026-12-23' })
     expect(previousRange({ from: '2026-12-01', to: '2026-12-10' })).toEqual({ from: '2026-11-21', to: '2026-11-30' })
     expect(rangeError('2026-01-01', '2026-12-31')).toBeNull()
     expect(rangeError('2025-01-01', '2026-01-02')).toMatch(/366/)
   })
-  it('balance por mes: suma mercancía y gastos, sin activos ni meses iniciales vacíos', () => {
+  it('balance by month: adds goods and expenses, without assets or empty leading months', () => {
     expect(monthsRange(NOW)).toEqual({ from: '2026-07-01', to: '2026-12-23' })
     expect(monthsRange(new Date('2027-02-10T15:00:00Z')).from).toBe('2026-09-01')
     const sale = (day: string, total: string) => ({ day, count: 1, total, cash: total, credit: '0.00' })
@@ -324,7 +335,7 @@ describe('modelo', () => {
     ])
     expect(monthlyBalance(monthsRange(NOW), [], [])).toEqual([])
   })
-  it('changeOf y niceMax', () => {
+  it('changeOf and niceMax', () => {
     expect(changeOf('150.00', '100.00')).toBeCloseTo(0.5)
     expect(changeOf('10.00', '0.00')).toBeNull()
     expect([0, 7, 13, 3_400, 51_000].map(niceMax)).toEqual([1, 10, 20, 5_000, 100_000])

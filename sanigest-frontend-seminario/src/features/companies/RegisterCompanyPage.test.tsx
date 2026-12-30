@@ -19,15 +19,15 @@ async function fillValid(taxId = '4-01-00755-1') {
   await user.type(screen.getByLabelText(/Nombre comercial/), 'Ferretería Ejemplo')
   await user.type(screen.getByLabelText(/RNC o cédula/), taxId)
   await user.type(screen.getByLabelText(/Correo de empresa/), 'info@ejemplo.do')
-  await user.type(screen.getByLabelText(/Provincia/), 'Santo Domingo')
-  await user.type(screen.getByLabelText(/Municipio/), 'Santo Domingo Este')
+  await user.selectOptions(screen.getByLabelText(/Provincia/), 'Santo Domingo')
+  await user.selectOptions(screen.getByLabelText(/Municipio/), 'Santo Domingo Este')
   return user
 }
 
 const submit = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Registrar empresa' }))
 
 describe('RegisterCompanyPage', () => {
-  it('valida en el cliente: taxId con dígitos de más', async () => {
+  it('validates on the client: taxId with too many digits', async () => {
     let called = false
     server.use(http.post(apiUrl('/companies'), () => { called = true; return ok({}) }))
     renderPage('/companies/new', <RegisterCompanyPage />)
@@ -40,7 +40,7 @@ describe('RegisterCompanyPage', () => {
     expect(called).toBe(false)
   })
 
-  it('una persona jurídica exige RNC; al cambiar a persona física se acepta la cédula', async () => {
+  it('a legal entity requires an RNC; switching to a natural person accepts the cédula', async () => {
     renderPage('/companies/new', <RegisterCompanyPage />)
     const user = await fillValid('00113918205')
     await submit(user)
@@ -49,12 +49,12 @@ describe('RegisterCompanyPage', () => {
     await waitFor(() => expect(screen.queryByText('Debe ser un RNC válido (9 dígitos)')).toBeNull())
   })
 
-  it('todos los campos de texto tienen placeholder', () => {
+  it('every text field has a placeholder', () => {
     renderPage('/companies/new', <RegisterCompanyPage />)
     for (const input of screen.getAllByRole('textbox')) expect(input.getAttribute('placeholder')).toBeTruthy()
   })
 
-  it('envía el taxId sin guiones, activa la empresa y pasa a elegir el plan', async () => {
+  it('sends the taxId without dashes, activates the company and moves on to choosing the plan', async () => {
     let body: Record<string, unknown> = {}
     server.use(http.post(apiUrl('/companies'), async ({ request }) => {
       body = (await request.json()) as Record<string, unknown>
@@ -69,7 +69,7 @@ describe('RegisterCompanyPage', () => {
     expect(sessionStorage.getItem('sanigest.lastCompanyId')).toBe('42')
   })
 
-  it('muestra los errores 400 del servidor en cada campo', async () => {
+  it("shows the server's 400 errors in each field", async () => {
     server.use(http.post(apiUrl('/companies'), () =>
       fail(400, 'Error de validación', 'email: Debe ser un correo electrónico válido; body: Algo general')))
     renderPage('/companies/new', <RegisterCompanyPage />)
@@ -77,10 +77,10 @@ describe('RegisterCompanyPage', () => {
     await submit(user)
     expect(await screen.findByText('Debe ser un correo electrónico válido')).toBeTruthy()
     expect(screen.getByLabelText(/Correo de empresa/).getAttribute('aria-invalid')).toBe('true')
-    expect(screen.getByRole('alert').textContent).toContain('body: Algo general')
+    expect(screen.getByRole('alert').textContent).toBe('Algo general')
   })
 
-  it('un 400 de Spring muestra el mensaje general sin romper', async () => {
+  it('a 400 from Spring shows the general message without breaking', async () => {
     server.use(http.post(apiUrl('/companies'), () =>
       HttpResponse.json({ timestamp: 'x', status: 400, error: 'Bad Request', path: '/companies' }, { status: 400 })))
     renderPage('/companies/new', <RegisterCompanyPage />)
@@ -88,7 +88,7 @@ describe('RegisterCompanyPage', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Los datos enviados no son válidos.')
   })
 
-  it('403 muestra su mensaje', async () => {
+  it('403 shows its message', async () => {
     server.use(http.post(apiUrl('/companies'), () => fail(403)))
     renderPage('/companies/new', <RegisterCompanyPage />)
     await submit(await fillValid())
@@ -96,7 +96,7 @@ describe('RegisterCompanyPage', () => {
       .toBe('Tu correo debe estar verificado y tu cuenta activa para crear una empresa.')
   })
 
-  it('504 avisa que no se pudo confirmar y vuelve a pedir las empresas', async () => {
+  it('504 warns that it could not be confirmed and requests the companies again', async () => {
     let posts = 0
     server.use(http.post(apiUrl('/companies'), () => { posts++; return new HttpResponse(null, { status: 504 }) }))
     renderPage('/companies/new', <RegisterCompanyPage />)
@@ -105,7 +105,7 @@ describe('RegisterCompanyPage', () => {
     expect(posts).toBe(1)
   })
 
-  it('dos envíos seguidos (doble clic, Enter repetido) hacen una sola petición', async () => {
+  it('two submits in a row (double click, repeated Enter) make a single request', async () => {
     let posts = 0
     server.use(http.post(apiUrl('/companies'), async ({ request }) => {
       posts++

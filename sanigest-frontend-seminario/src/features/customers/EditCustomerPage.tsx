@@ -3,6 +3,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { PageHeader } from '@/shared/ui'
 import { useGetCustomerQuery, useLazyGetCustomerQuery, useUpdateCustomerMutation } from './api/customersApi'
@@ -12,7 +13,9 @@ import type { CustomerDetail } from './model/types'
 import { CustomerForm } from './CustomerForm'
 import { CustomersGuard } from './CustomersGuard'
 
-const NOT_FOUND = 'Este cliente no existe o ya no está disponible.'
+const t = translator('customers')
+
+const NOT_FOUND = t('notFound')
 
 export function EditCustomerRoute() {
   const { customerId = '' } = useParams()
@@ -40,7 +43,7 @@ function EditCustomerPage({ id }: { id: string }) {
   if (editor.isGone) {
     content = <RecordNotFound text={NOT_FOUND} listPath={listPath} />
   } else if (editor.record) {
-    // La `key` remonta el formulario al cargar otra versión.
+    // The `key` remounts the form when another version is loaded.
     content = (
       <CustomerForm key={editor.record.version} mode="edit" defaultValues={toCustomerFormValues(editor.record)}
         onSubmit={editor.submit} onCancel={editor.cancel} notice={editor.notice} />
@@ -53,7 +56,7 @@ function EditCustomerPage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title="Clientes" description="Consulta y administra los clientes de tu empresa." />
+      <PageHeader nested title={t('title')} />
       {content}
     </>
   )

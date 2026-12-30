@@ -6,6 +6,7 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useActivePermissions, usePermission } from '@/features/company/usePermission'
 import { getErrorMessage } from '@/shared/api'
 import { useNow } from '@/shared/hooks/useNow'
+import { translator } from '@/shared/i18n'
 import { Alert, Button, OnboardingLayout, Panel, Spinner } from '@/shared/ui'
 import { useGetSubscriptionQuery, useStartCheckoutMutation } from './api/subscriptionApi'
 import { PLAN_LABELS, trialDaysLeft, type CheckoutBody, type PlanCode } from './model/types'
@@ -13,9 +14,12 @@ import { PlanCards } from './PlanCards'
 import { SimulatedPaymentDialog } from './SimulatedPaymentDialog'
 import styles from './subscription.module.css'
 
+const t = translator('subscription')
+const common = translator('common')
+
 /**
- * Tras registrar la empresa: empezar la prueba o pagar. La prueba ya corre desde el alta, así que salir de aquí (o
- * recargar) equivale a elegirla. Si no hay nada que elegir, sigue de largo.
+ * After registering the company: start the trial or pay. The trial already runs from the creation, so leaving here
+ * (or reloading) is the same as choosing it. If there is nothing to choose, it moves on.
  */
 export function ChoosePlanPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
@@ -30,20 +34,20 @@ export function ChoosePlanPage() {
   if (!canManage && !isLoading) return <Navigate to="/" replace />
   if (!subscription) {
     return (
-      <OnboardingLayout title="Tu empresa está lista">
+      <OnboardingLayout title={t('ready')}>
         {error
           ? (
             <Alert variant="error">
-              <p>No pudimos cargar los planes: {getErrorMessage(error)}</p>
-              <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>{' '}
-              <Link to="/">Entrar a SaniGest</Link>
+              <p>{t('plansFailed', { reason: getErrorMessage(error) })}</p>
+              <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>{' '}
+              <Link to="/">{t('enter')}</Link>
             </Alert>
           )
-          : <Spinner label="Cargando planes…" />}
+          : <Spinner label={t('loadingPlans')} />}
       </OnboardingLayout>
     )
   }
-  if (!subscription.paymentsAvailable || subscription.status === 'ACTIVE') return <Navigate to="/" replace />
+  if (!subscription.paymentsAvailable || subscription.status === 'ACTIVE' || subscription.status === 'SUSPENDED') return <Navigate to="/" replace />
 
   const pay = async (plan: PlanCode) => {
     const { data } = await startCheckout({ companyId, plan })
@@ -53,33 +57,31 @@ export function ChoosePlanPage() {
   const days = trialDaysLeft(subscription, now)
 
   return (
-    <OnboardingLayout title={trial ? 'Elige cómo empezar' : 'Elige un plan'} subtitle="Tu empresa ya está registrada.">
+    <OnboardingLayout title={trial ? t('chooseStart') : t('choosePlan')} subtitle={t('registered')}>
       {trial
         ? (
           <Panel className={styles.panel}>
-            <h2>Prueba gratis de {days} días</h2>
+            <h2>{t('trialTitle', { count: days })}</h2>
             <p>
-              Todo lo del plan {PLAN_LABELS[subscription.plan]}, sin tarjeta y sin cobros automáticos. Te avisaremos antes de que
-              termine para que elijas un plan.
+              {t('trialText', { plan: PLAN_LABELS[subscription.plan] })}
             </p>
             <div className={styles.actions}>
-              <Button onClick={() => void navigate('/', { replace: true })}>Empezar prueba gratis</Button>
+              <Button onClick={() => void navigate('/', { replace: true })}>{t('startTrial')}</Button>
             </div>
           </Panel>
         )
         : (
-          <Alert title="Sin prueba gratis">
-            Este RNC o cédula ya usó su prueba. Elige un plan para empezar a trabajar; sin pagar, la empresa queda en solo
-            lectura. <Link to="/">Entrar sin pagar</Link>
+          <Alert title={t('noTrial')}>
+            {t('noTrialText')} <Link to="/">{t('enterWithoutPaying')}</Link>
           </Alert>
         )}
       <Panel className={styles.panel}>
-        <h2>{trial ? 'O paga ahora' : 'Planes'}</h2>
-        {trial && <p>No pierdes los días de prueba: el mes pagado empieza cuando terminen.</p>}
+        <h2>{trial ? t('orPay') : t('plans')}</h2>
+        {trial && <p>{t('keepTrial')}</p>}
         {starting.error && <Alert variant="error">{getErrorMessage(starting.error)}</Alert>}
         <PlanCards subscription={subscription} action={(plan) => (
           <Button variant={trial ? 'secondary' : 'primary'} loading={starting.isLoading} onClick={() => void pay(plan.code)}>
-            Pagar plan {PLAN_LABELS[plan.code]}
+            {t('payPlan', { plan: PLAN_LABELS[plan.code] })}
           </Button>
         )} />
       </Panel>

@@ -1,6 +1,7 @@
-"""Permisos vigentes del usuario (``CheckPermissions`` de Company Service). Sin caché y **fail-closed**.
+"""The user's current permissions (Company Service's ``CheckPermissions``). No cache and
+**fail-closed**.
 
-Se consultan en cada pregunta: un cambio de rol o una suspensión aplica en la siguiente.
+They are checked on every question: a role change or a suspension applies on the next one.
 """
 
 from collections.abc import Iterable
@@ -12,7 +13,7 @@ from app.grpc.generated import company_pb2 as pb
 
 @dataclass(frozen=True)
 class Access:
-    role: str  # solo para métricas: los permisos deciden, el rol nunca
+    role: str  # for metrics only: the permissions decide, the role never does
     permissions: frozenset[str]
 
     def allows(self, required: Iterable[str]) -> bool:
@@ -24,7 +25,7 @@ class CompanyPermissionClient:
         self._backends = backends
 
     async def access(self, caller: Caller, permissions: Iterable[str]) -> Access:
-        """Lanza ``BackendDenied`` si no es miembro activo (sin ``COMPANY_READ``, que tienen todos los roles)."""
+        """Raises ``BackendDenied`` if they are not an active member (no ``COMPANY_READ``, which every role has)."""
         wanted = sorted({"COMPANY_READ", *permissions})
         response = await self._backends.call(
             "check_permissions", pb.CheckPermissionsRequest(permissions=wanted), caller)

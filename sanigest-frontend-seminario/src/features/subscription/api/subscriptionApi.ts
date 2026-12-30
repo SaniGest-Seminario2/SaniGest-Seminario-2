@@ -1,7 +1,7 @@
 import { baseApi, companyPath } from '@/shared/api'
 import type { CheckoutBody, ConfirmationBody, PlanCode, SubscriptionBody } from '../model/types'
 
-/** Contrato: docs/subscriptions.md del backend. Pagar cambia los permisos: la empresa sale de solo lectura. */
+/** Contract: the backend's docs/subscriptions.md. Paying changes the permissions: the company stops being read-only. */
 export const subscriptionApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getSubscription: build.query<SubscriptionBody, number>({
@@ -19,6 +19,12 @@ export const subscriptionApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Subscription', 'Permissions'],
     }),
+    /** SaniGest receives it by email and replies to that of whoever writes. */
+    contactSupport: build.mutation<unknown, { companyId: number; message: string }>({
+      query: ({ companyId, message }) => ({
+        url: companyPath(companyId, '/subscription/support'), method: 'POST', body: { message },
+      }),
+    }),
     updateRenewal: build.mutation<SubscriptionBody, { companyId: number; autoRenew: boolean; plan: PlanCode }>({
       query: ({ companyId, autoRenew, plan }) => ({
         url: companyPath(companyId, '/subscription/renewal'), method: 'PUT', body: { autoRenew, plan },
@@ -29,5 +35,5 @@ export const subscriptionApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useGetSubscriptionQuery, useStartCheckoutMutation, useConfirmCheckoutMutation, useUpdateRenewalMutation,
+  useGetSubscriptionQuery, useStartCheckoutMutation, useConfirmCheckoutMutation, useUpdateRenewalMutation, useContactSupportMutation,
 } = subscriptionApi

@@ -31,39 +31,40 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Caso de uso: el destinatario autenticado acepta una invitación. Una única transacción local de PostgreSQL y
- * ninguna llamada remota: la identidad llega ya resuelta (ver {@link CompanyInvitationFacade}).
+ * Use case: the authenticated recipient accepts an invitation. A single local PostgreSQL transaction and no remote calls:
+ * the identity arrives already resolved (see {@link CompanyInvitationFacade}).
  * <p>
- * Orden:
+ * Order:
  * <ol>
- *   <li>Actor presente y con correo verificado; token, si viene, con el formato generado.</li>
- *   <li>Invitación leída con {@code SELECT ... FOR UPDATE}: serializa las aceptaciones concurrentes.</li>
- *   <li>Correo verificado del actor igual al de la invitación <b>y</b>, si se presentó, token correcto (tiempo
- *       constante). Si la invitación no existe, el token no coincide o el destinatario es otro, el error es el mismo
- *       ({@link #INVALID_INVITATION}): no se revela nada de la invitación antes de esta prueba.</li>
- *   <li>Estado: ACCEPTED por este mismo usuario ⇒ repetición idempotente (sin escrituras). Revocada o
- *       vencida ⇒ {@link InvitationStateException}.</li>
- *   <li>Membresía previa en la empresa, leída con {@code FOR UPDATE} (serializa con suspender/dar de baja):
- *       ACTIVE ⇒ ALREADY_EXISTS; SUSPENDED ⇒ PERMISSION_DENIED (una invitación no evade una suspensión);
- *       INACTIVE (dado de baja) ⇒ se reincorpora con el rol de la invitación.</li>
- *   <li>{@code markAccepted} + INSERT de la membresía ACTIVE con el rol <b>de la invitación</b>, ambos en esta
- *       transacción. {@code uk_company_memberships_company_user} es la garantía final contra duplicados.</li>
+ *   <li>Actor present and with a verified email; token, if it comes, with the generated format.</li>
+ *   <li>Invitation read with {@code SELECT ... FOR UPDATE}: it serializes concurrent acceptances.</li>
+ *   <li>The actor's verified email equal to the invitation's <b>and</b>, if presented, the right token (constant
+ *       time). If the invitation does not exist, the token does not match or the recipient is another one, the error is
+ *       the same
+ *       ({@link #INVALID_INVITATION}): nothing about the invitation is revealed before this check.</li>
+ *   <li>Status: ACCEPTED by this same user ⇒ idempotent repetition (no writes). Revoked or
+ *       expired ⇒ {@link InvitationStateException}.</li>
+ *   <li>Previous membership in the company, read with {@code FOR UPDATE} (it serializes with suspending/removing):
+ *       ACTIVE ⇒ ALREADY_EXISTS; SUSPENDED ⇒ PERMISSION_DENIED (an invitation does not bypass a suspension);
+ *       INACTIVE (removed) ⇒ they rejoin with the invitation's role.</li>
+ *   <li>{@code markAccepted} + INSERT of the ACTIVE membership with the role <b>from the invitation</b>, both in this
+ *       transaction. {@code uk_company_memberships_company_user} is the final guarantee against duplicates.</li>
  * </ol>
- * No exige membresía previa ni permisos empresariales: la autorización es la identidad verificada del destinatario,
- * igual que al rechazar ({@link InvitationManagementService#decline}). El token es opcional porque quien se registra tras
- * abrir el enlace puede perderlo al verificar su correo en otra pestaña; su correo verificado ya prueba que controla el
- * buzón al que se envió. Si se presenta, se exige que sea el vigente. No publica a Kafka directamente (el cierre va por
- * outbox), no envía correos y no toca Keycloak.
+ * It requires neither a previous membership nor company permissions: the authorization is the recipient's verified
+ * identity, same as when declining ({@link InvitationManagementService#decline}). The token is optional because whoever
+ * signs up after opening the link may lose it when verifying their email in another tab; their verified email already
+ * proves they control the mailbox it was sent to. If it is presented, it must be the current one. It does not publish to
+ * Kafka directly (the closing goes through the outbox), sends no emails and does not touch Keycloak.
  */
 @Service
 public class AcceptInvitationService {
 
-    /** Mensaje único para invitación inexistente, token incorrecto o destinatario distinto. */
-    static final String INVALID_INVITATION = "La invitación no es válida o no corresponde a su cuenta";
+    /** Single message for a nonexistent invitation, a wrong token or a different recipient. */
+    static final String INVALID_INVITATION = "La invitación no es válida o no corresponde a tu cuenta";
     static final String ALREADY_MEMBER = "Ya es miembro de esta empresa";
     static final String MEMBERSHIP_NOT_ACTIVE = "Su membresía en esta empresa no está activa";
     static final String ALREADY_ACCEPTED = "La invitación ya fue aceptada";
-    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; intente nuevamente";
+    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; inténtalo de nuevo";
 
     private static final Logger log = LoggerFactory.getLogger(AcceptInvitationService.class);
 
@@ -94,7 +95,7 @@ public class AcceptInvitationService {
     }
 
     /**
-     * @param currentUser identidad resuelta y validada por {@code CurrentUserResolver}; nunca un dato del cliente
+     * @param currentUser identity resolved and validated by {@code CurrentUserResolver}; never client data
      */
     @Transactional
     public AcceptedCompanyInvitation acceptInvitation(AcceptCompanyInvitationCommand command,
@@ -103,7 +104,7 @@ public class AcceptInvitationService {
         if (command == null) {
             throw invalid("La solicitud de aceptación es obligatoria");
         }
-        // Formato antes de tocar la base de datos. Nunca se transforma el token recibido.
+        // Format before touching the database. The received token is never transformed.
         if (command.token() != null && !InvitationTokenGenerator.isWellFormedToken(command.token())) {
             throw invalid("El token de invitación es inválido");
         }
@@ -112,7 +113,7 @@ public class AcceptInvitationService {
 
         CompanyInvitation invitation = invitations.findByIdForUpdate(command.invitationId())
             .orElseThrow(AcceptInvitationService::invalidInvitation);
-        // Ambas comprobaciones antes de mirar el estado; mismo error para no revelar cuál falló.
+        // Both checks before looking at the status; same error so as not to reveal which one failed.
         boolean tokenMatches = command.token() == null
             || tokenGenerator.matches(command.token(), invitation.getTokenHash());
         if (!tokenMatches || !invitation.getEmail().equals(recipient)) {
@@ -128,18 +129,18 @@ public class AcceptInvitationService {
 
         var existing = memberships.findByCompanyIdAndUserIdForUpdate(companyId, userId);
         if (existing.isPresent() && existing.get().getStatus() != MembershipStatus.INACTIVE) {
-            // Una invitación no puede cambiar el rol de una membresía ni evadir una suspensión.
+            // An invitation can neither change a membership's role nor bypass a suspension.
             throw existing.get().getStatus() == MembershipStatus.ACTIVE
                 ? new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_MEMBER)
                 : new ServiceException(ErrorCode.PERMISSION_DENIED, MEMBERSHIP_NOT_ACTIVE);
         }
 
-        subscriptions.requireSeatToActivate(companyId);
+        subscriptions.requireSeatToActivate(companyId, invitation.getRole());
         invitation.markAccepted(userId, now);
         CompanyMembership membership;
         boolean rejoined = existing.isPresent();
         if (rejoined) {
-            // Dado de baja: se reincorpora en la misma fila (conserva historial y la unicidad empresa-usuario).
+            // Removed: they rejoin on the same row (it keeps the history and the company-user uniqueness).
             membership = existing.get();
             membership.rejoin(invitation.getRole());
             membership = saveMembership(membership);
@@ -159,15 +160,16 @@ public class AcceptInvitationService {
                 "role=" + invitation.getRole());
         }
 
-        log.info("Invitación aceptada: invitationId={}, companyId={}, membershipId={}, role={}",
+        log.info("Invitation accepted: invitationId={}, companyId={}, membershipId={}, role={}",
             invitation.getId(), companyId, membership.getId(), invitation.getRole());
         return new AcceptedCompanyInvitation(invitation.getId(), membership.getId(), companyId, userId,
             membership.getRole(), membership.getStatus(), invitation.getStatus(), invitation.getAcceptedAt(), false);
     }
 
     /**
-     * La invitación ya está ACCEPTED. Si la aceptó este mismo usuario y su membresía existe, se devuelve el estado
-     * <b>actual</b> sin escribir nada (la respuesta original pudo perderse). En otro caso, conflicto.
+     * The invitation is already ACCEPTED. If this same user accepted it and their membership exists, the
+     * <b>current</b> status is returned without writing anything (the original response may have been lost).
+     * Otherwise, conflict.
      */
     private AcceptedCompanyInvitation replay(CompanyInvitation invitation, Long companyId, UUID userId) {
         if (!userId.equals(invitation.getAcceptedBy())) {
@@ -175,7 +177,7 @@ public class AcceptInvitationService {
         }
         CompanyMembership membership = memberships.findByCompanyIdAndUserId(companyId, userId)
             .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACCEPTED));
-        log.info("Aceptación repetida sin efectos: invitationId={}, companyId={}, membershipStatus={}",
+        log.info("Repeated acceptance without effects: invitationId={}, companyId={}, membershipStatus={}",
             invitation.getId(), companyId, membership.getStatus());
         return new AcceptedCompanyInvitation(invitation.getId(), membership.getId(), companyId, userId,
             membership.getRole(), membership.getStatus(), invitation.getStatus(), invitation.getAcceptedAt(), true);
@@ -204,9 +206,9 @@ public class AcceptInvitationService {
     }
 
     /**
-     * Flush explícito: una violación de unicidad ocurre aquí y se traduce, en lugar de aparecer en el commit. Este
-     * flush también escribe el UPDATE pendiente de la invitación (Hibernate vacía todo el contexto), por eso se
-     * traduce aquí también el conflicto de versión.
+     * Explicit flush: a uniqueness violation happens here and is translated, instead of appearing at commit. This
+     * flush also writes the invitation's pending UPDATE (Hibernate flushes the whole context), so the version
+     * conflict is translated here too.
      */
     private CompanyMembership insertMembership(CompanyMembership membership) {
         try {
@@ -215,7 +217,7 @@ public class AcceptInvitationService {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
         } catch (DataIntegrityViolationException e) {
             if (CompanyInvitationService.violates(e, CompanyMembership.COMPANY_USER_UNIQUE_CONSTRAINT)) {
-                // Otra transacción creó la membresía de este usuario en la empresa entre la lectura y el INSERT.
+                // Another transaction created this user's membership in the company between the read and the INSERT.
                 throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_MEMBER);
             }
             throw e;
@@ -226,7 +228,7 @@ public class AcceptInvitationService {
         if (currentUser == null) {
             throw CommonErrors.authenticationRequired();
         }
-        // CurrentUserResolver ya lo rechaza; se repite porque el servicio puede invocarse desde otro componente.
+        // CurrentUserResolver already rejects it; it is repeated because the service can be invoked from another component.
         if (!currentUser.emailVerified()) {
             throw CommonErrors.emailNotVerified();
         }

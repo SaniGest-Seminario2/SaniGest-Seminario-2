@@ -8,7 +8,7 @@ export type MembershipBody = {
   status: MembershipStatus
   joinedAt: string | null
   updatedAt: string | null
-  // Solo en el listado de miembros; nulos si el servicio de usuarios no respondió. Ver memberDisplayName.
+  // Only in the member list; null if the user service did not respond. See memberDisplayName.
   firstName?: string | null
   lastName?: string | null
   email?: string | null
@@ -26,7 +26,7 @@ export type MembersQuery = {
   size: number
   status?: MembershipStatus
   role?: Role
-  /** Nombre, apellido o correo (máx. 100). */
+  /** First name, last name or email (max. 100). */
   q?: string
 }
 

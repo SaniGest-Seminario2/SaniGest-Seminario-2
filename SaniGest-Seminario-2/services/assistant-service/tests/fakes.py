@@ -1,4 +1,4 @@
-"""Servicios y modelo de IA simulados. Los permisos por rol salen de la matriz documentada (docs/company-rbac.md)."""
+"""Simulated services and AI model. The permissions per role come from company-service's policy."""
 
 import json
 import re
@@ -19,26 +19,36 @@ from app.grpc.generated import (
 )
 
 REPO = Path(__file__).resolve().parents[3]
-ROLES = ("OWNER", "ADMIN", "BILLER", "CASHIER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER")
+POLICY = REPO / "services/company-service/src/main/java/com/sanigest/company/policy/CompanyRolePermissions.java"
+ROLES = ("OWNER", "ADMIN", "BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER")
 CUSTOMER = "11111111-1111-4111-8111-111111111111"
 OTHER_CUSTOMER = "22222222-2222-4222-8222-222222222222"
 INVOICE = "33333333-3333-4333-8333-333333333333"
 PRODUCT = "44444444-4444-4444-8444-444444444444"
-# Datos personales que devuelven los servicios y que no deben llegar al modelo.
+# Personal data the services return and that must not reach the model.
 SECRETS = ("131246789", "8095551234", "ana@correo.test", "Calle Secreta 5", "REF-BANCO-99", "nota privada",
            "Pago a Juan, cuenta 123456")
 
 
 def role_matrix() -> dict[str, frozenset[str]]:
-    matrix = {role: set() for role in ROLES}
-    text = (REPO / "docs" / "company-rbac.md").read_text(encoding="utf-8")
-    for name, cells in re.findall(r"^\| `([A-Z_]+)` \|(.+)\|$", text, re.MULTILINE):
-        columns = [c.strip() for c in cells.split("|")]
-        if len(columns) == len(ROLES):
-            for role, cell in zip(ROLES, columns, strict=True):
-                if cell:
-                    matrix[role].add(name)
-    return {role: frozenset(p) for role, p in matrix.items()}
+    """The real policy, read from CompanyRolePermissions.java so that the tests cannot drift from it."""
+    source = re.sub(r"//.*", "", POLICY.read_text(encoding="utf-8"))
+
+    def names(block: str) -> frozenset[str]:
+        return frozenset(re.findall(r"[A-Z][A-Z_]+", block))
+
+    constants = {name: names(block) for name, block in
+                 re.findall(r"Set<CompanyPermission> ([A-Z_]+) = EnumSet\.of\(([^)]*)\)", source)}
+    matrix = {role: names(block) for role, block in
+              re.findall(r"policy\.put\(CompanyRole\.([A-Z_]+), EnumSet\.of\(([^)]*)\)", source)}
+    matrix |= {role: constants[name] for role, name in
+               re.findall(r"policy\.put\(CompanyRole\.([A-Z_]+), ([A-Z_]+)\)", source)}
+    # OWNER starts from another set and adds its exclusive permissions.
+    base = re.search(r"var owner = EnumSet\.copyOf\(([A-Z_]+)\)", source)
+    assert base, f"OWNER's permissions not found in {POLICY}"
+    matrix["OWNER"] = constants[base[1]] | frozenset(re.findall(r"owner\.add\(([A-Z_]+)\)", source))
+    assert set(matrix) == set(ROLES), f"Roles read from {POLICY}: {sorted(matrix)}"
+    return matrix
 
 
 MATRIX = role_matrix()
@@ -48,7 +58,7 @@ def access(role: str) -> Access:
     return Access(role, MATRIX[role])
 
 
-# Permiso que exige de verdad cada RPC en su servicio (docs/*-api.md).
+# Permission each RPC really requires in its service.
 RPC_PERMISSION = {
     "get_customer": "CUSTOMERS_READ", "list_customers": "CUSTOMERS_READ", "get_product": "PRODUCTS_READ",
     "list_products": "PRODUCTS_READ", "list_invoices": "INVOICES_READ", "list_receivables": "RECEIVABLES_READ",
@@ -59,7 +69,7 @@ RPC_PERMISSION = {
 
 
 class FakeBackends:
-    """Responde como los servicios reales: niega sin el permiso del RPC."""
+    """Answers like the real services: denies without the RPC's permission."""
 
     def __init__(self, role: str):
         self.permissions = MATRIX[role]
@@ -115,7 +125,8 @@ class FakeBackends:
     def list_invoices(self, _):
         def row(number, customer, id_):
             return invoice_pb2.InvoiceSummary(id=id_, number=number, customer_id=customer, customer_name="Ana Pérez",
-                                              issue_date="2026-12-01", total="500.00", balance="200.00",
+                                              issue_date="2026-12-01", total="500.00", credited="50.00",
+                                              balance="200.00",
                                               status="INVOICE_STATUS_ISSUED",
                                               payment_status="INVOICE_PAYMENT_STATUS_PARTIAL")
         summary = {"invoiced": "999999.00", "count": 2} if "SALES_READ" in self.permissions else None
@@ -184,7 +195,7 @@ def reply(*content, stop: str | None = None):
 
 
 class FakeModel:
-    """Cliente de Claude con respuestas preparadas; guarda lo que se le envía."""
+    """Claude client with prepared answers; it stores what is sent to it."""
 
     def __init__(self, *replies):
         self.replies = list(replies)
@@ -202,7 +213,7 @@ class FakeModel:
         return {t["name"] for t in self.sent[0]["tools"]}
 
     def results(self) -> list[dict]:
-        """Resultados de herramientas que recibió el modelo, en orden."""
+        """Tool results the model received, in order."""
         return [{"error": r["is_error"], **json.loads(r["content"])}
                 for m in self.sent[-1]["messages"] if isinstance(m["content"], list)
                 for r in m["content"] if isinstance(r, dict) and r.get("type") == "tool_result"]

@@ -1,7 +1,7 @@
-"""Implementación de ``sanigest.assistant.v1.AssistantService`` (``libraries/assistant-contract``).
+"""Implementation of ``sanigest.assistant.v1.AssistantService`` (``libraries/assistant-contract``).
 
-La autenticación (los dos JWT) ya la hizo ``AuthenticationInterceptor``. Cada RPC consulta primero los permisos vigentes
-en Company Service. Nunca se registra la pregunta ni la respuesta.
+``AuthenticationInterceptor`` already did the authentication (both JWTs). Each RPC first checks the current permissions
+in Company Service. Neither the question nor the answer is ever logged.
 """
 
 import logging
@@ -15,6 +15,7 @@ import jwt
 
 from app.assistant import catalog
 from app.assistant.agent import Agent, ModelUnavailable, Turn
+from app.assistant.english import translate
 from app.assistant.limits import LimitExceeded, QuestionLimiter
 from app.clients.backends import (
     BackendDenied,
@@ -38,8 +39,14 @@ MAX_HISTORY_TEXT = 4000
 _ROLES = {pb.CHAT_AUTHOR_USER: "user", pb.CHAT_AUTHOR_ASSISTANT: "assistant"}
 
 
-def _suggestions(items: Iterable[catalog.Suggestion]) -> list[pb.Suggestion]:
-    return [pb.Suggestion(label=s.label, prompt=s.text, complete=s.complete) for s in items]
+def _suggestions(items: Iterable[catalog.Suggestion], english: bool) -> list[pb.Suggestion]:
+    return [pb.Suggestion(label=translate(s.label, english), prompt=translate(s.text, english), complete=s.complete)
+            for s in items]
+
+
+def _english(request) -> bool:
+    """Interface language of whoever asks. Not given, or one without a translation: Spanish."""
+    return request.language == "en-US"
 
 
 class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
@@ -70,19 +77,20 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
         except (LimitExceeded, BackendExhausted) as e:
             await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, str(e))
         except ModelUnavailable as e:
-            log.warning("El asistente no pudo responder: %s", e)
+            log.warning("The assistant could not answer: %s", e)
             await context.abort(grpc.StatusCode.UNAVAILABLE, "El asistente no está disponible")
         except BackendUnavailable:
-            log.warning("No se pudieron verificar los permisos con Company Service")
+            log.warning("Could not verify the permissions with Company Service")
             await context.abort(grpc.StatusCode.UNAVAILABLE, "Servicio de empresas no disponible")
 
     async def GetCapabilities(self, request, context):
         caller = await self._caller(request.company_id, context)
         async with self._errors(context):
             access = await self._permissions.access(caller, catalog.PERMISSIONS)
+        english = _english(request)
         return pb.CapabilitiesResponse(
-            available=self._agent.available, starters=_suggestions(catalog.starters(access)),
-            topics=[pb.Topic(id=t.id, name=t.name, suggestions=_suggestions(t.suggestions))
+            available=self._agent.available, starters=_suggestions(catalog.starters(access), english),
+            topics=[pb.Topic(id=t.id, name=translate(t.name, english), suggestions=_suggestions(t.suggestions, english))
                     for t in catalog.allowed_topics(access)],
         )
 
@@ -100,16 +108,17 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
             access = await self._permissions.access(caller, catalog.PERMISSIONS)
             self._limiter.check(self._subject(caller))
             if not self._agent.available:
-                raise ModelUnavailable("sin ANTHROPIC_API_KEY ni ASSISTANT_BASE_URL")
+                raise ModelUnavailable("no ANTHROPIC_API_KEY or ASSISTANT_BASE_URL")
             async with self._quota.question(caller):
-                answer = await self._agent.ask(caller, access, question, history, datetime.now(self._timezone).date())
+                answer = await self._agent.ask(caller, access, question, history, datetime.now(self._timezone).date(),
+                                               _english(request))
         return pb.AskResponse(
             answer=answer.text, outcome=pb.AnswerOutcome.Value(f"ANSWER_OUTCOME_{answer.outcome}"),
             links=[pb.AnswerLink(label=link.label, path=link.path) for link in answer.links],
-            suggestions=_suggestions(answer.suggestions),
+            suggestions=_suggestions(answer.suggestions, _english(request)),
         )
 
     @staticmethod
     def _subject(caller: Caller) -> str:
-        # Sin verificar la firma: el interceptor ya validó este mismo token.
+        # Without verifying the signature: the interceptor already validated this same token.
         return jwt.decode(bearer(caller.authorization), options={"verify_signature": False})["sub"]

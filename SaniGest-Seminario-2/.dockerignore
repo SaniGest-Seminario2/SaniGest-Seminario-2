@@ -6,7 +6,7 @@
 .mvn-cache
 **/target
 
-# Python (analytics-service, assistant-service): el código gRPC se genera dentro de la imagen
+# Python (analytics-service, assistant-service): the gRPC code is generated inside the image
 **/.venv
 **/__pycache__
 **/.pytest_cache

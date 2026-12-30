@@ -1,0 +1,22 @@
+syntax = "proto3";
+package sanigest.customer.v1;
+option java_package = "com.sanigest.contract.customer.v1";
+option java_multiple_files = true;
+
+// What another service needs from a customer in a scheduled task, without a user. It is not delegated: it only
+// requires the calling service's credential, so it is never exposed on the gateway. See
+// docs/service-to-service-auth.md.
+service CustomerAutomationService {
+  // Email address a payment reminder is sent to. Only the email: no other data from the record.
+  rpc GetReminderContact(GetReminderContactRequest) returns (ReminderContactResponse);
+}
+
+message GetReminderContactRequest {
+  int64 company_id = 1;
+  string customer_id = 2;
+}
+
+// SENSITIVE: customer's email.
+message ReminderContactResponse {
+  string email = 1;                           // Empty if they have none or if the customer does not exist in the company
+}

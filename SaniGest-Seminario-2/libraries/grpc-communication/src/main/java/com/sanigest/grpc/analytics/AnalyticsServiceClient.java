@@ -6,6 +6,7 @@ import com.sanigest.contract.analytics.v1.AnalyticsRangeRequest;
 import com.sanigest.contract.analytics.v1.AnalyticsServiceGrpc;
 import com.sanigest.contract.analytics.v1.DailyPurchasesResponse;
 import com.sanigest.contract.analytics.v1.DailySalesResponse;
+import com.sanigest.contract.analytics.v1.IncomeStatementResponse;
 import com.sanigest.contract.analytics.v1.SalesProjectionRequest;
 import com.sanigest.contract.analytics.v1.SalesProjectionResponse;
 import com.sanigest.contract.analytics.v1.SummaryResponse;
@@ -23,9 +24,9 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente reutilizable del contrato gRPC de analítica (analytics-service). El canal pertenece al llamador; cada llamada
- * lleva el deadline configurado, el header {@code authorization} del usuario y el identificador de correlación. Solo
- * lecturas: seguras de reintentar, pero este cliente no reintenta.
+ * Reusable client of the analytics gRPC contract (analytics-service). The channel belongs to the caller; each call
+ * carries the configured deadline, the user's {@code authorization} header and the correlation identifier. Reads
+ * only: safe to retry, but this client does not retry.
  */
 public class AnalyticsServiceClient {
 
@@ -61,6 +62,11 @@ public class AnalyticsServiceClient {
     public void getTopProducts(TopProductsRequest request, String authorization,
             StreamObserver<TopProductsResponse> observer) {
         stub(authorization).getTopProducts(request, observer);
+    }
+
+    public void getIncomeStatement(AnalyticsRangeRequest request, String authorization,
+            StreamObserver<IncomeStatementResponse> observer) {
+        stub(authorization).getIncomeStatement(request, observer);
     }
 
     public void getSalesProjection(SalesProjectionRequest request, String authorization,

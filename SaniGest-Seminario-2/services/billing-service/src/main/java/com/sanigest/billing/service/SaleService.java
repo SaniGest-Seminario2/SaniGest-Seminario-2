@@ -20,13 +20,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Consulta de ventas: facturas emitidas, de contado o a crédito. Solo lectura y sin llamadas remotas (la autorización
- * la resuelve {@link SaleFacade}). Reutiliza la tabla y el repositorio de facturas: una venta no es otra entidad.
+ * Sales query: issued invoices, cash or credit. Read-only and without remote calls ({@link SaleFacade} resolves the
+ * authorization). It reuses the invoices' table and repository: a sale is not another entity.
  */
 @Service
 public class SaleService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa, si es un borrador o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company, if it is a draft or if the id is not a UUID. */
     public static final String NOT_FOUND = "La venta no existe en la empresa";
 
     private final InvoiceRepository invoices;
@@ -37,7 +37,7 @@ public class SaleService {
         this.totals = totals;
     }
 
-    /** Página ya convertida dentro de la transacción, más los totales del filtro completo. Orden estable. */
+    /** Page already converted within the transaction, plus the totals of the full filter. Stable order. */
     @Transactional(readOnly = true)
     public <T> SalePage<T> list(SaleQuery query, Function<Invoice, T> mapper) {
         Sort sort = switch (query.sort()) {

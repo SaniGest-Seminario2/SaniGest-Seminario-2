@@ -35,7 +35,6 @@ import java.util.function.BooleanSupplier;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.MockConsumer;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
-import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -49,8 +48,8 @@ import com.sanigest.notification.dtos.KafkaRecordMetadata;
 import com.sanigest.notification.service.RejectedMessageService;
 
 /**
- * Consumidor con {@link InboxEventService} y cuarentena simulados. Los casos de confirmación de offsets usan la
- * suscripción real de kafka-messaging sobre un {@link MockConsumer}.
+ * Consumer with a mock {@link InboxEventService} and quarantine. The offset commit cases use kafka-messaging's
+ * real subscription on top of a {@link MockConsumer}.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class CompanyInvitationKafkaConsumerTest {
@@ -88,7 +87,7 @@ class CompanyInvitationKafkaConsumerTest {
         return registry.find(name).counters().stream().mapToDouble(c -> c.count()).sum();
     }
 
-    // ---------- Contrato del handler: devolver = resuelto de forma durable; lanzar = sin commit ----------
+    // ---------- Handler's contract: return = durably resolved; throw = no commit ----------
 
     // 1, 12
     @Test
@@ -201,15 +200,15 @@ class CompanyInvitationKafkaConsumerTest {
         consumer.onRecord(record(20, "{\"eventId\":\"x\",\"secret\":\"ana@example.com\"}"));
 
         String logs = output.getAll();
-        assertTrue(logs.contains(fixture.eventId().toString()), "los logs sí incluyen el eventId");
+        assertTrue(logs.contains(fixture.eventId().toString()), "the logs do include the eventId");
         for (String sensitive : List.of("ana@example.com", "mal formado", fixture.event().protectedToken().ciphertext(),
                                         fixture.event().protectedToken().nonce(), fixture.rawToken(), "password=secret",
                                         "Comercial del Caribe")) {
-            assertFalse(logs.contains(sensitive), "dato sensible en logs: " + sensitive.substring(0, Math.min(8, sensitive.length())));
+            assertFalse(logs.contains(sensitive), "sensitive data in logs: " + sensitive.substring(0, Math.min(8, sensitive.length())));
         }
     }
 
-    // ---------- Ciclo de vida ----------
+    // ---------- Life cycle ----------
 
     // 11
     @Test
@@ -233,16 +232,16 @@ class CompanyInvitationKafkaConsumerTest {
             new InboxMetrics(registry), TOPIC, FAST, Clock.systemUTC()));
     }
 
-    // ---------- Confirmación real de offsets (kafka-messaging + MockConsumer) ----------
+    // ---------- Real offset commits (kafka-messaging + MockConsumer) ----------
 
-    /** MockConsumer que registra cada commit y, en el momento del commit, si la transacción ya había terminado. */
+    /** MockConsumer that records each commit and, at the time of the commit, whether the transaction had already finished. */
     static final class RecordingConsumer extends MockConsumer<String, String> {
         final List<Long> commits = new CopyOnWriteArrayList<>();
         volatile boolean transactionFinished;
         final List<Boolean> committedAfterTransaction = new CopyOnWriteArrayList<>();
 
         RecordingConsumer() {
-            super(OffsetResetStrategy.EARLIEST);
+            super("earliest");
         }
 
         @Override
@@ -275,7 +274,7 @@ class CompanyInvitationKafkaConsumerTest {
     private static void await(BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > deadline) fail("condición no alcanzada");
+            if (System.nanoTime() > deadline) fail("condition not reached");
             Thread.sleep(5);
         }
     }
@@ -285,7 +284,7 @@ class CompanyInvitationKafkaConsumerTest {
     void offsetIsCommittedOnlyAfterTheTransactionReturns() throws Exception {
         var mock = startReal();
         when(inbox.process(any(), any())).thenAnswer(inv -> {
-            assertTrue(mock.commits.isEmpty(), "sin commit antes de terminar la transacción");
+            assertTrue(mock.commits.isEmpty(), "no commit before the transaction ends");
             Thread.sleep(30);
             mock.transactionFinished = true;
             return InboxProcessingResult.PROCESSED;
@@ -314,14 +313,14 @@ class CompanyInvitationKafkaConsumerTest {
         verifyNoInteractions(quarantine);
     }
 
-    // 6 (durabilidad antes del commit), 15
+    // 6 (durability before the commit), 15
     @Test
     void invalidMessageIsCommittedOnlyAfterQuarantineAndLaterOffsetWaitsForEarlierOne() throws Exception {
         var mock = startReal();
         var quarantineCalls = new AtomicInteger();
         when(quarantine.quarantine(any(), any(), any(), any())).thenAnswer(inv -> {
             if (quarantineCalls.incrementAndGet() == 1) throw new CannotCreateTransactionException("db");
-            assertTrue(mock.commits.isEmpty(), "sin commit antes de la cuarentena");
+            assertTrue(mock.commits.isEmpty(), "no commit before the quarantine");
             return true;
         });
         when(inbox.process(any(), any())).thenReturn(InboxProcessingResult.PROCESSED);
@@ -329,7 +328,7 @@ class CompanyInvitationKafkaConsumerTest {
         batch(mock, "{invalido", fixture.json());
         await(() -> quarantineCalls.get() == 1);
         Thread.sleep(100);
-        assertTrue(mock.commits.isEmpty(), "el offset 1 no se confirma mientras el 0 está pendiente");
+        assertTrue(mock.commits.isEmpty(), "offset 1 is not committed while 0 is pending");
         verify(inbox, never()).process(any(), any());
 
         batch(mock, "{invalido", fixture.json());

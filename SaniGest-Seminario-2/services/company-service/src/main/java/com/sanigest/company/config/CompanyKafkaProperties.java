@@ -12,17 +12,17 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Conexión y productor Kafka de Company Service ({@code company.kafka.*}).
+ * Company Service's Kafka connection and producer ({@code company.kafka.*}).
  * <p>
- * {@code acks=all} y {@code enable.idempotence=true} son fijos: no pueden sobrescribirse desde
- * {@code properties}. {@code properties} existe para la seguridad del cliente (TLS/SASL) en entornos reales;
- * los valores sensibles deben llegar por variables de entorno o secretos, nunca versionados.
+ * {@code acks=all} and {@code enable.idempotence=true} are fixed: they cannot be overridden from
+ * {@code properties}. {@code properties} exists for the client's security (TLS/SASL) in real environments;
+ * sensitive values must come from environment variables or secrets, never versioned.
  *
- * @param bootstrapServers brokers ({@code kafka:19092} dentro de Docker Compose)
- * @param clientId         {@code client.id} del productor; también se usa como grupo (el servicio no consume)
- * @param closeTimeout     espera máxima al cerrar el productor
- * @param producer         timeouts acotados del productor
- * @param properties       propiedades adicionales del cliente (por ejemplo {@code security.protocol})
+ * @param bootstrapServers brokers ({@code kafka:19092} inside Docker Compose)
+ * @param clientId the producer's {@code client.id}; also used as the group (the service does not consume)
+ * @param closeTimeout     maximum wait when closing the producer
+ * @param producer         the producer's bounded timeouts
+ * @param properties       additional client properties (for example {@code security.protocol})
  */
 @ConfigurationProperties("company.kafka")
 public record CompanyKafkaProperties(
@@ -33,7 +33,7 @@ public record CompanyKafkaProperties(
     Map<String, String> properties
 ) {
 
-    /** Claves que fija el servicio y que {@code properties} no puede cambiar. */
+    /** Keys that the service sets and {@code properties} cannot change. */
     static final Set<String> PROTECTED_KEYS = Set.of(
         ProducerConfig.ACKS_CONFIG,
         ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG,
@@ -52,10 +52,10 @@ public record CompanyKafkaProperties(
 
     public CompanyKafkaProperties {
         if (bootstrapServers == null || bootstrapServers.isBlank()) {
-            throw new IllegalArgumentException("company.kafka.bootstrap-servers es obligatorio");
+            throw new IllegalArgumentException("company.kafka.bootstrap-servers is required");
         }
         if (clientId == null || !clientId.matches("[A-Za-z0-9._-]{1,100}")) {
-            throw new IllegalArgumentException("company.kafka.client-id no es válido");
+            throw new IllegalArgumentException("company.kafka.client-id is not valid");
         }
         Objects.requireNonNull(closeTimeout, "close-timeout");
         if (closeTimeout.isNegative()) {
@@ -65,20 +65,20 @@ public record CompanyKafkaProperties(
         properties = properties == null ? Map.of() : Map.copyOf(properties);
         for (String key : properties.keySet()) {
             if (PROTECTED_KEYS.contains(key.toLowerCase(Locale.ROOT))) {
-                // Solo el nombre de la clave: el valor podría ser sensible.
+                // Only the key's name: the value could be sensitive.
                 throw new IllegalArgumentException("company.kafka.properties no puede definir " + key);
             }
         }
     }
 
     /**
-     * Timeouts del productor. Todos acotados: ninguna publicación espera indefinidamente.
+     * Producer timeouts. All bounded: no publication waits indefinitely.
      *
-     * @param requestTimeout espera de cada petición al broker
-     * @param deliveryTimeout tiempo total de Kafka para entregar un registro, reintentos internos incluidos
-     * @param maxBlock       espera máxima de {@code send()} (metadatos o buffer lleno) antes de fallar
-     * @param retryBackoff   pausa entre reintentos internos del cliente
-     * @param maxInFlight    peticiones en vuelo por conexión; con idempotencia debe ser ≤ 5
+     * @param requestTimeout wait for each request to the broker
+     * @param deliveryTimeout Kafka's total time to deliver a record, internal retries included
+     * @param maxBlock       maximum wait of {@code send()} (metadata or full buffer) before failing
+     * @param retryBackoff   pause between the client's internal retries
+     * @param maxInFlight    in-flight requests per connection; with idempotence it must be ≤ 5
      */
     public record Producer(
         @DefaultValue("5s") Duration requestTimeout,
@@ -91,20 +91,20 @@ public record CompanyKafkaProperties(
             for (var entry : Map.of("request-timeout", requestTimeout, "delivery-timeout", deliveryTimeout,
                 "max-block", maxBlock, "retry-backoff", retryBackoff).entrySet()) {
                 if (entry.getValue() == null || entry.getValue().isZero() || entry.getValue().isNegative()) {
-                    throw new IllegalArgumentException("company.kafka.producer." + entry.getKey() + " debe ser positivo");
+                    throw new IllegalArgumentException("company.kafka.producer." + entry.getKey() + " must be positive");
                 }
             }
-            // Kafka exige delivery.timeout.ms >= linger.ms + request.timeout.ms.
+            // Kafka requires delivery.timeout.ms >= linger.ms + request.timeout.ms.
             if (deliveryTimeout.compareTo(requestTimeout.plus(LINGER)) < 0) {
                 throw new IllegalArgumentException(
-                    "company.kafka.producer.delivery-timeout debe ser mayor que request-timeout + linger");
+                    "company.kafka.producer.delivery-timeout must be greater than request-timeout + linger");
             }
             if (maxInFlight < 1 || maxInFlight > 5) {
-                throw new IllegalArgumentException("company.kafka.producer.max-in-flight debe estar entre 1 y 5 (idempotencia)");
+                throw new IllegalArgumentException("company.kafka.producer.max-in-flight must be between 1 and 5 (idempotence)");
             }
         }
 
-        /** Tiempo máximo en que Kafka resuelve un envío por sí mismo: bloqueo de send() más entrega. */
+        /** Maximum time in which Kafka resolves a send on its own: blocking of send() plus delivery. */
         public Duration worstCaseCompletion() {
             return maxBlock.plus(deliveryTimeout);
         }
@@ -112,7 +112,7 @@ public record CompanyKafkaProperties(
 
     static final Duration LINGER = Duration.ofMillis(5);
 
-    /** Propiedades del cliente: primero las adicionales y después las fijas, que siempre prevalecen. */
+    /** Client properties: first the additional ones and then the fixed ones, which always prevail. */
     public Properties clientProperties() {
         Properties result = new Properties();
         result.putAll(properties);
@@ -132,7 +132,7 @@ public record CompanyKafkaProperties(
         return String.valueOf(duration.toMillis());
     }
 
-    /** Sin {@code properties}: pueden contener credenciales SASL o rutas de keystores. */
+    /** Without {@code properties}: they may contain SASL credentials or keystore paths. */
     @Override
     public String toString() {
         return "CompanyKafkaProperties[bootstrapServers=" + bootstrapServers + ", clientId=" + clientId

@@ -1,4 +1,4 @@
-/* Indicadores con el filtro "Borrador": llegan en cero porque los borradores no suman. */
+/* Indicators with the "Borrador" filter: they arrive as zero because drafts do not add up. */
 .muted {
   opacity: 0.55;
 }
@@ -7,7 +7,7 @@
   color: var(--color-text-muted);
   font-size: 14px;
 }
-/* Por qué no aparece "+ Nueva factura". */
+/* Why "+ Nueva factura" does not appear. */
 .blocked {
   margin: 0;
   max-width: 360px;

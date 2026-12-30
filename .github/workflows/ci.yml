@@ -1,6 +1,6 @@
 name: CI
 
-# Compila y prueba lo que cambia. Los demás workflows están descritos en SaniGest-Seminario-2/docs/ci.md.
+# Compiles and tests what changes. The other workflows are described in SaniGest-Seminario-2/docs/ci.md.
 on:
   pull_request:
     branches: [main, release-dev]
@@ -20,11 +20,11 @@ env:
   PY_COLORS: "1"
   MAVEN_ARGS: -B -ntp -Dstyle.color=always
 
-# La protección de la rama main exige nombres exactos de job ("Syntax and compilation", "Unit tests"...): no
-# renombrarlos ni moverlos a un workflow reutilizable (GitHub les antepondría el nombre del job que lo llama).
+# The protection of the main branch requires exact job names ("Syntax and compilation", "Unit tests"...): do
+# not rename them or move them to a reusable workflow (GitHub would prepend the name of the calling job).
 #
-# Un job omitido cuenta como superado para la protección de rama. Por eso las condiciones son "!= 'false'": si
-# "Changes" falla, su salida está vacía y se ejecuta todo.
+# A skipped job counts as passed for branch protection. That is why the conditions are "!= 'false'": if
+# "Changes" fails, its output is empty and everything runs.
 jobs:
   changes:
     name: Changes
@@ -36,13 +36,13 @@ jobs:
       assistant: ${{ steps.areas.outputs.assistant }}
       frontend: ${{ steps.areas.outputs.frontend }}
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 2
 
-      - name: Detectar las áreas con cambios
+      - name: Detect the changed areas
         id: areas
         run: bash .github/scripts/changed-areas.sh
 
@@ -53,20 +53,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Java 21 y la caché de Maven
+      - name: Set up Java 21 and the Maven cache
         uses: ./.github/actions/setup-maven
 
-      - name: Compilar el código de producción y de pruebas
+      - name: Compile the production and test code
         working-directory: SaniGest-Seminario-2
         run: mvn -U test-compile
 
-  # Las pruebas de Java se reparten en grupos paralelos: los tres servicios más lentos y todo lo demás. El último grupo
-  # se define por exclusión, así que un módulo nuevo del pom.xml queda incluido sin tocar este archivo.
+  # The Java tests are split into parallel groups: the three slowest services and everything else. The last group is
+  # defined by exclusion, so a new module in pom.xml is included without touching this file.
   test-group:
     name: Tests (${{ matrix.name }})
     needs: [changes, syntax]
@@ -76,8 +76,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # images: las que usan las pruebas de cada grupo, con la versión fijada en ellas. Si falta alguna,
-        # Testcontainers la descarga por su cuenta (sin reintentos).
+        # images: the ones each group's tests use, with the version pinned in them. If one is missing,
+        # Testcontainers downloads it on its own (without retries).
         include:
           - name: company
             modules: services/company-service
@@ -98,36 +98,36 @@ jobs:
       MODULES: ${{ matrix.modules }}
       IMAGES: ${{ matrix.images }}
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Java 21 y la caché de Maven
+      - name: Set up Java 21 and the Maven cache
         uses: ./.github/actions/setup-maven
         with:
           cache-scope: test-${{ matrix.name }}
 
-      - name: Descargar las imágenes de Testcontainers
+      - name: Pull the Testcontainers images
         run: |
           read -ra images <<< "$IMAGES"
           bash ../.github/scripts/pull-images.sh testcontainers/ryuk:0.14.0 "${images[@]}"
 
-      # Las librerías del repositorio se instalan sin repetir sus pruebas: las ejecuta el grupo "rest".
-      - name: Preparar las librerías internas
+      # The repository's libraries are installed without repeating their tests: the "rest" group runs them.
+      - name: Install the internal libraries
         if: ${{ !startsWith(matrix.modules, '!') }}
         run: mvn -U -T1C install -DskipTests -pl "$MODULES" -am
 
-      - name: Ejecutar las pruebas
+      - name: Run the tests
         run: mvn -U --fail-at-end verify -pl "$MODULES"
 
-      - name: Resumen de las pruebas
+      - name: Test summary
         if: ${{ !cancelled() }}
         env:
           NAME: ${{ matrix.name }}
-        run: python3 ../.github/scripts/test_report.py "Pruebas Java · $NAME" "**/target/surefire-reports/TEST-*.xml"
+        run: python3 ../.github/scripts/test_report.py "Java tests · $NAME" "**/target/surefire-reports/TEST-*.xml"
 
-      - name: Publicar los reportes de pruebas
+      - name: Upload the test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
@@ -136,7 +136,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Resultado único de los grupos anteriores, con el nombre que exige la protección de rama.
+  # Single result for the groups above, with the name that branch protection requires.
   unit-tests:
     name: Unit tests
     needs: [changes, syntax, test-group]
@@ -144,24 +144,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: .github
 
-      - name: Comprobar el resultado de los grupos
+      - name: Check the result of the groups
         env:
           JAVA: ${{ needs.changes.outputs.java }}
           RESULT: ${{ needs.test-group.result }}
         run: |
           source .github/scripts/log.sh
           if [ "$RESULT" = success ]; then
-            log_ok "Todos los grupos de pruebas pasan"
+            log_ok "All test groups passed"
           elif [ "$RESULT" = skipped ] && [ "$JAVA" = false ]; then
-            log_skip "Sin cambios en el backend Java"
+            log_skip "No changes in the Java backend"
           else
-            log_error "Las pruebas de Java no han pasado (resultado: $RESULT)"
+            log_error "The Java tests did not pass (result: $RESULT)"
             exit 1
           fi
 
@@ -172,12 +172,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Revisar y probar
+      - name: Lint and test
         uses: ./.github/actions/python-service
         with:
           service: analytics-service
@@ -190,13 +190,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      # Sin clave de la API de IA: el modelo se simula.
-      - name: Revisar y probar
+      # No AI API key: the model is simulated.
+      - name: Lint and test
         uses: ./.github/actions/python-service
         with:
           service: assistant-service
@@ -211,37 +211,37 @@ jobs:
       run:
         working-directory: sanigest-frontend-seminario
     steps:
-      - name: Obtener el repositorio
+      - name: Check out the repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: sanigest-frontend-seminario/package-lock.json
 
-      - name: Instalar dependencias
+      - name: Install dependencies
         run: npm ci
 
       - name: Lint
         run: npm run lint
 
-      # --pretty: tsc no usa color por su cuenta fuera de una terminal.
-      - name: Comprobar los tipos
+      # --pretty: tsc does not use color on its own outside a terminal.
+      - name: Type check
         run: npm run typecheck -- --pretty
 
-      - name: Compilar
+      - name: Build
         run: npm run build
 
-      - name: Pruebas
+      - name: Tests
         env:
           REPORT: ${{ runner.temp }}/frontend.xml
         run: npx vitest run --passWithNoTests --reporter=default --reporter=junit --outputFile.junit="$REPORT"
 
-      - name: Resumen de las pruebas
+      - name: Test summary
         if: ${{ !cancelled() }}
         env:
           REPORT: ${{ runner.temp }}/frontend.xml

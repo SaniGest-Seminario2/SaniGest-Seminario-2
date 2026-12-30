@@ -3,7 +3,7 @@ import type { MyCompanyBody, MyInvitationBody, UserBody } from '@/shared/types/s
 
 export const sessionApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /** Idempotente: se llama en cada arranque para crear o sincronizar el perfil desde el JWT. 409 = correo en uso. */
+    /** Idempotent: it is called on each startup to create or synchronize the profile from the JWT. 409 = email in use. */
     bootstrapMe: build.mutation<UserBody, void>({
       query: () => ({ url: '/users/me/bootstrap', method: 'POST' }),
       invalidatesTags: ['Me'],

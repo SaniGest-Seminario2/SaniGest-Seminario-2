@@ -3,7 +3,7 @@ package com.sanigest.cache;
 import java.time.Duration;
 import java.util.Optional;
 
-/** Caché deshabilitada: todo es un fallo de caché y la invalidación siempre se considera confirmada. */
+/** Disabled cache: everything is a cache miss and invalidation is always considered confirmed. */
 public final class NoOpCacheService implements CacheService {
 
     @Override

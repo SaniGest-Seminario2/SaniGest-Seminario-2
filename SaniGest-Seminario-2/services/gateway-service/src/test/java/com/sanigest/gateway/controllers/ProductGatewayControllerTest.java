@@ -28,8 +28,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * {@code /companies/{companyId}/products} contra un Catalog Service gRPC simulado: forma de la solicitud, reenvío del
- * header Authorization, mapeo de la respuesta y de los errores.
+ * {@code /companies/{companyId}/products} against a simulated gRPC Catalog Service: form of the request, forwarding
+ * of the Authorization header, mapping of the response and of the errors.
  */
 class ProductGatewayControllerTest {
 
@@ -113,6 +113,31 @@ class ProductGatewayControllerTest {
     }
 
     @Test
+    void importsRowsWithTheFieldsOfTheCreationExceptTheSupplier() {
+        var row = product();
+        row.put("initialStock", "3");
+        send("POST", COLLECTION + "/import", Map.of("rows", List.of(row))).expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Importación completada")
+            .jsonPath("$.data.newCount").isEqualTo(1)
+            .jsonPath("$.data.existingRows").isEmpty();
+        var request = (ImportProductsRequest) received.get(0);
+        assertEquals(10, request.getCompanyId());
+        assertEquals("3", request.getRows(0).getInitialStock());
+
+        row.put("mainSupplierId", SUPPLIER_ID);
+        send("POST", COLLECTION + "/import", Map.of("rows", List.of(row))).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("rows[0].mainSupplierId: campo no permitido");
+    }
+
+    @Test
+    void forwardsTheExemptMark() {
+        var body = product();
+        body.putAll(Map.of("taxRate", "0.00", "taxExempt", true));
+        send("POST", COLLECTION, body).expectStatus().isCreated();
+        assertTrue(((CreateProductRequest) received.get(0)).getTaxExempt());
+    }
+
+    @Test
     void emptyOptionalsAreNull() {
         var response = send("POST", COLLECTION, product()).expectStatus().isCreated().expectBody();
         for (String field : List.of("category", "barcode", "description", "maxStock", "location", "mainSupplierId",
@@ -143,7 +168,7 @@ class ProductGatewayControllerTest {
     @Test
     void listsForwardingFilters() {
         web.get().uri(COLLECTION + "?page=1&size=5&q={q}&type=SERVICE&stockStatus=AT_MINIMUM&status=INACTIVE"
-                + "&sort=createdAt,desc", " tin ").header("Authorization", TOKEN).exchange()
+                + "&sort=createdAt,desc&code={code}", " tin ", " 746001 ").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.message").isEqualTo("Artículos obtenidos")
             .jsonPath("$.data.items[0].sku").isEqualTo("SER-001")
@@ -152,7 +177,7 @@ class ProductGatewayControllerTest {
             .jsonPath("$.data.items[0].currentStock").isEqualTo(null)
             .jsonPath("$.data.totalElements").isEqualTo(6)
             .jsonPath("$.data.totalPages").isEqualTo(2);
-        assertEquals(ListProductsRequest.newBuilder().setCompanyId(10).setPage(1).setSize(5).setQuery("tin")
+        assertEquals(ListProductsRequest.newBuilder().setCompanyId(10).setPage(1).setSize(5).setQuery("tin").setCode("746001")
             .setType(ProductType.PRODUCT_TYPE_SERVICE).setStockStatus(StockStatus.STOCK_STATUS_AT_MINIMUM)
             .setStatus(ProductStatus.PRODUCT_STATUS_INACTIVE).setSort(ProductSort.PRODUCT_SORT_CREATED_AT_DESC).build(),
             received.get(0));
@@ -211,7 +236,7 @@ class ProductGatewayControllerTest {
             failWith.set(status);
             send("PUT", DETAIL, body).expectStatus().isEqualTo(http);
         });
-        assertEquals(expected.size(), received.size(), "una escritura nunca se reintenta");
+        assertEquals(expected.size(), received.size(), "a write is never retried");
     }
 
     private static Map<String, Object> product() {
@@ -239,7 +264,41 @@ class ProductGatewayControllerTest {
             .expectStatus().isBadRequest();
     }
 
+    @Test
+    void adjustsStockWithItsIdempotencyKey() {
+        var body = Map.<String, Object>of("reason", "LOSS", "notes", " Robo ", "lines",
+            List.of(Map.of("productId", PRODUCT_ID, "expectedStock", "3", "countedStock", "2.5")));
+        web.post().uri(COLLECTION + "/stock-adjustments").header("Authorization", TOKEN).header("Idempotency-Key", SUPPLIER_ID)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
+            .expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.number").isEqualTo("AJU-000001")
+            .jsonPath("$.data.changedProducts").isEqualTo(1);
+        assertEquals(AdjustStockRequest.newBuilder().setCompanyId(10).setIdempotencyKey(SUPPLIER_ID)
+            .setReason(StockAdjustmentReason.STOCK_ADJUSTMENT_REASON_LOSS).setNotes("Robo")
+            .addLines(StockAdjustmentLine.newBuilder().setProductId(PRODUCT_ID).setExpectedStock("3").setCountedStock("2.5"))
+            .build(), received.getLast());
+    }
+
+    @Test
+    void rejectsAMalformedAdjustmentWithoutCallingTheService() {
+        send("POST", COLLECTION + "/stock-adjustments", Map.of("reason", "GIFT", "lines",
+            List.of(Map.of("productId", "x", "expectedStock", "3", "quantity", "2"))))
+            .expectStatus().isBadRequest().expectBody().jsonPath("$.data").value(data -> {
+                var text = data.toString();
+                for (var field : List.of("Idempotency-Key: Es obligatorio", "reason: ", "lines[0].productId: ",
+                        "lines[0].quantity: campo no permitido", "lines[0].countedStock: Es obligatorio")) {
+                    assertTrue(text.contains(field), text);
+                }
+            });
+        assertTrue(received.isEmpty());
+    }
+
     private final class Backend extends ProductServiceGrpc.ProductServiceImplBase {
+
+        @Override
+        public void importProducts(ImportProductsRequest request, StreamObserver<ImportProductsResponse> observer) {
+            respond(request, ImportProductsResponse.newBuilder().setNewCount(request.getRowsCount()).build(), observer);
+        }
 
         @Override
         public void createProduct(CreateProductRequest request, StreamObserver<ProductResponse> observer) {
@@ -256,6 +315,12 @@ class ProductGatewayControllerTest {
         @Override
         public void updateProduct(UpdateProductRequest request, StreamObserver<ProductResponse> observer) {
             respond(request, detail(request.getProduct(), request.getVersion() + 1), observer);
+        }
+
+        @Override
+        public void adjustStock(AdjustStockRequest request, StreamObserver<StockAdjustmentResponse> observer) {
+            respond(request, StockAdjustmentResponse.newBuilder().setId(PRODUCT_ID).setNumber("AJU-000001")
+                .setCountedProducts(1).setChangedProducts(1).build(), observer);
         }
 
         @Override

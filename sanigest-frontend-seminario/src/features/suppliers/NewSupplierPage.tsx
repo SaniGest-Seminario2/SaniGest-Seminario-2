@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import type { UseFormSetError } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
+import { translator } from '@/shared/i18n'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
-import { Alert, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
+import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useCreateSupplierMutation } from './api/suppliersApi'
 import { toCreateSupplierRequest } from './model/mappers'
 import { SUPPLIER_FORM_DEFAULTS, SUPPLIER_FORM_FIELDS, type SupplierFormInput, type SupplierFormOutput } from './model/schemas'
@@ -18,28 +19,34 @@ import {
 } from './model/types'
 import { SupplierForm } from './SupplierForm'
 import { SuppliersGuard } from './SuppliersGuard'
-import styles from './NewSupplierPage.module.css'
 
-const FORBIDDEN = 'No tienes permiso para registrar proveedores en esta empresa.'
-const DUPLICATE = 'Ya existe un proveedor con este documento en la empresa.'
-const NOT_AVAILABLE = 'El registro de proveedores aún no está disponible.'
-const UNAVAILABLE = 'El servicio de proveedores no está disponible. Inténtalo en unos minutos.'
-const UNCERTAIN = 'No pudimos confirmar si el proveedor se registró. Antes de intentarlo otra vez, verifica que no exista; '
-  + 'si lo repites y ya se guardó, verás un aviso de documento duplicado.'
+const t = translator('suppliers')
+const common = translator('common')
+const doc = translator('documents')
 
-/** Detrás de VITE_FEATURE_SUPPLIERS: con el flag apagado responde "Página no encontrada". */
+const FORBIDDEN = t('createForbidden')
+const DUPLICATE = t('duplicate')
+const NOT_AVAILABLE = t('createUnavailable')
+const UNAVAILABLE = t('unavailable')
+const UNCERTAIN = t('uncertain')
+
+/** Behind VITE_FEATURE_SUPPLIERS: with the flag off it answers "Página no encontrada". */
 export function SuppliersRoute() {
   return <SuppliersGuard need="create"><NewSupplierPage /></SuppliersGuard>
 }
 
-/** `#editor-proveedor` de la maqueta (pages/proveedores.html), sin los suministros ni las categorías editables. */
+/** What one arrives with from a received invoice: the issuer's data and where to return to. */
+type FromInvoice = { supplier?: { name: string; taxId: string }; returnTo?: string }
+const useFromInvoice = () => (useLocation().state as FromInvoice | null) ?? {}
+
+/** `#editor-proveedor` of the mockup (pages/proveedores.html), without the supplies or the editable categories. */
 export function NewSupplierPage() {
   const [created, setCreated] = useState<SupplierBody | null>(null)
-  // La `key` remonta el formulario vacío al registrar otro proveedor.
+  // The `key` remounts the empty form when another supplier is registered.
   const [formKey, setFormKey] = useState(0)
   return (
     <>
-      <PageHeader title="Proveedores" description="Consulta la información de proveedores." />
+      <PageHeader nested title={t('title')} />
       {created
         ? <CreatedSupplier supplier={created} onAnother={() => { setCreated(null); setFormKey((k) => k + 1) }} />
         : <NewSupplierForm key={formKey} onCreated={setCreated} />}
@@ -50,25 +57,28 @@ export function NewSupplierPage() {
 function CreatedSupplier({ supplier, onAnother }: { supplier: SupplierBody; onAnother: () => void }) {
   const navigate = useNavigate()
   const { canRead } = useSuppliersAccess()
+  const { returnTo } = useFromInvoice()
   return (
     <Panel as="article" className={styles.panel}>
-      <Alert variant="success">Proveedor registrado correctamente</Alert>
+      <Alert variant="success">{t('created')}</Alert>
       <DetailList items={[
-        { label: 'Nombre comercial o razón social', value: supplier.name },
-        { label: 'RNC o cédula', value: supplier.taxId ? formatTaxId(supplier.taxId) : null },
-        { label: 'Persona de contacto', value: supplier.contactName },
-        { label: 'Teléfono', value: supplier.phone },
-        { label: 'Correo electrónico', value: supplier.email },
-        { label: 'Tipo de suministro', value: supplier.supplyType ? SUPPLY_TYPE_LABELS[supplier.supplyType] : null },
-        { label: 'Categoría principal', value: supplier.category ? SUPPLIER_CATEGORY_LABELS[supplier.category] : null },
-        { label: 'Condición de pago', value: supplier.paymentTerm ? SUPPLIER_PAYMENT_TERM_LABELS[supplier.paymentTerm] : null },
-        { label: 'Plazo de crédito', value: supplier.creditTermDays ? creditTermLabel(supplier.creditTermDays) : null },
-        { label: 'Estado', value: supplier.status ? SUPPLIER_STATUS_LABELS[supplier.status] : null },
+        { label: t('name'), value: supplier.name },
+        { label: t('taxId'), value: supplier.taxId ? formatTaxId(supplier.taxId) : null },
+        { label: t('contactPerson'), value: supplier.contactName },
+        { label: common('phone'), value: supplier.phone },
+        { label: common('email'), value: supplier.email },
+        { label: t('supplyType'), value: supplier.supplyType ? SUPPLY_TYPE_LABELS[supplier.supplyType] : null },
+        { label: t('mainCategory'), value: supplier.category ? SUPPLIER_CATEGORY_LABELS[supplier.category] : null },
+        { label: doc('paymentCondition'), value: supplier.paymentTerm ? SUPPLIER_PAYMENT_TERM_LABELS[supplier.paymentTerm] : null },
+        { label: t('creditTerm'), value: supplier.creditTermDays ? creditTermLabel(supplier.creditTermDays) : null },
+        { label: doc('status'), value: supplier.status ? SUPPLIER_STATUS_LABELS[supplier.status] : null },
       ]} />
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={() => navigate('/')}>Ir al inicio</Button>
-        {canRead && <LinkButton to="/suppliers">Ver proveedores</LinkButton>}
-        <Button onClick={onAnother}>Registrar otro proveedor</Button>
+        <Button variant="secondary" onClick={() => navigate('/')}>{common('goHome')}</Button>
+        {canRead && <LinkButton to="/suppliers">{t('viewSuppliers')}</LinkButton>}
+        {returnTo
+          ? <LinkButton variant="primary" to={returnTo}>{t('backToInvoice')}</LinkButton>
+          : <Button onClick={onAnother}>{t('addAnother')}</Button>}
       </div>
     </Panel>
   )
@@ -76,7 +86,8 @@ function CreatedSupplier({ supplier, onAnother }: { supplier: SupplierBody; onAn
 
 function NewSupplierForm({ onCreated }: { onCreated: (supplier: SupplierBody) => void }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const leave = useLeaveForm('/suppliers')
+  const { supplier, returnTo } = useFromInvoice()
+  const leave = useLeaveForm(returnTo ?? '/suppliers')
   const [createSupplier] = useCreateSupplierMutation()
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -95,7 +106,9 @@ function NewSupplierForm({ onCreated }: { onCreated: (supplier: SupplierBody) =>
   }
 
   return (
-    <SupplierForm mode="create" defaultValues={SUPPLIER_FORM_DEFAULTS} onSubmit={submit} onCancel={leave}
+    <SupplierForm mode="create" defaultValues={{
+      ...SUPPLIER_FORM_DEFAULTS, ...(supplier && { name: supplier.name, taxId: formatTaxId(supplier.taxId) }),
+    }} onSubmit={submit} onCancel={leave}
       notice={formError && <Alert variant="error">{formError}</Alert>} />
   )
 }

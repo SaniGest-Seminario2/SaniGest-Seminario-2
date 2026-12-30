@@ -14,6 +14,7 @@ import com.sanigest.purchasing.enums.PurchaseType;
 
 import java.math.BigDecimal;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -54,6 +55,29 @@ class SupplierFacadeTest {
     }
 
     @Test
+    void importAuthorizesOnceAndNormalizesEveryRow() {
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+
+        facade.importAll(10, List.of(cash(10, "4-01-00755-1"), cash(10, CEDULA)), false, TOKEN);
+
+        verify(permissions).requirePermission(10, "SUPPLIERS_CREATE", TOKEN);
+        verify(service).importAll(10, List.of(cash(10, RNC), cash(10, CEDULA)), ACTOR, false);
+    }
+
+    @Test
+    void importWithAnInvalidRowOrWithoutPermissionNeverPersists() {
+        var e = assertThrows(ServiceException.class,
+            () -> facade.importAll(10, List.of(cash(10, RNC), cash(10, null)), false, TOKEN));
+        assertEquals("rows[1].taxId: Es obligatorio", e.getMessage());
+
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
+            .when(permissions).requirePermission(10, "SUPPLIERS_CREATE", TOKEN);
+        assertThrows(ServiceException.class, () -> facade.importAll(10, List.of(cash(10, RNC)), true, TOKEN));
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void listAuthorizesSuppliersReadWithoutResolvingTheActor() {
         var query = new com.sanigest.purchasing.dtos.SupplierQuery(10, 0, 20, "", null,
             com.sanigest.purchasing.enums.SupplierSort.NAME_ASC);
@@ -62,7 +86,7 @@ class SupplierFacadeTest {
 
         facade.list(query, TOKEN, (s, owed) -> s);
 
-        // Sin PAYABLES_READ no hay tipos visibles: el saldo no se consulta.
+        // Without PAYABLES_READ there are no visible types: the balance is not queried.
         verify(service).list(eq(query), eq(Set.of()), any());
         verifyNoInteractions(users);
     }
@@ -113,7 +137,7 @@ class SupplierFacadeTest {
         verifyNoInteractions(service);
     }
 
-    /** El saldo usa la regla de Cuentas por pagar: PAYABLES_READ y, por tipo, su permiso de lectura. */
+    /** The balance uses the rule of Cuentas por pagar: PAYABLES_READ and, per type, its read permission. */
     @Test
     void theBalanceOnlyAddsThePayableTypesTheUserCanRead() {
         UUID id = UUID.randomUUID();

@@ -1,5 +1,5 @@
--- Historial de existencias por producto: lo que muestra la pestana "Historial" de la ficha. Se escribe en la misma
--- transaccion que cambia products.current_stock. Idempotente: se ejecuta en cada arranque, despues de products.sql.
+-- Stock history per product: what the record's "Historial" tab shows. It is written in the same transaction that
+-- changes products.current_stock. Idempotent: it runs on each startup, after products.sql.
 CREATE TABLE IF NOT EXISTS stock_movements (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     company_id      BIGINT NOT NULL,
@@ -12,10 +12,15 @@ CREATE TABLE IF NOT EXISTS stock_movements (
     occurred_at     TIMESTAMPTZ NOT NULL
 );
 
+-- A table created before the adjustments keeps its list of values: it is replaced.
+ALTER TABLE stock_movements DROP CONSTRAINT IF EXISTS stock_movements_kind_check;
+ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_kind_check
+    CHECK (kind IN ('INITIAL', 'OPENING', 'PURCHASE', 'SALES_INVOICE', 'ADJUSTMENT'));
+
 CREATE INDEX IF NOT EXISTS ix_stock_movements_product ON stock_movements (company_id, product_id, id DESC);
 
--- Productos anteriores a esta tabla: parten de las existencias que tenian. Los nuevos ya registran su existencia
--- inicial en el alta, asi que esto solo inserta una vez por producto.
+-- Products from before this table: they start from the stock they had. The new ones already record their initial
+-- stock on creation, so this only inserts once per product.
 INSERT INTO stock_movements (company_id, product_id, kind, quantity, stock_after, occurred_at)
 SELECT p.company_id, p.id, 'OPENING', p.current_stock, p.current_stock, now()
 FROM products p

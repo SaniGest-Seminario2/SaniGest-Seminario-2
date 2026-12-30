@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Salida con color para los workflows. Uso: source .github/scripts/log.sh
-# GitHub Actions interpreta los códigos ANSI aunque la salida no sea una terminal.
+# Colored output for the workflows. Usage: source .github/scripts/log.sh GitHub Actions interprets
+# ANSI codes even though the output is not a terminal.
 
 if [ -n "${NO_COLOR:-}" ]; then
   _reset='' _bold='' _dim='' _red='' _green='' _yellow='' _blue='' _cyan=''
@@ -14,9 +14,9 @@ log_info()  { printf '%sℹ%s  %s\n' "$_blue" "$_reset" "$*"; }
 log_ok()    { printf '%s✔  %s%s\n' "$_green" "$*" "$_reset"; }
 log_skip()  { printf '%s⏭  %s%s\n' "$_dim" "$*" "$_reset"; }
 
-# Además de verse en el log, aparecen como anotación en el resumen de la ejecución.
+# Besides showing in the log, they appear as an annotation in the run summary.
 log_warn()  { printf '%s⚠  %s%s\n' "$_yellow" "$*" "$_reset"; printf '::warning::%s\n' "$*"; }
 log_error() { printf '%s✖  %s%s\n' "$_red" "$*" "$_reset"; printf '::error::%s\n' "$*"; }
 
-# Añade una línea al resumen (pestaña Summary). Fuera de Actions no hace nada.
+# Adds a line to the summary (Summary tab). Outside Actions it does nothing.
 summary() { printf '%s\n' "$*" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; }

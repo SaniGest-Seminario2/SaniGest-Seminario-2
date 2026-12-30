@@ -1,0 +1,44 @@
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+/* `gap` gives the space between blocks. */
+.page > :is(header, div) { margin-bottom: 0; }
+.report { padding: 20px 22px; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+.head h2 { margin: 0; margin-right: auto; font-size: var(--font-size-subtitle); color: var(--color-text); }
+.scroll { overflow-x: auto; }
+.after { margin-top: var(--space-4); }
+.table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); color: var(--color-text); }
+.table th, .table td { padding: 9px 12px; border-bottom: 1px solid var(--color-border-soft); text-align: left; font-weight: 400; }
+.table th:last-child:not([colspan]), .table td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table thead th { background: var(--color-bg-subtle); color: var(--color-text-muted); font-weight: 600; }
+.line th { padding-left: 28px; }
+.heading th { padding-top: 18px; color: var(--color-text-muted); font-weight: 600; }
+.subtotal th, .subtotal td { font-weight: 600; }
+.total th, .total td { font-weight: 700; background: var(--color-bg-subtle); border-top: 2px solid var(--color-border); }
+.form { display: grid; gap: var(--space-4); }
+.form p { margin: 0; }
+.note { color: var(--color-text-muted); font-size: var(--font-size-xs); margin: 0; }
+.month { max-width: 280px; }
+/* The IT-1's data by topic: the first group, with three fields, at full width; the others, two by two. */
+.groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.group { min-width: 0; padding: 16px 18px; border: 1px solid var(--color-border-soft); border-radius: var(--radius); }
+.group h3 { margin: 0 0 var(--space-3); font-size: 15px; color: var(--color-text); }
+.fields { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--space-4); row-gap: var(--space-4); }
+@media (min-width: 640px) {
+  .fields { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; grid-template-rows: repeat(4, auto); row-gap: 0; }
+  /* Label, control, help and error share rows: the controls stay at the same height even if a label takes two lines. */
+  .fields > * { grid-row: span 4; grid-template-rows: subgrid; }
+  .fields > * > label { align-self: end; }
+}
+@media (min-width: 1200px) {
+  /* Neighboring groups also share rows. Without `row-gap`, which would slip in between the label and its control. */
+  .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0; margin-bottom: calc(-1 * var(--space-4)); }
+  .group { display: grid; grid-row: span 5; grid-template-rows: subgrid; margin-bottom: var(--space-4); }
+  .group:first-child { grid-column: 1 / -1; }
+  .group > .fields { grid-row: span 4; grid-template-rows: subgrid; }
+}
+.caption { padding: var(--space-3) 0; text-align: left; font-weight: 600; color: var(--color-text); }
+.table .number { text-align: right; }
+.box { display: inline-block; min-width: 34px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.title { margin: 0; font-size: var(--font-size-subtitle); color: var(--color-text); }
+.detail { display: block; color: var(--color-text-muted); }
+.problems { margin: var(--space-2) 0 0; padding-left: 20px; }

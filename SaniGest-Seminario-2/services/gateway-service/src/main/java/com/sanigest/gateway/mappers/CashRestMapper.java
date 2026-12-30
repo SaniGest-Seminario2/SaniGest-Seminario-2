@@ -2,6 +2,7 @@ package com.sanigest.gateway.mappers;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.billing.v1.CashCollection;
+import com.sanigest.contract.billing.v1.CashDocument;
 import com.sanigest.contract.billing.v1.CashSession;
 import com.sanigest.contract.billing.v1.CashSessionDetailResponse;
 import com.sanigest.contract.billing.v1.CashSessionResponse;
@@ -24,8 +25,9 @@ import java.time.Instant;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de caja. En REST los enums van sin prefijo ({@code OPEN}); en el contrato, con él. Un valor
- * desconocido en la respuesta indica contratos desalineados (INTERNAL). Los campos vacíos del contrato van {@code null}.
+ * REST ↔ gRPC translation of the cash register. In REST enums have no prefix ({@code OPEN}); in the contract, they do.
+ * An unknown value in the response means misaligned contracts (INTERNAL). The contract's empty fields go as
+ * {@code null}.
  */
 public final class CashRestMapper {
 
@@ -52,7 +54,7 @@ public final class CashRestMapper {
 
     public static CashSessionBody session(CashSession s) {
         return new CashSessionBody(s.getId(), s.getNumber(), s.getCashierId(), s.getOpenedBy(), instant(s.getOpenedAt()),
-            s.getOpeningFloat(), domainName(s.getStatus(), STATUS), s.getVersion(), totals(s.getTotals()),
+            s.hasExpiresAt() ? instant(s.getExpiresAt()) : null, s.getExpired(), s.getOpeningFloat(), domainName(s.getStatus(), STATUS), s.getVersion(), totals(s.getTotals()),
             emptyToNull(s.getCountedCash()), emptyToNull(s.getDifference()),
             s.hasClosedAt() ? instant(s.getClosedAt()) : null, emptyToNull(s.getClosedBy()), emptyToNull(s.getNotes()));
     }
@@ -60,10 +62,13 @@ public final class CashRestMapper {
     public static CashSessionDetailBody detail(CashSessionDetailResponse r) {
         var s = r.getSession();
         return new CashSessionDetailBody(s.getId(), s.getNumber(), s.getCashierId(), s.getOpenedBy(),
-            instant(s.getOpenedAt()), s.getOpeningFloat(), domainName(s.getStatus(), STATUS), s.getVersion(),
+            instant(s.getOpenedAt()), s.hasExpiresAt() ? instant(s.getExpiresAt()) : null, s.getExpired(),
+            s.getOpeningFloat(), domainName(s.getStatus(), STATUS), s.getVersion(),
             totals(s.getTotals()), emptyToNull(s.getCountedCash()), emptyToNull(s.getDifference()),
             s.hasClosedAt() ? instant(s.getClosedAt()) : null, emptyToNull(s.getClosedBy()), emptyToNull(s.getNotes()),
-            r.getCollectionsList().stream().map(CashRestMapper::collection).toList());
+            r.getCollectionsList().stream().map(CashRestMapper::collection).toList(),
+            r.getSalesList().stream().map(CashRestMapper::document).toList(),
+            r.getRefundsList().stream().map(CashRestMapper::document).toList());
     }
 
     public static PageBody<CashSessionBody> sessions(ListSessionsResponse r) {
@@ -81,7 +86,11 @@ public final class CashRestMapper {
 
     private static CashSessionTotalsBody totals(CashSessionTotals t) {
         return new CashSessionTotalsBody(t.getCollected(), t.getCash(), t.getCashChange(), t.getNetCash(),
-            t.getOtherMethods(), t.getExpectedCash(), t.getCount());
+            t.getOtherMethods(), t.getExpectedCash(), t.getCount(), t.getCashSales(), t.getCashRefunds());
+    }
+
+    private static CashSessionDetailBody.Document document(CashDocument d) {
+        return new CashSessionDetailBody.Document(d.getInvoiceId(), d.getNumber(), d.getCustomerName(), d.getAmount());
     }
 
     private static CashCollectionBody collection(CashCollection c) {

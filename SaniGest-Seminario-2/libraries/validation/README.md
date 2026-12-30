@@ -1,16 +1,16 @@
-# Validaciones compartidas
+# Shared validations
 
-`com.sanigest:validation` agrupa errores de Jakarta Bean Validation y convierte valores de enums, sin depender de HTTP, gRPC ni Spring. Agrega la dependencia `com.sanigest:validation:0.1.0-SNAPSHOT` y configura un proveedor de Bean Validation en cada servicio (por ejemplo, `spring-boot-starter-validation`).
+`com.sanigest:validation` groups Jakarta Bean Validation errors and converts enum values, without depending on HTTP, gRPC or Spring. Add the dependency `com.sanigest:validation:0.1.0-SNAPSHOT` and configure a Bean Validation provider in each service (for example, `spring-boot-starter-validation`).
 
 ```java
 var errors = new ValidationErrors();
-var tipo = errors.parseEnum(Tipo.class, entrada, "tipo");
-errors.validate(validator, solicitud);
+var type = errors.parseEnum(Type.class, input, "type");
+errors.validate(validator, request);
 if (errors.hasErrors()) {
     throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
 }
 ```
 
-Los errores se ordenan por campo y se devuelve un mensaje por campo; los campos obligatorios tienen prioridad sobre los errores de formato. Para un enum inválido se muestran los valores permitidos; para exigirlo usa `@NotNull` en el DTO. Se pueden omitir campos concretos de la validación pasando sus nombres a `validate`. Las reglas y mensajes de cada campo siguen declarándose en el DTO de cada servicio.
+Errors are sorted by field and one message per field is returned; required fields take priority over format errors. For an invalid enum the allowed values are shown; to require it use `@NotNull` in the DTO. Specific fields can be left out of the validation by passing their names to `validate`. The rules and messages of each field are still declared in each service's DTO.
 
-`@ValidEmail` valida el formato del correo y exige un dominio con punto; `@ValidCurrency` valida códigos ISO 4217 reconocidos por Java. Para exigirlos, combina estas anotaciones con `@NotBlank`. No verifican la existencia del buzón ni si la moneda está vigente en un país.
+`@ValidEmail` validates the email's format and requires a domain with a dot; `@ValidCurrency` validates ISO 4217 codes recognized by Java. To make them required, combine these annotations with `@NotBlank`. They do not verify that the mailbox exists or that the currency is in use in a country.

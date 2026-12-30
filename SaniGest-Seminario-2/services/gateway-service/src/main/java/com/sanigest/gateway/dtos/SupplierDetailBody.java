@@ -3,7 +3,8 @@ package com.sanigest.gateway.dtos;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
 /**
- * Ficha de un proveedor: los campos de {@link SupplierBody} al mismo nivel, más {@code version} (se devuelve tal cual en
- * el PUT) y {@code outstandingBalance}, lo que se le debe en Cuentas por pagar ({@code null} sin permiso para verlo).
+ * A supplier's record: the fields of {@link SupplierBody} at the same level, plus {@code version} (returned as is in the
+ * PUT) and {@code outstandingBalance}, what is owed to them in Cuentas por pagar ({@code null} without permission to see
+ * it).
  */
 public record SupplierDetailBody(@JsonUnwrapped SupplierBody supplier, long version, String outstandingBalance) {}

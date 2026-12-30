@@ -36,9 +36,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Conversión entre el contrato gRPC de Company Service y el JSON del Gateway. Los enums se exponen por su nombre de
- * dominio ({@code CASHIER}, {@code PENDING}). Un valor desconocido en una respuesta indica contratos desalineados y se
- * traduce en INTERNAL (enmascarado al cliente), nunca en un valor inventado.
+ * Conversion between Company Service's gRPC contract and the Gateway's JSON. Enums are exposed by their domain name
+ * ({@code CASHIER}, {@code PENDING}). An unknown value in a response means misaligned contracts and is translated to
+ * INTERNAL (masked for the client), never to a made-up value.
  */
 public final class CompanyRestMapper {
 
@@ -48,7 +48,7 @@ public final class CompanyRestMapper {
 
     private CompanyRestMapper() {}
 
-    // --- Respuestas -------------------------------------------------------------------------------------------------
+    // --- Responses -------------------------------------------------------------------------------------------------
 
     public static CompanyBody company(CompanyResponse c) {
         return new CompanyBody(c.getId(), c.getName(), c.getLegalName(), c.getTaxId(), c.getCompanyType(),
@@ -129,7 +129,7 @@ public final class CompanyRestMapper {
         return domainName(status.name(), MEMBERSHIP_STATUS_PREFIX, status == MembershipStatus.MEMBERSHIP_STATUS_UNSPECIFIED);
     }
 
-    /** Nombre de dominio → enum del contrato, o {@code null} si no corresponde a ningún valor concreto. */
+    /** Domain name → contract enum, or {@code null} if it does not correspond to any specific value. */
     public static CompanyRole parseRole(String value) {
         return parse(value, ROLE_PREFIX, CompanyRole.class, CompanyRole.COMPANY_ROLE_UNSPECIFIED);
     }
@@ -161,7 +161,7 @@ public final class CompanyRestMapper {
         return name.substring(prefix.length());
     }
 
-    // --- Utilidades -------------------------------------------------------------------------------------------------
+    // --- Utilities -------------------------------------------------------------------------------------------------
 
     private static <T> PageBody<T> page(List<T> items, PageInfo page) {
         return new PageBody<>(items, page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());

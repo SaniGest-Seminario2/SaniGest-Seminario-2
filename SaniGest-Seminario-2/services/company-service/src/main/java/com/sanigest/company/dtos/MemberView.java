@@ -1,8 +1,8 @@
 package com.sanigest.company.dtos;
 
 /**
- * Fila del listado de miembros: la membresía (Company Service) más el perfil (User Service). {@code profile} es
- * nulo si User Service no respondió o el usuario ya no existe; el listado no falla por eso.
+ * Row of the member list: the membership (Company Service) plus the profile (User Service). {@code profile} is
+ * null if User Service did not respond or the user no longer exists; the list does not fail because of that.
  */
 public record MemberView(MembershipView membership, MemberProfile profile) {
 }

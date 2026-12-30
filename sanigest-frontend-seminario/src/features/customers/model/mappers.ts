@@ -5,8 +5,8 @@ import type { CreateCustomerRequest, CustomerDetail } from './types'
 const TEXT_FIELDS = ['primaryPhone', 'secondaryPhone', 'address', 'province', 'municipality', 'country', 'notes'] as const
 
 /**
- * Formulario → cuerpo del POST. Un campo opcional vacío no se envía (el gateway rechaza propiedades no permitidas y
- * los valores por defecto los pone el servidor). El documento va solo con dígitos y el correo en minúsculas.
+ * Form → body of the POST. An empty optional field is not sent (the gateway rejects properties that are not allowed
+ * and the server sets the default values). The document goes with digits only and the email in lowercase.
  */
 export function toCreateCustomerRequest(values: CustomerFormOutput): CreateCustomerRequest {
   const request: CreateCustomerRequest = {
@@ -28,7 +28,7 @@ export function toCreateCustomerRequest(values: CustomerFormOutput): CreateCusto
   return request
 }
 
-/** Detalle → valores del formulario. El documento va ya formateado, para que salir del campo no cuente como cambio. */
+/** Detail → form values. The document goes already formatted, so that leaving the field does not count as a change. */
 export function toCustomerFormValues(customer: CustomerDetail): CustomerFormInput {
   return {
     customerType: customer.customerType,

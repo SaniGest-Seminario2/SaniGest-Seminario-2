@@ -15,21 +15,21 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Cifrado autenticado del token de invitación, compartido por el productor (Company Service) y el consumidor
- * (Notification Service) para que ambos usen exactamente el mismo formato.
+ * Authenticated encryption of the invitation token, shared by the producer (Company Service) and the consumer
+ * (Notification Service) so that both use exactly the same format.
  * <ul>
- *   <li>AES-256-GCM ({@code AES/GCM/NoPadding} del JDK), clave de 32 bytes.</li>
- *   <li>Nonce aleatorio de 12 bytes ({@link SecureRandom}), nuevo en cada cifrado.</li>
- *   <li>Tag de 128 bits, añadido por el JDK al final del texto cifrado.</li>
+ *   <li>AES-256-GCM (the JDK's {@code AES/GCM/NoPadding}), 32-byte key.</li>
+ *   <li>Random 12-byte nonce ({@link SecureRandom}), new on every encryption.</li>
+ *   <li>128-bit tag, appended by the JDK to the ciphertext.</li>
  *   <li>AAD: {@link InvitationEncryptionContext#toAad()}.</li>
- *   <li>Texto plano: el token en UTF-8. Nonce y texto cifrado en Base64 estándar (RFC 4648 §4) con relleno.</li>
+ *   <li>Plaintext: the token in UTF-8. Nonce and ciphertext in padded standard Base64 (RFC 4648 §4).</li>
  * </ul>
- * Cada operación crea su propia instancia de {@link Cipher}: la clase no tiene estado y es segura entre hilos.
- * Cualquier fallo se informa con {@link InvitationTokenCryptoException}, un {@link Reason} y un mensaje genérico.
+ * Each operation creates its own {@link Cipher} instance: the class is stateless and thread-safe.
+ * Any failure is reported with {@link InvitationTokenCryptoException}, a {@link Reason} and a generic message.
  * <p>
- * Al descifrar, nonce y texto cifrado deben estar en Base64 <b>canónico</b> (el que produce
- * {@link Base64#getEncoder()}): es exactamente lo que emite {@link #encrypt}, de modo que la exigencia no afecta a
- * eventos legítimos ya publicados y elimina representaciones alternativas del mismo material.
+ * When decrypting, nonce and ciphertext must be in <b>canonical</b> Base64 (what {@link Base64#getEncoder()}
+ * produces): it is exactly what {@link #encrypt} emits, so the requirement does not affect legitimate events
+ * already published and removes alternative representations of the same material.
  */
 public final class InvitationTokenCipher {
 
@@ -38,7 +38,7 @@ public final class InvitationTokenCipher {
     public static final int NONCE_BYTES = 12;
     public static final int TAG_BITS = 128;
     public static final int TAG_BYTES = TAG_BITS / 8;
-    /** Cota superior del token en claro que se acepta al descifrar (igual que la validación del consumidor). */
+    /** Upper bound of the cleartext token accepted when decrypting (same as the consumer's validation). */
     public static final int MAX_PLAINTEXT_BYTES = 1024;
 
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
@@ -53,15 +53,15 @@ public final class InvitationTokenCipher {
         return encrypt(keyId, key, rawToken, context, nonce);
     }
 
-    /** Con nonce explícito: solo para vectores de prueba. Reutilizar un nonce con la misma clave rompe GCM. */
+    /** With an explicit nonce: only for test vectors. Reusing a nonce with the same key breaks GCM. */
     static EncryptedInvitationToken encrypt(String keyId, SecretKey key, String rawToken,
                                             InvitationEncryptionContext context, byte[] nonce) {
         requireKey(key);
         if (keyId == null || keyId.isBlank()) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_KEY_ID, "Identificador de clave inválido");
+            throw new InvitationTokenCryptoException(Reason.INVALID_KEY_ID, "Invalid key identifier");
         }
         if (rawToken == null || rawToken.isEmpty()) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_PLAINTEXT, "No hay token que cifrar");
+            throw new InvitationTokenCryptoException(Reason.INVALID_PLAINTEXT, "There is no token to encrypt");
         }
         Objects.requireNonNull(context, "context");
         try {
@@ -72,14 +72,14 @@ public final class InvitationTokenCipher {
             Base64.Encoder base64 = Base64.getEncoder();
             return new EncryptedInvitationToken(ALGORITHM, keyId, base64.encodeToString(nonce), base64.encodeToString(ciphertext));
         } catch (GeneralSecurityException e) {
-            throw new InvitationTokenCryptoException(Reason.CRYPTO_PROVIDER_FAILURE, "No se pudo cifrar el token de invitación", e);
+            throw new InvitationTokenCryptoException(Reason.CRYPTO_PROVIDER_FAILURE, "Could not encrypt the invitation token", e);
         }
     }
 
     /**
-     * Descifra y verifica el token. Falla si la clave, el nonce, el texto cifrado o cualquier metadato del
-     * contexto no coinciden con los usados al cifrar. Devuelve un {@link String} inmutable: los consumidores que
-     * necesiten controlar la vida del secreto en memoria deben usar {@link #decryptToBytes}.
+     * Decrypts and verifies the token. Fails if the key, the nonce, the ciphertext or any context metadata does
+     * not match those used to encrypt. Returns an immutable {@link String}: consumers that need to control the
+     * secret's lifetime in memory must use {@link #decryptToBytes}.
      */
     public static String decrypt(SecretKey key, EncryptedInvitationToken token, InvitationEncryptionContext context) {
         byte[] plaintext = decryptToBytes(key, token, context);
@@ -91,13 +91,13 @@ public final class InvitationTokenCipher {
     }
 
     /**
-     * Igual que {@link #decrypt}, pero devuelve los bytes UTF-8 del token en un arreglo nuevo cuya propiedad pasa
-     * al llamador, que debe sobrescribirlo cuando deje de necesitarlo.
+     * Same as {@link #decrypt}, but returns the token's UTF-8 bytes in a new array whose ownership passes to the
+     * caller, who must overwrite it when it is no longer needed.
      * <p>
-     * {@code doFinal} de GCM verifica el tag antes de devolver nada: ante un fallo de autenticación no se
-     * obtiene texto plano parcial.
+     * GCM's {@code doFinal} verifies the tag before returning anything: on an authentication failure no partial
+     * plaintext is obtained.
      *
-     * @throws InvitationTokenCryptoException con el {@link Reason} correspondiente
+     * @throws InvitationTokenCryptoException with the corresponding {@link Reason}
      */
     public static byte[] decryptToBytes(SecretKey key, EncryptedInvitationToken token, InvitationEncryptionContext context) {
         requireKey(key);
@@ -110,21 +110,22 @@ public final class InvitationTokenCipher {
             cipher.updateAAD(aad);
             return cipher.doFinal(decoded.ciphertext());
         } catch (AEADBadTagException e) {
-            // Datos manipulados, clave o AAD distintos. Sin causa: no aporta nada y no debe registrarse.
-            throw new InvitationTokenCryptoException(Reason.AUTHENTICATION_FAILED, "No se pudo verificar el token de invitación");
+            // Tampered data, or a different key or AAD. No cause: it adds nothing and must not be logged.
+            throw new InvitationTokenCryptoException(Reason.AUTHENTICATION_FAILED, "Could not verify the invitation token");
         } catch (GeneralSecurityException e) {
-            throw new InvitationTokenCryptoException(Reason.CRYPTO_PROVIDER_FAILURE, "No se pudo descifrar el token de invitación");
+            throw new InvitationTokenCryptoException(Reason.CRYPTO_PROVIDER_FAILURE, "Could not decrypt the invitation token");
         } finally {
             Arrays.fill(aad, (byte) 0);
         }
     }
 
     /**
-     * Comprueba la estructura del material cifrado sin clave ni descifrado: algoritmo soportado, nonce de 12 bytes
-     * y texto cifrado de longitud válida, ambos en Base64 canónico. Permite rechazar material mal formado antes de
-     * resolver una clave. <b>No</b> prueba autenticidad: eso solo lo hace el tag GCM en {@link #decryptToBytes}.
+     * Checks the structure of the encrypted material without a key or decryption: supported algorithm, 12-byte
+     * nonce and ciphertext of valid length, both in canonical Base64. Allows rejecting malformed material before
+     * resolving a key. It does <b>not</b> prove authenticity: only the GCM tag does that in
+     * {@link #decryptToBytes}.
      *
-     * @throws InvitationTokenCryptoException UNSUPPORTED_ALGORITHM, INVALID_NONCE o INVALID_CIPHERTEXT
+     * @throws InvitationTokenCryptoException UNSUPPORTED_ALGORITHM, INVALID_NONCE or INVALID_CIPHERTEXT
      */
     public static void requireWellFormed(EncryptedInvitationToken token) {
         decode(token);
@@ -135,20 +136,20 @@ public final class InvitationTokenCipher {
     private static Decoded decode(EncryptedInvitationToken token) {
         Objects.requireNonNull(token, "token");
         if (!ALGORITHM.equals(token.algorithm())) {
-            throw new InvitationTokenCryptoException(Reason.UNSUPPORTED_ALGORITHM, "Algoritmo de cifrado no soportado");
+            throw new InvitationTokenCryptoException(Reason.UNSUPPORTED_ALGORITHM, "Unsupported encryption algorithm");
         }
         byte[] nonce = canonicalBase64(token.nonce());
         if (nonce == null || nonce.length != NONCE_BYTES) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_NONCE, "Token cifrado con formato inválido");
+            throw new InvitationTokenCryptoException(Reason.INVALID_NONCE, "Encrypted token with an invalid format");
         }
         byte[] ciphertext = canonicalBase64(token.ciphertext());
         if (ciphertext == null || ciphertext.length <= TAG_BYTES || ciphertext.length > TAG_BYTES + MAX_PLAINTEXT_BYTES) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_CIPHERTEXT, "Token cifrado con formato inválido");
+            throw new InvitationTokenCryptoException(Reason.INVALID_CIPHERTEXT, "Encrypted token with an invalid format");
         }
         return new Decoded(nonce, ciphertext);
     }
 
-    /** Base64 estándar con relleno en forma canónica, o {@code null} si no lo es. */
+    /** Padded standard Base64 in canonical form, or {@code null} if it is not. */
     private static byte[] canonicalBase64(String text) {
         if (text == null || text.isEmpty()) {
             return null;
@@ -163,7 +164,7 @@ public final class InvitationTokenCipher {
 
     private static void requireKey(SecretKey key) {
         if (key == null || !"AES".equalsIgnoreCase(key.getAlgorithm())) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_KEY, "Clave de cifrado inválida");
+            throw new InvitationTokenCryptoException(Reason.INVALID_KEY, "Invalid encryption key");
         }
         byte[] encoded = key.getEncoded();
         boolean valid = encoded != null && encoded.length == KEY_BYTES;
@@ -171,7 +172,7 @@ public final class InvitationTokenCipher {
             Arrays.fill(encoded, (byte) 0);
         }
         if (!valid) {
-            throw new InvitationTokenCryptoException(Reason.INVALID_KEY, "La clave de cifrado debe tener 256 bits");
+            throw new InvitationTokenCryptoException(Reason.INVALID_KEY, "The encryption key must be 256 bits");
         }
     }
 }

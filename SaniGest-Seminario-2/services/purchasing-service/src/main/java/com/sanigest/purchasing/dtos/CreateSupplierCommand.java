@@ -14,12 +14,12 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 /**
- * Alta de un proveedor. Las restricciones de forma se validan con Bean Validation; las reglas que combinan campos
- * (documento y plazo de crédito según la condición de pago) las aplica {@code SupplierPolicy}. El actor no forma parte
- * del comando: sale del JWT.
+ * Creation of a supplier. The form constraints are validated with Bean Validation; the rules that combine fields
+ * (document and credit days according to the payment term) are applied by {@code SupplierPolicy}. The actor is not
+ * part of the command: it comes from the JWT.
  * <p>
- * Los textos opcionales llegan ya como {@code null} cuando están vacíos; {@code category} y {@code creditTermDays}
- * son {@code null} cuando no se informan.
+ * Optional texts already arrive as {@code null} when they are empty; {@code category} and {@code creditTermDays} are
+ * {@code null} when not reported.
  */
 public record CreateSupplierCommand(
     @Positive(message = "Debe ser un identificador positivo")
@@ -61,13 +61,13 @@ public record CreateSupplierCommand(
     @Size(max = 1000, message = "Debe tener como máximo 1000 caracteres")
     String notes
 ) {
-    /** Copia con el documento ya normalizado por la política. */
+    /** Copy with the document already normalized by the policy. */
     public CreateSupplierCommand withTaxId(String normalizedTaxId) {
         return new CreateSupplierCommand(companyId, name, normalizedTaxId, contactName, phone, email, address,
             supplyType, category, paymentTerm, creditTermDays, status, notes);
     }
 
-    /** Sin datos de contacto (documento, persona, correo, teléfono, dirección). */
+    /** Without contact data (document, person, email, phone number, address). */
     @Override
     public String toString() {
         return "CreateSupplierCommand[companyId=" + companyId + ", paymentTerm=" + paymentTerm + "]";

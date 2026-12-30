@@ -5,11 +5,12 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 
 /**
- * Notification Service: registro y ciclo de vida de notificaciones.
+ * Notification Service: recording and life cycle of notifications.
  * <p>
- * Consume eventos Kafka (Inbox Pattern) y, con {@code notification.delivery.enabled=true}, entrega las notificaciones
- * pendientes por SMTP (solo Mailpit en esta etapa) con el Delivery Worker. Se excluye
- * {@link UserDetailsServiceAutoConfiguration} porque el servicio no tiene usuarios propios: evita el usuario en memoria con contraseña generada (y su línea de log).
+ * It consumes Kafka events (Inbox Pattern) and, with {@code notification.delivery.enabled=true}, delivers the pending
+ * notifications over SMTP (only Mailpit at this stage) with the Delivery Worker.
+ * {@link UserDetailsServiceAutoConfiguration} is excluded because the service has no users of its own: it avoids the in-memory user with a generated password (and
+ * its log line).
  */
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 public class NotificationServiceApplication {

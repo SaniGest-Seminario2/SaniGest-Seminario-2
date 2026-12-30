@@ -21,21 +21,23 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Obtiene y renueva el access token client credentials de este servicio.
+ * Obtains and renews this service's client credentials access token.
  * <ul>
- *   <li><b>Caché</b>: el token se reutiliza hasta {@code exp - refreshSkew}.</li>
- *   <li><b>Renovación concurrente</b>: un único hilo pide el token nuevo (single-flight); los demás esperan y usan
- *       el resultado, sin tormenta de solicitudes al endpoint.</li>
- *   <li><b>Falla cerrado</b>: si la renovación falla y el token anterior ya expiró (o no lo hay), lanza
- *       {@link ServiceTokenException} y la llamada gRPC no se envía. Si falla dentro del margen y el token anterior
- *       aún es vigente, se sigue usando hasta su {@code exp} real: no se acepta nada que Keycloak no haya emitido.</li>
+ *   <li><b>Cache</b>: the token is reused until {@code exp - refreshSkew}.</li>
+ *   <li><b>Concurrent renewal</b>: a single thread requests the new token (single-flight); the others wait and use
+ *       the result, with no storm of requests to the endpoint.</li>
+ *   <li><b>Fails closed</b>: if the renewal fails and the previous token already expired (or there is none), it throws
+ *       {@link ServiceTokenException} and the gRPC call is not sent. If it fails within the margin and the previous
+ *       token
+ *       is still valid, it keeps being used until its real {@code exp}: nothing Keycloak did not issue is
+ *       accepted.</li>
  * </ul>
- * Nunca registra el secreto ni el token. Autenticación del cliente con {@code client_secret_basic}.
+ * It never logs the secret or the token. Client authentication with {@code client_secret_basic}.
  */
 public final class ServiceTokenProvider {
 
     private static final Logger log = LoggerFactory.getLogger(ServiceTokenProvider.class);
-    /** Margen mínimo de vigencia para seguir usando el token anterior cuando la renovación falla. */
+    /** Minimum validity margin to keep using the previous token when the renewal fails. */
     private static final Duration MIN_REMAINING = Duration.ofSeconds(5);
 
     private final ServiceClientProperties properties;
@@ -56,7 +58,7 @@ public final class ServiceTokenProvider {
                 .build(), Clock.systemUTC());
     }
 
-    /** Token vigente (sin el prefijo {@code Bearer}). */
+    /** Valid token (without the {@code Bearer} prefix). */
     public String token() {
         CachedToken cached = current;
         if (cached != null && cached.freshAt(clock.instant(), properties.refreshSkew())) {
@@ -67,14 +69,14 @@ public final class ServiceTokenProvider {
             cached = current;
             Instant now = clock.instant();
             if (cached != null && cached.freshAt(now, properties.refreshSkew())) {
-                return cached.value(); // otro hilo lo renovó mientras se esperaba
+                return cached.value(); // another thread renewed it while waiting
             }
             try {
                 current = request();
                 return current.value();
             } catch (ServiceTokenException e) {
                 if (cached != null && cached.freshAt(now, MIN_REMAINING)) {
-                    log.warn("No se pudo renovar el token de servicio; se usa el vigente hasta su expiración: clientId={}",
+                    log.warn("Could not renew the service token; the current one is used until it expires: clientId={}",
                         properties.clientId());
                     return cached.value();
                 }
@@ -100,14 +102,14 @@ public final class ServiceTokenProvider {
         try {
             response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw failure("El endpoint de tokens no respondió", e);
+            throw failure("The token endpoint did not respond", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw failure("Solicitud de token interrumpida", e);
+            throw failure("Token request interrupted", e);
         }
         if (response.statusCode() != 200) {
-            // Solo el código HTTP: el cuerpo de error de Keycloak no se registra.
-            throw failure("El endpoint de tokens respondió " + response.statusCode(), null);
+            // Only the HTTP code: Keycloak's error body is not logged.
+            throw failure("The token endpoint answered " + response.statusCode(), null);
         }
         try {
             Map<String, Object> body = JSONObjectUtils.parse(response.body());
@@ -116,17 +118,17 @@ public final class ServiceTokenProvider {
             Object expiresIn = body.get("expires_in");
             if (!(token instanceof String value) || value.isBlank() || !"bearer".equalsIgnoreCase(String.valueOf(type))
                     || !(expiresIn instanceof Number seconds) || seconds.longValue() <= 0) {
-                throw failure("Respuesta de token inválida", null);
+                throw failure("Invalid token response", null);
             }
-            log.info("Token de servicio obtenido: clientId={}, expiresIn={}s", properties.clientId(), seconds.longValue());
+            log.info("Service token obtained: clientId={}, expiresIn={}s", properties.clientId(), seconds.longValue());
             return new CachedToken(value, requestedAt.plusSeconds(seconds.longValue()));
         } catch (ParseException e) {
-            throw failure("Respuesta de token inválida", e);
+            throw failure("Invalid token response", e);
         }
     }
 
     private ServiceTokenException failure(String message, Throwable cause) {
-        log.warn("No se pudo obtener el token de servicio: clientId={}, reason={}", properties.clientId(), message);
+        log.warn("Could not obtain the service token: clientId={}, reason={}", properties.clientId(), message);
         return cause == null ? new ServiceTokenException(message) : new ServiceTokenException(message, cause);
     }
 

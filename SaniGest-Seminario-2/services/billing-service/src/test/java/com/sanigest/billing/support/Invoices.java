@@ -1,12 +1,16 @@
 package com.sanigest.billing.support;
 
+import com.sanigest.billing.dtos.CashPayment;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.InvoiceCommand;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceLineCommand;
+import com.sanigest.billing.entity.SaleTaxes;
+import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.ProductType;
 
 import java.math.BigDecimal;
@@ -15,7 +19,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Datos de prueba de facturas. */
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** Invoice test data. */
 public final class Invoices {
 
     public static final UUID CUSTOMER = UUID.fromString("3f2504e0-4f89-41d3-9a0c-0305e82c3301");
@@ -32,7 +38,7 @@ public final class Invoices {
 
     private Invoices() {}
 
-    /** 2 × 1000.00 con 10 % de descuento y 18 % de ITBIS, más un servicio exento de 500.00. */
+    /** 2 × 1000.00 with a 10% discount and 18% ITBIS, plus an exempt service of 500.00. */
     public static List<InvoiceLineCommand> lines() {
         return List.of(
             new InvoiceLineCommand(PRODUCT, new BigDecimal("2"), new BigDecimal("1000.00"), new BigDecimal("10"),
@@ -45,7 +51,37 @@ public final class Invoices {
             PaymentCondition condition) {
         return new InvoiceCommand(companyId, CUSTOMER, receiptType, condition, ISSUE_DATE,
             condition == PaymentCondition.CREDIT ? ISSUE_DATE.plusDays(30) : null, "Entrega en tienda", status,
-            lines());
+            lines(), condition == PaymentCondition.CASH ? paid(companyId) : null, null, null);
+    }
+
+    /** The same invoice with another income type and what it charges besides the amount. */
+    public static InvoiceCommand taxed(InvoiceCommand c, IncomeType incomeType, SaleTaxes taxes) {
+        return new InvoiceCommand(c.companyId(), c.customerId(), c.receiptType(), c.paymentCondition(), c.issueDate(),
+            c.dueDate(), c.notes(), c.status(), c.lines(), c.cashPayment(), incomeType, taxes);
+    }
+
+    public static SaleTaxes taxes(String selectiveTax, String otherTaxes, String legalTip) {
+        return new SaleTaxes(new BigDecimal(selectiveTax), new BigDecimal(otherTaxes), new BigDecimal(legalTip));
+    }
+
+    /** Collected in cash into {@link #account}. */
+    public static CashPayment paid(long companyId) {
+        return new CashPayment(PaymentMethod.CASH, account(companyId), null);
+    }
+
+    /** Test money account of each company; it exists after {@link #insertAccounts}. */
+    public static UUID account(long companyId) {
+        return new UUID(0, companyId);
+    }
+
+    /** The accounts of companies 10 and 11. Repeating it does nothing. */
+    public static void insertAccounts(JdbcTemplate jdbc) {
+        for (long companyId : new long[] {10, 11}) {
+            jdbc.update("""
+                INSERT INTO money_accounts (id, company_id, name, type, active, created_at)
+                VALUES (?, ?, 'Caja de pruebas', 'CASH', TRUE, now()) ON CONFLICT DO NOTHING""", account(companyId),
+                companyId);
+        }
     }
 
     public static InvoiceCommand cash(long companyId, InvoiceStatus status) {

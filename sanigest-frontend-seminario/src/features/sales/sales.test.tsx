@@ -9,24 +9,23 @@ import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
-import { BACK_TO_SALES } from '@/features/invoices/InvoiceDetailPage'
+import { BACK_TO_SALES } from '@/features/invoices/model/texts'
+import { MOCK_LINK_HINT, NOT_A_SALE, EMPTY, EXPORT_LABEL, MOCK_BADGE } from './model/texts'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { createSalesHandlers, resetSalesMock, saleIdOf } from '@/mocks/sales'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { BOM, tooManyRows } from './model/csv'
 import type { Sale, SalesPage } from './model/types'
-import { MOCK_LINK_HINT, NOT_A_SALE } from './SaleDetailPage'
-import { EMPTY, EXPORT_LABEL, MOCK_BADGE } from './SalesListPage'
 
-/** Pantalla de ventas sobre las rutas reales, con el menú y los mocks de clientes y ventas. Hoy: miércoles 23/12/2026. */
+/** Sales screen on the real routes, with the menu and the customer and sales mocks. Today: Wednesday 23/12/2026. */
 
 const NOW = new Date('2026-12-23T15:00:00Z')
 const LIST_URL = apiUrl('/companies/1/sales')
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
-  // Solo `Date`: los temporizadores (debounce, MSW) siguen siendo reales.
+  // Only `Date`: the timers (debounce, MSW) are still real.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   vi.stubEnv('VITE_FEATURE_SALES', 'true')
@@ -66,7 +65,7 @@ function setup(entry: string, { permissions = VIEWER, extra = 0 } = {}) {
   return { router, user: userEvent.setup() }
 }
 
-/** Registra las URL pedidas a `/sales` sin responder: el mock de `setup` sigue respondiendo. */
+/** Records the URLs requested from `/sales` without answering: `setup`'s mock still answers. */
 function captureRequests(): URL[] {
   const urls: URL[] = []
   server.use(http.get(LIST_URL, ({ request }) => { urls.push(new URL(request.url)) }))
@@ -77,8 +76,8 @@ const rows = () => screen.getAllByRole('row').slice(1)
 const select = (label: RegExp | string) => screen.getByLabelText(label) as HTMLSelectElement
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement
 
-describe('listado de ventas', () => {
-  it('encabezado, menú después de Facturación, columnas de la maqueta y sin botón de creación', async () => {
+describe('sales list', () => {
+  it('header, menu after Facturación, mockup columns and no creation button', async () => {
     setup('/sales')
     expect(await screen.findByRole('heading', { name: 'Ventas', level: 1 })).toBeTruthy()
     expect(screen.getByText('Consulta las ventas facturadas, independientemente de su cobro.')).toBeTruthy()
@@ -94,7 +93,7 @@ describe('listado de ventas', () => {
     expect(screen.queryByText(MOCK_BADGE)).toBeNull()
   })
 
-  it('período por defecto: el mes en curso, reflejado en Desde, Hasta y el selector', async () => {
+  it('default period: the current month, reflected in Desde, Hasta and the selector', async () => {
     setup('/sales')
     const urls = captureRequests()
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))
@@ -103,14 +102,14 @@ describe('listado de ventas', () => {
     expect(input('Desde').value).toBe('2026-12-01')
     expect(input('Hasta').value).toBe('2026-12-31')
     expect(select('Período').value).toBe('month')
-    // Primera fila: la más reciente (hoy), con el NCF bajo el número.
+    // First row: the most recent one (today), with the NCF under the number.
     await waitFor(() => expect(rows().length).toBe(8))
     expect(within(rows()[0]).getByText('FAC-950001')).toBeTruthy()
     expect(within(rows()[0]).getByText('B0200095001')).toBeTruthy()
     expect(within(rows()[0]).getByText('23/12/2026')).toBeTruthy()
   })
 
-  it('los filtros de la URL van a la petición (búsqueda como search)', async () => {
+  it('the URL filters go to the request (the search as search)', async () => {
     const customerId = '00000000-0000-4000-9000-000100000000'
     setup(`/sales?q=Sarai&from=2026-10-01&to=2026-11-30&paymentCondition=CREDIT&paymentStatus=PARTIAL&customerId=${customerId}&page=1`)
     const urls = captureRequests()
@@ -125,7 +124,7 @@ describe('listado de ventas', () => {
     expect(select('Estado de pago').value).toBe('PARTIAL')
   })
 
-  it('selector rápido: cambia Desde y Hasta en la URL y en la petición', async () => {
+  it('quick selector: changes Desde and Hasta in the URL and in the request', async () => {
     const { router, user } = setup('/sales')
     const urls = captureRequests()
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))
@@ -145,7 +144,7 @@ describe('listado de ventas', () => {
     expect(input('Hasta').value).toBe('2026-12-23')
   })
 
-  it('cambiar un límite deja el período en "Personalizado"', async () => {
+  it('changing a boundary leaves the period at "Personalizado"', async () => {
     const { router, user } = setup('/sales')
     const urls = captureRequests()
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))
@@ -156,7 +155,7 @@ describe('listado de ventas', () => {
     expect(select('Período').value).toBe('')
   })
 
-  it('un rango invertido avisa y no consulta', async () => {
+  it('an inverted range warns and does not query', async () => {
     const urls: URL[] = []
     server.use(http.get(LIST_URL, ({ request }) => { urls.push(new URL(request.url)) }))
     setup('/sales?from=2026-12-20&to=2026-12-01')
@@ -164,10 +163,10 @@ describe('listado de ventas', () => {
     expect(urls).toEqual([])
   })
 
-  it('los indicadores son el summary del servidor, sin recalcularlos', async () => {
+  it("the indicators are the server's summary, without recalculating them", async () => {
     const row: Sale = {
       invoiceId: saleIdOf(1, 0), number: 'FAC-950001', ncf: 'B0200095001', receiptType: 'CONSUMIDOR_FINAL', customerId: 'c',
-      customerName: 'Sarai Rodríguez', issueDate: '2026-12-23', paymentCondition: 'CASH', total: '100.00', collected: '100.00',
+      customerName: 'Sarai Rodríguez', issueDate: '2026-12-23', paymentCondition: 'CASH', total: '100.00', credited: '0.00', collected: '100.00',
       balance: '0.00', paymentStatus: 'PAID',
     }
     const page: SalesPage = {
@@ -185,7 +184,7 @@ describe('listado de ventas', () => {
     expect(within(await card('Saldo pendiente')).getByText(/4,321\.00/)).toBeTruthy()
   })
 
-  it('estado vacío y paginación', async () => {
+  it('empty state and pagination', async () => {
     const { router, user } = setup('/sales?from=2026-01-01&to=2026-12-31')
     expect(await screen.findByText('Mostrando 20 de 30 registros')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
@@ -197,8 +196,8 @@ describe('listado de ventas', () => {
   })
 })
 
-describe('detalle', () => {
-  it('con INVOICES_READ, "Ver detalle" abre la ficha de la factura y vuelve a ventas con los filtros', async () => {
+describe('detail', () => {
+  it('with INVOICES_READ, "Ver detalle" opens the invoice\'s detail page and returns to sales with the filters', async () => {
     const invoiceId = '00000000-0000-4000-c000-000100000000'
     const { router, user } = setup('/sales?paymentCondition=CASH')
     server.use(...createInvoicesHandlers({ latencyMs: 0 }), http.get(LIST_URL, ({ request }) => {
@@ -206,7 +205,7 @@ describe('detalle', () => {
       return ok({
         items: [{
           invoiceId, number: 'FAC-000001', ncf: 'B0200000001', receiptType: 'CONSUMIDOR_FINAL', customerId: 'c', customerName: 'Sarai',
-          issueDate: '2026-12-23', paymentCondition: url.searchParams.get('paymentCondition') ?? 'CASH', total: '1.00', collected: '1.00',
+          issueDate: '2026-12-23', paymentCondition: url.searchParams.get('paymentCondition') ?? 'CASH', total: '1.00', credited: '0.00', collected: '1.00',
           balance: '0.00', paymentStatus: 'PAID',
         }],
         page: 0, size: 20, totalElements: 1, totalPages: 1,
@@ -223,10 +222,10 @@ describe('detalle', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?paymentCondition=CASH'))
   })
 
-  it('sin INVOICES_READ, "Ver detalle" abre la ficha de la venta: cabecera e importes, sin líneas ni "Ver factura"', async () => {
+  it('without INVOICES_READ, "Ver detalle" opens the sale\'s detail page: header and amounts, without lines or "Ver factura"', async () => {
     const { router, user } = setup('/sales?paymentCondition=CREDIT', { permissions: NO_INVOICES })
     await waitFor(() => expect(rows().length).toBeGreaterThan(0))
-    // FAC-950002: Carmen Báez 3, crédito cobrado a la mitad.
+    // FAC-950002: Carmen Báez 3, credit half collected.
     const link = within(rows()[0]).getByRole('link', { name: 'Ver detalle' })
     expect(link.getAttribute('href')).toBe(`/sales/${saleIdOf(1, 1)}`)
     await user.click(link)
@@ -246,7 +245,7 @@ describe('detalle', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?paymentCondition=CREDIT'))
   })
 
-  it('con el mock activo, sin navegación a /invoices: ficha de la venta y "Ver factura" deshabilitado', async () => {
+  it('with the mock on, no navigation to /invoices: the sale\'s detail page and "Ver factura" disabled', async () => {
     vi.stubEnv('VITE_MOCK_SALES', 'true')
     const { user } = setup('/sales')
     expect(await screen.findByText(MOCK_BADGE)).toBeTruthy()
@@ -260,13 +259,13 @@ describe('detalle', () => {
     expect(button.title).toBe(MOCK_LINK_HINT)
   })
 
-  it('una venta que no existe (o un borrador) responde "no existe"', async () => {
+  it('a sale that does not exist (or a draft) answers "no existe"', async () => {
     setup('/sales/00000000-0000-4000-a500-000199999999', { permissions: NO_INVOICES })
     expect(await screen.findByText(NOT_A_SALE)).toBeTruthy()
   })
 })
 
-describe('exportar CSV', () => {
+describe('export CSV', () => {
   function spyDownload() {
     const blobs: Blob[] = []
     Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => { blobs.push(b); return 'blob:x' }), revokeObjectURL: vi.fn() })
@@ -274,7 +273,7 @@ describe('exportar CSV', () => {
     return { blobs, click }
   }
 
-  it('descarga lo filtrado (todas las páginas) con BOM y ";"', async () => {
+  it('downloads what is filtered (every page) with BOM and ";"', async () => {
     const { blobs, click } = spyDownload()
     const { user } = setup('/sales?from=2026-01-01&to=2026-12-31&paymentCondition=CREDIT', { permissions: ACCOUNTANT })
     const urls = captureRequests()
@@ -286,15 +285,15 @@ describe('exportar CSV', () => {
     const bytes = new Uint8Array(await blobs[0].arrayBuffer())
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
     const text = new TextDecoder().decode(bytes)
-    expect(text.startsWith(BOM)).toBe(false) // TextDecoder quita el BOM al decodificar.
+    expect(text.startsWith(BOM)).toBe(false) // TextDecoder removes the BOM when decoding.
     const lines = text.split('\r\n')
     expect(lines.length).toBe(21)
-    expect(lines[0]).toBe('"Factura";"NCF";"Cliente";"Fecha";"Condición";"Total";"Cobrado";"Saldo";"Estado de pago"')
+    expect(lines[0]).toBe('"Factura";"NCF";"Cliente";"Fecha";"Condición";"Total";"Acreditado";"Cobrado";"Saldo";"Estado de pago"')
     expect(lines.slice(1).every((l) => l.includes('"Crédito"'))).toBe(true)
-    expect(lines[1]).toMatch(/^"FAC-950002";"B0100095002";"[^"]+";"2026-12-20";"Crédito";"4130\.00";"2065\.00";"2065\.00";"Parcial"$/)
+    expect(lines[1]).toMatch(/^"FAC-950002";"B0100095002";"[^"]+";"2026-12-20";"Crédito";"4130\.00";"0\.00";"2065\.00";"2065\.00";"Parcial"$/)
   })
 
-  it('con más de 5.000 filas avisa y no descarga', async () => {
+  it('with more than 5,000 rows it warns and does not download', async () => {
     const { click } = spyDownload()
     const { user } = setup('/sales', { extra: 5000, permissions: ACCOUNTANT })
     await screen.findByText(/de 5,008 registros/)
@@ -304,14 +303,14 @@ describe('exportar CSV', () => {
   })
 })
 
-describe('permisos', () => {
-  it('un rol con SALES_READ (sin facturación) ve el módulo', async () => {
+describe('permissions', () => {
+  it('a role with SALES_READ (without invoicing) sees the module', async () => {
     setup('/sales', { permissions: ['SALES_READ'] })
     expect(await screen.findByRole('heading', { name: 'Ventas', level: 1 })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ventas' })).toBeTruthy()
   })
 
-  it('"Exportar CSV" exige REPORTS_EXPORT: VIEWER consulta pero no descarga', async () => {
+  it('"Exportar CSV" requires REPORTS_EXPORT: VIEWER views but does not download', async () => {
     setup('/sales')
     await screen.findByRole('table')
     expect(screen.queryByRole('button', { name: EXPORT_LABEL })).toBeNull()
@@ -320,13 +319,13 @@ describe('permisos', () => {
     expect(await screen.findByRole('button', { name: EXPORT_LABEL })).toBeTruthy()
   })
 
-  it('sin SALES_READ: sin menú y la ruta da "Sin acceso"', async () => {
+  it('without SALES_READ: no menu and the route gives "Sin acceso"', async () => {
     setup('/sales', { permissions: ['PURCHASES_READ', 'SUPPLIERS_READ'] })
     expect(await screen.findByRole('heading', { name: /acceso/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Ventas' })).toBeNull()
   })
 
-  it('con el flag apagado, la ruta no existe y no hay menú', async () => {
+  it('with the flag off, the route does not exist and there is no menu', async () => {
     vi.stubEnv('VITE_FEATURE_SALES', 'false')
     setup('/sales')
     expect(await screen.findByText(/no encontrada/i)).toBeTruthy()

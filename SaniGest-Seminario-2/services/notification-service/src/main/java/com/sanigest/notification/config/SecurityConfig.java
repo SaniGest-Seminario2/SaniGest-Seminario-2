@@ -8,13 +8,13 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Notification Service es interno y no tiene endpoints de negocio ni clientes que autenticar. La superficie
- * HTTP se limita a {@code GET /actuator/health(/**)} y {@code GET /actuator/info}; cualquier otra petición
- * se deniega (403). Sin sesiones, formulario de login ni HTTP Basic.
+ * Notification Service is internal and has no business endpoints or clients to authenticate. The HTTP surface
+ * is limited to {@code GET /actuator/health(/**)} and {@code GET /actuator/info}; any other request is denied
+ * (403). Without sessions, login form or HTTP Basic.
  * <p>
- * No se reutiliza el {@code SecurityConfig} JWT de la librería {@code security} porque exigiría Keycloak para
- * un servicio sin llamadas de usuarios. Si en el futuro se exponen operaciones, deberán protegerse con la
- * estrategia JWT común.
+ * The {@code security} library's JWT {@code SecurityConfig} is not reused because it would require Keycloak
+ * for a service without user calls. If operations are exposed in the future, they must be protected with the
+ * common JWT strategy.
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {

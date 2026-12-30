@@ -12,13 +12,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Consumidor Kafka de pagos a proveedores ({@code billing.kafka.*}). El productor es el outbox
- * ({@code sanigest.outbox.kafka.*}), con su propia configuración.
+ * Kafka consumer of supplier payments ({@code billing.kafka.*}). The producer is the outbox
+ * ({@code sanigest.outbox.kafka.*}), with its own configuration.
  *
- * @param enabled               con {@code false} no se crea el consumidor (pruebas aisladas)
- * @param groupId               grupo de consumidores; cambiarlo vuelve a leer el topic (inofensivo: se deduplica)
- * @param supplierPaymentsTopic topic de {@link SupplierPaymentRegisteredEvent}
- * @param properties            seguridad del cliente (TLS/SASL); no puede cambiar las claves protegidas
+ * @param enabled               with {@code false} the consumer is not created (isolated tests)
+ * @param groupId               consumer group; changing it reads the topic again (harmless: it is deduplicated)
+ * @param supplierPaymentsTopic topic of {@link SupplierPaymentRegisteredEvent}
+ * @param properties            client security (TLS/SASL); it cannot change the protected keys
  */
 @ConfigurationProperties("billing.kafka")
 public record BillingKafkaProperties(
@@ -36,13 +36,13 @@ public record BillingKafkaProperties(
 
     public BillingKafkaProperties {
         if (bootstrapServers == null || bootstrapServers.isBlank()) {
-            throw new IllegalArgumentException("billing.kafka.bootstrap-servers es obligatorio");
+            throw new IllegalArgumentException("billing.kafka.bootstrap-servers is required");
         }
         if (groupId == null || !groupId.matches("[A-Za-z0-9._-]{1,100}")) {
-            throw new IllegalArgumentException("billing.kafka.group-id no es válido");
+            throw new IllegalArgumentException("billing.kafka.group-id is not valid");
         }
         if (supplierPaymentsTopic == null || !supplierPaymentsTopic.matches("[A-Za-z0-9._-]{1,249}")) {
-            throw new IllegalArgumentException("billing.kafka.supplier-payments-topic no es válido");
+            throw new IllegalArgumentException("billing.kafka.supplier-payments-topic is not valid");
         }
         properties = properties == null ? Map.of() : Map.copyOf(properties);
         for (String key : properties.keySet()) {
@@ -52,7 +52,7 @@ public record BillingKafkaProperties(
         }
     }
 
-    /** Un grupo nuevo empieza por el principio del topic: ningún pago retenido se pierde. */
+    /** A new group starts from the beginning of the topic: no retained payment is lost. */
     public Properties clientProperties() {
         Properties result = new Properties();
         result.putAll(properties);
@@ -61,7 +61,7 @@ public record BillingKafkaProperties(
         return result;
     }
 
-    /** Sin valores de {@code properties}: pueden contener credenciales. */
+    /** Without the values of {@code properties}: they may contain credentials. */
     @Override
     public String toString() {
         return "BillingKafkaProperties[enabled=" + enabled + ", bootstrapServers=" + bootstrapServers + ", groupId="

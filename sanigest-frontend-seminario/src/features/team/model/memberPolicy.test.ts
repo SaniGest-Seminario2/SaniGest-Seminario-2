@@ -15,44 +15,44 @@ function member(role: Role, status: MembershipBody['status'] = 'ACTIVE', userId 
 
 describe('getMemberActions', () => {
   it.each<[string, Actor, MembershipBody, string[]]>([
-    // 1. Nadie se administra a sí mismo.
-    ['OWNER sobre sí mismo', owner, member('OWNER', 'ACTIVE', 'owner'), []],
-    ['ADMIN sobre sí mismo', admin, member('ADMIN', 'ACTIVE', 'admin'), []],
-    // 2. El OWNER no se administra (ni siquiera un ADMIN con todos los permisos).
-    ['ADMIN sobre el OWNER', admin, member('OWNER'), []],
-    // 3. OWNER administra a todos.
-    ['OWNER sobre ADMIN activo', owner, member('ADMIN'), ['changeRole', 'suspend', 'remove', 'transferOwnership']],
-    ['OWNER sobre CASHIER activo', owner, member('CASHIER'), ['changeRole', 'suspend', 'remove', 'transferOwnership']],
-    // 3. ADMIN solo a operativos.
-    ['ADMIN sobre otro ADMIN', admin, member('ADMIN'), []],
-    ['ADMIN sobre VIEWER activo', admin, member('VIEWER'), ['changeRole', 'suspend', 'remove']],
-    // 3. Los roles operativos no administran a nadie, aunque tuvieran permisos.
-    ['BILLER sobre CASHIER', { userId: 'b', role: 'BILLER', permissions: ALL }, member('CASHIER'), []],
-    // 5. Suspender o reactivar según el estado.
-    ['OWNER sobre suspendido', owner, member('BILLER', 'SUSPENDED'), ['changeRole', 'reactivate', 'remove']],
-    // 5. Cada acción requiere su permiso.
-    ['ADMIN sin MEMBERS_UPDATE_ROLE', { ...admin, permissions: ['MEMBERS_UPDATE_STATUS'] }, member('CASHIER'), ['suspend']],
-    ['ADMIN solo con MEMBERS_REMOVE', { ...admin, permissions: ['MEMBERS_REMOVE'] }, member('CASHIER'), ['remove']],
-    // 5. Transferir: OWNER con el permiso, destino ACTIVE.
-    ['OWNER sin COMPANY_OWNERSHIP_TRANSFER', { ...owner, permissions: ADMIN_PERMS }, member('ADMIN'), ['changeRole', 'suspend', 'remove']],
-    ['ADMIN con COMPANY_OWNERSHIP_TRANSFER', { ...admin, permissions: [...ADMIN_PERMS, 'COMPANY_OWNERSHIP_TRANSFER'] }, member('CASHIER'), ['changeRole', 'suspend', 'remove']],
-    // 6. Un INACTIVE no tiene acciones.
-    ['OWNER sobre dado de baja', owner, member('CASHIER', 'INACTIVE'), []],
+    // 1. Nobody manages themselves.
+    ['OWNER on themselves', owner, member('OWNER', 'ACTIVE', 'owner'), []],
+    ['ADMIN on themselves', admin, member('ADMIN', 'ACTIVE', 'admin'), []],
+    // 2. The OWNER is not managed (not even by an ADMIN with all the permissions).
+    ['ADMIN on the OWNER', admin, member('OWNER'), []],
+    // 3. OWNER manages everyone.
+    ['OWNER on an active ADMIN', owner, member('ADMIN'), ['changeRole', 'suspend', 'remove', 'transferOwnership']],
+    ['OWNER on an active CASHIER', owner, member('CASHIER'), ['changeRole', 'suspend', 'remove', 'transferOwnership']],
+    // 3. ADMIN only operational roles.
+    ['ADMIN on another ADMIN', admin, member('ADMIN'), []],
+    ['ADMIN on an active VIEWER', admin, member('VIEWER'), ['changeRole', 'suspend', 'remove']],
+    // 3. The operational roles manage nobody, even if they had permissions.
+    ['BILLER on a CASHIER', { userId: 'b', role: 'BILLER', permissions: ALL }, member('CASHIER'), []],
+    // 5. Suspend or reactivate according to the status.
+    ['OWNER on a suspended member', owner, member('BILLER', 'SUSPENDED'), ['changeRole', 'reactivate', 'remove']],
+    // 5. Each action requires its permission.
+    ['ADMIN without MEMBERS_UPDATE_ROLE', { ...admin, permissions: ['MEMBERS_UPDATE_STATUS'] }, member('CASHIER'), ['suspend']],
+    ['ADMIN with only MEMBERS_REMOVE', { ...admin, permissions: ['MEMBERS_REMOVE'] }, member('CASHIER'), ['remove']],
+    // 5. Transfer: OWNER with the permission, ACTIVE target.
+    ['OWNER without COMPANY_OWNERSHIP_TRANSFER', { ...owner, permissions: ADMIN_PERMS }, member('ADMIN'), ['changeRole', 'suspend', 'remove']],
+    ['ADMIN with COMPANY_OWNERSHIP_TRANSFER', { ...admin, permissions: [...ADMIN_PERMS, 'COMPANY_OWNERSHIP_TRANSFER'] }, member('CASHIER'), ['changeRole', 'suspend', 'remove']],
+    // 6. An INACTIVE one has no actions.
+    ['OWNER on a removed member', owner, member('CASHIER', 'INACTIVE'), []],
   ])('%s', (_name, actor, target, expected) => {
     expect(getMemberActions(actor, target)).toEqual(expected)
   })
 })
 
 describe('getAssignableRoles', () => {
-  it('OWNER asigna ADMIN y operativos; nunca OWNER', () => {
-    expect(getAssignableRoles('OWNER')).toEqual(['ADMIN', 'BILLER', 'CASHIER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'])
+  it('OWNER assigns ADMIN and operational roles; never OWNER', () => {
+    expect(getAssignableRoles('OWNER')).toEqual(['ADMIN', 'BILLER', 'CASHIER', 'SELLER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'])
   })
 
-  it('ADMIN solo operativos', () => {
-    expect(getAssignableRoles('ADMIN')).toEqual(['BILLER', 'CASHIER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'])
+  it('ADMIN only operational roles', () => {
+    expect(getAssignableRoles('ADMIN')).toEqual(['BILLER', 'CASHIER', 'SELLER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'])
   })
 
-  it.each<Role | null>(['BILLER', 'CASHIER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER', null])('%s no asigna nada', (role) => {
+  it.each<Role | null>(['BILLER', 'CASHIER', 'SELLER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER', null])('%s assigns nothing', (role) => {
     expect(getAssignableRoles(role)).toEqual([])
   })
 })

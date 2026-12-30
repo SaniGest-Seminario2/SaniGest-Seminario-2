@@ -37,7 +37,7 @@ class CurrentUserResolverCacheTest {
     }
 
     @Test
-    void sinCacheSiElHeaderNoEsElJwtDelContexto() {
+    void noCacheIfTheHeaderIsNotTheContextJwt() {
         when(client.getCurrentUser(anyString())).thenReturn(user(UserStatus.ACTIVE));
 
         resolver(jwt("t1")).resolve("Bearer otro");
@@ -46,10 +46,10 @@ class CurrentUserResolverCacheTest {
     }
 
     @Test
-    void sinContextoGrpcNoSeCacheaYSigueFuncionando() {
+    void withoutGrpcContextNothingIsCachedAndItKeepsWorking() {
         when(client.getCurrentUser(anyString())).thenReturn(user(UserStatus.ACTIVE));
         var resolver = new CurrentUserResolver(client, () -> {
-            throw new IllegalStateException("sin contexto");
+            throw new IllegalStateException("no context");
         }, cache, Duration.ofMinutes(1));
 
         assertEquals(INTERNAL_ID, resolver.resolve("Bearer t1").userId());
@@ -57,7 +57,7 @@ class CurrentUserResolverCacheTest {
     }
 
     @Test
-    void losErroresNoSeCachean() {
+    void errorsAreNotCached() {
         when(client.getCurrentUser(anyString())).thenReturn(user(UserStatus.SUSPENDED));
 
         assertThrows(ServiceException.class, () -> resolver(jwt("t1")).resolve("Bearer t1"));

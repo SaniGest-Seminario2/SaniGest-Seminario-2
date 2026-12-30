@@ -13,12 +13,12 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 
 /**
- * Autorización distribuida: los roles y permisos por empresa viven en Company Service, que evalúa la membresía ACTIVE
- * del usuario del JWT reenviado ({@code CheckPermissions}). Sin caché: una suspensión o un cambio de rol aplica en la
- * siguiente llamada.
+ * Distributed authorization: the roles and permissions per company live in Company Service, which evaluates the
+ * ACTIVE membership of the forwarded JWT's user ({@code CheckPermissions}). No cache: a suspension or a role change
+ * applies on the next call.
  * <p>
- * <b>Fail-closed</b>: cualquier error o respuesta ambigua es denegación, nunca permiso concedido. Llamada remota con
- * deadline: invocarla fuera de la transacción.
+ * <b>Fail-closed</b>: any error or ambiguous response is a denial, never a granted permission. Remote call with a
+ * deadline: call it outside the transaction.
  */
 @Component
 public class CompanyPermissionClient {
@@ -29,7 +29,7 @@ public class CompanyPermissionClient {
         this.client = Objects.requireNonNull(client, "client");
     }
 
-    /** @throws ServiceException PERMISSION_DENIED con mensaje genérico si el permiso no está concedido */
+    /** @throws ServiceException PERMISSION_DENIED with a generic message if the permission is not granted */
     public void requirePermission(long companyId, String permission, String authorization) {
         CheckPermissionsResponse response;
         try {

@@ -14,8 +14,8 @@ import java.util.ArrayList;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Filtros de ventas sobre las facturas: siempre por {@code companyId} y solo emitidas (nunca borradores). Usa el índice
- * parcial {@code ix_invoices_company_sales} (db/invoices.sql).
+ * Sales filters on invoices: always by {@code companyId} and only issued ones (never drafts). It uses the partial index
+ * {@code ix_invoices_company_sales} (db/invoices.sql).
  */
 public final class SaleSpecifications {
 

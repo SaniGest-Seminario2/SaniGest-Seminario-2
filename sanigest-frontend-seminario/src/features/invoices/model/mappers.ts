@@ -1,11 +1,15 @@
+import { addedTaxesFormValues, addedTaxesOf, hasAddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
+import { cashPaymentValues, toCashPayment } from '@/features/shared-ledger/model/cashPayment'
+import { taxOptionOf, type ProductDetail } from '@/features/products/model/types'
 import { percentText, quantityText } from '@/shared/forms/decimalFields'
 import { addDays, trimPercent } from '@/shared/lib/businessDate'
 import { calculateLineAmounts, sumAmounts, type Amounts } from '@/shared/lib/decimal'
 import { emptyInvoiceLine, EXEMPT, rateOf, type InvoiceFormOutput, type InvoiceFormValues, type InvoiceLineFormValues } from './schemas'
-import type { CreateInvoiceRequest, InvoiceDetail, InvoiceLineInput, InvoiceStatus } from './types'
+import type { CreateInvoiceRequest, InvoiceDetail, InvoiceLine, InvoiceLineInput, InvoiceStatus } from './types'
 
-/** Formulario ya validado → cuerpo del `POST`/`PUT`. Nunca lleva `ncf`; no envía lo vacío ni lo que no aplica. */
+/** Already validated form → body of the `POST`/`PUT`. It never carries `ncf`; it does not send what is empty or what does not apply. */
 export function toInvoiceRequest(values: InvoiceFormOutput, status: InvoiceStatus): CreateInvoiceRequest {
+  const taxes = addedTaxesOf(values.taxes)
   return {
     customerId: values.customerId,
     receiptType: values.receiptType,
@@ -13,19 +17,31 @@ export function toInvoiceRequest(values: InvoiceFormOutput, status: InvoiceStatu
     issueDate: values.issueDate,
     status,
     ...(values.paymentCondition === 'CREDIT' ? { dueDate: values.dueDate } : {}),
+    ...toCashPayment(values),
     ...(values.notes ? { notes: values.notes } : {}),
-    lines: values.lines.map((line): InvoiceLineInput => ({
-      productId: line.productId,
-      quantity: quantityText(line.quantity),
-      unitPrice: line.unitPrice,
-      ...(line.discountPercent.trim() ? { discountPercent: percentText(line.discountPercent) } : {}),
-      itbisRate: percentText(rateOf(line.itbis)),
-      ...(line.itbis === EXEMPT ? { itbisExempt: true as const } : {}),
-    })),
+    incomeType: values.incomeType,
+    ...(hasAddedTaxes(taxes) ? { taxes } : {}),
+    lines: values.lines.map(toLineInput),
   }
 }
 
-/** Borrador guardado → valores del formulario. */
+/** Form line of an invoice or quote → body line. */
+export const toLineInput = (line: InvoiceLineFormValues): InvoiceLineInput => ({
+  productId: line.productId,
+  quantity: quantityText(line.quantity),
+  unitPrice: line.unitPrice,
+  ...(line.discountPercent.trim() ? { discountPercent: percentText(line.discountPercent) } : {}),
+  itbisRate: percentText(rateOf(line.itbis)),
+  ...(line.itbis === EXEMPT ? { itbisExempt: true as const } : {}),
+})
+
+/** Stored line → form values. */
+export const toLineFormValues = (line: InvoiceLine): InvoiceLineFormValues => ({
+  productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice,
+  discountPercent: trimPercent(line.discountPercent), itbis: line.itbisExempt ? EXEMPT : line.itbisRate,
+})
+
+/** Stored draft → form values. */
 export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): InvoiceFormValues {
   return {
     customerId: detail.customerId,
@@ -34,15 +50,15 @@ export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): I
     paymentCondition: detail.paymentCondition,
     issueDate: detail.issueDate,
     dueDate: detail.dueDate ?? '',
+    ...cashPaymentValues(detail),
     notes: detail.notes ?? '',
-    lines: detail.lines.length === 0 ? [emptyInvoiceLine(itbisRate)] : detail.lines.map((line) => ({
-      productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice,
-      discountPercent: trimPercent(line.discountPercent), itbis: line.itbisExempt ? EXEMPT : line.itbisRate,
-    })),
+    incomeType: detail.incomeType,
+    taxes: addedTaxesFormValues(detail.taxes),
+    lines: detail.lines.length === 0 ? [emptyInvoiceLine(itbisRate)] : detail.lines.map(toLineFormValues),
   }
 }
 
-/** Vista previa de una línea del formulario, con la misma regla que el servidor. */
+/** Preview of a form line, with the same rule as the server. */
 export const previewLine = (line: InvoiceLineFormValues): Amounts =>
   calculateLineAmounts({
     quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent.trim() || '0', itbisRate: rateOf(line.itbis),
@@ -51,13 +67,11 @@ export const previewLine = (line: InvoiceLineFormValues): Amounts =>
 export const previewTotals = (lines: readonly InvoiceLineFormValues[]) => sumAmounts(lines.map(previewLine))
 
 /**
- * Vencimiento propuesto al elegir crédito: la emisión más `defaultCreditTermDays` de la configuración de la empresa.
- * Los clientes aún no tienen plazo propio (`creditTermDays`, pendiente en customer-service).
+ * Due date proposed when choosing credit: the issue date plus `defaultCreditTermDays` from the company settings.
+ * Customers do not have their own term yet (`creditTermDays`, pending in customer-service).
  */
 export const proposeDueDate = (issueDate: string, defaultTermDays: number) => addDays(issueDate, defaultTermDays)
 
-/** Tasa del catálogo → opción del desplegable: en el catálogo `0.00` significa exento (docs/api/products.md). */
-export const itbisOfProduct = (taxRate: string | null | undefined, fallback: string) => {
-  if (!taxRate) return fallback
-  return /^0+(?:\.0+)?$/.test(taxRate) ? EXEMPT : taxRate
-}
+/** ITBIS of the catalog item → dropdown option. */
+export const itbisOfProduct = (product: Partial<Pick<ProductDetail, 'taxRate' | 'taxExempt'>>, fallback: string): string =>
+  (product.taxRate ? taxOptionOf({ taxRate: product.taxRate, taxExempt: product.taxExempt === true }) : fallback)

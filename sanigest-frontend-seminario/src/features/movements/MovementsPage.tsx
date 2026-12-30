@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
@@ -11,16 +11,18 @@ import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
 import { useToast } from '@/shared/components/Toast'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { locale, translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
-import { collectPages, CSV_PAGE_SIZE, downloadCsv } from '@/shared/lib/csv'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, PageHeader, type Column } from '@/shared/ui'
-import { movementsApi, useGetMovementsQuery } from './api/movementsApi'
+import { AccountsModal } from './AccountsModal'
+import { useExportMovementsMutation, useGetAccountBalancesQuery, useGetMovementsQuery } from './api/movementsApi'
 import { MovementDetailModal } from './MovementDetailModal'
-import { FLOW_TITLE, MovementsCharts } from './MovementsCharts'
+import { MOVEMENTS_TITLE, MOVEMENTS_DESCRIPTION, NEW_LABEL, ACCOUNTS_LABEL, SEARCH_PLACEHOLDER, EMPTY, NO_BALANCE, MOCK_BADGE, EXPORT_LABEL, RANGE_ERROR, FLOW_TITLE } from './model/texts'
+import { MovementsCharts } from './MovementsCharts'
 import { MovementsGuard } from './MovementsGuard'
-import { CSV_FILE, movementsCsv, tooManyRows } from './model/csv'
-import { registeredToast, signedAmount } from './model/format'
+import { categoryLabel, conceptLabel } from './model/serverTexts'
+import { balanceNotes, methodLabel, registeredToast, signedAmount, VOIDED } from './model/format'
 import { useMovementsAccess } from './model/movementsAccess'
 import {
   METHOD_LABELS, MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, TYPE_LABELS,
@@ -29,41 +31,41 @@ import {
 import { NewMovementModal } from './NewMovementModal'
 import styles from './Movements.module.css'
 
-export const MOVEMENTS_TITLE = 'Ingresos y egresos'
-export const MOVEMENTS_DESCRIPTION = 'Consulta las entradas y salidas efectivas de dinero.'
-export const NEW_LABEL = '+ Nuevo movimiento'
-export const SEARCH_PLACEHOLDER = 'Buscar concepto o referencia'
-export const EMPTY = 'No hay movimientos para mostrar.'
-export const NO_BALANCE = 'Sin datos'
-export const MOCK_BADGE = 'Datos de prueba'
-export const EXPORT_LABEL = 'Exportar CSV'
-export const EXPORT_FAILED = 'No se pudo exportar. Inténtalo de nuevo.'
-export const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
-const NOT_AVAILABLE = 'El listado de ingresos y egresos aún no está disponible.'
+const t = translator('movements')
+const common = translator('common')
+const doc = translator('documents')
+const NOT_AVAILABLE = t('unavailable')
 const PAGE_SIZE = 20
 const CATEGORY_MAX = 100
 
 type Filters = { type: MovementType; origin: MovementOrigin; method: PaymentMethod }
-/** Medios en el orden del filtro de la maqueta. */
+/** Payment methods in the order of the mockup's filter. */
 const METHOD_FILTERS = ['CASH', 'CARD', 'TRANSFER', 'CHECK'] as const satisfies readonly PaymentMethod[]
 const FILTERS = { type: MOVEMENT_TYPES, origin: MOVEMENT_ORIGINS, method: METHOD_FILTERS } as const
 const DATES = ['from', 'to'] as const
 
 const COLUMNS: readonly Column<MovementRow>[] = [
-  { key: 'number', header: 'Referencia', render: (m) => <span className={styles.nowrap}>{m.number}</span> },
-  { key: 'date', header: 'Fecha', render: (m) => formatBusinessDate(m.date) },
-  { key: 'concept', header: 'Concepto', render: (m) => m.concept },
-  { key: 'category', header: 'Categoría', render: (m) => m.category ?? '—' },
-  { key: 'origin', header: 'Origen', render: (m) => ORIGIN_LABELS[m.origin] },
-  { key: 'method', header: 'Medio', render: (m) => (m.method ? METHOD_LABELS[m.method] : '—') },
-  { key: 'amount', header: 'Importe', render: (m) => <span className={styles.nowrap}>{signedAmount(m)}</span> },
+  { key: 'number', header: doc('reference'), render: (m) => (
+    <>
+      <span className={styles.nowrap}>{m.number}</span>
+      {m.voided && <div><Badge tone="danger">{VOIDED}</Badge></div>}
+    </>
+  ) },
+  { key: 'date', header: doc('date'), render: (m) => formatBusinessDate(m.date) },
+  { key: 'concept', header: doc('concept'), render: (m) => conceptLabel(m) },
+  { key: 'category', header: t('category'), render: (m) => (m.category === null ? '—' : categoryLabel(m.category)) },
+  { key: 'origin', header: doc('origin'), render: (m) => ORIGIN_LABELS[m.origin] },
+  { key: 'method', header: t('method'), render: (m) => methodLabel(m) ?? '—' },
+  { key: 'amount', header: t('amount'), align: 'end', render: (m) => (
+    <span className={m.voided ? styles.voided : styles.nowrap}>{signedAmount(m)}</span>
+  ) },
 ]
 
 export function MovementsRoute() {
   return <MovementsGuard><MovementsPage /></MovementsGuard>
 }
 
-/** La categoría no es una lista cerrada (sale del `summary`), así que no cabe en los filtros de `useListQueryParams`. */
+/** The category is not a closed list (it comes from the `summary`), so it does not fit in the filters of `useListQueryParams`. */
 function useCategoryParam(): [string | undefined, (value: string | undefined) => void] {
   const [params, setParams] = useSearchParams()
   const value = params.get('category')?.trim().slice(0, CATEGORY_MAX) || undefined
@@ -76,7 +78,7 @@ function useCategoryParam(): [string | undefined, (value: string | undefined) =>
   })]
 }
 
-/** Vista en la URL (`view=flow`), como los filtros: sobrevive al recargar y a atrás/adelante. Alternarla los conserva. */
+/** View in the URL (`view=flow`), like the filters: it survives reloading and back/forward. Toggling it keeps them. */
 function useFlowView(): [boolean, () => void] {
   const [params, setParams] = useSearchParams()
   const showFlow = params.get('view') === 'flow'
@@ -88,20 +90,20 @@ function useFlowView(): [boolean, () => void] {
   })]
 }
 
-/** Un saldo que el servidor no puede calcular (`null`) se dice; no se calcula aquí. */
+/** A balance the server cannot calculate (`null`) is said so; it is not calculated here. */
 const balanceText = (value: string | null) => (value === null ? NO_BALANCE : formatMoney(value))
 
-/** `#movimientos` de la maqueta (pages/movimientos.html). Filtros en la URL; indicadores y gráficos, del `summary`. */
+/** `#movimientos` of the mockup (pages/movimientos.html). Filters in the URL; indicators and charts, from the `summary`. */
 function MovementsPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const dispatch = useAppDispatch()
   const { canCreate, canExport } = useMovementsAccess()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const [category, setCategory] = useCategoryParam()
   const [showFlow, toggleFlow] = useFlowView()
   const [creating, setCreating] = useState(false)
+  const [managingAccounts, setManagingAccounts] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
-  const [exporting, setExporting] = useState(false)
+  const [exportMovements, { isLoading: exporting }] = useExportMovementsMutation()
   const [exportError, setExportError] = useState<string | null>(null)
   const [toast, showToast] = useToast()
 
@@ -109,28 +111,21 @@ function MovementsPage() {
   const { type, origin, method } = list.filters
   const rangeError = from && to && from > to ? RANGE_ERROR : null
   const params: Omit<MovementListParams, 'page' | 'size'> = { companyId, search: list.q || undefined, from, to, type, origin, method, category }
-  // Los cobros y pagos se registran en otras pantallas: al entrar siempre se relee.
+  // Collections and payments are recorded on other screens: it is always read again on entering.
   const { data, error, isFetching, refetch } = useGetMovementsQuery(
     rangeError ? skipToken : { ...params, page: list.page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
+  // It only explains what the balances include: if it fails, the `summary`'s amounts are still valid.
+  const { data: balances } = useGetAccountBalancesQuery(rangeError ? skipToken : { companyId, from, to }, { refetchOnMountOrArgChange: true })
   const shown = rangeError ? undefined : data
   const summary = shown?.summary
   const filtered = list.hasFilters || category !== undefined
-  // La elegida se ofrece siempre, aunque el resto del filtro ya no la incluya.
+  // The chosen one is always offered, even if the rest of the filter no longer includes it.
   const categories = [...new Set([...(summary?.categories ?? []), ...(category ? [category] : [])])]
 
   async function exportCsv() {
-    setExporting(true)
     setExportError(null)
-    try {
-      const result = await collectPages((page) =>
-        dispatch(movementsApi.endpoints.getMovements.initiate({ ...params, page, size: CSV_PAGE_SIZE }, { subscribe: false, forceRefetch: true })).unwrap())
-      if (!result.ok) setExportError(tooManyRows(result.total))
-      else downloadCsv(CSV_FILE, movementsCsv(result.rows))
-    } catch {
-      setExportError(EXPORT_FAILED)
-    } finally {
-      setExporting(false)
-    }
+    const result = await exportMovements(params)
+    if (result.error) setExportError(getErrorMessage(result.error))
   }
 
   return (
@@ -138,51 +133,55 @@ function MovementsPage() {
       <PageHeader title={MOVEMENTS_TITLE} description={MOVEMENTS_DESCRIPTION}
         actions={(
           <>
-            {/* El texto es la vista a la que lleva. */}
+            {/* The text is the view it leads to. */}
             <Button variant="secondary" className={styles.viewToggle} onClick={toggleFlow}>
               <FontAwesomeIcon icon={showFlow ? faRightLeft : faChartColumn} aria-hidden="true" />
               {showFlow ? MOVEMENTS_TITLE : FLOW_TITLE}
             </Button>
+            {canCreate && <Button variant="secondary" onClick={() => setManagingAccounts(true)}>{ACCOUNTS_LABEL}</Button>}
             {canCreate && <Button onClick={() => setCreating(true)}>{NEW_LABEL}</Button>}
           </>
         )} />
       <Indicators items={[
-        { label: 'Entradas', value: summary && formatMoney(summary.income) },
-        { label: 'Salidas', value: summary && formatMoney(summary.expense) },
-        { label: 'Flujo neto', value: summary && formatMoney(summary.net) },
-        { label: 'Saldo inicial', value: summary && balanceText(summary.openingBalance) },
-        { label: 'Saldo final', value: summary && balanceText(summary.closingBalance) },
-        { label: 'Movimientos', value: shown && new Intl.NumberFormat('es-DO').format(shown.totalElements) },
+        { label: t('moneyIn'), value: summary && formatMoney(summary.income) },
+        { label: t('moneyOut'), value: summary && formatMoney(summary.expense) },
+        { label: t('netFlow'), value: summary && formatMoney(summary.net) },
+        { label: t('openingBalance'), value: summary && balanceText(summary.openingBalance) },
+        { label: t('closingBalance'), value: summary && balanceText(summary.closingBalance) },
+        { label: t('movements'), value: shown && new Intl.NumberFormat(locale).format(shown.totalElements) },
       ]} />
+      {summary && balances && balanceNotes(balances, {
+        filtered: Boolean(list.q || type || origin || method || category), canManage: canCreate,
+      }).map((note) => <p key={note} className={styles.note}>{note}</p>)}
       {!showFlow && (
         <ListPanel
-          caption="Movimientos"
-          search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: 'Buscar movimiento' }}
+          caption={t('movements')}
+          search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: t('searchLabel') }}
           filter={[]}
           extraFilters={(
             <>
-              <label>Desde <input type="date" value={from ?? ''} max={to}
+              <label>{common('from')} <input type="date" value={from ?? ''} max={to}
                 onChange={(event) => list.setDate('from', event.target.value || undefined)} /></label>
-              <label>Hasta <input type="date" value={to ?? ''} min={from}
+              <label>{common('to')} <input type="date" value={to ?? ''} min={from}
                 onChange={(event) => list.setDate('to', event.target.value || undefined)} /></label>
-              <select aria-label="Tipo" value={type ?? ''}
+              <select aria-label={common('type')} value={type ?? ''}
                 onChange={(event) => list.setFilter('type', (event.target.value || undefined) as MovementType | undefined)}>
-                <option value="">Todos los tipos</option>
+                <option value="">{t('allTypes')}</option>
                 {MOVEMENT_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
               </select>
-              <select aria-label="Origen" value={origin ?? ''}
+              <select aria-label={doc('origin')} value={origin ?? ''}
                 onChange={(event) => list.setFilter('origin', (event.target.value || undefined) as MovementOrigin | undefined)}>
-                <option value="">Todos los orígenes</option>
+                <option value="">{t('allOrigins')}</option>
                 {MOVEMENT_ORIGINS.map((o) => <option key={o} value={o}>{ORIGIN_LABELS[o]}</option>)}
               </select>
-              <select aria-label="Medio" value={method ?? ''}
+              <select aria-label={t('method')} value={method ?? ''}
                 onChange={(event) => list.setFilter('method', (event.target.value || undefined) as PaymentMethod | undefined)}>
-                <option value="">Todos los medios</option>
+                <option value="">{t('allMethods')}</option>
                 {METHOD_FILTERS.map((m) => <option key={m} value={m}>{METHOD_LABELS[m]}</option>)}
               </select>
-              <select aria-label="Categoría" value={category ?? ''} onChange={(event) => setCategory(event.target.value || undefined)}>
-                <option value="">Todas las categorías</option>
-                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              <select aria-label={t('category')} value={category ?? ''} onChange={(event) => setCategory(event.target.value || undefined)}>
+                <option value="">{t('allCategories')}</option>
+                {categories.map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
               </select>
             </>
           )}
@@ -192,7 +191,7 @@ function MovementsPage() {
           rowKey={(m) => m.id}
           actions={(m) => (
             <ListRowActions>
-              <Button variant="secondary" onClick={() => setDetailId(m.id)}>Ver detalle</Button>
+              <Button variant="secondary" onClick={() => setDetailId(m.id)}>{common('viewDetail')}</Button>
             </ListRowActions>
           )}
           data={shown}
@@ -203,9 +202,9 @@ function MovementsPage() {
           emptyText={EMPTY}
           noResultsText={EMPTY}
           filtered={filtered}
-          noun="movimientos"
+          noun={t('noun')}
           footerAction={canExport && (
-            <Button variant="secondary" onClick={() => void exportCsv()} loading={exporting} loadingText="Exportando…"
+            <Button variant="secondary" onClick={() => void exportCsv()} loading={exporting} loadingText={common('exporting')}
               disabled={!shown || shown.totalElements === 0}>{EXPORT_LABEL}</Button>
           )}
         />
@@ -214,11 +213,12 @@ function MovementsPage() {
       {showFlow && !summary && (rangeError || error) && (
         <Alert variant="error">
           <p>{rangeError ?? getErrorMessage(error, { 404: NOT_AVAILABLE })}</p>
-          {!rangeError && <Button variant="link" onClick={() => void refetch()}>Reintentar</Button>}
+          {!rangeError && <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>}
         </Alert>
       )}
       {showFlow && summary && <MovementsCharts summary={summary} filtered={filtered} />}
       <NewMovementModal open={creating} onClose={() => setCreating(false)} onRegistered={(number) => showToast(registeredToast(number))} />
+      <AccountsModal open={managingAccounts} onClose={() => setManagingAccounts(false)} />
       <MovementDetailModal id={detailId} onClose={() => setDetailId(null)} />
       {toast}
     </>

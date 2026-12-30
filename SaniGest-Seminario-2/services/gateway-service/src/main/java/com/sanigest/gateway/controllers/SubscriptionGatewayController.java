@@ -3,6 +3,8 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.company.v1.ConfirmSubscriptionCheckoutRequest;
+import com.sanigest.contract.company.v1.ContactSupportRequest;
+import com.sanigest.contract.company.v1.ContactSupportResponse;
 import com.sanigest.contract.company.v1.GetSubscriptionRequest;
 import com.sanigest.contract.company.v1.StartSubscriptionCheckoutRequest;
 import com.sanigest.contract.company.v1.UpdateSubscriptionRenewalRequest;
@@ -31,9 +33,9 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Suscripción de la empresa a SaniGest (docs/subscriptions.md). Company Service autoriza: {@code SUBSCRIPTION_READ}
- * para consultar y {@code SUBSCRIPTION_MANAGE} (solo el propietario) para pagar o cambiar la renovación. Ningún cuerpo
- * acepta datos de tarjeta.
+ * The company's subscription to SaniGest (docs/subscriptions.md). Company Service authorizes:
+ * {@code SUBSCRIPTION_READ} to query and {@code SUBSCRIPTION_MANAGE} (owner only) to pay or change the renewal. No
+ * body accepts card data.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/subscription")
@@ -61,7 +63,7 @@ public class SubscriptionGatewayController {
             HttpStatus.OK, "Suscripción obtenida", SubscriptionRestMapper::subscription);
     }
 
-    /** Cuerpo: {@code {plan}}. */
+    /** Body: {@code {plan}}. */
     @PostMapping("/checkouts")
     public Mono<ResponseEntity<ApiResponse<?>>> startCheckout(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -77,7 +79,7 @@ public class SubscriptionGatewayController {
         });
     }
 
-    /** Cuerpo: {@code {result}}. Un pago rechazado es 200 con {@code approved: false}. */
+    /** Body: {@code {result}}. A declined payment is 200 with {@code approved: false}. */
     @PostMapping("/checkouts/{checkoutId}/confirm")
     public Mono<ResponseEntity<ApiResponse<?>>> confirmCheckout(@PathVariable("companyId") String companyId,
             @PathVariable("checkoutId") String checkoutId,
@@ -95,7 +97,7 @@ public class SubscriptionGatewayController {
         });
     }
 
-    /** Cuerpo: {@code {autoRenew, plan}}. */
+    /** Body: {@code {autoRenew, plan}}. */
     @PutMapping("/renewal")
     public Mono<ResponseEntity<ApiResponse<?>>> updateRenewal(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -109,6 +111,20 @@ public class SubscriptionGatewayController {
             return unary("UpdateSubscriptionRenewal",
                 observer -> client.updateSubscriptionRenewal(request, authorization, observer), HttpStatus.OK,
                 "Renovación actualizada", SubscriptionRestMapper::subscription);
+        });
+    }
+
+    /** Message to SaniGest, which receives it by email. Body: {@code {message}}. */
+    @PostMapping("/support")
+    public Mono<ResponseEntity<ApiResponse<?>>> contactSupport(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        return write(companyId, authorization, body, Set.of("message"), (shape, json) -> {
+            String message = shape.requiredText(json, "message");
+            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            var request = ContactSupportRequest.newBuilder().setCompanyId(Long.parseLong(companyId)).setMessage(message).build();
+            return unary("ContactSupport", observer -> client.contactSupport(request, authorization, observer),
+                HttpStatus.ACCEPTED, "Mensaje enviado", (ContactSupportResponse r) -> Map.of());
         });
     }
 

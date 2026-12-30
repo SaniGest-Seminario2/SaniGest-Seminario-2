@@ -47,12 +47,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Obsolescencia de correos de invitación contra PostgreSQL: cierre (revocar/aceptar/rechazar), supersesión por
- * reenvío en cualquier orden de llegada, y la carrera entre cancelar y el inicio de SMTP del worker.
+ * Obsolescence of invitation emails against PostgreSQL: close (revoke/accept/decline), supersession by a
+ * resend in any order of arrival, and the race between cancelling and the worker's SMTP start.
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
-// Contenedor por clase: el contexto no debe sobrevivir a su base de datos (ver BUG-TEST-004 en company-service).
+// One container per class: the context must not outlive its database (see BUG-TEST-004 in company-service).
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class InvitationObsolescenceIntegrationTest {
 
@@ -117,7 +117,7 @@ class InvitationObsolescenceIntegrationTest {
 
     private ClaimedNotification claimOne() {
         List<ClaimedNotification> claimed = claim(1);
-        assertEquals(1, claimed.size(), "una notificación reclamada");
+        assertEquals(1, claimed.size(), "one notification claimed");
         return claimed.getFirst();
     }
 
@@ -139,7 +139,7 @@ class InvitationObsolescenceIntegrationTest {
     @Test
     void aDeliveryArrivingAfterTheClosureIsBornCancelledWithoutStoringTheToken() {
         UUID invitation = UUID.randomUUID();
-        // Fuera de orden: el cierre (aceptada) se procesa antes que el evento de entrega publicado antes.
+        // Out of order: the close (accepted) is processed before the delivery event published earlier.
         assertEquals(InboxProcessingResult.PROCESSED,
             deliver(closed(invitation, CompanyInvitationClosedEvent.Reason.ACCEPTED, now())));
         var late = created(invitation, now().plus(Duration.ofHours(48)));
@@ -148,7 +148,7 @@ class InvitationObsolescenceIntegrationTest {
 
         assertEquals(new Row("CANCELLED", InvitationObsolescenceRepository.CLOSED, false), row(late.eventId()));
         assertTrue(claim(10).isEmpty(),
-            "nada queda disponible para enviar");
+            "nothing is left available to send");
     }
 
     @Test
@@ -200,7 +200,7 @@ class InvitationObsolescenceIntegrationTest {
 
         assertEquals("CANCELLED", row(mail.eventId()).status());
         assertFalse(started(claimed),
-            "el inicio de SMTP se rechaza: la reclamación ya no es la vigente");
+            "starting SMTP is rejected: the claim is no longer the current one");
     }
 
     @Test
@@ -213,12 +213,12 @@ class InvitationObsolescenceIntegrationTest {
 
         deliver(closed(invitation, CompanyInvitationClosedEvent.Reason.REVOKED, now()));
 
-        // SMTP no se puede retirar: se conserva el resultado del worker (el enlace ya no es aceptable en Company).
+        // SMTP cannot be withdrawn: the worker's result is kept (the link can no longer be accepted in Company).
         assertEquals("PROCESSING", row(mail.eventId()).status());
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM invitation_closures", Integer.class));
     }
 
-    /** Cancelar y empezar SMTP compiten por la misma fila: exactamente uno de los dos gana. */
+    /** Cancelling and starting SMTP compete for the same row: exactly one of the two wins. */
     @RepeatedTest(10)
     void closingAndStartingDeliveryConcurrentlyHaveExactlyOneWinner() throws Exception {
         UUID invitation = UUID.randomUUID();
@@ -239,9 +239,9 @@ class InvitationObsolescenceIntegrationTest {
         boolean started = send.get(30, TimeUnit.SECONDS);
         String status = row(mail.eventId()).status();
         if (started) {
-            assertEquals("PROCESSING", status, "SMTP empezó antes: no se cancela");
+            assertEquals("PROCESSING", status, "SMTP started earlier: it is not cancelled");
         } else {
-            assertEquals("CANCELLED", status, "el cierre ganó: no se envía");
+            assertEquals("CANCELLED", status, "the closure won: it is not sent");
         }
     }
 
@@ -262,7 +262,7 @@ class InvitationObsolescenceIntegrationTest {
             String.class));
     }
 
-    /** Mismas sentencias que el worker (NotificationClaimService / NotificationDeliveryStateService). */
+    /** Same statements as the worker (NotificationClaimService / NotificationDeliveryStateService). */
     private List<ClaimedNotification> claim(int limit) {
         return tx.execute(st -> notifications.claim("test-worker", now(), now().plusSeconds(60), 5, limit));
     }

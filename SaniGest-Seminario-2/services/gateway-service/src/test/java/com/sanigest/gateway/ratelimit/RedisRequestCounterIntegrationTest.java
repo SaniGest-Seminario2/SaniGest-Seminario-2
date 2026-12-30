@@ -18,7 +18,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class RedisRequestCounterIntegrationTest {
 
-    @SuppressWarnings("resource") // Testcontainers cierra el contenedor al terminar la clase.
+    @SuppressWarnings("resource") // Testcontainers closes the container when the class finishes.
     @Container
     static final GenericContainer<?> REDIS = new GenericContainer<>("redis:8-alpine").withExposedPorts(6379);
 
@@ -40,7 +40,7 @@ class RedisRequestCounterIntegrationTest {
     }
 
     @Test
-    void cuentaYDejaLaClaveConExpiracion() {
+    void countsAndLeavesTheKeyWithExpiry() {
         var limiter = new RedisRequestCounter(redis);
         String key = "test:" + UUID.randomUUID();
 

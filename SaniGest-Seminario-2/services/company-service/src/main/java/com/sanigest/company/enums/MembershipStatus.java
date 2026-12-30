@@ -1,8 +1,8 @@
 package com.sanigest.company.enums;
 
 /**
- * Estado de la membresía de un usuario dentro de una empresa.
- * No representa el estado global de la cuenta del usuario.
+ * Status of a user's membership within a company.
+ * It does not represent the global status of the user's account.
  */
 public enum MembershipStatus {
     ACTIVE,

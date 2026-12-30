@@ -2,14 +2,14 @@ package com.sanigest.notification.repository;
 
 import com.sanigest.notification.entity.RejectedKafkaMessage;
 
-/** Inserción idempotente de la cuarentena. Requiere una transacción activa. */
+/** Idempotent insertion of the quarantine. It requires an active transaction. */
 public interface RejectedKafkaMessageRepositoryCustom {
 
     /**
-     * {@code INSERT … ON CONFLICT (consumer_name, topic, partition_number, kafka_offset) DO NOTHING}: la
-     * reentrega del mismo registro no crea otra fila.
+     * {@code INSERT … ON CONFLICT (consumer_name, topic, partition_number, kafka_offset) DO NOTHING}:
+     * the redelivery of the same record does not create another row.
      *
-     * @return {@code true} si se insertó
+     * @return {@code true} if it was inserted
      */
     boolean insertIfAbsent(RejectedKafkaMessage message);
 }

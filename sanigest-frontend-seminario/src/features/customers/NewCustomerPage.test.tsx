@@ -48,7 +48,7 @@ const field = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElemen
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar cliente' }))
 
 describe('NewCustomerPage', () => {
-  it('las etiquetas cambian con el tipo de cliente', async () => {
+  it('the labels change with the customer type', async () => {
     renderPage()
     expect(field(/^Nombre completo/)).toBeTruthy()
     expect(field(/^Cédula o RNC/)).toBeTruthy()
@@ -60,7 +60,25 @@ describe('NewCustomerPage', () => {
     expect(field(/País/).value).toBe('República Dominicana')
   })
 
-  it('el comprobante exige el documento y revalida', async () => {
+  it('the municipality comes from the province; in another country they are typed in', async () => {
+    renderPage()
+    const municipalities = () => [...(field(/^Municipio/) as HTMLSelectElement).options].map((o) => o.text)
+    expect(municipalities()).toEqual(['Elige antes la provincia'])
+    await userEvent.selectOptions(field(/^Provincia/), 'Peravia')
+    expect(municipalities()).toEqual(['Selecciona un municipio', 'Baní', 'Matanzas', 'Nizao'])
+    await userEvent.selectOptions(field(/^Municipio/), 'Baní')
+    await userEvent.selectOptions(field(/^Provincia/), 'Santiago')
+    expect(field(/^Municipio/).value).toBe('')
+
+    await userEvent.selectOptions(field(/País/), 'Estados Unidos')
+    expect(field(/^Provincia o estado/).value).toBe('')
+    await userEvent.type(field(/^Provincia o estado/), 'Florida')
+    await userEvent.type(field(/^Ciudad/), 'Miami')
+    await userEvent.selectOptions(field(/País/), 'República Dominicana')
+    expect([field(/^Provincia/).value, field(/^Municipio/).value]).toEqual(['', ''])
+  })
+
+  it('the receipt requires the document and revalidates', async () => {
     renderPage()
     await userEvent.type(field(/^Cédula o RNC/), '401007551')
     await userEvent.selectOptions(field(/Tipo de cliente/), 'LEGAL_ENTITY')
@@ -77,14 +95,14 @@ describe('NewCustomerPage', () => {
     await waitFor(() => expect(screen.queryByText('Es obligatorio para el comprobante B01')).toBeNull())
   })
 
-  it('formatea el documento al salir del campo', async () => {
+  it('formats the document on leaving the field', async () => {
     renderPage()
     await userEvent.type(field(/^Cédula o RNC/), '00113918205')
     await userEvent.tab()
     expect(field(/^Cédula o RNC/).value).toBe('001-1391820-5')
   })
 
-  it('201: resumen y "Registrar otro cliente" con el formulario vacío', async () => {
+  it('201: summary and "Registrar otro cliente" with the form empty', async () => {
     const state = mockCreate(() => ok(customer, 201))
     renderPage()
     await userEvent.type(field(/^Nombre completo/), 'Ana Pérez')
@@ -104,16 +122,16 @@ describe('NewCustomerPage', () => {
     expect(field(/^Nombre completo/).value).toBe('')
   })
 
-  it('400: errores por campo', async () => {
+  it('400: errors per field', async () => {
     mockCreate(() => fail(400, 'Error de validación', 'fullName: Es obligatorio en el servidor; body: Propiedad no permitida'))
     renderPage()
     await userEvent.type(field(/^Nombre completo/), 'Ana')
     await save()
     expect(await screen.findByText('Es obligatorio en el servidor')).toBeTruthy()
-    expect(screen.getByText('body: Propiedad no permitida')).toBeTruthy()
+    expect(screen.getByText(/esta pantalla no coincide/)).toBeTruthy()
   })
 
-  it('409: documento duplicado en el campo', async () => {
+  it('409: duplicate document shown in the field', async () => {
     mockCreate(() => fail(409, 'Conflicto'))
     renderPage()
     await userEvent.type(field(/^Nombre completo/), 'Ana')
@@ -123,7 +141,7 @@ describe('NewCustomerPage', () => {
     expect(field(/^Cédula o RNC/).getAttribute('aria-invalid')).toBe('true')
   })
 
-  it('504: avisa y no reintenta', async () => {
+  it('504: warns and does not retry', async () => {
     const state = mockCreate(() => fail(504, 'Tiempo agotado'))
     renderPage()
     await userEvent.type(field(/^Nombre completo/), 'Ana')
@@ -133,7 +151,7 @@ describe('NewCustomerPage', () => {
     expect(state.calls).toBe(1)
   })
 
-  it('doble envío: una sola petición', async () => {
+  it('double submit: a single request', async () => {
     let release: () => void = () => {}
     const state = mockCreate(() => new Promise<Response>((resolve) => { release = () => resolve(ok(customer, 201)) }))
     renderPage()
@@ -147,7 +165,7 @@ describe('NewCustomerPage', () => {
     expect(state.calls).toBe(1)
   })
 
-  it('Cancelar con cambios pide confirmación; sin cambios, sale', async () => {
+  it('Cancelar with changes asks for confirmation; without changes, leaves', async () => {
     const router = renderPage()
     await userEvent.type(field(/^Nombre completo/), 'Ana')
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))

@@ -60,9 +60,9 @@ import com.sanigest.notification.templates.NotificationRenderer;
 import com.sanigest.notification.templates.NotificationRendererRegistry;
 
 /**
- * §35: orquestación del Delivery Worker con colaboradores simulados (sin PostgreSQL, Kafka ni SMTP). El registro de
- * renderers es el real con un renderer de prueba para COMPANY_INVITATION/EMAIL; la política de reintentos es la real con
- * jitter fijo. Solo datos ficticios (example.com) y un token sintético.
+ * §35: orchestration of the Delivery Worker with mock collaborators (without PostgreSQL, Kafka or SMTP). The renderer
+ * registry is the real one with a test renderer for COMPANY_INVITATION/EMAIL; the retry policy is the real one with a
+ * fixed jitter. Only dummy data (example.com) and a synthetic token.
  */
 class NotificationDeliveryWorkerTest {
 
@@ -112,7 +112,7 @@ class NotificationDeliveryWorkerTest {
         ((Logger) LoggerFactory.getLogger("com.sanigest.notification")).detachAppender(logs);
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     static NotificationDeliveryProperties props(int maxConcurrency, boolean retryAmbiguous) {
         return new NotificationDeliveryProperties(true, Duration.ofSeconds(2), 20, maxConcurrency, Duration.ofMinutes(2), 5,
@@ -182,7 +182,7 @@ class NotificationDeliveryWorkerTest {
         verify(state, never()).markDeliveryUnknown(any(), any(), any());
     }
 
-    /** Renderer de prueba: cuenta llamadas y puede fallar o ejecutar una acción (p. ej. avanzar el reloj). */
+    /** Test renderer: it counts calls and can fail or run an action (e.g. moving the clock forward). */
     static final class StubRenderer implements NotificationRenderer {
         final AtomicInteger calls = new AtomicInteger();
         final List<UUID> claimIds = new ArrayList<>();
@@ -199,21 +199,21 @@ class NotificationDeliveryWorkerTest {
         }
     }
 
-    // ---------- 1-7: flujo exitoso ----------
+    // ---------- 1-7: successful flow ----------
 
     @Test
     void t01to07SuccessfulDeliveryRecordsSentOnlyAfterSmtpAcceptance() {
         process(claimed(1));
 
         InOrder order = inOrder(loader, state, sender);
-        order.verify(loader).load(id);                                  // 3. payload recuperado
-        order.verify(state).markDeliveryStarted(id, claimId);           // inicio durable antes de SMTP
+        order.verify(loader).load(id);                                  // 3. payload retrieved
+        order.verify(state).markDeliveryStarted(id, claimId);           // durable start before SMTP
         var sent = org.mockito.ArgumentCaptor.forClass(RenderedEmail.class);
         order.verify(sender).send(sent.capture());                      // 5. EmailSender
-        order.verify(state).markSent(eq(id), eq(claimId), any());       // 6. SENT tras la aceptación
-        assertEquals(1, renderer.calls.get(), "2. renderer COMPANY_INVITATION/EMAIL seleccionado");
-        assertEquals(List.of(claimId), renderer.claimIds, "el renderer descifra con el claimId del lease");
-        assertEquals(RECIPIENT, sent.getValue().recipient(), "4. el correo renderizado llega íntegro");
+        order.verify(state).markSent(eq(id), eq(claimId), any());       // 6. SENT after the acceptance
+        assertEquals(1, renderer.calls.get(), "2. COMPANY_INVITATION/EMAIL renderer selected");
+        assertEquals(List.of(claimId), renderer.claimIds, "the renderer decrypts with the lease's claimId");
+        assertEquals(RECIPIENT, sent.getValue().recipient(), "4. the rendered email arrives intact");
         assertTrue(sent.getValue().htmlBody().contains(LINK));
         verify(sender, times(1)).send(any());
         assertEquals(1, counter("sanigest.notification.delivery.sent"));
@@ -228,13 +228,13 @@ class NotificationDeliveryWorkerTest {
         assertEquals(0, counter("sanigest.notification.delivery.sent"));
     }
 
-    // ---------- 8-9: reclamaciones inválidas u obsoletas ----------
+    // ---------- 8-9: invalid or stale claims ----------
 
     @Test
     void t08InvalidClaimIsDiscardedWithoutRenderingSendingOrWriting() {
         when(loader.load(id)).thenReturn(data(NotificationStatus.PENDING, null, EXPIRES));
         process(claimed(1));
-        assertEquals(0, renderer.calls.get(), "no se descifra ni se renderiza");
+        assertEquals(0, renderer.calls.get(), "it is neither decrypted nor rendered");
         verify(sender, never()).send(any());
         verify(state, never()).markDeliveryStarted(any(), any());
         assertNoStateChange();
@@ -249,14 +249,14 @@ class NotificationDeliveryWorkerTest {
 
         reset(loader);
         when(loader.load(id)).thenAnswer(inv -> data(NotificationStatus.PROCESSING, claimId, EXPIRES));
-        when(state.markDeliveryStarted(id, claimId)).thenReturn(false); // lease perdido entre renderizar y enviar
+        when(state.markDeliveryStarted(id, claimId)).thenReturn(false); // lease lost between rendering and sending
         process(claimed(1));
         verify(sender, never()).send(any());
         assertNoStateChange();
         assertEquals(2, counter("sanigest.notification.delivery.stale"));
     }
 
-    // ---------- 10-13: expiración ----------
+    // ---------- 10-13: expiration ----------
 
     @Test
     void t10ExpiredClaimIsExpiredWithoutLoadingAnything() {
@@ -271,7 +271,7 @@ class NotificationDeliveryWorkerTest {
     void t11ExpirationDetectedBeforeDecrypting() {
         when(loader.load(id)).thenReturn(data(NotificationStatus.PROCESSING, claimId, NOW.minusSeconds(1)));
         process(claimed(1, NOW.plusSeconds(60)));
-        assertEquals(0, renderer.calls.get(), "el renderer (y el descifrado) no se invoca");
+        assertEquals(0, renderer.calls.get(), "the renderer (and the decryption) is not invoked");
         verify(state).markExpired(id, claimId, NotificationRetryPolicy.NOTIFICATION_EXPIRED);
         verify(sender, never()).send(any());
     }
@@ -292,7 +292,7 @@ class NotificationDeliveryWorkerTest {
     @Test
     void t13ExpirationRightBeforeSmtpPreventsSending() {
         when(state.markDeliveryStarted(id, claimId)).thenAnswer(inv -> {
-            clock.set(EXPIRES); // el UPDATE condicional rechaza el inicio: expires_at <= now
+            clock.set(EXPIRES); // the conditional UPDATE rejects the start: expires_at <= now
             return false;
         });
         process(claimed(1));
@@ -300,7 +300,7 @@ class NotificationDeliveryWorkerTest {
         verify(state).markExpired(id, claimId, NotificationRetryPolicy.NOTIFICATION_EXPIRED);
     }
 
-    // ---------- 14-17: descifrado y plantillas ----------
+    // ---------- 14-17: decryption and templates ----------
 
     void renderFails(RenderingFailure failure, boolean retryable, DecryptionFailure decryption) {
         renderer.behavior = (d, c) -> {
@@ -436,7 +436,7 @@ class NotificationDeliveryWorkerTest {
         verify(state, never()).scheduleRetry(any(), any(), any(), any(), anyBoolean());
     }
 
-    // ---------- 24: PostgreSQL tras la aceptación ----------
+    // ---------- 24: PostgreSQL after the acceptance ----------
 
     @Test
     void t24DatabaseFailureAfterSmtpAcceptanceDoesNotResendNorGuess() {
@@ -447,7 +447,7 @@ class NotificationDeliveryWorkerTest {
         verify(state, never()).markFailed(any(), any(), any());
         verify(state, never()).markDeliveryUnknown(any(), any(), any());
         assertNotNull(registry.find("sanigest.notification.delivery.duration").tag("outcome", "SENT_UNRECORDED").timer(),
-            "el inicio de entrega registrado llevará la notificación a DELIVERY_UNKNOWN al vencer el lease");
+            "the recorded delivery start will move the notification to DELIVERY_UNKNOWN when the lease expires");
     }
 
     @Test
@@ -475,7 +475,7 @@ class NotificationDeliveryWorkerTest {
             eq(false));
     }
 
-    // ---------- 27-28: configuración ----------
+    // ---------- 27-28: configuration ----------
 
     @Test
     void t27DisabledMailNeverClaims() {
@@ -492,7 +492,7 @@ class NotificationDeliveryWorkerTest {
         verify(state, never()).markFailed(any(), any(), any());
     }
 
-    // ---------- 29: concurrencia acotada ----------
+    // ---------- 29: bounded concurrency ----------
 
     @Test
     void t29NeverClaimsMoreThanTheFreeCapacity() throws Exception {
@@ -528,18 +528,18 @@ class NotificationDeliveryWorkerTest {
         ExecutorService pool = Executors.newFixedThreadPool(8);
         try {
             var worker = worker(props(3, false), mail(true), pool);
-            assertEquals(3, worker.processAvailableNotifications(), "batch-size 20 pero solo 3 huecos");
+            assertEquals(3, worker.processAvailableNotifications(), "batch-size 20 but only 3 slots");
             verify(claims).claimAvailableNotifications(3);
             assertTrue(started.await(10, TimeUnit.SECONDS));
             assertEquals(3, worker.inFlight());
-            assertEquals(0, worker.processAvailableNotifications(), "sin huecos libres no se reclama nada");
+            assertEquals(0, worker.processAvailableNotifications(), "without free slots nothing is claimed");
             verify(claims, times(1)).claimAvailableNotifications(anyInt());
 
             release.countDown();
             pool.shutdown();
             assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
             assertEquals(3, maxConcurrent.get());
-            assertEquals(0, worker.inFlight(), "los huecos se liberan");
+            assertEquals(0, worker.inFlight(), "the slots are released");
             assertEquals(3, ids.size());
         } finally {
             pool.shutdownNow();
@@ -564,33 +564,33 @@ class NotificationDeliveryWorkerTest {
         assertEquals(0, worker.inFlight());
     }
 
-    // ---------- 30: secretos ----------
+    // ---------- 30: secrets ----------
 
     @Test
     void t30NoSecretsInLogsOrModels() {
-        process(claimed(1));                                            // éxito
+        process(claimed(1));                                            // success
         smtpFails(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN);
-        process(claimed(1));                                            // ambiguo
+        process(claimed(1));                                            // ambiguous
         renderFails(RenderingFailure.INVITATION_DECRYPTION_FAILED, false, DecryptionFailure.INVALID_AUTHENTICATION_TAG);
-        process(claimed(1));                                            // fallo de descifrado
+        process(claimed(1));                                            // decryption failure
 
         assertFalse(logs.list.isEmpty());
         for (ILoggingEvent event : logs.list) {
             String line = event.getFormattedMessage();
             for (String secret : List.of(SYNTHETIC_TOKEN, RECIPIENT, LINK, "Comercial del Caribe")) {
-                assertFalse(line.contains(secret), "dato sensible en log: " + line);
+                assertFalse(line.contains(secret), "sensitive data in log: " + line);
             }
-            assertNull(event.getThrowableProxy(), "sin trazas que puedan citar contenido");
+            assertNull(event.getThrowableProxy(), "no traces that could quote content");
         }
         String model = claimed(1).toString();
         assertFalse(model.contains(RECIPIENT));
         registry.getMeters().forEach(m -> m.getId().getTags().forEach(t -> {
-            assertFalse(t.getValue().contains(id.toString()), "sin identificadores como etiqueta");
-            assertFalse(t.getValue().contains("@"), "sin correos como etiqueta");
+            assertFalse(t.getValue().contains(id.toString()), "no identifiers as tags");
+            assertFalse(t.getValue().contains("@"), "no emails as tags");
         }));
     }
 
-    // ---------- 31: limpieza (la hace el servicio de estado en la misma transacción) ----------
+    // ---------- 31: cleanup (the status service does it in the same transaction) ----------
 
     @Test
     void t31StateServiceClearsProtectedDataTogetherWithSentAndExpired() {
@@ -612,7 +612,7 @@ class NotificationDeliveryWorkerTest {
         when(notifications.markDeliveryUnknown(eq(id), eq(claimId), any(), any())).thenReturn(true);
         service.markFailed(id, claimId, "X");
         service.markDeliveryUnknown(id, claimId, "MAIL_DELIVERY_UNKNOWN");
-        verify(payloads, times(2)).clearProtectedData(eq(id), any());   // se conserva hasta que la invitación vence
+        verify(payloads, times(2)).clearProtectedData(eq(id), any());   // it is kept until the invitation expires
     }
 
     @Test
@@ -625,7 +625,7 @@ class NotificationDeliveryWorkerTest {
         assertEquals("<1f0e@sanigest.local>", NotificationDeliveryStateService.messageId("<1f0e@sanigest.local>"));
     }
 
-    // ---------- 32-33: sin efectos sobre Company Service ----------
+    // ---------- 32-33: without effects on Company Service ----------
 
     @Test
     void t32t33WorkerCannotCreateMembershipsNorTouchCompanyInvitations() {

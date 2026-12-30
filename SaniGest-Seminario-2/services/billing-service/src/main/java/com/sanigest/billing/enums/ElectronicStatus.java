@@ -1,15 +1,15 @@
 package com.sanigest.billing.enums;
 
-/** Estado de una factura electrónica ante la DGII (docs/electronic-invoicing.md). */
+/** Status of an electronic invoice with the DGII (docs/electronic-invoicing.md). */
 public enum ElectronicStatus {
-    /** Aún no enviada, o la DGII no respondió: se reintenta. */
+    /** Not sent yet, or the DGII did not answer: it is retried. */
     PENDING,
-    /** Recibida: falta consultar el resultado. */
+    /** Received: the result still has to be queried. */
     IN_PROCESS,
     ACCEPTED,
-    /** Válida, con observaciones que corregir en las próximas. */
+    /** Valid, with remarks to correct in the next ones. */
     ACCEPTED_CONDITIONAL,
-    /** Sin validez fiscal: se corrige y se reenvía con otro e-NCF. */
+    /** No fiscal validity: it is corrected and resent with another e-NCF. */
     REJECTED;
 
     public boolean isFinal() {

@@ -11,26 +11,26 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Qué miembros e invitaciones puede administrar un actor, además del permiso RBAC de la operación. Centraliza las
- * invariantes de protección del propietario descritas en {@code docs/company-rbac.md}:
+ * Which members and invitations an actor can manage, besides the operation's RBAC permission. It centralizes the owner
+ * protection invariants described in {@code docs/company-rbac.md}:
  * <ol>
- *   <li><b>Sobre sí mismo</b>: nadie cambia su propio rol ni suspende o da de baja su propia membresía por estas
- *       operaciones (evita la autoelevación y que un OWNER deje la empresa sin propietario).</li>
- *   <li><b>OWNER intocable</b>: la membresía OWNER no se modifica, suspende ni da de baja; solo cambia mediante
- *       {@code TransferOwnership}. Por tanto nunca se elimina al último (y único) OWNER.</li>
- *   <li><b>Jerarquía de delegación</b>: un actor solo administra a miembros (o invitaciones) cuyo rol él mismo
- *       podría asignar ({@link CompanyRoleDelegationPolicy}). ADMIN administra roles operativos; no a otros ADMIN.</li>
- *   <li><b>Nuevo rol</b>: debe ser delegable por el actor (OWNER nunca se asigna por esta vía).</li>
+ *   <li><b>On oneself</b>: nobody changes their own role or suspends or removes their own membership through these
+ *       operations (it avoids self-elevation and an OWNER leaving the company without an owner).</li>
+ *   <li><b>Untouchable OWNER</b>: the OWNER membership is not modified, suspended or removed; it only changes through
+ *       {@code TransferOwnership}. So the last (and only) OWNER is never removed.</li>
+ *   <li><b>Delegation hierarchy</b>: an actor only manages members (or invitations) whose role they themselves
+ *       could assign ({@link CompanyRoleDelegationPolicy}). ADMIN manages operational roles; not other ADMINs.</li>
+ *   <li><b>New role</b>: the actor must be able to delegate it (OWNER is never assigned this way).</li>
  * </ol>
- * Denegación por defecto y sin acceso a base de datos. Los mensajes no revelan datos del objetivo.
+ * Denied by default and without database access. The messages do not reveal the target's data.
  */
 @Component
 public class MembershipManagementPolicy {
 
     static final String SELF_MANAGEMENT = "No puede modificar su propia membresía";
     static final String OWNER_PROTECTED = "La membresía del propietario solo cambia mediante una transferencia de propiedad";
-    static final String NOT_MANAGEABLE = "No tiene permisos para administrar a este miembro";
-    static final String INVITATION_NOT_MANAGEABLE = "No tiene permisos para administrar esta invitación";
+    static final String NOT_MANAGEABLE = "No tienes permisos para administrar a este miembro";
+    static final String INVITATION_NOT_MANAGEABLE = "No tienes permisos para administrar esta invitación";
 
     private final CompanyRoleDelegationPolicy delegation;
 
@@ -38,7 +38,7 @@ public class MembershipManagementPolicy {
         this.delegation = delegation;
     }
 
-    /** {@code true} si {@code actor} puede administrar a un miembro {@code targetUserId} con rol {@code targetRole}. */
+    /** {@code true} if {@code actor} can manage a member {@code targetUserId} with the role {@code targetRole}. */
     public boolean canManageMember(CompanyAccess actor, UUID targetUserId, CompanyRole targetRole) {
         return actor != null && targetUserId != null && targetRole != null
             && !actor.userId().equals(targetUserId)
@@ -46,7 +46,7 @@ public class MembershipManagementPolicy {
             && delegation.canDelegate(actor.role(), targetRole);
     }
 
-    /** @throws ServiceException PERMISSION_DENIED con el motivo (propio, OWNER o jerarquía) */
+    /** @throws ServiceException PERMISSION_DENIED with the reason (oneself, OWNER or hierarchy) */
     public void requireManageableMember(CompanyAccess actor, UUID targetUserId, CompanyRole targetRole) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(targetUserId, "targetUserId");
@@ -63,9 +63,9 @@ public class MembershipManagementPolicy {
     }
 
     /**
-     * Cambio de rol: el miembro debe ser administrable y el rol nuevo, delegable por el actor.
+     * Role change: the actor must be able to manage the member and to delegate the new role.
      *
-     * @throws ServiceException INVALID_ARGUMENT si el rol nuevo es nulo u OWNER; PERMISSION_DENIED en otro caso
+     * @throws ServiceException INVALID_ARGUMENT if the new role is null or OWNER; PERMISSION_DENIED otherwise
      */
     public void requireRoleChange(CompanyAccess actor, UUID targetUserId, CompanyRole currentRole, CompanyRole newRole) {
         requireManageableMember(actor, targetUserId, currentRole);
@@ -73,8 +73,8 @@ public class MembershipManagementPolicy {
     }
 
     /**
-     * Revocar o reenviar: el actor debe poder asignar el rol de la invitación. Así un ADMIN no anula ni reenvía una
-     * invitación de ADMIN creada por el OWNER.
+     * Revoking or resending: the actor must be able to assign the invitation's role. That way an ADMIN neither
+     * cancels nor resends an ADMIN invitation created by the OWNER.
      */
     public void requireManageableInvitation(CompanyAccess actor, CompanyRole invitationRole) {
         Objects.requireNonNull(actor, "actor");

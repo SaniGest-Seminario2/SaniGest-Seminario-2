@@ -14,7 +14,7 @@ import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Solo con {@code gateway.rate-limit.enabled=true}; si no, el gateway no registra el filtro ni usa Redis. */
+/** Only with {@code gateway.rate-limit.enabled=true}; otherwise, the gateway neither registers the filter nor uses Redis. */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(RateLimitProperties.class)
 @ConditionalOnProperty(prefix = "gateway.rate-limit", name = "enabled", havingValue = "true")

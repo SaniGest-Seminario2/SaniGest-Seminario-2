@@ -1,0 +1,21 @@
+syntax = "proto3";
+package sanigest.company.v1;
+option java_package = "com.sanigest.contract.company.v1";
+option java_multiple_files = true;
+
+// What another service needs from a company in a scheduled task, without a user. It is not delegated: it only
+// requires the calling service's credential, so it is never exposed on the gateway. See
+// docs/service-to-service-auth.md.
+service CompanyAutomationService {
+  // Who signs the automatic payment reminders and whether the company can send them today. NOT_FOUND if it does not exist.
+  rpc GetReminderSender(GetReminderSenderRequest) returns (ReminderSenderResponse);
+}
+
+message GetReminderSenderRequest { int64 company_id = 1; }
+
+message ReminderSenderResponse {
+  bool allowed = 1;                           // The plan includes them and the subscription is not read-only
+  string display_name = 2;                    // As on the invoices. Empty, this one and the following, if it cannot send them
+  string email = 3;                           // Empty if they have none
+  string tax_id = 4;
+}

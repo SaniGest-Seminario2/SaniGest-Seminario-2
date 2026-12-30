@@ -1,46 +1,74 @@
-import type { ReactNode } from 'react'
-import { config } from '@fortawesome/fontawesome-svg-core'
-import '@fortawesome/fontawesome-svg-core/styles.css'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { useId, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useAnyPermission, usePermission } from '@/features/company/usePermission'
 import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
+import { Icon } from '@/shared/ui'
 import type { AppModule } from './modules'
+import { useCanSee } from './useCanSee'
 import styles from './AppLayout.module.css'
+import { translator } from '@/shared/i18n'
 
-// El CSS de Font Awesome entra con el bundle (import de arriba): sin <style> inyectado en tiempo de ejecución.
-config.autoAddCss = false
+const common = translator('common')
+const t = translator('layout')
 
-type SidebarProps = { id: string; modules: readonly AppModule[]; open: boolean; onNavigate: () => void }
+type SidebarProps = { id: string; modules: readonly AppModule[]; open: boolean; onNavigate: () => void; home?: string }
 
-/** Solo muestra los módulos permitidos; el backend sigue siendo la autoridad. */
-export function Sidebar({ id, modules, open, onNavigate }: SidebarProps) {
+/** It only shows the allowed modules; the backend is still the authority. */
+export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: SidebarProps) {
   const { pathname } = useLocation()
-  // Sin acceso al Dashboard, `/` lleva a la primera pantalla permitida.
-  const home = useDashboardAccess().canRead ? '/dashboard' : '/'
+  // Without access to the Dashboard, `/` leads to the first allowed screen.
+  const companyHome = useDashboardAccess().canRead ? '/dashboard' : '/'
+  const home = fixedHome ?? companyHome
   return (
-    <aside id={id} className={open ? `${styles.sidebar} ${styles.sidebarOpen}` : styles.sidebar} aria-label="Menú principal">
+    <aside id={id} className={open ? `${styles.sidebar} ${styles.sidebarOpen}` : styles.sidebar} aria-label={t('mainMenu')}>
       <Link to={home} className={styles.brand} onClick={onNavigate}>
-        {/* Rombo: el cuadrado va girado 45° y la letra, −45°, para que se lea derecha. */}
+        {/* Diamond: the square is rotated 45° and the letter, −45°, so that it reads straight. */}
         <span className={styles.brandIcon} aria-hidden="true"><span className={styles.brandLetter}>S</span></span>
-        <span><strong>SaniGest</strong><small>POR SANISA</small></span>
+        <span><strong>SaniGest</strong><small>{common('bySanisa')}</small></span>
       </Link>
-      <nav aria-label="Módulos" className={styles.nav}>
+      <nav aria-label={t('modules')} className={styles.nav}>
         <VisibleModules modules={modules}>
           {(visible) => {
             const active = activeModule(visible, pathname)
-            return visible.map((module) => (
-              <ModuleLink key={module.to} module={module} active={module === active} onNavigate={onNavigate} />
+            return groupsOf(visible).map(({ title, items }) => (
+              <ModuleGroup key={title ?? items[0].to} title={title}>
+                {items.map((module) => (
+                  <ModuleLink key={module.to} module={module} active={module === active} onNavigate={onNavigate} />
+                ))}
+              </ModuleGroup>
             ))
           }}
         </VisibleModules>
       </nav>
-      {/* Marca del proveedor del sistema (no la empresa activa): texto fijo, como en la maqueta. */}
+      {/* Brand of the system's provider (not the active company): fixed text, as in the mockup. */}
       <div className={styles.sidebarFooter}>
         <span className={styles.avatarSmall} aria-hidden="true">SA</span>
-        <span><strong>SANISA</strong><small>Administración &amp; Consultoría</small></span>
+        <span><strong>SANISA</strong><small>{t('providerTagline')}</small></span>
       </div>
     </aside>
+  )
+}
+
+type Group = { title: string | undefined; items: AppModule[] }
+
+/** Joins the consecutive modules of the same group; a group without visible modules does not appear. */
+function groupsOf(visible: readonly AppModule[]): Group[] {
+  const groups: Group[] = []
+  for (const module of visible) {
+    const last = groups.at(-1)
+    if (last && last.title === module.group) last.items.push(module)
+    else groups.push({ title: module.group, items: [module] })
+  }
+  return groups
+}
+
+function ModuleGroup({ title, children }: { title: string | undefined; children: ReactNode }) {
+  const id = useId()
+  if (!title) return <div className={styles.navGroup}>{children}</div>
+  return (
+    <div className={styles.navGroup} role="group" aria-labelledby={id}>
+      <span id={id} className={styles.navTitle}>{title}</span>
+      {children}
+    </div>
   )
 }
 
@@ -48,23 +76,11 @@ function matches(to: string, pathname: string): boolean {
   return pathname === to || pathname.startsWith(`${to}/`)
 }
 
-/** Activo por prefijo; si varios coinciden (`/customers` y `/customers/new`), gana el más específico. */
+/** Active by prefix; if several match (`/customers` and `/customers/new`), the most specific one wins. */
 function activeModule(visible: readonly AppModule[], pathname: string): AppModule | undefined {
   return visible
     .filter((m) => matches(m.to, pathname))
     .reduce<AppModule | undefined>((best, m) => (best && best.to.length >= m.to.length ? best : m), undefined)
-}
-
-function useCanSee(module: AppModule): boolean {
-  // Ambos hooks se llaman siempre (reglas de hooks); se usa el que corresponda.
-  const single = usePermission(module.permission ? [module.permission] : [])
-  const any = useAnyPermission(module.anyOf ?? [])
-  // El hook propio no cambia entre renders del mismo módulo (las listas de módulos son constantes).
-  const visible = module.useVisible?.() ?? true
-  if (module.useVisible) return visible
-  if (module.permission) return single
-  if (module.anyOf) return any
-  return true
 }
 
 type VisibleModulesProps = {
@@ -75,8 +91,8 @@ type VisibleModulesProps = {
 }
 
 /**
- * Resuelve qué módulos se ven: un componente por módulo (cada uno con sus hooks), encadenados, y entrega la
- * lista final. Así el resaltado puede comparar entre módulos visibles sin efectos ni estado.
+ * Resolves which modules are seen: one component per module (each with its hooks), chained, and hands over
+ * the final list. That way the highlighting can compare among visible modules without effects or state.
  */
 function VisibleModules({ modules, children, index = 0, acc = [] }: VisibleModulesProps) {
   if (index >= modules.length) return <>{children(acc)}</>
@@ -95,7 +111,7 @@ function ModuleLink({ module, active, onNavigate }: { module: AppModule; active:
   return (
     <Link to={module.to} className={active ? `${styles.navLink} ${styles.active}` : styles.navLink}
       aria-current={active ? 'page' : undefined} onClick={onNavigate}>
-      {module.icon && <span className={styles.navIcon}><FontAwesomeIcon icon={module.icon} aria-hidden="true" /></span>}
+      {module.icon && <span className={styles.navIcon}><Icon icon={module.icon} /></span>}
       {module.label}
     </Link>
   )

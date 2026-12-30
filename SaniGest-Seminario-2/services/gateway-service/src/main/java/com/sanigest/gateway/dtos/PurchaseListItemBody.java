@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-/** Fila del listado de compras y gastos; {@code lineCount} es 0 en los gastos. */
+/** Row of the list of purchases and expenses; {@code lineCount} is 0 in expenses. */
 public record PurchaseListItemBody(
     String id,
     String number,
@@ -11,6 +11,8 @@ public record PurchaseListItemBody(
     String documentDate,
     String type,
     String total,
+    String credited,
+    String debited,
     String balance,
     String paymentStatus,
     String status

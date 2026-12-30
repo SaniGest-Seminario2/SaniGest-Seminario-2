@@ -117,6 +117,7 @@ class UserGrpcServiceTest {
             null,
             null,
             true,
+            null,
             UserStatus.ACTIVE,
             CREATED_AT,
             UPDATED_AT
@@ -305,7 +306,7 @@ class UserGrpcServiceTest {
         @Test
         @DisplayName("Should update only the authenticated user's phone")
         void shouldUpdateCurrentUser() {
-            when(service.updateCurrentUser(validIdentity(), "809-555-0100")).thenReturn(applicationResponse());
+            when(service.updateCurrentUser(validIdentity(), "809-555-0100", null)).thenReturn(applicationResponse());
 
             GrpcTestContext.runWithJwt(validJwt(), () -> grpcService.updateCurrentUser(
                 UpdateCurrentUserRequest.newBuilder().setPhone("809-555-0100").build(), observer));
@@ -385,7 +386,7 @@ class UserGrpcServiceTest {
                 bootstrapOperation,
                 new ServiceException(
                     ErrorCode.PERMISSION_DENIED,
-                    "Debe verificar su correo electrónico"
+                    "Debes verificar tu correo electrónico"
                 )
             );
 
@@ -422,7 +423,7 @@ class UserGrpcServiceTest {
                 bootstrapOperation,
                 new ServiceException(
                     ErrorCode.PERMISSION_DENIED,
-                    "Debe verificar su correo electrónico"
+                    "Debes verificar tu correo electrónico"
                 )
             );
 

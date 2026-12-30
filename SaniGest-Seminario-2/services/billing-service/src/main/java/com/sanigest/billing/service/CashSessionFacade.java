@@ -1,12 +1,14 @@
 package com.sanigest.billing.service;
 
 import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CashSessionDetail;
 import com.sanigest.billing.dtos.CashSessionQuery;
 import com.sanigest.billing.dtos.CloseSessionCommand;
 import com.sanigest.billing.dtos.CollectionResult;
+import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.OpenSessionCommand;
 import com.sanigest.billing.dtos.PageResult;
@@ -23,18 +25,19 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta caja: identidad del actor (User Service) y autorización (Company Service) <b>fuera</b> de la transacción;
- * después delega en {@link CashSessionService}.
+ * Orchestrates the cash register: actor identity (User Service) and authorization (Company Service) <b>outside</b> the transaction;
+ * then it delegates to {@link CashSessionService}.
  * <p>
- * <b>Permisos</b>: turno actual, abrir, cerrar y cobrar exigen {@code PAYMENTS_CREATE} (OWNER, ADMIN y CASHIER), y solo
- * sobre el turno propio. Historial y ficha: {@code PAYMENTS_CREATE} (solo los propios) o {@code CASH_SESSIONS_READ}
- * (los de todos: OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que en
- * facturas y cobros).
+ * <b>Permissions</b>: current shift, opening, closing and collecting require {@code PAYMENTS_CREATE} (OWNER, ADMIN and CASHIER), and
+ * only on one's own shift, except closing an expired one, which can also be done by whoever also has
+ * {@code CASH_SESSIONS_READ} (OWNER and ADMIN). History and record: {@code PAYMENTS_CREATE} (only one's own) or
+ * {@code CASH_SESSIONS_READ} (everyone's: OWNER, ADMIN and ACCOUNTANT). The remote authorization is not atomic with the write (same as
+ * in invoices and collections).
  */
 @Component
 public class CashSessionFacade {
 
-    static final String DUPLICATE_SUBMISSION = "La operación ya se está registrando; recargue la caja";
+    static final String DUPLICATE_SUBMISSION = "La operación ya se está registrando; recarga la caja";
     private static final String OPERATE = BillingPermission.PAYMENTS_CREATE.name();
     private static final String READ_ALL = BillingPermission.CASH_SESSIONS_READ.name();
 
@@ -42,13 +45,15 @@ public class CashSessionFacade {
     private final CompanyPermissionClient permissions;
     private final CashSessionService service;
     private final BusinessCalendar calendar;
+    private final InvoiceSenderClient companies;
 
     public CashSessionFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
-            CashSessionService service, BusinessCalendar calendar) {
+            CashSessionService service, BusinessCalendar calendar, InvoiceSenderClient companies) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.service = service;
         this.calendar = calendar;
+        this.companies = companies;
     }
 
     public CashSession current(long companyId, String authorization) {
@@ -67,7 +72,7 @@ public class CashSessionFacade {
         return service.list(onlyCashier == null ? query : query.onlyCashier(onlyCashier), mapper);
     }
 
-    /** Una clave ya usada devuelve el turno abierto con ella; si dos aperturas compiten, la segunda recibe el de la primera. */
+    /** An already used key returns the shift opened with it; if two openings compete, the second one gets the first one's. */
     public CashSession open(OpenSessionCommand command, String authorization) {
         var actor = operator(command.companyId(), authorization);
         var existing = service.findOpenedWith(command.companyId(), command.idempotencyKey());
@@ -80,25 +85,33 @@ public class CashSessionFacade {
         }
     }
 
+    public CashSession extend(ExtendSessionCommand command, String authorization) {
+        return service.extend(command, operator(command.companyId(), authorization).userId());
+    }
+
+    /** Whoever also sees everyone's shifts (OWNER and ADMIN) can close another cashier's expired one. */
     public CashSession close(CloseSessionCommand command, String authorization) {
-        var actor = operator(command.companyId(), authorization);
+        var actor = currentUser.resolve(authorization);
+        var granted = permissions.grantedPermissions(command.companyId(), Set.of(OPERATE, READ_ALL), authorization);
+        CompanyPermissionClient.require(granted, OPERATE);
         var existing = service.findClosedWith(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         try {
-            return service.close(command, actor.userId(), name(actor));
+            return service.close(command, actor.userId(), name(actor), granted.contains(READ_ALL));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findClosedWith(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
         }
     }
 
-    /** Una clave ya usada devuelve el cobro registrado con ella, sin volver a validar. */
+    /** An already used key returns the collection recorded with it, without validating again. */
     public CollectionResult collect(RegisterCollectionCommand command, String authorization) {
         var actor = operator(command.companyId(), authorization);
         var existing = service.findCollectionWith(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         try {
-            return service.collect(command, actor.userId(), name(actor), calendar.today());
+            return service.collect(command, actor.userId(), name(actor), calendar.today(),
+                companies.receiptPrefix(command.companyId(), authorization));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findCollectionWith(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
@@ -111,7 +124,7 @@ public class CashSessionFacade {
         return actor;
     }
 
-    /** {@code null} si ve los turnos de todos; el propio id si solo ve los suyos. Sin ninguno de los dos, 403. */
+    /** {@code null} if they see everyone's shifts; their own id if they only see theirs. Without either of the two, 403. */
     private UUID scope(long companyId, CurrentUserIdentity actor, String authorization) {
         var granted = permissions.grantedPermissions(companyId, Set.of(OPERATE, READ_ALL), authorization);
         if (granted.contains(READ_ALL)) return null;

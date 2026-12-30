@@ -9,12 +9,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * {@code company.invitation.closed} v1: la invitación se revocó, aceptó o rechazó. Registra el cierre (definitivo) y
- * cancela los correos de esa invitación que aún no empezaron a enviarse. Un correo cuyo SMTP ya empezó no se puede
- * retirar; su enlace ya no sirve porque Company Service rechaza la aceptación de una invitación terminal.
+ * {@code company.invitation.closed} v1: the invitation was revoked, accepted or declined. It records the close
+ * (final) and cancels that invitation's emails that have not started being sent yet. An email whose SMTP already
+ * started cannot be withdrawn; its link no longer works because Company Service rejects accepting a terminal
+ * invitation.
  *
- * <p>No depende del orden: si un evento de entrega de la misma invitación llega después, el handler de entrega ve el
- * cierre y lo registra como CANCELLED.
+ * <p>It does not depend on the order: if a delivery event of the same invitation arrives later, the delivery handler
+ * sees the close and records it as CANCELLED.
  */
 @Component
 public class CompanyInvitationClosedEventHandler implements IncomingEventHandler {
@@ -45,7 +46,7 @@ public class CompanyInvitationClosedEventHandler implements IncomingEventHandler
         boolean recorded = obsolescence.recordClosure(data.invitationId(), data.companyId(), data.reason().name(),
             event.occurredAt(), event.eventId(), now);
         int cancelled = obsolescence.cancelAll(data.invitationId(), InvitationObsolescenceRepository.CLOSED, now);
-        log.info("Invitación cerrada: invitationId={}, reason={}, cierreNuevo={}, correosCancelados={}",
+        log.info("Invitation closed: invitationId={}, reason={}, newClosure={}, cancelledEmails={}",
             data.invitationId(), data.reason(), recorded, cancelled);
     }
 }

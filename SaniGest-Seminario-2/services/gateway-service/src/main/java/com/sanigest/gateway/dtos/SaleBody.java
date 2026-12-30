@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-/** Una venta (factura emitida): fila del listado y respuesta de la ficha. Dinero como string con 2 decimales. */
+/** One sale (issued invoice): row of the list and response of the record. Money as a string with 2 decimals. */
 public record SaleBody(
     String invoiceId,
     String number,
@@ -13,5 +13,6 @@ public record SaleBody(
     String total,
     String collected,
     String balance,
-    String paymentStatus
+    String paymentStatus,
+    String credited
 ) {}

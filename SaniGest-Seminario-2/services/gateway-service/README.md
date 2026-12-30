@@ -1,22 +1,22 @@
 # Gateway Service
 
-Punto de entrada reactivo basado en Spring Cloud Gateway. Se registra en Eureka y usa Spring Cloud LoadBalancer para resolver las rutas `lb://` que se configuren para los servicios de SaniGest.
+Reactive entry point based on Spring Cloud Gateway. It finds the other services over gRPC through the addresses in the `*_GRPC_TARGET` variables; inside Compose those are Docker DNS names.
 
 ```sh
 mvn -f services/gateway-service/pom.xml test
-docker compose up --build -d config-service eureka-service gateway-service
+docker compose up --build -d config-service gateway-service
 ```
 
-El gateway escucha en `http://localhost:8082`; su estado está disponible en `/actuator/health`. El puerto publicado en Compose se puede cambiar con `GATEWAY_PORT`. Fuera de Docker, `PORT` cambia el puerto de escucha y `EUREKA_URL` la dirección del registro (por defecto `http://localhost:8761/eureka/`). Dentro de Compose se utiliza el nombre de servicio de Docker para conectar con Eureka.
+The gateway listens on `http://localhost:8082`; its status is available at `/actuator/health`. The port published in Compose can be changed with `GATEWAY_PORT`. Outside Docker, `PORT` changes the listening port.
 
-El gateway requiere Config Server al arrancar y carga su configuración desde `config-data/gateway-service.yml`. `CONFIG_SERVER_URL` cambia la dirección del servidor (por defecto `http://localhost:8081`). Consulta `services/config-service/README.md` para configurar el origen de los datos.
+The gateway requires Config Server at startup and loads its configuration from `config-data/gateway-service.yml`. `CONFIG_SERVER_URL` changes the server's address (`http://localhost:8081` by default). See `services/config-service/README.md` to configure the source of the data.
 
-El descubrimiento automático de rutas permanece desactivado para no publicar todos los servicios registrados sin revisión. Las nuevas rutas deben definir explícitamente su política de seguridad.
+There is no automatic route discovery. New routes must define their security policy explicitly.
 
-## Empresas por gRPC
+## Companies over gRPC
 
-`POST /companies` recibe el mismo JSON documentado en `services/company-service/README.md` y reenv?a el token `Authorization: Bearer <token>` a company-service mediante gRPC. El servicio valida el JWT y utiliza su `sub` como propietario. El gateway responde con `ApiResponse`; errores de autenticaci?n, validaci?n, indisponibilidad y plazo se traducen a HTTP.
+`POST /companies` receives the same JSON documented in `services/company-service/README.md` and forwards the `Authorization: Bearer <token>` token to company-service over gRPC. The service validates the JWT and uses its `sub` as the owner. The gateway answers with `ApiResponse`; authentication, validation, unavailability and deadline errors are translated to HTTP.
 
-Configure `COMPANY_GRPC_TARGET` (por defecto `localhost:50051`; Compose usa `company-service:50051`) y `COMPANY_GRPC_TIMEOUT` (por defecto `10s`). La direcci?n se resuelve directamente y no mediante Eureka. El enlace gRPC usa texto plano, apropiado ?nicamente para una red de desarrollo confiable; use TLS antes de transmitir tokens en una red no confiable.
+Configure `COMPANY_GRPC_TARGET` (`localhost:50051` by default; Compose uses `company-service:50051`) and `COMPANY_GRPC_TIMEOUT` (`10s` by default). The address is resolved through DNS. The gRPC link uses plaintext, suitable only for a trusted development network; use TLS before sending tokens over an untrusted network.
 
-Para ejecuci?n local instale con `mvn install` las bibliotecas `http-response`, `grpc-communication` y `company-contract`, y despu?s compile el gateway. En Compose las im?genes instalan estas dependencias autom?ticamente.
+To run it locally, install the `http-response`, `grpc-communication` and `company-contract` libraries with `mvn install`, and then compile the gateway. In Compose the images install these dependencies automatically.

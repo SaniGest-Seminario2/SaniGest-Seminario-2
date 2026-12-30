@@ -26,8 +26,8 @@ const firstTwo = async (resource: string) => {
 describe.each([
   { resource: 'customers', body: { customerType: 'INDIVIDUAL', fullName: 'Nuevo' }, nameKey: 'fullName', phoneKey: 'primaryPhone' },
   { resource: 'suppliers', body: { name: 'Nuevo', taxId: '401007551', category: 'MAINTENANCE' }, nameKey: 'name', phoneKey: 'phone' },
-])('mock de $resource: detalle y edición', ({ resource, body, nameKey, phoneKey }) => {
-  it('GET: detalle con versión; 404 si no existe en esa empresa', async () => {
+])('$resource mock: detail and editing', ({ resource, body, nameKey, phoneKey }) => {
+  it('GET: detail with version; 404 if it does not exist in that company', async () => {
     const [row] = await firstTwo(resource)
     const detail = await call('GET', `1/${resource}/${String(row.id)}`)
     expect(detail.status).toBe(200)
@@ -36,20 +36,20 @@ describe.each([
     expect((await call('PUT', `2/${resource}/${String(row.id)}`, { ...body, version: 0 })).status).toBe(404)
   })
 
-  it('PUT: reemplaza todo, incrementa la versión y se refleja en el listado', async () => {
+  it('PUT: replaces everything, increments the version and is reflected in the list', async () => {
     const [row] = await firstTwo(resource)
     const path = `1/${resource}/${String(row.id)}`
     const updated = await call('PUT', path, { ...body, version: 0 })
     expect(updated.status).toBe(200)
     expect(updated.data).toMatchObject({ [nameKey]: 'Nuevo', version: 1, id: row.id, outstandingBalance: row.outstandingBalance })
-    // Los opcionales que no se enviaron quedan vacíos.
+    // The optional ones that were not sent stay empty.
     expect(updated.data[phoneKey] ?? null).toBeNull()
     expect(updated.data.taxId ?? null).toBe((body as Json).taxId ?? null)
     expect((await call('GET', path)).data).toEqual(updated.data)
     expect((await call('GET', `1/${resource}?q=Nuevo`)).data).toMatchObject({ totalElements: 1 })
   })
 
-  it('PUT: 409 con la versión vieja o el documento de otro, con el mismo mensaje; el propio se permite', async () => {
+  it("PUT: 409 with the old version or another record's document, with the same message; its own is allowed", async () => {
     const [row, other] = await firstTwo(resource)
     const path = `1/${resource}/${String(row.id)}`
     expect((await call('PUT', path, { ...body, taxId: row.taxId, version: 0 })).status).toBe(200)
@@ -60,7 +60,7 @@ describe.each([
     expect((await call('GET', path)).data.version).toBe(1)
   })
 
-  it('PUT: 400 con las reglas del alta y versión obligatoria', async () => {
+  it('PUT: 400 with the creation rules and the version required', async () => {
     const [row] = await firstTwo(resource)
     const path = `1/${resource}/${String(row.id)}`
     const invalid = await call('PUT', path, { ...body, [nameKey]: '', taxId: '401007552', extra: 'x' })
@@ -71,8 +71,8 @@ describe.each([
   })
 })
 
-describe('mock de clientes: listado y resumen', () => {
-  it('filtra, busca y pagina sobre el mismo almacén', async () => {
+describe('customers mock: list and summary', () => {
+  it('filters, searches and paginates over the same store', async () => {
     const total = 3 + CUSTOMERS_SEED_EXTRA
     expect((await call('GET', '1/customers?size=10')).data).toMatchObject({ totalElements: total, totalPages: Math.ceil(total / 10) })
     const inactive = (await call('GET', '1/customers?status=INACTIVE&size=100')).data.items as Json[]
@@ -82,7 +82,7 @@ describe('mock de clientes: listado y resumen', () => {
     expect((await call('GET', '1/customers?size=0')).status).toBe(400)
   })
 
-  it('el resumen cuadra con el listado', async () => {
+  it('the summary matches the list', async () => {
     const items = (await call('GET', '1/customers?size=100')).data.items as Json[]
     const cents = items.map((c) => Math.round(Number(c.outstandingBalance ?? 0) * 100))
     expect((await call('GET', '1/customers/summary')).data).toEqual({
@@ -93,7 +93,7 @@ describe('mock de clientes: listado y resumen', () => {
     })
   })
 
-  it('los datos de ejemplo cumplen la validación: se pueden editar sin tocar nada más', async () => {
+  it('the sample data passes validation: it can be edited without touching anything else', async () => {
     for (const { id } of (await call('GET', '1/customers?size=100')).data.items as Json[]) {
       const { data } = await call('GET', `1/customers/${String(id)}`)
       const editable = Object.fromEntries(Object.entries(data).filter(([key, value]) => value !== null

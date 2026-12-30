@@ -11,14 +11,15 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Copia inmutable de una {@link Notification} y de los datos de plantilla de su {@link NotificationPayload}, sin
- * entidades JPA ni proxies de Hibernate: se usa fuera de cualquier transacción. <b>No</b> incluye
- * {@code protected_data} (el material cifrado lo lee solo {@code NotificationSecretResolver}).
+ * Immutable copy of a {@link Notification} and of its {@link NotificationPayload}'s template data, without JPA
+ * entities or Hibernate proxies: it is used outside any transaction. It does <b>not</b> include {@code protected_data}
+ * (only {@code NotificationSecretResolver} reads the encrypted material).
  * <p>
- * {@code templateData} es el JSON persistido desde el evento original (snapshot): cada renderer lo interpreta y valida
- * con su propio modelo tipado; nunca se pasa tal cual a una plantilla. Es {@code null} si no hay payload.
+ * {@code templateData} is the JSON persisted from the original event (snapshot): each renderer interprets and
+ * validates it with its own typed model; it is never passed as is to a template. It is {@code null} if there is no
+ * payload.
  * <p>
- * {@link #toString()} sin destinatario ni datos de plantilla.
+ * {@link #toString()} without recipient or template data.
  */
 public record NotificationDeliveryData(
     UUID notificationId,
@@ -41,7 +42,7 @@ public record NotificationDeliveryData(
         Objects.requireNonNull(notificationId, "notificationId");
     }
 
-    /** Copia los valores; la entidad no sale de la transacción del llamador. */
+    /** Copies the values; the entity does not leave the caller's transaction. */
     public static NotificationDeliveryData of(Notification n, NotificationPayload payload) {
         Objects.requireNonNull(n, "notification");
         String templateData = payload != null && n.getId().equals(payload.getNotificationId())

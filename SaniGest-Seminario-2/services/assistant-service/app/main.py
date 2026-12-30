@@ -1,9 +1,9 @@
-"""Assistant Service: arranque de la aplicación (equivalente a ``*Application.java``).
+"""Assistant Service: application startup (equivalent to ``*Application.java``).
 
-- HTTP (FastAPI, ``PORT``): solo salud. No se publica hacia el host.
-- gRPC (``ASSISTANT_GRPC_PORT``): ``AssistantService`` para el gateway, con los dos JWT.
+- HTTP (FastAPI, ``PORT``): health only. It is not published to the host.
+- gRPC (``ASSISTANT_GRPC_PORT``): ``AssistantService`` for the gateway, with both JWTs.
 
-No tiene base de datos: no guarda conversaciones. Arranque: ``python -m app``.
+It has no database: it stores no conversations. Startup: ``python -m app``.
 """
 
 import logging
@@ -26,7 +26,7 @@ from app.security.tokens import TokenValidator
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s - %(message)s")
 log = logging.getLogger("assistant")
 
-# Gracia para terminar las llamadas en curso al apagar.
+# Grace period to finish the calls in progress when shutting down.
 _GRPC_SHUTDOWN_GRACE_SECONDS = 5
 
 
@@ -39,12 +39,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         backends = Backends(settings, tokens)
         agent = Agent(settings, backends)
         if not agent.available:
-            log.warning("Sin ANTHROPIC_API_KEY ni ASSISTANT_BASE_URL: el asistente responderá que no está disponible")
+            log.warning("No ANTHROPIC_API_KEY or ASSISTANT_BASE_URL: the assistant will reply that it is unavailable")
         server, port = create_server(AssistantServicer(settings, CompanyPermissionClient(backends),
                                                        QuestionQuota(backends), agent),
                                      AuthenticationInterceptor(TokenValidator(settings)), settings.grpc_port)
         await server.start()
-        log.info("gRPC escuchando en el puerto %s (modelo %s)", port, settings.model)
+        log.info("gRPC listening on port %s (model %s)", port, settings.model)
         app.state.agent = agent
         try:
             yield

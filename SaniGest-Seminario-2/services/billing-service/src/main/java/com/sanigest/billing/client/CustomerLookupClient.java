@@ -2,12 +2,14 @@ package com.sanigest.billing.client;
 
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.contract.customer.v1.CustomerStatus;
+import com.sanigest.contract.customer.v1.FindCustomersRequest;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
 import com.sanigest.grpc.customer.CustomerServiceClient;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,9 +17,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Cliente de la factura, que vive en Customer Service ({@code GetCustomer}). Se consulta con el JWT del usuario, así
- * que Customer Service exige su {@code CUSTOMERS_READ} y filtra por empresa. Llamada remota con deadline: invocarla
- * fuera de la transacción. Fail-closed. La respuesta tiene datos personales: no se registra.
+ * Customer of the invoice, which lives in Customer Service ({@code GetCustomer}). It is queried with the user's JWT,
+ * so Customer Service requires their {@code CUSTOMERS_READ} and filters by company. Remote call with a deadline:
+ * call it outside the transaction. Fail-closed. The response has personal data: it is not logged.
  */
 @Component
 public class CustomerLookupClient {
@@ -29,8 +31,9 @@ public class CustomerLookupClient {
     }
 
     /**
-     * @return vacío si el cliente no existe en la empresa
-     * @throws com.sanigest.errors.ServiceException si Customer Service deniega, no responde o falla
+     * @return empty if the customer does not exist in the company
+     * @throws com.sanigest.errors.ServiceException if Customer Service denies, does not answer or
+     * fails
      */
     public Optional<InvoiceCustomer> find(long companyId, UUID customerId, String authorization) {
         try {
@@ -44,6 +47,23 @@ public class CustomerLookupClient {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
+            throw RemoteErrors.translate(e.getStatus(), "clientes");
+        }
+    }
+
+    /**
+     * Customers with any of the documents (digits only) or names, up to 100 of each; those that do not exist do not appear.
+     *
+     * @throws com.sanigest.errors.ServiceException if Customer Service denies, does not answer or fails
+     */
+    public List<InvoiceCustomer> findAll(long companyId, List<String> taxIds, List<String> names, String authorization) {
+        try {
+            return client.findCustomers(FindCustomersRequest.newBuilder().setCompanyId(companyId).addAllTaxIds(taxIds)
+                    .addAllFullNames(names).build(), authorization).getCustomersList().stream()
+                .map(c -> new InvoiceCustomer(UUID.fromString(c.getId()), c.getFullName(),
+                    c.getTaxId().isBlank() ? null : c.getTaxId(), true))
+                .toList();
+        } catch (StatusRuntimeException e) {
             throw RemoteErrors.translate(e.getStatus(), "clientes");
         }
     }

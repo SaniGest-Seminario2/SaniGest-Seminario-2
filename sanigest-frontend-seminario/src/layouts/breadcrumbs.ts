@@ -1,0 +1,45 @@
+import { translator } from '@/shared/i18n'
+
+const t = translator('layout')
+
+/** A step of the path after the module. Without `to` it is the current screen. */
+export type Crumb = { label: string; to?: string }
+
+/** Screens with a name of their own. The others are named by their last segment. */
+const SCREENS: Readonly<Record<string, string>> = {
+  '/cash/sessions': t('cashSessions'),
+  '/customers/new': t('newCustomer'),
+  '/invoices/new': t('newInvoice'),
+  '/invoices/quotes': t('quotes'),
+  '/invoices/quotes/new': t('newQuote'),
+  '/invoices/recurring': t('recurring'),
+  '/invoices/recurring/new': t('newRecurring'),
+  '/movements/reconciliation': t('reconciliation'),
+  '/payables/by-supplier': t('agingBySupplier'),
+  '/products/count': t('stockCount'),
+  '/products/new': t('newProduct'),
+  '/purchases/new': t('newPurchase'),
+  '/purchases/received': t('receivedInvoices'),
+  '/receivables/by-customer': t('agingByCustomer'),
+  '/suppliers/new': t('newSupplier'),
+}
+const SEGMENTS: Readonly<Record<string, string>> = { edit: t('edit'), import: t('import') }
+/** Their screens are tabs in view: repeating them in the path adds nothing. */
+const WITH_TABS: ReadonlySet<string> = new Set(['/team', '/reports'])
+/** Segments without a screen of their own. */
+const NOT_A_SCREEN: ReadonlySet<string> = new Set(['credit-notes'])
+
+/** Path from the module to the current screen: `/customers/7/edit` → Detalle › Editar. */
+export function breadcrumbsOf(pathname: string, modulePath: string): Crumb[] {
+  if (WITH_TABS.has(modulePath)) return []
+  const segments = pathname.slice(modulePath.length).split('/').filter(Boolean)
+  const crumbs: Crumb[] = []
+  let to = modulePath
+  segments.forEach((segment, index) => {
+    to += `/${segment}`
+    if (NOT_A_SCREEN.has(segment)) return
+    const label = SCREENS[to] ?? SEGMENTS[segment] ?? (segments[index - 1] === 'credit-notes' ? t('creditNote') : t('detail'))
+    crumbs.push(index === segments.length - 1 ? { label } : { label, to })
+  })
+  return crumbs
+}

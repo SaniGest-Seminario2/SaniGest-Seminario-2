@@ -5,66 +5,75 @@ option java_multiple_files = true;
 
 import "google/protobuf/timestamp.proto";
 
-// Productos y servicios de una empresa (artículos del catálogo). Toda operación es delegada: el actor sale del JWT
-// reenviado y la autorización se evalúa en Company Service (CheckPermissions) para company_id. Ver docs/product-api.md.
+// A company's products and services (catalog items). Every operation is delegated: the actor comes from the forwarded
+// JWT and authorization is evaluated in Company Service (CheckPermissions) for company_id. See docs/product-api.md.
 //
-// Dinero y cantidades viajan como texto decimal (nunca double): el dinero con 2 decimales y las cantidades con hasta 4,
-// sin ceros sobrantes en las respuestas. Un texto opcional vacío equivale a "sin valor".
+// Money and quantities travel as decimal text (never double): money with 2 decimals and quantities with up to 4,
+// without trailing zeros in responses. An empty optional text means "no value".
 service ProductService {
-  // Registra un artículo. Exige PRODUCTS_CREATE. SKU único por empresa sin distinguir mayúsculas: repetirlo devuelve
-  // ALREADY_EXISTS; vacío, lo genera el servicio. Escritura no idempotente: el cliente no debe reintentarla (sin SKU,
-  // repetirla duplica el artículo).
+  // Registers an item. Requires PRODUCTS_CREATE. SKU unique per company, case-insensitive: repeating it returns
+  // ALREADY_EXISTS; if empty, the service generates it. Non-idempotent write: the client must not retry it (without a
+  // SKU, repeating it duplicates the item).
   rpc CreateProduct(CreateProductRequest) returns (ProductResponse);
-  // Listado paginado. Exige PRODUCTS_READ. Solo lectura.
+  // Paginated list. Requires PRODUCTS_READ. Read-only.
   rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
-  // Indicadores de toda la empresa, sin filtros. Exige PRODUCTS_READ. Solo lectura.
+  // Indicators for the whole company, without filters. Requires PRODUCTS_READ. Read-only.
   rpc GetProductSummary(GetProductSummaryRequest) returns (ProductSummaryResponse);
-  // Ficha. Exige PRODUCTS_READ. Solo lectura. NOT_FOUND si no existe en esa empresa o si el id no es un UUID (mismo
-  // mensaje).
+  // Record. Requires PRODUCTS_READ. Read-only. NOT_FOUND if it does not exist in that company or the id is not a
+  // UUID (same message).
   rpc GetProduct(GetProductRequest) returns (ProductResponse);
-  // Exige PRODUCTS_UPDATE. Reemplaza todos los campos editables. El tipo no cambia y las existencias no se editan aquí.
-  // Concurrencia optimista: si `version` no es la vigente devuelve ALREADY_EXISTS, igual que un SKU de otro artículo.
+  // Requires PRODUCTS_UPDATE. Replaces all the editable fields. The type does not change and stock is not edited here.
+  // Optimistic concurrency: if `version` is not the current one it returns ALREADY_EXISTS, like another item's SKU.
   rpc UpdateProduct(UpdateProductRequest) returns (ProductResponse);
-  // Historial de existencias de un artículo, del más reciente al más antiguo. Exige INVENTORY_READ. Solo lectura.
-  // NOT_FOUND como en la ficha. Vacío si no controla existencias.
+  // Creation of several items at once (Excel import). Requires PRODUCTS_CREATE. All or nothing: with any invalid row
+  // it registers none. It skips those that already exist (same SKU or, without a SKU, same name), so repeating it
+  // does not duplicate. It does not accept main_supplier_id.
+  rpc ImportProducts(ImportProductsRequest) returns (ImportProductsResponse);
+  // An item's stock history, from most recent to oldest. Requires INVENTORY_READ. Read-only.
+  // NOT_FOUND as in the record. Empty if it does not track stock.
   rpc ListStockMovements(ListStockMovementsRequest) returns (ListStockMovementsResponse);
-  // Aparta existencias para una factura que se va a emitir. Exige INVOICES_CREATE. Todo o nada: si algún producto no
-  // alcanza, no aparta nada y devuelve los faltantes. Idempotente por reservation_id: repetirla reemplaza la anterior.
-  // El movimiento de stock con ese mismo id la consume; si no llega, caduca. Ver docs/stock-movements.md.
+  // Corrects stock with what was counted: one product or a count of several. Requires INVENTORY_MANAGE. All or
+  // nothing, and idempotent by idempotency_key: repeating it returns the adjustment already recorded. INVALID_ARGUMENT
+  // in lines[i].countedStock if the stock is no longer expected_stock: something was sold or bought during the count.
+  rpc AdjustStock(AdjustStockRequest) returns (StockAdjustmentResponse);
+  // Sets stock aside for an invoice about to be issued. Requires INVOICES_CREATE. All or nothing: if any product falls
+  // short, it sets nothing aside and returns the shortages. Idempotent by reservation_id: repeating it replaces the
+  // previous one.
+  // The stock movement with that same id consumes it; if it does not arrive, it expires. See docs/stock-movements.md.
   rpc ReserveStock(ReserveStockRequest) returns (ReserveStockResponse);
-  // Devuelve lo apartado si la factura no se emitió. Exige INVOICES_CREATE. Idempotente.
+  // Returns what was set aside if the invoice was not issued. Requires INVOICES_CREATE. Idempotent.
   rpc ReleaseStock(ReleaseStockRequest) returns (ReleaseStockResponse);
 }
 
 enum ProductType {
-  PRODUCT_TYPE_UNSPECIFIED = 0;               // Inválido en escrituras; "todos" en el listado
+  PRODUCT_TYPE_UNSPECIFIED = 0;               // Invalid in writes; "all" in the list
   PRODUCT_TYPE_PRODUCT = 1;
   PRODUCT_TYPE_SERVICE = 2;
 }
 
-// Lista fija por ahora; la administración de categorías por empresa queda para después.
+// Fixed list for now; managing categories per company is left for later.
 enum ProductCategory {
-  PRODUCT_CATEGORY_UNSPECIFIED = 0;           // Sin categoría
-  PRODUCT_CATEGORY_OFFICE_SUPPLIES = 1;       // Productos
+  PRODUCT_CATEGORY_UNSPECIFIED = 0;           // No category
+  PRODUCT_CATEGORY_OFFICE_SUPPLIES = 1;       // Products
   PRODUCT_CATEGORY_TECHNOLOGY = 2;
   PRODUCT_CATEGORY_MERCHANDISE = 3;
   PRODUCT_CATEGORY_FOOD_AND_BEVERAGES = 4;
-  PRODUCT_CATEGORY_CONSULTING = 5;            // Servicios
+  PRODUCT_CATEGORY_CONSULTING = 5;            // Services
   PRODUCT_CATEGORY_MAINTENANCE = 6;
   PRODUCT_CATEGORY_PROFESSIONAL_SERVICES = 7;
-  PRODUCT_CATEGORY_OTHER = 8;                 // Ambos
+  PRODUCT_CATEGORY_OTHER = 8;                 // Both
 }
 
 enum ProductUnit {
-  PRODUCT_UNIT_UNSPECIFIED = 0;               // Inválido
-  PRODUCT_UNIT_UNIT = 1;                      // Productos
+  PRODUCT_UNIT_UNSPECIFIED = 0;               // Invalid
+  PRODUCT_UNIT_UNIT = 1;                      // Products
   PRODUCT_UNIT_BOX = 2;
   PRODUCT_UNIT_PACKAGE = 3;
   PRODUCT_UNIT_POUND = 4;
   PRODUCT_UNIT_KILOGRAM = 5;
   PRODUCT_UNIT_LITER = 6;
   PRODUCT_UNIT_METER = 7;
-  PRODUCT_UNIT_SERVICE = 8;                   // Servicios
+  PRODUCT_UNIT_SERVICE = 8;                   // Services
   PRODUCT_UNIT_HOUR = 9;
   PRODUCT_UNIT_DAY = 10;
   PRODUCT_UNIT_MONTH = 11;
@@ -72,14 +81,14 @@ enum ProductUnit {
 }
 
 enum ProductStatus {
-  PRODUCT_STATUS_UNSPECIFIED = 0;             // Inválido en escrituras; "todos" en el listado
+  PRODUCT_STATUS_UNSPECIFIED = 0;             // Invalid in writes; "all" in the list
   PRODUCT_STATUS_ACTIVE = 1;
   PRODUCT_STATUS_INACTIVE = 2;
 }
 
-// Existencias frente al mínimo (0 si no se fijó).
+// Stock versus the minimum (0 if not set).
 enum StockStatus {
-  STOCK_STATUS_UNSPECIFIED = 0;               // No controla existencias; "todos" en el listado
+  STOCK_STATUS_UNSPECIFIED = 0;               // Does not track stock; "all" in the list
   STOCK_STATUS_AVAILABLE = 1;
   STOCK_STATUS_AT_MINIMUM = 2;
   STOCK_STATUS_LOW = 3;
@@ -87,39 +96,51 @@ enum StockStatus {
 }
 
 enum ProductSort {
-  PRODUCT_SORT_UNSPECIFIED = 0;               // El servicio asume NAME_ASC
+  PRODUCT_SORT_UNSPECIFIED = 0;               // The service assumes NAME_ASC
   PRODUCT_SORT_NAME_ASC = 1;
   PRODUCT_SORT_CREATED_AT_DESC = 2;
 }
 
-// El actor nunca viaja en el mensaje.
+// The actor never travels in the message.
 message CreateProductRequest {
   int64 company_id = 1;
   ProductType type = 2;
   string name = 3;
-  string sku = 4;                             // Vacío: lo genera el servicio (PRO-007, SER-008)
-  ProductCategory category = 5;               // Debe corresponder al tipo
-  string barcode = 6;                         // Solo productos
-  ProductUnit unit = 7;                       // Debe corresponder al tipo
+  string sku = 4;                             // Empty: the service generates it (PRO-007, SER-008)
+  ProductCategory category = 5;               // Must match the type
+  string barcode = 6;                         // Products only
+  ProductUnit unit = 7;                       // Must match the type
   string description = 8;
-  string cost = 9;                            // Sin ITBIS
-  string price = 10;                          // Sin ITBIS
-  string tax_rate = 11;                       // "18.00", "16.00" o "0.00" (exento)
-  bool track_inventory = 12;                  // Solo productos
-  string initial_stock = 13;                  // Solo en el alta y con track_inventory; vacío = 0
-  string min_stock = 14;                      // min_stock, max_stock y location: solo con track_inventory
+  string cost = 9;                            // Without ITBIS
+  string price = 10;                          // Without ITBIS
+  string tax_rate = 11;                       // "18.00", "16.00" o "0.00"
+  bool track_inventory = 12;                  // Products only
+  string initial_stock = 13;                  // Only on creation and with track_inventory; empty = 0
+  string min_stock = 14;                      // min_stock, max_stock and location: only with track_inventory
   string max_stock = 15;
   string location = 16;
-  string main_supplier_id = 17;               // UUID de un proveedor de la empresa (Purchasing Service)
+  string main_supplier_id = 17;               // UUID of a supplier of the company (Purchasing Service)
   ProductStatus status = 18;
   bool available_for_sale = 19;
   bool available_for_purchase = 20;
+  bool tax_exempt = 21;                       // Exempt, different from taxed at 0%; only with tax_rate 0
+}
+
+message ImportProductsRequest {
+  int64 company_id = 1;                       // Takes precedence over each row's company_id
+  repeated CreateProductRequest rows = 2;    // Between 1 and 100
+  bool validate_only = 3;                     // Checks without recording anything
+}
+
+message ImportProductsResponse {
+  int32 new_count = 1;                        // Recorded; with validate_only, the ones that would be recorded
+  repeated int32 existing_rows = 2;           // Position (0-based) of the ones skipped because they already existed
 }
 
 message UpdateProductRequest {
   string product_id = 1;                      // UUID
-  int64 version = 2;                          // La leída en ProductResponse.version
-  CreateProductRequest product = 3;           // Mismos campos y reglas que el alta, sin initial_stock
+  int64 version = 2;                          // The one read in ProductResponse.version
+  CreateProductRequest product = 3;           // Same fields and rules as creation, without initial_stock
 }
 
 message GetProductRequest {
@@ -130,26 +151,59 @@ message GetProductRequest {
 message ListStockMovementsRequest {
   int64 company_id = 1;
   string product_id = 2;                      // UUID
-  int32 page = 3;                             // base 0
-  int32 size = 4;                             // 0 = 20; máximo 100
+  int32 page = 3;                             // 0-based
+  int32 size = 4;                             // 0 = 20; maximum 100
 }
 
 enum StockMovementKind {
   STOCK_MOVEMENT_KIND_UNSPECIFIED = 0;
-  STOCK_MOVEMENT_KIND_INITIAL = 1;            // Existencia inicial del alta
-  STOCK_MOVEMENT_KIND_OPENING = 2;            // Existencias que ya había al empezar a guardar el historial
-  STOCK_MOVEMENT_KIND_PURCHASE = 3;           // Compra registrada con la mercancía recibida
-  STOCK_MOVEMENT_KIND_SALES_INVOICE = 4;      // Factura emitida
+  STOCK_MOVEMENT_KIND_INITIAL = 1;            // Initial stock on creation
+  STOCK_MOVEMENT_KIND_OPENING = 2;            // Stock that already existed when the history started being stored
+  STOCK_MOVEMENT_KIND_PURCHASE = 3;           // Purchase recorded with the goods received
+  STOCK_MOVEMENT_KIND_SALES_INVOICE = 4;      // Issued invoice
+  STOCK_MOVEMENT_KIND_ADJUSTMENT = 5;         // Manual adjustment or physical count
+}
+
+enum StockAdjustmentReason {
+  STOCK_ADJUSTMENT_REASON_UNSPECIFIED = 0;    // Invalid in writes; on a movement, it is not an adjustment
+  STOCK_ADJUSTMENT_REASON_COUNT = 1;          // Physical count
+  STOCK_ADJUSTMENT_REASON_DAMAGE = 2;         // Damage or expiry: only subtracts
+  STOCK_ADJUSTMENT_REASON_LOSS = 3;           // Loss or theft: only subtracts
+  STOCK_ADJUSTMENT_REASON_CORRECTION = 4;     // Correction of an error
+}
+
+message AdjustStockRequest {
+  int64 company_id = 1;
+  string idempotency_key = 2;                 // UUID
+  StockAdjustmentReason reason = 3;
+  string notes = 4;                           // Max. 500; required except for COUNT
+  repeated StockAdjustmentLine lines = 5;     // 1 to 200, without repeated products
+}
+
+message StockAdjustmentLine {
+  string product_id = 1;                      // UUID of a product that tracks stock
+  string expected_stock = 2;                  // The stock seen by whoever counted
+  string counted_stock = 3;                   // What there is: it becomes the product's stock. Equal, only for COUNT
+}
+
+message StockAdjustmentResponse {
+  string id = 1;                              // UUID
+  string number = 2;                          // AJU-000001
+  int32 counted_products = 3;
+  int32 changed_products = 4;                 // Those that had a different quantity
+  google.protobuf.Timestamp created_at = 5;
 }
 
 message StockMovement {
   string id = 1;
   StockMovementKind kind = 2;
-  string quantity = 3;                        // Con signo: "3" entrada, "-2.5" salida
-  string stock_after = 4;                     // Existencias tras el movimiento (nunca negativas)
-  string document_id = 5;                     // UUID de la compra o factura; vacío en INITIAL y OPENING
-  string document_number = 6;                 // CMP-000001, FAC-000001; vacío si no hay documento
+  string quantity = 3;                        // Signed: "3" in, "-2.5" out
+  string stock_after = 4;                     // Stock after the movement (never negative)
+  string document_id = 5;                     // UUID of the purchase, the invoice or the adjustment; empty for INITIAL and OPENING
+  string document_number = 6;                 // CMP-000001, FAC-000001, AJU-000001; empty if there is no document
   google.protobuf.Timestamp occurred_at = 7;
+  StockAdjustmentReason adjustment_reason = 8; // Only for ADJUSTMENT
+  string notes = 9;                           // Only for ADJUSTMENT; empty if it has none
 }
 
 message ListStockMovementsResponse {
@@ -159,22 +213,22 @@ message ListStockMovementsResponse {
 
 message ReserveStockRequest {
   int64 company_id = 1;
-  string reservation_id = 2;                  // UUID: el eventId del movimiento de stock de la factura
-  repeated StockReservationLine lines = 3;    // 1 a 200, sin productos repetidos
+  string reservation_id = 2;                  // UUID: the eventId of the invoice's stock movement
+  repeated StockReservationLine lines = 3;    // 1 to 200, without repeated products
 }
 
 message StockReservationLine {
   string product_id = 1;                      // UUID
-  string quantity = 2;                        // > 0, hasta 4 decimales
+  string quantity = 2;                        // > 0, up to 4 decimals
 }
 
 message ReserveStockResponse {
-  repeated StockShortage shortages = 1;       // Vacío: reservado
+  repeated StockShortage shortages = 1;       // Empty: reserved
 }
 
 message StockShortage {
   string product_id = 1;
-  string available = 2;                       // Existencias menos lo apartado por otras facturas; nunca negativo
+  string available = 2;                       // Stock minus what other invoices set aside; never negative
 }
 
 message ReleaseStockRequest {
@@ -192,7 +246,7 @@ message ProductSummaryResponse {
   int64 total = 1;
   int64 products = 2;
   int64 services = 3;
-  int64 low_or_out_of_stock = 4;              // Existencias <= mínimo (incluye las que están en el mínimo)
+  int64 low_or_out_of_stock = 4;              // Stock <= minimum (includes those at the minimum)
 }
 
 message ProductResponse {
@@ -201,11 +255,11 @@ message ProductResponse {
   ProductType type = 3;
   string name = 4;
   string sku = 5;
-  ProductCategory category = 6;               // UNSPECIFIED si no tiene
+  ProductCategory category = 6;               // UNSPECIFIED if it has none
   string barcode = 7;
   ProductUnit unit = 8;
   string description = 9;
-  string cost = 10;                           // Vacío sin PRODUCTS_COST_READ, igual que gross_profit, gross_margin y stock_value
+  string cost = 10;                           // Empty without PRODUCTS_COST_READ, like gross_profit, gross_margin and stock_value
   string price = 11;
   string tax_rate = 12;
   bool track_inventory = 13;
@@ -213,31 +267,35 @@ message ProductResponse {
   string max_stock = 15;
   string location = 16;
   string main_supplier_id = 17;
-  string main_supplier_name = 18;             // Vacío si no tiene, o si no se pudo consultar (p. ej. sin SUPPLIERS_READ)
+  string main_supplier_name = 18;             // Empty if it has none, or if it could not be looked up (e.g. without SUPPLIERS_READ)
   ProductStatus status = 19;
   bool available_for_sale = 20;
   bool available_for_purchase = 21;
-  string final_price = 22;                    // Precio con ITBIS
-  string gross_profit = 23;                   // Precio - costo; puede ser negativo
-  string gross_margin = 24;                   // % sobre el precio; vacío con precio 0
-  string current_stock = 25;                  // Vacío si no controla existencias, igual que stock_value
+  string final_price = 22;                    // Price with ITBIS
+  string gross_profit = 23;                   // Price - cost; may be negative
+  string gross_margin = 24;                   // % of the price; empty with price 0
+  string current_stock = 25;                  // Empty if it does not track stock, like stock_value
   StockStatus stock_status = 26;
-  string stock_value = 27;                    // Existencias x costo
-  string created_by = 28;                     // UUID interno del usuario (User Service)
+  string stock_value = 27;                    // Stock x cost
+  string created_by = 28;                     // Internal UUID of the user (User Service)
   google.protobuf.Timestamp created_at = 29;
   google.protobuf.Timestamp updated_at = 30;
-  int64 version = 31;                         // Bloqueo optimista; 0 al crearlo
+  int64 version = 31;                         // Optimistic lock; 0 on creation
+  bool tax_exempt = 32;
 }
 
 message ListProductsRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  string query = 4;                           // Opcional (máx. 100): nombre, SKU o categoría en español, sin acentos
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Optional (max. 100): name, SKU, barcode or category in Spanish, accent-insensitive
   ProductType type = 5;
-  StockStatus stock_status = 6;               // Con valor, excluye lo que no controla existencias
+  StockStatus stock_status = 6;               // When set, excludes what does not track stock
   ProductStatus status = 7;
   ProductSort sort = 8;
+  // Optional (max. 50): exact barcode or SKU, case-insensitive. There may be several with the same barcode: it is not
+  // unique.
+  string code = 9;
 }
 
 message ProductListItem {
@@ -245,17 +303,17 @@ message ProductListItem {
   string sku = 2;
   string name = 3;
   ProductType type = 4;
-  ProductCategory category = 5;               // UNSPECIFIED si no tiene
-  string cost = 6;                            // Vacío sin PRODUCTS_COST_READ
+  ProductCategory category = 5;               // UNSPECIFIED if it has none
+  string cost = 6;                            // Empty without PRODUCTS_COST_READ
   string price = 7;
   string min_stock = 8;
-  string current_stock = 9;                   // Vacío si no controla existencias
+  string current_stock = 9;                   // Empty if it does not track stock
   StockStatus stock_status = 10;
   ProductStatus status = 11;
 }
 
 message PageInfo {
-  int32 page = 1;                             // base 0
+  int32 page = 1;                             // 0-based
   int32 size = 2;
   int64 total_elements = 3;
   int32 total_pages = 4;

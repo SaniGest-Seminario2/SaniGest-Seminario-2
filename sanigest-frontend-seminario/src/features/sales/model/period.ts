@@ -1,8 +1,11 @@
+import { translator } from '@/shared/i18n'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 
+const t = translator('sales')
+
 /**
- * Selector rápido de período. Los límites son días de calendario en la zona de la empresa (America/Santo_Domingo,
- * `todayIso`), no en la del navegador. La semana va de lunes a domingo; el mes y el año, completos.
+ * Quick period selector. The limits are calendar days in the company's zone (America/Santo_Domingo, `todayIso`),
+ * not in the browser's. The week goes from Monday to Sunday; the month and the year, complete.
  */
 
 export const PERIODS = ['today', 'week', 'month', 'lastMonth', 'year'] as const
@@ -10,9 +13,9 @@ export type Period = (typeof PERIODS)[number]
 export type DateRange = { from: string; to: string }
 
 export const PERIOD_LABELS: Readonly<Record<Period, string>> = {
-  today: 'Hoy', week: 'Esta semana', month: 'Este mes', lastMonth: 'Mes anterior', year: 'Este año',
+  today: t('period_today'), week: t('period_week'), month: t('period_month'), lastMonth: t('period_lastMonth'), year: t('period_year'),
 }
-/** Período por defecto, sin `from` ni `to` en la URL. */
+/** Default period, without `from` or `to` in the URL. */
 export const DEFAULT_PERIOD: Period = 'month'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -28,7 +31,7 @@ export function periodRange(period: Period, now: Date = new Date()): DateRange {
     case 'today':
       return { from: today, to: today }
     case 'week': {
-      // 0 = domingo: se cuenta como el último día de la semana.
+      // 0 = Sunday: it counts as the last day of the week.
       const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay()
       const monday = addDays(today, -((weekday + 6) % 7))
       return { from: monday, to: addDays(monday, 6) }
@@ -42,7 +45,7 @@ export function periodRange(period: Period, now: Date = new Date()): DateRange {
   }
 }
 
-/** El período que coincide exactamente con el rango, o `null` (rango personalizado). */
+/** The period that matches the range exactly, or `null` (custom range). */
 export function periodOf(range: Partial<DateRange>, now: Date = new Date()): Period | null {
   return PERIODS.find((p) => {
     const r = periodRange(p, now)

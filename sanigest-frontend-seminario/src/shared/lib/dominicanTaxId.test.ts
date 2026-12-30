@@ -4,27 +4,27 @@ import {
 } from './dominicanTaxId'
 
 describe('formatTaxId', () => {
-  it('formatea un RNC de 9 dígitos', () => {
+  it('formats a 9-digit RNC', () => {
     expect(formatTaxId('131234567')).toBe('131-23456-7')
   })
 
-  it('formatea una cédula de 11 dígitos', () => {
+  it('formats an 11-digit cédula', () => {
     expect(formatTaxId('22344555553')).toBe('223-4455555-3')
   })
 
-  it('deja igual otra longitud', () => {
+  it('leaves any other length as is', () => {
     expect(formatTaxId('12345')).toBe('12345')
     expect(formatTaxId(null)).toBe('')
   })
 
-  it('etiqueta según la longitud', () => {
+  it('label depending on the length', () => {
     expect(taxIdLabel('131234567')).toBe('RNC')
     expect(taxIdLabel('22344555553')).toBe('Cédula')
   })
 })
 
-/** Mismos casos que `DominicanTaxIdTest.java`. */
-describe('validación de RNC y cédula', () => {
+/** Same cases as `DominicanTaxIdTest.java`. */
+describe('RNC and cédula validation', () => {
   it('RNC', () => {
     expect(isValidRnc('401007551')).toBe(true)
     expect(isValidRnc('4-01-00755-1')).toBe(true)
@@ -38,14 +38,14 @@ describe('validación de RNC y cédula', () => {
     expect(isValidCedula('0011391820')).toBe(false)
   })
 
-  it('un RNC no es una cédula válida', () => {
+  it('an RNC is not a valid cédula', () => {
     expect(isValidCedula('401007551')).toBe(false)
     expect(isValidTaxId('401007551')).toBe(true)
     expect(isValidTaxId('00113918205')).toBe(true)
     expect(isValidTaxId('401007552')).toBe(false)
   })
 
-  it('normaliza', () => {
+  it('normalizes', () => {
     expect(normalizeTaxId(' 001-1391820-5 ')).toBe('00113918205')
     expect(normalizeTaxId('  ')).toBeNull()
     expect(normalizeTaxId(null)).toBeNull()

@@ -1,36 +1,61 @@
-import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router'
 import { SessionGate } from '@/features/session/SessionGate'
 import { RegisterCompanyPage } from '@/features/companies/RegisterCompanyPage'
 import { CustomerDetailRoute } from '@/features/customers/CustomerDetailPage'
 import { CustomersListRoute } from '@/features/customers/CustomersListPage'
 import { EditCustomerRoute } from '@/features/customers/EditCustomerPage'
+import { ImportCustomersPage } from '@/features/customers/ImportCustomersPage'
 import { NewCustomerPage } from '@/features/customers/NewCustomerPage'
 import { EditSupplierRoute } from '@/features/suppliers/EditSupplierPage'
 import { SuppliersRoute } from '@/features/suppliers/NewSupplierPage'
+import { ImportSuppliersRoute } from '@/features/suppliers/ImportSuppliersPage'
 import { SupplierDetailRoute } from '@/features/suppliers/SupplierDetailPage'
 import { SuppliersListRoute } from '@/features/suppliers/SuppliersListPage'
 import { EditProductRoute } from '@/features/products/EditProductPage'
+import { ImportPayablesRoute } from '@/features/payables/ImportPayablesPage'
+import { ImportReceivablesRoute } from '@/features/receivables/ImportReceivablesPage'
+import { ImportProductsRoute } from '@/features/products/ImportProductsPage'
 import { NewProductRoute } from '@/features/products/NewProductPage'
 import { ProductDetailRoute } from '@/features/products/ProductDetailPage'
 import { ProductsListRoute } from '@/features/products/ProductsListPage'
+import { StockCountRoute } from '@/features/products/StockCountPage'
 import { EditPurchaseRoute } from '@/features/purchases/EditPurchasePage'
 import { NewPurchaseRoute } from '@/features/purchases/NewPurchasePage'
 import { PurchaseDetailRoute } from '@/features/purchases/PurchaseDetailPage'
 import { PurchasesListRoute } from '@/features/purchases/PurchasesListPage'
+import { ReceivedInvoiceRoute } from '@/features/purchases/received/ReceivedInvoicePage'
+import { ReceivedInvoicesRoute } from '@/features/purchases/received/ReceivedInvoicesListPage'
+import { CreditNoteRoute } from '@/features/invoices/CreditNotePage'
 import { EditInvoiceRoute } from '@/features/invoices/EditInvoicePage'
 import { InvoiceDetailRoute } from '@/features/invoices/InvoiceDetailPage'
 import { InvoicesListRoute } from '@/features/invoices/InvoicesListPage'
 import { NewInvoiceRoute } from '@/features/invoices/NewInvoicePage'
+import { EditQuoteRoute } from '@/features/quotes/EditQuotePage'
+import { NewQuoteRoute } from '@/features/quotes/NewQuotePage'
+import { QuoteDetailRoute } from '@/features/quotes/QuoteDetailPage'
+import { QuotesListRoute } from '@/features/quotes/QuotesListPage'
+import { EditRecurringRoute } from '@/features/recurring-invoices/EditRecurringPage'
+import { NewRecurringRoute } from '@/features/recurring-invoices/NewRecurringPage'
+import { RecurringDetailRoute } from '@/features/recurring-invoices/RecurringDetailPage'
+import { RecurringListRoute } from '@/features/recurring-invoices/RecurringListPage'
+import { ClientsArea } from '@/features/clients/ClientsArea'
+import { ClientsPage } from '@/features/clients/ClientsPage'
 import { DashboardRoute } from '@/features/dashboard/DashboardPage'
+import { It1Route, Report606Route, ReportsIndexRoute, ReportsRoute, SalesFormatRoute } from '@/features/reports/ReportsPage'
 import { SaleDetailRoute } from '@/features/sales/SaleDetailPage'
 import { SalesListRoute } from '@/features/sales/SalesListPage'
+import { PointOfSaleRoute } from '@/features/pos/PointOfSalePage'
 import { CashRoute } from '@/features/cash/CashPage'
 import { CashSessionDetailRoute } from '@/features/cash/CashSessionDetailPage'
 import { CashSessionsRoute } from '@/features/cash/CashSessionsPage'
 import { MovementsRoute } from '@/features/movements/MovementsPage'
+import { ImportStatementRoute } from '@/features/reconciliation/ImportStatementPage'
+import { ReconciliationRoute } from '@/features/reconciliation/ReconciliationPage'
 import { PayableDetailRoute } from '@/features/payables/PayableDetailPage'
+import { PayablesAgingRoute } from '@/features/payables/PayablesAgingPage'
 import { PayablesListRoute } from '@/features/payables/PayablesListPage'
 import { ReceivableDetailRoute } from '@/features/receivables/ReceivableDetailPage'
+import { ReceivablesAgingRoute } from '@/features/receivables/ReceivablesAgingPage'
 import { ReceivablesListRoute } from '@/features/receivables/ReceivablesListPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { MyInvitationsPage } from '@/features/invitations/MyInvitationsPage'
@@ -44,26 +69,48 @@ import { InvitationsTab } from '@/features/team/InvitationsTab'
 import { MembersTab } from '@/features/team/MembersTab'
 import { ChoosePlanPage } from '@/features/subscription/ChoosePlanPage'
 import { TeamIndexRedirect, TeamPage } from '@/features/team/TeamPage'
+import { PlatformAccessesPage } from '@/features/platform/PlatformAccessesPage'
+import { PlatformArea } from '@/features/platform/PlatformArea'
+import { PlatformCompaniesPage } from '@/features/platform/PlatformCompaniesPage'
+import { PlatformCompanyRoute } from '@/features/platform/PlatformCompanyPage'
+import { PlatformSubscriptionsPage } from '@/features/platform/PlatformSubscriptionsPage'
+import { PlatformSummaryPage } from '@/features/platform/PlatformSummaryPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { NotFoundPage } from '@/pages/pages'
-import { RequireAnyPermission, RequireCompany, RequirePermission, RootRedirect } from './guards'
+import { CompanyAccountOnly, RequireAnyPermission, RequireCompany, RequirePermission, RootRedirect } from './guards'
 
-/** Exportadas para montarlas con `createMemoryRouter` en los tests. */
+/** Exported so that the tests can mount them with `createMemoryRouter`. */
 export const routes: RouteObject[] = [
   {
     element: <SessionGate><Outlet /></SessionGate>,
     children: [
       { index: true, element: <RootRedirect /> },
-      // Onboarding: OnboardingLayout, sin empresa activa.
+      // Onboarding: OnboardingLayout, without an active company.
       { path: 'welcome', element: <WelcomePage /> },
-      { path: 'companies/new', element: <RegisterCompanyPage /> },
+      { path: 'companies/new', element: <CompanyAccountOnly><RegisterCompanyPage /></CompanyAccountOnly> },
       { path: 'invitations', element: <MyInvitationsPage /> },
       { path: 'invitations/accept', element: <AcceptInvitationPage /> },
-      // Con empresa activa: AppLayout. (AuthLayout: solo lo previo a la sesión, en SessionGate.)
+      // SaniGest owners: it does not depend on any company. Without the role it answers "Página no encontrada".
+      {
+        path: 'platform',
+        element: <PlatformArea />,
+        children: [
+          { index: true, element: <Navigate to="/platform/summary" replace /> },
+          { path: 'summary', element: <PlatformSummaryPage /> },
+          { path: 'companies', element: <PlatformCompaniesPage /> },
+          { path: 'companies/:companyId', element: <PlatformCompanyRoute /> },
+          { path: 'subscriptions', element: <PlatformSubscriptionsPage /> },
+          { path: 'accesses', element: <PlatformAccessesPage /> },
+        ],
+      },
+      // Accountant of two or more companies: it does not depend on the active one either. Whoever is not one goes back to the
+      // welcome page.
+      { path: 'clients', element: <ClientsArea />, children: [{ index: true, element: <ClientsPage /> }] },
+      // With an active company: AppLayout. (AuthLayout: only what comes before the session, in SessionGate.)
       {
         element: <RequireCompany />,
         children: [
-          // Último paso del registro: con la empresa ya activa, pero aún fuera del menú.
+          // Last step of the registration: with the company already active, but still outside the menu.
           { path: 'companies/plan', element: <ChoosePlanPage /> },
           {
             element: <AppLayout />,
@@ -77,7 +124,7 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <TeamIndexRedirect /> },
                   { path: 'company', element: <RequirePermission permission="COMPANY_READ"><CompanyTab /></RequirePermission> },
-                  // Detrás de VITE_FEATURE_COMPANY_SETTINGS: con el flag apagado responde "Página no encontrada".
+                  // Behind VITE_FEATURE_COMPANY_SETTINGS: with the flag off it answers "Página no encontrada".
                   { path: 'settings', element: <CompanySettingsRoute /> },
                   { path: 'receipts', element: <RequirePermission permission="COMPANY_SETTINGS_READ"><FiscalSequencesTab /></RequirePermission> },
                   { path: 'subscription', element: <RequirePermission permission="SUBSCRIPTION_READ"><SubscriptionTab /></RequirePermission> },
@@ -85,45 +132,79 @@ export const routes: RouteObject[] = [
                   { path: 'invitations', element: <RequirePermission permission="INVITATIONS_READ"><InvitationsTab /></RequirePermission> },
                 ],
               },
-              // Detrás de VITE_FEATURE_CUSTOMERS, salvo el alta. `new` es un segmento fijo: gana siempre a `:customerId`.
+              // Behind VITE_FEATURE_CUSTOMERS, except creation and import. `new` and `import` are fixed segments: they always win over `:customerId`.
               { path: 'customers', element: <CustomersListRoute /> },
               { path: 'customers/new', element: <RequirePermission permission="CUSTOMERS_CREATE"><NewCustomerPage /></RequirePermission> },
+              { path: 'customers/import', element: <RequirePermission permission="CUSTOMERS_CREATE"><ImportCustomersPage /></RequirePermission> },
               { path: 'customers/:customerId', element: <CustomerDetailRoute /> },
               { path: 'customers/:customerId/edit', element: <EditCustomerRoute /> },
-              // Detrás de VITE_FEATURE_SUPPLIERS: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_SUPPLIERS: with the flag off it answers "Página no encontrada".
               { path: 'suppliers', element: <SuppliersListRoute /> },
               { path: 'suppliers/new', element: <SuppliersRoute /> },
+              { path: 'suppliers/import', element: <ImportSuppliersRoute /> },
               { path: 'suppliers/:supplierId', element: <SupplierDetailRoute /> },
               { path: 'suppliers/:supplierId/edit', element: <EditSupplierRoute /> },
-              // Detrás de VITE_FEATURE_PRODUCTS: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_PRODUCTS: with the flag off it answers "Página no encontrada".
               { path: 'products', element: <ProductsListRoute /> },
               { path: 'products/new', element: <NewProductRoute /> },
+              { path: 'products/count', element: <StockCountRoute /> },
+              { path: 'products/import', element: <ImportProductsRoute /> },
               { path: 'products/:productId', element: <ProductDetailRoute /> },
               { path: 'products/:productId/edit', element: <EditProductRoute /> },
-              // Detrás de VITE_FEATURE_PURCHASES: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_PURCHASES: with the flag off it answers "Página no encontrada".
               { path: 'purchases', element: <PurchasesListRoute /> },
               { path: 'purchases/new', element: <NewPurchaseRoute /> },
+              { path: 'purchases/received', element: <ReceivedInvoicesRoute /> },
+              { path: 'purchases/received/:receivedId', element: <ReceivedInvoiceRoute /> },
               { path: 'purchases/:purchaseId', element: <PurchaseDetailRoute /> },
               { path: 'purchases/:purchaseId/edit', element: <EditPurchaseRoute /> },
-              // Detrás de VITE_FEATURE_DASHBOARD y REPORTS_READ: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_DASHBOARD and REPORTS_READ: with the flag off it answers "Página no encontrada".
               { path: 'dashboard', element: <DashboardRoute /> },
-              // Detrás de VITE_FEATURE_SALES y SALES_READ: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_SALES and SALES_READ: with the flag off it answers "Página no encontrada".
               { path: 'sales', element: <SalesListRoute /> },
               { path: 'sales/:invoiceId', element: <SaleDetailRoute /> },
-              // Detrás de VITE_FEATURE_INVOICES: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_INVOICES: with the flag off it answers "Página no encontrada".
+              { path: 'pos', element: <PointOfSaleRoute /> },
               { path: 'invoices', element: <InvoicesListRoute /> },
               { path: 'invoices/new', element: <NewInvoiceRoute /> },
+              { path: 'invoices/quotes', element: <QuotesListRoute /> },
+              { path: 'invoices/quotes/new', element: <NewQuoteRoute /> },
+              { path: 'invoices/quotes/:quoteId', element: <QuoteDetailRoute /> },
+              { path: 'invoices/quotes/:quoteId/edit', element: <EditQuoteRoute /> },
+              { path: 'invoices/recurring', element: <RecurringListRoute /> },
+              { path: 'invoices/recurring/new', element: <NewRecurringRoute /> },
+              { path: 'invoices/recurring/:recurringId', element: <RecurringDetailRoute /> },
+              { path: 'invoices/recurring/:recurringId/edit', element: <EditRecurringRoute /> },
               { path: 'invoices/:invoiceId', element: <InvoiceDetailRoute /> },
               { path: 'invoices/:invoiceId/edit', element: <EditInvoiceRoute /> },
-              // Detrás de VITE_FEATURE_RECEIVABLES: con el flag apagado responde "Página no encontrada".
+              { path: 'invoices/:invoiceId/credit-notes/:noteId', element: <CreditNoteRoute /> },
+              // Behind VITE_FEATURE_RECEIVABLES: with the flag off it answers "Página no encontrada".
               { path: 'receivables', element: <ReceivablesListRoute /> },
+              { path: 'receivables/by-customer', element: <ReceivablesAgingRoute /> },
+              { path: 'receivables/import', element: <ImportReceivablesRoute /> },
               { path: 'receivables/:invoiceId', element: <ReceivableDetailRoute /> },
-              // Detrás de VITE_FEATURE_PAYABLES: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_PAYABLES: with the flag off it answers "Página no encontrada".
               { path: 'payables', element: <PayablesListRoute /> },
+              { path: 'payables/by-supplier', element: <PayablesAgingRoute /> },
+              { path: 'payables/import', element: <ImportPayablesRoute /> },
               { path: 'payables/:purchaseId', element: <PayableDetailRoute /> },
-              // Detrás de VITE_FEATURE_MOVEMENTS y FINANCE_READ: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_MOVEMENTS and FINANCE_READ: with the flag off it answers "Página no encontrada".
               { path: 'movements', element: <MovementsRoute /> },
-              // Detrás de VITE_FEATURE_CASH: con el flag apagado responde "Página no encontrada".
+              { path: 'movements/reconciliation', element: <ReconciliationRoute /> },
+              { path: 'movements/reconciliation/import', element: <ImportStatementRoute /> },
+              // Behind VITE_FEATURE_REPORTS, REPORTS_READ and FINANCE_READ. Each report has its URL.
+              { path: 'reports', element: <ReportsIndexRoute /> },
+              { path: 'reports/income-statement', element: <ReportsRoute /> },
+              { path: 'reports/cash-flow', element: <ReportsRoute /> },
+              { path: 'reports/month-closing', element: <ReportsRoute /> },
+              // Also PURCHASES_READ and EXPENSES_READ.
+              { path: 'reports/606', element: <Report606Route /> },
+              // Also INVOICES_READ and PAYMENTS_READ.
+              { path: 'reports/607', element: <SalesFormatRoute /> },
+              { path: 'reports/608', element: <SalesFormatRoute /> },
+              // The permissions of the 606 and the 607.
+              { path: 'reports/it1', element: <It1Route /> },
+              // Behind VITE_FEATURE_CASH: with the flag off it answers "Página no encontrada".
               { path: 'cash', element: <CashRoute /> },
               { path: 'cash/sessions', element: <CashSessionsRoute /> },
               { path: 'cash/sessions/:sessionId', element: <CashSessionDetailRoute /> },

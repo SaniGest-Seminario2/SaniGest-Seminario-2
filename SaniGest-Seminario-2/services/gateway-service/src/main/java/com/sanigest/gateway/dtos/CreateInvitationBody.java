@@ -9,12 +9,12 @@ import jakarta.validation.constraints.Size;
 import java.util.Set;
 
 /**
- * Cuerpo REST de {@code POST /companies/{companyId}/invitations}. Solo {@code email} y {@code role}: la empresa
- * sale de la ruta y el invitador, el token, el estado y las fechas los determina Company Service.
+ * REST body of {@code POST /companies/{companyId}/invitations}. Only {@code email} and {@code role}: the
+ * company comes from the route and Company Service determines the inviter, the token, the status and the dates.
  * <p>
- * El controlador construye este registro a partir del objeto JSON y rechaza cualquier otra propiedad
- * ({@link #ALLOWED_PROPERTIES}): no hay asignación masiva, independientemente de la configuración global de
- * Jackson. Esta validación es de forma; Company Service vuelve a aplicar todas las reglas.
+ * The controller builds this record from the JSON object and rejects any other property
+ * ({@link #ALLOWED_PROPERTIES}): there is no mass assignment, regardless of Jackson's global configuration.
+ * This validation is of the form; Company Service applies all the rules again.
  */
 public record CreateInvitationBody(
     @NotBlank(message = "Es obligatorio")
@@ -27,10 +27,10 @@ public record CreateInvitationBody(
     String role
 ) {
     public static final Set<String> ALLOWED_PROPERTIES = Set.of("email", "role");
-    static final String ROLE_VALUES = "[OWNER, ADMIN, BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER]";
-    static final String ROLE_PATTERN = "OWNER|ADMIN|BILLER|CASHIER|PURCHASING_MANAGER|ACCOUNTANT|VIEWER";
+    static final String ROLE_VALUES = "[OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER]";
+    static final String ROLE_PATTERN = "OWNER|ADMIN|BILLER|CASHIER|SELLER|PURCHASING_MANAGER|ACCOUNTANT|VIEWER";
 
-    /** Sin el correo, para que un log accidental no registre datos personales. */
+    /** Without the email, so that an accidental log does not record personal data. */
     @Override
     public String toString() {
         return "CreateInvitationBody[role=" + role + "]";

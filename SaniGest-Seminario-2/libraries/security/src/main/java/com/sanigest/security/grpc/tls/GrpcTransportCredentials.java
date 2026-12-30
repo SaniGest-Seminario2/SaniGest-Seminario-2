@@ -16,19 +16,19 @@ import java.util.Objects;
 import org.springframework.core.env.Environment;
 
 /**
- * Credenciales de transporte gRPC a partir de {@link GrpcTlsProperties}. La validación de la cadena y del hostname
- * es la de gRPC (no hay TrustManager propio ni trust-all). Los ficheros se leen al crear las credenciales: rotar un
- * certificado exige reiniciar (o recrear el canal/servidor); ver docs/grpc-tls.md.
+ * gRPC transport credentials from {@link GrpcTlsProperties}. Chain and hostname validation is gRPC's (there is no
+ * custom TrustManager or trust-all). The files are read when creating the credentials: rotating a certificate
+ * requires restarting (or recreating the channel/server); see docs/grpc-tls.md.
  */
 public final class GrpcTransportCredentials {
 
     private GrpcTransportCredentials() {}
 
-    /** Un servicio con perfil {@code prod}/{@code production} no arranca con gRPC en texto plano. */
+    /** A service with the {@code prod}/{@code production} profile does not start with plaintext gRPC. */
     public static void requireSecureOutsideDevelopment(GrpcTlsProperties tls, Environment environment) {
         if (tls.mode() == GrpcTlsProperties.Mode.PLAINTEXT && environment.matchesProfiles("prod | production")) {
             throw new IllegalStateException(
-                "gRPC sin TLS no está permitido con el perfil de producción (sanigest.grpc.tls.mode=PLAINTEXT)");
+                "gRPC without TLS is not allowed with the production profile (sanigest.grpc.tls.mode=PLAINTEXT)");
         }
     }
 
@@ -43,7 +43,7 @@ public final class GrpcTransportCredentials {
                     .build();
             };
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudieron leer los certificados gRPC del servidor", e);
+            throw new UncheckedIOException("Could not read the server's gRPC certificates", e);
         }
     }
 
@@ -60,28 +60,28 @@ public final class GrpcTransportCredentials {
                     .build();
             };
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudieron leer los certificados gRPC del cliente", e);
+            throw new UncheckedIOException("Could not read the client's gRPC certificates", e);
         }
     }
 
     private static TlsServerCredentials.Builder serverBuilder(GrpcTlsProperties tls) {
         if (tls.certificateChain() == null || tls.privateKey() == null) {
-            throw new IllegalArgumentException("El servidor gRPC con TLS necesita certificate-chain y private-key");
+            throw new IllegalArgumentException("The gRPC server with TLS needs certificate-chain and private-key");
         }
         try {
             return TlsServerCredentials.newBuilder().keyManager(
                 readable(tls.certificateChain(), "certificate-chain").toFile(),
                 readable(tls.privateKey(), "private-key").toFile());
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudieron leer los certificados gRPC del servidor", e);
+            throw new UncheckedIOException("Could not read the server's gRPC certificates", e);
         }
     }
 
     private static Path readable(Path path, String name) {
         Objects.requireNonNull(path, name);
         if (!Files.isReadable(path)) {
-            // Solo el nombre de la propiedad: la ruta puede revelar la estructura de secretos del despliegue.
-            throw new IllegalStateException("No se puede leer el fichero de sanigest.grpc.tls." + name);
+            // Only the property name: the path may reveal the structure of the deployment's secrets.
+            throw new IllegalStateException("Cannot read the file of sanigest.grpc.tls." + name);
         }
         return path;
     }

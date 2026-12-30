@@ -1,5 +1,5 @@
--- Tabla del Transactional Outbox (libraries/outbox). Idempotente: se ejecuta en cada arranque desde
--- spring.sql.init.schema-locations del servicio. Spring separa por ';', asi que no hay bloques DO.
+-- Transactional Outbox table (libraries/outbox). Idempotent: it runs on each startup from the
+-- service's spring.sql.init.schema-locations. Spring splits by ';', so there are no DO blocks.
 CREATE TABLE IF NOT EXISTS outbox_events (
     id              UUID PRIMARY KEY,
     aggregate_type  VARCHAR(100) NOT NULL,
@@ -21,12 +21,12 @@ CREATE TABLE IF NOT EXISTS outbox_events (
     published_at    TIMESTAMPTZ
 );
 
--- Eventos listos para publicar, en orden de llegada.
+-- Events ready to publish, in order of arrival.
 CREATE INDEX IF NOT EXISTS idx_outbox_pending_events
     ON outbox_events (next_attempt_at, created_at, id)
     WHERE status = 'PENDING';
 
--- Recuperacion de leases vencidos.
+-- Recovery of expired leases.
 CREATE INDEX IF NOT EXISTS idx_outbox_processing_lease
     ON outbox_events (locked_until)
     WHERE status = 'PROCESSING';
@@ -39,7 +39,7 @@ ALTER TABLE outbox_events DROP CONSTRAINT IF EXISTS ck_outbox_events_values;
 ALTER TABLE outbox_events ADD CONSTRAINT ck_outbox_events_values
     CHECK (attempts >= 0 AND event_version > 0 AND jsonb_typeof(payload) = 'object');
 
--- Lease y claim_id existen exactamente mientras el evento esta reclamado.
+-- Lease and claim_id exist exactly while the event is claimed.
 ALTER TABLE outbox_events DROP CONSTRAINT IF EXISTS ck_outbox_events_claim;
 ALTER TABLE outbox_events ADD CONSTRAINT ck_outbox_events_claim
     CHECK ((status = 'PROCESSING' AND claim_id IS NOT NULL AND locked_by IS NOT NULL AND locked_until IS NOT NULL)

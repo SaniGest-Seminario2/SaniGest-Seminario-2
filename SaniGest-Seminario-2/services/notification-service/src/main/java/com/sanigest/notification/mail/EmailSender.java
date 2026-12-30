@@ -4,23 +4,23 @@ import com.sanigest.notification.dtos.RenderedEmail;
 import com.sanigest.notification.dtos.EmailDeliveryResult;
 
 /**
- * Entrega un correo <b>ya renderizado</b> a un servidor SMTP. Abstracción mínima para que el futuro
- * {@code NotificationDeliveryWorker} no dependa del proveedor: cambiarlo no toca la lógica de negocio.
+ * Delivers an <b>already rendered</b> email to an SMTP server. Minimal abstraction so that the future
+ * {@code NotificationDeliveryWorker} does not depend on the provider: changing it does not touch the business logic.
  * <p>
- * Responsabilidades: validar el {@link RenderedEmail} (destinatario, asunto, contenido), construir el mensaje con el
- * remitente configurado, entregarlo y devolver la aceptación del servidor, o lanzar {@link MailDeliveryException} con
- * un motivo controlado ({@link MailDeliveryFailure}).
+ * Responsibilities: validate the {@link RenderedEmail} (recipient, subject, content), build the message with the
+ * configured sender, deliver it and return the server's acceptance, or throw {@link MailDeliveryException} with a
+ * controlled reason ({@link MailDeliveryFailure}).
  * <p>
- * <b>No</b> renderiza plantillas, descifra tokens, genera enlaces, consulta PostgreSQL, abre transacciones, cambia el
- * estado de {@code Notification}, reintenta, ni habla con Kafka, Keycloak, Company Service o User Service.
- * Cada llamada es <b>un</b> intento hacia <b>un</b> destinatario.
+ * It does <b>not</b> render templates, decrypt tokens, generate links, query PostgreSQL, open transactions, change
+ * the {@code Notification}'s status, retry, or talk to Kafka, Keycloak, Company Service or User Service.
+ * Each call is <b>one</b> attempt to <b>one</b> recipient.
  */
 public interface EmailSender {
 
     /**
-     * @return la aceptación del mensaje por el servidor SMTP (nunca {@code null})
-     * @throws MailDeliveryException si no se envió o si el resultado es desconocido
-     *                               ({@link MailDeliveryFailure.Disposition#UNKNOWN})
+     * @return the message's acceptance by the SMTP server (never {@code null})
+     * @throws MailDeliveryException if it was not sent or if the result is unknown
+     * ({@link MailDeliveryFailure.Disposition#UNKNOWN})
      */
     EmailDeliveryResult send(RenderedEmail email);
 }

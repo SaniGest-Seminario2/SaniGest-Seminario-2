@@ -10,11 +10,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 import com.sanigest.notification.service.NotificationDeliveryWorker;
 
 /**
- * Ejecuta periódicamente el Delivery Worker. Solo existe (y solo habilita scheduling) con
- * {@code notification.delivery.enabled=true} <b>y</b> {@code notification.mail.enabled=true}; el modo CAPTURE y el destino
- * SMTP local autorizado ya son condición de arranque ({@code MailConfiguration}). {@code fixedDelay} en el scheduler de
- * un hilo de Spring evita rondas solapadas en la misma instancia; cada ronda solo reclama y encola, y vuelve de
- * inmediato. No hay bucles manuales ni un scheduler por notificación.
+ * Runs the Delivery Worker periodically. It only exists (and only enables scheduling) with
+ * {@code notification.delivery.enabled=true} <b>and</b> {@code notification.mail.enabled=true}; CAPTURE mode and the
+ * authorized local SMTP target are already a startup condition ({@code MailConfiguration}). {@code fixedDelay} on Spring's
+ * single-thread scheduler avoids overlapping rounds in the same instance; each round only claims and enqueues, and returns
+ * immediately. There are no manual loops or a scheduler per notification.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
@@ -36,9 +36,9 @@ public class NotificationDeliveryScheduler {
     }
 
     /**
-     * Disponibilidad del worker ({@code /actuator/health}, componente {@code notificationDelivery}). No forma parte de
-     * liveness ni readiness y nunca consulta SMTP: Mailpit caído no reinicia el servicio ni detiene el consumidor Kafka;
-     * se observa en las métricas de fallo. OUT_OF_SERVICE solo durante el apagado.
+     * Availability of the worker ({@code /actuator/health}, component {@code notificationDelivery}). It is not part of
+     * liveness or readiness and never queries SMTP: Mailpit being down neither restarts the service nor stops the Kafka
+     * consumer; it is observed in the failure metrics. OUT_OF_SERVICE only during shutdown.
      */
     @Bean
     HealthIndicator notificationDeliveryHealthIndicator() {

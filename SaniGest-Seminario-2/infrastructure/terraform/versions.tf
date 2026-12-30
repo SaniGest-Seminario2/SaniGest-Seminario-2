@@ -8,8 +8,8 @@ terraform {
     }
   }
 
-  # Configuración parcial: bucket y región vienen de backend.hcl (copiar backend.hcl.example).
-  # use_lockfile: bloqueo nativo en S3, sin tabla DynamoDB.
+  # Partial configuration: bucket and region come from backend.hcl (copy backend.hcl.example).
+  # use_lockfile: native locking in S3, with no DynamoDB table.
   backend "s3" {
     key          = "sanigest/prod/terraform.tfstate"
     encrypt      = true

@@ -6,40 +6,58 @@ option java_multiple_files = true;
 import "google/protobuf/timestamp.proto";
 import "invoice.proto";
 
-// Cuentas por cobrar y cobros de una empresa. Una cuenta por cobrar es una factura EMITIDA a CRÉDITO; los cobros bajan
-// su saldo y mueven su estado de pago (PENDING → PARTIAL → PAID) en la misma transacción. Toda operación es delegada:
-// el actor sale del JWT reenviado y la autorización se evalúa en Company Service (CheckPermissions). Lectura:
-// RECEIVABLES_READ (el historial de cobros exige además PAYMENTS_READ); registrar un cobro: PAYMENTS_CREATE.
-// Ver docs/receivable-api.md.
+// A company's accounts receivable and collections. A receivable is an invoice ISSUED on CREDIT or an opening balance
+// (what the customer already owed when starting to use SaniGest); collections lower its balance and move its payment status (PENDING → PARTIAL → PAID) in the same transaction. Every operation
+// is delegated: the actor comes from the forwarded JWT and authorization is evaluated in Company Service (CheckPermissions). Reading:
+// RECEIVABLES_READ (the collection history also requires PAYMENTS_READ); recording a collection: PAYMENTS_CREATE.
+// See docs/receivable-api.md.
 //
-// Dinero como cadena decimal con 2 decimales; fechas de negocio AAAA-MM-DD. "Hoy" es la fecha en la zona horaria de la
-// empresa (America/Santo_Domingo).
+// Money as a decimal string with 2 decimals; business dates YYYY-MM-DD. "Today" is the date in the company's
+// time zone (America/Santo_Domingo).
 service ReceivableService {
-  // Listado paginado con los totales del filtro. Exige RECEIVABLES_READ. Solo lectura.
+  // Paginated list with the filter's totals. Requires RECEIVABLES_READ. Read-only.
   rpc ListReceivables(ListReceivablesRequest) returns (ListReceivablesResponse);
-  // Ficha con el historial de cobros (vacío sin PAYMENTS_READ). Exige RECEIVABLES_READ. NOT_FOUND si la factura no
-  // existe en la empresa, si es un borrador o si es de contado.
+  // Aging of balances: one row per customer with a balance, from highest to lowest balance. Read-only.
+  rpc ListReceivablesByCustomer(ListReceivablesByCustomerRequest) returns (ListReceivablesByCustomerResponse);
+  // Record with the collection history (empty without PAYMENTS_READ). Requires RECEIVABLES_READ. NOT_FOUND if the
+  // invoice does not exist in the company, is a draft or is a cash one.
   rpc GetReceivable(GetReceivableRequest) returns (ReceivableResponse);
-  // Saldo pendiente de varios clientes (columna del listado de clientes). Exige RECEIVABLES_READ. Solo lectura.
+  // Outstanding balance of several customers (column in the customer list). Requires RECEIVABLES_READ. Read-only.
   rpc GetCustomerBalances(GetCustomerBalancesRequest) returns (CustomerBalancesResponse);
-  // Registra un cobro. Exige PAYMENTS_CREATE. Idempotente por idempotency_key: repetirlo devuelve el cobro registrado
-  // la primera vez. ALREADY_EXISTS si la factura ya está pagada o si invoice_version no es la vigente.
+  // Records a collection. Requires PAYMENTS_CREATE. Idempotent by idempotency_key: repeating it returns the
+  // collection recorded the first time. ALREADY_EXISTS if the invoice is already paid or invoice_version is not the
+  // current one.
   rpc RegisterPayment(RegisterPaymentRequest) returns (RegisterPaymentResponse);
+  // Records several opening balances (Excel import). Requires RECEIVABLES_MANAGE, and CUSTOMERS_READ to find the
+  // customers. All or nothing: with any invalid row it records none. It skips those that already exist (same customer and
+  // number), so repeating it does not duplicate. They are not sales: no NCF, stock, tax reports or plan limit.
+  rpc ImportOpeningReceivables(ImportOpeningReceivablesRequest) returns (ImportOpeningReceivablesResponse);
+  // Deletes an opening balance without collections. Requires RECEIVABLES_MANAGE. NOT_FOUND if it is not an opening
+  // balance; ALREADY_EXISTS if it already has collections.
+  rpc DeleteOpeningReceivable(DeleteOpeningReceivableRequest) returns (DeleteOpeningReceivableResponse);
+  // Sends the customer an email reminding them of the payment. Requires RECEIVABLES_MANAGE, CUSTOMERS_READ (the email
+  // address is in their record) and a plan that includes it. One per day per receivable. INVALID_ARGUMENT if it was
+  // already sent today, if it has no balance, if the customer has no email address or if the plan does not include it.
+  rpc SendCollectionReminder(SendCollectionReminderRequest) returns (SendCollectionReminderResponse);
+  // The company's automatic payment reminders. They require RECEIVABLES_MANAGE. Turning them on requires a plan that
+  // includes them (INVALID_ARGUMENT); turning them off does not. They start the next day.
+  rpc GetReminderSchedule(GetReminderScheduleRequest) returns (ReminderScheduleResponse);
+  rpc UpdateReminderSchedule(UpdateReminderScheduleRequest) returns (ReminderScheduleResponse);
 }
 
-// Filtro de estado: los tres de pago, u OVERDUE (saldo > 0 y vencimiento anterior a hoy).
+// Status filter: the three payment ones, or OVERDUE (balance > 0 and due date before today).
 enum ReceivableStatusFilter {
-  RECEIVABLE_STATUS_FILTER_UNSPECIFIED = 0;   // Abiertas (saldo > 0), o todas con include_paid
+  RECEIVABLE_STATUS_FILTER_UNSPECIFIED = 0;   // Open ones (balance > 0), or all with include_paid
   RECEIVABLE_STATUS_FILTER_PENDING = 1;
   RECEIVABLE_STATUS_FILTER_PARTIAL = 2;
   RECEIVABLE_STATUS_FILTER_PAID = 3;
   RECEIVABLE_STATUS_FILTER_OVERDUE = 4;
 }
 
-// Tramo por días de atraso (hoy − vencimiento), solo con saldo > 0.
+// Bucket by days overdue (today − due date), only with balance > 0.
 enum ReceivableAging {
-  RECEIVABLE_AGING_UNSPECIFIED = 0;           // Todos
-  RECEIVABLE_AGING_CURRENT = 1;               // Por vencer: vence hoy o después
+  RECEIVABLE_AGING_UNSPECIFIED = 0;           // All
+  RECEIVABLE_AGING_CURRENT = 1;               // Not yet due: due today or later
   RECEIVABLE_AGING_D1_30 = 2;
   RECEIVABLE_AGING_D31_60 = 3;
   RECEIVABLE_AGING_D61_90 = 4;
@@ -47,32 +65,30 @@ enum ReceivableAging {
 }
 
 enum ReceivableSort {
-  RECEIVABLE_SORT_UNSPECIFIED = 0;            // El servicio asume DUE_DATE_ASC
+  RECEIVABLE_SORT_UNSPECIFIED = 0;            // The service assumes DUE_DATE_ASC
   RECEIVABLE_SORT_DUE_DATE_ASC = 1;
   RECEIVABLE_SORT_DUE_DATE_DESC = 2;
   RECEIVABLE_SORT_BALANCE_DESC = 3;
 }
 
-enum PaymentMethod {
-  PAYMENT_METHOD_UNSPECIFIED = 0;             // Inválido
-  PAYMENT_METHOD_CASH = 1;
-  PAYMENT_METHOD_TRANSFER = 2;                // Exige referencia
-  PAYMENT_METHOD_CARD = 3;
-  PAYMENT_METHOD_CHECK = 4;                   // Exige referencia
-}
-
 message ListReceivablesRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  string query = 4;                           // Opcional (máx. 100): número, NCF o cliente; sin acentos
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Optional (max. 100): number, NCF or customer; accent-insensitive
   ReceivableStatusFilter status = 5;
   ReceivableAging aging = 6;
-  string customer_id = 7;                     // UUID; vacío = todos
-  string from = 8;                            // AAAA-MM-DD sobre due_date, inclusive; vacío = sin límite
+  string customer_id = 7;                     // UUID; empty = all
+  string from = 8;                            // YYYY-MM-DD on due_date, inclusive; empty = no limit
   string to = 9;
-  bool include_paid = 10;                     // Solo sin status: incluye las pagadas
+  bool include_paid = 10;                     // Only without status: includes the paid ones
   ReceivableSort sort = 11;
+}
+
+message ListReceivablesByCustomerRequest {
+  int64 company_id = 1;
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
 }
 
 message GetReceivableRequest {
@@ -82,22 +98,82 @@ message GetReceivableRequest {
 
 message GetCustomerBalancesRequest {
   int64 company_id = 1;
-  repeated string customer_ids = 2;           // UUID; entre 1 y 100
+  repeated string customer_ids = 2;           // UUID; between 1 and 100
 }
 
 message RegisterPaymentRequest {
   int64 company_id = 1;
   string invoice_id = 2;
-  string amount = 3;                          // > 0 y <= saldo, 2 decimales
-  string payment_date = 4;                    // >= issue_date y <= hoy
+  string amount = 3;                          // > 0 and <= balance, 2 decimals
+  string payment_date = 4;                    // >= issue_date and <= today
   PaymentMethod method = 5;
-  string reference = 6;                       // Obligatoria con TRANSFER y CHECK (máx. 50)
-  string notes = 7;                           // Opcional (máx. 500)
-  int64 invoice_version = 8;                  // La de la última ficha leída
-  string idempotency_key = 9;                 // UUID obligatorio, uno por intento
+  string reference = 6;                       // Required with TRANSFER and CHECK (max. 50)
+  string notes = 7;                           // Optional (max. 500)
+  int64 invoice_version = 8;                  // That of the last record read
+  string idempotency_key = 9;                 // Required UUID, one per attempt
+  string account_id = 10;                     // Required: active money account that receives the collection
+  // What the customer withheld, within amount; empty or "0.00" if nothing. If it is the whole amount (they only handed
+  // over the certificate) no money comes in and method and account_id are not allowed.
+  string isr_withheld = 11;                   // <= isr_withholdable
+  string itbis_withheld = 12;                 // <= itbis_withholdable
 }
 
-// SENSIBLE: datos fiscales (NCF, importes).
+// SENSITIVE: personal data and amounts.
+message OpeningReceivable {
+  string customer_tax_id = 1;                 // RNC or national ID; takes precedence over the name
+  string customer_name = 2;                   // Required without a document
+  string number = 3;                          // That of the invoice in the previous system (max. 20)
+  string issue_date = 4;                      // <= today
+  string due_date = 5;                        // Empty = issue_date
+  string balance = 6;                         // What is left to collect, > 0
+  string itbis = 7;                           // Part of balance that is ITBIS; empty = 0. The most the customer can withhold
+}
+
+message ImportOpeningReceivablesRequest {
+  int64 company_id = 1;
+  repeated OpeningReceivable rows = 2;        // Between 1 and 100
+  bool validate_only = 3;                     // Checks without recording anything
+}
+
+message ImportOpeningReceivablesResponse {
+  int32 new_count = 1;                        // Recorded; with validate_only, the ones that would be recorded
+  repeated int32 existing_rows = 2;           // Position (0-based) of those skipped because they already existed
+}
+
+message DeleteOpeningReceivableRequest {
+  int64 company_id = 1;
+  string invoice_id = 2;
+}
+
+message DeleteOpeningReceivableResponse {}
+
+message SendCollectionReminderRequest {
+  int64 company_id = 1;
+  string invoice_id = 2;
+  bool include_overdue = 3;                   // Adds the customer's other overdue receivables
+}
+
+// SENSITIVE: customer's email.
+message SendCollectionReminderResponse {
+  string recipient_email = 1;
+  int32 documents = 2;                        // Receivables included in the email (max. 25)
+  string total = 3;                           // Sum of their balances
+  string sent_on = 4;
+}
+
+message GetReminderScheduleRequest { int64 company_id = 1; }
+
+message UpdateReminderScheduleRequest {
+  int64 company_id = 1;
+  repeated sint32 days = 2;                   // Relative to the due date: -3, 0, 3, 7, 15 or 30. Empty turns them off
+}
+
+message ReminderScheduleResponse {
+  repeated sint32 days = 1;                   // From lowest to highest
+  bool included = 2;                          // The plan includes them
+}
+
+// SENSITIVE: fiscal data (NCF, amounts).
 message ReceivableSummary {
   string invoice_id = 1;
   string invoice_number = 2;
@@ -107,38 +183,48 @@ message ReceivableSummary {
   string issue_date = 6;
   string due_date = 7;
   string total = 8;
-  string collected = 9;                       // total − balance
+  string collected = 9;                       // total − credited − balance
   string balance = 10;
   InvoicePaymentStatus payment_status = 11;
-  int32 days_overdue = 12;                    // 0 si está al día o pagada
+  int32 days_overdue = 12;                    // 0 if it is current or paid
+  string credited = 13;                       // Sum of its credit notes
+  string isr_withheld = 14;                   // Withheld by the customer in their payments (included in collected)
+  string itbis_withheld = 15;
+  bool opening_balance = 16;                  // Opening balance: no NCF or invoice in SaniGest
 }
 
-// Cobros: inmutables. created_by es el nombre visible del usuario al registrarlo.
+// Collections: immutable. created_by is the user's display name when recording it.
 message Payment {
   string id = 1;
-  string number = 2;                          // REC-000001, correlativo por empresa
+  string number = 2;                          // REC-000001, sequential per company
   string amount = 3;
   string payment_date = 4;
-  PaymentMethod method = 5;
-  string reference = 6;                       // Vacío si no tiene
+  PaymentMethod method = 5;                   // UNSPECIFIED: the whole amount is withholding
+  string reference = 6;                       // Empty if they have none
   string notes = 7;
   string created_by = 8;
   google.protobuf.Timestamp created_at = 9;
+  string isr_withheld = 10;                   // "0.00" if the customer withheld nothing
+  string itbis_withheld = 11;
+  string received = 12;                       // amount − what was withheld: the money that came in
 }
 
 message ReceivableResponse {
   ReceivableSummary receivable = 1;
   int64 invoice_version = 2;
-  repeated Payment payments = 3;              // Del más antiguo al más reciente; vacío sin PAYMENTS_READ
+  repeated Payment payments = 3;              // From oldest to most recent; empty without PAYMENTS_READ
+  string isr_withholdable = 4;                // The most the customer can still withhold
+  string itbis_withholdable = 5;
+  string last_reminder_on = 6;                // Last payment reminder sent; empty if none
 }
 
 message CustomerBalance {
   string customer_id = 1;
-  string outstanding = 2;                     // "0.00" si no debe nada o si el cliente no existe en la empresa
+  string outstanding = 2;                     // "0.00" if they owe nothing or if the customer does not exist in the company
 }
 
 message CustomerBalancesResponse {
-  repeated CustomerBalance balances = 1;      // Uno por cliente pedido, sin repetidos y en el mismo orden
+  repeated CustomerBalance balances = 1;      // One per requested customer, without duplicates and in the same order
 }
 
 message RegisterPaymentResponse {
@@ -146,9 +232,11 @@ message RegisterPaymentResponse {
   string balance = 2;
   InvoicePaymentStatus payment_status = 3;
   int64 invoice_version = 4;
+  string isr_withheld = 5;                    // Of the invoice, with this collection
+  string itbis_withheld = 6;
 }
 
-// Sumas sobre todas las cuentas del filtro (no solo la página).
+// Sums over all the receivables in the filter (not just the page).
 message ReceivableTotals {
   string outstanding = 1;
   string overdue = 2;                         // outstanding − current
@@ -157,11 +245,35 @@ message ReceivableTotals {
   string d31_60 = 5;
   string d61_90 = 6;
   string d90_plus = 7;
-  string collected_in_range = 8;              // Cobros con payment_date entre from y to (búsqueda y cliente)
+  string collected_in_range = 8;              // Collections with payment_date between from and to (search and customer)
 }
 
 message ListReceivablesResponse {
   repeated ReceivableSummary receivables = 1;
   InvoicePageInfo page = 2;
   ReceivableTotals summary = 3;
+}
+
+// Outstanding balance split by days overdue.
+message AgingAmounts {
+  string outstanding = 1;
+  string overdue = 2;                         // outstanding − current
+  string current = 3;
+  string d1_30 = 4;
+  string d31_60 = 5;
+  string d61_90 = 6;
+  string d90_plus = 7;
+}
+
+message CustomerAgingRow {
+  string customer_id = 1;
+  string customer_name = 2;                    // As shown on their documents
+  AgingAmounts amounts = 3;
+}
+
+message ListReceivablesByCustomerResponse {
+  repeated CustomerAgingRow customers = 1;
+  InvoicePageInfo page = 2;
+  AgingAmounts summary = 3;                   // All the customers, not just the page
+  string as_of = 4;                           // The "today" used to calculate the days overdue (YYYY-MM-DD)
 }

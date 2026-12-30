@@ -45,9 +45,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.QueryTimeoutException;
 
 /**
- * AcceptInvitation en la capa gRPC: fachada real (identidad fuera de la transacción, métricas) con el resolver y
- * AcceptInvitationService simulados. Las reglas de negocio se prueban contra PostgreSQL en
- * {@code AcceptInvitationGrpcIntegrationTest}; aquí, traducción, códigos y terminación única.
+ * AcceptInvitation in the gRPC layer: real facade (identity outside the transaction, metrics) with the resolver
+ * and AcceptInvitationService simulated. The business rules are tested against PostgreSQL in
+ * {@code AcceptInvitationGrpcIntegrationTest}; here, translation, codes and single termination.
  */
 class CompanyGrpcServiceAcceptInvitationTest {
 
@@ -85,7 +85,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         assertEquals(INVITATION.toString(), response.getInvitationId());
         assertEquals(MEMBERSHIP.toString(), response.getMembershipId());
         assertEquals(10L, response.getCompanyId());
-        assertEquals(USER.toString(), response.getUserId(), "UUID interno, no el sub de Keycloak");
+        assertEquals(USER.toString(), response.getUserId(), "Internal UUID, not the Keycloak sub");
         assertEquals(com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_ACCOUNTANT, response.getRole());
         assertEquals(com.sanigest.contract.company.v1.MembershipStatus.MEMBERSHIP_STATUS_ACTIVE, response.getMembershipStatus());
         assertEquals(com.sanigest.contract.company.v1.InvitationStatus.INVITATION_STATUS_ACCEPTED, response.getInvitationStatus());
@@ -96,7 +96,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         order.verify(resolver).resolveWithTokenEmail();
         order.verify(acceptService).acceptInvitation(command.capture(), eq(IDENTITY));
         assertEquals(INVITATION, command.getValue().invitationId());
-        assertEquals(TOKEN, command.getValue().token(), "El token llega intacto al servicio");
+        assertEquals(TOKEN, command.getValue().token(), "The token reaches the service intact");
         verify(resolver, never()).resolve();
         verifyNoInteractions(companyService, invitationService);
         assertEquals(1.0, meters.get(InvitationAcceptanceMetrics.SUCCESS).tag("replayed", "false").counter().count());
@@ -111,7 +111,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
 
         assertEquals(List.of("next", "completed"), observer.events);
         assertEquals(com.sanigest.contract.company.v1.MembershipStatus.MEMBERSHIP_STATUS_SUSPENDED,
-            observer.value.getMembershipStatus(), "No se presenta como ACTIVE una membresía suspendida");
+            observer.value.getMembershipStatus(), "A suspended membership is not presented as ACTIVE");
         assertEquals(1.0, meters.get(InvitationAcceptanceMetrics.SUCCESS).tag("replayed", "true").counter().count());
     }
 
@@ -132,8 +132,8 @@ class CompanyGrpcServiceAcceptInvitationTest {
     @CsvSource({
         "UNAUTHENTICATED,   UNAUTHENTICATED,   Se requiere autenticación",
         "PERMISSION_DENIED, PERMISSION_DENIED, La cuenta no se encuentra activa",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Debe verificar su correo electrónico",
-        "PERMISSION_DENIED, PERMISSION_DENIED, El correo de su sesión no coincide con su perfil. Cierre sesión e inicie sesión nuevamente",
+        "PERMISSION_DENIED, PERMISSION_DENIED, Debes verificar tu correo electrónico",
+        "PERMISSION_DENIED, PERMISSION_DENIED, El correo de tu sesión no coincide con tu perfil. Cierra la sesión e iníciala de nuevo",
         "NOT_FOUND,         NOT_FOUND,         Perfil de usuario no encontrado",
         "UNAVAILABLE,       UNAVAILABLE,       El servicio de usuarios no está disponible",
         "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, El servicio de usuarios no respondió a tiempo",
@@ -151,11 +151,11 @@ class CompanyGrpcServiceAcceptInvitationTest {
 
     @ParameterizedTest
     @CsvSource({
-        // Inexistente, token incorrecto y destinatario distinto: el mismo error.
-        "PERMISSION_DENIED, PERMISSION_DENIED, La invitación no es válida o no corresponde a su cuenta",
+        // Nonexistent, wrong token and different recipient: the same error.
+        "PERMISSION_DENIED, PERMISSION_DENIED, La invitación no es válida o no corresponde a tu cuenta",
         "ALREADY_EXISTS,    ALREADY_EXISTS,    Ya es miembro de esta empresa",
         "ALREADY_EXISTS,    ALREADY_EXISTS,    La invitación ya fue aceptada",
-        "ALREADY_EXISTS,    ALREADY_EXISTS,    La invitación fue modificada por otra operación; intente nuevamente",
+        "ALREADY_EXISTS,    ALREADY_EXISTS,    La invitación fue modificada por otra operación; inténtalo de nuevo",
         "PERMISSION_DENIED, PERMISSION_DENIED, Su membresía en esta empresa no está activa",
     })
     void businessRuleErrorsAreMappedWithoutChange(ErrorCode code, Status.Code expected, String message) {
@@ -179,7 +179,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
 
         var error = call(validRequest()).error();
 
-        assertEquals(Status.Code.INVALID_ARGUMENT, error.getStatus().getCode(), "Catálogo sin FAILED_PRECONDITION");
+        assertEquals(Status.Code.INVALID_ARGUMENT, error.getStatus().getCode(), "Catalog without FAILED_PRECONDITION");
     }
 
     @Test
@@ -210,19 +210,20 @@ class CompanyGrpcServiceAcceptInvitationTest {
         assertEquals(Status.Code.INVALID_ARGUMENT, error.getStatus().getCode());
         String details = error.getStatus().getDescription();
         assertTrue(details.contains("invitationId:") && details.contains("token:"), details);
-        assertFalse(details.contains("corto"), "No repite el token recibido");
+        assertFalse(details.contains("corto"), "It does not repeat the received token");
         verifyNoInteractions(resolver, acceptService);
     }
 
     @Test
     void doesNotPublishEventsOrSendEmails() {
-        // El servicio gRPC no tiene dependencias de outbox, Kafka ni correo: solo la fachada y el mapper.
+        // The gRPC service has no outbox, Kafka or email dependencies: only the facade and the mapper.
         for (var field : CompanyGrpcService.class.getDeclaredFields()) {
             String type = field.getType().getName().toLowerCase();
             assertFalse(type.contains("outbox") || type.contains("kafka") || type.contains("mail"), type);
         }
-        // La aceptación solo registra el cierre de la invitación en el outbox (misma transacción, sin token): nunca
-        // publica en Kafka, envía correo ni cifra. El único colaborador de outbox admitido es InvitationDeliveryOutbox.
+        // The acceptance only records the invitation's closing in the outbox (same transaction, without the token): it
+        // never publishes to Kafka, sends email or encrypts. The only outbox collaborator allowed is
+        // InvitationDeliveryOutbox.
         for (var field : AcceptInvitationService.class.getDeclaredFields()) {
             if (field.getType() == com.sanigest.company.service.InvitationDeliveryOutbox.class) {
                 continue;
@@ -247,7 +248,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         return observer;
     }
 
-    /** Registra el orden de las señales para verificar que hay exactamente una terminación. */
+    /** Records the order of the signals to verify there is exactly one termination. */
     private static final class RecordingObserver implements StreamObserver<AcceptInvitationResponse> {
         final List<String> events = new ArrayList<>();
         AcceptInvitationResponse value;
@@ -258,7 +259,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         @Override public void onCompleted() { events.add("completed"); }
 
         StatusRuntimeException error() {
-            assertEquals(List.of("error"), events, "Tras onError no hay onNext ni onCompleted");
+            assertEquals(List.of("error"), events, "After onError there is no onNext or onCompleted");
             return assertInstanceOf(StatusRuntimeException.class, failure);
         }
     }

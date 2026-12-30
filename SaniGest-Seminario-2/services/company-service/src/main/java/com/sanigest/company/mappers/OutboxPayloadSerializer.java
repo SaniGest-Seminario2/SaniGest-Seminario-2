@@ -6,9 +6,9 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Serializa contratos de eventos a JSON con un mapper propio, independiente de la configuración web, para que
- * el formato del evento no cambie si se ajusta {@code spring.jackson.*}. Formato: fechas ISO-8601 (UTC), UUID
- * como texto, componentes de record como propiedades. Siempre produce un objeto JSON.
+ * Serializes event contracts to JSON with its own mapper, independent of the web configuration, so that the
+ * event's format does not change if {@code spring.jackson.*} is adjusted. Format: ISO-8601 dates (UTC), UUIDs
+ * as text, record components as properties. It always produces a JSON object.
  */
 @Component
 public class OutboxPayloadSerializer {
@@ -19,12 +19,12 @@ public class OutboxPayloadSerializer {
         try {
             String json = mapper.writeValueAsString(payload);
             if (!mapper.readTree(json).isObject()) {
-                throw new OutboxSerializationException("El payload del evento debe ser un objeto JSON");
+                throw new OutboxSerializationException("The event payload must be a JSON object");
             }
             return json;
         } catch (JacksonException e) {
-            // Sin el mensaje de Jackson: podría incluir fragmentos del payload.
-            throw new OutboxSerializationException("No se pudo serializar el payload del evento");
+            // Without Jackson's message: it could include fragments of the payload.
+            throw new OutboxSerializationException("Could not serialize the event payload");
         }
     }
 

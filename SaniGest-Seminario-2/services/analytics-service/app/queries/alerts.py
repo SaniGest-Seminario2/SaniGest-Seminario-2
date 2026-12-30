@@ -1,9 +1,10 @@
-"""Alertas del dashboard: caída de ventas y clientes que dejaron de comprar.
+"""Dashboard alerts: sales drop and customers who stopped buying.
 
-- Caída: las ventas de los últimos ``RECENT_DAYS`` días completos (sin hoy) quedan un 30 % o más por debajo del ritmo de
-  los ``BASELINE_DAYS`` anteriores. Son semanas enteras: ambos períodos tienen los mismos días de la semana.
-- Cliente que dejó de comprar: tenía un hábito (``MIN_PURCHASE_DAYS`` días de compra en el último año) y lleva sin
-  comprar más de ``SILENCE_FACTOR`` veces su intervalo habitual, y nunca menos de ``MIN_SILENCE_DAYS`` días.
+- Drop: the sales of the last ``RECENT_DAYS`` full days (excluding today) are 30% or more below the pace of the previous
+  ``BASELINE_DAYS``. They are whole weeks: both periods have the same days of the week.
+- Customer who stopped buying: they had a habit (``MIN_PURCHASE_DAYS`` days with purchases in the last year) and have
+  gone without buying for more than ``SILENCE_FACTOR`` times their usual interval, and never less than
+  ``MIN_SILENCE_DAYS`` days.
 """
 
 from collections.abc import Mapping
@@ -32,12 +33,12 @@ MAX_CUSTOMERS = 10
 class SalesDrop:
     period: DateRange
     total: Decimal
-    expected: Decimal  # lo que se habría vendido al ritmo anterior
+    expected: Decimal  # what would have been sold at the previous pace
 
 
 @dataclass(frozen=True)
 class SalesCheck:
-    evaluated: bool  # False: historial insuficiente para comparar
+    evaluated: bool  # False: not enough history to compare
     drop: SalesDrop | None = None
 
 
@@ -52,7 +53,7 @@ class InactiveCustomer:
 
 @dataclass(frozen=True)
 class InactiveCustomers:
-    count: int  # todos, aunque la lista se limite a MAX_CUSTOMERS
+    count: int  # all of them, even though the list is limited to MAX_CUSTOMERS
     customers: list[InactiveCustomer]
 
 
@@ -80,7 +81,7 @@ async def sales_check(conn: AsyncConnection, company_id: int, today: date) -> Sa
 
 
 async def inactive_customers(conn: AsyncConnection, company_id: int, today: date) -> InactiveCustomers:
-    """Primero los que más compraban. Varias facturas el mismo día cuentan como un solo día de compra."""
+    """Those who bought the most first. Several invoices on the same day count as a single purchase day."""
     cur = await conn.execute(
         """
         WITH habits AS (

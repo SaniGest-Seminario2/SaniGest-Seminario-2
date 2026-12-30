@@ -4,12 +4,12 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 /**
- * Transición de estado inválida de una invitación. El mensaje es seguro para el cliente: nunca incluye
- * tokens, hashes ni identificadores.
+ * Invalid status transition of an invitation. The message is safe for the client: it never includes
+ * tokens, hashes or identifiers.
  * <p>
- * Se clasifica como {@link ErrorCode#INVALID_ARGUMENT} porque el catálogo compartido todavía no tiene un
- * código de precondición fallida; {@link #getReason()} permite a los futuros casos de uso distinguir el
- * motivo sin analizar el mensaje.
+ * It is classified as {@link ErrorCode#INVALID_ARGUMENT} because the shared catalog does not have a
+ * failed precondition code yet; {@link #getReason()} lets future use cases tell the reason without
+ * parsing the message.
  */
 public class InvitationStateException extends ServiceException {
 

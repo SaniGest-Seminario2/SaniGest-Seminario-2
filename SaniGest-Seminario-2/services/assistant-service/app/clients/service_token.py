@@ -1,7 +1,8 @@
-"""Credencial client credentials propia (``x-service-authorization`` hacia otros servicios).
+"""Its own client credentials (``x-service-authorization`` to other services).
 
-Equivale a ``ServiceTokenProvider`` de Java: pide el token a Keycloak, lo guarda hasta poco antes de que venza y lo
-renueva bajo un candado (una sola petición aunque lleguen varias llamadas a la vez). El secreto nunca se registra.
+Equivalent to Java's ``ServiceTokenProvider``: it requests the token from Keycloak, keeps it until shortly before
+it expires and renews it under a lock (a single request even if several calls arrive at once). The secret is never
+logged.
 """
 
 import asyncio
@@ -45,7 +46,7 @@ class ServiceTokenProvider:
                 body = response.json()
                 token, expires_in = body["access_token"], int(body.get("expires_in", 60))
             except (httpx.HTTPError, KeyError, ValueError) as e:
-                raise ServiceTokenError(f"No se pudo obtener la credencial de servicio ({type(e).__name__})") from None
+                raise ServiceTokenError(f"Could not obtain the service credential ({type(e).__name__})") from None
             self._token = token
             self._expires_at = time.monotonic() + max(expires_in - _RENEW_BEFORE_SECONDS, 1)
             return token

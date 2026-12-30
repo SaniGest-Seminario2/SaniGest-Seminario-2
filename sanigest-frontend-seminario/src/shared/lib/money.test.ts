@@ -17,34 +17,34 @@ describe('normalizeMoney', () => {
     expect(normalizeMoney(input)).toBe(expected)
   })
 
-  it('redondea HALF_UP sobre la cadena, sin pasar por double', () => {
-    expect(normalizeMoney('1.005')).toBe('1.01') // parseFloat daría 1.00
+  it('rounds HALF_UP on the string, without going through double', () => {
+    expect(normalizeMoney('1.005')).toBe('1.01') // parseFloat would give 1.00
     expect(normalizeMoney('1.004')).toBe('1.00')
     expect(normalizeMoney('9.995')).toBe('10.00')
     expect(normalizeMoney('99999999999.999')).toBe('100000000000.00')
-    expect(normalizeMoney('12345678901234567.89')).toBe('12345678901234567.89') // sin pérdida de precisión
+    expect(normalizeMoney('12345678901234567.89')).toBe('12345678901234567.89') // without loss of precision
   })
 
-  it.each(['-1', 'abc', '1.2.3', '1e3'])('rechaza %j', (input) => {
+  it.each(['-1', 'abc', '1.2.3', '1e3'])('rejects %j', (input) => {
     expect(normalizeMoney(input)).toBeNull()
   })
 })
 
 describe('formatMoney', () => {
-  it('formatea en es-DO con prefijo', () => {
+  it('formats in es-DO with a prefix', () => {
     expect(formatMoney('1234.5')).toBe('RD$ 1,234.50')
     expect(formatMoney('0')).toBe('RD$ 0.00')
     expect(formatMoney('1234567.891')).toBe('RD$ 1,234,567.89')
     expect(formatMoneyAmount('999')).toBe('999.00')
   })
 
-  it('devuelve tal cual un valor inválido', () => {
+  it('returns an invalid value as is', () => {
     expect(formatMoneyAmount('abc')).toBe('abc')
   })
 })
 
 describe('sanitizeMoneyDraft', () => {
-  it('deja dígitos, un punto y hasta 2 decimales', () => {
+  it('leaves digits, one point and up to 2 decimals', () => {
     expect(sanitizeMoneyDraft('1,234.5')).toBe('1234.5')
     expect(sanitizeMoneyDraft('-12')).toBe('12')
     expect(sanitizeMoneyDraft('1.234')).toBe('1.23')

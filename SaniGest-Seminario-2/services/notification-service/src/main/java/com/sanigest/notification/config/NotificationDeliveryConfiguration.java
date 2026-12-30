@@ -9,10 +9,11 @@ import org.springframework.boot.mail.autoconfigure.MailProperties;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Registra {@link NotificationDeliveryProperties} y comprueba al arrancar que el lease cubre con margen el envío SMTP más
- * lento posible ({@code mail.smtp.connectiontimeout + timeout + writetimeout}, validados por {@link MailConfiguration}).
- * El lease no sustituye a esos timeouts de infraestructura: solo debe ser mayor que ellos, para que una entrega en curso
- * no pierda su reclamación mientras habla con el servidor.
+ * Registers {@link NotificationDeliveryProperties} and checks on startup that the lease covers, with a margin, the
+ * slowest possible SMTP send ({@code mail.smtp.connectiontimeout + timeout + writetimeout}, validated by
+ * {@link MailConfiguration}).
+ * The lease does not replace those infrastructure timeouts: it only has to be longer than them, so that a delivery in
+ * progress does not lose its claim while talking to the server.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(NotificationDeliveryProperties.class)
@@ -24,16 +25,16 @@ public class NotificationDeliveryConfiguration {
                                              MailProperties mailProperties) {
         delivery.requireLeaseCovers(smtpWorstCase(mailProperties));
         if (delivery.enabled() && !mail.enabled()) {
-            log.warn("notification.delivery.enabled=true pero notification.mail.enabled=false: el Delivery Worker no se "
-                + "activa y las notificaciones quedan PENDING (sin consumir intentos)");
+            log.warn("notification.delivery.enabled=true but notification.mail.enabled=false: the Delivery Worker does not "
+                + "start and the notifications stay PENDING (without using up attempts)");
         } else if (delivery.enabled()) {
-            log.info("Delivery Worker habilitado: modo {}, max-concurrency={}, batch-size={}, lease={}, max-attempts={}, "
+            log.info("Delivery Worker enabled: mode {}, max-concurrency={}, batch-size={}, lease={}, max-attempts={}, "
                     + "retry-ambiguous-delivery={}", mail.mode(), delivery.maxConcurrency(), delivery.batchSize(),
                 delivery.leaseDuration(), delivery.maxAttempts(), delivery.retryAmbiguousDelivery());
         }
     }
 
-    /** Suma de los timeouts SMTP en milisegundos ({@link MailConfiguration} ya exige que sean positivos). */
+    /** Sum of the SMTP timeouts in milliseconds ({@link MailConfiguration} already requires them to be positive). */
     static Duration smtpWorstCase(MailProperties mail) {
         long total = 0;
         for (String key : MailConfiguration.REQUIRED_TIMEOUTS) {
@@ -41,7 +42,7 @@ public class NotificationDeliveryConfiguration {
             try {
                 total += value == null ? 0 : Math.max(0, Long.parseLong(value.strip()));
             } catch (NumberFormatException e) {
-                // MailConfiguration rechaza el valor al arrancar.
+                // MailConfiguration rejects the value on startup.
             }
         }
         return Duration.ofMillis(total);

@@ -33,18 +33,20 @@ import com.sanigest.company.policy.OutboxRetryPolicy;
 import com.sanigest.company.service.OutboxStateService;
 
 /**
- * Publica en Kafka los eventos del outbox con entrega <b>at-least-once</b>.
+ * Publishes the outbox events to Kafka with <b>at-least-once</b> delivery.
  * <ol>
- *   <li>Reclama como máximo la capacidad libre ({@code max-concurrency} menos las publicaciones en curso),
- *       en una transacción corta ({@link OutboxClaimService}).</li>
- *   <li>Publica cada evento en un executor dedicado y acotado, fuera de toda transacción, enviando el JSON
- *       almacenado tal cual, con {@code partitionKey} como clave y sin descifrar nada.</li>
- *   <li>Espera la confirmación de Kafka con {@code publish-timeout}.</li>
- *   <li>Registra el resultado en otra transacción corta ({@link OutboxStateService}), condicionada al
- *       {@code claimId}: un resultado de una reclamación ya sustituida se descarta.</li>
+ *   <li>It claims at most the free capacity ({@code max-concurrency} minus the publications in progress),
+ *       in a short transaction ({@link OutboxClaimService}).</li>
+ *   <li>It publishes each event on a dedicated, bounded executor, outside any transaction, sending the
+ *   stored
+ *       JSON as is, with {@code partitionKey} as the key and without decrypting anything.</li>
+ *   <li>It waits for Kafka's confirmation with {@code publish-timeout}.</li>
+ *   <li>It records the result in another short transaction ({@link OutboxStateService}), conditioned on
+ *   the
+ *       {@code claimId}: a result of an already replaced claim is discarded.</li>
  * </ol>
- * Si el proceso cae entre la confirmación de Kafka y la actualización en PostgreSQL, el lease vence y el
- * evento se publica de nuevo con el mismo eventId: los consumidores deben deduplicar.
+ * If the process crashes between Kafka's confirmation and the update in PostgreSQL, the lease expires and
+ * the event is published again with the same eventId: consumers must deduplicate.
  */
 @Component
 public class OutboxPublisher implements SmartLifecycle {
@@ -71,19 +73,19 @@ public class OutboxPublisher implements SmartLifecycle {
                            OutboxMetrics metrics, Clock clock) {
         this(messaging::getObject, claimService, stateService, retryPolicy, properties, metrics, clock,
             newExecutor(properties.maxConcurrency()), new OutboxLogThrottle(Duration.ofMinutes(1), clock));
-        // El timeout externo debe superar el tiempo en que Kafka resuelve el envío por sí mismo; si no,
-        // casi todos los fallos serían timeouts ambiguos en lugar de errores concretos del cliente.
+        // The external timeout must exceed the time in which Kafka resolves the send on its own;
+        // otherwise, almost all failures would be ambiguous timeouts instead of specific client errors.
         Duration kafkaCompletion = kafkaProperties.producer().worstCaseCompletion();
         if (properties.publishTimeout().compareTo(kafkaCompletion) <= 0) {
             executor.shutdownNow();
-            throw new IllegalArgumentException("company.outbox.publisher.publish-timeout debe superar "
+            throw new IllegalArgumentException("company.outbox.publisher.publish-timeout must exceed "
                 + "company.kafka.producer.max-block + delivery-timeout (" + kafkaCompletion + ")");
         }
     }
 
     /**
-     * Las pruebas inyectan el {@code MessagingService} y el executor. El {@code Supplier} permite crear el
-     * productor de forma perezosa: si Kafka no resuelve al arrancar, el servicio arranca igualmente.
+     * The tests inject the {@code MessagingService} and the executor. The {@code Supplier} allows creating
+     * the producer lazily: if Kafka does not resolve on startup, the service starts anyway.
      */
     public OutboxPublisher(Supplier<MessagingService> messaging, OutboxClaimService claimService,
                     OutboxStateService stateService, OutboxRetryPolicy retryPolicy,
@@ -103,9 +105,10 @@ public class OutboxPublisher implements SmartLifecycle {
     }
 
     /**
-     * Una ronda: reclama según la capacidad libre y encola la publicación de cada evento. No espera a Kafka.
+     * One round: it claims according to the free capacity and queues each event's publication. It does not
+     * wait for Kafka.
      *
-     * @return eventos reclamados en esta ronda
+     * @return events claimed in this round
      */
     public int publishAvailableEvents() {
         if (stopping) {
@@ -125,7 +128,7 @@ public class OutboxPublisher implements SmartLifecycle {
             try {
                 claimed = claimService.claimAvailableEvents(limit);
             } catch (RuntimeException error) {
-                throttle.warn(log, "claim", "Outbox: no se pudieron reclamar eventos ({})", error.getClass().getSimpleName());
+                throttle.warn(log, "claim", "Outbox: could not claim events ({})", error.getClass().getSimpleName());
                 return 0;
             }
             for (OutboxClaimedEvent event : claimed) {
@@ -139,8 +142,8 @@ public class OutboxPublisher implements SmartLifecycle {
                     });
                     reserved--;
                 } catch (RejectedExecutionException rejected) {
-                    // Apagado en curso: el evento sigue PROCESSING y se recuperará al vencer su lease.
-                    log.info("Outbox: publicación no iniciada por apagado; eventId={} se recuperará por lease", event.eventId());
+                    // Shutdown in progress: the event is still PROCESSING and will be recovered when its lease expires.
+                    log.info("Outbox: publication not started due to shutdown; eventId={} will be recovered by lease", event.eventId());
                 }
             }
             return claimed.size();
@@ -155,14 +158,14 @@ public class OutboxPublisher implements SmartLifecycle {
         try {
             return messaging.get();
         } catch (RuntimeException error) {
-            // Sin productor no se reclama nada: no se consumen intentos mientras Kafka no es alcanzable.
-            throttle.warn(log, "producer", "Outbox: productor Kafka no disponible ({}); se reintentará",
+            // Without a producer nothing is claimed: no attempts are consumed while Kafka is not reachable.
+            throttle.warn(log, "producer", "Outbox: Kafka producer unavailable ({}); it will be retried",
                 error.getClass().getSimpleName());
             return null;
         }
     }
 
-    /** Publica un evento y registra el resultado. Se ejecuta en el executor dedicado, sin transacción. */
+    /** Publishes an event and records the result. It runs on the dedicated executor, without a transaction. */
     void process(OutboxClaimedEvent event, MessagingService service) {
         long start = System.nanoTime();
         Throwable failure = null;
@@ -171,10 +174,10 @@ public class OutboxPublisher implements SmartLifecycle {
                 .toCompletableFuture()
                 .get(properties.publishTimeout().toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException interrupted) {
-            // Apagado forzado: no se marca nada; el lease vencerá y el evento se recuperará.
+            // Forced shutdown: nothing is marked; the lease will expire and the event will be recovered.
             Thread.currentThread().interrupt();
             metrics.publishDuration(elapsed(start), "interrupted");
-            log.info("Outbox: publicación interrumpida; eventId={} se recuperará por lease", event.eventId());
+            log.info("Outbox: publication interrupted; eventId={} will be recovered by lease", event.eventId());
             return;
         } catch (ExecutionException | TimeoutException error) {
             failure = error;
@@ -194,17 +197,17 @@ public class OutboxPublisher implements SmartLifecycle {
         metrics.published();
         try {
             if (stateService.markPublished(event.eventId(), event.claimId())) {
-                log.debug("Outbox: publicado eventId={} eventType={} attempts={}", event.eventId(), event.eventType(), event.attempts());
+                log.debug("Outbox: published eventId={} eventType={} attempts={}", event.eventId(), event.eventType(), event.attempts());
             } else {
-                // La confirmación llegó tarde: otro worker ya reclamó el evento (lo publicará otra vez) o ya lo
-                // cerró. No se sobrescribe su estado.
+                // The confirmation arrived late: another worker already claimed the event (it will publish it
+                // again) or already closed it. Its status is not overwritten.
                 metrics.staleClaim();
-                log.warn("Outbox: confirmación de una reclamación obsoleta descartada; eventId={}", event.eventId());
+                log.warn("Outbox: confirmation of a stale claim discarded; eventId={}", event.eventId());
             }
         } catch (RuntimeException error) {
-            // Kafka confirmó pero PostgreSQL no registró el resultado: el lease vencerá y el evento se volverá
-            // a publicar con el mismo eventId (duplicado que el consumidor debe tolerar).
-            throttle.warn(log, "state", "Outbox: no se pudo marcar PUBLISHED ({}); eventId={} se recuperará por lease",
+            // Kafka confirmed but PostgreSQL did not record the result: the lease will expire and the event
+            // will be published again with the same eventId (a duplicate the consumer must tolerate).
+            throttle.warn(log, "state", "Outbox: could not mark PUBLISHED ({}); eventId={} will be recovered by lease",
                 error.getClass().getSimpleName(), event.eventId());
         }
     }
@@ -219,12 +222,12 @@ public class OutboxPublisher implements SmartLifecycle {
                         metrics.retried(retry.code());
                         if (classification.kind() == OutboxRetryPolicy.Kind.OPERATIONAL) {
                             throttle.error(log, "operational:" + OutboxMetrics.tag(retry.code()),
-                                "Outbox: error operativo de Kafka ({}); requiere revisión de configuración o permisos", retry.code());
+                                "Outbox: Kafka operational error ({}); configuration or permissions need review", retry.code());
                         } else {
                             throttle.warn(log, "retry:" + OutboxMetrics.tag(retry.code()),
-                                "Outbox: publicación fallida ({}); reintento programado", retry.code());
+                                "Outbox: publication failed ({}); retry scheduled", retry.code());
                         }
-                        log.debug("Outbox: reintento eventId={} attempts={} delay={}", event.eventId(), event.attempts(), retry.delay());
+                        log.debug("Outbox: retry eventId={} attempts={} delay={}", event.eventId(), event.attempts(), retry.delay());
                     } else {
                         staleResult(event);
                     }
@@ -232,7 +235,7 @@ public class OutboxPublisher implements SmartLifecycle {
                 case OutboxRetryPolicy.Fail fail -> {
                     if (stateService.markFailed(event.eventId(), event.claimId(), fail.code())) {
                         metrics.failed(fail.code());
-                        log.error("Outbox: evento en FAILED; eventId={} eventType={} aggregateType={} attempts={} error={}",
+                        log.error("Outbox: event in FAILED; eventId={} eventType={} aggregateType={} attempts={} error={}",
                             event.eventId(), event.eventType(), event.aggregateType(), event.attempts(), fail.code());
                     } else {
                         staleResult(event);
@@ -240,23 +243,23 @@ public class OutboxPublisher implements SmartLifecycle {
                 }
             }
         } catch (RuntimeException error) {
-            throttle.warn(log, "state", "Outbox: no se pudo registrar el fallo ({}); eventId={} se recuperará por lease",
+            throttle.warn(log, "state", "Outbox: could not record the failure ({}); eventId={} will be recovered by lease",
                 error.getClass().getSimpleName(), event.eventId());
         }
     }
 
     private void staleResult(OutboxClaimedEvent event) {
         metrics.staleClaim();
-        log.warn("Outbox: resultado de una reclamación obsoleta descartado; eventId={}", event.eventId());
+        log.warn("Outbox: result of a stale claim discarded; eventId={}", event.eventId());
     }
 
-    /** Publicaciones en curso. */
+    /** Publications in progress. */
     public int inFlight() {
         return properties.maxConcurrency() - slots.availablePermits();
     }
 
-    // --- Ciclo de vida: Spring detiene los SmartLifecycle antes de destruir beans, así que las publicaciones
-    // en curso terminan (o se interrumpen) antes de cerrar el productor Kafka.
+    // --- Life cycle: Spring stops the SmartLifecycles before destroying beans, so the publications in
+    // progress finish (or are interrupted) before the Kafka producer is closed.
 
     @Override
     public void start() {
@@ -269,7 +272,7 @@ public class OutboxPublisher implements SmartLifecycle {
         executor.shutdown();
         try {
             if (!executor.awaitTermination(properties.shutdownTimeout().toMillis(), TimeUnit.MILLISECONDS)) {
-                log.warn("Outbox: publicaciones en curso sin terminar al apagar; se recuperarán por lease");
+                log.warn("Outbox: publications in progress not finished at shutdown; they will be recovered by lease");
                 executor.shutdownNow();
                 executor.awaitTermination(1, TimeUnit.SECONDS);
             }
@@ -297,7 +300,7 @@ public class OutboxPublisher implements SmartLifecycle {
             thread.setDaemon(true);
             return thread;
         };
-        // La cola nunca supera max-concurrency: solo se encola lo que cabe en los permisos del semáforo.
+        // The queue never exceeds max-concurrency: only what fits in the semaphore's permits is queued.
         return new ThreadPoolExecutor(threads, threads, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(), factory);
     }
 }

@@ -3,9 +3,12 @@ package com.sanigest.catalog.grpc;
 import com.sanigest.catalog.mappers.ProductGrpcMapper;
 import com.sanigest.catalog.metrics.CatalogOperationMetrics;
 import com.sanigest.catalog.service.ProductFacade;
+import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
@@ -17,6 +20,7 @@ import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReleaseStockResponse;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockResponse;
+import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
@@ -33,21 +37,24 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC. El JWT ya fue validado por {@code GrpcAuthenticationInterceptor} y el servicio llamante por
- * {@code ServiceAuthenticationInterceptor}; aquí se reenvía ese mismo JWT a User, Company y Purchasing Service.
+ * gRPC entry layer. {@code GrpcAuthenticationInterceptor} already validated the JWT and
+ * {@code ServiceAuthenticationInterceptor} the calling service; here that same JWT is forwarded to User, Company
+ * and Purchasing Service.
  * <p>
- * Solo se registran IDs, códigos y duración: nunca costos ni precios.
+ * Only IDs, codes and duration are logged: never costs or prices.
  */
 @Component
 public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBase {
 
     private static final Logger log = LoggerFactory.getLogger(ProductGrpcService.class);
     private static final String CREATE = "CreateProduct";
+    private static final String IMPORT = "ImportProducts";
     private static final String LIST = "ListProducts";
     private static final String SUMMARY = "GetProductSummary";
     private static final String GET = "GetProduct";
     private static final String UPDATE = "UpdateProduct";
     private static final String MOVEMENTS = "ListStockMovements";
+    private static final String ADJUST = "AdjustStock";
     private static final String RESERVE = "ReserveStock";
     private static final String RELEASE = "ReleaseStock";
 
@@ -61,13 +68,27 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
         this.metrics = metrics;
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
     @Override
     public void createProduct(CreateProductRequest request, StreamObserver<ProductResponse> observer) {
         GrpcUnaryHandler.unary(log, CREATE, observer,
             () -> mapper.toResponse(products.create(mapper.toCommand(request), authorization())),
             listener(CREATE, response ->
                 log.info("CreateProduct: companyId={}, productId={}", response.getCompanyId(), response.getId())));
+    }
+
+    /** The response is emitted after the commit. */
+    @Override
+    public void importProducts(ImportProductsRequest request, StreamObserver<ImportProductsResponse> observer) {
+        GrpcUnaryHandler.unary(log, IMPORT, observer,
+            () -> mapper.toResponse(products.importAll(request.getCompanyId(), mapper.toCommands(request),
+                request.getValidateOnly(), authorization())),
+            listener(IMPORT, response -> {
+                if (!request.getValidateOnly()) {
+                    log.info("ImportProducts: companyId={}, new={}, existing={}", request.getCompanyId(),
+                        response.getNewCount(), response.getExistingRowsCount());
+                }
+            }));
     }
 
     @Override
@@ -84,7 +105,7 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             listener(SUMMARY, response -> {}));
     }
 
-    /** Ficha completa, con la versión que exige la edición. */
+    /** Full record, with the version that editing requires. */
     @Override
     public void getProduct(GetProductRequest request, StreamObserver<ProductResponse> observer) {
         GrpcUnaryHandler.unary(log, GET, observer,
@@ -93,7 +114,7 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             listener(GET, response -> {}));
     }
 
-    /** Historial de existencias de un artículo. */
+    /** An item's stock history. */
     @Override
     public void listStockMovements(ListStockMovementsRequest request,
             StreamObserver<ListStockMovementsResponse> observer) {
@@ -102,7 +123,7 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             listener(MOVEMENTS, response -> {}));
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
     @Override
     public void updateProduct(UpdateProductRequest request, StreamObserver<ProductResponse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE, observer,
@@ -111,7 +132,17 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
                 log.info("UpdateProduct: companyId={}, productId={}", response.getCompanyId(), response.getId())));
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
+    @Override
+    public void adjustStock(AdjustStockRequest request, StreamObserver<StockAdjustmentResponse> observer) {
+        GrpcUnaryHandler.unary(log, ADJUST, observer,
+            () -> mapper.toResponse(products.adjustStock(mapper.toCommand(request), authorization())),
+            listener(ADJUST, response -> log.info("AdjustStock: companyId={}, number={}, counted={}, changed={}",
+                request.getCompanyId(), response.getNumber(), response.getCountedProducts(),
+                response.getChangedProducts())));
+    }
+
+    /** The response is emitted after the commit. */
     @Override
     public void reserveStock(ReserveStockRequest request, StreamObserver<ReserveStockResponse> observer) {
         GrpcUnaryHandler.unary(log, RESERVE, observer,

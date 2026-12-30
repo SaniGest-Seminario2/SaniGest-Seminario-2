@@ -1,10 +1,14 @@
 package com.sanigest.billing.service;
 
+import org.springframework.transaction.annotation.Propagation;
+import com.sanigest.billing.repository.CreditNoteRepository;
+import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CashSessionDetail;
 import com.sanigest.billing.dtos.CashSessionQuery;
 import com.sanigest.billing.dtos.CloseSessionCommand;
 import com.sanigest.billing.dtos.CollectionResult;
+import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.OpenSessionCommand;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
@@ -25,10 +29,14 @@ import com.sanigest.errors.ServiceException;
 
 import jakarta.persistence.criteria.Predicate;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -41,19 +49,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Persistencia de caja. Sin llamadas remotas: identidad y autorización las resuelve {@link CashSessionFacade} antes de
- * abrir la transacción. Un cobro en caja escribe juntos los cobros de factura ({@code invoice_payments}, uno por medio
- * con importe aplicado), el nuevo saldo de la factura, el cobro en caja y los totales del turno: si algo falla, no queda
- * nada a medias.
+ * Cash register persistence. No remote calls: {@link CashSessionFacade} resolves identity and authorization before
+ * opening the transaction. A register collection writes together the invoice payments ({@code invoice_payments}, one per
+ * method with an applied amount), the invoice's new balance, the register collection and the shift's totals: if
+ * something fails, nothing is left halfway.
  */
 @Service
 public class CashSessionService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa o de otro cajero (sin permiso para verlo). */
+    /** Same message if it does not exist, or if it belongs to another company or to another cashier (without permission to see it). */
     public static final String NOT_FOUND = "El turno de caja no existe en la empresa";
     static final String NO_OPEN_SESSION = "No tienes un turno de caja abierto";
     static final String ALREADY_OPEN = "Ya tienes un turno de caja abierto";
     static final String SESSION_CLOSED = "El turno de caja está cerrado";
+    static final String SESSION_EXPIRED = "El turno de caja venció: haz el arqueo para cerrarlo";
+    static final String NOT_EXTENDABLE = "Este turno no tiene vencimiento";
+    static final String STILL_IN_USE = "El turno sigue vigente: solo lo cierra su cajero";
     static final String SESSION_CHANGED = "El turno cambió; revisa los datos antes de continuar";
     private static final ZoneId ZONE = ZoneId.of(BusinessCalendar.ZONE);
 
@@ -63,16 +74,23 @@ public class CashSessionService {
     private final InvoiceRepository invoices;
     private final PaymentRepository payments;
     private final PaymentNumberSequence paymentNumbers;
+    private final CreditNoteRepository creditNotes;
+    private final MoneyAccountService accounts;
+    private final Clock clock;
 
     public CashSessionService(CashSessionRepository sessions, CashCollectionRepository collections,
             CashNumberSequence numbers, InvoiceRepository invoices, PaymentRepository payments,
-            PaymentNumberSequence paymentNumbers) {
+            PaymentNumberSequence paymentNumbers, CreditNoteRepository creditNotes, MoneyAccountService accounts,
+            Clock clock) {
         this.sessions = sessions;
         this.collections = collections;
         this.numbers = numbers;
         this.invoices = invoices;
         this.payments = payments;
         this.paymentNumbers = paymentNumbers;
+        this.creditNotes = creditNotes;
+        this.accounts = accounts;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -81,17 +99,53 @@ public class CashSessionService {
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NO_OPEN_SESSION));
     }
 
-    /** {@code cashierId} {@code null} = puede ver los de todos; si no, solo los suyos. */
+    /** {@code cashierId} {@code null} = can see everyone's; otherwise, only theirs. */
     @Transactional(readOnly = true)
     public CashSessionDetail get(long companyId, UUID sessionId, UUID onlyCashier) {
         var session = sessions.findByCompanyIdAndId(companyId, sessionId)
             .filter(s -> onlyCashier == null || s.getCashierId().equals(onlyCashier))
             .orElseThrow(CashSessionService::notFound);
         return new CashSessionDetail(session,
-            collections.findByCompanyIdAndSessionIdOrderByCreatedAtDescNumberDesc(companyId, sessionId));
+            collections.findByCompanyIdAndSessionIdOrderByCreatedAtDescNumberDesc(companyId, sessionId),
+            invoices.findByCompanyIdAndCashSessionIdOrderByNumberDesc(companyId, sessionId),
+            creditNotes.findByCompanyIdAndCashSessionIdOrderByNumberDesc(companyId, sessionId));
     }
 
-    /** Por apertura descendente; orden estable. */
+    /**
+     * The cashier's open shift, locked, for a cash sale or refund; empty if they have none. It is requested before
+     * locking the invoice: the same order as {@link #collect}.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<CashSession> openForCash(long companyId, UUID cashierId, PaymentMethod method) {
+        return method == PaymentMethod.CASH ? sessions.findOpenForUpdate(companyId, cashierId) : Optional.empty();
+    }
+
+    /**
+     * Adds a cash sale paid in cash to the shift. One dated before the opening records a past sale: its money is not in
+     * the register being counted.
+     */
+    void cashSale(CashSession session, Invoice invoice) {
+        if (invoice.getIssueDate().isBefore(session.getOpenedAt().atZone(ZONE).toLocalDate())) return;
+        session.registerCashSale(invoice.getTotal());
+        invoice.receivedIn(session);
+    }
+
+    /**
+     * Adds to the shift a cash collection made from Cuentas por cobrar: that money is also in the drawer. It is kept as a
+     * register collection with a single method, for what came in (without what the customer withheld). One dated before
+     * the opening records a past collection and does not count, as in {@link #cashSale}.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cashPayment(CashSession session, Invoice invoice, Payment payment, BigDecimal received, UUID key) {
+        if (payment.getPaymentDate().isBefore(session.getOpenedAt().atZone(ZONE).toLocalDate())) return;
+        var tender = new CashCollection.Tender(PaymentMethod.CASH, received, payment.getReference(), payment.getId());
+        collections.save(CashCollection.create(session, invoice, numbers.nextCollection(invoice.getCompanyId()), received,
+            received, BigDecimal.ZERO.setScale(2), List.of(tender), payment.getNotes(), receivableKey(key),
+            session.getCashierId()));
+        session.registerCollection(received, received, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    /** By descending opening; stable order. */
     @Transactional(readOnly = true)
     public <T> PageResult<T> list(CashSessionQuery query, Function<CashSession, T> mapper) {
         Specification<CashSession> spec = (root, q, cb) -> {
@@ -130,9 +184,9 @@ public class CashSessionService {
     }
 
     /**
-     * Abre el turno del cajero. Un segundo turno abierto lo impide el índice parcial {@code uk_cash_sessions_one_open}
-     * aunque dos aperturas compitan: la perdedora recibe ALREADY_EXISTS (o, con la misma clave, el turno ganador en
-     * {@link CashSessionFacade}).
+     * Opens the cashier's shift. A second open shift is prevented by the partial index
+     * {@code uk_cash_sessions_one_open} even if two openings compete: the losing one gets ALREADY_EXISTS (or, with the
+     * same key, the winning shift in {@link CashSessionFacade}).
      */
     @Transactional
     public CashSession open(OpenSessionCommand command, UUID cashierId, String cashierName) {
@@ -142,7 +196,8 @@ public class CashSessionService {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_OPEN);
         }
         var session = CashSession.open(command.companyId(), numbers.nextSession(command.companyId()), cashierId,
-            cashierName, command.openingFloat(), command.idempotencyKey());
+            cashierName, command.openingFloat(), Duration.ofHours(command.durationHours()), command.idempotencyKey(),
+            clock.instant());
         try {
             return sessions.saveAndFlush(session);
         } catch (DataIntegrityViolationException e) {
@@ -150,15 +205,39 @@ public class CashSessionService {
         }
     }
 
+    /** Extends one's own shift, locked. Once expired it is no longer extended: the count comes first. */
+    @Transactional
+    public CashSession extend(ExtendSessionCommand command, UUID actorId) {
+        var session = own(command.companyId(), command.sessionId(), actorId);
+        var now = clock.instant();
+        if (!session.isOpen()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CLOSED);
+        if (session.isExpired(now)) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_EXPIRED);
+        if (session.getExpiresAt() == null) throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_EXTENDABLE);
+        if (session.getVersion() != command.version()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CHANGED);
+        var extra = Duration.ofHours(command.hours());
+        if (session.getExpiresAt().plus(extra).isAfter(now.plus(Duration.ofHours(CashPolicy.MAX_HOURS)))) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "hours: " + CashPolicy.EXTENSION_TOO_LONG);
+        }
+        session.extend(extra);
+        return sessions.saveAndFlush(session);
+    }
+
     /**
-     * Cierra el turno propio con el arqueo, bloqueado ({@code FOR UPDATE}). Orden: el turno existe y es suyo; luego el
-     * conflicto (cerrado o versión vieja, 409); después las notas obligatorias si la diferencia no es cero (400).
+     * Closes the shift with the count, locked ({@code FOR UPDATE}). With {@code anyCashier} also another cashier's, but
+     * only if it expired or has no expiry: a current one may be collecting. Order: the shift exists and they can close it;
+     * then the conflict (closed, another cashier's current one or an old version, 409); then the required notes if the
+     * difference is not zero (400).
      */
     @Transactional
-    public CashSession close(CloseSessionCommand command, UUID actorId, String actorName) {
+    public CashSession close(CloseSessionCommand command, UUID actorId, String actorName, boolean anyCashier) {
         var existing = sessions.findByCompanyIdAndCloseIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
-        var session = own(command.companyId(), command.sessionId(), actorId);
+        var session = sessions.findByCompanyIdAndIdForUpdate(command.companyId(), command.sessionId())
+            .filter(s -> anyCashier || s.getCashierId().equals(actorId)).orElseThrow(CashSessionService::notFound);
+        if (session.isOpen() && !session.getCashierId().equals(actorId) && session.getExpiresAt() != null
+                && !session.isExpired(clock.instant())) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, STILL_IN_USE);
+        }
         if (!session.isOpen() || session.getVersion() != command.version()) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, session.isOpen() ? SESSION_CHANGED : SESSION_CLOSED);
         }
@@ -175,19 +254,21 @@ public class CashSessionService {
     }
 
     /**
-     * Cobro en caja con el turno y la factura bloqueados ({@code FOR UPDATE}, siempre en ese orden). Orden de las
-     * comprobaciones: el turno es del cajero y la factura es una cuenta por cobrar; luego los conflictos (turno cerrado
-     * o cambiado, factura pagada o cambiada: 409), porque con una factura ya pagada el motivo no es el monto; después el
-     * excedente frente al efectivo (400). Crea un cobro de factura por medio con importe aplicado.
+     * Register collection with the shift and the invoice locked ({@code FOR UPDATE}, always in that order). Order of the
+     * checks: the shift belongs to the cashier and the invoice is a receivable; then the conflicts (shift closed, expired or
+     * changed, invoice paid or changed: 409), because with an already paid invoice the reason is not the amount; then the excess
+     * against the cash (400). It creates one invoice payment per method with an applied amount.
      */
     @Transactional
-    public CollectionResult collect(RegisterCollectionCommand command, UUID actorId, String actorName, LocalDate today) {
+    public CollectionResult collect(RegisterCollectionCommand command, UUID actorId, String actorName, LocalDate today,
+            String receiptPrefix) {
         var existing = findCollectionWith(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         var session = own(command.companyId(), command.sessionId(), actorId);
         var invoice = invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId())
             .filter(Invoice::isReceivable).orElseThrow(ReceivableService::notFound);
         if (!session.isOpen()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CLOSED);
+        if (session.isExpired(clock.instant())) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_EXPIRED);
         if (session.getVersion() != command.sessionVersion()) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CHANGED);
         }
@@ -204,11 +285,12 @@ public class CashSessionService {
         for (int i = 0; i < command.tenders().size(); i++) {
             var t = command.tenders().get(i);
             var applied = split.appliedByTender().get(i);
+            accounts.requireActive(command.companyId(), t.accountId(), "tenders[" + i + "].account");
             UUID paymentId = null;
             if (applied.signum() > 0) {
-                var payment = Payment.create(invoice, paymentNumbers.next(command.companyId()), applied, today,
-                    t.method(), t.reference(), command.notes(), paymentKey(command.idempotencyKey(), i), actorId,
-                    actorName);
+                var payment = Payment.create(invoice, paymentNumbers.next(command.companyId(), receiptPrefix), applied, today,
+                    t.method(), t.accountId(), t.reference(), command.notes(),
+                    paymentKey(command.idempotencyKey(), i), actorId, actorName);
                 invoice.applyPayment(applied);
                 payments.save(payment);
                 paymentId = payment.getId();
@@ -228,12 +310,17 @@ public class CashSessionService {
         }
     }
 
-    /** Clave del cobro de factura de cada medio: estable para la misma clave del cobro en caja. */
+    /** Key of each method's invoice payment: stable for the same register collection key. */
     static UUID paymentKey(UUID collectionKey, int index) {
         return UUID.nameUUIDFromBytes(("cash:" + collectionKey + ":" + index).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** El turno, bloqueado, solo si es del actor; otro cajero no puede operarlo (responde como inexistente). */
+    /** Key of the register collection that goes with a collection from Cuentas por cobrar: it does not clash with those of register collections. */
+    private static UUID receivableKey(UUID paymentKey) {
+        return UUID.nameUUIDFromBytes(("receivable:" + paymentKey).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** The shift, locked, only if it belongs to the actor; another cashier cannot operate it (it answers as nonexistent). */
     private CashSession own(long companyId, UUID sessionId, UUID actorId) {
         return sessions.findByCompanyIdAndIdForUpdate(companyId, sessionId)
             .filter(s -> s.getCashierId().equals(actorId))

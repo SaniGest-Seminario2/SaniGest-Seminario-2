@@ -4,15 +4,15 @@ import java.util.Optional;
 import com.sanigest.company.dtos.InvitationEncryptionKey;
 
 /**
- * Origen de las claves de cifrado de tokens de invitación. La implementación actual las lee de la
- * configuración ({@link ConfiguredInvitationEncryptionKeyProvider}); puede sustituirse por AWS KMS,
- * Secrets Manager, Vault u otro gestor sin cambiar a los consumidores.
+ * Source of the invitation token encryption keys. The current implementation reads them from the
+ * configuration ({@link ConfiguredInvitationEncryptionKeyProvider}); it can be replaced by AWS KMS,
+ * Secrets Manager, Vault or another manager without changing the consumers.
  */
 public interface InvitationEncryptionKeyProvider {
 
-    /** Clave con la que se cifran los tokens nuevos. */
+    /** Key with which new tokens are encrypted. */
     InvitationEncryptionKey activeKey();
 
-    /** Clave por identificador, incluidas claves anteriores conservadas durante una rotación. */
+    /** Key by identifier, including earlier keys kept during a rotation. */
     Optional<InvitationEncryptionKey> findKey(String keyId);
 }

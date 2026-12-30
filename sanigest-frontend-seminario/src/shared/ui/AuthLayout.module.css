@@ -1,4 +1,4 @@
-/* Réplica de `.sg-auth`, `.sg-hero` y `.sg-auth-content` (maqueta: styles/auth.css y `.brand-icon` de main.css). */
+/* Replica of `.sg-auth`, `.sg-hero` and `.sg-auth-content` (mockup: styles/auth.css and `.brand-icon` of main.css). */
 .layout {
   min-height: 100vh;
   display: grid;
@@ -27,7 +27,7 @@
   width: 32px;
   height: 32px;
   transform: rotate(45deg);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-weight: 800;
   flex-shrink: 0;
 }
@@ -87,7 +87,7 @@
   font-size: clamp(26px, 3vw, 34px);
   line-height: normal;
 }
-/* `.sg-muted`: margen superior del <p> por defecto. */
+/* `.sg-muted`: default top margin of the <p>. */
 .subtitle {
   color: var(--color-text-muted);
   margin: 1em 0 24px;
@@ -96,7 +96,7 @@
   color: var(--color-link);
   font-weight: 600;
 }
-/* `.sg-auth .sg-actions .primary` y `.sg-auth-content .primary`. */
+/* `.sg-auth .sg-actions .primary` and `.sg-auth-content .primary`. */
 .actions {
   display: flex;
   justify-content: flex-end;

@@ -20,6 +20,7 @@ import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.support.Invoices;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -32,7 +33,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Ventas (facturas emitidas) en PostgreSQL real: alcance, filtros, orden y totales del filtro completo. */
+/** Sales (issued invoices) on a real PostgreSQL: scope, filters, order and totals of the full filter. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -52,10 +53,12 @@ class SaleServiceIntegrationTest {
 
     @BeforeEach
     void clean() {
+        Invoices.insertAccounts(jdbc);
         paymentRepository.deleteAll();
         invoiceRepository.deleteAll();
         jdbc.update("DELETE FROM invoice_sequences");
         jdbc.update("DELETE FROM ncf_sequences");
+        NcfRanges.load(jdbc);
         jdbc.update("DELETE FROM payment_sequences");
     }
 
@@ -70,15 +73,16 @@ class SaleServiceIntegrationTest {
 
     private void pay(Invoice invoice, String amount) {
         receivables.register(new RegisterPaymentCommand(invoice.getCompanyId(), invoice.getId(),
-            new BigDecimal(amount), LocalDate.parse("2027-01-10"), PaymentMethod.CASH, null, null,
-            invoice.getVersion(), UUID.randomUUID()), ACTOR, "Ana", TODAY);
+            new BigDecimal(amount), LocalDate.parse("2027-01-10"), PaymentMethod.CASH,
+            Invoices.account(invoice.getCompanyId()), null, null,
+            invoice.getVersion(), UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-");
     }
 
     private static SaleQuery query() {
         return new SaleQuery(10, 0, 20, null, null, null, null, null, null, null);
     }
 
-    /** Contado (2624.00 cobrada), crédito parcial (1000 de 2624) y crédito pendiente; más un borrador y otra empresa. */
+    /** Cash (2624.00 collected), partial credit (1000 of 2624) and outstanding credit; plus a draft and another company. */
     private Invoice[] seed() {
         var cash = create(cash(10, InvoiceStatus.ISSUED));
         var partial = credit(10);
@@ -87,6 +91,21 @@ class SaleServiceIntegrationTest {
         create(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT));
         credit(11);
         return new Invoice[] {cash, partial, pending};
+    }
+
+    @Test
+    void creditedAmountsAreSubtractedAndAnAnnulledSaleDoesNotCount() {
+        create(cash(10, InvoiceStatus.ISSUED));
+        var annulled = create(cash(10, InvoiceStatus.ISSUED));
+        jdbc.update("UPDATE invoices SET credited = total WHERE id = ?", annulled.getId());
+        var partial = create(cash(10, InvoiceStatus.ISSUED));
+        jdbc.update("UPDATE invoices SET credited = 624 WHERE id = ?", partial.getId());
+
+        var totals = service.list(query(), i -> i).totals();
+        assertEquals(new BigDecimal("4624.00"), totals.total());
+        assertEquals(new BigDecimal("4624.00"), totals.cash());
+        assertEquals(2, totals.count());
+        assertEquals(new BigDecimal("2312.00"), totals.averageTicket());
     }
 
     @Test
@@ -99,7 +118,7 @@ class SaleServiceIntegrationTest {
         assertEquals(new SaleTotals(new BigDecimal("7872.00"), new BigDecimal("2624.00"), new BigDecimal("5248.00"), 3,
             new BigDecimal("2624.00"), new BigDecimal("4248.00")), result.totals());
 
-        // La página es de 1 fila; el summary sigue siendo de las 3.
+        // The page has 1 row; the summary still covers all 3.
         var small = service.list(new SaleQuery(10, 0, 1, null, null, null, null, null, null, null), i -> i);
         assertEquals(1, small.page().items().size());
         assertEquals(3, small.totals().count());
@@ -139,7 +158,7 @@ class SaleServiceIntegrationTest {
     void sortsByIssueDateNumberAndTotal() {
         var created = seed();
         var byDate = service.list(query(), Invoice::getNumber).page().items();
-        // Misma fecha: número descendente.
+        // Same date: descending number.
         assertEquals(java.util.List.of(created[2].getNumber(), created[1].getNumber(), created[0].getNumber()), byDate);
         var ascending = service.list(new SaleQuery(10, 0, 20, null, null, null, null, null, null, SaleSort.ISSUE_DATE_ASC),
             Invoice::getNumber).page().items();

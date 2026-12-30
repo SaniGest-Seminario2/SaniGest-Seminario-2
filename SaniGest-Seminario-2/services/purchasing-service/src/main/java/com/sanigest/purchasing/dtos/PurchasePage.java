@@ -1,4 +1,4 @@
 package com.sanigest.purchasing.dtos;
 
-/** Página del listado más los totales del filtro completo. */
+/** Page of the list plus the totals of the full filter. */
 public record PurchasePage<T>(PageResult<T> page, PurchaseTotals totals) {}

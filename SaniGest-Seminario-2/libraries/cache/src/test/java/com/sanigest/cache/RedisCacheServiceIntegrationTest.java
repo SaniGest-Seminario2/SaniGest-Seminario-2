@@ -27,7 +27,7 @@ class RedisCacheServiceIntegrationTest {
     record Sample(UUID id, String name) {
     }
 
-    @SuppressWarnings("resource") // Testcontainers cierra el contenedor al terminar la clase.
+    @SuppressWarnings("resource") // Testcontainers closes the container when the class finishes.
     @Container
     static final GenericContainer<?> REDIS = new GenericContainer<>("redis:8-alpine").withExposedPorts(6379);
 
@@ -52,7 +52,7 @@ class RedisCacheServiceIntegrationTest {
     }
 
     @Test
-    void guardaLeeYBorraConPrefijoYTtl() {
+    void storesReadsAndDeletesWithPrefixAndTtl() {
         var cache = cache();
         var value = new Sample(UUID.randomUUID(), "uno");
 
@@ -68,7 +68,7 @@ class RedisCacheServiceIntegrationTest {
     }
 
     @Test
-    void valorIlegibleEsFalloDeCacheYSeBorra() {
+    void unreadableValueIsACacheMissAndIsDeleted() {
         template.opsForValue().set("test:corrupto", "{no-json");
 
         assertThat(cache().get("corrupto", Sample.class)).isEmpty();
@@ -76,13 +76,13 @@ class RedisCacheServiceIntegrationTest {
     }
 
     @Test
-    void exigeTtlPositivo() {
+    void requiresAPositiveTtl() {
         assertThatThrownBy(() -> cache().put("k", "v", Duration.ZERO)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    void redisCaidoFallaAbiertoSinBloquear() {
-        // Puerto sin servidor: cada operación debe terminar en el timeout de comando sin lanzar.
+    void redisDownFailsOpenWithoutBlocking() {
+        // Port without a server: every operation must end at the command timeout without throwing.
         var down = connectionFactory("127.0.0.1", 1);
         try {
             var cache = new RedisCacheService(new StringRedisTemplate(down), JsonMapper.builder().build(),

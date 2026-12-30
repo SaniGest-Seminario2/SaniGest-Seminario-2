@@ -6,37 +6,40 @@ import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { LEAVE_CONFIRMED } from '@/shared/lib/unsavedChanges'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Actions, Alert, Button, LinkButton } from '@/shared/ui'
+import { translator } from '@/shared/i18n'
 
-const FORBIDDEN = 'No tienes permiso para editar este registro.'
-const DUPLICATE = 'Ya existe un registro con este documento en la empresa.'
-const CONFLICT = 'Otro usuario modificó este registro mientras lo editabas.'
-const CONFLICT_UNKNOWN = 'No pudimos guardar por un conflicto. Inténtalo de nuevo.'
-const UNCERTAIN = 'No pudimos confirmar si se guardó. Revisa la ficha antes de intentarlo otra vez.'
+const t = translator('common')
+
+const FORBIDDEN = t('editForbidden')
+const DUPLICATE = t('editDuplicate')
+const CONFLICT = t('editConflict')
+const CONFLICT_UNKNOWN = t('editConflictUnknown')
+const UNCERTAIN = t('editUncertain')
 
 type Options<Detail, Input extends FieldValues, Output> = {
-  /** Consulta del detalle; debe pedirse con `refetchOnMountOrArgChange` para no editar una copia vieja. */
+  /** The detail's query; it must be requested with `refetchOnMountOrArgChange` so as not to edit an old copy. */
   query: { data?: Detail; isFetching: boolean; fulfilledTimeStamp?: number }
   fields: readonly Path<Input>[]
-  /** Campo único por empresa (documento, SKU), donde se muestra el 409 por duplicado. Sin él, todo 409 es de versión. */
+  /** Field that is unique per company (document, SKU), where the 409 for a duplicate is shown. Without it, every 409 is about the version. */
   uniqueField?: Path<Input>
   /**
-   * Explica un 409 a partir del registro actual del servidor antes que la regla general (p. ej. "ya no es un
-   * borrador"); `null` sigue con la regla general.
+   * Explains a 409 from the server's current record before the general rule (e.g. "it is no longer a
+   * draft"); `null` goes on with the general rule.
    */
   explainConflict?: (current: Detail) => ReactNode | null
-  /** Aviso ante un 504 en vez del de la ficha. */
+  /** Notice for a 504 instead of the record's. */
   uncertainNotice?: ReactNode
   duplicateMessage?: string
   save: (values: Output, version: number) => Promise<unknown>
-  /** Vuelve a pedir el detalle al servidor, sin usar la caché. */
+  /** Requests the detail from the server again, without using the cache. */
   reload: () => Promise<Detail>
   detailPath: string
   from: FromList
 }
 
 /**
- * Edición de un registro con bloqueo optimista. El registro se fija al cargar: un refetch en segundo plano no toca el
- * formulario ni su `version`, que solo cambian con "Cargar la versión actual".
+ * Edit of a record with optimistic locking. The record is fixed on load: a background refetch touches neither the
+ * form nor its `version`, which only change with "Cargar la versión actual".
  */
 export function useRecordEditor<Detail extends { version: number }, Input extends FieldValues, Output>({
   query, fields, uniqueField, duplicateMessage = DUPLICATE, save, reload, detailPath, from, explainConflict: explainOwn,
@@ -48,14 +51,14 @@ export function useRecordEditor<Detail extends { version: number }, Input extend
   const [notice, setNotice] = useState<ReactNode>(null)
   const [isGone, setIsGone] = useState(false)
 
-  // Ajuste durante el render: se toma la primera respuesta posterior a abrir la pantalla, nunca la caché previa.
+  // Adjustment during render: the first response after opening the screen is taken, never the previous cache.
   if (record === null && query.data && !query.isFetching && (query.fulfilledTimeStamp ?? 0) >= openedAt) {
     setRecord(query.data)
   }
 
   /**
-   * El gateway no dice si el 409 es por la versión o por el campo único: se deduce comparando la versión del servidor
-   * con la que se cargó.
+   * The gateway does not say whether the 409 is because of the version or the unique field: it is deduced by
+   * comparing the server's version with the one that was loaded.
    */
   async function explainConflict(loaded: Detail, setError: UseFormSetError<Input>) {
     let current: Detail
@@ -78,8 +81,8 @@ export function useRecordEditor<Detail extends { version: number }, Input extend
       <Alert variant="error">
         <p>{CONFLICT}</p>
         <Actions>
-          <Button variant="secondary" onClick={() => setNotice(null)}>Seguir editando</Button>
-          <Button onClick={() => { setNotice(null); setRecord(current) }}>Cargar la versión actual</Button>
+          <Button variant="secondary" onClick={() => setNotice(null)}>{t('keepEditing')}</Button>
+          <Button onClick={() => { setNotice(null); setRecord(current) }}>{t('loadCurrentVersion')}</Button>
         </Actions>
       </Alert>,
     )
@@ -96,7 +99,7 @@ export function useRecordEditor<Detail extends { version: number }, Input extend
         setNotice(uncertainNotice ?? (
           <Alert variant="error">
             <p>{UNCERTAIN}</p>
-            <LinkButton to={detailPath} state={from}>Ver ficha</LinkButton>
+            <LinkButton to={detailPath} state={from}>{t('viewRecord')}</LinkButton>
           </Alert>
         ))
       } else if (status === 409) await explainConflict(record, setError)
@@ -107,7 +110,7 @@ export function useRecordEditor<Detail extends { version: number }, Input extend
       }
       return
     }
-    // Reemplaza la entrada de la edición: "atrás" desde la ficha no vuelve a un formulario ya guardado.
+    // Replaces the edit's entry: "back" from the record does not return to an already saved form.
     void navigate(detailPath, { replace: true, state: { ...from, ...LEAVE_CONFIRMED, saved: true } })
   }
 

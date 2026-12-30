@@ -1,5 +1,5 @@
 .dialog {
-  /* `.sg-dialog` de la maqueta. */
+  /* `.sg-dialog` of the mockup. */
   width: min(680px, 94vw);
   max-height: 90vh;
   overflow: auto;
@@ -12,6 +12,17 @@
 .dialog::backdrop {
   background: #112b4470;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: appear 0.16s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
 .wide {
   width: min(720px, 94vw);
 }
@@ -20,28 +31,41 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-5) var(--space-5) 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 18px var(--space-5);
+  background: var(--color-white);
+  border-bottom: 1px solid var(--color-border-soft);
 }
 .header h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--font-size-subtitle);
 }
 .close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
   background: none;
   border: 0;
-  font-size: 24px;
-  line-height: 1;
+  font-size: 18px;
   color: var(--color-text-muted);
   cursor: pointer;
-  padding: 4px 8px;
+  padding: 0;
   border-radius: var(--radius-sm);
+}
+.close:hover:not(:disabled) {
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 .close:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
 .body {
-  padding: var(--space-4) var(--space-5);
+  padding: 20px var(--space-5);
 }
 .footer {
   padding: 0 var(--space-5) var(--space-5);

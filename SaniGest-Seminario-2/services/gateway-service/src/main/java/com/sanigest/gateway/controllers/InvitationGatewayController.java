@@ -44,22 +44,22 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Adaptador REST de {@code AcceptInvitation}. No autentica ni autoriza: reenvía el header {@code Authorization}
- * original (el JWT del destinatario) a Company Service, que valida el JWT, resuelve la identidad interna y aplica
- * todas las reglas. Aquí solo se valida la forma de la solicitud.
+ * REST adapter of {@code AcceptInvitation}. It neither authenticates nor authorizes: it forwards the original
+ * {@code Authorization} header (the recipient's JWT) to Company Service, which validates the JWT, resolves the
+ * internal identity and applies all the rules. Only the request's form is validated here.
  * <p>
- * El cuerpo contiene el token de invitación, un secreto, cuando se llega desde el enlace del correo. Con {@code {}} se
- * acepta sin token: Company Service autoriza con el correo verificado, como al rechazar.
+ * The body contains the invitation token, a secret, when coming from the email's link. With {@code {}} it is accepted
+ * without a token: Company Service authorizes with the verified email, as when declining.
  * <ul>
- *   <li>Solo se acepta en el cuerpo de un POST (nunca en la URL, query ni headers).</li>
- *   <li>No se registra ni el cuerpo, ni el token, ni la solicitud gRPC, ni el header {@code Authorization}. Los
- *       logs de este controlador solo llevan el resultado y la duración.</li>
- *   <li>Los errores de validación no repiten el valor recibido.</li>
- *   <li>Todas las respuestas llevan {@code Cache-Control: no-store}.</li>
+ *   <li>It is only accepted in the body of a POST (never in the URL, query or headers).</li>
+ *   <li>Neither the body, nor the token, nor the gRPC request, nor the {@code Authorization} header is logged. This
+ *       controller's logs only carry the result and the duration.</li>
+ *   <li>The validation errors do not repeat the received value.</li>
+ *   <li>All the responses carry {@code Cache-Control: no-store}.</li>
  * </ul>
- * 200 significa que la membresía y la aceptación quedaron confirmadas (o ya lo estaban para este mismo usuario:
- * la operación es idempotente). No se reintenta: si la llamada termina por deadline, pudo haberse confirmado, y
- * repetirla devuelve el mismo resultado.
+ * 200 means that the membership and the acceptance were committed (or already were for this same user: the operation
+ * is idempotent). It is not retried: if the call ends because of the deadline, it may have been committed, and
+ * repeating it returns the same result.
  */
 @RestController
 @RequestMapping("/invitations")
@@ -85,7 +85,7 @@ public class InvitationGatewayController {
         if (authorization == null || authorization.isBlank()) {
             return Mono.just(error(HttpStatus.UNAUTHORIZED.value(), CommonErrors.AUTHENTICATION_REQUIRED, null));
         }
-        // El cuerpo se decodifica después de comprobar el header: sin credenciales siempre es 401.
+        // The body is decoded after checking the header: without credentials it is always 401.
         return body
             .<ResponseEntity<ApiResponse<?>>>flatMap(json -> {
                 var problems = new ArrayList<String>();
@@ -104,7 +104,7 @@ public class InvitationGatewayController {
             .onErrorResume(ServerWebInputException.class, e -> Mono.just(invalidBody()));
     }
 
-    /** Respuesta en el formato estándar cuando el Content-Type no es JSON (solo para este controlador). */
+    /** Response in the standard format when the Content-Type is not JSON (only for this controller). */
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
         return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
@@ -119,7 +119,7 @@ public class InvitationGatewayController {
         long started = System.nanoTime();
         return Mono.<AcceptInvitationResponse>create(sink -> {
                 Context.CancellableContext context = Context.current().withCancellation();
-                // Cancelación o desconexión del cliente HTTP: se cancela la llamada gRPC (que puede haber confirmado ya).
+                // Cancellation or disconnection of the HTTP client: the gRPC call (which may have already committed) is canceled.
                 sink.onDispose(() -> context.cancel(null));
                 context.run(() -> client.acceptInvitation(request, authorization, new StreamObserver<>() {
                     private AcceptInvitationResponse result;
@@ -151,9 +151,9 @@ public class InvitationGatewayController {
     }
 
     /**
-     * Construye el DTO solo con {@code token} y acumula en {@code problems} todos los errores de forma
-     * ({@code campo: mensaje}), en orden: ruta, tipos, restricciones, propiedades no permitidas. Ningún mensaje
-     * incluye el valor recibido.
+     * Builds the DTO only with {@code token} and accumulates in {@code problems} all the form errors
+     * ({@code campo: mensaje}), in order: route, types, constraints, properties not allowed. No message
+     * includes the received value.
      */
     AcceptInvitationBody parse(String invitationId, Map<String, Object> json, List<String> problems) {
         if (!isCanonicalUuid(invitationId)) {
@@ -210,7 +210,7 @@ public class InvitationGatewayController {
         };
     }
 
-    /** Reutiliza los mapeos explícitos de rol y estado de invitación de {@link CompanyInvitationGatewayController}. */
+    /** Reuses the explicit role and invitation status mappings of {@link CompanyInvitationGatewayController}. */
     static AcceptedInvitationBody toBody(AcceptInvitationResponse response) {
         return new AcceptedInvitationBody(
             response.getInvitationId(),
@@ -231,7 +231,7 @@ public class InvitationGatewayController {
         return (System.nanoTime() - started) / 1_000_000;
     }
 
-    /** Todas las respuestas de esta operación son {@code no-store}: la solicitud transporta un secreto. */
+    /** All of this operation's responses are {@code no-store}: the request carries a secret. */
     private static ResponseEntity<ApiResponse<?>> error(int status, String message, Object details) {
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(ApiResponse.error(message, details));
     }

@@ -1,9 +1,9 @@
-"""Implementación de ``sanigest.analytics.v1.AnalyticsService`` (``libraries/analytics-contract``).
+"""Implementation of ``sanigest.analytics.v1.AnalyticsService`` (``libraries/analytics-contract``).
 
-Cada RPC: rango válido → ``REPORTS_READ`` (proyección y alertas: ``INSIGHTS_READ``) en Company Service → consulta →
-respuesta. La autenticación (los dos JWT)
-ya la hizo ``AuthenticationInterceptor``. Errores como los servicios Java (``ErrorMapper``): INVALID_ARGUMENT con
-mensaje para el cliente; PERMISSION_DENIED/UNAVAILABLE genéricos.
+Each RPC: valid range → ``REPORTS_READ`` (projection and alerts: ``INSIGHTS_READ``) in Company Service → query →
+response. ``AuthenticationInterceptor``
+already did the authentication (both JWTs). Errors like the Java services (``ErrorMapper``): INVALID_ARGUMENT with
+a message for the client; generic PERMISSION_DENIED/UNAVAILABLE.
 """
 
 import logging
@@ -21,13 +21,13 @@ from app.clients.company_permissions import (
 from app.config.settings import Settings
 from app.grpc.generated import analytics_pb2 as pb
 from app.grpc.generated import analytics_pb2_grpc
-from app.queries import alerts, dashboard, projection
+from app.queries import alerts, dashboard, income, projection
 from app.queries.ranges import DateRange, InvalidRange, business_today, resolve
 
 log = logging.getLogger(__name__)
 
 REPORTS_READ = "REPORTS_READ"
-INSIGHTS_READ = "INSIGHTS_READ"  # proyección y alertas: además del rol, exige el plan Pro
+INSIGHTS_READ = "INSIGHTS_READ"  # projection and alerts: besides the role, they require the Pro plan
 DEFAULT_TOP_LIMIT = 10
 MAX_TOP_LIMIT = 50
 _CENT = Decimal("0.01")
@@ -43,7 +43,7 @@ def money(value: Decimal) -> str:
 
 
 def amount(value: Decimal) -> str:
-    """Cantidad sin ceros sobrantes ("2", "1.5")."""
+    """Quantity without trailing zeros ("2", "1.5")."""
     text = format(Decimal(value).normalize(), "f")
     return text
 
@@ -79,7 +79,7 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
         except Unauthenticated:
             await context.abort(grpc.StatusCode.UNAUTHENTICATED, "Se requiere autenticación")
         except PermissionCheckUnavailable:
-            log.warning("No se pudo verificar permisos con Company Service (company_id=%s)", company_id)
+            log.warning("Could not verify permissions with Company Service (company_id=%s)", company_id)
             await context.abort(grpc.StatusCode.UNAVAILABLE, "Servicio de empresas no disponible")
 
     @staticmethod
@@ -121,6 +121,18 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
                               total=money(d.total))
             for d in days
         ])
+
+    async def GetIncomeStatement(self, request, context):
+        r = await self._authorize(request.company_id, getattr(request, "from"), request.to, context)
+        async with self._pool.connection() as conn:
+            s = await income.income_statement(conn, request.company_id, r)
+        return pb.IncomeStatementResponse(
+            range=self._range(r), sales=money(s.sales), discounts=money(s.discounts), net_sales=money(s.net_sales),
+            cost_of_sales=money(s.cost), gross_profit=money(s.gross_profit),
+            expenses=[pb.ExpenseTotal(category=category, total=money(total)) for category, total in s.expenses],
+            total_expenses=money(s.total_expenses), operating_profit=money(s.operating_profit),
+            uncosted_sales=money(s.uncosted_sales), uncosted_products=s.uncosted_products,
+        )
 
     async def GetSalesProjection(self, request, context):
         await self._require_company(request.company_id, context)

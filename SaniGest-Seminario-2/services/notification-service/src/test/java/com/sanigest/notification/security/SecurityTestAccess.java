@@ -7,17 +7,17 @@ import java.time.Clock;
 
 import org.springframework.transaction.support.TransactionOperations;
 
-/** Acceso de pruebas a constructores package-private, sin ampliar la API de producción. */
+/** Test access to package-private constructors, without extending the production API. */
 public final class SecurityTestAccess {
 
     private SecurityTestAccess() {}
 
-    /** Token descifrado SINTÉTICO a partir de su texto (sin validar el formato: las pruebas negativas lo necesitan). */
+    /** SYNTHETIC decrypted token from its text (without validating the format: the negative tests need it). */
     public static DecryptedInvitationToken token(String raw) {
         return new DecryptedInvitationToken(raw.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
     }
 
-    /** Resolver sin transacción real (los repositorios son simulados o la prueba gestiona la suya). */
+    /** Resolver without a real transaction (the repositories are mocks or the test manages its own). */
     public static NotificationSecretResolver resolver(NotificationRepository notifications,
                                                       NotificationPayloadRepository payloads,
                                                       InvitationTokenDecryptionService decryption, Clock clock) {

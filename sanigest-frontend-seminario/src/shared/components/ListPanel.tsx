@@ -1,56 +1,60 @@
+import { faInbox, faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons'
 import type { ReactNode } from 'react'
 import type { Page } from '@/shared/api'
 import { LIST_SEARCH_MAX } from '@/shared/hooks/useListQueryParams'
-import { Alert, Button, DataTable, Panel, type Column } from '@/shared/ui'
+import { Alert, Button, DataTable, Icon, Panel, type Column } from '@/shared/ui'
 import styles from './ListPanel.module.css'
+import { locale, translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 export type ListFilterOption = { value: string; label: string }
 export type ListFilter = { value: string; onChange: (value: string) => void; options: readonly ListFilterOption[]; label?: string }
 
 type ListPanelProps<T> = {
-  /** Nombre accesible de la tabla. */
+  /** Accessible name of the table. */
   caption: string
-  /** Sin buscador si el listado no busca por texto. */
+  /** Without a search box if the list does not search by text. */
   search?: { value: string; onChange: (text: string) => void; placeholder?: string; label?: string }
-  /** Uno o varios desplegables; con varios, cada uno necesita su `label`. */
+  /** One or several dropdowns; with several, each one needs its `label`. */
   filter: ListFilter | readonly ListFilter[]
-  /** `span.filter-note` de la maqueta: aclaración junto a los filtros (vacío si no hay nada que decir). */
+  /** `span.filter-note` of the mockup: clarification next to the filters (empty if there is nothing to say). */
   note?: ReactNode
-  /** Controles adicionales tras los desplegables (p. ej. rango de fechas). */
+  /** Additional controls after the dropdowns (e.g. date range). */
   extraFilters?: ReactNode
-  /** Aviso bajo los filtros (p. ej. un rango de fechas inválido). */
+  /** Notice under the filters (e.g. an invalid date range). */
   filterError?: string | null
-  /** El pie dice "Mostrando N de M registros" en vez de "Mostrando N registros". */
+  /** The footer says "Mostrando N de M registros" instead of "Mostrando N registros". */
   showTotal?: boolean
-  /** Lo que cuenta el pie, en plural ("movimientos"); "registros" por defecto. */
+  /** What the footer counts, in plural ("movimientos"); "registros" by default. */
   noun?: string
-  /** Acción del pie, junto al conteo (p. ej. "Exportar CSV"). */
+  /** Action of the footer, next to the count (e.g. "Exportar CSV"). */
   footerAction?: ReactNode
   columns: readonly Column<T>[]
   rowKey: (row: T) => string
   actions?: (row: T) => ReactNode
-  /** Encabezado de la columna de acciones ("Acciones" por defecto). */
+  /** Header of the actions column ("Acciones" by default). */
   actionsHeader?: string
-  /** Página actual; `undefined` mientras no hay datos. */
+  /** Current page; `undefined` while there is no data. */
   data: Page<T> | undefined
   loading: boolean
-  /** Mensaje de error ya resuelto (o null); se muestra dentro del panel con "Reintentar". */
+  /** Error message already resolved (or null); it is shown inside the panel with "Reintentar". */
   errorMessage: string | null
   onRetry: () => void
   onPageChange: (page: number) => void
   emptyText: string
-  /** Texto cuando hay búsqueda o filtro y nada coincide. */
+  /** Text when there is a search or filter and nothing matches. */
   noResultsText: string
   filtered: boolean
 }
 
-const number = new Intl.NumberFormat('es-DO')
+const number = new Intl.NumberFormat(locale)
 
 /**
- * Listado de la maqueta (`.panel.table-panel`): buscador y filtro de estado, tabla y pie con el conteo. La paginación
- * y el filtrado son del servidor; este componente solo pinta y avisa los cambios.
+ * The mockup's list (`.panel.table-panel`): search box and status filter, table and footer with the count. Pagination
+ * and filtering belong to the server; this component only paints and reports the changes.
  */
-export function ListPanel<T>({ caption, search, filter, note, extraFilters, filterError, showTotal = false, noun = 'registros', footerAction, columns, rowKey, actions, actionsHeader, data, loading, errorMessage,
+export function ListPanel<T>({ caption, search, filter, note, extraFilters, filterError, showTotal = false, noun = t('records'), footerAction, columns, rowKey, actions, actionsHeader, data, loading, errorMessage,
   onRetry, onPageChange, emptyText, noResultsText, filtered }: ListPanelProps<T>) {
   const rows = data?.items
   const filters = 'options' in filter ? [filter] : filter
@@ -62,12 +66,17 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
       <div className={styles.state}>
         <Alert variant="error">
           <p>{errorMessage}</p>
-          <Button variant="link" onClick={onRetry}>Reintentar</Button>
+          <Button variant="link" onClick={onRetry}>{t('retry')}</Button>
         </Alert>
       </div>
     )
   } else if (rows && rows.length === 0) {
-    content = <p className={styles.empty} role="status">{filtered ? noResultsText : emptyText}</p>
+    content = (
+      <div className={styles.empty} role="status">
+        <span className={styles.emptyIcon}><Icon icon={filtered ? faMagnifyingGlass : faInbox} /></span>
+        {filtered ? noResultsText : emptyText}
+      </div>
+    )
   } else {
     content = (
       <DataTable bare caption={caption} columns={columns} rows={rows} rowKey={rowKey} loading={loading}
@@ -79,16 +88,16 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
     <Panel as="article" className={styles.panel}>
       <div className={styles.filters}>
         {search && (
-          <input type="search" placeholder={search.placeholder ?? 'Buscar registros...'} aria-label={search.label ?? 'Buscar registros'}
+          <input type="search" placeholder={search.placeholder ?? t('searchRecordsPlaceholder')} aria-label={search.label ?? t('searchRecords')}
             maxLength={LIST_SEARCH_MAX} value={search.value} onChange={(e) => search.onChange(e.target.value)} />
         )}
         {filters.map((f, i) => (
-          <select key={f.label ?? i} aria-label={f.label ?? 'Filtrar registros'} value={f.value} onChange={(e) => f.onChange(e.target.value)}>
+          <select key={f.label ?? i} aria-label={f.label ?? t('filterRecords')} value={f.value} onChange={(e) => f.onChange(e.target.value)}>
             {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         ))}
         {extraFilters}
-        <span className={styles.filterNote}>{note}</span>
+        {note && <span className={styles.filterNote}>{note}</span>}
       </div>
       {filterError && <div className={styles.state}><Alert variant="error">{filterError}</Alert></div>}
       {content}
@@ -96,14 +105,14 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
         <footer className={styles.footer}>
           <span aria-live="polite">
             {showTotal
-              ? `Mostrando ${number.format(data.items.length)} de ${number.format(data.totalElements)} ${noun}`
-              : `Mostrando ${number.format(data.items.length)} ${noun}`}
+              ? t('showingOf', { shown: number.format(data.items.length), total: number.format(data.totalElements), noun })
+              : t('showing', { shown: number.format(data.items.length), noun })}
           </span>
           {footerAction}
           {data.totalPages > 1 && (
-            <nav className={styles.pageButtons} aria-label="Paginación">
-              <Button variant="secondary" onClick={() => onPageChange(data.page - 1)} disabled={loading || data.page <= 0}>Anterior</Button>
-              <Button variant="secondary" onClick={() => onPageChange(data.page + 1)} disabled={loading || data.page >= data.totalPages - 1}>Siguiente</Button>
+            <nav className={styles.pageButtons} aria-label={t('pagination')}>
+              <Button variant="secondary" onClick={() => onPageChange(data.page - 1)} disabled={loading || data.page <= 0}>{t('previous')}</Button>
+              <Button variant="secondary" onClick={() => onPageChange(data.page + 1)} disabled={loading || data.page >= data.totalPages - 1}>{t('next')}</Button>
             </nav>
           )}
         </footer>
@@ -112,7 +121,7 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
   )
 }
 
-/** Acciones de una fila, separadas 6 px como en la maqueta. */
+/** Actions of a row, 6 px apart as in the mockup. */
 export function ListRowActions({ children }: { children: ReactNode }) {
   return <span className={styles.rowActions}>{children}</span>
 }

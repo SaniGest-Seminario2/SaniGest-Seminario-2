@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Cuentas por pagar y pagos contra un Purchasing Service gRPC simulado: filtros, forma del pago y errores. */
+/** Accounts payable and payments against a simulated gRPC Purchasing Service: filters, form of the payment and errors. */
 class PayableGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";
@@ -35,6 +35,8 @@ class PayableGatewayControllerTest {
 
     private final List<ListPayablesRequest> listed = Collections.synchronizedList(new ArrayList<>());
     private final List<RegisterSupplierPaymentRequest> registered = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicReference<ImportOpeningPayablesRequest> imported = new AtomicReference<>();
+    private final AtomicReference<DeleteOpeningPayableRequest> deleted = new AtomicReference<>();
     private final AtomicReference<Status> failWith = new AtomicReference<>();
 
     private GrpcServer server;
@@ -62,6 +64,7 @@ class PayableGatewayControllerTest {
         body.put("amount", "500.00");
         body.put("paymentDate", "2027-01-10");
         body.put("method", "CHECK");
+        body.put("account", "5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b");
         body.put("reference", "CHK-1");
         body.put("purchaseVersion", 3);
         return body;
@@ -72,6 +75,50 @@ class PayableGatewayControllerTest {
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
+    }
+
+    private WebTestClient.ResponseSpec importOpenings(Object body) {
+        return web.post().uri("/companies/10/payables/opening-balances/import").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
+    @Test
+    void importsOpeningBalances() {
+        var rows = List.of(Map.of("supplierTaxId", "131000001", "number", "A-1", "documentDate", "2026-11-10", "dueDate", "2026-12-10",
+            "balance", "1180.00", "itbis", "180.00", "type", "EXPENSE"), Map.of("supplierName", "Ana"));
+        importOpenings(Map.of("rows", rows, "validateOnly", true)).expectStatus().isOk().expectBody()
+            .jsonPath("$.message").isEqualTo("Archivo comprobado")
+            .jsonPath("$.data.newCount").isEqualTo(1)
+            .jsonPath("$.data.existingRows[0]").isEqualTo(1);
+        var request = imported.get();
+        assertTrue(request.getValidateOnly());
+        assertEquals(10, request.getCompanyId());
+        assertEquals(OpeningPayable.newBuilder().setSupplierTaxId("131000001").setNumber("A-1").setDocumentDate("2026-11-10")
+            .setDueDate("2026-12-10").setBalance("1180.00").setItbis("180.00").setType(PurchaseType.PURCHASE_TYPE_EXPENSE).build(), request.getRows(0));
+        assertEquals("Ana", request.getRows(1).getSupplierName());
+
+        importOpenings(Map.of("rows", rows)).expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Importación completada");
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("rows[1].number: Es obligatorio"));
+        importOpenings(Map.of("rows", rows)).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("rows[1].number: Es obligatorio");
+        importOpenings(Map.of("rows", List.of(Map.of("paid", "1")))).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("rows[0].paid: campo no permitido");
+        importOpenings(Map.of("rows", List.of())).expectStatus().isBadRequest();
+        web.post().uri("/companies/10/payables/opening-balances/import").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void deletesAnOpeningBalance() {
+        String uri = "/companies/10/payables/opening-balances/" + PURCHASE;
+        web.delete().uri(uri).exchange().expectStatus().isUnauthorized();
+        assertNull(deleted.get());
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk()
+            .expectBody().jsonPath("$.message").isEqualTo("Saldo inicial eliminado");
+        assertEquals(PURCHASE, deleted.get().getPurchaseId());
+        failWith.set(Status.ALREADY_EXISTS.withDescription("ya tiene pagos"));
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isEqualTo(409);
+        failWith.set(Status.NOT_FOUND);
+        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isNotFound();
     }
 
     @Test
@@ -110,6 +157,25 @@ class PayableGatewayControllerTest {
     }
 
     @Test
+    void agingBySupplierDoesNotCollideWithTheDetail() {
+        web.get().uri("/companies/10/payables/by-supplier?page=1&size=5").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Antigüedad de saldos obtenida")
+            .jsonPath("$.data.items[0].supplierName").isEqualTo("Duarte")
+            .jsonPath("$.data.items[0].d31_60").isEqualTo("30.00")
+            .jsonPath("$.data.summary.outstanding").isEqualTo("150.00")
+            .jsonPath("$.data.summary.d90Plus").isEqualTo("50.00")
+            .jsonPath("$.data.page").isEqualTo(1)
+            .jsonPath("$.data.size").isEqualTo(5)
+            .jsonPath("$.data.asOf").isEqualTo("2027-01-25");
+
+        web.get().uri("/companies/10/payables/by-supplier?size=101").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+        web.get().uri("/companies/10/payables/by-supplier").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
     void rejectsUnknownFilterValues() {
         web.get().uri("/companies/10/payables?status=overdue&type=SERVICE&sort=balance&supplierId=x")
             .header("Authorization", TOKEN).exchange()
@@ -128,6 +194,17 @@ class PayableGatewayControllerTest {
     }
 
     @Test
+    void thePaymentNeedsAnAccount() {
+        var body = paymentBody();
+        body.remove("account");
+        pay(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("account: Es obligatorio");
+        body.put("account", "GENERAL_CASH");
+        pay(body, KEY).expectStatus().isBadRequest().expectBody()
+            .jsonPath("$.data").isEqualTo("account: Debe ser un UUID válido");
+        assertTrue(registered.isEmpty());
+    }
+
+    @Test
     void registersAPaymentForwardingKeyAndVersion() {
         pay(paymentBody(), KEY)
             .expectStatus().isCreated()
@@ -141,6 +218,7 @@ class PayableGatewayControllerTest {
 
         var request = registered.getFirst();
         assertEquals(KEY, request.getIdempotencyKey());
+        assertEquals("5f0c1f5e-3a52-4c1b-8a55-0d6c1e2f3a4b", request.getAccountId());
         assertEquals(3, request.getPurchaseVersion());
         assertEquals(SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_CHECK, request.getMethod());
     }
@@ -174,6 +252,48 @@ class PayableGatewayControllerTest {
             .expectStatus().isNotFound();
     }
 
+    @Test
+    void theWithholdingTravelsWithThePayment() {
+        var body = paymentBody();
+        body.put("withholding", Map.of("isrConcept", "ISR_FEES", "isrBase", "300.00", "itbisConcept", "ITBIS_INDIVIDUAL",
+            "itbisBase", "54.00"));
+        pay(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.payment.isrWithheld").isEqualTo("45.00")
+            .jsonPath("$.data.payment.itbisWithheld").isEqualTo("0.00")
+            .jsonPath("$.data.payment.net").isEqualTo("455.00")
+            .jsonPath("$.data.payment.withholding.isr.concept").isEqualTo("ISR_FEES")
+            .jsonPath("$.data.payment.withholding.isr.rate").isEqualTo("15.00")
+            .jsonPath("$.data.payment.withholding.itbis").doesNotExist()
+            .jsonPath("$.data.isrWithheld").isEqualTo("45.00")
+            .jsonPath("$.data.withholdable.isrConcept").isEqualTo("ISR_FEES")
+            .jsonPath("$.data.withholdable.supplierTaxId").doesNotExist();
+        var sent = registered.getFirst().getWithholding();
+        assertEquals(WithholdingConcept.WITHHOLDING_CONCEPT_ISR_FEES, sent.getIsrConcept());
+        assertEquals("300.00", sent.getIsrBase());
+        assertEquals(WithholdingConcept.WITHHOLDING_CONCEPT_ITBIS_INDIVIDUAL, sent.getItbisConcept());
+        assertEquals("54.00", sent.getItbisBase());
+
+        // A concept of another tax, an extra field or something that is not an object do not reach the service
+        body.put("withholding", Map.of("isrConcept", "ITBIS_SECURITY"));
+        pay(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
+            "withholding.isrConcept: Valor no permitido. Valores: ISR_RENT, ISR_FEES, ISR_OTHER, ISR_TECHNICAL");
+        body.put("withholding", Map.of("isrAmount", "45.00"));
+        pay(body, KEY).expectStatus().isBadRequest();
+        body.put("withholding", "45.00");
+        pay(body, KEY).expectStatus().isBadRequest();
+        assertEquals(1, registered.size());
+    }
+
+    @Test
+    void listsTheWithholdingRates() {
+        web.get().uri("/companies/10/withholding-rates").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].concept").isEqualTo("ISR_FEES")
+            .jsonPath("$.data[0].validFrom").isEqualTo("2026-07-01")
+            .jsonPath("$.data[0].rate").isEqualTo("15.00");
+        web.get().uri("/companies/10/withholding-rates").exchange().expectStatus().isUnauthorized();
+    }
+
     private static PayableSummary summary() {
         return PayableSummary.newBuilder().setPurchaseId(PURCHASE).setPurchaseNumber("CMP-000010")
             .setType(PurchaseType.PURCHASE_TYPE_EXPENSE).setConcept("Factura de luz").setSupplierId(SUPPLIER)
@@ -200,6 +320,24 @@ class PayableGatewayControllerTest {
         }
 
         @Override
+        public void importOpeningPayables(ImportOpeningPayablesRequest request,
+                StreamObserver<ImportOpeningPayablesResponse> observer) {
+            imported.set(request);
+            if (failed(observer)) return;
+            observer.onNext(ImportOpeningPayablesResponse.newBuilder().setNewCount(1).addExistingRows(1).build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void deleteOpeningPayable(DeleteOpeningPayableRequest request,
+                StreamObserver<DeleteOpeningPayableResponse> observer) {
+            deleted.set(request);
+            if (failed(observer)) return;
+            observer.onNext(DeleteOpeningPayableResponse.getDefaultInstance());
+            observer.onCompleted();
+        }
+
+        @Override
         public void listPayables(ListPayablesRequest request, StreamObserver<ListPayablesResponse> observer) {
             listed.add(request);
             if (failed(observer)) return;
@@ -214,6 +352,19 @@ class PayableGatewayControllerTest {
         }
 
         @Override
+        public void listPayablesBySupplier(ListPayablesBySupplierRequest request,
+                StreamObserver<ListPayablesBySupplierResponse> observer) {
+            var amounts = AgingAmounts.newBuilder().setOutstanding("150.00").setOverdue("140.00").setCurrent("10.00")
+                .setD130("20.00").setD3160("30.00").setD6190("40.00").setD90Plus("50.00");
+            observer.onNext(ListPayablesBySupplierResponse.newBuilder()
+                .addSuppliers(SupplierAgingRow.newBuilder().setSupplierId(KEY).setSupplierName("Duarte").setAmounts(amounts))
+                .setPage(PageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize())
+                    .setTotalElements(6).setTotalPages(2))
+                .setSummary(amounts).setAsOf("2027-01-25").build());
+            observer.onCompleted();
+        }
+
+        @Override
         public void getPayable(GetPayableRequest request, StreamObserver<PayableResponse> observer) {
             if (failed(observer)) return;
             observer.onNext(PayableResponse.newBuilder().setPayable(summary()).setPurchaseVersion(4)
@@ -222,13 +373,30 @@ class PayableGatewayControllerTest {
         }
 
         @Override
+        public void listWithholdingRates(ListWithholdingRatesRequest request,
+                StreamObserver<ListWithholdingRatesResponse> observer) {
+            observer.onNext(ListWithholdingRatesResponse.newBuilder().addRates(WithholdingRate.newBuilder()
+                .setConcept(WithholdingConcept.WITHHOLDING_CONCEPT_ISR_FEES).setValidFrom("2026-07-01").setRate("15.00"))
+                .build());
+            observer.onCompleted();
+        }
+
+        @Override
         public void registerSupplierPayment(RegisterSupplierPaymentRequest request,
                 StreamObserver<RegisterSupplierPaymentResponse> observer) {
             registered.add(request);
             if (failed(observer)) return;
-            observer.onNext(RegisterSupplierPaymentResponse.newBuilder()
-                .setPayment(payment("PAG-000002").setAmount(request.getAmount()).setMethod(request.getMethod())
-                    .setReference(request.getReference()))
+            var payment = payment("PAG-000002").setAmount(request.getAmount()).setMethod(request.getMethod())
+                .setReference(request.getReference());
+            var response = RegisterSupplierPaymentResponse.newBuilder();
+            if (request.hasWithholding()) {
+                payment.setPaidOut("455.00").setWithholding(Withholding.newBuilder()
+                    .setIsrConcept(request.getWithholding().getIsrConcept()).setIsrRate("15.00")
+                    .setIsrBase(request.getWithholding().getIsrBase()).setIsrAmount("45.00"));
+                response.setIsrWithheld("45.00").setWithholdable(Withholdable.newBuilder()
+                    .setIsrConcept(request.getWithholding().getIsrConcept()));
+            }
+            observer.onNext(response.setPayment(payment)
                 .setBalance("1124.00").setPaymentStatus(PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_PARTIAL)
                 .setPurchaseVersion(request.getPurchaseVersion() + 1).build());
             observer.onCompleted();

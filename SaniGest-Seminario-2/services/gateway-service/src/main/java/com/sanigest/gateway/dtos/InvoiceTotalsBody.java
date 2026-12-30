@@ -1,4 +1,4 @@
 package com.sanigest.gateway.dtos;
 
-/** Totales de las facturas emitidas que cumplen el filtro (no solo la página; sin borradores). */
+/** Totals of the issued invoices that match the filter (not only the page; without drafts). */
 public record InvoiceTotalsBody(String invoiced, String collected, String outstanding, long count) {}

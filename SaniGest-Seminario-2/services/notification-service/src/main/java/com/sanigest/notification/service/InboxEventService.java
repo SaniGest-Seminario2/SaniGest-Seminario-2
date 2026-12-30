@@ -25,15 +25,15 @@ import com.sanigest.notification.repository.InboxEventRepository;
 import com.sanigest.notification.handlers.IncomingEventHandler;
 
 /**
- * Procesamiento transaccional del Inbox. Cada llamada es <b>una</b> transacción PostgreSQL que incluye el
- * registro Inbox, la notificación y su payload: o se confirma todo o nada. No publica en Kafka, no confirma
- * offsets y no hace llamadas externas; el consumidor confirma el offset solo después de que este método
- * devuelve (es decir, tras el commit).
+ * Transactional processing of the Inbox. Each call is <b>one</b> PostgreSQL transaction that includes the Inbox
+ * record, the notification and its payload: either everything is committed or nothing is. It does not publish
+ * to Kafka, commit offsets or make external calls; the consumer commits the offset only after this method
+ * returns (that is, after the commit).
  * <p>
- * Deduplicación: {@code INSERT … ON CONFLICT (consumer_name, event_id) DO NOTHING}. Si no se insertó, el evento
- * ya existía y se compara su fingerprint: igual → DUPLICATE (sin efectos); distinto → CONFLICT (cuarentena,
- * sin tocar nada). Con dos instancias concurrentes, el segundo INSERT espera al commit del primero y luego
- * ve el conflicto, así que solo una crea la notificación.
+ * Deduplication: {@code INSERT … ON CONFLICT (consumer_name, event_id) DO NOTHING}. If it was not inserted, the
+ * event already existed and its fingerprint is compared: equal → DUPLICATE (without effects); different →
+ * CONFLICT (quarantine, touching nothing). With two concurrent instances, the second INSERT waits for the first
+ * one's commit and then sees the conflict, so only one creates the notification.
  */
 @Service
 public class InboxEventService {
@@ -55,7 +55,7 @@ public class InboxEventService {
         var byKey = new HashMap<String, IncomingEventHandler>();
         for (IncomingEventHandler handler : handlers) {
             if (byKey.put(key(handler.eventType(), handler.eventVersion()), handler) != null) {
-                throw new IllegalStateException("Handler duplicado para " + handler.eventType() + " v" + handler.eventVersion());
+                throw new IllegalStateException("Duplicate handler for " + handler.eventType() + " v" + handler.eventVersion());
             }
         }
         this.handlers = Map.copyOf(byKey);
@@ -66,8 +66,8 @@ public class InboxEventService {
     }
 
     /**
-     * @throws UnsupportedEventException si no hay handler (permanente; no se registra nada)
-     * @throws RuntimeException          cualquier error de persistencia: la transacción se revierte entera
+     * @throws UnsupportedEventException if there is no handler (permanent; nothing is recorded)
+     * @throws RuntimeException          any persistence error: the whole transaction is rolled back
      */
     @Transactional
     public InboxProcessingResult process(ValidatedEvent event, KafkaRecordMetadata metadata) {
@@ -82,7 +82,7 @@ public class InboxEventService {
         if (inbox.insertIfAbsent(row)) {
             handler.handle(event, now);
             if (!inbox.markProcessed(row.getId(), now)) {
-                throw new IllegalStateException("El registro Inbox no estaba en RECEIVED");
+                throw new IllegalStateException("The Inbox record was not in RECEIVED");
             }
             return InboxProcessingResult.PROCESSED;
         }
@@ -90,8 +90,8 @@ public class InboxEventService {
     }
 
     /**
-     * Rechazo definitivo de un evento identificable: Inbox REJECTED + cuarentena, en una transacción. Si el
-     * evento ya estaba registrado, no se cambia: mismo contenido → el resultado previo; otro contenido → CONFLICT.
+     * Definitive rejection of an identifiable event: Inbox REJECTED + quarantine, in one transaction. If the event
+     * was already recorded, it is not changed: same content → the previous result; other content → CONFLICT.
      */
     @Transactional
     public InboxProcessingResult reject(InvalidEventException.Identified event, String errorCode,
@@ -110,18 +110,18 @@ public class InboxEventService {
     private InboxProcessingResult existing(java.util.UUID eventId, String fingerprint, KafkaRecordMetadata metadata,
                                            Instant now) {
         InboxEvent previous = inbox.findByConsumerNameAndEventId(metadata.consumerName(), eventId)
-            .orElseThrow(() -> new IllegalStateException("Conflicto de Inbox sin registro visible"));
+            .orElseThrow(() -> new IllegalStateException("Inbox conflict without a visible record"));
         if (!previous.getPayloadFingerprint().equals(fingerprint)) {
             rejected.insertIfAbsent(RejectedKafkaMessage.of(metadata, EVENT_ID_CONFLICT, eventId, fingerprint, now));
-            LOG.error("Inbox: eventId {} reutilizado con contenido distinto en {}; se conserva el registro original "
-                + "(estado {}) y el mensaje queda en cuarentena", eventId, metadata.coordinates(), previous.getStatus());
+            LOG.error("Inbox: eventId {} reused with different content on {}; the original record is kept "
+                + "(status {}) and the message goes to quarantine", eventId, metadata.coordinates(), previous.getStatus());
             return InboxProcessingResult.CONFLICT;
         }
         return switch (previous.getStatus()) {
             case PROCESSED -> InboxProcessingResult.DUPLICATE;
             case REJECTED -> InboxProcessingResult.REJECTED;
-            // RECEIVED solo existe dentro de una transacción no confirmada; verla indica un estado inconsistente.
-            case RECEIVED -> throw new IllegalStateException("Registro Inbox en RECEIVED fuera de su transacción");
+            // RECEIVED only exists within an uncommitted transaction; seeing it indicates an inconsistent state.
+            case RECEIVED -> throw new IllegalStateException("Inbox record in RECEIVED outside its transaction");
         };
     }
 

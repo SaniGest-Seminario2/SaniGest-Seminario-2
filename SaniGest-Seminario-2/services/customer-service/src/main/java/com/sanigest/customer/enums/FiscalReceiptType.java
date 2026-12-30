@@ -1,8 +1,8 @@
 package com.sanigest.customer.enums;
 
 /**
- * Comprobante fiscal (NCF) que se le emite habitualmente al cliente. Es una preferencia para precargar la factura;
- * la serie y el número los asigna facturación.
+ * Fiscal receipt (NCF) usually issued to the customer. It is a preference to prefill the invoice; invoicing
+ * assigns the series and the number.
  */
 public enum FiscalReceiptType {
     FINAL_CONSUMER("B02", false),
@@ -22,7 +22,7 @@ public enum FiscalReceiptType {
         return series;
     }
 
-    /** B01, B14 y B15 identifican al adquiriente ante la DGII: sin RNC/cédula no se pueden emitir. */
+    /** B01, B14 and B15 identify the buyer to the DGII: they cannot be issued without an RNC/national ID. */
     public boolean requiresTaxId() {
         return requiresTaxId;
     }

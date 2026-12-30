@@ -15,18 +15,20 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import com.sanigest.company.client.CurrentUserResolver;
 
 /**
- * Punto de entrada de aplicación para invitaciones: separa la llamada remota de la transacción.
+ * Application entry point for invitations: it separates the remote call from the transaction.
  * <ol>
- *   <li>Resuelve la identidad con {@link CurrentUserResolver} (gRPC a User Service), <b>sin</b> transacción
- *       de PostgreSQL abierta.</li>
- *   <li>Delega en {@link CompanyInvitationService}, otro bean, para que su {@code @Transactional} se aplique
- *       a través del proxy (sin auto-invocación).</li>
+ *   <li>It resolves the identity with {@link CurrentUserResolver} (gRPC to User Service), <b>without</b> an
+ *   open
+ *       PostgreSQL transaction.</li>
+ *   <li>It delegates to {@link CompanyInvitationService}, another bean, so that its {@code @Transactional} is
+ *   applied
+ *       through the proxy (no self-invocation).</li>
  * </ol>
- * Los errores del resolver (UNAUTHENTICATED, PERMISSION_DENIED, UNAVAILABLE, DEADLINE_EXCEEDED) se
- * propagan sin tocar la base de datos.
+ * The resolver's errors (UNAUTHENTICATED, PERMISSION_DENIED, UNAVAILABLE, DEADLINE_EXCEEDED) are propagated
+ * without touching the database.
  * <p>
- * Para aceptar, la identidad se resuelve con {@link CurrentUserResolver#resolveWithTokenEmail()}: el correo del
- * JWT debe coincidir con el del perfil, porque la autorización depende de ese correo.
+ * To accept, the identity is resolved with {@link CurrentUserResolver#resolveWithTokenEmail()}: the JWT's email
+ * must match the profile's, because the authorization depends on that email.
  */
 @Component
 public class CompanyInvitationFacade {
@@ -46,20 +48,20 @@ public class CompanyInvitationFacade {
 
     public CreatedCompanyInvitation createInvitation(CreateCompanyInvitationCommand command) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            // La llamada gRPC no debe ocurrir con una transacción de PostgreSQL abierta.
-            throw new IllegalStateException("CompanyInvitationFacade no debe invocarse dentro de una transacción");
+            // The gRPC call must not happen with a PostgreSQL transaction open.
+            throw new IllegalStateException("CompanyInvitationFacade must not be invoked inside a transaction");
         }
         var identity = currentUser.resolve();
         return invitations.createInvitation(command, identity);
     }
 
     /**
-     * Resuelve al destinatario (gRPC, sin transacción) y delega en {@link AcceptInvitationService}. El resultado
-     * se devuelve después del commit.
+     * Resolves the recipient (gRPC, without a transaction) and delegates to {@link AcceptInvitationService}. The
+     * result is returned after the commit.
      */
     public AcceptedCompanyInvitation acceptInvitation(AcceptCompanyInvitationCommand command) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("CompanyInvitationFacade no debe invocarse dentro de una transacción");
+            throw new IllegalStateException("CompanyInvitationFacade must not be invoked inside a transaction");
         }
         long started = System.nanoTime();
         try {

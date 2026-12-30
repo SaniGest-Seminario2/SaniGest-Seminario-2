@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
 import com.sanigest.catalog.dtos.CreateProductCommand;
+import com.sanigest.catalog.dtos.ImportResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
@@ -33,7 +34,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Persistencia y consultas reales en PostgreSQL con el esquema de Hibernate más db/products.sql. */
+/** Real persistence and queries in PostgreSQL with Hibernate's schema plus db/products.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -45,13 +46,48 @@ class ProductServiceIntegrationTest {
 
     @Autowired private ProductService service;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private com.sanigest.catalog.messaging.ProductCostBackfill backfill;
 
     @BeforeEach
     void clean() {
-        jdbc.update("TRUNCATE products, product_sku_counters");
+        jdbc.update("TRUNCATE products, product_sku_counters, stock_movements, outbox_events");
     }
 
-    // === Alta ===
+    // === Cost to Analytics ===
+
+    /** Initial stock and cost of each event, in order. */
+    private List<String> costs() {
+        return jdbc.queryForList("SELECT payload->'data'->>'openingStock' || ' a ' || (payload->'data'->>'unitCost') "
+            + "FROM outbox_events WHERE topic = 'catalog.product-costs.v1' AND partition_key = '10' "
+            + "ORDER BY created_at, (payload->>'occurredAt')", String.class);
+    }
+
+    @Test
+    void publishesTheOpeningCostAndItsChanges() {
+        var product = service.create(tracked(10, "Tinta", "TIN-1", "3", "5"), ACTOR);
+        service.create(service(10, "Consultoría", null), ACTOR);
+        assertEquals(List.of("3 a 850"), costs());
+
+        var renamed = service.update(new UpdateProductCommand(product.getId(), product.getVersion(),
+            withCost(tracked(10, "Tinta negra", "TIN-1", null, "5"), "850.00")));
+        assertEquals(1, costs().size());
+        service.update(new UpdateProductCommand(product.getId(), renamed.getVersion(),
+            withCost(tracked(10, "Tinta negra", "TIN-1", null, "5"), "900.50")));
+        assertEquals(List.of("3 a 850", "3 a 900.5"), costs());
+    }
+
+    @Test
+    void theBackfillPublishesEachOlderProductOnce() {
+        service.create(tracked(10, "Tinta", "TIN-1", "3", "5"), ACTOR);
+        service.create(untracked(10, "Sin control", null), ACTOR);
+        jdbc.update("DELETE FROM outbox_events");
+
+        assertEquals(2, backfill.run());
+        assertEquals(0, backfill.run());
+        assertEquals(List.of("0 a 10", "3 a 850"), costs().stream().sorted().toList());
+    }
+
+    // === Creation ===
 
     @Test
     void persistsWithAuditFieldsAndInitialStock() {
@@ -64,6 +100,32 @@ class ProductServiceIntegrationTest {
         assertEquals(StockStatus.LOW, stored.getStockStatus());
         assertEquals(0, service.create(tracked(10, "Sin inicial", null, null, null), ACTOR).getCurrentStock().signum());
         assertNull(service.create(untracked(10, "Sin control", null), ACTOR).getCurrentStock());
+    }
+
+    @Test
+    void importSkipsExistingProductsSoRepeatingItNeverDuplicates() {
+        service.create(untracked(10, "Papel", "PAP-1"), ACTOR);
+        service.create(untracked(20, "Tinta", "TIN-1"), ACTOR);
+        var rows = List.of(tracked(10, "Tinta", "TIN-1", "3", "5"), untracked(10, "Otro nombre", "pap-1"),
+            untracked(10, "PAPEL", null), service(10, "Consultoría", null));
+
+        var check = service.importAll(10, rows, ACTOR, true);
+        assertEquals(new ImportResult(2, List.of(1, 2)), check);
+        assertEquals(1, service.summary(10).total());
+
+        assertEquals(check, service.importAll(10, rows, ACTOR, false));
+        assertEquals(new ImportResult(0, List.of(0, 1, 2, 3)), service.importAll(10, rows, ACTOR, false));
+        assertEquals(3, service.summary(10).total());
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM stock_movements m JOIN products p ON p.id = m.product_id "
+            + "WHERE p.company_id = 10 AND m.kind = 'INITIAL' AND m.quantity = 3", Integer.class));
+    }
+
+    @Test
+    void aGeneratedSkuNeverTakesTheOneOfALaterRow() {
+        var rows = List.of(untracked(10, "Sin código", null), untracked(10, "Con código", "PRO-001"));
+        assertEquals(new ImportResult(2, List.of()), service.importAll(10, rows, ACTOR, false));
+        assertEquals(List.of("PRO-001", "PRO-002"),
+            jdbc.queryForList("SELECT sku FROM products ORDER BY sku", String.class));
     }
 
     @Test
@@ -130,7 +192,7 @@ class ProductServiceIntegrationTest {
         }
     }
 
-    // === Edición ===
+    // === Edit ===
 
     @Test
     void updateReplacesEditableFieldsKeepsStockAndIncrementsTheVersion() {
@@ -144,12 +206,12 @@ class ProductServiceIntegrationTest {
         assertEquals(StockStatus.AVAILABLE, stored.getStockStatus());
         assertEquals(1, stored.getVersion());
         assertEquals(created.getCreatedAt(), stored.getCreatedAt());
-        // Lo que devuelve el PUT es lo mismo que leerá el GET siguiente.
+        // What the PUT returns is the same as what the next GET will read.
         assertEquals(stored.getVersion(), updated.getVersion());
         assertEquals(stored.getUpdatedAt(), updated.getUpdatedAt());
     }
 
-    /** Los decimales se leen con 4 posiciones y llegan sin ceros: la escala no cuenta como cambio. */
+    /** Decimals are read with 4 places and arrive without zeros: the scale does not count as a change. */
     @Test
     void savingWithoutChangesKeepsTheVersion() {
         var created = service.create(tracked(10, "Tinta", "TIN-1", "3", "5"), ACTOR);
@@ -194,7 +256,7 @@ class ProductServiceIntegrationTest {
         assertEquals("PRO-001", service.update(update(created, 0, untracked(10, "A", null))).getSku());
     }
 
-    // === Listado y resumen ===
+    // === List and summary ===
 
     @Test
     void listFiltersSearchesSortsAndIsolatesCompanies() {
@@ -207,11 +269,26 @@ class ProductServiceIntegrationTest {
         assertEquals(List.of("Café"), names(query("CAFE", null, null, null)));
         assertEquals(List.of("Portátil"), names(query("portatil", null, null, null)));
         assertEquals(List.of("Café"), names(query("sku-caf", null, null, null)));
-        // Etiqueta de la categoría, sin tilde.
+        // Category label, without the accent.
         assertEquals(4, names(query("tecnologia", null, null, null)).size());
-        // Los comodines de LIKE son literales.
+        // LIKE wildcards are literal.
         assertEquals(List.of("Sin control 100%"), names(query("0%", null, null, null)));
         assertEquals(List.of(), names(query("_", null, null, null)));
+    }
+
+    @Test
+    void codeMatchesTheWholeBarcodeOrSku() {
+        seed();
+        var coffee = service.list(query("sku-caf", null, null, null), Product::getId).items().getFirst();
+        jdbc.update("UPDATE products SET barcode = 'ABC-746002' WHERE id = ?", coffee);
+        assertEquals(List.of("Café"), names(code("abc-746002")));
+        assertEquals(List.of("Café"), names(code("sku-caf")));
+        // The barcode is not unique.
+        assertEquals(List.of("cartucho", "Papel", "Portátil"), names(code("746001")));
+        assertEquals(List.of(), names(code("74600")));
+        assertEquals(List.of(), names(code("%")));
+        // The text search does accept a part.
+        assertEquals(List.of("Café"), names(query("746002", null, null, null)));
     }
 
     @Test
@@ -236,14 +313,14 @@ class ProductServiceIntegrationTest {
     @Test
     void paginatesNewestFirst() {
         seed();
-        var page = service.list(new ProductQuery(10, 1, 4, "", null, null, null, ProductSort.CREATED_AT_DESC),
+        var page = service.list(new ProductQuery(10, 1, 4, "", "", null, null, null, ProductSort.CREATED_AT_DESC),
             Product::getName);
         assertEquals(6, page.totalElements());
         assertEquals(2, page.totalPages());
         assertEquals(List.of("cartucho", "Café"), page.items());
     }
 
-    /** Empresa 10: uno disponible, bajo, agotado y en el mínimo, más un servicio y un producto sin control. */
+    /** Company 10: one available, low, out of stock and at the minimum, plus a service and a product without tracking. */
     private void seed() {
         service.create(tracked(10, "Café", "SKU-CAF", "120", "20"), ACTOR);
         service.create(tracked(10, "cartucho", null, "3", "5"), ACTOR);
@@ -256,7 +333,11 @@ class ProductServiceIntegrationTest {
     }
 
     private static ProductQuery query(String text, ProductType type, StockStatus stock, ProductStatus status) {
-        return new ProductQuery(10, 0, 20, text, type, stock, status, ProductSort.NAME_ASC);
+        return new ProductQuery(10, 0, 20, text, "", type, stock, status, ProductSort.NAME_ASC);
+    }
+
+    private static ProductQuery code(String code) {
+        return new ProductQuery(10, 0, 20, "", code, null, null, null, ProductSort.NAME_ASC);
     }
 
     private List<String> names(ProductQuery query) {

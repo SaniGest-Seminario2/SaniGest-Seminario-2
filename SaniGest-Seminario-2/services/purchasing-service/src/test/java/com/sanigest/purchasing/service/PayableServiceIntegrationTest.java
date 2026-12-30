@@ -40,7 +40,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Pagos a proveedores y cuentas por pagar en PostgreSQL real, con db/purchases.sql y db/payables.sql. */
+/** Supplier payments and accounts payable in a real PostgreSQL, with db/purchases.sql and db/payables.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -50,7 +50,7 @@ class PayableServiceIntegrationTest {
 
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
     private static final Map<UUID, String> NAMES = Map.of(PRODUCT, "Papel bond carta");
-    /** Documento del 2026-03-10, vence el 2026-04-09: el 2026-04-15 lleva 6 días vencida. */
+    /** Document of 2026-03-10, due on 2026-04-09: on 2026-04-15 it is 6 days overdue. */
     private static final LocalDate TODAY = LocalDate.parse("2026-04-15");
     private static final BigDecimal TOTAL = new BigDecimal("212.40");
     private static final Set<PurchaseType> ALL = EnumSet.allOf(PurchaseType.class);
@@ -72,7 +72,7 @@ class PayableServiceIntegrationTest {
             ACTOR)).getId();
     }
 
-    /** Los pagos tienen FK a las compras: se borran antes, y también al terminar, para las otras clases de prueba. */
+    /** Payments have an FK to purchases: they are deleted before them, and also at the end, for the other test classes. */
     @AfterEach
     void reset() {
         paymentRepository.deleteAll();
@@ -92,7 +92,7 @@ class PayableServiceIntegrationTest {
 
     private static RegisterSupplierPaymentCommand pay(Purchase p, long version, String amount, UUID key) {
         return new RegisterSupplierPaymentCommand(p.getCompanyId(), p.getId(), new BigDecimal(amount),
-            LocalDate.parse("2026-03-20"), SupplierPaymentMethod.TRANSFER, "TRX-1", null, version, key);
+            LocalDate.parse("2026-03-20"), SupplierPaymentMethod.TRANSFER, ACCOUNT, "TRX-1", null, version, key);
     }
 
     private static PayableQuery query(PayableStatusFilter status, PayableAging aging, boolean includePaid) {
@@ -117,13 +117,13 @@ class PayableServiceIntegrationTest {
         assertEquals(PaymentStatus.PAID, second.purchase().getPaymentStatus());
         assertEquals(0, second.purchase().getBalance().signum());
 
-        // La ficha de compras ve el saldo y el estado que movieron los pagos.
+        // The purchase record sees the balance and the status that the payments moved.
         var stored = purchases.get(10, purchase.getId());
         assertEquals(PaymentStatus.PAID, stored.getPaymentStatus());
         assertEquals(2, service.get(10, purchase.getId(), TODAY).payments().size());
     }
 
-    /** "Balance pendiente" del proveedor: sube al registrar una compra a crédito y baja con cada pago. */
+    /** The supplier's "Balance pendiente": it goes up when a purchase is registered on credit and down with each payment. */
     @Test
     void supplierBalanceFollowsItsCreditPurchasesAndPayments() {
         assertEquals(new BigDecimal("0.00"), supplierService.outstanding(10, supplier, ALL));
@@ -159,12 +159,12 @@ class PayableServiceIntegrationTest {
         assertTrue(tooMuch.getMessage().contains("Supera el saldo pendiente"));
 
         var early = new RegisterSupplierPaymentCommand(10, purchase.getId(), BigDecimal.TEN, DATE.minusDays(1),
-            SupplierPaymentMethod.CASH, null, null, purchase.getVersion(), UUID.randomUUID());
+            SupplierPaymentMethod.CASH, ACCOUNT, null, null, purchase.getVersion(), UUID.randomUUID());
         var before = assertThrows(ServiceException.class, () -> service.register(early, ALL, ACTOR, "Ana", TODAY));
         assertTrue(before.getMessage().contains("No puede ser anterior a la fecha del documento"));
 
         var future = new RegisterSupplierPaymentCommand(10, purchase.getId(), BigDecimal.TEN, TODAY.plusDays(1),
-            SupplierPaymentMethod.CASH, null, null, purchase.getVersion(), UUID.randomUUID());
+            SupplierPaymentMethod.CASH, ACCOUNT, null, null, purchase.getVersion(), UUID.randomUUID());
         var after = assertThrows(ServiceException.class, () -> service.register(future, ALL, ACTOR, "Ana", TODAY));
         assertTrue(after.getMessage().contains("No puede ser posterior a hoy"));
 
@@ -237,8 +237,34 @@ class PayableServiceIntegrationTest {
         assertEquals(1, service.list(query(PayableStatusFilter.OVERDUE, null, false), p -> p).page().totalElements());
         assertEquals(1, service.list(query(null, PayableAging.D1_30, false), p -> p).page().totalElements());
         assertEquals(0, service.list(query(null, PayableAging.CURRENT, false), p -> p).page().totalElements());
-        // Sin PURCHASES_READ, las compras no aparecen.
+        // Without PURCHASES_READ, purchases do not appear.
         assertEquals(0, service.list(query(null, null, true).withVisibleTypes(EnumSet.of(PurchaseType.EXPENSE)),
             p -> p).page().totalElements());
+    }
+
+    /** One row per supplier with a balance; without the types the user cannot read. */
+    @Test
+    void agingBySupplierGroupsOpenBalancesOfTheReadableTypes() {
+        var partial = credit(10);
+        service.register(pay(partial, partial.getVersion(), "100.00", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY);
+        var old = credit(10);
+        jdbc.update("UPDATE purchases SET document_date = ?, due_date = ? WHERE id = ?", TODAY.minusDays(130),
+            TODAY.minusDays(100), old.getId());
+        var paid = credit(10);
+        service.register(pay(paid, paid.getVersion(), "212.40", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY);
+
+        var result = service.bySupplier(query(null, null, false));
+
+        assertEquals(1, result.page().totalElements());
+        var row = result.page().items().getFirst();
+        assertEquals(supplier, row.supplierId());
+        assertEquals(new BigDecimal("324.80"), row.balances().outstanding());
+        assertEquals(new BigDecimal("112.40"), row.balances().d1To30());
+        assertEquals(TOTAL, row.balances().d90Plus());
+        assertEquals(row.balances(), result.totals());
+
+        var hidden = service.bySupplier(query(null, null, false).withVisibleTypes(EnumSet.of(PurchaseType.EXPENSE)));
+        assertEquals(0, hidden.page().totalElements());
+        assertEquals(new BigDecimal("0.00"), hidden.totals().outstanding());
     }
 }

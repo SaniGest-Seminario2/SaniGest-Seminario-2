@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Condición de pago pactada con el proveedor. Crédito y Ambas exigen un plazo de crédito. */
+/** Payment term agreed with the supplier. Credit and Both require credit days. */
 public enum SupplierPaymentTerm {
     CASH, CREDIT, BOTH;
 

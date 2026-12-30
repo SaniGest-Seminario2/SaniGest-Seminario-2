@@ -7,14 +7,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Correlativo de recibos por empresa ({@code REC-000001}) en {@code payment_sequences} (db/receivables.sql). Mismo
- * mecanismo atómico que {@link InvoiceNumberSequence}: si la transacción se revierte, el número no se consume. El índice
- * único {@code uk_invoice_payments_company_number} es la garantía final.
+ * Receipt sequence per company ({@code REC-000001}, with the prefix from its settings) in {@code payment_sequences} (db/receivables.sql). Same atomic
+ * mechanism as {@link InvoiceNumberSequence}: if the transaction is rolled back, the number is not consumed. The unique index
+ * {@code uk_invoice_payments_company_number} is the final guarantee. Changing the
+ * prefix does not restart the sequence.
  */
 @Repository
 public class PaymentNumberSequence {
-
-    static final String PREFIX = "REC-";
 
     private final EntityManager entityManager;
 
@@ -22,19 +21,15 @@ public class PaymentNumberSequence {
         this.entityManager = entityManager;
     }
 
-    /** Debe ejecutarse en la transacción del cobro. */
+    /** It must run in the collection's transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public String next(long companyId) {
+    public String next(long companyId, String prefix) {
         Number value = (Number) entityManager.createNativeQuery("""
                 INSERT INTO payment_sequences (company_id, last_value) VALUES (:companyId, 1)
                 ON CONFLICT (company_id) DO UPDATE SET last_value = payment_sequences.last_value + 1
                 RETURNING last_value""")
             .setParameter("companyId", companyId)
             .getSingleResult();
-        return format(value.longValue());
-    }
-
-    static String format(long value) {
-        return PREFIX + String.format("%06d", value);
+        return prefix + String.format("%06d", value.longValue());
     }
 }

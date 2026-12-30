@@ -6,9 +6,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Numeración de los SKU generados: un contador por empresa, común a productos y servicios (tabla
- * {@code product_sku_counters}). El {@code UPSERT} bloquea la fila hasta el final de la transacción, así que dos altas
- * simultáneas nunca reciben el mismo número; si la transacción se deshace, el número no se pierde.
+ * Numbering of the generated SKUs: one counter per company, shared by products and services (table
+ * {@code product_sku_counters}). The {@code UPSERT} locks the row until the end of the transaction, so two
+ * simultaneous creations never get the same number; if the transaction is undone, the number is not lost.
  */
 @Repository
 public class ProductSkuCounter {

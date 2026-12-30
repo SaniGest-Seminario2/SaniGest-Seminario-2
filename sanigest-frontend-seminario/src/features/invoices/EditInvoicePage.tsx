@@ -1,28 +1,34 @@
+import { skipToken } from '@reduxjs/toolkit/query'
+import { useMemo } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useGetQuoteQuery } from '@/features/quotes/api/quotesApi'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
+import { translator } from '@/shared/i18n'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { Alert, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useGetInvoiceQuery, useLazyGetInvoiceQuery, useUpdateInvoiceMutation } from './api/invoicesApi'
 import { InvoiceForm, type InvoiceSubmit } from './InvoiceForm'
 import { InvoicesGuard } from './InvoicesGuard'
-import { INVOICES_DESCRIPTION, INVOICES_TITLE } from './InvoicesListPage'
+import { ALREADY_ISSUED, INVOICES_TITLE, UNCERTAIN } from './model/texts'
 import { toInvoiceRequest } from './model/mappers'
 import { INVOICE_FORM_FIELDS, type InvoiceFormValues } from './model/schemas'
-import type { InvoiceDetail } from './model/types'
-import { UNCERTAIN } from './NewInvoicePage'
+import type { InvoiceDetail, InvoiceLine } from './model/types'
 
-const NOT_FOUND = 'Esta factura no existe o ya no está disponible.'
-export const ALREADY_ISSUED = 'Esta factura ya fue emitida y no puede editarse.'
+const t = translator('invoices')
+const common = translator('common')
+
+const NOT_FOUND = t('notFound')
+const pricesOf = (lines: readonly InvoiceLine[]) => Object.fromEntries(lines.map((l) => [l.productId, l.unitPrice]))
 
 export function EditInvoiceRoute() {
   const { invoiceId = '' } = useParams()
   return <InvoicesGuard need="update"><EditInvoicePage key={invoiceId} id={invoiceId} /></InvoicesGuard>
 }
 
-/** Solo borradores: una factura emitida es inmutable (el servidor responde 409). */
+/** Drafts only: an issued invoice is immutable (the server answers 409). */
 function EditInvoicePage({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { state } = useLocation()
@@ -34,7 +40,7 @@ function EditInvoicePage({ id }: { id: string }) {
   const issued = (
     <Alert variant="error">
       <p>{ALREADY_ISSUED}</p>
-      <LinkButton to={detailPath} state={{ from: listPath }}>Ver detalle</LinkButton>
+      <LinkButton to={detailPath} state={{ from: listPath }}>{common('viewDetail')}</LinkButton>
     </Alert>
   )
   const editor = useRecordEditor<InvoiceDetail, InvoiceFormValues, InvoiceSubmit>({
@@ -43,27 +49,42 @@ function EditInvoicePage({ id }: { id: string }) {
     save: ({ values, status }, version) =>
       updateInvoice({ companyId, id, body: { ...toInvoiceRequest(values, status), version } }).unwrap(),
     reload: () => fetchInvoice({ companyId, id }).unwrap(),
-    // Otro usuario la emitió mientras se editaba.
+    // Another user issued it while it was being edited.
     explainConflict: (current) => (current.status === 'ISSUED' ? issued : null),
     uncertainNotice: (
       <Alert variant="error">
         <p>{UNCERTAIN}</p>
-        <LinkButton to={listPath}>Revisar el listado</LinkButton>
+        <LinkButton to={listPath}>{common('checkList')}</LinkButton>
       </Alert>
     ),
     detailPath,
     from: { from: listPath },
   })
 
+  const quoteRef = editor.record?.status === 'DRAFT' ? editor.record.quote : null
+  const quote = useGetQuoteQuery(quoteRef ? { companyId, id: quoteRef.id } : skipToken)
+  // Those of the quote, or the ones a recurring draft already has (same as Billing when saving).
+  const agreed = useMemo(() => {
+    if (quote.data) return { prices: pricesOf(quote.data.lines), hint: t('quotedPrice', { number: quote.data.number }) }
+    if (!editor.record?.recurringInvoiceId) return undefined
+    return { prices: pricesOf(editor.record.lines), hint: t('recurringPrice') }
+  }, [quote.data, editor.record])
+
   let content
   if (editor.isGone) {
     content = <RecordNotFound text={NOT_FOUND} listPath={listPath} />
   } else if (editor.record?.status === 'ISSUED') {
     content = <Panel as="article">{issued}</Panel>
-  } else if (editor.record) {
-    // La `key` remonta el formulario al cargar otra versión.
+  } else if (quoteRef && !quote.data) {
+    // Without its prices, the form would show the catalog's.
     content = (
-      <InvoiceForm key={editor.record.version} companyId={companyId} draft={editor.record}
+      <RecordStatus error={quote.isFetching ? undefined : quote.error} notFoundText={NOT_FOUND} listPath={listPath}
+        onRetry={() => void quote.refetch()} />
+    )
+  } else if (editor.record) {
+    // The `key` remounts the form when another version is loaded.
+    content = (
+      <InvoiceForm key={editor.record.version} companyId={companyId} draft={editor.record} agreed={agreed}
         onSubmit={(submit, setError) => editor.submit(submit, setError)} onCancel={editor.cancel} notice={editor.notice} />
     )
   } else {
@@ -74,7 +95,7 @@ function EditInvoicePage({ id }: { id: string }) {
   }
   return (
     <>
-      <PageHeader title={INVOICES_TITLE} description={INVOICES_DESCRIPTION} />
+      <PageHeader nested title={INVOICES_TITLE} />
       {content}
     </>
   )

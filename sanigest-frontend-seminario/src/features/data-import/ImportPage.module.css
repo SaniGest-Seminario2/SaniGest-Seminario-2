@@ -1,0 +1,48 @@
+.panel {
+  display: grid;
+  /* The wide table scrolls inside the panel instead of widening it. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.panel h2 {
+  margin: 0;
+}
+.note {
+  margin: 0;
+  line-height: 1.6;
+}
+.steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
+.file {
+  overflow-wrap: anywhere;
+}
+.summary {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+}
+.errors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 260px;
+  color: var(--color-error-text);
+}
+.muted {
+  color: var(--color-text-muted);
+}
+.more {
+  margin: 12px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.pending {
+  margin: 0;
+}

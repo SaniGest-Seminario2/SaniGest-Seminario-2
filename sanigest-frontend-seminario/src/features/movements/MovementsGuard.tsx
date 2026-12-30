@@ -5,8 +5,9 @@ import { Spinner } from '@/shared/ui'
 import { useMovementsAccess } from './model/movementsAccess'
 
 /**
- * Ruta de ingresos y egresos: detrás de VITE_FEATURE_MOVEMENTS (apagado responde "Página no encontrada") y de
- * `FINANCE_READ` (sin él, "Sin acceso"). El backend volverá a autorizar; esto solo evita mostrar lo que fallaría.
+ * Income and expenses route: behind VITE_FEATURE_MOVEMENTS (off, it answers "Página no encontrada") and
+ * `FINANCE_READ` (without it, "Sin acceso"). The backend will authorize again; this only avoids showing what
+ * would fail.
  */
 export function MovementsGuard({ children }: { children: ReactNode }) {
   const { canRead, isLoading } = useMovementsAccess()

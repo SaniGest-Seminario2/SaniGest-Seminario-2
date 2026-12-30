@@ -49,9 +49,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Invitaciones contra PostgreSQL real: el índice único parcial y las restricciones CHECK son específicos de
- * PostgreSQL y los crea db/company-invitations.sql tras la DDL de Hibernate (igual que en producción).
- * Sin la transacción de prueba de @DataJpaTest: cada operación se confirma de verdad.
+ * Invitations against a real PostgreSQL: the partial unique index and the CHECK constraints are specific to
+ * PostgreSQL and db/company-invitations.sql creates them after Hibernate's DDL (same as in production).
+ * Without @DataJpaTest's test transaction: each operation is really committed.
  */
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
@@ -125,7 +125,7 @@ class CompanyInvitationRepositoryTest {
         assertEquals(Set.of("id", "company_id", "email", "role", "token_hash", "status", "invited_by",
             "accepted_by", "revoked_by", "expires_at", "accepted_at", "revoked_at", "created_at", "updated_at",
             "version", "resend_count", "last_sent_at", "declined_by", "declined_at"), columns);
-        // Reenvío y rechazo: contador, fechas y actor; nunca el token.
+        // Resend and decline: counter, dates and actor; never the token.
     }
 
     @Test
@@ -216,7 +216,7 @@ class CompanyInvitationRepositoryTest {
         var overdue = invitations.saveAndFlush(new CompanyInvitation(company, email, CompanyRole.CASHIER,
             tokens.generate().tokenHash(), INVITER, now.minus(Duration.ofDays(3)), now.minus(Duration.ofDays(1))));
 
-        // Vencida pero todavía PENDING: el índice parcial depende del estado persistido.
+        // Expired but still PENDING: the partial index depends on the persisted status.
         assertFalse(overdue.isAcceptable(now));
         assertThrows(DataIntegrityViolationException.class, () -> invitations.saveAndFlush(invitation(company, email)));
 
@@ -234,7 +234,7 @@ class CompanyInvitationRepositoryTest {
     void tc08_detectsConcurrentModificationWithOptimisticLocking() {
         var id = invitations.saveAndFlush(invitation(company("TC08"), "concurrente@example.com")).getId();
 
-        // Dos contextos de persistencia independientes leen la misma versión.
+        // Two independent persistence contexts read the same version.
         var first = invitations.findById(id).orElseThrow();
         var second = invitations.findById(id).orElseThrow();
         assertEquals(first.getVersion(), second.getVersion());
@@ -278,31 +278,31 @@ class CompanyInvitationRepositoryTest {
         var overdue = invitations.saveAndFlush(new CompanyInvitation(company, "d@example.com", CompanyRole.VIEWER,
             tokens.generate().tokenHash(), INVITER, now.minus(Duration.ofDays(3)), now.minus(Duration.ofDays(1))));
 
-        // Por hash del token.
+        // By token hash.
         assertEquals(first.getId(), invitations.findByTokenHash(first.getTokenHash()).orElseThrow().getId());
         assertTrue(invitations.findByTokenHash(tokens.generate().tokenHash()).isEmpty());
 
-        // Por empresa + id: no se alcanza la invitación desde otra empresa.
+        // By company + id: the invitation is not reached from another company.
         assertTrue(invitations.findByCompanyIdAndId(company.getId(), first.getId()).isPresent());
         assertTrue(invitations.findByCompanyIdAndId(other.getId(), first.getId()).isEmpty());
 
-        // Pendiente por correo.
+        // Pending by email.
         assertTrue(invitations.findByCompanyIdAndEmailAndStatus(company.getId(), "a@example.com", InvitationStatus.PENDING).isPresent());
         assertTrue(invitations.findByCompanyIdAndEmailAndStatus(company.getId(), "c@example.com", InvitationStatus.PENDING).isEmpty());
         assertTrue(invitations.existsByCompanyIdAndEmailAndStatus(company.getId(), "c@example.com", InvitationStatus.ACCEPTED));
 
-        // Por estado.
+        // By status.
         assertEquals(3, invitations.findByCompanyIdAndStatus(company.getId(), InvitationStatus.PENDING, PageRequest.of(0, 10)).getTotalElements());
         assertEquals(1, invitations.findByCompanyIdAndStatus(company.getId(), InvitationStatus.ACCEPTED, PageRequest.of(0, 10)).getTotalElements());
 
-        // Paginación ordenada.
+        // Ordered pagination.
         var page = invitations.findByCompanyId(company.getId(), PageRequest.of(0, 2, Sort.by(Sort.Direction.DESC, "createdAt")));
         assertEquals(4, page.getTotalElements());
         assertEquals(2, page.getTotalPages());
         assertEquals(List.of("c@example.com", "b@example.com"), page.map(CompanyInvitation::getEmail).getContent());
         assertTrue(invitations.findByCompanyId(other.getId(), PageRequest.of(0, 10)).isEmpty());
 
-        // Vencidas pendientes, en lotes acotados.
+        // Expired pending ones, in bounded batches.
         var overdueIds = invitations.findByStatusAndExpiresAtLessThanEqual(InvitationStatus.PENDING, now, PageRequest.of(0, 100))
             .stream().filter(i -> i.getCompany().getId().equals(company.getId())).map(CompanyInvitation::getId).toList();
         assertEquals(List.of(overdue.getId()), overdueIds);
@@ -319,16 +319,16 @@ class CompanyInvitationRepositoryTest {
         var executor = Executors.newSingleThreadExecutor();
         try {
             Future<?> competitor = tx.execute(status -> {
-                // Transacción 1: inserta y mantiene la transacción abierta.
+                // Transaction 1: inserts and keeps the transaction open.
                 invitations.saveAndFlush(invitation(company, email));
-                // Transacción 2, en otro hilo y otra conexión: queda bloqueada por el índice único.
+                // Transaction 2, on another thread and another connection: blocked by the unique index.
                 Future<?> future = executor.submit(() -> new TransactionTemplate(transactionManager)
                     .executeWithoutResult(s -> invitations.saveAndFlush(invitation(company, email))));
                 awaitBlockedTransaction();
                 return future;
             });
 
-            // Al confirmarse la transacción 1, la 2 falla por la restricción.
+            // When transaction 1 commits, 2 fails because of the constraint.
             var e = assertThrows(ExecutionException.class, () -> competitor.get(30, TimeUnit.SECONDS));
             assertInstanceOf(DataIntegrityViolationException.class, e.getCause());
             assertViolates(e.getCause(), "uk_company_invitations_pending_email");
@@ -338,7 +338,7 @@ class CompanyInvitationRepositoryTest {
         }
     }
 
-    // --- Restricciones presentes en PostgreSQL ---
+    // --- Constraints present in PostgreSQL ---
 
     @Test
     void partialUniqueIndexAndChecksExistInPostgres() {
@@ -397,15 +397,16 @@ class CompanyInvitationRepositoryTest {
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/company-invitations.sql"));
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/company-invitations.sql"));
         }
-        // 5 originales + ck_company_invitations_resend + _declined_fields + _status (reemplaza el CHECK de Hibernate).
-        assertEquals(8, jdbc.queryForObject(
+        // 5 original ones + ck_company_invitations_resend + _declined_fields + _status and _role (they replace Hibernate's
+        // CHECKs).
+        assertEquals(9, jdbc.queryForObject(
             "SELECT count(*) FROM pg_constraint WHERE conrelid = 'company_invitations'::regclass AND conname LIKE 'ck_company_invitations_%'",
             Integer.class));
         assertEquals(1, jdbc.queryForObject(
             "SELECT count(*) FROM pg_indexes WHERE indexname = 'uk_company_invitations_pending_email'", Integer.class));
     }
 
-    // --- Utilidades ---
+    // --- Utilities ---
 
     private Company company(String name) {
         return companies.saveAndFlush(new Company(name, name + " SRL", "123456789", CompanyType.PERSONA_JURIDICA,
@@ -423,7 +424,7 @@ class CompanyInvitationRepositoryTest {
             Integer.class, company.getId(), email);
     }
 
-    /** Espera hasta que otra sesión quede esperando un bloqueo (la inserción concurrente). */
+    /** Waits until another session is waiting for a lock (the concurrent insert). */
     private void awaitBlockedTransaction() {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (System.nanoTime() < deadline) {
@@ -433,7 +434,7 @@ class CompanyInvitationRepositoryTest {
             }
             Thread.onSpinWait();
         }
-        fail("La transacción concurrente no llegó a bloquearse");
+        fail("The concurrent transaction did not get to block");
     }
 
     private void insertRaw(long companyId, String status, String role, Instant expiresAt, UUID acceptedBy, UUID revokedBy) {
@@ -458,6 +459,6 @@ class CompanyInvitationRepositoryTest {
                 return;
             }
         }
-        fail("Se esperaba una violación de " + constraint + ": " + e);
+        fail("Expected a violation of " + constraint + ": " + e);
     }
 }

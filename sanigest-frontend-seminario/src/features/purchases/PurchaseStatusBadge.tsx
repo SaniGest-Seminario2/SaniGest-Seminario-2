@@ -1,10 +1,15 @@
+import { translator, type Translator } from '@/shared/i18n'
 import { Badge } from '@/shared/ui'
-import { PAYMENT_STATUS_LABELS, type PaymentStatus, type PurchaseStatus } from './model/types'
+import type { PaymentStatus, PurchaseStatus } from './model/types'
 
 const TONES = { PAID: 'success', PENDING: 'warning', PARTIAL: 'info' } as const satisfies Record<PaymentStatus, string>
 
-/** Estado de una operación: "Borrador" o su estado de pago. */
-export function PurchaseStatusBadge({ status, paymentStatus }: { status: PurchaseStatus; paymentStatus: PaymentStatus | null }) {
-  if (status === 'DRAFT' || paymentStatus === null) return <Badge tone="neutral">Borrador</Badge>
-  return <Badge tone={TONES[paymentStatus]}>{PAYMENT_STATUS_LABELS[paymentStatus]}</Badge>
+/** An operation's status: "Borrador" or its payment status. */
+export function PurchaseStatusBadge({ status, paymentStatus, t = translator('purchases') }: {
+  status: PurchaseStatus
+  paymentStatus: PaymentStatus | null
+  t?: Translator<'purchases'>
+}) {
+  if (status === 'DRAFT' || paymentStatus === null) return <Badge tone="neutral">{t('status_DRAFT')}</Badge>
+  return <Badge tone={TONES[paymentStatus]}>{t(`status_${paymentStatus}`)}</Badge>
 }

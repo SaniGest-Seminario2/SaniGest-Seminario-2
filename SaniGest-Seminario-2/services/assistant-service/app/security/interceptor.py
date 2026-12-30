@@ -1,7 +1,7 @@
-"""Interceptor gRPC de entrada: exige las dos identidades antes de llegar al servicer. Falla cerrado.
+"""Incoming gRPC interceptor: requires both identities before reaching the servicer. Fails closed.
 
-Orden igual que en Java: primero la credencial de servicio (``ServiceAuthenticationInterceptor``), después la del
-usuario (``GrpcAuthenticationInterceptor``). Solo se registran el motivo y el método, nunca el token.
+Same order as in Java: first the service credential (``ServiceAuthenticationInterceptor``), then the user's
+(``GrpcAuthenticationInterceptor``). Only the reason and the method are logged, never the token.
 """
 
 import logging
@@ -26,7 +26,7 @@ def _rejecting(code: grpc.StatusCode, message: str) -> grpc.RpcMethodHandler:
 class AuthenticationInterceptor(grpc.aio.ServerInterceptor):
     def __init__(self, validator: TokenValidator, open_methods: frozenset[str] = frozenset()):
         self._validator = validator
-        self._open = open_methods  # p. ej. el health check de gRPC
+        self._open = open_methods  # e.g. the gRPC health check
 
     async def intercept_service(self, continuation, details: grpc.HandlerCallDetails):
         method = details.method
@@ -56,7 +56,7 @@ class AuthenticationInterceptor(grpc.aio.ServerInterceptor):
 
     @staticmethod
     def _reject(code: grpc.StatusCode, reason: str, method: str) -> grpc.RpcMethodHandler:
-        log.warning("Llamada rechazada: reason=%s, method=%s", reason, method)
+        log.warning("Call rejected: reason=%s, method=%s", reason, method)
         message = ("Se requiere autenticación" if code == grpc.StatusCode.UNAUTHENTICATED
                    else "Servicio no autorizado para esta operación")
         return _rejecting(code, message)

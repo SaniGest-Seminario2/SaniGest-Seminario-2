@@ -1,13 +1,13 @@
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form'
-import { getErrorMessage, isApiError } from '@/shared/api'
+import { describeFieldErrors, getErrorMessage, isApiError } from '@/shared/api'
 
 /**
- * Lleva los errores por campo de un 400 a los campos del formulario y devuelve el resto como mensaje general (para un
- * `Alert`), o null si todo quedó asignado. Solo se asignan campos que existen en el formulario: un campo desconocido
- * (`body`, o uno que el formulario no muestra) no debe perderse, así que va al mensaje general.
+ * Takes the per-field errors of a 400 to the form's fields and returns the rest as a general message (for an `Alert`),
+ * or null if everything was assigned. Only fields that exist in the form are assigned: an unknown field (`body`, or
+ * one the form does not show) must not be lost, so it goes to the general message, without its internal name.
  *
- * Para errores que no son 400 por campo devuelve el texto de `getErrorMessage`; quien llama puede reemplazarlo antes
- * por uno propio según el contexto (403, 409…).
+ * For errors that are not a per-field 400 it returns the text of `getErrorMessage`; the caller can replace it
+ * beforehand with its own according to the context (403, 409…).
  */
 export function applyServerErrors<T extends FieldValues>(
   error: unknown,
@@ -25,8 +25,8 @@ export function applyServerErrors<T extends FieldValues>(
       setError(field as Path<T>, { type: 'server', message }, { shouldFocus: first })
       first = false
     } else {
-      rest.push(`${field}: ${message}`)
+      rest.push(message)
     }
   }
-  return rest.length > 0 ? rest.join('; ') : null
+  return rest.length > 0 ? describeFieldErrors(rest) : null
 }

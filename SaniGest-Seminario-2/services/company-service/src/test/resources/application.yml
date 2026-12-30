@@ -1,23 +1,20 @@
-# Configuración de pruebas: reemplaza src/main/resources/application.yml para no depender de Config Server.
+# Test configuration: it replaces src/main/resources/application.yml so as not to depend on Config Server.
 spring:
   application:
     name: company-service
   cloud:
     config:
       enabled: false
-  # Igual que config-data/company-service.yml: restricciones SQL tras la DDL de Hibernate.
+  # Same as config-data/company-service.yml: SQL constraints after Hibernate's DDL.
   jpa:
     defer-datasource-initialization: true
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql,classpath:db/company-settings.sql,classpath:db/subscriptions.sql
-eureka:
-  client:
-    enabled: false
+      schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql,classpath:db/company-settings.sql,classpath:db/subscriptions.sql,classpath:db/platform.sql,classpath:db/month-closings.sql,classpath:db/tax-filings.sql
 
-# Matriz de servicios y credencial saliente de prueba (valor ficticio: el endpoint de tokens no existe en las pruebas,
-# y los canales solo piden token al hacer una llamada).
+# Test service matrix and outgoing credential (dummy value: the token endpoint does not exist in the tests, and the
+# channels only request a token when making a call).
 sanigest:
   security:
     service-auth:

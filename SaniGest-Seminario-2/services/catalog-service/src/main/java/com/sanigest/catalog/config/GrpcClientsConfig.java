@@ -19,10 +19,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 /**
- * Canales gRPC salientes: User Service (identidad del actor), Company Service (autorización con
- * {@code CheckPermissions}) y Purchasing Service (proveedor principal). Uno por destino, cerrados al apagar. Cada
- * llamada lleva la credencial client credentials de Catalog Service ({@code x-service-authorization}) y el JWT del
- * usuario. Deadline obligatorio; sin reintentos.
+ * Outgoing gRPC channels: User Service (actor identity), Company Service (authorization with
+ * {@code CheckPermissions}) and Purchasing Service (main supplier). One per target, closed on shutdown. Each call
+ * carries Catalog Service's client credentials ({@code x-service-authorization}) and the user's JWT. Mandatory
+ * deadline; no retries.
  */
 @Configuration
 @Import(ServiceClientCredentialsConfig.class)
@@ -77,7 +77,7 @@ public class GrpcClientsConfig {
         return new GrpcClient(target, GrpcTransportCredentials.channel(tls), serviceCredentials);
     }
 
-    /** Deadline corto: el nombre del proveedor es complementario y no debe agotar el del gateway. */
+    /** Short deadline: the supplier's name is supplementary and must not use up the gateway's. */
     @Bean
     SupplierServiceClient supplierServiceClient(
         @Qualifier("purchasingGrpcClient") GrpcClient client,

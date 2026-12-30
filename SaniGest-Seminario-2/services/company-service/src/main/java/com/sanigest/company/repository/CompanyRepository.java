@@ -13,7 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface CompanyRepository extends JpaRepository<Company, Long> {
 
-    /** {@code SELECT ... FOR UPDATE}: serializa las transferencias de propiedad de una empresa. */
+    /** {@code SELECT ... FOR UPDATE}: it serializes a company's ownership transfers. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Company c WHERE c.id = :id")
     Optional<Company> findByIdForUpdate(@Param("id") Long id);

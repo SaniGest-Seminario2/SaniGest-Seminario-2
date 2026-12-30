@@ -7,56 +7,143 @@ import "google/protobuf/timestamp.proto";
 import "invoice.proto";
 import "receivable.proto";
 
-// Ingresos y egresos: entradas y salidas efectivas de dinero de una empresa. Reúne los cobros de facturas (REC-), los
-// pagos a proveedores (PAG-, que llegan de Purchasing Service por Kafka) y los movimientos manuales (MOV-), los únicos
-// que se registran aquí. Un movimiento es inmutable. Toda operación es delegada: el actor sale del JWT reenviado y la
-// autorización se evalúa en Company Service (CheckPermissions). Consultar: FINANCE_READ. Registrar: FINANCE_MANAGE.
-// Ver docs/movement-api.md.
+// Income and expenses: a company's actual money in and money out. It brings together invoice collections (REC-),
+// cash sales (FAC-), supplier payments (PAG-) and cash purchases (CMP-), which arrive from Purchasing
+// Service over Kafka, and manual movements (MOV-), the only ones recorded here. A movement is not edited; a manual one can be voided: it is still listed,
+// but does not count in the summary or the balances. Every operation is delegated: the actor comes from the forwarded JWT and authorization is evaluated
+// in Company Service (CheckPermissions). Viewing: FINANCE_READ. Recording, voiding and attaching: FINANCE_MANAGE.
+// Exporting: FINANCE_READ and REPORTS_EXPORT.
+// See docs/movement-api.md.
 //
-// Dinero como cadena decimal con 2 decimales, sin signo salvo net; fechas AAAA-MM-DD en America/Santo_Domingo.
+// Money as a decimal string with 2 decimals, unsigned except net; dates YYYY-MM-DD in America/Santo_Domingo.
 service MovementService {
-  // Página del más reciente al más antiguo, con el resumen de todo el filtro.
+  // Page from most recent to oldest, with the summary of the whole filter.
   rpc ListMovements(ListMovementsRequest) returns (ListMovementsResponse);
-  // NOT_FOUND si no existe, es de otra empresa o el id no es un UUID.
+  // NOT_FOUND if it does not exist, belongs to another company or the id is not a UUID.
   rpc GetMovement(GetMovementRequest) returns (MovementDetailResponse);
-  // Registra un movimiento manual. Idempotente por idempotency_key.
+  // Records a manual movement. Idempotent by idempotency_key.
   rpc RegisterMovement(RegisterMovementRequest) returns (MovementDetailResponse);
+  // Voids a manual movement. ALREADY_EXISTS if it was already voided; INVALID_ARGUMENT if it is not manual.
+  rpc VoidMovement(VoidMovementRequest) returns (MovementDetailResponse);
+  // Saves or replaces a manual movement's supporting document. ALREADY_EXISTS if it is voided. The message exceeds gRPC's
+  // default 4 MB.
+  rpc AttachSupport(AttachSupportRequest) returns (MovementDetailResponse);
+  // The supporting document's file. NOT_FOUND if it has none.
+  rpc GetSupport(GetMovementRequest) returns (SupportFile);
+  // CSV of the whole filter (page and size are ignored). INVALID_ARGUMENT if it exceeds the maximum number of rows.
+  rpc ExportMovements(ListMovementsRequest) returns (MovementExport);
+  // The company's money accounts, active and inactive, by name. The first query creates the initial ones. It is also
+  // allowed to whoever invoices, collects, purchases or pays: they have to choose the account.
+  rpc ListMoneyAccounts(ListMoneyAccountsRequest) returns (ListMoneyAccountsResponse);
+  // ALREADY_EXISTS if another account of the company has that name.
+  rpc CreateMoneyAccount(CreateMoneyAccountRequest) returns (MoneyAccount);
+  // Changes name, type and status. An account is not deleted: it is deactivated. NOT_FOUND as in GetMovement.
+  rpc UpdateMoneyAccount(UpdateMoneyAccountRequest) returns (MoneyAccount);
+  // Balances per account in a period. FINANCE_READ: unlike ListMoneyAccounts, being able to record money is not enough.
+  rpc ListAccountBalances(ListAccountBalancesRequest) returns (ListAccountBalancesResponse);
+  // Cash flow by activity and category, with the same money in and out as the list's summary.
+  // FINANCE_READ. from and to are required.
+  rpc GetCashFlow(CashFlowRequest) returns (CashFlowResponse);
+  // Sets or corrects an account's opening balance. NOT_FOUND as in GetMovement.
+  rpc SetStartingBalance(SetStartingBalanceRequest) returns (AccountBalance);
 }
 
 enum MovementType {
-  MOVEMENT_TYPE_UNSPECIFIED = 0;              // En los filtros: todos
+  MOVEMENT_TYPE_UNSPECIFIED = 0;              // In the filters: all
   MOVEMENT_TYPE_INCOME = 1;
   MOVEMENT_TYPE_EXPENSE = 2;
-  MOVEMENT_TYPE_INTERNAL_TRANSFER = 3;        // Entre cuentas propias: no suma en el resumen
+  MOVEMENT_TYPE_INTERNAL_TRANSFER = 3;        // Between own accounts: it does not add to the summary
 }
 
 enum MovementOrigin {
-  MOVEMENT_ORIGIN_UNSPECIFIED = 0;            // En los filtros: todos
-  MOVEMENT_ORIGIN_COLLECTION = 1;             // Cobro de factura
+  MOVEMENT_ORIGIN_UNSPECIFIED = 0;            // In the filters: all
+  MOVEMENT_ORIGIN_COLLECTION = 1;             // Invoice collection
   MOVEMENT_ORIGIN_SUPPLIER_PAYMENT = 2;
   MOVEMENT_ORIGIN_MANUAL = 3;
+  MOVEMENT_ORIGIN_CASH_SALE = 4;              // Invoice issued for cash
+  MOVEMENT_ORIGIN_CASH_PURCHASE = 5;          // Purchase, expense or asset recorded for cash
+  MOVEMENT_ORIGIN_CREDIT_NOTE_REFUND = 6;     // Money refunded by a credit note
+  MOVEMENT_ORIGIN_SUPPLIER_NOTE = 7;          // Money a supplier refunded or was paid because of one of their notes
 }
 
-enum MovementAccount {
-  MOVEMENT_ACCOUNT_UNSPECIFIED = 0;           // Sin cuenta: cobros y pagos aún no la guardan
-  MOVEMENT_ACCOUNT_GENERAL_CASH = 1;
-  MOVEMENT_ACCOUNT_PETTY_CASH = 2;
-  MOVEMENT_ACCOUNT_BANCO_POPULAR = 3;
-  MOVEMENT_ACCOUNT_BANRESERVAS = 4;
-  MOVEMENT_ACCOUNT_CARDS_RECEIVABLE = 5;
+enum MoneyAccountType {
+  MONEY_ACCOUNT_TYPE_UNSPECIFIED = 0;
+  MONEY_ACCOUNT_TYPE_CASH = 1;
+  MONEY_ACCOUNT_TYPE_BANK = 2;
+  MONEY_ACCOUNT_TYPE_CARD = 3;                // Cards to be settled
+}
+
+message MoneyAccount {
+  string id = 1;
+  string name = 2;
+  MoneyAccountType type = 3;
+  bool active = 4;                            // An inactive one does not accept new movements
+}
+
+message ListMoneyAccountsRequest {
+  int64 company_id = 1;
+}
+
+message ListMoneyAccountsResponse {
+  repeated MoneyAccount accounts = 1;
+}
+
+message CreateMoneyAccountRequest {
+  int64 company_id = 1;
+  string name = 2;                            // Required (max. 60), unique in the company, case-insensitive
+  MoneyAccountType type = 3;
+}
+
+message UpdateMoneyAccountRequest {
+  int64 company_id = 1;
+  string account_id = 2;
+  string name = 3;
+  MoneyAccountType type = 4;
+  bool active = 5;
+}
+
+message ListAccountBalancesRequest {
+  int64 company_id = 1;
+  string from = 2;                            // YYYY-MM-DD, inclusive; empty = from the opening balance
+  string to = 3;                              // Inclusive; empty = up to the last movement
+}
+
+message ListAccountBalancesResponse {
+  repeated AccountBalance balances = 1;       // All the accounts, by name
+}
+
+message SetStartingBalanceRequest {
+  int64 company_id = 1;
+  string account_id = 2;
+  string amount = 3;                          // >= 0: what there was at the start of the day
+  string date = 4;                            // Not later than today. Movements count from that day
+}
+
+// The balances are empty if the account has no opening balance or if it is later than the period.
+message AccountBalance {
+  MoneyAccount account = 1;
+  string starting_balance = 2;
+  string starting_date = 3;
+  string opening_balance = 4;                 // At the start of the period, or the opening one if it is later than that day
+  string closing_balance = 5;                 // At its end; may be negative, like the initial one
+}
+
+message MoneyAccountRef {
+  string id = 1;
+  string name = 2;
 }
 
 message ListMovementsRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  string query = 4;                           // Número, concepto o referencia (máx. 100). SENSIBLE: no registrar
-  string from = 5;                            // AAAA-MM-DD sobre la fecha del movimiento, inclusive
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Number, concept or reference (max. 100). SENSITIVE: do not log
+  string from = 5;                            // YYYY-MM-DD on the movement date, inclusive
   string to = 6;
   MovementType type = 7;
   MovementOrigin origin = 8;
   PaymentMethod method = 9;
-  string category = 10;                       // Texto exacto (máx. 100)
+  string category = 10;                       // Exact text (max. 100)
 }
 
 message GetMovementRequest {
@@ -64,45 +151,85 @@ message GetMovementRequest {
   string movement_id = 2;
 }
 
+message VoidMovementRequest {
+  int64 company_id = 1;
+  string movement_id = 2;
+  string reason = 3;                          // Required (max. 500)
+}
+
+// SENSITIVE: log neither the name nor the content.
+message AttachSupportRequest {
+  int64 company_id = 1;
+  string movement_id = 2;
+  string file_name = 3;                       // Required (max. 150)
+  string content_type = 4;                    // application/pdf, image/png or image/jpeg; must match the content
+  bytes content = 5;                          // From 1 byte to 5 MB
+}
+
+message SupportFile {
+  string file_name = 1;
+  string content_type = 2;
+  bytes content = 3;
+}
+
+message MovementExport {
+  bytes content = 1;                          // CSV in UTF-8 with BOM
+}
+
 message RegisterMovementRequest {
   int64 company_id = 1;
   MovementType type = 2;
-  string date = 3;                            // No posterior a hoy
-  string category = 4;                        // De la lista de su tipo; vacía en una transferencia interna
-  string concept = 5;                         // Obligatorio (máx. 200)
-  PaymentMethod method = 6;                   // Sin valor en una transferencia interna
-  MovementAccount account = 7;                // Recibe en un ingreso, paga en un egreso, origen en una transferencia
-  MovementAccount destination_account = 8;    // Solo en una transferencia interna; distinta de account
-  string party = 9;                           // Opcional (máx. 200); vacía en una transferencia interna
-  string reference = 10;                      // Obligatoria con TRANSFER y CHECK (máx. 50)
+  string date = 3;                            // Not later than today
+  string category = 4;                        // From its type's list; empty in an internal transfer
+  string concept = 5;                         // Required (max. 200)
+  PaymentMethod method = 6;                   // No value in an internal transfer
+  reserved 7, 8;                              // Accounts as an enum, from before the per-company catalog
+  string party = 9;                           // Optional (max. 200); empty in an internal transfer
+  string reference = 10;                      // Required with TRANSFER and CHECK (max. 50)
   string amount = 11;                         // > 0
-  string notes = 12;                          // Opcional (máx. 500)
-  string idempotency_key = 13;                // UUID obligatorio
+  string notes = 12;                          // Optional (max. 500)
+  string idempotency_key = 13;                // Required UUID
+  string account_id = 14;                     // Receives in income, pays in an expense, source in a transfer
+  string destination_account_id = 15;         // Only in an internal transfer; different from account_id
 }
 
 message Movement {
   string id = 1;
-  string number = 2;                          // REC-, PAG- o MOV-, según el origen
+  string number = 2;                          // REC-, FAC-, PAG-, CMP- or MOV-, depending on the source
   string date = 3;
   string concept = 4;
-  string category = 5;                        // Vacía en una transferencia interna
+  string category = 5;                        // Empty in an internal transfer
   MovementType type = 6;
   MovementOrigin origin = 7;
-  PaymentMethod method = 8;                   // Sin valor en una transferencia interna
+  PaymentMethod method = 8;                   // No value in a transfer and in sales or purchases that did not record it
   string amount = 9;
+  bool voided = 10;                           // Only a manual one: it does not count in the summary or the balances
 }
 
-// SENSIBLE: datos de terceros, referencia bancaria y notas.
+message MovementSupport {
+  string file_name = 1;
+  string content_type = 2;
+  int32 size = 3;                             // Bytes
+  string uploaded_by = 4;
+  google.protobuf.Timestamp uploaded_at = 5;
+}
+
+// SENSITIVE: third-party data, bank reference and notes.
 message MovementDetailResponse {
   Movement movement = 1;
-  MovementAccount account = 2;
-  MovementAccount destination_account = 3;
+  reserved 2, 3;                              // Accounts as an enum, from before the per-company catalog
   string party = 4;
   string reference = 5;
   string notes = 6;
-  string source_id = 7;                       // Factura del cobro o compra del pago; vacío si es manual
-  string created_by = 8;                      // Nombre visible del autor
+  string source_id = 7;                       // Source invoice or purchase; empty if manual
+  string created_by = 8;                      // Author's display name; empty in cash sales and purchases
   google.protobuf.Timestamp created_at = 9;
+  MoneyAccountRef account = 10;               // Absent in those recorded before the account was requested
+  MoneyAccountRef destination_account = 11;
+  string void_reason = 12;                    // All three, only in a voided one
+  string voided_by = 13;
+  google.protobuf.Timestamp voided_at = 14;
+  MovementSupport support = 15;               // Absent without a supporting document
 }
 
 message MovementDayFlow {
@@ -116,18 +243,48 @@ message MovementCategoryTotal {
   string total = 2;
 }
 
-// Sobre todo el filtro, sin transferencias internas.
+// Over the whole filter, without internal transfers.
 message MovementSummary {
   string income = 1;
   string expense = 2;
-  string net = 3;                             // income − expense; puede ser negativo
-  repeated MovementDayFlow by_day = 4;        // Del día más antiguo al más reciente
-  repeated MovementCategoryTotal expenses_by_category = 5;  // De mayor a menor
-  repeated string categories = 6;             // Las del filtro sin aplicar category
+  string net = 3;                             // income − expense; may be negative
+  repeated MovementDayFlow by_day = 4;        // From the oldest day to the most recent
+  repeated MovementCategoryTotal expenses_by_category = 5;  // From highest to lowest
+  repeated string categories = 6;             // Those of the filter without applying category
+  // Sum of the accounts with a balance in that period. They depend only on from and to; empty if none has one.
+  string opening_balance = 7;
+  string closing_balance = 8;
 }
 
 message ListMovementsResponse {
   repeated Movement movements = 1;
   InvoicePageInfo page = 2;
   MovementSummary summary = 3;
+}
+
+message CashFlowRequest {
+  int64 company_id = 1;
+  string from = 2;                            // YYYY-MM-DD, inclusive
+  string to = 3;
+}
+
+enum CashFlowActivity {
+  CASH_FLOW_ACTIVITY_UNSPECIFIED = 0;
+  CASH_FLOW_ACTIVITY_OPERATING = 1;
+  CASH_FLOW_ACTIVITY_INVESTING = 2;           // Purchase of assets
+  CASH_FLOW_ACTIVITY_FINANCING = 3;           // Partners and loans
+}
+
+message CashFlowLine {
+  CashFlowActivity activity = 1;
+  MovementType type = 2;                      // INCOME or EXPENSE
+  string category = 3;
+  string total = 4;                           // Unsigned
+  bool manual = 5;                            // Recorded by hand: it does not come from an invoice or a purchase
+}
+
+message CashFlowResponse {
+  repeated CashFlowLine lines = 1;            // By activity; money in before money out; from highest to lowest
+  string opening_balance = 2;                 // As in MovementSummary: empty if no account has a balance
+  string closing_balance = 3;
 }

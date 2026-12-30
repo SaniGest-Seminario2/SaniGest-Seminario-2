@@ -15,6 +15,7 @@ Sigue las convenciones de [proveedores](suppliers.md): ruta bajo `/companies/{co
 | `GET` | `/companies/{companyId}/products` | 200 → `Page<ProductListItem>` | `PRODUCTS_READ` |
 | `GET` | `/companies/{companyId}/products/summary` | 200 → `ProductSummary` | `PRODUCTS_READ` |
 | `POST` | `/companies/{companyId}/products` | 201 → `ProductDetail` | `PRODUCTS_CREATE` |
+| `POST` | `/companies/{companyId}/products/import` | 200 → `{newCount, existingRows}`; ver `docs/product-api.md` del backend | `PRODUCTS_CREATE` |
 | `GET` | `/companies/{companyId}/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_READ` |
 | `PUT` | `/companies/{companyId}/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_UPDATE` |
 
@@ -36,7 +37,8 @@ type ProductInput = {
   description?: string;            // ≤ 1000
   cost: string;                    // sin ITBIS, ≥ 0, 2 decimales
   price: string;                   // sin ITBIS, ≥ 0, 2 decimales
-  taxRate: '18.00' | '16.00' | '0.00';   // 0.00 = exento
+  taxRate: '18.00' | '16.00' | '0.00';
+  taxExempt?: boolean;             // exento: solo con 0.00; sin ella, 0.00 es gravado al 0 %
   trackInventory: boolean;         // siempre false en SERVICE
   minStock?: string;               // minStock, maxStock y location: solo si trackInventory
   maxStock?: string;               // ≥ minStock
@@ -101,8 +103,11 @@ indicador de la maqueta (`stock <= mínimo`).
 - **Existencias**: `initialStock` solo se acepta en el `POST`. Después solo cambian con movimientos de inventario. Al
   activar el control en un artículo existente, parte de 0.
 - **Historial**: `GET /products/{id}/stock-movements?page&size` (`INVENTORY_READ`), del más reciente al más antiguo:
-  `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt}`. `quantity` lleva signo; `kind` es `INITIAL`,
-  `OPENING`, `PURCHASE` o `SALES_INVOICE`.
+  `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt, reason, notes}`. `quantity` lleva signo; `kind` es
+  `INITIAL`, `OPENING`, `PURCHASE`, `SALES_INVOICE` o `ADJUSTMENT`. `reason` y `notes` solo vienen en un ajuste.
+- **Ajuste y conteo físico**: `POST /products/stock-adjustments` (`INVENTORY_MANAGE`, con `Idempotency-Key`):
+  `{reason, notes, lines: [{productId, expectedStock, countedStock}]}`. Si las existencias ya no son `expectedStock`, 400 en
+  `lines[i].countedStock` y no se registra nada.
 - `type` no cambia tras el alta. `trackInventory` no puede desactivarse si hay existencias. Ambos responden 400.
 - **SKU**: único por empresa sin distinguir mayúsculas. Si falta, también en el `PUT`, lo genera el servidor
   (`PRO-007`, `SER-008`).

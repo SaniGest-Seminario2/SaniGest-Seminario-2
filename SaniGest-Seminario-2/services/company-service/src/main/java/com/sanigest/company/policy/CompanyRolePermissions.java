@@ -11,13 +11,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Política estática e inmutable de permisos por rol empresarial (RBAC). Sin dependencias de infraestructura.
+ * Static, immutable policy of permissions per company role (RBAC). No infrastructure dependencies.
  * <p>
- * Cada permiso se asigna de forma explícita: no se usa {@code EnumSet.allOf} ni el orden del enum, de modo que
- * un permiso nuevo no se concede a ningún rol hasta revisarlo. Todo lo no asignado se deniega.
+ * Each permission is assigned explicitly: neither {@code EnumSet.allOf} nor the enum's order is used, so a new
+ * permission is not granted to any role until it is reviewed. Everything not assigned is denied.
  * <p>
- * La matriz solo responde "¿este rol puede ejecutar esta acción?". Las invariantes sobre el rol objetivo
- * (por ejemplo, que ADMIN no pueda asignar OWNER) pertenecen a cada caso de uso; ver docs/company-rbac.md.
+ * The matrix only answers "can this role run this action?". The invariants about the target role (for example,
+ * that ADMIN cannot assign OWNER) belong to each use case; see docs/company-rbac.md.
  */
 public final class CompanyRolePermissions {
 
@@ -27,28 +27,28 @@ public final class CompanyRolePermissions {
         INSIGHTS_READ);
 
     private static final Set<CompanyPermission> ADMIN_PERMISSIONS = EnumSet.of(
-        COMPANY_READ, COMPANY_UPDATE, COMPANY_SETTINGS_READ, COMPANY_SETTINGS_UPDATE, SUBSCRIPTION_READ,
+        COMPANY_READ, COMPANY_SETTINGS_READ, COMPANY_SETTINGS_UPDATE, SUBSCRIPTION_READ,
         MEMBERS_READ, MEMBERS_INVITE, MEMBERS_UPDATE_ROLE, MEMBERS_UPDATE_STATUS, MEMBERS_REMOVE,
         INVITATIONS_READ, INVITATIONS_RESEND, INVITATIONS_REVOKE,
-        CUSTOMERS_READ, CUSTOMERS_CREATE, CUSTOMERS_UPDATE, CUSTOMERS_DELETE,
-        PRODUCTS_READ, PRODUCTS_COST_READ, PRODUCTS_CREATE, PRODUCTS_UPDATE, PRODUCTS_DELETE,
-        SUPPLIERS_READ, SUPPLIERS_CREATE, SUPPLIERS_UPDATE, SUPPLIERS_DELETE,
-        SALES_READ, SALES_CREATE, SALES_UPDATE, SALES_CANCEL,
+        CUSTOMERS_READ, CUSTOMERS_CREATE, CUSTOMERS_UPDATE,
+        PRODUCTS_READ, PRODUCTS_COST_READ, PRODUCTS_CREATE, PRODUCTS_UPDATE,
+        SUPPLIERS_READ, SUPPLIERS_CREATE, SUPPLIERS_UPDATE,
+        SALES_READ,
         INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, INVOICES_RESEND,
-        PAYMENTS_READ, PAYMENTS_CREATE, PAYMENTS_CANCEL,
-        PURCHASES_READ, PURCHASES_CREATE, PURCHASES_UPDATE, PURCHASES_CANCEL,
-        EXPENSES_READ, EXPENSES_CREATE, EXPENSES_UPDATE, EXPENSES_CANCEL,
+        PAYMENTS_READ, PAYMENTS_CREATE,
+        PURCHASES_READ, PURCHASES_CREATE, PURCHASES_UPDATE,
+        EXPENSES_READ, EXPENSES_CREATE, EXPENSES_UPDATE,
         INVENTORY_READ, INVENTORY_MANAGE,
-        FINANCE_READ, FINANCE_MANAGE,
+        FINANCE_READ, FINANCE_MANAGE, MONTHS_CLOSE, MONTHS_REOPEN,
         RECEIVABLES_READ, RECEIVABLES_MANAGE,
         PAYABLES_READ, PAYABLES_MANAGE,
         CASH_SESSIONS_READ,
         REPORTS_READ, INSIGHTS_READ, REPORTS_EXPORT);
 
     /**
-     * Lo único permitido con la suscripción vencida: consultar, exportar, pagar y dejar válida una factura ya emitida que
-     * la DGII rechazó (corregir el cliente y reenviarla). Explícito, como el resto de la política: un permiso nuevo queda
-     * bloqueado hasta revisarlo.
+     * The only things allowed with an expired subscription: querying, exporting, paying and making valid an already
+     * issued invoice that the DGII rejected (correcting the customer and resending it). Explicit, like the rest of the
+     * policy: a new permission stays blocked until it is reviewed.
      */
     private static final Set<CompanyPermission> ALLOWED_WHEN_READ_ONLY = Set.copyOf(EnumSet.of(
         COMPANY_READ, COMPANY_SETTINGS_READ, SUBSCRIPTION_READ, SUBSCRIPTION_MANAGE, MEMBERS_READ, INVITATIONS_READ,
@@ -64,9 +64,8 @@ public final class CompanyRolePermissions {
     private static Map<CompanyRole, Set<CompanyPermission>> build() {
         var policy = new EnumMap<CompanyRole, Set<CompanyPermission>>(CompanyRole.class);
 
-        // OWNER: todo lo de ADMIN más COMPANY_DELETE, COMPANY_OWNERSHIP_TRANSFER y SUBSCRIPTION_MANAGE, exclusivos.
+        // OWNER: everything ADMIN has plus COMPANY_OWNERSHIP_TRANSFER and SUBSCRIPTION_MANAGE, which are exclusive.
         var owner = EnumSet.copyOf(ADMIN_PERMISSIONS);
-        owner.add(COMPANY_DELETE);
         owner.add(COMPANY_OWNERSHIP_TRANSFER);
         owner.add(SUBSCRIPTION_MANAGE);
         policy.put(CompanyRole.OWNER, owner);
@@ -77,11 +76,12 @@ public final class CompanyRolePermissions {
             COMPANY_READ,
             CUSTOMERS_READ, CUSTOMERS_CREATE, CUSTOMERS_UPDATE,
             PRODUCTS_READ, INVENTORY_READ,
-            SALES_READ, SALES_CREATE, SALES_UPDATE,
+            SALES_READ,
             INVOICES_READ, INVOICES_CREATE, INVOICES_RESEND,
             PAYMENTS_READ, RECEIVABLES_READ));
 
-        // El cajero cobra: busca la factura y registra el pago. No factura (lo hace BILLER) ni ve cuánto vende la empresa.
+        // The cashier collects: they look up the invoice and record the payment. They do not invoice (BILLER does) or see how
+        // much the company sells.
         policy.put(CompanyRole.CASHIER, EnumSet.of(
             COMPANY_READ,
             CUSTOMERS_READ, PRODUCTS_READ, INVENTORY_READ,
@@ -89,22 +89,35 @@ public final class CompanyRolePermissions {
             PAYMENTS_READ, PAYMENTS_CREATE,
             RECEIVABLES_READ));
 
+        // The counter salesperson sells, gives credit and collects in their own shift: CASHIER's permissions plus
+        // invoicing. They do not see how much the company sells. CUSTOMERS_CREATE: they register whoever they give credit
+        // to, and the first sale creates the "Consumidor final" record.
+        policy.put(CompanyRole.SELLER, EnumSet.of(
+            COMPANY_READ,
+            CUSTOMERS_READ, CUSTOMERS_CREATE,
+            PRODUCTS_READ, INVENTORY_READ,
+            INVOICES_READ, INVOICES_CREATE,
+            PAYMENTS_READ, PAYMENTS_CREATE,
+            RECEIVABLES_READ));
+
         policy.put(CompanyRole.PURCHASING_MANAGER, EnumSet.of(
             COMPANY_READ,
             PRODUCTS_READ, PRODUCTS_COST_READ, PRODUCTS_CREATE, PRODUCTS_UPDATE,
             SUPPLIERS_READ, SUPPLIERS_CREATE, SUPPLIERS_UPDATE,
-            PURCHASES_READ, PURCHASES_CREATE, PURCHASES_UPDATE, PURCHASES_CANCEL,
+            PURCHASES_READ, PURCHASES_CREATE, PURCHASES_UPDATE,
             INVENTORY_READ, INVENTORY_MANAGE,
             PAYABLES_READ));
 
-        // El contador consulta la configuración (saldos de apertura, ITBIS), pero no la cambia.
+        // The accountant looks at the settings (ITBIS, receipts), but does not change them. They close months
+        // and do not
+        // reopen them: changing what was already declared is decided by whoever manages the company.
         policy.put(CompanyRole.ACCOUNTANT, EnumSet.of(
             COMPANY_READ, COMPANY_SETTINGS_READ,
             CUSTOMERS_READ, PRODUCTS_READ, PRODUCTS_COST_READ, SUPPLIERS_READ,
             SALES_READ, INVOICES_READ, PAYMENTS_READ, PURCHASES_READ,
             EXPENSES_READ, EXPENSES_CREATE, EXPENSES_UPDATE,
             INVENTORY_READ,
-            FINANCE_READ, FINANCE_MANAGE,
+            FINANCE_READ, FINANCE_MANAGE, MONTHS_CLOSE,
             RECEIVABLES_READ, RECEIVABLES_MANAGE,
             PAYABLES_READ, PAYABLES_MANAGE,
             CASH_SESSIONS_READ,
@@ -112,24 +125,24 @@ public final class CompanyRolePermissions {
 
         policy.put(CompanyRole.VIEWER, READ_ONLY);
 
-        // Copias inmutables: ni el mapa ni los conjuntos pueden modificarse desde fuera.
+        // Immutable copies: neither the map nor the sets can be modified from outside.
         var immutable = new EnumMap<CompanyRole, Set<CompanyPermission>>(CompanyRole.class);
         policy.forEach((role, permissions) -> immutable.put(role, Set.copyOf(permissions)));
         return Map.copyOf(immutable);
     }
 
-    /** Permisos del rol; conjunto vacío e inmutable si el rol es nulo o no tiene política. */
+    /** The role's permissions; an empty, immutable set if the role is null or has no policy. */
     public static Set<CompanyPermission> getPermissions(CompanyRole role) {
         if (role == null) return Set.of();
         return POLICY.getOrDefault(role, Set.of());
     }
 
-    /** {@code true} si el permiso sigue disponible con la empresa en solo lectura. */
+    /** {@code true} if the permission is still available with the company in read-only. */
     public static boolean allowedWhenReadOnly(CompanyPermission permission) {
         return ALLOWED_WHEN_READ_ONLY.contains(permission);
     }
 
-    /** {@code true} solo si el permiso está asignado explícitamente al rol. */
+    /** {@code true} only if the permission is explicitly assigned to the role. */
     public static boolean hasPermission(CompanyRole role, CompanyPermission permission) {
         return permission != null && getPermissions(role).contains(permission);
     }

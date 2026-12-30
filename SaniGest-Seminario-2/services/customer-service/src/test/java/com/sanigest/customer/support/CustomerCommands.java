@@ -7,7 +7,7 @@ import com.sanigest.customer.enums.CustomerType;
 import com.sanigest.customer.enums.FiscalReceiptType;
 import com.sanigest.customer.enums.PaymentTerm;
 
-/** Comandos de alta válidos para las pruebas. */
+/** Valid creation commands for the tests. */
 public final class CustomerCommands {
 
     public static final String CEDULA = "00113918205";

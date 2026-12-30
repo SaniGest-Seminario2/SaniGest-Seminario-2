@@ -11,11 +11,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import com.google.protobuf.Timestamp;
 import com.sanigest.catalog.client.SupplierClient;
+import com.sanigest.catalog.dtos.AdjustStockCommand;
 import com.sanigest.catalog.dtos.CreateProductCommand;
+import com.sanigest.catalog.dtos.ImportResult;
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductDetail;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
+import com.sanigest.catalog.dtos.StockAdjustment;
 import com.sanigest.catalog.dtos.StockMovement;
 import com.sanigest.catalog.dtos.StockMovementQuery;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
@@ -25,11 +28,15 @@ import com.sanigest.catalog.enums.ProductSort;
 import com.sanigest.catalog.enums.ProductStatus;
 import com.sanigest.catalog.enums.ProductType;
 import com.sanigest.catalog.enums.ProductUnit;
+import com.sanigest.catalog.enums.StockAdjustmentReason;
 import com.sanigest.catalog.enums.StockStatus;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.policy.ProductPricing;
 import com.sanigest.catalog.service.ProductService;
+import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsRequest;
+import com.sanigest.contract.catalog.v1.ImportProductsResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
@@ -38,9 +45,11 @@ import com.sanigest.contract.catalog.v1.PageInfo;
 import com.sanigest.contract.catalog.v1.ProductListItem;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
+import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockMovementKind;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
@@ -48,6 +57,9 @@ import jakarta.validation.Validator;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -55,16 +67,17 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
- * Traduce entre el contrato gRPC y el dominio. Valida la <b>forma</b> (Bean Validation, enums y decimales). Un enum
- * {@code UNSPECIFIED} es "sin valor" (en la categoría, "sin categoría"); uno desconocido es un error de validación.
+ * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation, enums and
+ * decimals). An {@code UNSPECIFIED} enum is "no value" (in the category, "no category"); an unknown one is a
+ * validation error.
  */
 @Component
 public class ProductGrpcMapper {
 
-    /** Hasta 13 enteros, los que admite {@code NUMERIC(15,2)}. */
+    /** Up to 13 integer digits, what {@code NUMERIC(15,2)} accepts. */
     private static final Pattern MONEY = Pattern.compile("\\d{1,13}(\\.\\d{1,2})?");
     private static final int QUANTITY_DECIMALS = 4;
-    /** Hasta 12 enteros, los que admite {@code NUMERIC(16,4)}. Los decimales se comprueban aparte. */
+    /** Up to 12 integer digits, what {@code NUMERIC(16,4)} accepts. The decimals are checked separately. */
     private static final Pattern QUANTITY = Pattern.compile("\\d{1,12}(\\.\\d{1,20})?");
 
     static final String REQUIRED = "Es obligatorio";
@@ -78,15 +91,16 @@ public class ProductGrpcMapper {
         this.validator = validator;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public CreateProductCommand toCommand(CreateProductRequest request) {
         return toCommand(request, new ValidationErrors());
     }
 
     /**
-     * Mismos campos y validaciones que el alta, salvo la existencia inicial, que no se edita.
+     * Same fields and validations as creation, except the initial stock, which is not edited.
      *
-     * @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}; NOT_FOUND si el id no es un UUID
+     * @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...}; NOT_FOUND if the id is not a
+     * UUID
      */
     public UpdateProductCommand toCommand(UpdateProductRequest request) {
         UUID productId = toProductId(request.getProductId());
@@ -95,6 +109,20 @@ public class ProductGrpcMapper {
             errors.reject("initialStock", "campo no permitido");
         }
         return new UpdateProductCommand(productId, request.getVersion(), toCommand(request.getProduct(), errors));
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT with {@code rows[i].campo: mensaje; ...} */
+    public List<CreateProductCommand> toCommands(ImportProductsRequest request) {
+        if (request.getCompanyId() <= 0) {
+            throw CommonErrors.invalidCompanyId();
+        }
+        return ImportRows.map(request.getRowsList(),
+            row -> toCommand(row.toBuilder().setCompanyId(request.getCompanyId()).build()));
+    }
+
+    public ImportProductsResponse toResponse(ImportResult result) {
+        return ImportProductsResponse.newBuilder().setNewCount(result.newCount())
+            .addAllExistingRows(result.existing()).build();
     }
 
     private CreateProductCommand toCommand(CreateProductRequest request, ValidationErrors errors) {
@@ -110,6 +138,7 @@ public class ProductGrpcMapper {
             money(request.getCost(), "cost", errors),
             money(request.getPrice(), "price", errors),
             taxRate(request.getTaxRate(), errors),
+            request.getTaxExempt(),
             request.getTrackInventory(),
             quantity(request.getInitialStock(), "initialStock", errors),
             quantity(request.getMinStock(), "minStock", errors),
@@ -123,7 +152,7 @@ public class ProductGrpcMapper {
         return command;
     }
 
-    /** Un id que no es un UUID no identifica a ningún artículo: NOT_FOUND, como cualquier otro inexistente. */
+    /** An id that is not a UUID does not identify any item: NOT_FOUND, like any other nonexistent one. */
     public UUID toProductId(String value) {
         UUID id = parseUuid(value);
         if (id == null) {
@@ -132,7 +161,7 @@ public class ProductGrpcMapper {
         return id;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public ProductQuery toQuery(ListProductsRequest request) {
         var errors = new ValidationErrors();
         var query = new ProductQuery(
@@ -140,6 +169,7 @@ public class ProductGrpcMapper {
             request.getPage(),
             request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize(),
             request.getQuery().strip(),
+            request.getCode().strip(),
             toDomain(ProductType.class, request.getType(), "PRODUCT_TYPE_", null, "type", errors),
             toDomain(StockStatus.class, request.getStockStatus(), "STOCK_STATUS_", null, "stockStatus", errors),
             toDomain(ProductStatus.class, request.getStatus(), "PRODUCT_STATUS_", null, "status", errors),
@@ -148,7 +178,7 @@ public class ProductGrpcMapper {
         return query;
     }
 
-    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException NOT_FOUND if the id is not a UUID; INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public StockMovementQuery toQuery(ListStockMovementsRequest request) {
         var query = new StockMovementQuery(request.getCompanyId(), toProductId(request.getProductId()), request.getPage(),
             request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
@@ -156,7 +186,7 @@ public class ProductGrpcMapper {
         return query;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public StockReservation toReservation(ReserveStockRequest request) {
         if (request.getCompanyId() <= 0) {
             throw CommonErrors.invalidCompanyId();
@@ -183,6 +213,47 @@ public class ProductGrpcMapper {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
         return new StockReservation(request.getCompanyId(), id, quantities);
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
+    public AdjustStockCommand toCommand(AdjustStockRequest request) {
+        if (request.getCompanyId() <= 0) {
+            throw CommonErrors.invalidCompanyId();
+        }
+        var errors = new ValidationErrors();
+        UUID key = parseUuid(request.getIdempotencyKey());
+        if (key == null) errors.reject("Idempotency-Key", "Debe ser un UUID");
+        var reason = toDomain(StockAdjustmentReason.class, request.getReason(), "STOCK_ADJUSTMENT_REASON_", null, "reason", errors);
+        if (reason == null && !errors.hasErrors()) errors.reject("reason", REQUIRED);
+        String notes = blankToNull(request.getNotes());
+        if (notes != null && notes.length() > AdjustStockCommand.MAX_NOTES) {
+            errors.reject("notes", "No debe superar " + AdjustStockCommand.MAX_NOTES + " caracteres");
+        }
+        if (request.getLinesCount() == 0 || request.getLinesCount() > AdjustStockCommand.MAX_LINES) {
+            errors.reject("lines", "Debe tener entre 1 y " + AdjustStockCommand.MAX_LINES + " elementos");
+        }
+        var lines = new ArrayList<AdjustStockCommand.Line>();
+        var seen = new HashSet<UUID>();
+        for (int i = 0; i < request.getLinesCount(); i++) {
+            var line = request.getLines(i);
+            String path = "lines[" + i + "].";
+            UUID productId = parseUuid(line.getProductId());
+            if (productId == null) errors.reject(path + "productId", "Debe ser un UUID");
+            else if (!seen.add(productId)) errors.reject(path + "productId", "Está repetido");
+            lines.add(new AdjustStockCommand.Line(productId,
+                requiredQuantity(line.getExpectedStock(), path + "expectedStock", errors),
+                requiredQuantity(line.getCountedStock(), path + "countedStock", errors)));
+        }
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
+        return new AdjustStockCommand(request.getCompanyId(), key, reason, notes, lines);
+    }
+
+    public StockAdjustmentResponse toResponse(StockAdjustment adjustment) {
+        return StockAdjustmentResponse.newBuilder().setId(adjustment.id().toString()).setNumber(adjustment.number())
+            .setCountedProducts(adjustment.counted()).setChangedProducts(adjustment.changed())
+            .setCreatedAt(timestamp(adjustment.createdAt())).build();
     }
 
     public UUID toReservationId(String value) {
@@ -217,10 +288,13 @@ public class ProductGrpcMapper {
             .setDocumentId(m.documentId() == null ? "" : m.documentId().toString())
             .setDocumentNumber(orEmpty(m.documentNumber()))
             .setOccurredAt(timestamp(m.occurredAt()))
+            .setAdjustmentReason(com.sanigest.contract.catalog.v1.StockAdjustmentReason.valueOf(
+                "STOCK_ADJUSTMENT_REASON_" + nameOrUnspecified(m.reason())))
+            .setNotes(orEmpty(m.notes()))
             .build();
     }
 
-    /** @param costVisible sin {@code PRODUCTS_COST_READ} el costo va vacío */
+    /** @param costVisible without {@code PRODUCTS_COST_READ} the cost is empty */
     public ProductListItem toListItem(Product product, boolean costVisible) {
         return ProductListItem.newBuilder()
             .setId(product.getId().toString())
@@ -269,6 +343,7 @@ public class ProductGrpcMapper {
             .setDescription(orEmpty(product.getDescription()))
             .setPrice(product.getPrice().toPlainString())
             .setTaxRate(product.getTaxRate().toPlainString())
+            .setTaxExempt(product.isTaxExempt())
             .setTrackInventory(product.isTrackInventory())
             .setMinStock(quantity(product.getMinStock()))
             .setMaxStock(quantity(product.getMaxStock()))
@@ -283,7 +358,7 @@ public class ProductGrpcMapper {
             .setStockStatus(stockStatus(product))
             .setCreatedBy(product.getCreatedBy().toString())
             .setVersion(product.getVersion());
-        // El beneficio, el margen y el valor de las existencias revelan el costo: van juntos o no va ninguno.
+        // The profit, the margin and the stock value reveal the cost: they go together or none does.
         if (detail.costVisible()) {
             BigDecimal margin = ProductPricing.grossMargin(product.getPrice(), product.getCost());
             builder.setCost(product.getCost().toPlainString())
@@ -303,7 +378,7 @@ public class ProductGrpcMapper {
         }
     }
 
-    /** Obligatorio, con escala 2: la misma que devuelve la base. */
+    /** Required, with scale 2: the same one the database returns. */
     private static BigDecimal money(String value, String field, ValidationErrors errors) {
         if (value.isBlank()) {
             errors.reject(field, REQUIRED);
@@ -328,7 +403,7 @@ public class ProductGrpcMapper {
         return new BigDecimal(value.strip());
     }
 
-    /** Opcional. Los ceros finales no cuentan como decimales: {@code 2.50000} es válido. */
+    /** Optional. Trailing zeros do not count as decimals: {@code 2.50000} is valid. */
     private static BigDecimal quantity(String value, String field, ValidationErrors errors) {
         if (value.isBlank()) return null;
         if (!QUANTITY.matcher(value.strip()).matches()) {
@@ -343,6 +418,11 @@ public class ProductGrpcMapper {
         return parsed;
     }
 
+    private static BigDecimal requiredQuantity(String value, String field, ValidationErrors errors) {
+        if (value.isBlank()) errors.reject(field, REQUIRED);
+        return quantity(value, field, errors);
+    }
+
     private static UUID supplierId(String value, ValidationErrors errors) {
         if (value.isBlank()) return null;
         UUID id = parseUuid(value.strip());
@@ -350,7 +430,7 @@ public class ProductGrpcMapper {
         return id;
     }
 
-    /** {@code UUID.fromString} acepta formas abreviadas; se exige la forma canónica de 36 caracteres. */
+    /** {@code UUID.fromString} accepts abbreviated forms; the canonical 36-character form is required. */
     private static UUID parseUuid(String value) {
         try {
             UUID id = UUID.fromString(value);
@@ -382,7 +462,7 @@ public class ProductGrpcMapper {
         return value == null ? "UNSPECIFIED" : value.name();
     }
 
-    /** Los enums del contrato llevan prefijo ({@code PRODUCT_TYPE_SERVICE}); los del dominio no. */
+    /** The contract's enums are prefixed ({@code PRODUCT_TYPE_SERVICE}); the domain's are not. */
     private static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
             String field, ValidationErrors errors) {
         String name = proto.name();
@@ -391,7 +471,7 @@ public class ProductGrpcMapper {
         return errors.parseEnum(type, value, field);
     }
 
-    /** Sin ceros sobrantes ni notación científica: {@code 120}, {@code 2.5}. */
+    /** Without trailing zeros or scientific notation: {@code 120}, {@code 2.5}. */
     private static String quantity(BigDecimal value) {
         return value == null ? "" : value.stripTrailingZeros().toPlainString();
     }

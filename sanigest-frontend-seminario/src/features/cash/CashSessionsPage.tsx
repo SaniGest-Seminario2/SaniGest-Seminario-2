@@ -14,17 +14,19 @@ import { useGetSessionsQuery } from './api/cashApi'
 import { CashGuard } from './CashGuard'
 import { differenceTone } from './model/cashMath'
 import { useCashAccess } from './model/cashAccess'
-import { MOCK_BADGE, SESSIONS_TITLE } from './model/texts'
+import { sessionBadge } from './model/sessionTime'
+import { CASHIER_FILTER, MOCK_BADGE, OWN_ONLY, SESSIONS_DESCRIPTION, SESSIONS_TITLE } from './model/texts'
 import { SESSION_STATUS_LABELS, SESSION_STATUSES, type CashSession, type SessionStatus } from './model/types'
 import styles from './Cash.module.css'
+import { translator } from '@/shared/i18n'
 
-export const SESSIONS_DESCRIPTION = 'Turnos de caja con su fondo, el efectivo esperado, el contado y la diferencia.'
-export const OWN_ONLY = 'Solo tus turnos'
-const RANGE_ERROR = 'La fecha "Desde" debe ser anterior o igual a "Hasta".'
-const STATUS_OPTIONS = [{ value: '', label: 'Todos' }, ...SESSION_STATUSES.map((value) => ({ value, label: SESSION_STATUS_LABELS[value] }))]
+const common = translator('common')
+const t = translator('cash')
+
+const RANGE_ERROR = common('rangeError')
+const STATUS_OPTIONS = [{ value: '', label: common('all') }, ...SESSION_STATUSES.map((value) => ({ value, label: SESSION_STATUS_LABELS[value] }))]
 const DATES = ['from', 'to'] as const
-export const CASHIER_FILTER = 'Cajero'
-/** El servidor admite hasta 100 por página. */
+/** The server accepts up to 100 per page. */
 const CASHIERS_SIZE = 100
 
 export function CashSessionsRoute() {
@@ -34,9 +36,9 @@ export function CashSessionsRoute() {
 const money = (v: string | null) => (v === null ? '—' : formatMoney(v))
 
 /**
- * `/cash/sessions`: historial de turnos, del más reciente al más antiguo (el servidor no admite otro orden). Sin
- * `CASH_SESSIONS_READ` el servidor solo devuelve los propios e ignora `cashierId`, así que el filtro "Cajero" no se
- * muestra.
+ * `/cash/sessions`: shift history, from most recent to oldest (the server accepts no other order). Without
+ * `CASH_SESSIONS_READ` the server only returns one's own and ignores `cashierId`, so the "Cajero" filter is not
+ * shown.
  */
 function CashSessionsPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
@@ -48,46 +50,46 @@ function CashSessionsPage() {
   const { data, error, isFetching, refetch } = useGetSessionsQuery(rangeError ? skipToken : {
     companyId, status: list.status, from, to, cashierId: canReadAll && cashierId ? cashierId : undefined, page: list.page, size: 20,
   })
-  // No hay listado de cajeros que ACCOUNTANT pueda leer: las opciones salen de los turnos más recientes.
+  // There is no list of cashiers that ACCOUNTANT can read: the options come from the most recent shifts.
   const { data: recent } = useGetSessionsQuery(canReadAll ? { companyId, size: CASHIERS_SIZE } : skipToken)
   const cashiers = new Map((recent?.items ?? []).map((s) => [s.cashierId, s.openedBy]))
   for (const s of data?.items ?? []) cashiers.set(s.cashierId, s.openedBy)
   const statusFilter = {
-    label: 'Estado', value: list.status ?? '', options: STATUS_OPTIONS,
+    label: t('status'), value: list.status ?? '', options: STATUS_OPTIONS,
     onChange: (value: string) => list.setStatus(value === '' ? undefined : (value as SessionStatus)),
   }
   const cashierFilter = {
     label: CASHIER_FILTER, value: cashierId,
-    options: [{ value: '', label: 'Todos' }, ...[...cashiers].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))],
+    options: [{ value: '', label: common('all') }, ...[...cashiers].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))],
     onChange: (value: string) => { setCashierId(value); list.setPage(0) },
   }
 
   const columns: readonly Column<CashSession>[] = [
-    { key: 'number', header: 'Turno', render: (s) => <Link to={`/cash/sessions/${s.id}`}>{s.number}</Link> },
-    { key: 'cashier', header: 'Cajero', render: (s) => s.openedBy },
-    { key: 'openedAt', header: 'Apertura', render: (s) => formatDateTime(s.openedAt) },
-    { key: 'closedAt', header: 'Cierre', render: (s) => formatDateTime(s.closedAt) },
-    { key: 'float', header: 'Fondo', render: (s) => formatMoney(s.openingFloat) },
-    { key: 'expected', header: 'Esperado', render: (s) => formatMoney(s.totals.expectedCash) },
-    { key: 'counted', header: 'Contado', render: (s) => money(s.countedCash) },
+    { key: 'number', header: t('shift'), render: (s) => <Link to={`/cash/sessions/${s.id}`}>{s.number}</Link> },
+    { key: 'cashier', header: t('cashier'), render: (s) => s.openedBy },
+    { key: 'openedAt', header: t('openedAt'), render: (s) => formatDateTime(s.openedAt) },
+    { key: 'closedAt', header: t('closedAt'), render: (s) => formatDateTime(s.closedAt) },
+    { key: 'float', header: t('float'), align: 'end', render: (s) => formatMoney(s.openingFloat) },
+    { key: 'expected', header: t('expected'), align: 'end', render: (s) => formatMoney(s.totals.expectedCash) },
+    { key: 'counted', header: t('counted'), render: (s) => money(s.countedCash) },
     {
-      key: 'difference', header: 'Diferencia',
+      key: 'difference', header: t('difference'),
       render: (s) => (s.difference === null ? '—' : <span className={styles[differenceTone(s.difference)]}>{formatMoney(s.difference)}</span>),
     },
-    { key: 'status', header: 'Estado', render: (s) => <Badge tone={s.status === 'OPEN' ? 'success' : 'neutral'}>{SESSION_STATUS_LABELS[s.status]}</Badge> },
+    { key: 'status', header: t('status'), render: (s) => { const { tone, label } = sessionBadge(s); return <Badge tone={tone}>{label}</Badge> } },
   ]
 
   return (
     <>
       <PageHeader title={SESSIONS_TITLE} description={SESSIONS_DESCRIPTION}
-        actions={canOperate ? <LinkButton to="/cash">Volver a caja</LinkButton> : undefined} />
+        actions={canOperate ? <LinkButton to="/cash">{t('backToCash')}</LinkButton> : undefined} />
       <ListPanel
-        caption="Turnos de caja"
+        caption={t('sessions')}
         filter={canReadAll ? [statusFilter, cashierFilter] : statusFilter}
         extraFilters={(
           <>
-            <label>Desde <input type="date" value={from ?? ''} max={to} onChange={(e) => list.setDate('from', e.target.value || undefined)} /></label>
-            <label>Hasta <input type="date" value={to ?? ''} min={from} onChange={(e) => list.setDate('to', e.target.value || undefined)} /></label>
+            <label>{common('from')} <input type="date" value={from ?? ''} max={to} onChange={(e) => list.setDate('from', e.target.value || undefined)} /></label>
+            <label>{common('to')} <input type="date" value={to ?? ''} min={from} onChange={(e) => list.setDate('to', e.target.value || undefined)} /></label>
           </>
         )}
         filterError={rangeError}
@@ -99,8 +101,8 @@ function CashSessionsPage() {
         errorMessage={error ? getErrorMessage(error) : null}
         onRetry={() => void refetch()}
         onPageChange={list.setPage}
-        emptyText="Aún no hay turnos de caja"
-        noResultsText="No hay turnos para mostrar"
+        emptyText={t('noSessions')}
+        noResultsText={t('noSessionResults')}
         filtered={list.hasFilters || (canReadAll && cashierId !== '')}
         showTotal
       />

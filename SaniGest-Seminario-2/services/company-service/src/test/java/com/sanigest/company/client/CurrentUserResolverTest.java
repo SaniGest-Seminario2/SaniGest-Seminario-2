@@ -54,7 +54,7 @@ class CurrentUserResolverTest {
 
     @Test
     void defaultConstructorReadsGrpcSecurityContext() {
-        // Fuera de una llamada gRPC autenticada no hay JWT en el contexto.
+        // Outside an authenticated gRPC call there is no JWT in the context.
         assertCode(ErrorCode.UNAUTHENTICATED, new CurrentUserResolver(client)::resolve);
         verifyNoInteractions(client);
     }
@@ -107,8 +107,8 @@ class CurrentUserResolverTest {
     @Test
     void keepsSafeUserServiceMessagesAndHidesInfrastructureDetails() {
         when(client.getCurrentUser(anyString())).thenThrow(
-            Status.PERMISSION_DENIED.withDescription("Debe verificar su correo electrónico").asRuntimeException());
-        assertEquals("Debe verificar su correo electrónico",
+            Status.PERMISSION_DENIED.withDescription("Debes verificar tu correo electrónico").asRuntimeException());
+        assertEquals("Debes verificar tu correo electrónico",
             assertThrows(ServiceException.class, resolver::resolve).getMessage());
 
         doThrow(Status.UNAVAILABLE.withDescription("io exception: user-service/172.18.0.5:50052").asRuntimeException())

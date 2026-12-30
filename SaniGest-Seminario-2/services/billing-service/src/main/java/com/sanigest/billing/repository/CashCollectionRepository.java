@@ -8,11 +8,11 @@ import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-/** Todas las consultas reciben {@code companyId}: autorizar no sustituye el filtro por empresa. */
+/** Every query takes {@code companyId}: authorizing does not replace the company filter. */
 public interface CashCollectionRepository extends JpaRepository<CashCollection, UUID> {
 
     Optional<CashCollection> findByCompanyIdAndIdempotencyKey(long companyId, UUID idempotencyKey);
 
-    /** Cobros de un turno, del más reciente al más antiguo. */
+    /** Collections of a shift, from most recent to oldest. */
     List<CashCollection> findByCompanyIdAndSessionIdOrderByCreatedAtDescNumberDesc(long companyId, UUID sessionId);
 }

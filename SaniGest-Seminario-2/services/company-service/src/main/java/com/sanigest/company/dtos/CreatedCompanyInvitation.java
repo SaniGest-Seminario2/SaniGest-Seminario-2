@@ -7,8 +7,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Resultado interno de crear una invitación: solo metadatos. No contiene el token, su hash ni material
- * cifrado; el secreto viaja únicamente, cifrado, en el evento del outbox. No es un contrato REST ni Protobuf.
+ * Internal result of creating an invitation: metadata only. It contains neither the token, nor its hash, nor
+ * encrypted material; the secret only travels, encrypted, in the outbox event. It is not a REST or Protobuf
+ * contract.
  */
 public record CreatedCompanyInvitation(
     UUID invitationId,
@@ -20,7 +21,7 @@ public record CreatedCompanyInvitation(
     Instant createdAt,
     Instant expiresAt
 ) {
-    /** Sin el correo del destinatario. */
+    /** Without the recipient's email. */
     @Override
     public String toString() {
         return "CreatedCompanyInvitation[invitationId=" + invitationId + ", companyId=" + companyId + ", role=" + role

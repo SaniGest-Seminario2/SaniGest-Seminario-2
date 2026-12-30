@@ -1,15 +1,16 @@
-"""Consumidor de Kafka: ventas y compras registradas → proyecciones.
+"""Kafka consumer: sales, purchases and product costs → projections.
 
-Entrega at-least-once: el offset se confirma solo después de aplicar el lote en la base. Si el servicio cae entre la
-escritura y la confirmación, los mensajes se vuelven a leer y ``processed_events`` los descarta.
+At-least-once delivery: the offset is committed only after applying the batch to the database. If the service dies
+between the write and the commit, the messages are read again and ``processed_events`` discards them.
 
-- Mensaje inválido (JSON roto, contrato desconocido): se registra y se salta. No hay nada que reintentar y bloquearía
-  la partición para siempre.
-- Error de base de datos: se reintenta el mismo mensaje con espera creciente, sin avanzar el offset (una caída de la
-  base no debe perder eventos).
+- Invalid message (broken JSON, unknown contract): it is logged and skipped. There is nothing to retry and it would
+  block the partition forever.
+- Database error: the same message is retried with a growing wait, without advancing the offset (a database outage
+  must not lose events).
 """
 
 import asyncio
+import json
 import logging
 from collections.abc import Awaitable, Callable
 
@@ -19,42 +20,71 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import ValidationError
 
 from app.config.settings import Settings
+from app.contracts.product_cost import parse_product_cost
 from app.contracts.purchase_recorded import parse_purchase
+from app.contracts.sale_credited import EVENT_TYPE as CREDITED
+from app.contracts.sale_credited import parse_credit
 from app.contracts.sale_recorded import parse_sale
+from app.contracts.supplier_note import EVENT_TYPE as SUPPLIER_NOTE
+from app.contracts.supplier_note import parse_supplier_note
+from app.projections.credits import apply_credit
+from app.projections.product_costs import apply_product_cost
 from app.projections.purchases import apply_purchase
 from app.projections.sales import apply_sale
+from app.projections.supplier_notes import apply_supplier_note
 
 log = logging.getLogger(__name__)
 
 Handler = Callable[[AsyncConnection, bytes], Awaitable[bool]]
 
 
+def _event_type(payload: bytes) -> str | None:
+    """Each document shares a topic with its notes. Validation reports broken JSON later."""
+    try:
+        body = json.loads(payload)
+    except ValueError:
+        return None
+    return body.get("eventType") if isinstance(body, dict) else None
+
+
 async def _handle_sale(conn: AsyncConnection, payload: bytes) -> bool:
+    if _event_type(payload) == CREDITED:
+        return await apply_credit(conn, parse_credit(payload))
     return await apply_sale(conn, parse_sale(payload))
 
 
 async def _handle_purchase(conn: AsyncConnection, payload: bytes) -> bool:
+    if _event_type(payload) == SUPPLIER_NOTE:
+        return await apply_supplier_note(conn, parse_supplier_note(payload))
     return await apply_purchase(conn, parse_purchase(payload))
 
 
+async def _handle_product_cost(conn: AsyncConnection, payload: bytes) -> bool:
+    return await apply_product_cost(conn, parse_product_cost(payload))
+
+
 def handlers(settings: Settings) -> dict[str, Handler]:
-    return {settings.sales_topic: _handle_sale, settings.purchases_topic: _handle_purchase}
+    return {
+        settings.sales_topic: _handle_sale,
+        settings.purchases_topic: _handle_purchase,
+        settings.product_costs_topic: _handle_product_cost,
+    }
 
 
 async def process(pool: AsyncConnectionPool, handler: Handler, topic: str, payload: bytes | None) -> None:
-    """Aplica un mensaje. Solo propaga errores reintentables (base de datos)."""
+    """Applies a message. It only propagates retryable errors (database)."""
     if payload is None:
-        log.warning("Mensaje vacío en %s: se ignora", topic)
+        log.warning("Empty message on %s: ignored", topic)
         return
     try:
         async with pool.connection() as conn:
             applied = await handler(conn, payload)
     except ValidationError as e:
-        # Sin el payload en el log: puede ser grande. El error de validación dice qué campo falló.
-        log.error("Evento inválido en %s: se salta (%d errores: %s)", topic, e.error_count(), e.errors()[:3])
+        # Without the payload in the log: it may be large. The validation error says which field failed.
+        log.error("Invalid event on %s: skipped (%d errors: %s)", topic, e.error_count(), e.errors()[:3])
         return
     if not applied:
-        log.debug("Evento duplicado en %s: ya aplicado", topic)
+        log.debug("Duplicate event on %s: already applied", topic)
 
 
 class EventConsumer:
@@ -77,7 +107,7 @@ class EventConsumer:
                 pass
 
     async def _run(self) -> None:
-        # Kafka no es necesario para arrancar ni para readiness: si no está, se reintenta en segundo plano.
+        # Kafka is not needed to start or for readiness: if it is not there, it is retried in the background.
         delay = 1.0
         while True:
             consumer = AIOKafkaConsumer(
@@ -96,7 +126,7 @@ class EventConsumer:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                log.exception("Consumidor detenido; reintento en %.0fs", delay)
+                log.exception("Consumer stopped; retrying in %.0fs", delay)
             finally:
                 self.running = False
                 await consumer.stop()
@@ -122,6 +152,6 @@ class EventConsumer:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                log.exception("No se pudo aplicar un evento de %s; reintento en %.1fs", topic, delay)
+                log.exception("Could not apply an event from %s; retrying in %.1fs", topic, delay)
                 await asyncio.sleep(delay)
                 delay = min(delay * 2, self._settings.retry_max_backoff)

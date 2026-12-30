@@ -1,4 +1,7 @@
 {
     "java.compile.nullAnalysis.mode": "disabled",
-    "java.configuration.updateBuildConfiguration": "interactive"
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "java.settings.url": "SaniGest-Seminario-2/.vscode/java-compiler.prefs",
+    "java.diagnostic.filter": ["**/target/generated-sources/**"],
+    "spring-boot.ls.problem.application-yaml.YAML_UNKNOWN_PROPERTY": "IGNORE"
 }

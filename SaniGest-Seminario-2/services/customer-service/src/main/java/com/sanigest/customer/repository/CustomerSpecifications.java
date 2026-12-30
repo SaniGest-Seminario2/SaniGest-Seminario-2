@@ -11,9 +11,9 @@ import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Filtros del listado. Siempre por {@code companyId}. El texto busca sin mayúsculas en nombre, correo y teléfono; si
- * solo tiene dígitos (ignorando guiones y espacios), también en el documento. Los comodines {@code %} y {@code _} del
- * usuario se escapan.
+ * List filters. Always by {@code companyId}. The text searches name, email and phone number ignoring case; if it only
+ * has digits (ignoring hyphens and spaces), the document too. The user's {@code %} and {@code _} wildcards are
+ * escaped.
  */
 public final class CustomerSpecifications {
 

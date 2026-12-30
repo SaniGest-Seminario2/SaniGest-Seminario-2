@@ -42,25 +42,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Ciclo de vida administrativo de invitaciones: consultar, revocar y reenviar, más la bandeja del destinatario.
- * Una transacción local por operación y sin llamadas remotas (el actor llega resuelto por
- * {@code CompanyManagementFacade}).
+ * Administrative life cycle of invitations: querying, revoking and resending, plus the recipient's inbox.
+ * One local transaction per operation and no remote calls (the actor arrives resolved by {@code CompanyManagementFacade}).
  * <p>
- * Concurrencia: revocar, reenviar y aceptar bloquean la misma fila de invitación ({@code FOR UPDATE}), así que se
- * serializan; la segunda operación ve el estado que dejó la primera:
+ * Concurrency: revoking, resending and accepting lock the same invitation row ({@code FOR UPDATE}), so they are
+ * serialized; the second operation sees the status the first one left:
  * <ul>
- *   <li>Revocar ⟂ aceptar: gana la primera; una invitación ACCEPTED nunca pasa a REVOKED, y una REVOKED no se acepta.</li>
- *   <li>Reenviar ⟂ aceptar: si gana el reenvío, el token que se intentaba aceptar ya no coincide; si gana la
- *       aceptación, el reenvío ve ACCEPTED y se rechaza.</li>
- *   <li>Reenviar ⟂ revocar / reenviar ⟂ reenviar: la segunda ve REVOKED o cae en la espera mínima.</li>
+ *   <li>Revoke ⟂ accept: the first one wins; an ACCEPTED invitation never becomes REVOKED, and a REVOKED one is not
+ *   accepted.</li>
+ *   <li>Resend ⟂ accept: if the resend wins, the token being accepted no longer matches; if the
+ *       acceptance wins, the resend sees ACCEPTED and is rejected.</li>
+ *   <li>Resend ⟂ revoke / resend ⟂ resend: the second one sees REVOKED or falls within the minimum wait.</li>
  * </ul>
- * La membresía del actor se lee con {@code FOR SHARE} para que la autorización no quede obsoleta antes de escribir.
+ * The actor's membership is read with {@code FOR SHARE} so that the authorization does not become outdated before writing.
  */
 @Service
 public class InvitationManagementService {
 
     static final String NOT_FOUND = "Invitación no encontrada";
-    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; intente nuevamente";
+    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; inténtalo de nuevo";
     static final String COOLDOWN = "Debe esperar antes de volver a enviar esta invitación";
     static final String MAX_RESENDS = "Se alcanzó el máximo de reenvíos; revoque la invitación y cree una nueva";
     static final int MAX_RECIPIENT_INVITATIONS = 100;
@@ -112,8 +112,9 @@ public class InvitationManagementService {
     }
 
     /**
-     * PENDING vigente → REVOKED. Idempotente: si ya estaba REVOKED se devuelve su estado sin escribir ni auditar.
-     * ACCEPTED o vencida ⇒ {@link InvitationStateException}. La fila nunca se borra.
+     * Valid PENDING → REVOKED. Idempotent: if it was already REVOKED its status is returned without writing or
+     * auditing.
+     * ACCEPTED or expired ⇒ {@link InvitationStateException}. The row is never deleted.
      */
     @Transactional
     public InvitationView revoke(Long companyId, UUID actorId, UUID invitationId) {
@@ -130,15 +131,15 @@ public class InvitationManagementService {
         deliveryOutbox.appendClosed(invitation, CompanyInvitationClosedEvent.Reason.REVOKED, now);
         audit.record(AuditAction.INVITATION_REVOKED, actorId, companyId, null, "INVITATION", invitation.getId(),
             "role=" + invitation.getRole());
-        log.info("Invitación revocada: invitationId={}, companyId={}", invitation.getId(), companyId);
+        log.info("Invitation revoked: invitationId={}, companyId={}", invitation.getId(), companyId);
         return InvitationView.of(invitation, companyId, now);
     }
 
     /**
-     * Rota el token de una invitación PENDING vigente, renueva su vigencia y registra un evento de entrega nuevo, todo
-     * en esta transacción. Una invitación vencida no se reactiva (se crea otra). Sujeto a la espera mínima entre
-     * envíos y al máximo de reenvíos: un doble clic o un reintento automático recibe RESOURCE_EXHAUSTED sin efectos,
-     * de modo que no se generan correos duplicados.
+     * Rotates the token of a valid PENDING invitation, renews its validity and records a new delivery event, all in
+     * this transaction. An expired invitation is not reactivated (another one is created). Subject to the minimum wait
+     * between sends and to the maximum of resends: a double click or an automatic retry gets RESOURCE_EXHAUSTED with
+     * no effects, so no duplicate emails are generated.
      */
     @Transactional
     public InvitationView resend(Long companyId, UUID actorId, UUID invitationId) {
@@ -167,8 +168,8 @@ public class InvitationManagementService {
         }
 
         var token = tokenGenerator.generate();
-        // La vigencia es la versión de entrega (uk_outbox_invitation_delivery, supersesión en Notification Service):
-        // debe crecer en cada reenvío aunque se haya acortado el TTL configurado desde el envío anterior.
+        // The validity is the delivery version (uk_outbox_invitation_delivery, supersession in Notification
+        // Service): it must grow on each resend even if the configured TTL was shortened since the previous send.
         Instant renewed = properties.expirationFrom(now);
         if (!renewed.isAfter(invitation.getExpiresAt())) {
             renewed = invitation.getExpiresAt().plusMillis(1);
@@ -178,20 +179,20 @@ public class InvitationManagementService {
         UUID eventId = deliveryOutbox.append(invitation, invitation.getCompany(), token.rawToken(), now);
         audit.record(AuditAction.INVITATION_RESENT, actorId, companyId, null, "INVITATION", invitation.getId(),
             "resendCount=" + invitation.getResendCount() + ",eventId=" + eventId);
-        log.info("Invitación reenviada: invitationId={}, companyId={}, resendCount={}, eventId={}",
+        log.info("Invitation resent: invitationId={}, companyId={}, resendCount={}, eventId={}",
             invitation.getId(), companyId, invitation.getResendCount(), eventId);
         return InvitationView.of(invitation, companyId, now);
     }
 
     /**
-     * El destinatario rechaza una invitación PENDING vigente: pasa a DECLINED (terminal), sin membresía, y ya no puede
-     * aceptarse, revocarse ni reenviarse. No exige el token: la autorización es el correo verificado <b>vigente</b> del
-     * actor (JWT contrastado con User Service), que debe coincidir con el de la invitación. Una invitación inexistente o
-     * de otro destinatario da el mismo error que en la aceptación, para no revelar nada.
+     * The recipient declines a valid PENDING invitation: it becomes DECLINED (terminal), without a membership, and can
+     * no longer be accepted, revoked or resent. It does not require the token: the authorization is the actor's
+     * <b>current</b> verified email (JWT checked against User Service), which must match the invitation's. A nonexistent
+     * invitation or another recipient's gives the same error as in the acceptance, so as not to reveal anything.
      * <p>
-     * La fila se bloquea ({@code FOR UPDATE}) igual que al aceptar, revocar y reenviar: esas operaciones se serializan y
-     * la que llegue después ve el estado terminal. Repetir el rechazo del mismo destinatario devuelve el resultado sin
-     * escribir ni auditar.
+     * The row is locked ({@code FOR UPDATE}) same as when accepting, revoking and resending: those operations are
+     * serialized and whichever comes later sees the terminal status. If the same recipient declines again, the result is
+     * returned without writing or auditing.
      */
     @Transactional
     public DeclinedInvitation decline(UUID invitationId, CurrentUserIdentity recipient) {
@@ -214,16 +215,16 @@ public class InvitationManagementService {
         deliveryOutbox.appendClosed(invitation, CompanyInvitationClosedEvent.Reason.DECLINED, now);
         audit.record(AuditAction.INVITATION_DECLINED, recipient.userId(), companyId, recipient.userId(), "INVITATION",
             invitation.getId(), "role=" + invitation.getRole());
-        log.info("Invitación rechazada por el destinatario: invitationId={}, companyId={}", invitation.getId(), companyId);
+        log.info("Invitation declined by the recipient: invitationId={}, companyId={}", invitation.getId(), companyId);
         return new DeclinedInvitation(invitation.getId(), companyId, invitation.getStatus(), invitation.getDeclinedAt(),
             false);
     }
 
     /**
-     * Invitaciones PENDING vigentes para el correo verificado del destinatario, en todas las empresas. Puede
-     * aceptarlas o rechazarlas sin el token del enlace: ambas operaciones vuelven a comprobar el correo verificado.
+     * Valid PENDING invitations for the recipient's verified email, in every company. They can accept or decline
+     * them without the link's token: both operations check the verified email again.
      *
-     * @param recipient identidad resuelta con el correo del JWT ya contrastado con User Service
+     * @param recipient identity resolved with the JWT's email already checked against User Service
      */
     @Transactional(readOnly = true)
     public List<MyInvitationView> listForRecipient(CurrentUserIdentity recipient) {

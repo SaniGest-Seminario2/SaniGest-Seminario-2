@@ -3,23 +3,23 @@ import { PURCHASE_TYPES, type PurchaseType } from '@/features/purchases/model/ty
 import { featureFlags } from '@/shared/config/env'
 
 export type PayablesAccess = {
-  /** El flag está activo y la membresía tiene `PAYABLES_READ` (pantalla, indicadores e historial). */
+  /** The flag is active and the membership has `PAYABLES_READ` (screen, indicators and history). */
   canRead: boolean
-  /** Puede registrar pagos (`PAYABLES_MANAGE`: OWNER, ADMIN y ACCOUNTANT, propuesta). */
+  /** Can record payments and import opening balances (`PAYABLES_MANAGE`: OWNER, ADMIN and ACCOUNTANT, proposed). */
   canPay: boolean
-  /** Tipos que puede leer: compras y activos con `PURCHASES_READ`; gastos con `EXPENSES_READ`. */
+  /** Types they can read: purchases and assets with `PURCHASES_READ`; expenses with `EXPENSES_READ`. */
   readableTypes: readonly PurchaseType[]
-  /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
+  /** Permissions still loading: do not show "Sin acceso" yet. */
   isLoading: boolean
 }
 
-/** El permiso que exige leer (y enlazar) un registro de ese tipo, igual que el listado de compras. */
+/** The permission required to read (and link) a record of that type, same as the purchase list. */
 export const readPermissionOf = (type: PurchaseType) => (type === 'EXPENSE' ? 'EXPENSES_READ' : 'PURCHASES_READ')
 
 /**
- * Único lugar que decide el acceso a cuentas por pagar: `PAYABLES_READ` (OWNER, ADMIN, PURCHASING_MANAGER, ACCOUNTANT y
- * VIEWER) y `PAYABLES_MANAGE` para pagar. El backend además filtra las filas por tipo con `PURCHASES_READ` o
- * `EXPENSES_READ`: el filtro "Tipo" solo ofrece los que se pueden leer. Solo oculta: el servidor autoriza.
+ * Only place that decides the access to accounts payable: `PAYABLES_READ` (OWNER, ADMIN, PURCHASING_MANAGER, ACCOUNTANT
+ * and VIEWER) and `PAYABLES_MANAGE` to pay. The backend also filters the rows by type with `PURCHASES_READ` or
+ * `EXPENSES_READ`: the "Tipo" filter only offers the ones that can be read. It only hides: the server authorizes.
  */
 export function usePayablesAccess(): PayablesAccess {
   const read = usePermission('PAYABLES_READ')

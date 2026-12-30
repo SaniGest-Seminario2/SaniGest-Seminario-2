@@ -3,6 +3,7 @@ package com.sanigest.purchasing.service;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.ImportResult;
 import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.SupplierBalance;
 import com.sanigest.purchasing.dtos.SupplierQuery;
@@ -16,6 +17,8 @@ import com.sanigest.purchasing.repository.SupplierRepository;
 import com.sanigest.purchasing.repository.SupplierSpecifications;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,16 +34,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Persistencia de proveedores. No hace llamadas remotas: la identidad y la autorización las resuelve {@link SupplierFacade}
- * antes de abrir la transacción.
+ * Persistence of suppliers. It makes no remote calls: {@link SupplierFacade} resolves identity and authorization before
+ * opening the transaction.
  */
 @Service
 public class SupplierService {
 
     static final String DUPLICATE_TAX_ID = "Ya existe un proveedor con ese documento en la empresa";
     static final String VERSION_CONFLICT =
-        "El proveedor fue modificado por otro usuario; recárguelo antes de guardar";
-    /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
+        "El proveedor fue modificado por otro usuario; recárgalo antes de guardar";
+    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
     public static final String NOT_FOUND = "El proveedor no existe en la empresa";
 
     private final SupplierRepository repository;
@@ -52,8 +55,9 @@ public class SupplierService {
     }
 
     /**
-     * La comprobación previa da un mensaje claro en el caso habitual; el índice único parcial
-     * {@code uk_suppliers_company_tax_id} es la garantía ante dos altas concurrentes con el mismo documento.
+     * The previous check gives a clear message in the usual case; the partial unique index
+     * {@code uk_suppliers_company_tax_id} is the guarantee against two concurrent creations with the same
+     * document.
      */
     @Transactional
     public Supplier create(CreateSupplierCommand command, UUID actorId) {
@@ -67,15 +71,43 @@ public class SupplierService {
         }
     }
 
+    /**
+     * Creation of several suppliers in one transaction, skipping the ones that already exist with the same document
+     * (required on creation: {@code SupplierPolicy}). One repeated within {@code rows} is recorded once. A company's
+     * imports are serialized: repeating one that has not finished yet does not duplicate either.
+     *
+     * @param validateOnly checks without recording anything
+     */
+    @Transactional
+    public ImportResult importAll(long companyId, List<CreateSupplierCommand> rows, UUID actorId,
+            boolean validateOnly) {
+        if (!validateOnly) {
+            purchases.lock("import-suppliers-" + companyId);
+        }
+        var taxIds = repository.findByCompanyIdAndTaxIdIn(companyId,
+                rows.stream().map(CreateSupplierCommand::taxId).toList()).stream()
+            .map(Supplier::getTaxId).collect(Collectors.toCollection(HashSet::new));
+        var existing = new ArrayList<Integer>();
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.get(i);
+            if (!taxIds.add(row.taxId())) {
+                existing.add(i);
+            } else if (!validateOnly) {
+                create(row, actorId);
+            }
+        }
+        return new ImportResult(rows.size() - existing.size(), existing);
+    }
+
     @Transactional(readOnly = true)
     public Supplier get(long companyId, UUID supplierId) {
         return repository.findByCompanyIdAndId(companyId, supplierId).orElseThrow(SupplierService::notFound);
     }
 
     /**
-     * Bloquea la fila y aplica concurrencia optimista con la versión que leyó el cliente. Un guardado sin cambios no
-     * escribe ni sube la versión. El flush inmediato detecta aquí un documento registrado a la vez por otra transacción
-     * y deja la versión y la fecha nuevas en la entidad devuelta.
+     * Locks the row and applies optimistic concurrency with the version the client read. A save without changes neither
+     * writes nor raises the version. The immediate flush detects here a document recorded at the same time by another
+     * transaction and leaves the new version and date in the returned entity.
      */
     @Transactional
     public Supplier update(UpdateSupplierCommand command) {
@@ -98,15 +130,14 @@ public class SupplierService {
     }
 
     /**
-     * Lo que se le debe al proveedor en cuentas por pagar de los tipos {@code visible}; {@code null} si no puede ver
-     * ninguno.
+     * What is owed to the supplier in payables of the {@code visible} types; {@code null} if they cannot see any.
      */
     @Transactional(readOnly = true)
     public BigDecimal outstanding(long companyId, UUID supplierId, Set<PurchaseType> visible) {
         return outstanding(companyId, List.of(supplierId), visible).apply(supplierId);
     }
 
-    /** Una sola consulta para toda la página. */
+    /** A single query for the whole page. */
     private Function<UUID, BigDecimal> outstanding(long companyId, List<UUID> supplierIds, Set<PurchaseType> visible) {
         if (visible.isEmpty()) return id -> null;
         Map<UUID, BigDecimal> balances = supplierIds.isEmpty() ? Map.of()
@@ -120,10 +151,11 @@ public class SupplierService {
     }
 
     /**
-     * Página del listado, ya convertida con {@code mapper} dentro de la transacción. El {@code id} desempata el orden
-     * para que la paginación sea estable entre páginas.
+     * Page of the list, already converted with {@code mapper} within the transaction. The {@code id} breaks ties in the
+     * order so that pagination is stable between pages.
      *
-     * @param visible tipos de cuentas por pagar que suma el saldo; vacío ⇒ el saldo llega {@code null} a {@code mapper}
+     * @param visible accounts payable types the balance adds up; empty ⇒ the balance reaches {@code mapper} as
+     * {@code null}
      */
     @Transactional(readOnly = true)
     public <T> PageResult<T> list(SupplierQuery query, Set<PurchaseType> visible,

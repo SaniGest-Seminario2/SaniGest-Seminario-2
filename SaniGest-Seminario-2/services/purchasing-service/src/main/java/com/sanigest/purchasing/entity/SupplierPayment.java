@@ -3,6 +3,7 @@ package com.sanigest.purchasing.entity;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -18,9 +19,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Pago a proveedor de un registro a crédito (compra, gasto o activo). Inmutable: no tiene setters ni versión; la
- * anulación queda fuera de alcance. Pertenece a un único {@code companyId}: toda consulta filtra por él. El saldo del
- * registro lo mueve {@link Purchase#applyPayment} en la misma transacción.
+ * Supplier payment of a document on credit (purchase, expense or asset). Immutable: it has no setters or version;
+ * voiding is out of scope. It belongs to a single {@code companyId}: every query filters by it. The document's
+ * balance is moved by {@link Purchase#applyPayment} in the same transaction.
  */
 @Entity
 @Table(name = "purchase_payments")
@@ -35,7 +36,7 @@ public class SupplierPayment {
     @Column(name = "purchase_id", nullable = false, updatable = false)
     private UUID purchaseId;
 
-    /** Correlativo por empresa ({@code PAG-000001}). */
+    /** Sequence per company ({@code PAG-000001}). */
     @Column(nullable = false, updatable = false, length = 20)
     private String number;
 
@@ -49,20 +50,28 @@ public class SupplierPayment {
     @Column(nullable = false, updatable = false, length = 20)
     private SupplierPaymentMethod method;
 
+    /** Money account (Billing Service) it came out of; {@code null} in those recorded before it was requested. */
+    @Column(name = "account_id", updatable = false)
+    private UUID accountId;
+
     @Column(updatable = false, length = 50)
     private String reference;
 
     @Column(updatable = false, length = 500)
     private String notes;
 
-    /** Clave del registro; única por empresa (índice en db/payables.sql). */
+    /** {@code null} if nothing was withheld ({@link #getWithholding}). */
+    @Embedded
+    private Withholding withholding;
+
+    /** Record key; unique per company (index in db/payables.sql). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
     @Column(name = "created_by", nullable = false, updatable = false)
     private UUID createdBy;
 
-    /** Nombre visible del autor al registrar (como el nombre del proveedor en la compra). */
+    /** Visible name of the author when recording (like the supplier's name in the purchase). */
     @Column(name = "created_by_name", nullable = false, updatable = false, length = 200)
     private String createdByName;
 
@@ -72,8 +81,8 @@ public class SupplierPayment {
     protected SupplierPayment() {}
 
     public static SupplierPayment create(Purchase purchase, String number, BigDecimal amount, LocalDate paymentDate,
-            SupplierPaymentMethod method, String reference, String notes, UUID idempotencyKey, UUID createdBy,
-            String createdByName) {
+            SupplierPaymentMethod method, UUID accountId, String reference, String notes, UUID idempotencyKey,
+            UUID createdBy, String createdByName, Withholding withholding) {
         var payment = new SupplierPayment();
         payment.id = UUID.randomUUID();
         payment.companyId = purchase.getCompanyId();
@@ -82,8 +91,10 @@ public class SupplierPayment {
         payment.amount = Objects.requireNonNull(amount, "amount");
         payment.paymentDate = Objects.requireNonNull(paymentDate, "paymentDate");
         payment.method = Objects.requireNonNull(method, "method");
+        payment.accountId = Objects.requireNonNull(accountId, "accountId");
         payment.reference = reference;
         payment.notes = notes;
+        payment.withholding = Objects.requireNonNull(withholding, "withholding");
         payment.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         payment.createdBy = Objects.requireNonNull(createdBy, "createdBy");
         payment.createdByName = Objects.requireNonNull(createdByName, "createdByName");
@@ -92,7 +103,7 @@ public class SupplierPayment {
 
     @PrePersist
     void onCreate() {
-        // PostgreSQL guarda microsegundos: así la respuesta del alta coincide con la de una lectura posterior.
+        // PostgreSQL stores microseconds: that way the creation's response matches that of a later read.
         createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
@@ -100,9 +111,15 @@ public class SupplierPayment {
     public long getCompanyId() { return companyId; }
     public UUID getPurchaseId() { return purchaseId; }
     public String getNumber() { return number; }
+    /** What lowers the balance, with what was withheld. */
     public BigDecimal getAmount() { return amount; }
+    /** Empty if nothing was withheld; never {@code null}. */
+    public Withholding getWithholding() { return withholding == null ? new Withholding() : withholding; }
+    /** The money the supplier received. */
+    public BigDecimal getPaidOut() { return amount.subtract(getWithholding().getTotal()); }
     public LocalDate getPaymentDate() { return paymentDate; }
     public SupplierPaymentMethod getMethod() { return method; }
+    public UUID getAccountId() { return accountId; }
     public String getReference() { return reference; }
     public String getNotes() { return notes; }
     public UUID getIdempotencyKey() { return idempotencyKey; }
@@ -110,7 +127,7 @@ public class SupplierPayment {
     public String getCreatedByName() { return createdByName; }
     public Instant getCreatedAt() { return createdAt; }
 
-    /** Sin importe, referencia ni notas. */
+    /** No amount, reference or notes. */
     @Override
     public String toString() {
         return "SupplierPayment[id=" + id + ", companyId=" + companyId + ", purchaseId=" + purchaseId + "]";

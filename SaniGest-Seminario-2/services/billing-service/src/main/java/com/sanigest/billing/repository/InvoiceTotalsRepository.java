@@ -3,9 +3,9 @@ package com.sanigest.billing.repository;
 import com.sanigest.billing.dtos.InvoiceQuery;
 import com.sanigest.billing.dtos.InvoiceTotals;
 
-/** Fragmento con la agregación de los totales del listado (una sola consulta). */
+/** Fragment with the aggregation of the list's totals (a single query). */
 public interface InvoiceTotalsRepository {
 
-    /** Totales de las facturas <b>emitidas</b> que cumplen {@code query}; los borradores nunca cuentan. */
+    /** Totals of the <b>issued</b> invoices that match {@code query}; drafts never count. */
     InvoiceTotals totals(InvoiceQuery query);
 }

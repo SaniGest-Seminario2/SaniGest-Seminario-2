@@ -7,89 +7,120 @@ import "google/protobuf/timestamp.proto";
 
 service CompanyService {
   rpc CreateCompany(CreateCompanyRequest) returns (CompanyResponse);
-  // Registra una invitación PENDING y su evento de outbox. No envía el correo: la entrega es asíncrona.
-  // Operación de escritura: el cliente no debe reintentarla automáticamente.
+  // Records a PENDING invitation and its outbox event. It does not send the email: delivery is
+  // asynchronous.
+  // Write operation: the client must not retry it automatically.
   rpc CreateInvitation(CreateInvitationRequest) returns (CompanyInvitationResponse);
-  // El destinatario autenticado (correo verificado vigente igual al de la invitación) acepta una invitación PENDING.
-  // El token del enlace es opcional: si viene, debe coincidir; si no, autoriza la identidad verificada, como en
-  // DeclineInvitation. Crea la membresía en la misma transacción que la transición a ACCEPTED. No requiere membresía
-  // previa en la empresa.
-  // Idempotente para el mismo destinatario: repetirla tras un éxito devuelve el estado actual sin nuevos efectos.
-  // Operación de escritura: el cliente no debe reintentarla automáticamente.
+  // The authenticated recipient (current verified email equal to the invitation's) accepts a PENDING invitation.
+  // The link's token is optional: if present, it must match; if not, the verified identity authorizes, as in
+  // DeclineInvitation. It creates the membership in the same transaction as the transition to ACCEPTED. It requires
+  // no previous membership in the company.
+  // Idempotent for the same recipient: repeating it after a success returns the current state with no new effects.
+  // Write operation: the client must not retry it automatically.
   rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse);
-  // El destinatario autenticado (correo verificado vigente igual al de la invitación) rechaza una invitación
-  // PENDING vigente: pasa a DECLINED (terminal), no crea membresía e impide aceptarla después. No exige el token:
-  // la autorización es la identidad verificada del destinatario. Idempotente para el mismo destinatario.
-  // Operación de escritura: el cliente no debe reintentarla automáticamente.
+  // The authenticated recipient (current verified email equal to the invitation's) declines a valid PENDING
+  // invitation: it becomes DECLINED (terminal), creates no membership and cannot be accepted later. It does not
+  // require the token: the recipient's verified identity is the authorization. Idempotent for the same recipient.
+  // Write operation: the client must not retry it automatically.
   rpc DeclineInvitation(DeclineInvitationRequest) returns (DeclineInvitationResponse);
 
-  // ---- Consultas multiempresa (onboarding). El actor siempre se obtiene del JWT validado. ----
+  // ---- Multi-company queries (onboarding). The actor is always taken from the validated JWT. ----
 
-  // Empresa visible para un miembro ACTIVE con COMPANY_READ.
+  // Company visible to an ACTIVE member with COMPANY_READ.
   rpc GetCompany(GetCompanyRequest) returns (CompanyResponse);
-  // Empresas en las que el usuario autenticado tiene membresía ACTIVE o SUSPENDED (nunca INACTIVE).
+  // Companies in which the authenticated user has an ACTIVE or SUSPENDED membership (never INACTIVE).
   rpc ListMyCompanies(ListMyCompaniesRequest) returns (ListMyCompaniesResponse);
-  // Membresía del usuario autenticado en la empresa (ACTIVE o SUSPENDED). Sin membresía: PERMISSION_DENIED genérico.
+  // The authenticated user's membership in the company (ACTIVE or SUSPENDED). Without a membership: generic PERMISSION_DENIED.
   rpc GetMyMembership(GetMyMembershipRequest) returns (MembershipResponse);
-  // Permisos efectivos (informativos para el frontend) del usuario autenticado. Exige membresía ACTIVE.
+  // The authenticated user's effective permissions (informative for the frontend). Requires an ACTIVE membership.
   rpc GetMyPermissions(GetMyPermissionsRequest) returns (EffectivePermissionsResponse);
-  // Autorización distribuida: ¿el usuario autenticado tiene estos permisos en la empresa? Sin membresía ACTIVE todas
-  // las decisiones son false (no revela si la empresa existe). Fail-closed: un error nunca equivale a "permitido".
+  // Distributed authorization: does the authenticated user have these permissions in the company? Without an ACTIVE
+  // membership every decision is false (it does not reveal whether the company exists). Fail-closed: an error never
+  // means "allowed".
   rpc CheckPermissions(CheckPermissionsRequest) returns (CheckPermissionsResponse);
 
-  // ---- Ciclo de vida de invitaciones (administración). ----
+  // ---- Invitation lifecycle (administration). ----
 
   rpc ListInvitations(ListInvitationsRequest) returns (ListInvitationsResponse);
   rpc GetInvitation(GetInvitationRequest) returns (CompanyInvitationResponse);
-  // PENDING vigente -> REVOKED. Idempotente: revocar una invitación ya REVOKED devuelve su estado sin efectos.
-  // Operación de escritura: el cliente no debe reintentarla automáticamente.
+  // Valid PENDING -> REVOKED. Idempotent: revoking an already REVOKED invitation returns its state with no
+  // effects.
+  // Write operation: the client must not retry it automatically.
   rpc RevokeInvitation(RevokeInvitationRequest) returns (CompanyInvitationResponse);
-  // Rota el token (el anterior deja de servir), renueva la vigencia y registra un nuevo evento de entrega.
-  // Solo PENDING vigente; sujeto a espera mínima y a un máximo de reenvíos. No se reintenta automáticamente.
+  // Rotates the token (the previous one stops working), renews the validity and records a new delivery
+  // event.
+  // Only valid PENDING; subject to a minimum wait and a maximum number of resends. It is not retried
+  // automatically.
   rpc ResendInvitation(ResendInvitationRequest) returns (CompanyInvitationResponse);
-  // Invitaciones PENDING vigentes dirigidas al correo verificado del usuario autenticado. Nunca contiene el token:
-  // aceptar sigue exigiendo el token del correo.
+  // Valid PENDING invitations addressed to the authenticated user's verified email. It never contains the token:
+  // accepting still requires the token from the email.
   rpc ListMyInvitations(ListMyInvitationsRequest) returns (ListMyInvitationsResponse);
 
-  // ---- Gestión de miembros. El objetivo se identifica por (company_id, user_id); nunca por un id global. ----
+  // ---- Member management. The target is identified by (company_id, user_id); never by a global id. ----
 
   rpc ListMembers(ListMembersRequest) returns (ListMembersResponse);
   rpc GetMember(GetMemberRequest) returns (MembershipResponse);
   rpc UpdateMemberRole(UpdateMemberRoleRequest) returns (MembershipResponse);
   rpc SuspendMember(MemberActionRequest) returns (MembershipResponse);
   rpc ReactivateMember(MemberActionRequest) returns (MembershipResponse);
-  // Baja lógica (INACTIVE): conserva el historial. Una nueva invitación aceptada puede reincorporar al usuario.
+  // Logical removal (INACTIVE): it keeps the history. A new accepted invitation can bring the user back.
   rpc RemoveMember(MemberActionRequest) returns (MembershipResponse);
-  // Solo el OWNER. Atómica: el OWNER actual pasa a ADMIN y el destino (miembro ACTIVE) pasa a OWNER.
+  // Only the OWNER. Atomic: the current OWNER becomes ADMIN and the target (ACTIVE member) becomes OWNER.
   rpc TransferOwnership(TransferOwnershipRequest) returns (TransferOwnershipResponse);
 
-  // ---- Configuración de la empresa (docs/company-settings.md). ----
+  // ---- Company settings (docs/company-settings.md). ----
 
-  // Exige COMPANY_SETTINGS_READ. Si la empresa nunca guardó su configuración devuelve los valores por defecto con
-  // version = 0 (no NOT_FOUND).
+  // Requires COMPANY_READ. If the company never saved its settings it returns the default values with
+  // version = 0 (not NOT_FOUND).
   rpc GetCompanySettings(GetCompanySettingsRequest) returns (CompanySettingsResponse);
-  // Exige COMPANY_SETTINGS_UPDATE. Reemplaza las 5 secciones. Concurrencia optimista: si `version` no es la vigente
-  // responde ALREADY_EXISTS (409) sin aplicar nada. Operación de escritura: no se reintenta automáticamente.
+  // Requires COMPANY_SETTINGS_UPDATE. Replaces the 5 sections. Optimistic concurrency: if `version` is not the
+  // current one it answers ALREADY_EXISTS (409) without applying anything. Write operation: it is not retried
+  // automatically.
   rpc UpdateCompanySettings(UpdateCompanySettingsRequest) returns (CompanySettingsResponse);
-  // Remitente de los documentos de venta (Billing Service, delegado). Exige COMPANY_READ, que tiene todo miembro
-  // ACTIVE: un facturador o cajero no puede leer la configuración completa, pero sí lo que necesita su factura.
+  // Sender of the sales documents (Billing Service, delegated). Requires COMPANY_READ, which every ACTIVE
+  // member has: an invoicing clerk or cashier cannot read the full settings, but can read what their invoice
+  // needs.
   rpc GetInvoiceSender(GetInvoiceSenderRequest) returns (InvoiceSenderResponse);
 
-  // ---- Suscripción de la empresa a SaniGest (docs/subscriptions.md). ----
+  // ---- Month close (docs/month-close.md). ----
 
-  // Exige SUBSCRIPTION_READ (OWNER, ADMIN). Incluye los planes disponibles y los últimos cobros.
+  // Up to where the books are closed and the latest closings and reopenings. Requires FINANCE_READ.
+  rpc GetMonthClosing(GetMonthClosingRequest) returns (MonthClosingResponse);
+  // Closes an already finished month and all the earlier ones. Requires MONTHS_CLOSE. ALREADY_EXISTS if it was already closed.
+  rpc CloseMonth(CloseMonthRequest) returns (MonthClosingResponse);
+  // Reopens a month and all the later ones. Requires MONTHS_REOPEN and a reason. ALREADY_EXISTS if it was not closed.
+  rpc ReopenMonth(ReopenMonthRequest) returns (MonthClosingResponse);
+
+  // ---- Returns filed with the DGII (docs/tax-filings.md). ----
+
+  // Which of a month's formats were marked as filed, and that month's history. Requires REPORTS_READ.
+  rpc GetTaxFilings(GetTaxFilingsRequest) returns (TaxFilingsResponse);
+  // Notes that a format was filed in the Oficina Virtual; it sends nothing. Requires REPORTS_EXPORT, also in
+  // read-only mode. ALREADY_EXISTS if it was already marked.
+  rpc MarkTaxFiling(MarkTaxFilingRequest) returns (TaxFilingsResponse);
+  // Removes the mark. Requires REPORTS_EXPORT. ALREADY_EXISTS if it was not marked.
+  rpc UndoTaxFiling(UndoTaxFilingRequest) returns (TaxFilingsResponse);
+
+  // ---- The company's subscription to SaniGest (docs/subscriptions.md). ----
+
+  // Requires SUBSCRIPTION_READ (OWNER, ADMIN). Includes the available plans and the latest charges.
   rpc GetSubscription(GetSubscriptionRequest) returns (SubscriptionResponse);
-  // Exige SUBSCRIPTION_MANAGE (OWNER). Abre un pago con el precio vigente del plan; no cobra.
+  // Requires SUBSCRIPTION_MANAGE (OWNER). Opens a payment with the plan's current price; it does not charge.
   rpc StartSubscriptionCheckout(StartSubscriptionCheckoutRequest) returns (SubscriptionCheckoutResponse);
-  // Exige SUBSCRIPTION_MANAGE. Confirma el pago con la pasarela y activa el plan. Idempotente: repetir un pago ya
-  // aprobado devuelve el estado actual sin cobrar otra vez. Un rechazo no es un error: approved = false.
+  // Requires SUBSCRIPTION_MANAGE. Confirms the payment with the gateway and activates the plan. Idempotent:
+  // repeating an already approved payment returns the current state without charging again. A decline is not an
+  // error: approved = false.
   rpc ConfirmSubscriptionCheckout(ConfirmSubscriptionCheckoutRequest) returns (ConfirmSubscriptionCheckoutResponse);
-  // Exige SUBSCRIPTION_MANAGE. Activa o cancela la renovación y elige el plan de la próxima. No cobra.
+  // Requires SUBSCRIPTION_MANAGE. Turns renewal on or cancels it and chooses the plan for the next one. It does not charge.
   rpc UpdateSubscriptionRenewal(UpdateSubscriptionRenewalRequest) returns (SubscriptionResponse);
-  // Cuenta una pregunta al asistente contra el plan. Exige COMPANY_READ. RESOURCE_EXHAUSTED si el plan no incluye más
-  // este mes o si la suscripción venció. Solo la llama assistant-service, antes de consultar al modelo.
+  // Sends SaniGest a message from the company by email. Requires SUBSCRIPTION_READ, also when suspended or read-only.
+  // RESOURCE_EXHAUSTED if it already sent one recently.
+  rpc ContactSupport(ContactSupportRequest) returns (ContactSupportResponse);
+  // Counts a question to the assistant against the plan. Requires COMPANY_READ. RESOURCE_EXHAUSTED if the plan
+  // includes no more this month or the subscription expired. Only assistant-service calls it, before querying the
+  // model.
   rpc UseAssistantQuestion(UseAssistantQuestionRequest) returns (AssistantUsageResponse);
-  // Devuelve la pregunta contada si el asistente no pudo responderla.
+  // Returns the counted question if the assistant could not answer it.
   rpc ReturnAssistantQuestion(ReturnAssistantQuestionRequest) returns (AssistantUsageResponse);
 }
 message CreateCompanyRequest {
@@ -104,8 +135,8 @@ message CompanyResponse {
   string address = 11; string owner_id = 12;
 }
 
-// Rol empresarial. Los valores llevan prefijo porque en proto3 comparten ámbito con los demás enums del paquete.
-// OWNER existe para representar membresías; no es asignable mediante CreateInvitation.
+// Company role. The values are prefixed because in proto3 they share scope with the package's other enums.
+// OWNER exists to represent memberships; it cannot be assigned through CreateInvitation.
 enum CompanyRole {
   COMPANY_ROLE_UNSPECIFIED = 0;
   COMPANY_ROLE_OWNER = 1;
@@ -115,49 +146,51 @@ enum CompanyRole {
   COMPANY_ROLE_PURCHASING_MANAGER = 5;
   COMPANY_ROLE_ACCOUNTANT = 6;
   COMPANY_ROLE_VIEWER = 7;
+  // Counter salesperson: sells at the point of sale and operates their own cash register shift.
+  COMPANY_ROLE_SELLER = 8;
 }
 
-// Estado de la invitación (no de la entrega del correo).
+// Status of the invitation (not of the email delivery).
 enum InvitationStatus {
   INVITATION_STATUS_UNSPECIFIED = 0;
   INVITATION_STATUS_PENDING = 1;
   INVITATION_STATUS_ACCEPTED = 2;
   INVITATION_STATUS_EXPIRED = 3;
   INVITATION_STATUS_REVOKED = 4;
-  INVITATION_STATUS_DECLINED = 5;             // rechazada por el destinatario (terminal)
+  INVITATION_STATUS_DECLINED = 5;             // declined by the recipient (terminal)
 }
 
-// El invitador se obtiene del JWT validado; nunca del mensaje.
+// The inviter is taken from the validated JWT; never from the message.
 message CreateInvitationRequest {
   int64 company_id = 1;
   string email = 2;
   CompanyRole role = 3;
 }
 
-// Solo metadatos: nunca contiene el token, su hash ni material cifrado.
-// `status` es el estado EFECTIVO: una invitación PENDING cuya fecha venció se informa como EXPIRED aunque el estado
-// persistido aún no se haya actualizado.
+// Metadata only: it never contains the token, its hash or encrypted material.
+// `status` is the EFFECTIVE status: a PENDING invitation whose date has passed is reported as EXPIRED even if the
+// persisted status has not been updated yet.
 message CompanyInvitationResponse {
-  string id = 1;                              // UUID de la invitación
+  string id = 1;                              // UUID of the invitation
   int64 company_id = 2;
-  string email = 3;                           // normalizado
+  string email = 3;                           // normalized
   CompanyRole role = 4;
   InvitationStatus status = 5;
-  string invited_by = 6;                      // UUID interno del invitador (User Service)
+  string invited_by = 6;                      // Internal UUID of the inviter (User Service)
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp expires_at = 8;
   google.protobuf.Timestamp updated_at = 9;
-  int32 resend_count = 10;                    // reenvíos realizados (cada uno rotó el token)
-  google.protobuf.Timestamp last_sent_at = 11; // último registro de entrega (creación o reenvío)
+  int32 resend_count = 10;                    // resends made (each one rotated the token)
+  google.protobuf.Timestamp last_sent_at = 11; // last delivery record (creation or resend)
   google.protobuf.Timestamp accepted_at = 12;
-  string accepted_by = 13;                    // UUID interno; vacío si no fue aceptada
+  string accepted_by = 13;                    // Internal UUID; empty if it was not accepted
   google.protobuf.Timestamp revoked_at = 14;
-  string revoked_by = 15;                     // UUID interno; vacío si no fue revocada
+  string revoked_by = 15;                     // Internal UUID; empty if it was not revoked
   google.protobuf.Timestamp declined_at = 16;
-  string declined_by = 17;                    // UUID interno del destinatario; vacío si no fue rechazada
+  string declined_by = 17;                    // Internal UUID of the recipient; empty if it was not declined
 }
 
-// Estado de una membresía dentro de una empresa (no el estado global de la cuenta).
+// Status of a membership within a company (not the global status of the account).
 enum MembershipStatus {
   MEMBERSHIP_STATUS_UNSPECIFIED = 0;
   MEMBERSHIP_STATUS_ACTIVE = 1;
@@ -165,32 +198,34 @@ enum MembershipStatus {
   MEMBERSHIP_STATUS_INACTIVE = 3;
 }
 
-// SENSIBLE: `token` es el secreto de la invitación. No registrar este mensaje (ni su toString()).
-// El destinatario se obtiene del JWT validado; la empresa y el rol, de la invitación almacenada.
+// SENSITIVE: `token` is the invitation's secret. Do not log this message (or its toString()).
+// The recipient is taken from the validated JWT; the company and the role, from the stored
+// invitation.
 message AcceptInvitationRequest {
-  string invitation_id = 1;                   // UUID de la invitación
-  // Token original, sin transformar. Ausente: se acepta desde "mis invitaciones" (solo identidad verificada).
-  // Presente pero vacío o mal formado: INVALID_ARGUMENT, para que un enlace dañado no pase por uno sin token.
+  string invitation_id = 1;                   // UUID of the invitation
+  // Original token, untransformed. Absent: accepted from "mis invitaciones" (verified identity only).
+  // Present but empty or malformed: INVALID_ARGUMENT, so that a damaged link does not pass for one without a
+  // token.
   optional string token = 2;
 }
 
-// Solo metadatos: nunca contiene el token, su hash, material cifrado ni el enlace.
+// Metadata only: it never contains the token, its hash, encrypted material or the link.
 message AcceptInvitationResponse {
   string invitation_id = 1;
   string membership_id = 2;
   int64 company_id = 3;
-  string user_id = 4;                         // UUID interno del destinatario (User Service)
+  string user_id = 4;                         // Internal UUID of the recipient (User Service)
   CompanyRole role = 5;
-  MembershipStatus membership_status = 6;     // estado actual de la membresía
+  MembershipStatus membership_status = 6;     // current status of the membership
   InvitationStatus invitation_status = 7;
   google.protobuf.Timestamp accepted_at = 8;
 }
 
 message DeclineInvitationRequest {
-  string invitation_id = 1;                   // UUID de la invitación
+  string invitation_id = 1;                   // UUID of the invitation
 }
 
-// Solo metadatos: nunca contiene el token, su hash ni el correo.
+// Metadata only: it never contains the token, its hash or the email.
 message DeclineInvitationResponse {
   string invitation_id = 1;
   int64 company_id = 2;
@@ -199,7 +234,7 @@ message DeclineInvitationResponse {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Consultas multiempresa y autorización distribuida
+// Multi-company queries and distributed authorization
 // ---------------------------------------------------------------------------------------------------------------
 
 message GetCompanyRequest { int64 company_id = 1; }
@@ -221,12 +256,12 @@ message ListMyCompaniesResponse { repeated MyCompany companies = 1; }
 message MembershipResponse {
   string membership_id = 1;
   int64 company_id = 2;
-  string user_id = 3;                         // UUID interno (User Service)
+  string user_id = 3;                         // Internal UUID (User Service)
   CompanyRole role = 4;
   MembershipStatus status = 5;
   google.protobuf.Timestamp joined_at = 6;
   google.protobuf.Timestamp updated_at = 7;
-  // SENSIBLE: perfil del usuario (User Service). Solo en ListMembers; vacío si User Service no respondió.
+  // SENSITIVE: user profile (User Service). Only in ListMembers; empty if User Service did not answer.
   optional string first_name = 8;
   optional string last_name = 9;
   optional string email = 10;
@@ -236,11 +271,11 @@ message EffectivePermissionsResponse {
   int64 company_id = 1;
   string membership_id = 2;
   CompanyRole role = 3;
-  repeated string permissions = 4;            // nombres de CompanyPermission, ordenados
-  bool read_only = 5;                         // suscripción vencida: `permissions` ya excluye las escrituras
+  repeated string permissions = 4;            // CompanyPermission names, sorted
+  bool read_only = 5;                         // expired subscription: `permissions` already excludes the writes
 }
 
-// Máximo 50 permisos por consulta. Un nombre desconocido es INVALID_ARGUMENT (error de programación del llamador).
+// At most 50 permissions per query. An unknown name is INVALID_ARGUMENT (the caller's programming error).
 message CheckPermissionsRequest {
   int64 company_id = 1;
   repeated string permissions = 2;
@@ -252,25 +287,26 @@ message PermissionDecision {
 }
 
 message CheckPermissionsResponse {
-  bool allowed = 1;                           // true solo si TODOS los permisos están concedidos
+  bool allowed = 1;                           // true only if ALL the permissions are granted
   repeated PermissionDecision decisions = 2;
-  CompanyRole role = 3;                       // UNSPECIFIED si no hay membresía ACTIVE
-  int32 max_invoices_per_month = 4;           // facturas que incluye el plan; 0 = sin límite
+  CompanyRole role = 3;                       // UNSPECIFIED if there is no ACTIVE membership
+  int32 max_invoices_per_month = 4;           // invoices the plan includes; 0 = no limit
+  string closed_through = 5;                  // last closed day, YYYY-MM-DD; empty if nothing is closed or without a membership
 }
 
 message PageInfo {
-  int32 page = 1;                             // base 0
+  int32 page = 1;                             // 0-based
   int32 size = 2;
   int64 total_elements = 3;
   int32 total_pages = 4;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Invitaciones
+// Invitations
 // ---------------------------------------------------------------------------------------------------------------
 
 enum InvitationSort {
-  INVITATION_SORT_UNSPECIFIED = 0;            // created_at descendente
+  INVITATION_SORT_UNSPECIFIED = 0;            // created_at descending
   INVITATION_SORT_CREATED_AT_DESC = 1;
   INVITATION_SORT_CREATED_AT_ASC = 2;
   INVITATION_SORT_EXPIRES_AT_ASC = 3;
@@ -279,11 +315,11 @@ enum InvitationSort {
 
 message ListInvitationsRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  InvitationStatus status = 4;                // estado efectivo; UNSPECIFIED = todos
-  CompanyRole role = 5;                       // UNSPECIFIED = todos
-  string email = 6;                           // coincidencia exacta del correo normalizado; vacío = todos
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  InvitationStatus status = 4;                // effective status; UNSPECIFIED = all
+  CompanyRole role = 5;                       // UNSPECIFIED = all of them
+  string email = 6;                           // exact match of the normalized email; empty = all
   InvitationSort sort = 7;
 }
 
@@ -297,7 +333,7 @@ message RevokeInvitationRequest { int64 company_id = 1; string invitation_id = 2
 message ResendInvitationRequest { int64 company_id = 1; string invitation_id = 2; }
 message ListMyInvitationsRequest {}
 
-// Invitación pendiente vista por su destinatario. Sin token, hash ni datos del invitador.
+// Pending invitation as seen by its recipient. No token, hash or inviter data.
 message MyInvitation {
   string invitation_id = 1;
   int64 company_id = 2;
@@ -310,16 +346,16 @@ message MyInvitation {
 message ListMyInvitationsResponse { repeated MyInvitation invitations = 1; }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Miembros
+// Members
 // ---------------------------------------------------------------------------------------------------------------
 
 message ListMembersRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  MembershipStatus status = 4;                // UNSPECIFIED = ACTIVE y SUSPENDED (los INACTIVE solo si se piden)
-  CompanyRole role = 5;                       // UNSPECIFIED = todos
-  string query = 6;                           // opcional: nombre, apellido o correo (máx. 100 caracteres)
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  MembershipStatus status = 4;                // UNSPECIFIED = ACTIVE and SUSPENDED (INACTIVE ones only on request)
+  CompanyRole role = 5;                       // UNSPECIFIED = all of them
+  string query = 6;                           // optional: first name, last name or email (max. 100 characters)
 }
 
 message ListMembersResponse {
@@ -344,62 +380,56 @@ message TransferOwnershipRequest {
 
 message TransferOwnershipResponse {
   int64 company_id = 1;
-  MembershipResponse previous_owner = 2;      // ahora ADMIN
-  MembershipResponse new_owner = 3;           // ahora OWNER
+  MembershipResponse previous_owner = 2;      // now ADMIN
+  MembershipResponse new_owner = 3;           // now OWNER
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Configuración de la empresa
+// Company settings
 // ---------------------------------------------------------------------------------------------------------------
-// Los valores de catálogo viajan como texto (como company_type en CreateCompanyRequest) y los valida el servicio.
-// El dinero y los porcentajes viajan como string decimal ("1234.50"): nunca como double.
+// Catalog values travel as text (like company_type in CreateCompanyRequest) and the service validates them.
+// Money and percentages travel as a decimal string ("1234.50"): never as double.
 
 message GeneralSettings {
-  string language = 1;                        // "es-DO" (por ahora el único idioma)
+  string language = 1;                        // "es-DO" or "en-US": that of the company's emails
   string timezone = 2;                        // "America/Santo_Domingo"
   int32 fiscal_year_start_month = 3;          // 1, 4, 7 o 10
-  string date_format = 4;                     // "DD/MM/YYYY" o "YYYY-MM-DD"
-  int32 quantity_decimals = 5;                // 0..4 (el dinero siempre usa 2)
+  reserved 4;
+  int32 quantity_decimals = 5;                // 0..4 (money always uses 2)
 }
 
 message FiscalSettings {
-  string itbis_rate = 1;                      // % decimal 0..100, hasta 2 decimales
+  string itbis_rate = 1;                      // decimal % 0..100, up to 2 decimals
   string invoicing_mode = 2;                  // UNSET, ELECTRONIC, TRADITIONAL
-  repeated string enabled_receipt_types = 3;  // B01, B02, B04, B14, B15; puede estar vacía
+  repeated string enabled_receipt_types = 3;  // B01, B02, B14, B15; empty = all
 }
 
 message FinanceSettings {
-  string opening_date = 1;                    // fecha de negocio "YYYY-MM-DD"; vacío = sin fecha
-  string opening_cash = 2;                    // dinero, escala 2, >= 0
-  string opening_petty_cash = 3;
-  string opening_bank = 4;
-  string opening_cards_receivable = 5;
+  reserved 1 to 5;
   int32 default_credit_term_days = 6;         // 1..365
 }
 
 message InventorySettings {
-  string main_warehouse_name = 1;             // 1..100
-  string valuation_method = 2;                // UNSET, WEIGHTED_AVERAGE, FIFO
+  reserved 1, 2, 4;
   bool low_stock_alert = 3;
-  bool block_sales_without_stock = 4;
 }
 
 message DocumentSettings {
-  string invoice_display_name = 1;            // 0..150; vacío = nombre comercial
+  string invoice_display_name = 1;            // 0..150; empty = trade name
   string invoice_footer = 2;                  // 0..300
   string quote_prefix = 3;                    // 1..10, [A-Z0-9-]
   string receipt_prefix = 4;                  // 1..10, [A-Z0-9-]
-  bool show_logo = 5;
-  bool show_contact = 6;
-  bool email_invoice_on_issue = 7;            // enviar la factura por correo al cliente al emitirla (por defecto false)
+  reserved 5;
+  bool show_contact = 6;                      // the company's email on printed documents
+  bool email_invoice_on_issue = 7;            // send the invoice to the customer by email when issuing it (false by default)
 }
 
 message GetCompanySettingsRequest { int64 company_id = 1; }
 
-// El actor se obtiene del JWT validado; nunca del mensaje.
+// The actor is taken from the validated JWT; never from the message.
 message UpdateCompanySettingsRequest {
   int64 company_id = 1;
-  int64 version = 2;                          // versión leída; 0 si nunca se guardó
+  int64 version = 2;                          // version read; 0 if it was never saved
   GeneralSettings general = 3;
   FiscalSettings fiscal = 4;
   FinanceSettings finance = 5;
@@ -411,30 +441,40 @@ message GetInvoiceSenderRequest { int64 company_id = 1; }
 
 message InvoiceSenderResponse {
   int64 company_id = 1;
-  string display_name = 2;                    // documents.invoice_display_name o, si está vacío, el nombre comercial
-  string email = 3;                           // correo de la empresa; vacío si no tiene
+  string display_name = 2;                    // documents.invoice_display_name or, if empty, the trade name
+  string email = 3;                           // the company's email; empty if it has none
   bool email_invoice_on_issue = 4;            // documents.email_invoice_on_issue
   string invoice_footer = 5;                  // documents.invoice_footer
-  string tax_id = 6;                          // RNC o cédula de la empresa
+  string tax_id = 6;                          // the company's RNC or national ID
   bool electronic_invoicing = 7;              // fiscal.invoicing_mode = ELECTRONIC
+  string legal_name = 8;                      // The DGII requires what follows on the printed invoice
+  string address = 9;
+  string municipality = 10;
+  string province = 11;
+  string quote_prefix = 12;                   // documents.quote_prefix
+  bool collection_reminders = 13;             // the plan includes payment reminders by email
+  bool bank_reconciliation = 14;              // the plan includes bank reconciliation
+  string receipt_prefix = 15;                 // documents.receipt_prefix
+  repeated string enabled_receipt_types = 16; // fiscal.enabled_receipt_types
+  bool show_contact = 17;                     // documents.show_contact
 }
 
 message CompanySettingsResponse {
   int64 company_id = 1;
-  int64 version = 2;                          // 0 = valores por defecto, aún no guardados
+  int64 version = 2;                          // 0 = default values, not saved yet
   GeneralSettings general = 3;
   FiscalSettings fiscal = 4;
   FinanceSettings finance = 5;
   InventorySettings inventory = 6;
   DocumentSettings documents = 7;
-  google.protobuf.Timestamp updated_at = 8;   // ausente si nunca se guardó
-  string updated_by = 9;                      // UUID interno; vacío si nunca se guardó
+  google.protobuf.Timestamp updated_at = 8;   // absent if it was never saved
+  string updated_by = 9;                      // internal UUID; empty if it was never saved
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Suscripción
+// Subscription
 // ---------------------------------------------------------------------------------------------------------------
-// Planes (BASIC, PRO) y estados viajan como texto; el dinero, como string decimal.
+// Plans (BASIC, PRO) and statuses travel as text; money, as a decimal string.
 
 message GetSubscriptionRequest { int64 company_id = 1; }
 message StartSubscriptionCheckoutRequest { int64 company_id = 1; string plan = 2; }
@@ -442,14 +482,14 @@ message StartSubscriptionCheckoutRequest { int64 company_id = 1; string plan = 2
 message ConfirmSubscriptionCheckoutRequest {
   int64 company_id = 1;
   string checkout_id = 2;                     // UUID
-  // Lo que devolvió la página de la pasarela; nunca datos de la tarjeta.
+  // What the gateway's page returned; never card data.
   string payment_result = 3;
 }
 
 message UpdateSubscriptionRenewalRequest {
   int64 company_id = 1;
   bool auto_renew = 2;
-  string plan = 3;                            // plan a partir de la próxima renovación
+  string plan = 3;                            // plan from the next renewal on
 }
 
 message SubscriptionPlanInfo {
@@ -466,27 +506,29 @@ message SubscriptionPayment {
   string amount = 3;
   string currency = 4;
   bool approved = 5;
-  string decline_reason = 6;                  // vacío si se aprobó
+  string decline_reason = 6;                  // empty if it was approved
   google.protobuf.Timestamp created_at = 7;
 }
 
 message SubscriptionResponse {
   int64 company_id = 1;
   string plan = 2;
-  string next_plan = 3;                       // plan de la próxima renovación
-  string status = 4;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED
+  string next_plan = 3;                       // plan of the next renewal
+  string status = 4;                          // TRIAL, ACTIVE, PAST_DUE, READ_ONLY, CANCELED, SUSPENDED
   google.protobuf.Timestamp period_end = 5;
   google.protobuf.Timestamp grace_until = 6;
   bool auto_renew = 7;
-  string card_brand = 8;                      // vacío si no hay tarjeta guardada
+  string card_brand = 8;                      // empty if there is no saved card
   string card_last4 = 9;
-  bool payments_available = 10;               // false sin pasarela: entonces tampoco se bloquea a nadie
+  bool payments_available = 10;               // false without a gateway: then nobody is blocked either
   string currency = 11;
   repeated SubscriptionPlanInfo plans = 12;
   repeated SubscriptionPayment payments = 13;
   int32 active_users = 14;
-  int32 assistant_questions_used = 15;        // en el mes calendario en curso
-  string upgrade_price = 16;                  // pasar ahora de BASIC a PRO; vacío si no aplica
+  int32 assistant_questions_used = 15;        // in the current calendar month
+  string upgrade_price = 16;                  // move now from BASIC to PRO; empty if not applicable
+  bool complimentary = 17;                    // complimentary Pro from SaniGest: it neither expires nor is charged
+  string suspension_reason = 18;              // why SaniGest suspended it; empty if it is not suspended
 }
 
 message SubscriptionCheckoutResponse {
@@ -496,7 +538,67 @@ message SubscriptionCheckoutResponse {
   string currency = 4;
   string provider = 5;                        // SIMULATED
   google.protobuf.Timestamp expires_at = 6;
-  bool upgrade = 7;                           // cobra solo la diferencia por lo que queda del periodo
+  bool upgrade = 7;                           // charges only the difference for what is left of the period
+}
+
+message ContactSupportRequest {
+  int64 company_id = 1;
+  string message = 2;                         // from 10 to 1000 characters; line breaks allowed
+}
+message ContactSupportResponse {}
+
+message GetMonthClosingRequest { int64 company_id = 1; }
+message CloseMonthRequest {
+  int64 company_id = 1;
+  string month = 2;                           // YYYY-MM
+}
+message ReopenMonthRequest {
+  int64 company_id = 1;
+  string month = 2;                           // YYYY-MM
+  string reason = 3;                          // from 5 to 300 characters
+}
+
+message MonthClosingEvent {
+  bool closed = 1;                            // false = reopening
+  string month = 2;                           // YYYY-MM
+  string reason = 3;                          // only on a reopening
+  string actor_name = 4;                      // empty if it could not be obtained from User Service
+  google.protobuf.Timestamp occurred_at = 5;
+}
+message MonthClosingResponse {
+  int64 company_id = 1;
+  string closed_through = 2;                  // last closed day, YYYY-MM-DD; empty if nothing is closed
+  string last_closable_month = 3;             // YYYY-MM: the last finished month
+  repeated MonthClosingEvent events = 4;      // most recent first
+}
+
+message GetTaxFilingsRequest {
+  int64 company_id = 1;
+  string month = 2;                           // YYYY-MM
+}
+message MarkTaxFilingRequest {
+  int64 company_id = 1;
+  string month = 2;                           // YYYY-MM, already finished
+  string form = 3;                            // 606, 607, 608 or IT1
+  string filed_on = 4;                        // YYYY-MM-DD: after the month and not in the future
+}
+message UndoTaxFilingRequest {
+  int64 company_id = 1;
+  string month = 2;
+  string form = 3;
+}
+message TaxFilingEvent {
+  string form = 1;
+  bool filed = 2;                             // false = the mark was removed
+  string filed_on = 3;                        // empty if the mark was removed
+  string actor_name = 4;                      // empty if it could not be obtained from User Service
+  google.protobuf.Timestamp occurred_at = 5;
+}
+message TaxFilingsResponse {
+  int64 company_id = 1;
+  string month = 2;
+  repeated TaxFilingEvent filings = 3;        // the current ones, at most one per format
+  repeated TaxFilingEvent events = 4;         // the month's history, most recent first
 }
 
 message UseAssistantQuestionRequest { int64 company_id = 1; }

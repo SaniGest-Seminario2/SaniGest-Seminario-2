@@ -1,15 +1,15 @@
 package com.sanigest.notification.enums;
 
 /**
- * Modo de entrega de correos de Notification Service ({@code notification.mail.mode}).
+ * Notification Service's email delivery mode ({@code notification.mail.mode}).
  * <p>
- * En esta etapa solo existe {@link #CAPTURE}: todo correo va a un servidor SMTP de captura de desarrollo (Mailpit) y
- * nunca sale a Internet. Un valor desconocido (p. ej. {@code REAL}) hace fallar el arranque: habilitar un proveedor
- * externo exigirá añadir un modo nuevo de forma explícita, con su propia validación e infraestructura, no una variable
- * de entorno.
+ * At this stage only {@link #CAPTURE} exists: every email goes to a development capture SMTP server (Mailpit) and
+ * never leaves for the Internet. An unknown value (e.g. {@code REAL}) makes startup fail: enabling an external
+ * provider will require adding a new mode explicitly, with its own validation and infrastructure, not an environment
+ * variable.
  */
 public enum MailDeliveryMode {
 
-    /** SMTP local de captura (Mailpit): sin autenticación, sin TLS y solo hacia hosts locales autorizados. */
+    /** Local capture SMTP (Mailpit): without authentication, without TLS and only to authorized local hosts. */
     CAPTURE
 }

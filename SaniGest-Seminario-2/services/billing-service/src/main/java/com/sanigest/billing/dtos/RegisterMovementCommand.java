@@ -1,6 +1,5 @@
 package com.sanigest.billing.dtos;
 
-import com.sanigest.billing.enums.MovementAccount;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentMethod;
 
@@ -8,7 +7,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** Alta de un movimiento manual. {@code category}, {@code method} y {@code party} son {@code null} en una transferencia. */
+/** Creation of a manual movement. {@code category}, {@code method} and {@code party} are {@code null} in a transfer. */
 public record RegisterMovementCommand(
     long companyId,
     MovementType type,
@@ -16,8 +15,8 @@ public record RegisterMovementCommand(
     String category,
     String concept,
     PaymentMethod method,
-    MovementAccount account,
-    MovementAccount destinationAccount,
+    UUID accountId,
+    UUID destinationAccountId,
     String party,
     String reference,
     BigDecimal amount,
@@ -25,7 +24,7 @@ public record RegisterMovementCommand(
     UUID idempotencyKey
 ) {
 
-    /** Sin importe, concepto, terceros ni notas. */
+    /** No amount, concept, third parties or notes. */
     @Override
     public String toString() {
         return "RegisterMovementCommand[companyId=" + companyId + ", type=" + type + ", date=" + date + "]";

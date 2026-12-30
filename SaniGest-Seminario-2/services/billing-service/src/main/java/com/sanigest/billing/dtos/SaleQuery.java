@@ -8,8 +8,8 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Filtros del listado de ventas (facturas emitidas). {@code from}/{@code to} son sobre la fecha de emisión, ambos
- * incluidos; {@code null} = sin límite. {@code text} no se registra.
+ * Filters of the sales list (issued invoices). {@code from}/{@code to} are on the issue date, both inclusive;
+ * {@code null} = no limit. {@code text} is not logged.
  */
 public record SaleQuery(
     long companyId,

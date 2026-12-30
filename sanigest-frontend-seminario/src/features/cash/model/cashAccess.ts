@@ -2,20 +2,23 @@ import { useActivePermissions, usePermission } from '@/features/company/usePermi
 import { featureFlags } from '@/shared/config/env'
 
 export type CashAccess = {
-  /** Abre, cierra y cobra en **su** turno (`PAYMENTS_CREATE`: OWNER, ADMIN y CASHIER). */
+  /** Opens, closes and collects in **their** shift (`PAYMENTS_CREATE`: OWNER, ADMIN, CASHIER and SELLER). */
   canOperate: boolean
-  /** Ve el historial de turnos de todos los cajeros (`CASH_SESSIONS_READ`). */
+  /** Sees the shift history of all the cashiers (`CASH_SESSIONS_READ`). */
   canReadAll: boolean
-  /** Ve el listado de facturas pendientes (`RECEIVABLES_READ`). */
+  /** Counts someone else's shift that expired or has no expiry (both permissions: OWNER and ADMIN). */
+  canCloseOthers: boolean
+  /** Sees the list of pending invoices (`RECEIVABLES_READ`). */
   canReadReceivables: boolean
-  /** Ve algo del módulo: la caja o el historial. */
+  /** Sees something of the module: the register or the history. */
   canSee: boolean
   isLoading: boolean
 }
 
 /**
- * Único lugar que decide el acceso a caja (docs/cash-api.md del backend). El historial de todos los cajeros exige
- * `CASH_SESSIONS_READ` (OWNER, ADMIN y ACCOUNTANT). Solo oculta: el servidor autoriza cada operación.
+ * Only place that decides the access to the cash register (the backend's docs/cash-api.md). Every cashier's
+ * history requires `CASH_SESSIONS_READ` (OWNER, ADMIN and ACCOUNTANT). It only hides: the server authorizes each
+ * operation.
  */
 export function useCashAccess(): CashAccess {
   const operate = usePermission('PAYMENTS_CREATE')
@@ -25,5 +28,5 @@ export function useCashAccess(): CashAccess {
   const on = featureFlags.cash
   const canOperate = on && operate
   const canReadAll = on && readAll
-  return { canOperate, canReadAll, canReadReceivables: on && receivables, canSee: canOperate || canReadAll, isLoading }
+  return { canOperate, canReadAll, canCloseOthers: canOperate && canReadAll, canReadReceivables: on && receivables, canSee: canOperate || canReadAll, isLoading }
 }

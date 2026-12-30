@@ -26,12 +26,12 @@ import com.sanigest.notification.dtos.TemplateIdentifier;
 import com.sanigest.notification.policy.EmailSubjectPolicy;
 
 /**
- * §33. Datos no confiables sintéticos. Estas pruebas no sustituyen una auditoría de seguridad completa. Las pruebas de
- * logs y excepciones del flujo completo están en {@code CompanyInvitationEmailRendererTest}.
+ * §33. Synthetic untrusted data. These tests do not replace a full security audit. The log and exception tests of the
+ * full flow are in {@code CompanyInvitationEmailRendererTest}.
  */
 class TemplateSecurityTest {
 
-    /** Etiquetas HTML que la plantilla genera por sí misma (su número no puede cambiar con los datos). */
+    /** HTML tags the template generates by itself (their number cannot change with the data). */
     static final Pattern TAG = Pattern.compile("<(a|img|script|form|iframe|style|link|input|button|meta)\\b", Pattern.CASE_INSENSITIVE);
 
     NotificationTemplateEngine engine;
@@ -64,8 +64,8 @@ class TemplateSecurityTest {
     void tc02InjectedElementsAreEscaped(String name) {
         String html = engine.renderHtml(COMPANY_INVITATION_V1, variables(name));
         assertSameStructure(html);
-        assertFalse(html.contains(name), "nunca literal");
-        assertFalse(html.contains("evil.example\""), "sin atributos inyectados");
+        assertFalse(html.contains(name), "never literal");
+        assertFalse(html.contains("evil.example\""), "no injected attributes");
     }
 
     @ParameterizedTest
@@ -75,7 +75,7 @@ class TemplateSecurityTest {
         String html = engine.renderHtml(COMPANY_INVITATION_V1, variables(name));
         assertSameStructure(html);
         assertFalse(html.contains("onmouseover=\"") || html.contains("onclick='") || html.contains("href=\"javascript"));
-        // Los únicos href son los dos del enlace de invitación (botón y alternativa).
+        // The only hrefs are the two of the invitation link (button and alternative).
         assertEquals(2, html.split("href=\"", -1).length - 1);
     }
 
@@ -111,7 +111,7 @@ class TemplateSecurityTest {
         var e = assertThrows(NotificationRenderingException.class,
             () -> EmailSubjectPolicy.requireSafe("Has sido invitado a " + companyName + " en SaniGest"));
         assertEquals(RenderingFailure.INVALID_EMAIL_SUBJECT, e.failure());
-        assertFalse(e.getMessage().contains("Empresa"), "el mensaje no repite el asunto");
+        assertFalse(e.getMessage().contains("Empresa"), "the message does not repeat the subject");
         assertFalse(EmailSubjectPolicy.isSafeFragment(companyName));
     }
 
@@ -135,13 +135,13 @@ class TemplateSecurityTest {
         assertTrue(s.contains("REDACTED"));
         assertFalse(java.io.Serializable.class.isAssignableFrom(RenderedEmail.class));
         assertFalse(RenderedEmail.class.isAnnotationPresent(jakarta.persistence.Entity.class));
-        // Un serializador JSON no encuentra propiedades (sin getters JavaBean).
+        // A JSON serializer finds no properties (without JavaBean getters).
         assertNoContentInJson(email, secretLink);
 
         var data = new CompanyInvitationTemplateData("SaniGest", "Empresa", "demo@example.com", "ACCOUNTANT", "Contador",
             secretLink, java.time.Instant.parse("2026-12-16T14:30:00Z"), "16 de diciembre");
         assertFalse(data.toString().contains(secretLink) || data.toString().contains("demo@example.com"));
-        assertFalse(data.getClass().isRecord(), "un record imprimiría el enlace en toString");
+        assertFalse(data.getClass().isRecord(), "a record would print the link in toString");
         assertNoContentInJson(data, secretLink);
     }
 
@@ -157,6 +157,6 @@ class TemplateSecurityTest {
 
     private void assertSameStructure(String html) {
         assertEquals(TAG.matcher(baseline).results().count(), TAG.matcher(html).results().count(),
-            "el número de elementos HTML no depende de los datos");
+            "the number of HTML elements does not depend on the data");
     }
 }

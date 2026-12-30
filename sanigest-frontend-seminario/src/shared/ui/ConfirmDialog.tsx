@@ -4,6 +4,9 @@ import { Alert } from './Alert'
 import { Button } from './Button'
 import { Modal } from './Modal'
 import { TextField } from './TextField'
+import { translator } from '@/shared/i18n'
+
+const t = translator('common')
 
 type ConfirmDialogProps = {
   open: boolean
@@ -13,11 +16,11 @@ type ConfirmDialogProps = {
   cancelLabel?: string
   danger?: boolean
   loading?: boolean
-  /** Mensaje de error de la última confirmación; se muestra dentro del diálogo. */
+  /** Error message of the last confirmation; it is shown inside the dialog. */
   error?: string | null
   /**
-   * Texto que el usuario debe escribir para habilitar la confirmación (acciones críticas e irreversibles). Exige
-   * leer lo que se confirma en lugar de pulsar por reflejo.
+   * Text the user must type to enable the confirmation (critical and irreversible actions). It requires reading
+   * what is being confirmed instead of clicking by reflex.
    */
   confirmText?: string
   onConfirm: () => void
@@ -25,7 +28,7 @@ type ConfirmDialogProps = {
 }
 
 export function ConfirmDialog(props: ConfirmDialogProps) {
-  // El contenido se monta al abrir: así lo escrito en `confirmText` se reinicia en cada apertura.
+  // The content is mounted on opening: that way what was typed in `confirmText` is reset on each opening.
   return (
     <Modal open={props.open} title={props.title} onClose={props.onCancel} busy={props.loading}>
       {props.open && <ConfirmBody {...props} />}
@@ -33,7 +36,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   )
 }
 
-function ConfirmBody({ description, confirmLabel, cancelLabel = 'Cancelar', danger = false, loading = false, error,
+function ConfirmBody({ description, confirmLabel, cancelLabel = t('cancel'), danger = false, loading = false, error,
   confirmText, onConfirm, onCancel }: ConfirmDialogProps) {
   const [typed, setTyped] = useState('')
   const matches = confirmText === undefined || typed.trim() === confirmText.trim()
@@ -43,7 +46,7 @@ function ConfirmBody({ description, confirmLabel, cancelLabel = 'Cancelar', dang
       <div>{description}</div>
       {confirmText !== undefined && (
         <div style={{ margin: '16px 0' }}>
-          <TextField label={`Escribe «${confirmText}» para confirmar`} required placeholder="Escribe el texto indicado" value={typed} autoComplete="off"
+          <TextField label={t('typeToConfirm', { text: confirmText })} required placeholder={t('typeToConfirmPlaceholder')} value={typed} autoComplete="off"
             spellCheck={false} onChange={(event) => setTyped(event.target.value)} disabled={loading} />
         </div>
       )}

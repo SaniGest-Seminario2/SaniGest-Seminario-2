@@ -9,9 +9,9 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 /**
- * Decoder de tokens de servicio. Es independiente del {@code JwtDecoder} de usuarios (que exige
- * {@code aud=sanigest-api}) y deliberadamente <b>no</b> es un bean: si lo fuera, Spring Boot dejaría de crear el de
- * usuarios. Misma confianza (emisor canónico y JWKS del realm), RS256 únicamente.
+ * Service token decoder. It is independent of the user {@code JwtDecoder} (which requires {@code aud=sanigest-api})
+ * and deliberately <b>not</b> a bean: if it were, Spring Boot would stop creating the user one. Same trust
+ * (canonical issuer and the realm's JWKS), RS256 only.
  */
 public final class ServiceJwtDecoders {
 
@@ -24,7 +24,7 @@ public final class ServiceJwtDecoders {
             .jwsAlgorithm(SignatureAlgorithm.RS256).build(), issuer, audience);
     }
 
-    /** Aplica las validaciones de token de servicio a un decoder ya construido (también lo usan las pruebas). */
+    /** Applies the service token validations to an already built decoder (the tests use it too). */
     public static NimbusJwtDecoder withServiceValidators(NimbusJwtDecoder decoder, String issuer, String audience) {
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
             JwtValidators.createDefaultWithIssuer(issuer), new ServiceTokenValidator(audience)));

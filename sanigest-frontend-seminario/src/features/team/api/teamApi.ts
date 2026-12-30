@@ -9,8 +9,9 @@ const memberPath = ({ companyId, userId }: MemberRef, suffix = '') =>
   companyPath(companyId, `/members/${encodeURIComponent(userId)}${suffix}`)
 
 /**
- * Ninguna mutación se reintenta: tras un 504 el cambio pudo confirmarse (ver `isUncertainWrite`). Las de miembros
- * invalidan `Member`; la transferencia además `Company` y `Permissions`, porque el actor pasa de OWNER a ADMIN.
+ * No mutation is retried: after a 504 the change may have been committed (see `isUncertainWrite`). The member
+ * ones invalidate `Member`; the transfer also `Company` and `Permissions`, because the actor goes from OWNER to
+ * ADMIN.
  */
 export const teamApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
@@ -25,7 +26,7 @@ export const teamApi = baseApi.injectEndpoints({
     getMembers: build.query<Page<MembershipBody>, MembersQuery>({
       query: ({ companyId, page, size, status, role, q }) => ({
         url: companyPath(companyId, '/members'),
-        // Sin `status`, el backend devuelve ACTIVE y SUSPENDED. `q` busca en nombre, apellido y correo.
+        // Without `status`, the backend returns ACTIVE and SUSPENDED. `q` searches in first name, last name and email.
         params: { page, size, ...(status ? { status } : {}), ...(role ? { role } : {}), ...(q ? { q } : {}) },
       }),
       providesTags: ['Member'],
@@ -46,12 +47,12 @@ export const teamApi = baseApi.injectEndpoints({
       query: (ref) => ({ url: memberPath(ref, '/reactivate'), method: 'POST' }),
       invalidatesTags: ['Member'],
     }),
-    /** Baja lógica (INACTIVE) e idempotente: para volver hace falta una invitación nueva. */
+    /** Soft delete (INACTIVE) and idempotent: a new invitation is needed to come back. */
     removeMember: build.mutation<MembershipBody, MemberRef>({
       query: (ref) => ({ url: memberPath(ref), method: 'DELETE' }),
       invalidatesTags: ['Member'],
     }),
-    /** No es idempotente ni se reintenta: tras un 504 repetirla daría 409 si la primera se confirmó. */
+    /** It is neither idempotent nor retried: after a 504, repeating it would give 409 if the first one was committed. */
     createInvitation: build.mutation<unknown, { companyId: number; email: string; role: Role }>({
       query: ({ companyId, email, role }) => ({ url: companyPath(companyId, '/invitations'), method: 'POST', body: { email, role } }),
       invalidatesTags: ['Invitation'],

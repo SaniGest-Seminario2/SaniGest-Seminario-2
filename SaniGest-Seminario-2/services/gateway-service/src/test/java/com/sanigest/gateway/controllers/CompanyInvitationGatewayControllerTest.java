@@ -38,7 +38,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** POST /companies/{companyId}/invitations contra un Company Service gRPC simulado. */
+/** POST /companies/{companyId}/invitations against a simulated gRPC Company Service. */
 class CompanyInvitationGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";
@@ -77,7 +77,7 @@ class CompanyInvitationGatewayControllerTest {
                 received.add(request);
                 ((ServerCallStreamObserver<CompanyInvitationResponse>) observer).setOnCancelHandler(cancelled::countDown);
                 if (silent) {
-                    return; // deja la llamada abierta sin bloquear el hilo del servidor
+                    return; // leaves the call open without blocking the server's thread
                 }
                 var failure = failWith.get();
                 if (failure != null) {
@@ -135,10 +135,10 @@ class CompanyInvitationGatewayControllerTest {
 
         assertEquals(1, received.size());
         var request = received.get(0);
-        assertEquals(10L, request.getCompanyId(), "companyId sale de la ruta");
+        assertEquals(10L, request.getCompanyId(), "companyId comes from the path");
         assertEquals("accountant@example.com", request.getEmail());
         assertEquals(CompanyRole.COMPANY_ROLE_ACCOUNTANT, request.getRole());
-        assertEquals(List.of(TOKEN), receivedAuthorization, "Se propaga el Authorization original");
+        assertEquals(List.of(TOKEN), receivedAuthorization, "The original Authorization is propagated");
     }
 
     @ParameterizedTest
@@ -163,7 +163,7 @@ class CompanyInvitationGatewayControllerTest {
             .exchange().expectStatus().isCreated().expectBody().returnResult().getResponseBody()).toLowerCase();
 
         for (String forbidden : new String[] {"token", "hash", "cipher", "nonce", "aad", "key", "link", "http"}) {
-            assertFalse(body.contains(forbidden), forbidden + " en " + body);
+            assertFalse(body.contains(forbidden), forbidden + " on " + body);
         }
     }
 
@@ -276,7 +276,8 @@ class CompanyInvitationGatewayControllerTest {
                     v.toString().startsWith("body:"), v.toString()));
         }
         web.post().uri("/companies/10/invitations").header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
-            .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.success").isEqualTo(false);
+            .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.success").isEqualTo(false)
+            .jsonPath("$.errors[0].field").isEqualTo("body").jsonPath("$.errors[0].code").isEqualTo("invalidBody");
         assertTrue(received.isEmpty());
     }
 
@@ -300,7 +301,7 @@ class CompanyInvitationGatewayControllerTest {
             .expectBody().jsonPath("$.success").isEqualTo(false).returnResult().getResponseBody());
 
         if (code != Status.Code.INVALID_ARGUMENT) {
-            assertFalse(body.contains("detalle interno"), "Solo INVALID_ARGUMENT expone su descripción: " + body);
+            assertFalse(body.contains("detalle interno"), "Only INVALID_ARGUMENT exposes its description: " + body);
         }
     }
 
@@ -314,7 +315,7 @@ class CompanyInvitationGatewayControllerTest {
             .bodyValue(Map.of("email", "accountant@example.com", "role", "ACCOUNTANT"))
             .exchange().expectStatus().isEqualTo(504);
 
-        assertEquals(1, received.size(), "Sin reintentos automáticos");
+        assertEquals(1, received.size(), "No automatic retries");
     }
 
     @Test
@@ -328,13 +329,13 @@ class CompanyInvitationGatewayControllerTest {
             .subscribe(emitted::set);
         long elapsedMillis = (System.nanoTime() - started) / 1_000_000;
 
-        // El backend sigue retenido: si el controlador bloqueara, subscribe no habría retornado.
-        assertTrue(elapsedMillis < 1_000, "subscribe retornó en " + elapsedMillis + " ms");
+        // The backend is still held: if the controller blocked, subscribe would not have returned.
+        assertTrue(elapsedMillis < 1_000, "subscribe returned in " + elapsedMillis + " ms");
         awaitTrue(() -> received.size() == 1);
         assertNull(emitted.get());
 
         subscription.dispose();
-        assertTrue(cancelled.await(5, TimeUnit.SECONDS), "La cancelación HTTP cancela la llamada gRPC");
+        assertTrue(cancelled.await(5, TimeUnit.SECONDS), "HTTP cancellation cancels the gRPC call");
         assertNull(emitted.get());
     }
 
@@ -357,14 +358,14 @@ class CompanyInvitationGatewayControllerTest {
             .jsonPath("$.message").isEqualTo("Error de validación")
             .jsonPath("$.data").value(v -> details.set(v.toString()));
         assertTrue(details.get().contains(expectedFragment), details.get());
-        assertTrue(received.isEmpty(), "Una solicitud inválida no llega a Company Service");
+        assertTrue(received.isEmpty(), "An invalid request does not reach Company Service");
         return details.get();
     }
 
     private static void awaitTrue(java.util.function.BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > deadline) fail("Condición no alcanzada");
+            if (System.nanoTime() > deadline) fail("Condition not reached");
             Thread.sleep(10);
         }
     }

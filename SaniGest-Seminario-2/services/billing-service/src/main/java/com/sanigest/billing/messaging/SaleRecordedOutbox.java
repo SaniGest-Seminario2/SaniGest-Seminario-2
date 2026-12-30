@@ -1,8 +1,11 @@
 package com.sanigest.billing.messaging;
 
+import com.sanigest.billing.entity.CreditNote;
+import com.sanigest.billing.entity.CreditNoteLine;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.InvoiceLine;
 import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.contract.billing.event.SaleCreditedEvent;
 import com.sanigest.contract.billing.event.SaleRecordedEvent;
 import com.sanigest.outbox.OutboxMessage;
 import com.sanigest.outbox.OutboxWriter;
@@ -16,8 +19,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Registra en el outbox, dentro de la transacción que emite la factura, la venta para analítica
- * ({@link SaleRecordedEvent}). Analytics Service la consume de forma asíncrona: la emisión no depende de él.
+ * Records in the outbox, within the transaction that issues the invoice, the sale for analytics
+ * ({@link SaleRecordedEvent}). Analytics Service consumes it asynchronously: issuing does not depend on it.
  */
 @Component
 public class SaleRecordedOutbox {
@@ -33,10 +36,10 @@ public class SaleRecordedOutbox {
         this.topic = topic;
     }
 
-    /** Llamar dentro de la transacción en la que {@code invoice} pasa a emitida, después del flush. */
+    /** Call it within the transaction in which {@code invoice} becomes issued, after the flush. */
     public void issued(Invoice invoice) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
-            throw new IllegalStateException("Solo una factura emitida es una venta");
+            throw new IllegalStateException("Only an issued invoice is a sale");
         }
         var lines = invoice.getLines().stream().map(SaleRecordedOutbox::line).toList();
         var data = new SaleRecordedEvent.Data(invoice.getId(), invoice.getCompanyId(), invoice.getNumber(),
@@ -48,6 +51,23 @@ public class SaleRecordedOutbox {
         var event = SaleRecordedEvent.of(clock.instant(), data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             SaleRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
+    }
+
+    /** What a credit note subtracts from the sale, through the same topic: it arrives after it. */
+    public void credited(CreditNote note) {
+        var lines = note.getLines().stream().map(SaleRecordedOutbox::line).toList();
+        var event = SaleCreditedEvent.of(clock.instant(), new SaleCreditedEvent.Data(note.getId(), note.getInvoiceId(),
+            note.getCompanyId(), note.getNumber(), date(note.getIssueDate()), amount(note.getSubtotal()),
+            amount(note.getDiscount()), amount(note.getItbis()), amount(note.getTotal()), lines));
+        outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
+            SaleRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
+    }
+
+    private static SaleCreditedEvent.Line line(CreditNoteLine line) {
+        var credited = line.getCredited();
+        return new SaleCreditedEvent.Line(line.getInvoiceLine() + 1, decimal(credited.getQuantity()),
+            amount(credited.getSubtotal()), amount(credited.getDiscount()), amount(credited.getItbis()),
+            amount(credited.getTotal()));
     }
 
     private static SaleRecordedEvent.Line line(InvoiceLine line) {

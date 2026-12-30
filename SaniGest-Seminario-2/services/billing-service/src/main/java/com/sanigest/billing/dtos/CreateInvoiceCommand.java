@@ -5,13 +5,14 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Alta idempotente: la misma {@code idempotencyKey} en la empresa devuelve la factura creada la primera vez.
+ * Idempotent creation: the same {@code idempotencyKey} in the company returns the invoice created the first
+ * time.
  *
- * @param invoicesPerMonth facturas al mes que incluye el plan de la empresa; 0 = sin límite
- * @param electronicIssuer RNC de la empresa si factura electrónicamente; {@code null} con NCF tradicional
+ * @param invoicesPerMonth invoices per month that the company's plan includes; 0 = no limit
+ * @param issuer           issuing company; {@code null} in a draft
  */
 public record CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey, int invoicesPerMonth,
-        String electronicIssuer) {
+        InvoiceIssuer issuer) {
 
     public CreateInvoiceCommand {
         Objects.requireNonNull(values, "values");
@@ -27,11 +28,16 @@ public record CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey, i
     }
 
     /**
-     * Id de la factura, derivado de la clave: los reintentos y los envíos simultáneos con la misma clave comparten la
-     * reserva de existencias, que se identifica por la factura.
+     * Id of the invoice, derived from the key: retries and simultaneous submissions with the same key share the stock
+     * reservation, which is identified by the invoice.
      */
     public UUID invoiceId() {
         return UUID.nameUUIDFromBytes(("invoice:" + companyId() + ":" + idempotencyKey).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** The company's RNC if it invoices electronically; {@code null} with a traditional NCF. */
+    public String electronicIssuer() {
+        return issuer != null && issuer.electronic() ? issuer.taxId() : null;
     }
 
     public long companyId() {

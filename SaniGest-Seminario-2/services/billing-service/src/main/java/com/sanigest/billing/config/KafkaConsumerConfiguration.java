@@ -12,8 +12,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Consumidor de pagos a proveedores. Crea el cliente en su propio hilo con reintentos: un broker caído no impide
- * arrancar ni facturar. Con {@code billing.kafka.enabled=false} no se crea.
+ * Consumer of supplier payments. It creates the client on its own thread with retries: a broker that is down
+ * prevents neither startup nor invoicing. With {@code billing.kafka.enabled=false} it is not created.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(BillingKafkaProperties.class)

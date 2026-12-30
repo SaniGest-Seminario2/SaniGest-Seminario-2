@@ -17,14 +17,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Matriz de administración de miembros: nadie se administra a sí mismo, el OWNER está protegido y solo se administra
- * a quien se podría haber asignado ese rol (sin escalada).
+ * Member administration matrix: nobody manages themselves, the OWNER is protected and one only manages whoever they
+ * could have assigned that role to (no escalation).
  */
 class MembershipManagementPolicyTest {
 
     private static final UUID ACTOR = UUID.fromString("a1a1a1a1-0000-4000-8000-000000000001");
     private static final UUID TARGET = UUID.fromString("b2b2b2b2-0000-4000-8000-000000000002");
-    private static final EnumSet<CompanyRole> OPERATIONAL = EnumSet.of(BILLER, CASHIER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER);
+    private static final EnumSet<CompanyRole> OPERATIONAL = EnumSet.of(BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER);
 
     private final MembershipManagementPolicy policy = new MembershipManagementPolicy(new CompanyRoleDelegationPolicy());
 
@@ -47,7 +47,7 @@ class MembershipManagementPolicyTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
+    @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
     void operationalRolesManageNobody(CompanyRole actor) {
         for (CompanyRole target : CompanyRole.values()) {
             assertFalse(policy.canManageMember(access(actor), TARGET, target), actor + "→" + target);
@@ -67,11 +67,11 @@ class MembershipManagementPolicyTest {
         policy.requireRoleChange(access(OWNER), TARGET, VIEWER, ADMIN);
         policy.requireRoleChange(access(ADMIN), TARGET, VIEWER, CASHIER);
 
-        // Sin escalada: un ADMIN no asciende a ADMIN ni degrada a otro ADMIN.
+        // No escalation: an ADMIN neither promotes to ADMIN nor demotes another ADMIN.
         assertDenied(() -> policy.requireRoleChange(access(ADMIN), TARGET, VIEWER, ADMIN), null);
         assertDenied(() -> policy.requireRoleChange(access(ADMIN), TARGET, ADMIN, VIEWER),
             MembershipManagementPolicy.NOT_MANAGEABLE);
-        // OWNER nunca se asigna por cambio de rol: es una transferencia.
+        // OWNER is never assigned through a role change: it is a transfer.
         var e = assertThrows(ServiceException.class, () -> policy.requireRoleChange(access(OWNER), TARGET, ADMIN, OWNER));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
         assertDenied(() -> policy.requireRoleChange(access(OWNER), TARGET, OWNER, ADMIN),

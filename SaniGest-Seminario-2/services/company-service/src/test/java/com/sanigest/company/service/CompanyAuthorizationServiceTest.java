@@ -36,10 +36,10 @@ class CompanyAuthorizationServiceTest {
 
     @ParameterizedTest(name = "{0} + {1} → {2}")
     @CsvSource({
-        "OWNER,   COMPANY_DELETE,  true",
+        "OWNER,   COMPANY_OWNERSHIP_TRANSFER,  true",
         "OWNER,   MEMBERS_INVITE,  true",
         "ADMIN,   MEMBERS_INVITE,  true",
-        "ADMIN,   COMPANY_DELETE,  false",
+        "ADMIN,   COMPANY_OWNERSHIP_TRANSFER,  false",
         "CASHIER, PAYMENTS_CREATE, true",
         "CASHIER, MEMBERS_INVITE,  false",
         "VIEWER,  PRODUCTS_READ,   true",
@@ -69,7 +69,7 @@ class CompanyAuthorizationServiceTest {
     @ParameterizedTest
     @EnumSource(value = MembershipStatus.class, names = {"SUSPENDED", "INACTIVE"})
     void deniesNonActiveMembershipsEvenIfReturned(MembershipStatus status) {
-        // Defensa en profundidad: aunque la consulta devolviera una membresía no activa, no se concede acceso.
+        // Defense in depth: even if the query returned a membership that is not active, no access is granted.
         givenMembership(COMPANY, CompanyRole.OWNER, status);
 
         assertFalse(service.hasPermission(COMPANY, USER, COMPANY_READ));
@@ -79,7 +79,7 @@ class CompanyAuthorizationServiceTest {
 
     @Test
     void permissionsNeverCrossCompanies() {
-        // OWNER en 1, CASHIER en 2, VIEWER en 3, nada en 4.
+        // OWNER in 1, CASHIER in 2, VIEWER in 3, nothing in 4.
         var roles = Map.of(1L, CompanyRole.OWNER, 2L, CompanyRole.CASHIER, 3L, CompanyRole.VIEWER);
         roles.forEach((company, role) -> givenMembership(company, role, MembershipStatus.ACTIVE));
         when(repository.findActiveByCompanyIdAndUserId(4L, USER)).thenReturn(Optional.empty());
@@ -168,7 +168,7 @@ class CompanyAuthorizationServiceTest {
 
         var missing = assertThrows(ServiceException.class, () -> service.requirePermission(99L, USER, COMPANY_READ));
         var forbidden = assertThrows(ServiceException.class,
-            () -> service.requirePermission(COMPANY, USER, COMPANY_UPDATE));
+            () -> service.requirePermission(COMPANY, USER, COMPANY_SETTINGS_UPDATE));
         assertEquals(missing.getMessage(), forbidden.getMessage());
     }
 

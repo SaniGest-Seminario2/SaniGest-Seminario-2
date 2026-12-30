@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
@@ -10,36 +10,55 @@ import { ListPanel } from '@/shared/components/ListPanel'
 import { useToast } from '@/shared/components/Toast'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { usePrintTranslator } from '@/shared/i18n/usePrintTranslator'
+import { subtractMoney } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { printSection } from '@/shared/lib/printSection'
 import { Alert, Badge, Button, LinkButton, PageHeader, Panel, Spinner, type Column } from '@/shared/ui'
 import { useGetCurrentSessionQuery, useGetSessionQuery } from './api/cashApi'
+import { CashDocuments } from './CashDocuments'
 import { CashGuard } from './CashGuard'
 import { CollectionEditor } from './CollectionEditor'
+import { ExtendDialog, type ExpiringSession } from './ExtendDialog'
 import { useCashAccess } from './model/cashAccess'
+import { WARNING_MS } from './model/sessionTime'
 import {
-  ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, formatTime, MOCK_BADGE, NO_COLLECTIONS,
-  NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST, OPEN_LABEL, openStatus, SEARCH_PLACEHOLDER, SESSION_NOT_OPEN,
+  ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, CLOSING_TITLE, collected,
+  COUNT_FIRST, COUNT_LABEL, EXPIRED_NOTICE, expiresSoon, EXTEND_LABEL, extended, formatTime, MOCK_BADGE, NO_COLLECTIONS,
+  NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST, OPEN_LABEL, openStatus, SEARCH_PLACEHOLDER, SESSION_EXPIRED,
+  SESSION_NOT_OPEN,
 } from './model/texts'
 import { differenceTone } from './model/cashMath'
 import { TENDER_METHOD_LABELS, type CashSession, type CreateCollectionResponse } from './model/types'
+import { useNow } from './model/useNow'
 import { SessionDialog } from './SessionDialog'
 import styles from './Cash.module.css'
+import { translator } from '@/shared/i18n'
 
-export const RECEIPT_TITLE = 'Recibo de caja'
-export const CLOSING_TITLE = 'Cierre de caja'
+const common = translator('common')
+const t = translator('cash')
+
 const PAGE_SIZE = 20
 
 export function CashRoute() {
   return <CashGuard need="operate"><CashPage /></CashGuard>
 }
 
-/** `#caja` de la maqueta (pages/caja.html): turno, facturas pendientes, cobro con varios medios, recibo y arqueo. */
+/** `#caja` of the mockup (pages/caja.html): shift, pending invoices, collection with several payment methods, receipt and count. */
 function CashPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canReadReceivables } = useCashAccess()
   const { data: session, error: sessionError, isLoading, refetch } = useGetCurrentSessionQuery({ companyId })
   const open = session && session.status === 'OPEN' ? session : null
+  const now = useNow()
+  const expiresAt = open?.expiresAt ? Date.parse(open.expiresAt) : null
+  const overdue = expiresAt !== null && now >= expiresAt && !open?.expired
+  // The server says that it expired; the computer's clock, which may be wrong, only decides when to ask again.
+  useEffect(() => { if (overdue) void refetch() }, [overdue, now, refetch])
+  const expiring = open && !open.expired && expiresAt !== null ? open as ExpiringSession : null
+  const soon = expiring && expiresAt !== null && expiresAt - now <= WARNING_MS ? expiring : null
+  const blocked = !open ? OPEN_FIRST : open.expired ? COUNT_FIRST : null
+  const [extending, setExtending] = useState(false)
   const [dialog, setDialog] = useState<'open' | CashSession | null>(null)
   const [closed, setClosed] = useState<CashSession | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
@@ -52,10 +71,10 @@ function CashPage() {
   )
 
   const columns: readonly Column<ReceivableSummary>[] = [
-    { key: 'invoice', header: 'Factura', render: (r) => <InvoiceNumber row={r} /> },
-    { key: 'customer', header: 'Cliente', render: (r) => r.customerName },
-    { key: 'total', header: 'Total', render: (r) => formatMoney(r.total) },
-    { key: 'balance', header: 'Saldo pendiente', render: (r) => formatMoney(r.balance) },
+    { key: 'invoice', header: t('invoice'), render: (r) => <InvoiceNumber row={r} /> },
+    { key: 'customer', header: t('customer'), render: (r) => r.customerName },
+    { key: 'total', header: t('total'), align: 'end', render: (r) => formatMoney(r.total) },
+    { key: 'balance', header: t('balanceDue'), align: 'end', render: (r) => formatMoney(r.balance) },
   ]
 
   return (
@@ -66,34 +85,42 @@ function CashPage() {
         </Button>
       } />
       <p className={styles.status} role="status">
-        {isLoading ? 'Consultando la caja…' : open ? openStatus(open.number, open.openedAt, open.openingFloat) : CLOSED_STATUS}
+        {isLoading ? t('checking') : open ? openStatus(open, now) : CLOSED_STATUS}
         {featureFlags.mockCash && <Badge tone="info">{MOCK_BADGE}</Badge>}
       </p>
       {sessionError && (
-        <Alert variant="error"><p>{getErrorMessage(sessionError)}</p><Button variant="link" onClick={() => void refetch()}>Reintentar</Button></Alert>
+        <Alert variant="error"><p>{getErrorMessage(sessionError)}</p><Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button></Alert>
+      )}
+      {open?.expired && (
+        <Alert variant="error"><p>{EXPIRED_NOTICE}</p><Button variant="link" onClick={() => setDialog(open)}>{COUNT_LABEL}</Button></Alert>
+      )}
+      {soon && (
+        <Alert variant="info"><p>{expiresSoon(soon.expiresAt, now)}</p><Button variant="link" onClick={() => setExtending(true)}>{EXTEND_LABEL}</Button></Alert>
       )}
       <Indicators items={[
-        { label: 'Cobros del turno', value: formatMoney(open?.totals.collected ?? '0.00') },
-        { label: 'Facturas pendientes', value: pending.data ? String(pending.data.totalElements) : undefined },
-        { label: 'Efectivo neto', value: formatMoney(open?.totals.netCash ?? '0.00') },
-        { label: 'Otros medios', value: formatMoney(open?.totals.otherMethods ?? '0.00') },
+        { label: t('shiftPayments'), value: formatMoney(open?.totals.collected ?? '0.00') },
+        { label: t('pendingInvoices'), value: pending.data ? String(pending.data.totalElements) : undefined },
+        { label: t('netCash'), value: formatMoney(open ? subtractMoney(open.totals.expectedCash, open.openingFloat) : '0.00') },
+        { label: t('otherMethods'), value: formatMoney(open?.totals.otherMethods ?? '0.00') },
       ]} />
       <SessionDialog mode={dialog} onClose={() => setDialog(null)}
-        onOpened={() => { setDialog(null); setReceipt(null); showToast('Caja abierta') }}
+        onOpened={() => { setDialog(null); setReceipt(null); showToast(t('opened')) }}
         onAlreadyOpen={() => { setDialog(null); setReceipt(null); showToast(ALREADY_OPEN) }}
         onClosed={(result) => { setDialog(null); setEditing(null); setReceipt(null); setClosed(result) }} />
+      <ExtendDialog session={extending ? expiring : null} onClose={() => setExtending(false)}
+        onExtended={(result) => { setExtending(false); if (result.expiresAt) showToast(extended(result.expiresAt, Date.now())) }} />
       {closed && <ClosingResult session={closed} onDismiss={() => setClosed(null)} />}
       {canReadReceivables && (
         <ListPanel
-          caption="Facturas pendientes"
-          search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: 'Buscar factura' }}
+          caption={t('pendingInvoices')}
+          search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: t('searchLabel') }}
           filter={[]}
           columns={columns}
           rowKey={(r) => r.invoiceId}
-          actionsHeader="Acción"
+          actionsHeader={t('action')}
           actions={(r) => (
-            <Button variant="primary" disabled={!open} title={open ? undefined : OPEN_FIRST} aria-describedby={open ? undefined : 'cash-open-first'}
-              onClick={() => { setReceipt(null); setEditing(r.invoiceId) }}>Cobrar</Button>
+            <Button variant="primary" disabled={blocked !== null} title={blocked ?? undefined} aria-describedby={blocked ? 'cash-blocked' : undefined}
+              onClick={() => { setReceipt(null); setEditing(r.invoiceId) }}>{t('collect')}</Button>
           )}
           data={pending.data}
           loading={pending.isFetching}
@@ -106,13 +133,12 @@ function CashPage() {
           showTotal
         />
       )}
-      {!open && <span id="cash-open-first" hidden>{OPEN_FIRST}</span>}
-      {open && editing && (
-        <CollectionEditor key={editing} invoiceId={editing} session={open} onCancel={() => setEditing(null)}
-          onCollected={(result) => { setEditing(null); setReceipt(result) }}
-          onAlreadyPaid={() => { setEditing(null); showToast(ALREADY_PAID) }}
-          onSessionClosed={() => { setEditing(null); setReceipt(null); showToast(SESSION_NOT_OPEN) }} />
-      )}
+      {blocked && <span id="cash-blocked" hidden>{blocked}</span>}
+      <CollectionEditor invoiceId={editing} session={open} onCancel={() => setEditing(null)}
+        onCollected={(result) => { setEditing(null); setReceipt(result); showToast(collected(result.collection.number)) }}
+        onAlreadyPaid={() => { setEditing(null); showToast(ALREADY_PAID) }}
+        onSessionClosed={() => { setEditing(null); setReceipt(null); showToast(SESSION_NOT_OPEN) }}
+        onSessionExpired={() => { setEditing(null); setReceipt(null); showToast(SESSION_EXPIRED) }} />
       {receipt && <Receipt result={receipt} />}
       {open && <SessionHistory session={open} />}
       {toast}
@@ -131,41 +157,45 @@ function Pairs({ items }: { items: readonly [string, ReactNode][] }) {
 }
 
 /**
- * `#recibo-caja`: el recibo de caja es `RCJ-…`. Cada medio que aplicó importe creó un cobro de factura `REC-…`
- * (`tenders[].paymentId`), que se muestra como dato secundario con su número del historial de la cuenta por cobrar.
- * Los importes son los del servidor.
+ * `#recibo-caja`: the register receipt is `RCJ-…`. Each payment method that applied an amount created an invoice
+ * payment `REC-…` (`tenders[].paymentId`), which is shown as secondary data with its number from the receivable's
+ * history.
+ * The amounts are the server's.
  */
 function Receipt({ result: { collection: c, invoice } }: { result: CreateCollectionResponse }) {
+  // The receipt is given to the customer: on paper, Spanish.
+  const t = usePrintTranslator('cash')
+  const doc = usePrintTranslator('documents')
   const ref = useRef<HTMLDivElement>(null)
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canReadReceivables } = useCashAccess()
   const { data: receivable } = useGetReceivableQuery({ companyId, invoiceId: c.invoiceId }, { skip: !canReadReceivables })
   const numberOf = (paymentId: string) => receivable?.payments.find((p) => p.id === paymentId)?.number ?? null
   const tenders = (
-    <ul className={styles.tenders} aria-label="Medios del cobro">
-      {c.tenders.map((t, i) => (
+    <ul className={styles.tenders} aria-label={t('receiptTendersLabel')}>
+      {c.tenders.map((tender, i) => (
         <li key={i}>
-          {TENDER_METHOD_LABELS[t.method]}: {formatMoney(t.amount)}
-          {t.reference && <span className={styles.muted}> · Ref. {t.reference}</span>}
-          {t.paymentId && <span className={styles.muted}> · Cobro {numberOf(t.paymentId) ?? '…'}</span>}
+          {t('tenderLine', { method: doc(`method_${tender.method}`), amount: formatMoney(tender.amount) })}
+          {tender.reference && <span className={styles.muted}>{t('tenderReference', { reference: tender.reference })}</span>}
+          {tender.paymentId && <span className={styles.muted}>{t('tenderPayment', { number: numberOf(tender.paymentId) ?? '…' })}</span>}
         </li>
       ))}
     </ul>
   )
   return (
     <div ref={ref}><Panel as="article" className={styles.panel} aria-labelledby="cash-receipt-title">
-      <h2 id="cash-receipt-title">{RECEIPT_TITLE}</h2>
+      <h2 id="cash-receipt-title">{t('receiptTitle')}</h2>
       <Pairs items={[
-        ['Recibo', c.number], ['Factura', c.invoiceNumber], ['Cliente', c.customerName],
-        ['Medios', tenders], ['Recibido', formatMoney(c.received)], ['Aplicado', formatMoney(c.applied)],
-        ['Cambio', formatMoney(c.change)], ['Nuevo saldo', formatMoney(invoice.balance)],
+        [t('receipt'), c.number], [t('invoice'), c.invoiceNumber], [t('customer'), c.customerName],
+        [t('receiptTenders'), tenders], [t('received'), formatMoney(c.received)], [t('applied'), formatMoney(c.applied)],
+        [t('change'), formatMoney(c.change)], [t('newBalance'), formatMoney(invoice.balance)],
       ]} />
-      <Button variant="secondary" onClick={() => printSection(ref.current)}>Imprimir recibo</Button>
+      <Button variant="secondary" onClick={() => printSection(ref.current)}>{t('printReceipt')}</Button>
     </Panel></div>
   )
 }
 
-/** Resultado del arqueo (sin `alert`): el turno cerrado con su diferencia. */
+/** Result of the count (without `alert`): the closed shift with its difference. */
 function ClosingResult({ session: s, onDismiss }: { session: CashSession; onDismiss: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const difference = s.difference ?? '0.00'
@@ -173,31 +203,31 @@ function ClosingResult({ session: s, onDismiss }: { session: CashSession; onDism
     <div ref={ref}><Panel as="article" className={styles.panel} aria-labelledby="cash-closing-title">
       <h2 id="cash-closing-title">{CLOSING_TITLE}</h2>
       <Pairs items={[
-        ['Turno', s.number], ['Esperado', formatMoney(s.totals.expectedCash)], ['Contado', formatMoney(s.countedCash ?? '0.00')],
-        ['Diferencia', <span className={styles[differenceTone(difference)]}>{formatMoney(difference)}</span>],
-        ...(s.notes ? [['Notas', s.notes] as [string, ReactNode]] : []),
+        [t('shift'), s.number], [t('expected'), formatMoney(s.totals.expectedCash)], [t('counted'), formatMoney(s.countedCash ?? '0.00')],
+        [t('difference'), <span className={styles[differenceTone(difference)]}>{formatMoney(difference)}</span>],
+        ...(s.notes ? [[t('notes'), s.notes] as [string, ReactNode]] : []),
       ]} />
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={onDismiss}>Cerrar</Button>
-        <Button variant="secondary" onClick={() => printSection(ref.current)}>Imprimir cierre</Button>
+        <Button variant="secondary" onClick={onDismiss}>{common('close')}</Button>
+        <Button variant="secondary" onClick={() => printSection(ref.current)}>{t('printClosing')}</Button>
       </div>
     </Panel></div>
   )
 }
 
-/** "Historial del turno": los cobros del turno abierto, del más reciente al más antiguo. */
+/** "Historial del turno": the collections and cash sales of the open shift, from most recent to oldest. */
 function SessionHistory({ session }: { session: CashSession }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { data, error, refetch } = useGetSessionQuery({ companyId, sessionId: session.id })
   return (
     <Panel as="article" className={styles.panel} aria-labelledby="cash-history-title">
       <div className={styles.section} style={{ marginTop: 0 }}>
-        <h2 id="cash-history-title">Historial del turno</h2>
-        <LinkButton to="/cash/sessions">Ver turnos</LinkButton>
+        <h2 id="cash-history-title">{t('sessionHistory')}</h2>
+        <LinkButton to="/cash/sessions">{t('viewSessions')}</LinkButton>
       </div>
-      {data ? (
-        data.collections.length === 0 ? <p className={styles.muted}>{NO_COLLECTIONS}</p> : (
-          <ul className={styles.history} aria-label="Cobros del turno">
+      {data ? (<>
+        {data.collections.length === 0 ? <p className={styles.muted}>{NO_COLLECTIONS}</p> : (
+          <ul className={styles.history} aria-label={t('shiftPayments')}>
             {data.collections.map((c) => (
               <li key={c.id}>
                 <strong>{c.number}</strong>
@@ -205,13 +235,14 @@ function SessionHistory({ session }: { session: CashSession }) {
                 <span>{c.invoiceNumber}</span>
                 <span>{c.customerName}</span>
                 <strong>{formatMoney(c.applied)}</strong>
-                <span className={styles.muted}>{c.tenders.map((t) => TENDER_METHOD_LABELS[t.method]).join(', ')}</span>
+                <span className={styles.muted}>{c.tenders.map((tender) => TENDER_METHOD_LABELS[tender.method]).join(', ')}</span>
               </li>
             ))}
           </ul>
-        )
-      ) : error ? (
-        <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>Reintentar</Button></Alert>
+        )}
+        <CashDocuments session={data} />
+      </>) : error ? (
+        <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button></Alert>
       ) : <Spinner />}
     </Panel>
   )

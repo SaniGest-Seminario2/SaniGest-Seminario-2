@@ -1,15 +1,14 @@
-"""Herramientas que el modelo puede pedir. Todas son consultas; ninguna modifica datos.
+"""Tools the model can request. They are all queries; none modifies data.
 
-Reglas:
-- Cada herramienta declara los permisos que exige. El modelo solo recibe las que el usuario puede usar, y el servicio
-  dueño del dato vuelve a comprobarlo en cada llamada.
-- La empresa y la identidad salen de ``Caller``; no son argumentos del modelo.
-- Los resultados se arman campo a campo: nunca se copia la respuesta entera del servicio. Cédula, RNC, correos,
-  teléfonos, direcciones, notas, referencias bancarias y conceptos de movimientos (texto libre) no salen hacia el
-  proveedor de IA.
-- Los totales, diferencias y porcentajes se calculan aquí o en el servicio, no en el modelo.
-- Sin ``SALES_READ`` nadie puede reconstruir las ventas: ``buscar_facturas`` solo admite una factura o un cliente, sin
-  fechas ni totales, y ``cuentas_por_cobrar`` no ofrece las pagadas ni lo cobrado en un período.
+Rules:
+- Each tool declares the permissions it requires. The model only gets the ones the user can use, and the service that
+  owns the data checks again on every call.
+- The company and the identity come from ``Caller``; they are not arguments of the model.
+- Results are built field by field: the service's whole response is never copied. National IDs, RNCs, emails, phone
+  numbers, addresses, notes, bank references and movement concepts (free text) do not go out to the AI provider.
+- Totals, differences and percentages are calculated here or in the service, not in the model.
+- Without ``SALES_READ`` nobody can reconstruct the sales: ``buscar_facturas`` only accepts an invoice or a customer,
+  without dates or totals, and ``cuentas_por_cobrar`` offers neither the paid ones nor what was collected in a period.
 """
 
 import asyncio
@@ -23,6 +22,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.assistant import help_guide
+from app.assistant.english import help_article
 from app.clients.backends import BackendDenied, BackendNotFound, Backends, BackendUnavailable, Caller
 from app.clients.company_permissions import Access
 from app.grpc.generated import (
@@ -36,7 +36,7 @@ from app.grpc.generated import (
 )
 
 ROWS = 10
-MAX_ROWS = 100  # máximo que aceptan los servicios
+MAX_ROWS = 100  # maximum the services accept
 
 
 @dataclass(frozen=True)
@@ -58,6 +58,7 @@ class Context:
     caller: Caller
     access: Access
     today: date
+    english: bool = False
 
     async def call(self, name: str, request):
         return await self.backends.call(name, request, self.caller)
@@ -77,7 +78,7 @@ class Tool:
     run: Callable[[Context, Any], Awaitable[Result]]
 
 
-# ---------------------------------------------------------------------------------------------------------- argumentos
+# ---------------------------------------------------------------------------------------------------------- arguments
 
 Day = Annotated[date, Field(description="AAAA-MM-DD")]
 Uuid = Annotated[str, Field(pattern=r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")]
@@ -112,7 +113,7 @@ class NoArgs(Args):
     pass
 
 
-# --------------------------------------------------------------------------------------------------------- utilidades
+# --------------------------------------------------------------------------------------------------------- utilities
 
 _CONDITION = {invoice_pb2.INVOICE_PAYMENT_CONDITION_CASH: "contado",
               invoice_pb2.INVOICE_PAYMENT_CONDITION_CREDIT: "crédito"}
@@ -120,14 +121,14 @@ _PAYMENT = {invoice_pb2.INVOICE_PAYMENT_STATUS_PAID: "pagada", invoice_pb2.INVOI
             invoice_pb2.INVOICE_PAYMENT_STATUS_PARTIAL: "pago parcial"}
 _STOCK = {product_pb2.STOCK_STATUS_AVAILABLE: "disponible", product_pb2.STOCK_STATUS_AT_MINIMUM: "en el mínimo",
           product_pb2.STOCK_STATUS_LOW: "bajo", product_pb2.STOCK_STATUS_OUT_OF_STOCK: "agotado"}
-_METHOD = {receivable_pb2.PAYMENT_METHOD_CASH: "efectivo", receivable_pb2.PAYMENT_METHOD_TRANSFER: "transferencia",
-           receivable_pb2.PAYMENT_METHOD_CARD: "tarjeta", receivable_pb2.PAYMENT_METHOD_CHECK: "cheque"}
+_METHOD = {invoice_pb2.PAYMENT_METHOD_CASH: "efectivo", invoice_pb2.PAYMENT_METHOD_TRANSFER: "transferencia",
+           invoice_pb2.PAYMENT_METHOD_CARD: "tarjeta", invoice_pb2.PAYMENT_METHOD_CHECK: "cheque"}
 _MOVEMENT = {movement_pb2.MOVEMENT_TYPE_INCOME: "ingreso", movement_pb2.MOVEMENT_TYPE_EXPENSE: "egreso",
              movement_pb2.MOVEMENT_TYPE_INTERNAL_TRANSFER: "transferencia interna"}
 
 
 def _clean(**values) -> dict[str, Any]:
-    """Quita lo vacío: un campo que el servicio omitió por permisos no debe parecer un cero."""
+    """Removes what is empty: a field the service omitted because of permissions must not look like a zero."""
     return {k: v for k, v in values.items() if v not in ("", None)}
 
 
@@ -143,11 +144,11 @@ def _range(start: date, end: date) -> dict[str, str]:
 
 
 def _between(start: date, end: date) -> dict[str, str]:
-    """Campos ``from``/``to`` de los proto (``from`` es palabra reservada en Python)."""
+    """The protos' ``from``/``to`` fields (``from`` is a reserved word in Python)."""
     return {"from": start.isoformat(), "to": end.isoformat()}
 
 
-# -------------------------------------------------------------------------------------------------------------- ventas
+# -------------------------------------------------------------------------------------------------------------- sales
 
 async def _sales_totals(ctx: Context, start: date, end: date):
     return (await ctx.call("list_sales", sale_pb2.ListSalesRequest(size=1, **_between(start, end)))).summary
@@ -180,12 +181,12 @@ async def sales_list(ctx: Context, a: SalesListArgs) -> Result:
         "moneda": "RD$", **_range(a.desde, a.hasta), "encontradas": r.page.total_elements,
         "total_de_todas": r.summary.total,
         "ventas": [_clean(factura=s.number, cliente=s.customer_name, fecha=s.issue_date, total=s.total,
-                          saldo=s.balance, condicion=_CONDITION.get(s.payment_condition),
+                          acreditado=_credited(s), saldo=s.balance, condicion=_CONDITION.get(s.payment_condition),
                           estado=_PAYMENT.get(s.payment_status)) for s in r.sales],
     }, [Link("Ver ventas", f"/sales?from={a.desde}&to={a.hasta}")], empty=not r.sales)
 
 
-# ------------------------------------------------------------------------------------------------------------ analítica
+# ------------------------------------------------------------------------------------------------------------ analytics
 
 async def daily_sales(ctx: Context, a: Period) -> Result:
     r = await ctx.call("get_daily_sales", analytics_pb2.AnalyticsRangeRequest(**_between(a.desde, a.hasta)))
@@ -262,7 +263,7 @@ async def period_result(ctx: Context, a: Period) -> Result:
         empty=r.sales.count == 0 and r.purchases.count == 0)
 
 
-# ------------------------------------------------------------------------------------------------- ingresos y egresos
+# ------------------------------------------------------------------------------------------------ income and expenses
 
 class MovementArgs(ComparablePeriod):
     tipo: Literal["todos", "ingresos", "egresos"] = "todos"
@@ -285,7 +286,8 @@ async def movements(ctx: Context, a: MovementArgs) -> Result:
         "egresos_por_categoria": [{"categoria": c.category, "total": c.total} for c in r.summary.expenses_by_category],
         "movimientos_encontrados": r.page.total_elements,
         "mas_recientes": [_clean(numero=m.number, fecha=m.date, categoria=m.category,
-                                 tipo=_MOVEMENT.get(m.type), importe=m.amount) for m in r.movements],
+                                 tipo=_MOVEMENT.get(m.type), importe=m.amount,
+                                 estado="anulado (no suma)" if m.voided else None) for m in r.movements],
         "nota": "Dinero que entró y salió de verdad; no son las ventas facturadas. El concepto de cada movimiento no "
                 "se consulta aquí: se ve en la pantalla de ingresos y egresos.",
     }
@@ -298,7 +300,7 @@ async def movements(ctx: Context, a: MovementArgs) -> Result:
                   empty=not r.movements and "comparado_con" not in data)
 
 
-# ------------------------------------------------------------------------------------------------- facturas y clientes
+# --------------------------------------------------------------------------------------------- invoices and customers
 
 class InvoiceArgs(Args):
     numero: Annotated[str, Field(pattern=r"^[Ff][Aa][Cc]-\d{1,12}$")] | None = Field(
@@ -312,15 +314,21 @@ class InvoiceArgs(Args):
         return self
 
 
+def _credited(row) -> str | None:
+    """The invoice's credit notes, if it has any: without them, a 0 balance would look collected."""
+    return row.credited if Decimal(row.credited or "0") else None
+
+
 def _invoice_row(i) -> dict[str, Any]:
     draft = i.status == invoice_pb2.INVOICE_STATUS_DRAFT
     return _clean(id=i.id, factura=i.number, cliente=i.customer_name, fecha=i.issue_date, vence=i.due_date,
-                  condicion=_CONDITION.get(i.payment_condition), total=i.total, saldo=None if draft else i.balance,
+                  condicion=_CONDITION.get(i.payment_condition), total=i.total, acreditado=_credited(i),
+                  saldo=None if draft else i.balance,
                   estado="borrador" if draft else _PAYMENT.get(i.payment_status))
 
 
 async def find_invoices(ctx: Context, a: InvoiceArgs) -> Result:
-    """Sin fechas ni totales a propósito: ver las reglas del módulo."""
+    """No dates or totals on purpose: see the module's rules."""
     if a.numero:
         prefix, digits = a.numero.upper().split("-")
         number = f"{prefix}-{digits.zfill(6)}"
@@ -350,7 +358,7 @@ async def find_customers(ctx: Context, a: CustomerArgs) -> Result:
     }, links, empty=not r.customers)
 
 
-# ------------------------------------------------------------------------------------------------- cuentas por cobrar
+# ------------------------------------------------------------------------------------------------ accounts receivable
 
 class ReceivableArgs(Args):
     estado: Literal["abiertas", "vencidas", "pago_parcial"] = "abiertas"
@@ -374,8 +382,8 @@ def _receivable_row(r) -> dict[str, Any]:
 
 
 def _by_customer(r) -> dict[str, Any]:
-    """Facturas agrupadas por cliente con su saldo ya sumado, para que el modelo no sume filas. Si la consulta no trajo
-    todas las facturas no hay total por cliente: se devuelven sueltas."""
+    """Invoices grouped by customer with their balance already added up, so that the model does not add rows. If the
+    query did not bring all the invoices there is no total per customer: they are returned individually."""
     if r.page.total_elements > len(r.receivables):
         return {"facturas": [_receivable_row(x) for x in r.receivables[:ROWS]]}
     names, balances, rows = {}, defaultdict(Decimal), defaultdict(list)
@@ -412,14 +420,14 @@ async def receivable_detail(ctx: Context, a: ReceivableDetailArgs) -> Result:
     r = await ctx.call("get_receivable", receivable_pb2.GetReceivableRequest(invoice_id=a.factura_id))
     v = r.receivable
     data = {"moneda": "RD$", **_receivable_row(v), "total": v.total, "cobrado": v.collected,
-            "estado": _PAYMENT.get(v.payment_status)}
+            "estado": _PAYMENT.get(v.payment_status), **_clean(acreditado=_credited(v))}
     if ctx.access.allows({"PAYMENTS_READ"}):
         data["cobros"] = [_clean(recibo=p.number, fecha=p.payment_date, monto=p.amount, metodo=_METHOD.get(p.method))
                           for p in r.payments]
     return Result(data, [Link(f"Ver {v.invoice_number}", f"/receivables/{v.invoice_id}")])
 
 
-# ----------------------------------------------------------------------------------------------------------- productos
+# ----------------------------------------------------------------------------------------------------------- products
 
 class ProductArgs(Args):
     buscar: Text | None = Field(default=None, description="Nombre o SKU")
@@ -462,7 +470,8 @@ async def _product(ctx: Context, product_id: str):
 
 async def product_price(ctx: Context, a: ProductDetailArgs) -> Result:
     p = await _product(ctx, a.producto_id)
-    return Result(_clean(moneda="RD$", nombre=p.name, precio_sin_itbis=p.price, tasa_itbis=p.tax_rate,
+    return Result(_clean(moneda="RD$", nombre=p.name, precio_sin_itbis=p.price,
+                         tasa_itbis="Exento" if p.tax_exempt else p.tax_rate,
                          precio_con_itbis=p.final_price, existencias=p.current_stock, minimo=p.min_stock,
                          estado_existencias=_STOCK.get(p.stock_status), ubicacion=p.location),
                   [Link(f"Ver {p.name}", f"/products/{p.id}")])
@@ -476,10 +485,10 @@ async def product_costs(ctx: Context, a: ProductDetailArgs) -> Result:
                   [Link(f"Ver {p.name}", f"/products/{p.id}")])
 
 
-# ----------------------------------------------------------------------------------------------------- resumen del día
+# ------------------------------------------------------------------------------------------------- summary of the day
 
 async def day_briefing(ctx: Context, _: NoArgs) -> Result:
-    """Junta lo pendiente que el usuario puede ver. Una sección que falla no impide mostrar las demás."""
+    """Gathers what is pending that the user can see. A section that fails does not prevent showing the others."""
     async def overdue():
         r = await _receivables(ctx, ReceivableArgs(estado="vencidas"), size=5)
         return ({"cantidad": r.page.total_elements, "saldo_vencido": r.summary.overdue,
@@ -519,7 +528,7 @@ async def day_briefing(ctx: Context, _: NoArgs) -> Result:
     return Result(data, links, empty=not sections)
 
 
-# -------------------------------------------------------------------------------------------------------- guía de uso
+# ----------------------------------------------------------------------------------------------------------- user guide
 
 class HelpArgs(Args):
     articulo: str = Field(description="id de la lista de la guía de uso")
@@ -531,8 +540,9 @@ async def usage_help(ctx: Context, a: HelpArgs) -> Result:
         raise BackendNotFound
     if not ctx.access.allows(article.permissions):
         raise BackendDenied
-    return Result({"pregunta": article.question, "respuesta": article.text},
-                  [Link(f"Ir a {article.screen}", article.path)])
+    question, screen, text = help_article(article, ctx.english)
+    return Result({"pregunta": question, "respuesta": text},
+                  [Link(f"{'Go to' if ctx.english else 'Ir a'} {screen}", article.path)])
 
 
 def _tool(name: str, topic: str, permissions: set[str], args: type[Args], run, description: str) -> Tool:

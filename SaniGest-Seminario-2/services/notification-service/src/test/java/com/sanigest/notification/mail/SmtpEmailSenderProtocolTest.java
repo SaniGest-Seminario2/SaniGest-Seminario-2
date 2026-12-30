@@ -24,9 +24,10 @@ import com.sanigest.notification.exceptions.MailDeliveryException;
 import com.sanigest.notification.metrics.EmailDeliveryMetrics;
 
 /**
- * Clasificación con el protocolo SMTP real ({@link JavaMailSenderImpl} + Angus Mail) contra
- * {@link ScriptedSmtpServer} en loopback: verifica la forma real de las excepciones en cada fase (conexión,
- * RCPT, fin de DATA, respuesta perdida). Timeouts cortos y finitos. Sin Docker ni red externa.
+ * Classification with the real SMTP protocol ({@link JavaMailSenderImpl} + Angus Mail) against
+ * {@link ScriptedSmtpServer} on loopback: it verifies the real form of the exceptions in each phase
+ * (connection, RCPT, end of DATA, lost response). Short, finite timeouts. Without Docker or an external
+ * network.
  */
 class SmtpEmailSenderProtocolTest {
 
@@ -36,9 +37,9 @@ class SmtpEmailSenderProtocolTest {
             var impl = spy(mailSender(server.port()));
             EmailDeliveryResult result = sender(impl).send(SmtpEmailSenderTest.email());
 
-            assertEquals(List.of("<accountant@example.com>"), server.recipients, "un único RCPT TO, sin CC ni BCC");
+            assertEquals(List.of("<accountant@example.com>"), server.recipients, "a single RCPT TO, without CC or BCC");
             String data = server.messages.getFirst();
-            assertTrue(data.contains("Message-ID: " + result.messageId() + "\n"), "Message-ID propio en el cable");
+            assertTrue(data.contains("Message-ID: " + result.messageId() + "\n"), "own Message-ID on the wire");
             assertTrue(data.contains("Content-Type: multipart/alternative"));
             assertFalse(data.toLowerCase().contains("\nbcc:"));
             verify(impl, times(1)).send(any(MimeMessage.class));
@@ -68,7 +69,7 @@ class SmtpEmailSenderProtocolTest {
             var e = failure(mailSender(server.port()));
             assertEquals(MailDeliveryFailure.MAIL_TEMPORARY_REJECTION, e.failure());
             assertEquals(451, e.smtpReplyCode().getAsInt());
-            assertTrue(server.messages.isEmpty(), "no llegó a DATA");
+            assertTrue(server.messages.isEmpty(), "it did not reach DATA");
         }
         try (var server = new ScriptedSmtpServer(Script.REJECT_RCPT_550)) {
             var e = failure(mailSender(server.port()));
@@ -98,13 +99,13 @@ class SmtpEmailSenderProtocolTest {
             var e = failure(impl);
             assertEquals(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, e.failure());
             assertEquals(MailDeliveryFailure.Disposition.UNKNOWN, e.disposition());
-            assertEquals(1, server.messages.size(), "el servidor recibió el mensaje completo");
-            assertEquals(1, server.connections.get(), "sin reintentos automáticos");
+            assertEquals(1, server.messages.size(), "the server received the whole message");
+            assertEquals(1, server.connections.get(), "no automatic retries");
             verify(impl, times(1)).send(any(MimeMessage.class));
         }
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     static JavaMailSenderImpl mailSender(int port) {
         var impl = new JavaMailSenderImpl();
