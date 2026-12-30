@@ -32,7 +32,8 @@ import com.sanigest.notification.handlers.SubscriptionNoticeEventHandler;
  * <p>
  * <b>Idioma</b>: se busca el idioma del locale solicitado ({@code es-DO → es}, {@code en-US → en}). Si la plantilla no
  * existe en ese idioma se usa su idioma predeterminado (hoy {@code es} para todas). El locale efectivo conserva la
- * región solicitada cuando el idioma coincide ({@code es-DO}), para formatear fechas.
+ * región solicitada cuando el idioma coincide ({@code es-DO}), para formatear fechas. Lo que recibe el cliente de una
+ * empresa (factura y recordatorio de cobro) solo existe en español.
  */
 public class NotificationTemplateCatalog {
 
@@ -106,13 +107,13 @@ public class NotificationTemplateCatalog {
     public NotificationTemplateCatalog() {
         this(Map.of(
             NotificationType.COMPANY_INVITATION, new Definition(NotificationType.COMPANY_INVITATION,
-                CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", COMPANY_INVITATION_VARIABLES,
+                CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es", "en"), "es", COMPANY_INVITATION_VARIABLES,
                 Set.of()),
             NotificationType.INVOICE_ISSUED, new Definition(NotificationType.INVOICE_ISSUED,
                 InvoiceIssuedEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", INVOICE_ISSUED_VARIABLES,
                 INVOICE_ISSUED_OPTIONAL),
             NotificationType.SUBSCRIPTION_NOTICE, new Definition(NotificationType.SUBSCRIPTION_NOTICE,
-                SubscriptionNoticeEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", SUBSCRIPTION_NOTICE_VARIABLES,
+                SubscriptionNoticeEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es", "en"), "es", SUBSCRIPTION_NOTICE_VARIABLES,
                 SUBSCRIPTION_NOTICE_OPTIONAL),
             NotificationType.COLLECTION_REMINDER, new Definition(NotificationType.COLLECTION_REMINDER,
                 CollectionReminderEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", COLLECTION_REMINDER_VARIABLES,

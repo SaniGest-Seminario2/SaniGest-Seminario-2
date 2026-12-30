@@ -1,6 +1,6 @@
 """Guía corta de uso. Cada artículo exige los permisos de la acción que explica: no se enseña lo que no se puede hacer.
 
-Los nombres de pantallas y botones son los del frontend: al cambiarlos allí, actualizar aquí.
+Los nombres de pantallas y botones son los del frontend: al cambiarlos allí, actualizar aquí y en ``english.py``.
 """
 
 from dataclasses import dataclass

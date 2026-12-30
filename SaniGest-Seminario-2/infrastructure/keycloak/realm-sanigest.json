@@ -22,7 +22,8 @@
   "passwordPolicy": "length(12)",
   "internationalizationEnabled": true,
   "supportedLocales": [
-    "es"
+    "es",
+    "en"
   ],
   "defaultLocale": "es",
   "smtpServer": {

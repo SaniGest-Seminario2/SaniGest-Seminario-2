@@ -84,12 +84,14 @@ class NotificationTemplateEngineTest {
         var esDo = catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, ES_DO);
         assertEquals(ES_DO, esDo.locale(), "es-DO → plantillas es, fechas es-DO");
         assertEquals("es", esDo.language());
-        var enUs = catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.US);
-        assertEquals(Locale.forLanguageTag("es"), enUs.locale(), "en-US sin plantilla en → idioma predeterminado es");
-        assertEquals(1, enUs.version());
-        // Con un idioma adicional en el catálogo se elegiría ese idioma.
-        var withEn = TemplateTestSupport.catalogWith(Set.of(1), Set.of("es", "en"));
-        assertEquals(Locale.US, withEn.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.US).locale());
+        var french = catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.FRANCE);
+        assertEquals(Locale.forLanguageTag("es"), french.locale(), "fr-FR sin plantilla fr → idioma predeterminado es");
+        assertEquals(1, french.version());
+        assertEquals(Locale.US, catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.US).locale());
+        assertEquals(Locale.US, catalog.identify(NotificationType.SUBSCRIPTION_NOTICE, "subscription-notice", 1, Locale.US).locale());
+        // Lo que recibe el cliente de una empresa sale siempre en español.
+        assertEquals("es", catalog.identify(NotificationType.INVOICE_ISSUED, "invoice-issued", 1, Locale.US).language());
+        assertEquals("es", catalog.identify(NotificationType.COLLECTION_REMINDER, "collection-reminder", 1, Locale.US).language());
     }
 
     // ---------- 6-8: plantilla, versión o clave inexistentes ----------

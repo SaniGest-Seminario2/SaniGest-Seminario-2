@@ -142,6 +142,7 @@ public class CompanySettings {
 
     public Long getCompanyId() { return companyId; }
     public long getVersion() { return version; }
+    public String getLanguage() { return language; }
     public UUID getUpdatedBy() { return updatedBy; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

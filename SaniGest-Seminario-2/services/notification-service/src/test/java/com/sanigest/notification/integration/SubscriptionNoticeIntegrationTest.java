@@ -97,6 +97,25 @@ class SubscriptionNoticeIntegrationTest {
         assertFalse(email.textBody().contains("Abrir la ficha"));
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Kind.class, mode = EnumSource.Mode.EXCLUDE, names = "SUPPORT_REQUEST")
+    void everyNoticeCanBeInEnglish(Kind kind) {
+        boolean payment = kind == Kind.PAYMENT_APPROVED || kind == Kind.RENEWAL_DECLINED;
+        var email = delivered(SubscriptionNoticeEvent.of(UUID.randomUUID(), Instant.parse("2027-01-21T15:00:00Z"),
+            new SubscriptionNoticeEvent.Data(42, kind, "Central <Hardware>", "Dueno@Central.example", "BASIC",
+                Instant.parse("2027-01-24T15:00:00Z"), payment ? "1500.00" : null, payment ? "Visa ending in 4242" : null,
+                kind == Kind.RENEWAL_DECLINED ? "Insufficient funds" : null, null, null, "en-US")));
+        assertTrue(email.subject().contains("Central <Hardware>"));
+        assertTrue(email.textBody().contains("January 24, 2027, 11:00 AM"), email.textBody());
+        assertTrue(email.textBody().contains("Plan: Basic"));
+        assertEquals(payment, email.textBody().contains("Amount: RD$ 1,500.00"));
+        assertTrue(email.htmlBody().contains("<html lang=\"en\">"));
+        String visible = email.subject() + email.textBody() + email.htmlBody();
+        for (String spanish : new String[] {"empresa", "Empresa", "Tarjeta", "Importe", "correo", "suscripción", "prueba"}) {
+            assertFalse(visible.contains(spanish), spanish);
+        }
+    }
+
     private static SubscriptionNoticeEvent supportRequest(String message, String replyTo) {
         return SubscriptionNoticeEvent.of(UUID.randomUUID(), Instant.parse("2027-01-21T15:00:00Z"),
             new SubscriptionNoticeEvent.Data(42, Kind.SUPPORT_REQUEST, "Ferretería <Central>", "Dueno@Central.example", "PRO",

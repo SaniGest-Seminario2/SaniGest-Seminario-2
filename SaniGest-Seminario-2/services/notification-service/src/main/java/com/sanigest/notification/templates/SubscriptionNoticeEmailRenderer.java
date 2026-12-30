@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -91,23 +92,29 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
 
     private RenderedEmail doRender(NotificationDeliveryData n, UUID claimId) {
         requireEligible(n, claimId);
-        TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), properties.locale());
         JsonNode t = read(n, SubscriptionNoticeEventValidator.SOURCE_SERVICE);
+        // Los avisos anteriores a data.language y los mensajes para SaniGest no lo traen: el predeterminado.
+        String language = optional(t, "language");
+        TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(),
+            language == null ? properties.locale() : Locale.forLanguageTag(language));
+        boolean english = template.language().equals("en");
         if (!t.path("companyId").asString("").equals(n.referenceId()) || !recipientMatches(text(t, "recipientEmail"), n.recipient())) {
             throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
         String company = safeName(text(t, "companyName"));
         String plan = switch (text(t, "plan")) {
-            case "BASIC" -> "Básico";
+            case "BASIC" -> english ? "Basic" : "Básico";
             case "PRO" -> "Pro";
             default -> throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
         };
-        String date = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy, h:mm a", template.locale())
+        String date = DateTimeFormatter
+            .ofPattern(english ? "MMMM d, yyyy, h:mm a" : "d 'de' MMMM 'de' yyyy, h:mm a", template.locale())
             .format(instant(text(t, "date")).atZone(properties.zone()));
         Kind kind = kind(text(t, "kind"));
         boolean support = kind == Kind.SUPPORT_REQUEST;
         String replyTo = support ? email(text(t, "replyTo")) : null;
-        Copy copy = support ? supportRequest(company, replyTo) : copy(kind, company, date);
+        Copy copy = support ? supportRequest(company, replyTo)
+            : english ? englishCopy(kind, company, date) : spanishCopy(kind, company, date);
 
         Map<String, Object> v = new HashMap<>();
         v.put("applicationName", CompanyInvitationEmailRenderer.APPLICATION_NAME);
@@ -135,7 +142,7 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
     }
 
     /** La fecha acaba en "a. m." o "p. m.": no puede cerrar una frase, o quedarían dos puntos seguidos. */
-    private static Copy copy(Kind kind, String company, String date) {
+    private static Copy spanishCopy(Kind kind, String company, String date) {
         return switch (kind) {
             case TRIAL_ENDING -> new Copy("La prueba gratis de " + company + " termina pronto", "Tu prueba gratis termina pronto",
                 "Elige un plan antes del " + date + " para seguir trabajando sin interrupciones. No pierdes los días que "
@@ -156,6 +163,29 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
                 "La tarjeta fue rechazada. Lo volveremos a intentar, pero puedes pagar ahora con otra tarjeta. Si no se "
                     + "completa el pago antes del " + date + ", la empresa quedará en solo lectura.", "Pagar ahora",
                 "Fecha límite para pagar");
+            case SUPPORT_REQUEST -> throw new IllegalArgumentException("No es un aviso para la empresa");
+        };
+    }
+
+    private static Copy englishCopy(Kind kind, String company, String date) {
+        return switch (kind) {
+            case TRIAL_ENDING -> new Copy("The free trial for " + company + " ends soon", "Your free trial ends soon",
+                "Choose a plan before " + date + " to keep working without interruptions. You don’t lose the days you have "
+                    + "left.", "Choose a plan", "Trial ends");
+            case TRIAL_ENDED -> new Copy("The free trial for " + company + " has ended", "Your free trial has ended",
+                "You have until " + date + " to choose a plan; after that, the company becomes read-only. You can keep "
+                    + "working in the meantime.", "Choose a plan", "Payment deadline");
+            case PLAN_ENDING -> new Copy("The plan for " + company + " ends soon", "Your plan ends soon",
+                "Automatic renewal is canceled, so the plan ends on " + date + " and the company becomes read-only. If you "
+                    + "want to continue, resume the renewal before that date.", "See subscription", "Plan ends");
+            case READ_ONLY -> new Copy(company + " is now read-only", "Your company is now read-only",
+                "The subscription expired. You can view and export your data, but not record anything new. Nothing was "
+                    + "deleted: when you pay for a plan, everything works again.", "Reactivate the company", "Since");
+            case PAYMENT_APPROVED -> new Copy("We received the payment for " + company, "We received your payment",
+                "Thank you. The plan is active.", "See subscription", "Active until");
+            case RENEWAL_DECLINED -> new Copy("We couldn’t renew the plan for " + company, "We couldn’t charge the renewal",
+                "The card was declined. We’ll try again, but you can pay now with another card. If the payment isn’t "
+                    + "completed before " + date + ", the company becomes read-only.", "Pay now", "Payment deadline");
             case SUPPORT_REQUEST -> throw new IllegalArgumentException("No es un aviso para la empresa");
         };
     }

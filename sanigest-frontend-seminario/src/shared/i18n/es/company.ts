@@ -17,6 +17,8 @@ export default {
   tabBoth: '{{section}} (con errores) (con cambios sin guardar)',
   language: 'Idioma',
   spanish: 'Español',
+  english: 'Inglés',
+  languageHint: 'De los correos de invitación y de la suscripción. Las facturas y los recordatorios de cobro salen en español.',
   timezone: 'Zona horaria',
   fiscalYearStart: 'Inicio ejercicio fiscal',
   decimals: 'Decimales',

@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -62,7 +63,7 @@ public class EventValidator implements IncomingEventValidator {
      * Etiqueta de la canonicalización v1 del fingerprint. Campos, en orden: eventId, eventType, eventVersion,
      * occurredAt, aggregateType, aggregateId, data.invitationId, data.companyId, data.companyName,
      * data.recipientEmail, data.role, data.invitedBy, data.expiresAt, protectedToken.algorithm,
-     * protectedToken.keyId, protectedToken.nonce, protectedToken.ciphertext.
+     * protectedToken.keyId, protectedToken.nonce, protectedToken.ciphertext y, solo si llega, data.language.
      */
     public static final String FINGERPRINT_LABEL = "sanigest:inbox:company.invitation.created.v1:fingerprint:v1";
 
@@ -80,6 +81,8 @@ public class EventValidator implements IncomingEventValidator {
     private static final Pattern UUID_TEXT =
         Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     private static final Pattern KEY_ID = Pattern.compile("[A-Za-z0-9._:-]{1,100}");
+    /** Forma de una etiqueta de idioma. Una sin plantillas propias se envía en el idioma predeterminado. */
+    private static final Pattern LANGUAGE = Pattern.compile("[a-z]{2}-[A-Z]{2}");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
     private final int maxMessageBytes;
@@ -143,6 +146,7 @@ public class EventValidator implements IncomingEventValidator {
         String role = string(data, "role", "data.role", 50, eventId);
         UUID invitedBy = uuid(data, "invitedBy", "data.invitedBy", eventId);
         Instant expiresAt = instant(data, "expiresAt", "data.expiresAt", eventId);
+        String language = language(data, eventId);
 
         JsonNode token = object(root, "protectedToken", "protectedToken", eventId);
         String algorithm = string(token, "algorithm", "protectedToken.algorithm", 50, eventId);
@@ -150,10 +154,15 @@ public class EventValidator implements IncomingEventValidator {
         String nonce = string(token, "nonce", "protectedToken.nonce", 64, eventId);
         String ciphertext = string(token, "ciphertext", "protectedToken.ciphertext", 2048, eventId);
 
-        String fingerprint = EventFingerprint.of(FINGERPRINT_LABEL, List.of(
+        var fields = new ArrayList<>(List.of(
             eventId.toString(), eventType, Integer.toString(eventVersion), iso(occurredAt), aggregateType, aggregateId,
             invitationId.toString(), Long.toString(companyId), companyName, recipientEmail, role, invitedBy.toString(),
             iso(expiresAt), algorithm, keyId, nonce, ciphertext));
+        // Solo si llega: los eventos anteriores conservan su huella.
+        if (language != null) {
+            fields.add(language);
+        }
+        String fingerprint = EventFingerprint.of(FINGERPRINT_LABEL, fields);
         var identified = new InvalidEventException.Identified(eventId, eventType, eventVersion, occurredAt,
             SOURCE_SERVICE, aggregateType, aggregateId, fingerprint);
 
@@ -196,7 +205,7 @@ public class EventValidator implements IncomingEventValidator {
         var event = new CompanyInvitationCreatedEvent(eventId, eventType, eventVersion, occurredAt, aggregateType,
             aggregateId,
             new CompanyInvitationCreatedEvent.Data(invitationId, companyId, companyName, recipientEmail, role,
-                invitedBy, expiresAt),
+                invitedBy, expiresAt, language),
             new EncryptedInvitationToken(algorithm, keyId, nonce, ciphertext));
         return new ValidatedEvent(eventId, eventType, eventVersion, occurredAt, SOURCE_SERVICE, aggregateType,
             aggregateId, fingerprint, event);
@@ -306,6 +315,19 @@ public class EventValidator implements IncomingEventValidator {
             throw new InvalidEventException("INVALID_FIELD:" + path, eventId);
         }
         return node;
+    }
+
+    /** {@code data.language}, opcional ({@code null} en los eventos anteriores a ese campo). */
+    static String language(JsonNode data, UUID eventId) {
+        JsonNode node = data.get("language");
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        String language = string(data, "language", "data.language", 5, eventId);
+        if (!LANGUAGE.matcher(language).matches()) {
+            throw new InvalidEventException("INVALID_FIELD:data.language", eventId);
+        }
+        return language;
     }
 
     static UUID uuid(JsonNode parent, String name, String path, UUID eventId) {

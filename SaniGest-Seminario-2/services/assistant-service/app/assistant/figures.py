@@ -10,14 +10,14 @@ from decimal import Decimal
 from typing import Any
 
 _NUMBER = r"\d(?:[\d.,]*\d)?"
-_SCALE = r"(?:\s*(?P<{}>mil|mill[oó]n(?:es)?)\b)?"
+_SCALE = r"(?:\s*(?P<{}>mil|mill[oó]n(?:es)?|thousand|millions?|[km])\b)?"
 _AMOUNT = re.compile(
     rf"(?:\$|\bDOP)\s*-?\s*(?P<a>{_NUMBER}){_SCALE.format('sa')}"
-    rf"|(?<![\w.,/-])(?P<b>{_NUMBER}){_SCALE.format('sb')}\s*(?:de\s+)?(?:pesos|DOP)\b"
+    rf"|(?<![\w.,/-])(?P<b>{_NUMBER}){_SCALE.format('sb')}\s*(?:(?:de|of|Dominican)\s+)?(?:pesos|DOP)\b"
     r"|(?<![\w.,/-])(?P<c>\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+\.\d{2})(?![\d%]|[.,]\d|\s*%)", re.IGNORECASE)
-# «quince mil pesos»: no se puede comparar con los datos, así que no se acepta.
-_IN_WORDS = re.compile(r"(?<!\d)(?<!\d\s)\b(?:cien|ciento|cientos|mil|mill[oó]n|millones)\s+(?:de\s+)?pesos\b",
-                       re.IGNORECASE)
+# «quince mil pesos», «fifteen thousand pesos»: no se puede comparar con los datos, así que no se acepta.
+_IN_WORDS = re.compile(r"(?<!\d)(?<!\d\s)\b(?:cien|ciento|cientos|mil|mill[oó]n|millones|hundred|thousand|millions?)\s+"
+                       r"(?:(?:de|of|Dominican)\s+)?pesos\b", re.IGNORECASE)
 _PLAIN = re.compile(r"-?\d+(?:\.\d+)?")
 
 
@@ -29,12 +29,16 @@ def _parse(number: str) -> Decimal:
     return Decimal(re.sub(r"[.,]", "", head) + (f".{decimals}" if decimals else ""))
 
 
+def _scale(word: str) -> int:
+    return 1 if not word else 1000 if word in ("mil", "thousand", "k") else 1_000_000
+
+
 def amounts(text: str) -> set[Decimal]:
     """Importes escritos en un texto, sin signo."""
     found = set()
     for m in _AMOUNT.finditer(text):
         scale = (m["sa"] or m["sb"] or "").lower()
-        found.add(_parse(m["a"] or m["b"] or m["c"]) * (1000 if scale == "mil" else 1_000_000 if scale else 1))
+        found.add(_parse(m["a"] or m["b"] or m["c"]) * _scale(scale))
     return found
 
 

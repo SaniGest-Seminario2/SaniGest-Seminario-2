@@ -4,6 +4,7 @@
 # realm-sanigest.json solo se importa cuando el realm NO existe. Este script lleva un realm ya persistido (o uno
 # recien importado) al estado que exige el codigo actual, sin recrearlo:
 #   - token settings de seguridad (access token 15 min, rotacion de refresh token sin reutilizacion);
+#   - idiomas de las pantallas y los correos de Keycloak: espanol (predeterminado) e ingles;
 #   - clientes publicos sanigest-local y sanigest-postman: PKCE S256, sin direct grants, mapper de audiencia
 #     sanigest-api (se crean si faltan, con la misma definicion del JSON de importacion);
 #   - rol PLATFORM_ADMIN y claim amr (panel de plataforma);
@@ -138,12 +139,20 @@ wait_for_keycloak() {
 }
 
 ensure_realm_settings() {
-  local values lifespan revoke reuse frontend
+  local values lifespan revoke reuse frontend locales
   values=$(kc get "realms/$REALM" --fields accessTokenLifespan,revokeRefreshToken,refreshTokenMaxReuse --format csv --noquotes)
   IFS=, read -r lifespan revoke reuse <<<"$values"
   if [ "$lifespan" != "900" ] || [ "$revoke" != "true" ] || [ "$reuse" != "0" ]; then
     if change "realm: accessTokenLifespan=900, revokeRefreshToken=true, refreshTokenMaxReuse=0"; then
       kc update "realms/$REALM" -s accessTokenLifespan=900 -s revokeRefreshToken=true -s refreshTokenMaxReuse=0
+    fi
+  fi
+  # El frontend pide el idioma en cada login (ui_locales); sin "en" aqui, Keycloak lo ignoraria.
+  locales=$(kc get "realms/$REALM" --fields internationalizationEnabled,supportedLocales,defaultLocale | tr -d ' \r\n')
+  if [[ "$locales" != *'"internationalizationEnabled":true'* || "$locales" != *'"defaultLocale":"es"'* \
+    || "$locales" != *'"en"'* ]]; then
+    if change "realm: idiomas es (predeterminado) y en"; then
+      kc update "realms/$REALM" -s internationalizationEnabled=true -s 'supportedLocales=["es","en"]' -s defaultLocale=es
     fi
   fi
   # El hostname es opcion del servidor (KC_HOSTNAME). Un frontendUrl en el realm cambiaria el issuer: solo se avisa.

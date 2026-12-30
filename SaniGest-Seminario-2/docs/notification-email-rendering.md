@@ -79,22 +79,26 @@ controladores MVC y organización por clave, versión e idioma.
 src/main/resources/templates/notifications/
 └── company-invitation/          ← templateKey
     └── v1/                      ← templateVersion
-        └── es/                  ← idioma
+        ├── en/                  ← idioma
+        └── es/
             ├── email.html
             └── email.txt
 ```
 
 - **Catálogo cerrado** (`NotificationTemplateCatalog`): `COMPANY_INVITATION → company-invitation`, versiones `{1}`,
-  idiomas `{es}`, idioma predeterminado `es`, variables exactas. Sin plantillas en PostgreSQL, sin CMS, sin reflexión.
+  idiomas `{es, en}`, idioma predeterminado `es`, variables exactas. Sin plantillas en PostgreSQL, sin CMS, sin reflexión.
 - **La ruta nunca sale de datos externos.** `TemplateIdentifier.key` solo admite `[a-z0-9]` y guiones (`../`, `/`,
   `\`, `.`, `:`, `file:`, `http:` se rechazan al construirlo); el catálogo compone la ruta con **sus** valores y la
   vuelve a validar contra `<key>/v<n>/<idioma>/email.(html|txt)`.
 - **Versionado estricto:** se usa la `template_version` guardada en la `Notification`. Si no existe →
   `TEMPLATE_VERSION_NOT_SUPPORTED`; nunca se sustituye por otra versión. Una versión publicada no se modifica de forma
   incompatible: un cambio de variables o de sentido crea `v2` y la `v1` se conserva para las notificaciones antiguas.
-- **Idioma:** `notification.templates.default-locale` (hoy `es-DO`; `Notification` no guarda idioma). Fallback:
+- **Idioma:** el de `data.language` del evento, que Company Service toma de la configuración de la empresa
+  ([company-settings.md](company-settings.md)); si no llega, `notification.templates.default-locale` (`es-DO`). Lo usan
+  `company-invitation` y `subscription-notice`. `invoice-issued` y `collection-reminder` van al cliente de la empresa y
+  solo existen en español, igual que los mensajes para SaniGest (`SUPPORT_REQUEST`). Fallback:
   `es-DO → es`; `en-US → en` si existe, si no → idioma predeterminado de la plantilla (`es`). El locale efectivo conserva
-  la región cuando el idioma coincide (`es-DO`) para formatear fechas. Inglés no se implementó en esta etapa.
+  la región cuando el idioma coincide (`es-DO`) para formatear fechas. Un cambio de texto se hace en `es/` y en `en/`.
 - **Arranque:** se verifica que existan todos los recursos del catálogo (`verifyResources`); si falta uno, el servicio
   no arranca. En ejecución, una plantilla ausente da `TEMPLATE_NOT_FOUND`, nunca un correo vacío.
 
@@ -395,7 +399,6 @@ transacción abierta, descartar el `RenderedEmail` y cerrar con `UPDATE … WHER
 - Identidad visual oficial (logotipo, colores) cuando exista; hoy la paleta es la propuesta y la marca es tipográfica.
 - Frontend con los requisitos de §4 y endpoint de aceptación autenticado (Company Service).
 - Elegir proveedor SMTP con TLS, sin reescritura/seguimiento de enlaces, retención conocida; SPF/DKIM/DMARC.
-- Decidir si el idioma debe guardarse por notificación (hoy es global por configuración).
 - Política sobre nombres de empresa con forma de URL (autolinkado de clientes) en Company Service.
 - Los `String` con el enlace y los cuerpos renderizados viven en el heap hasta el GC: volcados de heap protegidos o
   deshabilitados y vida mínima del `RenderedEmail`.

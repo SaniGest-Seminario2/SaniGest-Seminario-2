@@ -1,0 +1,22 @@
+/*[- subscription-notice v1 (en), version de texto plano. Modo TEXT: sin escapado HTML (no es HTML).
+      Variables: applicationName, companyName, heading, message, planName, actionLabel, actionLink.
+      Opcionales: amount, card, declineReason, dateLabel, date, supportMessage. -]*/[(${heading})]
+
+[(${message})]
+[# th:if="${supportMessage}"]
+[(${supportMessage})]
+[/]
+Company: [(${companyName})]
+Plan: [(${planName})]
+[# th:if="${amount}"]Amount: [(${amount})]
+[/][# th:if="${card}"]Card: [(${card})]
+[/][# th:if="${declineReason}"]Reason declined: [(${declineReason})]
+[/][# th:if="${dateLabel}"][(${dateLabel})]: [(${date})]
+[/]
+[(${actionLabel})]: [(${actionLink})]
+
+[# th:unless="${supportMessage}"]Only the company owner can pay or change the plan.
+
+--
+You’re receiving this email because it’s the one registered for [(${companyName})] on [(${applicationName})].
+This is an automated message; please don’t reply to this email.[/]

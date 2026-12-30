@@ -1,0 +1,30 @@
+/*[- company-invitation v1 (en), version de texto plano. Modo TEXT: sin escapado HTML (no es HTML).
+      Los valores ya llegan validados y sin caracteres de control, asi que no pueden crear lineas nuevas.
+      Variables: applicationName, companyName, recipientEmail, roleDisplayName, invitationLink, formattedExpiration. -]*/[(${applicationName})]
+
+You’ve been invited to a company
+
+Hello,
+
+You’ve received an invitation to join
+[(${companyName})] on SaniGest.
+
+Assigned role: [(${roleDisplayName})]
+
+To continue, accept the invitation and sign in or create your account
+with this email address: [(${recipientEmail})]
+
+To accept the invitation, open this link:
+
+[(${invitationLink})]
+
+This invitation is available until
+[(${formattedExpiration})].
+
+This invitation is personal. Don’t share the link with anyone else.
+
+If you weren’t expecting this invitation, you can ignore this message.
+
+--
+[(${applicationName})] · Business and financial management.
+This is an automated message; please don’t reply to this email.

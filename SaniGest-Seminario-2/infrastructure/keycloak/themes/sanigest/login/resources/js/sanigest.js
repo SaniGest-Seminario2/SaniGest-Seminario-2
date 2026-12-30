@@ -1,4 +1,33 @@
+// Keycloak pone en <html lang> el idioma en que dibujó la página; el resto de los textos sale de messages/.
+const TEXTS = {
+  es: {
+    byline: 'POR SANISA',
+    title: 'Tu negocio, bajo control.',
+    description: 'Gestiona tus operaciones y toma mejores decisiones desde un solo lugar.',
+    finance: 'Control financiero',
+    management: 'Gestión administrativa',
+    access: 'Gestión de accesos',
+    footer: 'Una solución para empresas dominicanas.',
+    remember: 'Recordar mi correo',
+    loginSubtitle: 'Inicia sesión para acceder a tu espacio de trabajo.',
+    registerSubtitle: 'Comienza a gestionar tu negocio.',
+  },
+  en: {
+    byline: 'BY SANISA',
+    title: 'Your business, under control.',
+    description: 'Manage your operations and make better decisions from one place.',
+    finance: 'Financial control',
+    management: 'Business management',
+    access: 'Access management',
+    footer: 'A solution for Dominican companies.',
+    remember: 'Remember my email',
+    loginSubtitle: 'Sign in to access your workspace.',
+    registerSubtitle: 'Start managing your business.',
+  },
+};
+
 document.addEventListener('DOMContentLoaded', () => {
+  const text = document.documentElement.lang.startsWith('en') ? TEXTS.en : TEXTS.es;
   const header = document.getElementById('kc-header');
   if (header) {
     const brand = document.getElementById('kc-header-wrapper');
@@ -15,18 +44,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const name = document.createElement('strong');
       name.textContent = 'SaniGest';
       const byline = document.createElement('small');
-      byline.textContent = 'POR SANISA';
+      byline.textContent = text.byline;
       wordmark.append(name, byline);
       brand.append(logo, wordmark);
     }
     const hero = document.createElement('div');
     hero.className = 'sg-hero-copy';
     const title = document.createElement('h2');
-    title.textContent = 'Tu negocio, bajo control.';
+    title.textContent = text.title;
     const description = document.createElement('p');
-    description.textContent = 'Gestiona tus operaciones y toma mejores decisiones desde un solo lugar.';
+    description.textContent = text.description;
     const benefits = document.createElement('ul');
-    [['fa-chart-line', 'Control financiero'], ['fa-briefcase', 'Gestión administrativa'], ['fa-shield-alt', 'Gestión de accesos']].forEach(([icon, label]) => {
+    [['fa-chart-line', text.finance], ['fa-briefcase', text.management], ['fa-shield-alt', text.access]].forEach(([icon, label]) => {
       const item = document.createElement('li');
       const symbol = document.createElement('i');
       symbol.className = `sg-benefit-icon fas ${icon}`;
@@ -37,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
     hero.append(title, description, benefits);
     const footer = document.createElement('small');
     footer.className = 'sg-hero-footer';
-    footer.textContent = 'Una solución para empresas dominicanas.';
+    footer.textContent = text.footer;
     header.append(hero, footer);
   }
 
@@ -61,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label.className = 'sg-remember-email';
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
-      label.append(checkbox, document.createTextNode('Recordar mi correo'));
+      label.append(checkbox, document.createTextNode(text.remember));
       const buttonGroup = submit.closest('.pf-v5-c-form__group') || submit.parentElement;
       buttonGroup.before(label);
       try {
@@ -82,9 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (pageTitle && (isLogin || isRegistration)) {
     const subtitle = document.createElement('p');
     subtitle.className = 'sg-subtitle';
-    subtitle.textContent = isLogin
-      ? 'Inicia sesión para acceder a tu espacio de trabajo.'
-      : 'Comienza a gestionar tu negocio.';
+    subtitle.textContent = isLogin ? text.loginSubtitle : text.registerSubtitle;
     pageTitle.insertAdjacentElement('afterend', subtitle);
   }
 });

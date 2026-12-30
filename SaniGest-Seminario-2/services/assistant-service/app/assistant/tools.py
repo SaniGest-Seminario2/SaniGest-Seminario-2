@@ -23,6 +23,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.assistant import help_guide
+from app.assistant.english import help_article
 from app.clients.backends import BackendDenied, BackendNotFound, Backends, BackendUnavailable, Caller
 from app.clients.company_permissions import Access
 from app.grpc.generated import (
@@ -58,6 +59,7 @@ class Context:
     caller: Caller
     access: Access
     today: date
+    english: bool = False
 
     async def call(self, name: str, request):
         return await self.backends.call(name, request, self.caller)
@@ -539,8 +541,9 @@ async def usage_help(ctx: Context, a: HelpArgs) -> Result:
         raise BackendNotFound
     if not ctx.access.allows(article.permissions):
         raise BackendDenied
-    return Result({"pregunta": article.question, "respuesta": article.text},
-                  [Link(f"Ir a {article.screen}", article.path)])
+    question, screen, text = help_article(article, ctx.english)
+    return Result({"pregunta": question, "respuesta": text},
+                  [Link(f"{'Go to' if ctx.english else 'Ir a'} {screen}", article.path)])
 
 
 def _tool(name: str, topic: str, permissions: set[str], args: type[Args], run, description: str) -> Tool:

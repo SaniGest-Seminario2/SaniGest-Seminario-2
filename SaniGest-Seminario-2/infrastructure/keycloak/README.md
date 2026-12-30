@@ -33,6 +33,7 @@ Para detener los contenedores sin borrar datos, ejecuta `docker compose down`. E
 `realm-sanigest.json` se importa solo cuando el realm aún no existe (`--import-realm`, estrategia `IGNORE_EXISTING`). Editarlo después no cambia un realm ya persistido. Por eso existe [provision-realm.sh](provision-realm.sh), que `docker compose up` ejecuta como servicio de una sola vez (`keycloak-provisioner`) antes de arrancar gateway y company-service. El script:
 
 - Asegura los ajustes de tokens: access token de 15 min y rotación de refresh token sin reutilización.
+- Asegura los idiomas: español (predeterminado) e inglés.
 - Asegura PKCE S256, la ausencia de direct grants y el mapper de audiencia `sanigest-api` en los clientes públicos; si faltan, los crea con la definición del JSON.
 - Asegura los client scopes `sanigest.user.delegated`, `sanigest.company.delegated`, `sanigest.customer.delegated`, `sanigest.purchasing.delegated` y `sanigest.catalog.delegated` con sus mappers de audiencia.
 - Asegura el acceso al panel de plataforma: el rol `PLATFORM_ADMIN`, la referencia `otp` en el paso del código de verificación y el mapper `sanigest-amr` en `sanigest-local`. No asigna el rol a nadie: eso lo hace [platform-admin.sh](platform-admin.sh) ([docs/platform-panel.md](../../docs/platform-panel.md)).
@@ -66,6 +67,10 @@ La importación nueva fallaba antes («Unable to find composite realm role: uma_
 La imagen de Keycloak no incluye curl ni wget. El healthcheck abre `/dev/tcp/127.0.0.1/9000` con bash y comprueba `GET /health/ready`, en el puerto de gestión, que no se publica al host.
 
 Local usa HTTP y `start-dev`. En producción hacen falta `start` con HTTPS, un `KC_HOSTNAME` https y un issuer https en los servicios, además de los mismos clientes y scopes, aprovisionados con este script u otro mecanismo equivalente.
+
+## Idiomas
+
+Las pantallas y los correos de Keycloak están en español e inglés. El frontend pide el idioma de la aplicación en cada login (`ui_locales`), así que el tema oculta el selector de Keycloak. Los textos propios están en `themes/sanigest/login/messages/` y en `TEXTS` de `resources/js/sanigest.js`; el resto son los de Keycloak. Un cambio se hace en los dos idiomas.
 
 ## Pantallas de acceso y registro
 

@@ -380,7 +380,7 @@ message TransferOwnershipResponse {
 // El dinero y los porcentajes viajan como string decimal ("1234.50"): nunca como double.
 
 message GeneralSettings {
-  string language = 1;                        // "es-DO" (por ahora el único idioma)
+  string language = 1;                        // "es-DO" o "en-US": el de los correos de la empresa
   string timezone = 2;                        // "America/Santo_Domingo"
   int32 fiscal_year_start_month = 3;          // 1, 4, 7 o 10
   reserved 4;

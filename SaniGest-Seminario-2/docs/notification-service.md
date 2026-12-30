@@ -189,7 +189,7 @@ Son conceptos distintos:
 | Topic Kafka | `company.invitation.delivery.v1` | `company.outbox.topics.invitation-delivery` |
 | Tipo de notificación | `COMPANY_INVITATION` | `NotificationType` |
 | Canal | `EMAIL` | `NotificationChannel` (SMS, PUSH e IN_APP cuando existan) |
-| Plantilla | `company-invitation`, versión 1 | `templateKey` / `templateVersion`; recursos en `templates/notifications/company-invitation/v1/es/` ([detalle](notification-email-rendering.md#3-organización-versionado-e-idiomas)) |
+| Plantilla | `company-invitation`, versión 1 | `templateKey` / `templateVersion`; recursos en `templates/notifications/company-invitation/v1/<idioma>/` ([detalle](notification-email-rendering.md#3-organización-versionado-e-idiomas)) |
 | Estado de procesamiento | `PENDING`… | `NotificationStatus` |
 
 ## Identificadores e idempotencia

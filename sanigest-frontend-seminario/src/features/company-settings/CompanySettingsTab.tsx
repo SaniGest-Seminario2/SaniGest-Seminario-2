@@ -17,7 +17,7 @@ import { translator } from '@/shared/i18n'
 import { useGetCompanySettingsQuery, useUpdateCompanySettingsMutation } from './api/companySettingsApi'
 import { MESSAGES } from './model/messages'
 import {
-  creditTermOptions, FISCAL_YEAR_OPTIONS, INVOICING_OPTIONS, ITBIS_OPTIONS, LANGUAGE_OPTIONS,
+  creditTermOptions, FISCAL_YEAR_OPTIONS, INVOICING_OPTIONS, ITBIS_OPTIONS, LANGUAGE_HINT, LANGUAGE_OPTIONS,
   QUANTITY_DECIMALS_OPTIONS, RECEIPT_TYPE_LABELS,
 } from './model/options'
 import {
@@ -298,7 +298,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
             <section {...sectionProps('general')}>
               <h3 className={styles.sectionTitle}>{t('general')}</h3>
               <div className={styles.grid}>
-                <SelectField label={t('language')} required options={LANGUAGE_OPTIONS} error={err('general.language')} {...register('general.language')} />
+                <SelectField label={t('language')} hint={LANGUAGE_HINT} required options={LANGUAGE_OPTIONS} error={err('general.language')} {...register('general.language')} />
                 {/* El contrato solo admite esta zona: se muestra, pero no se edita. */}
                 <TextField label={t('timezone')} placeholder={TIMEZONE} readOnly error={err('general.timezone')} {...register('general.timezone')} />
                 <SelectField label={t('fiscalYearStart')} required options={FISCAL_YEAR_OPTIONS} error={err('general.fiscalYearStartMonth')}

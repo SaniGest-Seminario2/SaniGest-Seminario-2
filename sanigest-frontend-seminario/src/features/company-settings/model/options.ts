@@ -1,3 +1,4 @@
+import { featureFlags } from '@/shared/config/env'
 import { translator } from '@/shared/i18n'
 import type { SelectOption } from '@/shared/ui'
 import { trimPercent } from '@/shared/lib/businessDate'
@@ -11,7 +12,12 @@ const common = translator('common')
 
 /** Textos de las opciones: los de la maqueta (pages/empresas.html, data-panel="configuracion"). */
 
-export const LANGUAGE_OPTIONS: SelectOption[] = [{ value: 'es-DO', label: t('spanish') }]
+/** El de los correos de invitación y de la suscripción; el de la interfaz lo elige cada usuario en Mi perfil. */
+export const LANGUAGE_OPTIONS: SelectOption[] = [
+  { value: 'es-DO', label: t('spanish') },
+  ...(featureFlags.english ? [{ value: 'en-US', label: t('english') }] : []),
+]
+export const LANGUAGE_HINT = featureFlags.english ? t('languageHint') : undefined
 
 export const FISCAL_YEAR_OPTIONS: SelectOption[] = FISCAL_YEAR_START_MONTHS.map((month) => ({ value: String(month), label: monthName(month) }))
 

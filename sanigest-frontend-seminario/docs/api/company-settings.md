@@ -39,7 +39,7 @@ type CompanySettingsBody = {
   companyId: number;
   version: number;                       // concurrencia optimista
   general: {
-    language: 'es-DO';
+    language: 'es-DO' | 'en-US';
     timezone: 'America/Santo_Domingo';
     fiscalYearStartMonth: 1 | 4 | 7 | 10;
     quantityDecimals: 0 | 1 | 2 | 3 | 4; // el dinero siempre usa 2 decimales

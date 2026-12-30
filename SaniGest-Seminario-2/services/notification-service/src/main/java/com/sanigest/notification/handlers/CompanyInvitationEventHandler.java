@@ -114,6 +114,9 @@ public class CompanyInvitationEventHandler implements IncomingEventHandler {
         node.put("recipientEmail", data.recipientEmail());
         node.put("role", data.role());
         node.put("expiresAt", DateTimeFormatter.ISO_INSTANT.format(data.expiresAt()));
+        if (data.language() != null) {
+            node.put("language", data.language());
+        }
         return JSON.writeValueAsString(node);
     }
 

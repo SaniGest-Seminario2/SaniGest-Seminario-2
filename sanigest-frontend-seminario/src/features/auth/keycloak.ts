@@ -7,6 +7,7 @@ import { setInPlatform } from '@/features/platform/platformAccess'
 import { setRefreshHandler } from '@/shared/api'
 import { refreshSession } from '@/shared/api/baseQuery'
 import { keycloakConfig } from '@/shared/config/env'
+import { language } from '@/shared/i18n'
 
 /**
  * El realm solo registra `http://localhost:3000/` como redirect URI y Keycloak rechaza cualquier otra ruta
@@ -21,8 +22,11 @@ let initPromise: Promise<boolean> | null = null
 let dispatchRef: Dispatch | null = null
 let preparePromise: Promise<boolean> | null = null
 
+/** Las pantallas de Keycloak, en el idioma de la aplicación y no en el del navegador. */
+const TO_KEYCLOAK = { redirectUri: REDIRECT_URI, locale: language } as const
+
 /** Opciones comunes a todo `init`; `initAuth` agrega `onLoad`. */
-const INIT_OPTIONS = { pkceMethod: 'S256', checkLoginIframe: false, redirectUri: REDIRECT_URI } as const
+const INIT_OPTIONS = { pkceMethod: 'S256', checkLoginIframe: false, ...TO_KEYCLOAK } as const
 
 export type SignInMode = 'login' | 'register'
 
@@ -78,13 +82,13 @@ export async function signIn(mode: SignInMode): Promise<void> {
     throw error
   })
   await preparePromise
-  await (mode === 'register' ? kc.register({ redirectUri: REDIRECT_URI }) : kc.login({ redirectUri: REDIRECT_URI }))
+  await (mode === 'register' ? kc.register(TO_KEYCLOAK) : kc.login(TO_KEYCLOAK))
 }
 
 /** Nuevo login tras expirar la sesión. Lo dispara el usuario, para no perder lo que estaba escribiendo. */
 export function login(): Promise<void> {
   forgetLastCompany()
-  return instance().login({ redirectUri: REDIRECT_URI })
+  return instance().login(TO_KEYCLOAK)
 }
 
 /**
@@ -92,12 +96,12 @@ export function login(): Promise<void> {
  * pasado por el código.
  */
 export function loginWithCode(): Promise<void> {
-  return instance().login({ prompt: 'login', redirectUri: REDIRECT_URI })
+  return instance().login({ prompt: 'login', ...TO_KEYCLOAK })
 }
 
 /** Abre la pantalla de Keycloak para cambiar el nombre o la contraseña. Conserva la empresa: se vuelve al perfil. */
 export function startAccountAction(action: AccountAction): Promise<void> {
-  return instance().login({ action, redirectUri: REDIRECT_URI })
+  return instance().login({ action, ...TO_KEYCLOAK })
 }
 
 export function logout(): Promise<void> {

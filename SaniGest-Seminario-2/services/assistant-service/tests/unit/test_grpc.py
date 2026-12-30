@@ -62,6 +62,18 @@ async def test_capabilities_of_a_cashier(start):
     assert not next(s for t in r.topics if t.id == "customers" for s in t.suggestions).complete
 
 
+async def test_capabilities_and_suggestions_in_english(start):
+    stub, _ = await start("CASHIER", FakeModel(reply(stop="refusal")))
+    for language, name, find in (("en-US", "Invoices", "Find invoice FAC-"), ("", "Facturas", "Busca la factura FAC-"),
+                                 ("fr-FR", "Facturas", "Busca la factura FAC-")):
+        r = await stub.GetCapabilities(pb.GetCapabilitiesRequest(company_id=10, language=language), metadata=auth())
+        topic = next(t for t in r.topics if t.id == "invoices")
+        assert (topic.name, topic.suggestions[0].prompt) == (name, find)
+    r = await stub.Ask(pb.AskRequest(company_id=10, question="hi", language="en-US"), metadata=auth())
+    assert r.answer.startswith("I can’t help")
+    assert r.suggestions[0].label == "What needs my attention today?"
+
+
 async def test_ask_and_limit(start):
     stub, backends = await start("OWNER", FakeModel(reply(text("Hola"))))
     request = pb.AskRequest(company_id=10, question=" hola ")

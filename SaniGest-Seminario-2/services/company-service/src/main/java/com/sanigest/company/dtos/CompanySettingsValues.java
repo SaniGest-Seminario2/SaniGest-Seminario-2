@@ -17,6 +17,7 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
         Documents documents) {
 
     public static final String DEFAULT_LANGUAGE = "es-DO";
+    public static final String ENGLISH = "en-US";
     public static final String DEFAULT_TIMEZONE = "America/Santo_Domingo";
 
     public CompanySettingsValues {
@@ -27,6 +28,7 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
         Objects.requireNonNull(documents, "documents");
     }
 
+    /** {@code language}: el de los correos de invitación y de la suscripción; no cambia la interfaz ni las facturas. */
     public record General(String language, String timezone, int fiscalYearStartMonth, int quantityDecimals) {}
 
     /** Sin ningún comprobante marcado, la empresa puede emitirlos todos. */

@@ -15,7 +15,8 @@ import java.util.regex.Pattern;
  */
 public final class CompanySettingsValidator {
 
-    public static final Set<String> LANGUAGES = Set.of(CompanySettingsValues.DEFAULT_LANGUAGE);
+    public static final List<String> LANGUAGES =
+        List.of(CompanySettingsValues.DEFAULT_LANGUAGE, CompanySettingsValues.ENGLISH);
     public static final Set<String> TIMEZONES = Set.of(CompanySettingsValues.DEFAULT_TIMEZONE);
     public static final Set<Integer> FISCAL_YEAR_START_MONTHS = Set.of(1, 4, 7, 10);
     public static final int MAX_QUANTITY_DECIMALS = 4;

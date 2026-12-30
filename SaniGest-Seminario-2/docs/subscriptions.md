@@ -75,7 +75,7 @@ servicios no cambian: reciben la decisión por `CheckPermissions`.
 ## Correos
 
 Llegan al correo registrado de la empresa: los vencimientos ocurren sin ningún usuario conectado y company-service no
-guarda el correo del propietario.
+guarda el correo del propietario. Salen en el idioma de la configuración de la empresa.
 
 | Aviso | Cuándo |
 |---|---|

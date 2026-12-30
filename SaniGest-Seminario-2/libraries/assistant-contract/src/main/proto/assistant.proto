@@ -16,6 +16,7 @@ service AssistantService {
 
 message GetCapabilitiesRequest {
   int64 company_id = 1;
+  string language = 2;                        // Idioma de los textos: "es-DO" (también si va vacío) o "en-US"
 }
 
 // Pregunta de ejemplo que el usuario puede hacer: siempre corresponde a algo que sus permisos admiten.
@@ -53,6 +54,7 @@ message AskRequest {
   int64 company_id = 1;
   string question = 2;                        // 1 a 1000 caracteres
   repeated ChatMessage history = 3;           // Contexto que conserva el navegador, del más antiguo al más reciente (máx. 10)
+  string language = 4;                        // Idioma de la respuesta: "es-DO" (también si va vacío) o "en-US"
 }
 
 enum AnswerOutcome {
