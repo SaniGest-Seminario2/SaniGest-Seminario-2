@@ -79,6 +79,14 @@ it.each([
   expect(leftInSpanish()).toEqual([])
 })
 
+it('el encabezado impreso de la cotización sigue en español y no cuenta como texto sin traducir', async () => {
+  open(quotePath(mockQuoteId(1, 1)))
+  // The header only renders once the company has loaded, after the rest of the page.
+  const issuer = await screen.findByRole('group', { name: 'Emisor' })
+  expect(within(issuer).getByText('Cotización')).toBeTruthy()
+  expect(leftInSpanish()).toEqual([])
+})
+
 it('la factura se ve en inglés y se imprime en español', async () => {
   open(invoicePath(3))
   await screen.findByText('Invoice total')
