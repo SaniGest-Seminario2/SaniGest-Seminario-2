@@ -53,6 +53,9 @@ EMAIL = os.environ.get("DEV_SEED_EMAIL", "demo@sanigest.local")
 PASSWORD = os.environ.get("DEV_SEED_PASSWORD", "SaniGestDemo2026")
 # Full months of history before the current one. The last ones are invoiced with e-CF from the fourth month.
 MONTHS_BACK = int(os.environ.get("DEV_SEED_MONTHS", "3"))
+# "false": only the company with its customers, suppliers, items, accounts and receipts, without a team or anything recorded. It
+# takes a minute; the browser tests use it with their own DEV_SEED_EMAIL (the frontend's browser-tests/).
+HISTORY = os.environ.get("DEV_SEED_HISTORY", "true").lower() != "false"
 # Minimum interval between one user's writes: slightly below the gateway's limit.
 WRITE_INTERVAL = 60 / float(os.environ.get("DEV_SEED_WRITES_PER_MINUTE", "55"))
 
@@ -855,12 +858,16 @@ def main() -> None:
         log(f"Company {company} comes from an earlier version of this data: left untouched.")
         return
     log("Team, customers, suppliers and items:")
-    ensure_team(owner, company)
+    if HISTORY:
+        ensure_team(owner, company)
     customers = ensure(owner, f"{base}/customers", "fullName", CUSTOMERS)
     suppliers = ensure(owner, f"{base}/suppliers", "name", SUPPLIERS)
     products = ensure(owner, f"{base}/products", "name", product_bodies(suppliers))
     accounts = ensure_accounts(owner, base, start)
     ensure_sequences(owner, base, start)
+    if not HISTORY:
+        log(f"Done in {time.monotonic() - started:.0f}s, without history. User (password DEV_SEED_PASSWORD): {EMAIL}")
+        return
 
     rec = Recorder(owner, base, Business(company, start), accounts, customers, suppliers, products)
     latest = owner.call("GET", f"{base}/invoices?size=1&sort=-issueDate")["items"]

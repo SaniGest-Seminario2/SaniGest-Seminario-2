@@ -32,6 +32,7 @@ Requiere el backend en marcha (gateway en `:8082`, Keycloak en `:8080`). Ver el 
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Comprobación de tipos |
 | `npm test` | Tests con Vitest |
+| `npm run test:browser` | Pruebas en el navegador, con los servicios levantados ([cómo ejecutarlas](browser-tests/README.md)) |
 | `npm run preview` | Servir el build |
 
 ## Estructura
