@@ -29,7 +29,7 @@ public enum CostType {
         return code;
     }
 
-    /** The usual one for each document when no other is given (same rule as db/purchases.sql and the form). */
+    /** The usual one for each document when no other is given (same rule as the form). */
     public static CostType defaultFor(PurchaseType type, ExpenseCategory category) {
         return switch (type) {
             case PURCHASE -> COST_OF_SALES;

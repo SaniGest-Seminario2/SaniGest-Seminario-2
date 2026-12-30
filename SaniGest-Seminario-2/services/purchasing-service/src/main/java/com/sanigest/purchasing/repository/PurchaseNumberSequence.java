@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Sequence per company ({@code CMP-000001}) in the {@code purchase_sequences} table (db/purchases.sql). A single
+ * Sequence per company ({@code CMP-000001}) in the {@code purchase_sequences} table. A single
  * {@code INSERT ... ON CONFLICT DO UPDATE ... RETURNING}: atomic, and the row stays locked until the commit, so two
  * simultaneous creations in the same company do not get the same number. If the transaction is rolled back, the
  * number is not consumed. The unique index {@code uk_purchases_company_own_number} is the final guarantee.

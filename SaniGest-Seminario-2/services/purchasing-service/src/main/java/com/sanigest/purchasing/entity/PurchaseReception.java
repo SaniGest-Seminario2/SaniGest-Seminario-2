@@ -53,7 +53,7 @@ public class PurchaseReception {
     @OrderColumn(name = "line_index")
     private List<PurchaseReceptionLine> lines = new ArrayList<>();
 
-    /** Record key; unique per company (index in db/purchases.sql). */
+    /** Record key; unique per company ({@code uk_purchase_receptions_company_idempotency_key}). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 

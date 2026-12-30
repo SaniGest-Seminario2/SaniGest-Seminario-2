@@ -64,7 +64,7 @@ public class SupplierPayment {
     @Embedded
     private Withholding withholding;
 
-    /** Record key; unique per company (index in db/payables.sql). */
+    /** Record key; unique per company ({@code uk_purchase_payments_company_idempotency_key}). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 

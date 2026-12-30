@@ -151,7 +151,7 @@ public class Purchase {
     @Column(name = "expense_itbis_rate", precision = 5, scale = 2)
     private BigDecimal expenseItbisRate;
 
-    /** The 606's expense type; earlier records take the usual one in db/purchases.sql. */
+    /** The 606's expense type; never {@code null} in the table ({@code ck_purchases_dgii}). */
     @Enumerated(EnumType.STRING)
     @Column(name = "cost_type", length = 30)
     private CostType costType;
@@ -209,7 +209,7 @@ public class Purchase {
     @Column(name = "search_text", nullable = false, columnDefinition = "text")
     private String searchText;
 
-    /** Creation key; unique per company (partial index in db/purchases.sql). */
+    /** Creation key; unique per company ({@code uk_purchases_company_idempotency_key}). */
     @Column(name = "idempotency_key", updatable = false)
     private UUID idempotencyKey;
 

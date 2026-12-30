@@ -3,7 +3,7 @@ package com.sanigest.purchasing.enums;
 /**
  * Reason why the company withholds when paying a supplier. The ISR ones are a percentage of the services without ITBIS
  * and carry the 606's "Tipo de Retención en ISR" code; the ITBIS ones, a percentage of the ITBIS invoiced. The rates and
- * their validity are in {@code withholding_rates} (db/withholdings.sql).
+ * their validity are in {@code withholding_rates}.
  */
 public enum WithholdingConcept {
 

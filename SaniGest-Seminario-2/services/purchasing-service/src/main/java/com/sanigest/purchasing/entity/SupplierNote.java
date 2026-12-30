@@ -105,7 +105,7 @@ public class SupplierNote {
     @OrderColumn(name = "line_index")
     private List<PurchaseReceptionLine> returned = new ArrayList<>();
 
-    /** Record key; unique per company (index in db/supplier-notes.sql). */
+    /** Record key; unique per company ({@code uk_supplier_notes_company_idempotency_key}). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
