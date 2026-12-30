@@ -53,7 +53,7 @@ const search = () => screen.getByRole('searchbox', { name: 'Buscar registros' })
 const rowOf = async (name: string) => (await screen.findByRole('cell', { name })).closest('tr') as HTMLElement
 
 describe('SuppliersListPage', () => {
-  it('encabezado, columnas en el orden de la maqueta, saldo en RD$ y "—" para lo vacío', async () => {
+  it('header, columns in the mockup order, balance in RD$ and "—" where empty', async () => {
     useMock()
     server.use(http.get(apiUrl('/companies/:id/suppliers'), () => ok({
       items: [
@@ -76,7 +76,7 @@ describe('SuppliersListPage', () => {
     expect(screen.getByRole('combobox', { name: 'Filtrar registros' }).textContent).toBe('TodosActivoInactivo')
   })
 
-  it('la búsqueda espera a que se deje de escribir: una sola petición con q', async () => {
+  it('the search waits until typing stops: a single request with q', async () => {
     const requests = useMock()
     renderAt()
     await table()
@@ -88,7 +88,7 @@ describe('SuppliersListPage', () => {
     expect(Object.fromEntries(withQ[0])).toEqual({ q: 'oficentro', size: '20' })
   })
 
-  it('el filtro de estado consulta al servidor y vuelve a la primera página', async () => {
+  it('the status filter queries the server and goes back to the first page', async () => {
     const requests = useMock()
     const router = renderAt('/suppliers?page=1')
     await table()
@@ -98,7 +98,7 @@ describe('SuppliersListPage', () => {
     expect(router.state.location.search).toBe('?status=INACTIVE')
   })
 
-  it('pagina con Anterior/Siguiente solo si hay más de una página', async () => {
+  it('paginates with Anterior/Siguiente only if there is more than one page', async () => {
     const requests = useMock()
     renderAt()
     expect(await screen.findByText('Mostrando 20 registros')).toBeTruthy()
@@ -107,21 +107,21 @@ describe('SuppliersListPage', () => {
     expect(await screen.findByText('Mostrando 8 registros')).toBeTruthy()
   })
 
-  it('vacío: "No hay proveedores para mostrar."', async () => {
+  it('empty: "No hay proveedores para mostrar."', async () => {
     useMock()
     server.use(http.get(apiUrl('/companies/:id/suppliers'), () => ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })))
     renderAt()
     expect(await screen.findByText('No hay proveedores para mostrar.')).toBeTruthy()
   })
 
-  it('con filtros y sin coincidencias: "No hay resultados."', async () => {
+  it('with filters and without matches: "No hay resultados."', async () => {
     useMock()
     renderAt('/suppliers?q=zzzz')
     expect(await screen.findByText('No hay resultados.')).toBeTruthy()
     expect((search() as HTMLInputElement).value).toBe('zzzz')
   })
 
-  it('solo con SUPPLIERS_READ no hay "+ Nuevo proveedor" ni "Editar"; "Ver ficha" sí', async () => {
+  it('with only SUPPLIERS_READ there is no "+ Nuevo proveedor" or "Editar"; "Ver ficha" there is', async () => {
     useMock(['SUPPLIERS_READ'])
     renderAt()
     const row = await rowOf('Comercial La Duarte')
@@ -130,7 +130,7 @@ describe('SuppliersListPage', () => {
     expect(screen.queryByRole('link', { name: '+ Nuevo proveedor' })).toBeNull()
   })
 
-  it('con todos los permisos: "+ Nuevo proveedor", "Editar" y "Ver ficha", que abre la ficha', async () => {
+  it('with all the permissions: "+ Nuevo proveedor", "Editar" and "Ver ficha", which opens the detail page', async () => {
     useMock()
     const router = renderAt()
     expect((await screen.findByRole('link', { name: '+ Nuevo proveedor' })).getAttribute('href')).toBe('/suppliers/new')
@@ -144,14 +144,14 @@ describe('SuppliersListPage', () => {
     expect(await table()).toBeTruthy()
   })
 
-  it('sin SUPPLIERS_READ: sin acceso, sin consultar el listado', async () => {
+  it('without SUPPLIERS_READ: no access, without querying the list', async () => {
     const requests = useMock(['SUPPLIERS_CREATE'])
     renderAt()
     expect(await screen.findByText(/No tienes acceso|Sin acceso/i)).toBeTruthy()
     expect(requests).toHaveLength(0)
   })
 
-  it('404: el listado aún no está disponible; Reintentar vuelve a consultar', async () => {
+  it('404: the list is not available yet; Reintentar queries again', async () => {
     useMock()
     let calls = 0
     server.use(http.get(apiUrl('/companies/:id/suppliers'), () => { calls++; return fail(404, 'No encontrado') }))
@@ -162,8 +162,8 @@ describe('SuppliersListPage', () => {
   })
 })
 
-describe('flujo alta → listado', () => {
-  it('registrar, "Ver proveedores" y el nuevo proveedor aparece en el listado', async () => {
+describe('creation → list flow', () => {
+  it('register, "Ver proveedores" and the new supplier appears in the list', async () => {
     useMock()
     const router = renderAt()
     await userEvent.click(await screen.findByRole('link', { name: '+ Nuevo proveedor' }))
@@ -180,7 +180,7 @@ describe('flujo alta → listado', () => {
     expect(within(row).getAllByRole('cell').slice(1, 4).map((td) => td.textContent)).toEqual(['—', '—', '—'])
   })
 
-  it('"Cancelar" en el alta vuelve al listado con sus filtros', async () => {
+  it('"Cancelar" in the creation form goes back to the list with its filters', async () => {
     useMock()
     const router = renderAt('/suppliers?status=INACTIVE')
     await userEvent.click(await screen.findByRole('link', { name: '+ Nuevo proveedor' }))

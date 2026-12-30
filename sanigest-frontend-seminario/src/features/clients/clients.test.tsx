@@ -66,8 +66,8 @@ function setup(companies: MyCompanyBody[], path = '/') {
 
 const rowOf = async (name: string) => within((await screen.findByText(name)).closest('tr') as HTMLElement)
 
-describe('Mis clientes', () => {
-  it('es lo primero que ve quien solo lleva clientes: qué falta y qué venció en cada uno', async () => {
+describe('My clients', () => {
+  it('is the first thing seen by someone who only manages clients: what is missing and overdue in each one', async () => {
     const { router, store } = setup([client(1), client(2), client(3, 'ACCOUNTANT', { membershipStatus: 'SUSPENDED' })])
     expect(await screen.findByRole('heading', { name: 'Mis clientes' })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/clients')
@@ -83,7 +83,7 @@ describe('Mis clientes', () => {
     expect(screen.queryByText('Cliente 3')).toBeNull()
   })
 
-  it('marca un formato como presentado sin entrar a la empresa', async () => {
+  it('marks a form as filed without entering the company', async () => {
     const { user } = setup([client(1), client(2)])
     const row = await rowOf('Cliente 2')
     await user.click(await row.findByRole('button', { name: 'Marcar como presentado el 606 de Cliente 2' }))
@@ -103,7 +103,7 @@ describe('Mis clientes', () => {
     expect((await rowOf('Cliente 1')).queryByText(/Presentado/)).toBeNull()
   })
 
-  it('un clic abre el reporte de ese cliente en ese mes, y el menú vuelve a la lista', async () => {
+  it("a click opens that client's report for that month, and the menu returns to the list", async () => {
     const { user, router, store } = setup([client(1), client(2)], '/clients?month=2026-10')
     await user.click(await screen.findByRole('button', { name: 'Ver 607 de Cliente 2' }))
     expect(await screen.findByRole('heading', { name: '607 de octubre de 2026' })).toBeTruthy()
@@ -115,21 +115,21 @@ describe('Mis clientes', () => {
     expect(await screen.findByRole('heading', { name: 'Mis clientes' })).toBeTruthy()
   })
 
-  it('el mes en curso aún no se marca', async () => {
+  it('the current month cannot be marked yet', async () => {
     setup([client(1), client(2)], '/clients?month=2026-12')
     const row = await rowOf('Cliente 1')
     expect(await row.findAllByText('Mes en curso')).toHaveLength(4)
     expect(row.queryByRole('button', { name: /Marcar/ })).toBeNull()
   })
 
-  it('el fallo de un cliente se ve en su fila y no afecta a los demás', async () => {
+  it("a client's failure is shown in its row and does not affect the others", async () => {
     setup([client(1), client(2)], '/clients')
     server.use(http.get(apiUrl('/companies/1/reports/606'), () => fail(503)))
     expect(await (await rowOf('Cliente 1')).findByText(/No disponible/)).toBeTruthy()
     expect((await rowOf('Cliente 2')).queryByText(/No disponible/)).toBeNull()
   })
 
-  it('pide solo los clientes de la página y busca por nombre', async () => {
+  it('requests only the clients of the page and searches by name', async () => {
     const asked = new Set<string>()
     const { user } = setup(Array.from({ length: PAGE_SIZE + 2 }, (_, i) => client(i + 1)))
     server.events.on('request:start', ({ request }) => {
@@ -145,13 +145,13 @@ describe('Mis clientes', () => {
     server.events.removeAllListeners()
   })
 
-  it('con una empresa propia empieza en la bienvenida, que enlaza a la lista', async () => {
+  it('with a company of their own they start at the welcome page, which links to the list', async () => {
     const { router } = setup([client(1), client(2), client(3, 'OWNER')])
     expect((await screen.findByRole('link', { name: /Mis clientes/ })).getAttribute('href')).toBe('/clients')
     expect(router.state.location.pathname).toBe('/welcome')
   })
 
-  it('quien lleva una sola empresa no tiene la pantalla', async () => {
+  it('someone who manages a single company does not have the screen', async () => {
     const { router } = setup([client(1), client(2, 'VIEWER')], '/clients')
     await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
     expect(screen.queryByRole('link', { name: /Mis clientes/ })).toBeNull()

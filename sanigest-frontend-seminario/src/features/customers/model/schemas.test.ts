@@ -11,14 +11,14 @@ function errorsOf(overrides: Partial<CustomerFormInput>): Record<string, string>
 }
 
 describe('customerSchema', () => {
-  it('documento obligatorio con B01, B14 y B15; opcional con B02', () => {
+  it('document required with B01, B14 and B15; optional with B02', () => {
     expect(errorsOf({ fiscalReceiptType: 'TAX_CREDIT' }).taxId).toBe('Es obligatorio para el comprobante B01')
     expect(errorsOf({ fiscalReceiptType: 'SPECIAL_REGIME' }).taxId).toBe('Es obligatorio para el comprobante B14')
     expect(errorsOf({ fiscalReceiptType: 'GOVERNMENTAL' }).taxId).toBe('Es obligatorio para el comprobante B15')
     expect(errorsOf({ fiscalReceiptType: 'FINAL_CONSUMER' })).toEqual({})
   })
 
-  it('con Crédito o Ambas exige teléfono o correo; con Contado no', () => {
+  it('with Crédito or Ambas it requires a phone or email; not with Contado', () => {
     expect(errorsOf({ paymentTerm: 'CREDIT' })).toEqual({ primaryPhone: 'Con crédito, indica un teléfono o un correo' })
     expect(errorsOf({ paymentTerm: 'BOTH', secondaryPhone: '829-555-1234' }).primaryPhone).toBe('Con crédito, indica un teléfono o un correo')
     expect(errorsOf({ paymentTerm: 'CREDIT', primaryPhone: '809-555-1234' })).toEqual({})
@@ -26,31 +26,31 @@ describe('customerSchema', () => {
     expect(errorsOf({ paymentTerm: 'CASH' })).toEqual({})
   })
 
-  it('persona jurídica exige un RNC válido', () => {
+  it('a legal entity requires a valid RNC', () => {
     expect(errorsOf({ customerType: 'LEGAL_ENTITY', taxId: '401007552' }).taxId).toBe('Debe ser un RNC válido (9 dígitos)')
     expect(errorsOf({ customerType: 'LEGAL_ENTITY', taxId: CEDULA }).taxId).toBe('Debe ser un RNC válido (9 dígitos)')
     expect(errorsOf({ customerType: 'LEGAL_ENTITY', taxId: '4-01-00755-1' })).toEqual({})
   })
 
-  it('persona física admite cédula o RNC válidos', () => {
+  it('a natural person accepts a valid cédula or RNC', () => {
     expect(errorsOf({ taxId: '001-1391820-5' })).toEqual({})
     expect(errorsOf({ taxId: RNC })).toEqual({})
     expect(errorsOf({ taxId: '00113918206' }).taxId).toBe('Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido')
   })
 
-  it('teléfono', () => {
+  it('phone', () => {
     expect(errorsOf({ primaryPhone: '(809) 555-1234' })).toEqual({})
     expect(errorsOf({ primaryPhone: '+1 809 555 1234' })).toEqual({})
     expect(errorsOf({ primaryPhone: '12345' }).primaryPhone).toBe('Debe ser un teléfono válido (10 dígitos con 809, 829 u 849, o internacional con + y código de país)')
     expect(errorsOf({ secondaryPhone: 'abc1234' }).secondaryPhone).toBeDefined()
   })
 
-  it('correo', () => {
+  it('email', () => {
     expect(errorsOf({ email: 'ana@example.com' })).toEqual({})
     expect(errorsOf({ email: 'ana@' }).email).toBe('Debe ser un correo electrónico válido')
   })
 
-  it('longitudes', () => {
+  it('lengths', () => {
     expect(errorsOf({ fullName: '' }).fullName).toBe('Es obligatorio')
     expect(errorsOf({ fullName: 'a'.repeat(201) }).fullName).toBe('Debe tener como máximo 200 caracteres')
     expect(errorsOf({ address: 'a'.repeat(301) }).address).toBe('Debe tener como máximo 300 caracteres')

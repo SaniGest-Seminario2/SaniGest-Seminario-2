@@ -10,7 +10,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('CountdownButton', () => {
-  it('cuenta hacia atrás, se habilita en cero y limpia el intervalo al desmontar', () => {
+  it('counts down, is enabled at zero and clears the interval on unmount', () => {
     const onClick = vi.fn()
     const { unmount } = render(
       <CountdownButton availableAt={new Date('2026-12-16T12:00:42Z')} waitingLabel="Reenviar en" onClick={onClick}>Reenviar</CountdownButton>,

@@ -18,7 +18,7 @@ const activeCompanySlice = createSlice({
       // An invalid id is a programming error: it is detected on dispatch, not when building the URL.
       prepare(id: number) {
         if (!Number.isInteger(id) || id <= 0) {
-          throw new Error('companySelected: el id de empresa debe ser un entero positivo')
+          throw new Error('companySelected: the company id must be a positive integer')
         }
         return { payload: id }
       },

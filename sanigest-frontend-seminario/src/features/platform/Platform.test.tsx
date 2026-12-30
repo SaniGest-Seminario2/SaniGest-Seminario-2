@@ -70,8 +70,8 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => { cleanup(); server.resetHandlers(); vi.clearAllMocks(); sessionStorage.clear() })
 afterAll(() => server.close())
 
-describe('acceso al panel de plataforma', () => {
-  it('lee el rol y el código de verificación del token', () => {
+describe('access to the platform panel', () => {
+  it('reads the role and the verification code from the token', () => {
     expect(platformAccessOf(GRANTED)).toBe('granted')
     expect(platformAccessOf(WITHOUT_CODE)).toBe('code-required')
     expect(platformAccessOf(token(ROLE))).toBe('code-required')
@@ -81,7 +81,7 @@ describe('acceso al panel de plataforma', () => {
     }
   })
 
-  it('sin el rol la dirección no existe y la bienvenida no lo menciona', async () => {
+  it('without the role the address does not exist and the welcome page does not mention it', async () => {
     renderApp('/platform/companies', REGULAR)
     expect(await screen.findByText('Página no encontrada')).toBeTruthy()
     cleanup()
@@ -90,7 +90,7 @@ describe('acceso al panel de plataforma', () => {
     expect(screen.queryByText('Panel de plataforma')).toBeNull()
   })
 
-  it('con el rol pero sin el código pide iniciar sesión de nuevo y no muestra datos', async () => {
+  it('with the role but without the code it asks to log in again and shows no data', async () => {
     const { queries } = renderApp('/platform/companies', WITHOUT_CODE)
     await userEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión de nuevo' }))
     expect(loginWithCode).toHaveBeenCalledOnce()
@@ -98,7 +98,7 @@ describe('acceso al panel de plataforma', () => {
     expect(sessionStorage.getItem('sanigest.platform')).toBe('1')
   })
 
-  it('una cuenta de SaniGest entra directo al panel y no puede registrar empresas', async () => {
+  it('a SaniGest account goes straight to the panel and cannot register companies', async () => {
     const { router } = renderApp('/')
     expect(await screen.findByRole('heading', { name: 'Resumen' })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/platform/summary')
@@ -112,7 +112,7 @@ describe('acceso al panel de plataforma', () => {
     expect(direct.router.state.location.pathname).toBe('/platform/summary')
   })
 
-  it('si la invitaron a una empresa puede elegir, pero no registrar otra', async () => {
+  it('if invited to a company they can choose, but not register another', async () => {
     const { router } = renderApp('/', GRANTED, [MEMBER])
     expect(await screen.findByText('Cliente Invitador')).toBeTruthy()
     expect(screen.queryByText(/^Registrar/)).toBeNull()
@@ -124,7 +124,7 @@ describe('acceso al panel de plataforma', () => {
     expect(sessionStorage.getItem('sanigest.platform')).toBeNull()
   })
 
-  it('al volver de Keycloak regresa al panel aunque tenga empresas', async () => {
+  it('on returning from Keycloak it goes back to the panel even with companies', async () => {
     sessionStorage.setItem('sanigest.platform', '1')
     const { router } = renderApp('/', GRANTED, [MEMBER])
     expect(await screen.findByRole('heading', { name: 'Resumen' })).toBeTruthy()
@@ -132,8 +132,8 @@ describe('acceso al panel de plataforma', () => {
   })
 })
 
-describe('pantallas del panel', () => {
-  it('el resumen muestra empresas, ingresos y conversión, y enlaza a cada lista', async () => {
+describe('panel screens', () => {
+  it('the overview shows companies, revenue and conversion, and links to each list', async () => {
     renderApp('/platform/summary')
     const companies = await screen.findByRole('region', { name: 'Empresas' })
     expect(within(companies).getByRole('link', { name: /Vencidas\s*2/ }).getAttribute('href')).toBe('/platform/companies?status=READ_ONLY')
@@ -146,7 +146,7 @@ describe('pantallas del panel', () => {
     expect(rows[1].textContent).toContain('Diciembre 2026')
   })
 
-  it('las empresas muestran su consumo y se filtran en el servidor', async () => {
+  it('the companies show their usage and are filtered on the server', async () => {
     const { queries } = renderApp('/platform/companies')
     const row = (await screen.findByText('Comercial Demo')).closest('tr') as HTMLElement
     expect(row.textContent).toContain('401-00755-1')
@@ -157,7 +157,7 @@ describe('pantallas del panel', () => {
     await waitFor(() => expect(queries.at(-1)).toBe('?size=20&status=READ_ONLY&plan=PRO'))
   })
 
-  it('la ficha no se pide hasta escribir el motivo, y lo envía', async () => {
+  it('the detail page is not requested until the reason is typed, and it is sent', async () => {
     const reasons: unknown[] = []
     renderApp('/platform/companies/2')
     server.use(http.post(apiUrl('/platform/companies/2/open'), async ({ request }) => {
@@ -181,7 +181,7 @@ describe('pantallas del panel', () => {
     expect(screen.getByText('Fondos insuficientes')).toBeTruthy()
   })
 
-  it('si no se puede abrir la ficha, explica por qué y conserva el motivo', async () => {
+  it('if the detail page cannot be opened, it explains why and keeps the reason', async () => {
     renderApp('/platform/companies/9')
     server.use(http.post(apiUrl('/platform/companies/9/open'), () => fail(404, 'Empresa no encontrada')))
     await userEvent.type(await screen.findByLabelText(/^Motivo/), 'Soporte')
@@ -190,7 +190,7 @@ describe('pantallas del panel', () => {
     expect((screen.getByLabelText(/^Motivo/) as HTMLTextAreaElement).value).toBe('Soporte')
   })
 
-  it('da Pro sin costo con un motivo y lo muestra en la ficha', async () => {
+  it('grants Pro at no cost with a reason and shows it on the detail page', async () => {
     const bodies: unknown[] = []
     const detail = { company: COMPANY, legalName: 'Mi Empresa SRL', email: 'contacto@example.com', payments: [] }
     renderApp('/platform/companies/2')
@@ -216,7 +216,7 @@ describe('pantallas del panel', () => {
     expect(screen.getByRole('button', { name: 'Quitar Pro sin costo' })).toBeTruthy()
   })
 
-  it('extiende la prueba hasta una fecha posterior y con un motivo', async () => {
+  it('extends the trial to a later date and with a reason', async () => {
     const bodies: unknown[] = []
     const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
     const trial = { ...COMPANY, status: 'TRIAL', paid: false, autoRenew: false, failedRenewals: 0, periodEnd: inDays(5) }
@@ -244,7 +244,7 @@ describe('pantallas del panel', () => {
     expect(bodies).toEqual([{ endsOn: suggested, reason: 'Pidió más días' }])
   })
 
-  it('suspende y reactiva; suspendida solo ofrece reactivar', async () => {
+  it('suspends and reactivates; when suspended it only offers reactivating', async () => {
     const bodies: unknown[] = []
     const detail = { company: COMPANY, legalName: 'Comercial Demo SRL', email: 'contacto@example.com', payments: [] }
     renderApp('/platform/companies/2')
@@ -271,7 +271,7 @@ describe('pantallas del panel', () => {
     expect(bodies).toEqual([{ suspended: true, reason: 'Uso indebido' }, { suspended: false, reason: 'Se resolvió' }])
   })
 
-  it('suscripciones: cobros con su motivo de rechazo y las empresas por revisar', async () => {
+  it('subscriptions: charges with their rejection reason and the companies to review', async () => {
     const { queries } = renderApp('/platform/subscriptions')
     expect(await screen.findByText('Fondos insuficientes')).toBeTruthy()
     await userEvent.selectOptions(screen.getByLabelText('Resultado'), 'Rechazados')
@@ -282,7 +282,7 @@ describe('pantallas del panel', () => {
     expect(await screen.findByText('25/12/2026')).toBeTruthy()
   })
 
-  it('el registro dice quién, qué y por qué', async () => {
+  it('the log says who, what and why', async () => {
     renderApp('/platform/accesses')
     server.use(http.get(apiUrl('/platform/accesses'), () => ok(page([
       { id: 'a1', occurredAt: '2026-12-25T15:00:00Z', actorEmail: 'paula@example.com', action: 'COMPANY_OPENED', companyId: 2, companyName: 'Comercial Demo', reason: 'Reclamó un cobro' },

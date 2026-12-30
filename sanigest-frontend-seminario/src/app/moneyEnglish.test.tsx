@@ -118,7 +118,7 @@ it.each([
   ['/reports/606', 'Financial reports', '606 for November 2026'],
   ['/reports/607', 'Financial reports', '607 for November 2026'],
   ['/reports/it1', 'Financial reports', 'IT-1 for November 2026'],
-])('%s está en inglés', async (path, title, text) => {
+])('%s is in English', async (path, title, text) => {
   open(path)
   expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
   await main().findAllByText(text)
@@ -127,7 +127,7 @@ it.each([
   expect(leftInSpanish(allowed)).toEqual([])
 })
 
-it('el 608 está en inglés', async () => {
+it('the 608 is in English', async () => {
   open('/reports/608')
   expect(await screen.findByRole('heading', { name: '608 for November 2026' })).toBeTruthy()
   expect(screen.getByText(/numbers? go(es)? in the file, which must be uploaded to the DGII’s Oficina Virtual by 15\/12\/2026\.$/)).toBeTruthy()
@@ -135,7 +135,7 @@ it('el 608 está en inglés', async () => {
   expect(leftInSpanish([])).toEqual([])
 })
 
-it('sin alertas ni proyección en el plan, el dashboard lo dice en inglés', async () => {
+it('without alerts or projection in the plan, the dashboard says so in English', async () => {
   open('/dashboard', ['INSIGHTS_READ'])
   expect(await screen.findByRole('heading', { name: 'Sales forecast and alerts' })).toBeTruthy()
   await click('View monthly table')
@@ -149,14 +149,14 @@ it.each([
   ['/movements', 'View details', 'Recorded by'],
   ['/reports/606', 'Mark as filed', /^606 for November 2026\. Do this after submitting it/],
   ['/reports/month-closing', 'Close month', /^Nobody will be able to record/],
-])('en %s, la ventana de "%s" está en inglés', async (path, button, text) => {
+])('in %s, the "%s" dialog is in English', async (path, button, text) => {
   open(path)
   await click(button)
   await within(await screen.findByRole('dialog')).findByText(text)
   expect(leftInSpanish()).toEqual([])
 })
 
-it('las líneas del banco se concilian en inglés', async () => {
+it('bank lines are reconciled in English', async () => {
   open(STATEMENT)
   await importLines()
   cleanup()
@@ -175,7 +175,7 @@ it('las líneas del banco se concilian en inglés', async () => {
   expect(await screen.findByText(/^2 unreconciled bank lines between 01\/12\/2026 and 23\/12\/2026 will be deleted\./)).toBeTruthy()
 })
 
-it('la categoría se ve en inglés y se guarda en español', async () => {
+it('the category is shown in English and saved in Spanish', async () => {
   const bodies = open('/movements')
   await click('+ New transaction')
   const dialog = within(await screen.findByRole('dialog'))
@@ -190,7 +190,7 @@ it('la categoría se ve en inglés y se guarda en español', async () => {
   expect(bodies).toMatchObject([{ category: 'Comisiones bancarias', concept: 'Monthly fee' }])
 })
 
-it('un movimiento se ve en inglés y se imprime en español', async () => {
+it('a movement is shown in English and printed in Spanish', async () => {
   open('/movements')
   await userEvent.click(within((await main().findAllByText(/^Payment for FAC-/))[0].closest('tr')!).getByRole('button', { name: 'View details' }))
   const dialog = await screen.findByRole('dialog')
@@ -203,7 +203,7 @@ it('un movimiento se ve en inglés y se imprime en español', async () => {
   await within(dialog).findByText('Transaction details')
 })
 
-it('solo se traduce lo que puso el servidor', () => {
+it('only what the server wrote is translated', () => {
   const manual = Object.values(MANUAL_CATEGORIES).flat()
   expect(manual.map((c) => categoryLabel(c))).toEqual(['Owner contributions', 'Loan received', 'Bank interest', 'Other income',
     'Owner withdrawals', 'Loan repayment', 'Bank fees', 'Tax payments', 'Other expenses'])
@@ -215,7 +215,7 @@ it('solo se traduce lo que puso el servidor', () => {
   expect(monthLabel('2026-01')).toBe('January 2026')
 })
 
-it('un estado de cuenta en español o en inglés da los mismos datos, y ningún nombre vale para dos columnas', () => {
+it('a bank statement in Spanish or in English yields the same data, and no name stands for two columns', () => {
   const read = (cells: Record<string, string>) => {
     const { rows: [row], ignored } = readContent([Object.keys(cells), Object.values(cells)].map((c, i) => ({ number: i + 1, cells: c })), STATEMENT_COLUMNS)
     expect(ignored).toEqual([])

@@ -17,7 +17,7 @@ const book = (sheet: string, strings = '') => createZip({
 }).buffer
 
 describe('readXlsx', () => {
-  it('lee un libro guardado por Excel: textos compartidos, números, fórmulas y filas vacías', async () => {
+  it('reads a workbook saved by Excel: shared strings, numbers, formulas and empty rows', async () => {
     const file = readFileSync('src/test/clientes-excel.xlsx')
     const rows = await readXlsx(new Uint8Array(file).buffer)
     expect(rows.map((r) => r.number)).toEqual([1, 2, 3, 5])
@@ -27,7 +27,7 @@ describe('readXlsx', () => {
     expect(rows[3].cells[0]).toBe('Fórmula SRL')
   })
 
-  it('usa la primera hoja visible y los números como los muestra Excel', async () => {
+  it('uses the first visible sheet and the numbers as Excel shows them', async () => {
     const rows = await readXlsx(book('<row><c r="B1"><v>1250.5500000000002</v></c><c><v>1.13918205E8</v></c><c t="b"><v>1</v></c>'
       + '<c t="s"><v>0</v></c><c t="e"><v>#N/A</v></c><c><v>0.0000001</v></c></row><row r="9"><c t="inlineStr"><is><t> x </t></is></c></row><row r="10"/>',
     '<si><r><t>Ana </t></r><r><t>Pérez</t></r><rPh><t>no</t></rPh></si>'))
@@ -37,7 +37,7 @@ describe('readXlsx', () => {
     ])
   })
 
-  it('rechaza con un mensaje claro lo que no es un .xlsx', async () => {
+  it('rejects with a clear message what is not an .xlsx', async () => {
     const text = new TextEncoder().encode('Nombre;Documento\nAna;1')
     await expect(readXlsx(text.buffer)).rejects.toThrow(NOT_XLSX)
     await expect(readXlsx(new ArrayBuffer(0))).rejects.toThrow(NOT_XLSX)
@@ -48,7 +48,7 @@ describe('readXlsx', () => {
     await expect(readXlsx(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0]).buffer)).rejects.toThrow(PROTECTED_OR_OLD)
   })
 
-  it('se detiene ante un contenido que al descomprimirse ocupa demasiado', async () => {
+  it('stops at content that takes up too much space when decompressed', async () => {
     const bomb = deflateRawSync(new Uint8Array(40 * 1024 * 1024))
     const zip = createZip({ a: 'x'.repeat(bomb.length) })
     const view = new DataView(zip.buffer)
@@ -60,7 +60,7 @@ describe('readXlsx', () => {
 })
 
 describe('writeXlsx', () => {
-  it('escribe hojas que se vuelven a leer igual, con listas y caracteres especiales', async () => {
+  it('writes sheets that read back the same, with lists and special characters', async () => {
     const file = writeXlsx([
       { name: 'A & B', columns: [{ header: 'Nombre <1>', width: 10 }, { header: 'Tipo', width: 5, options: ['Sí', 'No'] }], rows: [['"Ñandú" & Cía', '']] },
       { name: 'Otra', columns: [{ header: 'X', width: 5 }] },

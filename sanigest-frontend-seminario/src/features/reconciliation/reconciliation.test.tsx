@@ -75,8 +75,8 @@ const table = () => screen.findByRole('table', { name: 'Líneas del estado de cu
 const rowOf = async (text: string) => (await within(await table()).findByText(text)).closest('tr') as HTMLElement
 const button = (row: HTMLElement, name: string) => within(row).getByRole('button', { name })
 
-describe('importar el estado de cuenta', () => {
-  it('desde ingresos y egresos: revisa, registra y muestra el período del archivo con sus coincidencias', async () => {
+describe('import the bank statement', () => {
+  it("from income and expenses: reviews, registers and shows the file's period with its matches", async () => {
     const { user, router } = setup('/movements')
     const [fee] = fees()
     await user.click(await screen.findByRole('link', { name: 'Conciliación bancaria' }))
@@ -104,7 +104,7 @@ describe('importar el estado de cuenta', () => {
     expect(within(await table()).getAllByText('Sin coincidencia')).toHaveLength(2)
   })
 
-  it('lee débito, crédito o monto con signo', () => {
+  it('reads debit, credit or a signed amount', () => {
     const parse = (values: object) => parseStatement({ date: '05/12/2026 10:33', description: ' Pago  de   luz ', reference: '', debit: '', credit: '', amount: '', ...values }, '2026-12-23')
     const amount = (values: object) => { const read = parse(values); return 'request' in read ? read.request.amount : read.errors }
     expect(parse({ debit: '1,250.5' })).toEqual({ request: { date: '2026-12-05', description: 'Pago de luz', reference: null, amount: '-1250.50', occurrence: 1 } })
@@ -116,7 +116,7 @@ describe('importar el estado de cuenta', () => {
     expect(Object.keys(amount({ amount: 'x', date: '24/12/2026' }) as object).sort()).toEqual(['amount', 'date'])
   })
 
-  it('el período cabe en lo que admite el servidor', () => {
+  it('the period fits what the server allows', () => {
     expect(periodOf([])).toBeNull()
     expect(periodOf(['2026-12-05', '2026-11-30'])).toEqual({ from: '2026-11-30', to: '2026-12-05' })
     const long = periodOf(['2025-01-01', '2026-04-30'])
@@ -126,8 +126,8 @@ describe('importar el estado de cuenta', () => {
   })
 })
 
-describe('conciliar', () => {
-  it('confirma la coincidencia, impide anular el movimiento y se deshace', async () => {
+describe('reconcile', () => {
+  it('confirms the match, prevents voiding the movement and can be undone', async () => {
     const { user, router } = setup()
     const [fee] = fees()
     await imported([[fee.date, 'COMISION', `-${fee.amount}`]])
@@ -149,7 +149,7 @@ describe('conciliar', () => {
     expect(await screen.findByText('No hay líneas conciliadas en este período.')).toBeTruthy()
   })
 
-  it('concilia de una vez todas las coincidencias', async () => {
+  it('reconciles every match at once', async () => {
     const { user } = setup()
     const [first, second] = fees()
     await imported([[first.date, 'UNA', `-${first.amount}`], [second.date, 'DOS', `-${second.amount}`], ['2026-12-20', 'OTRA', '-1.00']])
@@ -158,7 +158,7 @@ describe('conciliar', () => {
     expect(screen.queryByRole('button', { name: /^Conciliar \d/ })).toBeNull()
   })
 
-  it('una línea puede agrupar varios movimientos, solo si suman su importe', async () => {
+  it('a line can group several movements, only if they add up to its amount', async () => {
     const { user } = setup()
     const [first, second] = fees()
     const total = fromCents(signedCents(first.amount) + signedCents(second.amount))
@@ -178,7 +178,7 @@ describe('conciliar', () => {
     expect(await screen.findByText(NOTHING_PENDING)).toBeTruthy()
   })
 
-  it('registra el movimiento que faltaba con los datos del banco y lo concilia', async () => {
+  it("registers the missing movement with the bank's data and reconciles it", async () => {
     const { user } = setup()
     await imported([['2026-12-10', 'IMPUESTO 0.15%', '-37.50']])
     await user.click(button(await rowOf('IMPUESTO 0.15%'), 'Buscar movimiento'))
@@ -192,7 +192,7 @@ describe('conciliar', () => {
     expect(mockLedger(1).rows.at(-1)).toMatchObject({ type: 'EXPENSE', date: '2026-12-10', amount: '37.50', reference: 'Estado de cuenta 10/12/2026' })
   })
 
-  it('si otra persona se adelantó, avisa y actualiza la lista', async () => {
+  it('if someone else got there first, it warns and updates the list', async () => {
     const { user } = setup()
     const [fee] = fees()
     await imported([[fee.date, 'COMISION', `-${fee.amount}`]])
@@ -207,7 +207,7 @@ describe('conciliar', () => {
     await waitFor(() => expect(reads).toBe(1))
   })
 
-  it('elimina las líneas sin conciliar tras confirmarlo', async () => {
+  it('deletes the unreconciled lines after confirming', async () => {
     const { user } = setup()
     await imported([['2026-12-10', 'EQUIVOCADA', '-1.00']])
     await rowOf('EQUIVOCADA')
@@ -218,8 +218,8 @@ describe('conciliar', () => {
   })
 })
 
-describe('acceso y período', () => {
-  it('quien solo consulta no puede importar ni conciliar', async () => {
+describe('access and period', () => {
+  it('someone who only views can neither import nor reconcile', async () => {
     const { router } = setup(PATH, { permissions: VIEWER })
     await imported([['2026-12-10', 'CARGO', '-1.00']])
     const row = await rowOf('CARGO')
@@ -229,18 +229,18 @@ describe('acceso y período', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: /acceso/i })).toBeTruthy())
   })
 
-  it('sin el plan Pro lo explica y no ofrece nada', async () => {
+  it('without the Pro plan it explains it and offers nothing', async () => {
     setup(PATH, { included: false })
     expect(await screen.findByText(NOT_INCLUDED)).toBeTruthy()
     expect(screen.queryByRole('link', { name: IMPORT_LABEL })).toBeNull()
   })
 
-  it.each([['from=2026-12-20&to=2026-12-01', RANGE_ERROR], ['from=2026-01-01&to=2026-12-01', TOO_LONG]])('%s no llega al servidor', async (dates, message) => {
+  it.each([['from=2026-12-20&to=2026-12-01', RANGE_ERROR], ['from=2026-01-01&to=2026-12-01', TOO_LONG]])('%s does not reach the server', async (dates, message) => {
     setup(`/movements/reconciliation?account=${BANK}&${dates}`)
     expect(await screen.findByText(message)).toBeTruthy()
   })
 
-  it('una caja o una cuenta desconocida no tienen estado de cuenta', async () => {
+  it('a cash register or an unknown account has no bank statement', async () => {
     setup(`/movements/reconciliation/import?account=${accountIdOf(1, 'GENERAL_CASH')}`)
     expect(await screen.findByRole('heading', { name: /no encontrada/i })).toBeTruthy()
   })

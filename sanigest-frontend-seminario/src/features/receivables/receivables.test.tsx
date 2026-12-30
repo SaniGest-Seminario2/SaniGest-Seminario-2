@@ -90,8 +90,8 @@ async function formReady(user: ReturnType<typeof userEvent.setup>) {
   await user.click(within(dialog()).getByLabelText(/^Monto/))
 }
 
-describe('listado', () => {
-  it('encabezado, menú, indicadores, filtros y columnas de la maqueta, sin "Sin conexión al backend"', async () => {
+describe('list', () => {
+  it('header, menu, indicators, filters and columns from the mockup, without "Sin conexión al backend"', async () => {
     setup('/receivables')
     await screen.findByRole('table')
     expect(screen.getByRole('heading', { level: 1, name: 'Cuentas por cobrar' })).toBeTruthy()
@@ -113,7 +113,7 @@ describe('listado', () => {
     expect(screen.queryByText(MOCK_BADGE)).toBeNull()
   })
 
-  it('una fila vencida dice "vencida hace N días" en rojo, con NCF bajo el número', async () => {
+  it('an overdue row says "vencida hace N días" in red, with the NCF below the number', async () => {
     setup('/receivables')
     const row = (await screen.findByText('FAC-900011')).closest('tr') as HTMLElement
     expect(within(row).getByText('B0100090011')).toBeTruthy()
@@ -121,7 +121,7 @@ describe('listado', () => {
     expect(within(row).getByText('Vencida')).toBeTruthy()
   })
 
-  it('filtros en la URL: estado, clic en un tramo (y otro clic lo quita) e "Incluir pagadas"', async () => {
+  it('filters in the URL: status, click on a bucket (and another click removes it) and "Incluir pagadas"', async () => {
     const { router, user } = setup('/receivables')
     await screen.findByText('Mostrando 13 de 13 registros')
     await user.selectOptions(select('Estado'), 'Vencida')
@@ -129,13 +129,13 @@ describe('listado', () => {
     expect((screen.getByLabelText(INCLUDE_PAID) as HTMLInputElement).disabled).toBe(true)
     await user.selectOptions(select('Estado'), 'Todos')
 
-    const tramo = screen.getByRole('button', { name: /31–60 días/ })
-    await user.click(tramo)
+    const bucket = screen.getByRole('button', { name: /31–60 días/ })
+    await user.click(bucket)
     expect(search(router).get('aging')).toBe('D31_60')
-    expect(tramo.getAttribute('aria-pressed')).toBe('true')
+    expect(bucket.getAttribute('aria-pressed')).toBe('true')
     expect(select('Antigüedad').value).toBe('D31_60')
     expect(await screen.findByText('Mostrando 2 de 2 registros')).toBeTruthy()
-    await user.click(tramo)
+    await user.click(bucket)
     expect(search(router).get('aging')).toBeNull()
 
     await user.click(screen.getByLabelText(INCLUDE_PAID))
@@ -143,14 +143,14 @@ describe('listado', () => {
     expect(await screen.findByText('Mostrando 15 de 15 registros')).toBeTruthy()
   })
 
-  it('al abrir con filtros en la URL, los aplica (cliente incluido)', async () => {
+  it('on opening with filters in the URL, it applies them (customer included)', async () => {
     setup('/receivables?customerId=00000000-0000-4000-9000-000100000000&status=PENDING')
     expect(await screen.findByText('Mostrando 2 de 2 registros')).toBeTruthy()
     expect(screen.getAllByRole('row').slice(1).every((tr) => within(tr).queryByText('Sarai Rodríguez'))).toBe(true)
     expect(select('Estado').value).toBe('PENDING')
   })
 
-  it('"Ver detalle" lleva a la ficha', async () => {
+  it('"Ver detalle" leads to the detail page', async () => {
     const { router, user } = setup('/receivables')
     const row = (await screen.findByText('FAC-900001')).closest('tr') as HTMLElement
     await user.click(within(row).getByRole('link', { name: 'Ver detalle' }))
@@ -159,8 +159,8 @@ describe('listado', () => {
   })
 })
 
-describe('ficha', () => {
-  it('indicadores, datos, historial y enlace a la factura (con backend real)', async () => {
+describe('detail page', () => {
+  it('indicators, data, history and link to the invoice (with the real backend)', async () => {
     setup(`/receivables/${PARTIAL}`)
     await screen.findByRole('heading', { name: 'FAC-900003 · Ana Pérez 1' })
     expect(indicator('Total')).toBe('RD$ 11,505.00')
@@ -177,14 +177,14 @@ describe('ficha', () => {
     expect(screen.getByRole('link', { name: 'Volver al listado' }).getAttribute('href')).toBe('/receivables')
   })
 
-  it('sin cobros: "Aún no hay cobros registrados"', async () => {
+  it('without collections: "Aún no hay cobros registrados"', async () => {
     setup(`/receivables/${FIRST}`)
     expect(await screen.findByText(NO_PAYMENTS)).toBeTruthy()
   })
 })
 
-describe('mock autónomo', () => {
-  it('marca "Datos de prueba" y deshabilita los enlaces a las facturas', async () => {
+describe('standalone mock', () => {
+  it('marks "Datos de prueba" and disables the links to the invoices', async () => {
     vi.stubEnv('VITE_MOCK_RECEIVABLES', 'true')
     const { user } = setup('/receivables')
     const number = await screen.findByText('FAC-900001')
@@ -198,13 +198,13 @@ describe('mock autónomo', () => {
     expect(viewInvoice.disabled).toBe(true)
   })
 
-  it('con el backend real, el número enlaza a la factura', async () => {
+  it('with the real backend, the number links to the invoice', async () => {
     setup('/receivables')
     expect((await screen.findByRole('link', { name: 'FAC-900001' })).getAttribute('href')).toBe(`/invoices/${FIRST}`)
   })
 })
 
-describe('registrar cobro', () => {
+describe('register collection', () => {
   async function openFromDetail(user: ReturnType<typeof userEvent.setup>) {
     await screen.findByRole('heading', { name: 'FAC-900001 · Sarai Rodríguez' })
     const opener = screen.getByRole('button', { name: 'Registrar cobro' })
@@ -215,7 +215,7 @@ describe('registrar cobro', () => {
   const amount = () => within(dialog()).getByLabelText(/^Monto/) as HTMLInputElement
   const submit = () => within(dialog()).getByRole('button', { name: 'Registrar cobro' }) as HTMLButtonElement
 
-  it('por defecto el saldo completo y hoy; muestra el saldo después y bloquea un monto mayor que el saldo', async () => {
+  it('by default the full balance and today; shows the balance after and blocks an amount greater than the balance', async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
     // With the focus inside, the amount is shown without formatting.
@@ -239,7 +239,7 @@ describe('registrar cobro', () => {
     expect(submit().disabled).toBe(false)
   })
 
-  it('el cliente retuvo: primero el pago con retención y luego solo la constancia, sin cuenta', async () => {
+  it('the customer withheld: first the payment with withholding and then only the certificate, without an account', async () => {
     const bodies: Record<string, unknown>[] = []
     const { user } = setup(`/receivables/${FIRST}`)
     server.use(http.post(apiUrl(`/companies/1/invoices/${FIRST}/payments`), async ({ request }) => { bodies.push(await request.clone().json() as Record<string, unknown>) }))
@@ -271,7 +271,7 @@ describe('registrar cobro', () => {
     expect(await screen.findByText('Solo retención')).toBeTruthy()
   })
 
-  it('la cuenta es obligatoria; se propone solo si es la única del tipo del método', async () => {
+  it("the account is required; it is proposed only if it is the only one of the method's type", async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
     const account = () => within(dialog()).getByLabelText(/^Cuenta/) as HTMLSelectElement
@@ -288,7 +288,7 @@ describe('registrar cobro', () => {
     expect(account().value).toBe(accountIdOf(1, 'BANRESERVAS'))
   })
 
-  it('si las cuentas no cargan, avisa y permite reintentar', async () => {
+  it('if the accounts do not load, it warns and allows retrying', async () => {
     let failing = true
     const { user } = setup(`/receivables/${FIRST}`)
     server.use(http.get(apiUrl('/companies/1/money-accounts'), () => (failing ? fail(503) : undefined)))
@@ -300,7 +300,7 @@ describe('registrar cobro', () => {
     expect(await within(dialog()).findByRole('option', { name: 'Caja general' })).toBeTruthy()
   })
 
-  it('en efectivo dice si el dinero contará en el arqueo', async () => {
+  it('with cash it says whether the money will count in the cash count', async () => {
     vi.stubEnv('VITE_FEATURE_CASH', 'true')
     let session: unknown = null
     const { user } = setup(`/receivables/${FIRST}`)
@@ -317,7 +317,7 @@ describe('registrar cobro', () => {
     expect(await within(dialog()).findByText(inShift('CAJ-000009'))).toBeTruthy()
   })
 
-  it('la referencia es obligatoria con transferencia y no se pide en efectivo', async () => {
+  it('the reference is required with a transfer and not asked for with cash', async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
     expect(within(dialog()).queryByLabelText(/^Referencia/)).toBeNull()
@@ -326,7 +326,7 @@ describe('registrar cobro', () => {
     expect(await within(dialog()).findByText('Es obligatoria con transferencia o cheque')).toBeTruthy()
   })
 
-  it('doble clic: un solo cobro; tras el éxito, toast, cierra y refresca saldo e historial', async () => {
+  it('double click: a single collection; after success, toast, closes and refreshes balance and history', async () => {
     const keys: (string | null)[] = []
     const { user } = setup(`/receivables/${FIRST}`)
     server.use(http.post(PAYMENTS_URL, ({ request }) => { keys.push(request.headers.get('Idempotency-Key')) }))
@@ -342,7 +342,7 @@ describe('registrar cobro', () => {
     expect(screen.getByText('Usuario de prueba')).toBeTruthy()
   })
 
-  it('409 por versión: relee, avisa, conserva el monto y reintenta con una clave nueva', async () => {
+  it('409 by version: refetches, warns, keeps the amount and retries with a new key', async () => {
     const keys: (string | null)[] = []
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
@@ -361,7 +361,7 @@ describe('registrar cobro', () => {
     expect(keys[1]).not.toBe(keys[0])
   })
 
-  it('409 con la factura ya pagada: cierra el modal y avisa', async () => {
+  it('409 with the invoice already paid: closes the modal and warns', async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
     await payElsewhere(FIRST, '18500.00')
@@ -370,7 +370,7 @@ describe('registrar cobro', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('409: el monto escrito se revalida contra el saldo nuevo', async () => {
+  it('409: the typed amount is revalidated against the new balance', async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
     await payElsewhere(FIRST, '8500.00')
@@ -382,7 +382,7 @@ describe('registrar cobro', () => {
     expect(submit().disabled).toBe(true)
   })
 
-  it('cuerpo exacto del POST: solo el contrato, con invoiceVersion y null en lo vacío', async () => {
+  it('exact POST body: only the contract, with invoiceVersion and null where empty', async () => {
     const bodies: unknown[] = []
     const { user } = setup(`/receivables/${FIRST}`)
     server.use(http.post(PAYMENTS_URL, async ({ request }) => { bodies.push(await request.clone().json()) }))
@@ -394,7 +394,7 @@ describe('registrar cobro', () => {
     expect(bodies).toEqual([{ amount: '500.00', paymentDate: todayIso(), method: 'CASH', account: ACCOUNT, reference: null, notes: null, invoiceVersion: expect.any(Number) as number }])
   })
 
-  it('la respuesta del POST actualiza el detalle en caché sin esperar la relectura, e invalida la factura', async () => {
+  it('the POST response updates the cached detail without waiting for the refetch, and invalidates the invoice', async () => {
     let invoiceReads = 0
     const { store, user } = setup(`/receivables/${FIRST}`)
     server.use(http.get(apiUrl(`/companies/1/invoices/${FIRST}`), () => { invoiceReads += 1; return ok({ id: FIRST }) }))
@@ -415,7 +415,7 @@ describe('registrar cobro', () => {
     invoice.unsubscribe()
   })
 
-  it('504: "Reintentar" repite el cobro con la misma Idempotency-Key, sin duplicarlo', async () => {
+  it('504: "Reintentar" repeats the collection with the same Idempotency-Key, without duplicating it', async () => {
     const keys: (string | null)[] = []
     const { user } = setup(`/receivables/${FIRST}`)
     server.use(http.post(PAYMENTS_URL, ({ request }) => {
@@ -432,7 +432,7 @@ describe('registrar cobro', () => {
     expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
   })
 
-  it('cada apertura del modal usa una clave nueva', async () => {
+  it('each opening of the modal uses a new key', async () => {
     const keys: (string | null)[] = []
     const { user } = setup(`/receivables/${FIRST}`)
     server.use(http.post(PAYMENTS_URL, ({ request }) => { keys.push(request.headers.get('Idempotency-Key')) }))
@@ -450,7 +450,7 @@ describe('registrar cobro', () => {
     expect(new Set(keys).size).toBe(2)
   })
 
-  it('foco: entra en el monto, Escape cierra y vuelve al botón que lo abrió', async () => {
+  it('focus: enters on the amount, Escape closes and returns to the button that opened it', async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await screen.findByRole('heading', { name: 'FAC-900001 · Sarai Rodríguez' })
     const opener = screen.getByRole('button', { name: 'Registrar cobro' })
@@ -462,7 +462,7 @@ describe('registrar cobro', () => {
     expect(document.activeElement).toBe(opener)
   })
 
-  it('desde el listado: solo en filas con saldo, y el toast al terminar', async () => {
+  it('from the list: only on rows with a balance, and the toast at the end', async () => {
     const { user } = setup('/receivables?includePaid=true')
     await screen.findByText('Mostrando 15 de 15 registros')
     const paidRow = within(screen.getByRole('table')).getAllByText('Pagada')[0].closest('tr') as HTMLElement
@@ -476,13 +476,13 @@ describe('registrar cobro', () => {
   })
 })
 
-describe('recordatorio de cobro', () => {
+describe('collection reminder', () => {
   const open = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(await screen.findByRole('button', { name: 'Enviar recordatorio' }))
     return within(screen.getByRole('dialog', { name: 'Enviar recordatorio de pago' }))
   }
 
-  it('se envía al correo del cliente, avisa a cuál y no deja enviar otro hoy', async () => {
+  it("is sent to the customer's email, says which one and does not allow sending another today", async () => {
     const { user } = setup(`/receivables/${FIRST}`, { permissions: ACCOUNTANT })
     const bodies: unknown[] = []
     server.events.on('request:start', ({ request }) => {
@@ -499,7 +499,7 @@ describe('recordatorio de cobro', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Enviar recordatorio' }).disabled).toBe(true)
   })
 
-  it('un rechazo se explica en el diálogo', async () => {
+  it('a rejection is explained in the dialog', async () => {
     const { user } = setup(`/receivables/${FIRST}`, { permissions: ACCOUNTANT })
     server.use(http.post(apiUrl(`/companies/1/receivables/${FIRST}/reminders`),
       () => fail(400, 'Error de validación', 'customerId: El cliente no tiene correo. Agrégalo en su ficha')))
@@ -508,7 +508,7 @@ describe('recordatorio de cobro', () => {
     expect(await box.findByText('El cliente no tiene correo. Agrégalo en su ficha')).toBeTruthy()
   })
 
-  it('no aparece sin permiso ni en una cuenta pagada', async () => {
+  it('does not appear without permission or on a paid account', async () => {
     setup(`/receivables/${FIRST}`)
     await screen.findByRole('button', { name: 'Registrar cobro' })
     expect(screen.queryByRole('button', { name: 'Enviar recordatorio' })).toBeNull()
@@ -519,12 +519,12 @@ describe('recordatorio de cobro', () => {
   })
 })
 
-describe('recordatorios automáticos', () => {
+describe('automatic reminders', () => {
   const NAME = 'Recordatorios automáticos'
   const box = () => within(screen.getByRole('dialog', { name: NAME }))
   const checkbox = async (label: string) => await box().findByLabelText<HTMLInputElement>(label)
 
-  it('se eligen los días, se guardan y se pueden desactivar', async () => {
+  it('the days are chosen, saved and can be turned off', async () => {
     const { user } = setup('/receivables', { permissions: ACCOUNTANT })
     await user.click(await screen.findByRole('button', { name: NAME }))
     expect((await checkbox('El día que vence')).checked).toBe(false)
@@ -542,7 +542,7 @@ describe('recordatorios automáticos', () => {
     expect(await screen.findByText('Recordatorios automáticos desactivados')).toBeTruthy()
   })
 
-  it('sin el plan Pro lo explica y solo deja quitar días', async () => {
+  it('without the Pro plan it explains it and only allows removing days', async () => {
     const { user } = setup('/receivables', { permissions: ACCOUNTANT })
     server.use(http.get(apiUrl('/companies/1/receivables/reminder-schedule'), () => ok({ days: [7], included: false })))
     await user.click(await screen.findByRole('button', { name: NAME }))
@@ -551,21 +551,21 @@ describe('recordatorios automáticos', () => {
     expect(box().getByText('Los recordatorios de cobro por correo son del plan Pro.')).toBeTruthy()
   })
 
-  it('sin RECEIVABLES_MANAGE no aparece', async () => {
+  it('does not appear without RECEIVABLES_MANAGE', async () => {
     setup('/receivables')
     await screen.findByText('Mostrando 13 de 13 registros')
     expect(screen.queryByRole('button', { name: NAME })).toBeNull()
   })
 })
 
-describe('permisos', () => {
-  it('CASHIER: ve y cobra', async () => {
+describe('permissions', () => {
+  it('CASHIER: views and collects', async () => {
     setup(`/receivables/${FIRST}`, { permissions: CASHIER })
     expect(await screen.findByRole('button', { name: 'Registrar cobro' })).toBeTruthy()
     expect(screen.getByText(NO_PAYMENTS)).toBeTruthy()
   })
 
-  it.each([['BILLER', BILLER], ['ACCOUNTANT', ACCOUNTANT], ['VIEWER', VIEWER]])('%s: ve el listado y la ficha, pero no cobra', async (_role, permissions) => {
+  it.each([['BILLER', BILLER], ['ACCOUNTANT', ACCOUNTANT], ['VIEWER', VIEWER]])('%s: sees the list and the detail page, but does not collect', async (_role, permissions) => {
     setup('/receivables', { permissions })
     await screen.findByText('Mostrando 13 de 13 registros')
     expect(screen.queryByRole('button', { name: 'Registrar cobro' })).toBeNull()
@@ -575,29 +575,29 @@ describe('permisos', () => {
     expect(screen.getByText(NO_PAYMENTS)).toBeTruthy()
   })
 
-  it('sin PAYMENTS_READ: no ve el historial, sino un aviso', async () => {
+  it('without PAYMENTS_READ: does not see the history, but a notice', async () => {
     setup(`/receivables/${PARTIAL}`, { permissions: ['RECEIVABLES_READ'] })
     expect(await screen.findByText(NO_PAYMENTS_ACCESS)).toBeTruthy()
     expect(screen.queryByText('REC-000001')).toBeNull()
   })
 
-  it('sin RECEIVABLES_READ: sin menú y "Sin acceso"; con el flag apagado, "Página no encontrada"', async () => {
+  it('without RECEIVABLES_READ: no menu and "Sin acceso"; with the flag off, "Página no encontrada"', async () => {
     setup('/receivables', { permissions: ['INVOICES_READ'] })
     expect(await screen.findByRole('heading', { name: /acceso/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Cuentas por cobrar' })).toBeNull()
   })
 
-  it('con el flag apagado, la ruta no existe', async () => {
+  it('with the flag off, the route does not exist', async () => {
     vi.stubEnv('VITE_FEATURE_RECEIVABLES', 'false')
     setup('/receivables')
     expect(await screen.findByText(/no encontrada/i)).toBeTruthy()
   })
 })
 
-describe('contrato del backend', () => {
+describe('backend contract', () => {
   const LIST_URL = apiUrl('/companies/1/receivables')
 
-  it('includePaid solo sin status; los filtros van a la petición', async () => {
+  it('includePaid only without status; the filters go to the request', async () => {
     const urls: URL[] = []
     const { user } = setup('/receivables?includePaid=true&aging=D1_30')
     server.use(http.get(LIST_URL, ({ request }) => { urls.push(new URL(request.url)) }))
@@ -611,7 +611,7 @@ describe('contrato del backend', () => {
     await waitFor(() => expect(urls.at(-1)?.searchParams.get('aging')).toBe('D61_90'))
   })
 
-  it('muestra daysOverdue y los tramos del servidor sin recalcularlos', async () => {
+  it("shows the server's daysOverdue and buckets without recalculating them", async () => {
     const zero = '0.00'
     setup('/receivables')
     server.use(http.get(LIST_URL, () => ok({
@@ -630,7 +630,7 @@ describe('contrato del backend', () => {
     expect(indicator('1–30 días')).toBe('RD$ 0.00')
   })
 
-  it('404: "No es una cuenta por cobrar", con "Ver factura" si existe en facturación', async () => {
+  it('404: "No es una cuenta por cobrar", with "Ver factura" if it exists in invoicing', async () => {
     const CASH_INVOICE = '00000000-0000-4000-a000-00000000cafe'
     server.use(http.get(apiUrl(`/companies/1/invoices/${CASH_INVOICE}`), () => ok({ id: CASH_INVOICE })))
     setup(`/receivables/${CASH_INVOICE}`)
@@ -638,7 +638,7 @@ describe('contrato del backend', () => {
     expect((await screen.findByRole('link', { name: 'Ver factura' })).getAttribute('href')).toBe(`/invoices/${CASH_INVOICE}`)
   })
 
-  it('404 de un id que tampoco es factura: sin "Ver factura"', async () => {
+  it('404 for an id that is not an invoice either: no "Ver factura"', async () => {
     const MISSING = '00000000-0000-4000-a000-00000000dead'
     server.use(http.get(apiUrl(`/companies/1/invoices/${MISSING}`), () => fail(404)))
     setup(`/receivables/${MISSING}`)
@@ -646,13 +646,13 @@ describe('contrato del backend', () => {
     expect(screen.queryByRole('link', { name: 'Ver factura' })).toBeNull()
   })
 
-  it('sin INVOICES_READ el número de documento no enlaza', async () => {
+  it('without INVOICES_READ the document number does not link', async () => {
     setup('/receivables', { permissions: ['RECEIVABLES_READ', 'PAYMENTS_READ', 'CUSTOMERS_READ'] })
     const number = await screen.findByText('FAC-900001')
     expect(number.closest('a')).toBeNull()
   })
 
-  it('sin PAYMENTS_READ, aunque payments llegue vacío, el aviso es de permiso y no el estado vacío', async () => {
+  it('without PAYMENTS_READ, even if payments comes empty, the notice is about permission and not the empty state', async () => {
     setup(`/receivables/${FIRST}`, { permissions: ['RECEIVABLES_READ', 'INVOICES_READ'] })
     expect(await screen.findByText(NO_PAYMENTS_ACCESS)).toBeTruthy()
     expect(screen.queryByText(NO_PAYMENTS)).toBeNull()
@@ -665,10 +665,10 @@ function cleanupAndOpen(entry: string, permissions: string[]) {
   setup(entry, { permissions })
 }
 
-describe('antigüedad por cliente', () => {
+describe('aging by customer', () => {
   const READER = ['RECEIVABLES_READ', 'CUSTOMERS_READ']
 
-  it('del listado al reporte: una fila por cliente y los mismos totales', async () => {
+  it('from the list to the report: one row per customer and the same totals', async () => {
     const { router, user } = setup('/receivables')
     await screen.findByRole('table')
     await waitFor(() => expect(indicator('Saldo pendiente')).toMatch(/^RD/))
@@ -683,7 +683,7 @@ describe('antigüedad por cliente', () => {
     expect(new Set(names).size).toBe(names.length)
   })
 
-  it('un importe abre el listado con ese cliente y ese tramo', async () => {
+  it('an amount opens the list with that customer and that bucket', async () => {
     const { router, user } = setup('/receivables/by-customer')
     await screen.findByText(/^Saldos al /)
     const amount = screen.getAllByRole('link').find((a) => a.getAttribute('href')?.includes('aging=D31_60')) as HTMLElement
@@ -694,7 +694,7 @@ describe('antigüedad por cliente', () => {
     await waitFor(() => expect(indicator('Saldo pendiente')).toBe(text))
   })
 
-  it('"Exportar CSV" exige REPORTS_EXPORT y lleva la fecha de los saldos', async () => {
+  it('"Exportar CSV" requires REPORTS_EXPORT and carries the date of the balances', async () => {
     setup('/receivables/by-customer', { permissions: READER })
     await screen.findByText(/^Saldos al /)
     expect(screen.queryByRole('button', { name: 'Exportar CSV' })).toBeNull()
@@ -714,7 +714,7 @@ describe('antigüedad por cliente', () => {
     click.mockRestore()
   })
 
-  it('sin permiso no se abre', async () => {
+  it('does not open without permission', async () => {
     setup('/receivables/by-customer', { permissions: ['CUSTOMERS_READ'] })
     await waitFor(() => expect(screen.queryByRole('table')).toBeNull())
     expect(screen.queryByRole('heading', { name: 'Antigüedad por cliente' })).toBeNull()

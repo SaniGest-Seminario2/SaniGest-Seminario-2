@@ -81,14 +81,14 @@ it.each([
   ['/products/new', 'Products and services', 'Inventory control'],
   ['/products/count', 'Stock count', 'Counted'],
   ['/products/import', 'Import products and services', 'Prepare your file'],
-])('%s está en inglés', async (path, title, text) => {
+])('%s is in English', async (path, title, text) => {
   open(path)
   expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
   await main().findAllByText(text)
   expect(leftInSpanish()).toEqual([])
 })
 
-it('la ficha de un producto, su ajuste y su edición están en inglés', async () => {
+it("a product's detail page, adjustment and edit form are in English", async () => {
   open('/products/00000000-0000-4000-a000-000100000003')
   await main().findByText('Gross margin')
   expect(leftInSpanish()).toEqual([])
@@ -106,7 +106,7 @@ it('la ficha de un producto, su ajuste y su edición están en inglés', async (
   expect(leftInSpanish()).toEqual([])
 })
 
-it('el país se ve en inglés y se guarda en español', async () => {
+it('the country is shown in English and saved in Spanish', async () => {
   open('/customers/new')
   const country = await main().findByLabelText(/^Country/) as HTMLSelectElement
   expect(country.selectedOptions[0].text).toBe('Dominican Republic')
@@ -120,7 +120,7 @@ const read = <F extends string>(columns: readonly ImportColumn<F>[], cells: Reco
   return row.values
 }
 
-it('un archivo en español o en inglés da los mismos datos', () => {
+it('a file in Spanish or in English yields the same data', () => {
   const customers = ([
     { 'Nombre o razón social': 'Ana SRL', 'Tipo de cliente': 'Persona jurídica', RNC: '401-00755-1', Teléfono: '809-555-1234', País: 'República Dominicana', 'Comprobante habitual': 'Crédito fiscal', 'Condición de pago': 'Ambas', Categoría: 'Mayorista', Estado: 'Inactivo' },
     { 'Name or company name': 'Ana SRL', 'Customer type': 'Company', 'Tax ID': '401-00755-1', Phone: '809-555-1234', Country: 'Dominican Republic', 'Usual tax receipt': 'Tax credit', 'Payment terms': 'Both', Category: 'Wholesale', Status: 'Inactive' },
@@ -145,7 +145,7 @@ it('un archivo en español o en inglés da los mismos datos', () => {
 
 it.each([
   ['customers', CUSTOMER_COLUMNS], ['suppliers', SUPPLIER_COLUMNS], ['products', PRODUCT_COLUMNS],
-] as const)('la plantilla de %s está en inglés, se puede leer y ningún nombre vale para dos cosas', (_name, columns) => {
+] as const)('the %s template is in English, can be read back, and no name stands for two things', (_name, columns) => {
   const all = columns as readonly ImportColumn[]
   const [sheet, help] = templateSheets('Sheet', all)
   expect([help.name, ...help.columns.map((c) => c.header)]).toEqual(['Instructions', 'Column', 'Required', 'What to enter', 'Example'])
@@ -162,7 +162,7 @@ it.each([
   for (const { options = [] } of all) expect(repeated(options.map((o) => [o.value, o.label, ...o.aliases ?? []]))).toEqual([])
 })
 
-it('importa un archivo en español con la pantalla en inglés', async () => {
+it('imports a Spanish file with the screen in English', async () => {
   open('/customers/import')
   server.use(http.post(apiUrl('/companies/1/customers/import'), () => ok({ newCount: 1, existingRows: [] })))
   const file = new File([writeXlsx([{

@@ -23,7 +23,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => { server.resetHandlers(); resetCashMock() })
 afterAll(() => { server.close(); vi.unstubAllEnvs(); localStorage.clear() })
 
-it('abre la caja en inglés, sin textos de Caja en español', async () => {
+it('opens the register in English, without Spanish register texts', async () => {
   vi.stubEnv('VITE_FEATURE_CASH', 'true')
   server.use(
     permissionsHandler({ 1: ['PAYMENTS_READ', 'PAYMENTS_CREATE', 'RECEIVABLES_READ'] }),

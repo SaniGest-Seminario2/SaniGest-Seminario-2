@@ -5,8 +5,8 @@ import es from './es/server'
 
 const CATALOG = new URL('../../../../SaniGest-Seminario-2/libraries/http-response/src/main/resources/error-messages.properties', import.meta.url)
 
-/** A code missing here would be seen in Spanish in the English application (`en/server.ts` does not compile without it). */
-it('los errores del servidor son los de su catálogo', () => {
+/** A code missing here would only give a generic message (`en/server.ts` does not compile without it). */
+it('the server errors are the ones in its catalog', () => {
   const lines = readFileSync(CATALOG, 'utf8').split(/\r?\n/).filter((line) => line !== '' && !line.startsWith('#'))
   const catalog = Object.fromEntries(lines.map((line) => {
     const at = line.indexOf('=')

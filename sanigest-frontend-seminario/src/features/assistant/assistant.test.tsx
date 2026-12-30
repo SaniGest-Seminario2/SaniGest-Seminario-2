@@ -38,15 +38,15 @@ async function openPanel(user: ReturnType<typeof userEvent.setup>) {
 }
 const input = () => screen.getByLabelText('Tu pregunta') as HTMLTextAreaElement
 
-describe('Asistente', () => {
-  it('no aparece con el flag apagado', async () => {
+describe('Assistant', () => {
+  it('does not appear with the flag off', async () => {
     vi.stubEnv('VITE_FEATURE_ASSISTANT', 'false')
     const { store } = setup()
     await waitFor(() => expect(JSON.stringify(store.getState())).toContain('COMPANY_READ'))
     expect(screen.queryByRole('button', { name: 'Asistente' })).toBeNull()
   })
 
-  it('sugiere preguntas al abrir y responde con el enlace a la pantalla', async () => {
+  it('suggests questions on opening and answers with the link to the screen', async () => {
     const { user, router } = setup()
     const panel = await openPanel(user)
     expect(document.activeElement).toBe(input())
@@ -57,7 +57,7 @@ describe('Asistente', () => {
     expect(within(panel).getByText('Hay 2 facturas vencidas por RD$ 3,540.00.')).toBeTruthy()
   })
 
-  it('una negativa siempre trae alternativas, y la incompleta se deja escrita para completarla', async () => {
+  it('a refusal always brings alternatives, and the incomplete one is left typed in to be completed', async () => {
     const { user } = setup()
     const panel = await openPanel(user)
     await user.type(input(), '¿Cuánto vendimos hoy?{Enter}')
@@ -70,7 +70,7 @@ describe('Asistente', () => {
     expect(input().value).toBe('Busca la factura FAC-000012')
   })
 
-  it('"¿Qué puedo preguntar?" muestra todos los temas del rol en cualquier momento', async () => {
+  it('"¿Qué puedo preguntar?" shows every topic of the role at any time', async () => {
     const { user } = setup()
     const panel = await openPanel(user)
     await user.type(input(), 'hola{Enter}')
@@ -81,7 +81,7 @@ describe('Asistente', () => {
     expect(within(panel).queryByRole('heading', { name: 'Facturas' })).toBeNull()
   })
 
-  it('envía el contexto anterior, bloquea mientras responde y no envía vacío', async () => {
+  it('sends the previous context, blocks while answering and does not send empty text', async () => {
     const { user } = setup()
     const bodies: unknown[] = []
     let release = () => {}
@@ -109,7 +109,7 @@ describe('Asistente', () => {
     ])
   })
 
-  it('muestra el límite de preguntas y permite reintentar en el mismo lugar', async () => {
+  it('shows the question limit and allows retrying in the same place', async () => {
     const { user } = setup()
     server.use(http.post(ASK, () => fail(429, 'Demasiadas solicitudes', 'Espera un minuto'), { once: true }))
     const panel = await openPanel(user)
@@ -121,7 +121,7 @@ describe('Asistente', () => {
     expect(within(panel).getAllByText('hola')).toHaveLength(1)
   })
 
-  it('sin proveedor configurado lo dice y no deja preguntar', async () => {
+  it('without a configured provider it says so and does not allow asking', async () => {
     const { user } = setup()
     server.use(http.get(apiUrl('/companies/:id/assistant/capabilities'), () => ok({ ...CAPABILITIES, available: false })))
     const panel = await openPanel(user)
@@ -130,7 +130,7 @@ describe('Asistente', () => {
     expect((within(panel).getByRole('button', { name: 'Enviar pregunta' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('muestra la respuesta como texto, sin interpretar HTML', async () => {
+  it('shows the answer as text, without interpreting HTML', async () => {
     const { user } = setup()
     server.use(http.post(ASK, () => ok({ answer: '<img src=x alt="mal">', outcome: 'ANSWERED', links: [], suggestions: [] })))
     const panel = await openPanel(user)
@@ -139,7 +139,7 @@ describe('Asistente', () => {
     expect(within(panel).queryByRole('img')).toBeNull()
   })
 
-  it('se cierra sin romper la app cuando scrollIntoView devuelve una promesa (Chrome y Edge recientes)', async () => {
+  it('closes without breaking the app when scrollIntoView returns a promise (recent Chrome and Edge)', async () => {
     const scroll = vi.fn(() => Promise.resolve())
     Element.prototype.scrollIntoView = scroll as unknown as Element['scrollIntoView']
     try {
@@ -155,7 +155,7 @@ describe('Asistente', () => {
     }
   })
 
-  it('Escape cierra y devuelve el foco sin perder la conversación; cambiar de empresa la borra', async () => {
+  it('Escape closes and returns the focus without losing the conversation; switching company clears it', async () => {
     const { user, store } = setup()
     await openPanel(user)
     await user.type(input(), 'hola{Enter}')
@@ -173,7 +173,7 @@ describe('Asistente', () => {
 })
 
 describe('historyOf', () => {
-  it('omite lo no respondido y respeta los límites del servidor', () => {
+  it('omits what was not answered and respects the server limits', () => {
     const answered = (id: number): Exchange =>
       ({ id, question: `p${id}`, answer: { answer: 'x'.repeat(5000), outcome: 'ANSWERED', links: [], suggestions: [] } })
     const history = historyOf([...Array.from({ length: 8 }, (_, i) => answered(i)), { id: 9, question: 'falló', error: 'e' }])

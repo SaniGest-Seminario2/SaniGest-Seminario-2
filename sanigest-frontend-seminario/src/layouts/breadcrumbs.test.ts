@@ -13,11 +13,11 @@ describe('breadcrumbsOf', () => {
     expect(breadcrumbsOf(pathname, module)).toEqual(expected)
   })
 
-  it('una nota de crédito cuelga de su factura', () => {
+  it('a credit note hangs from its invoice', () => {
     expect(breadcrumbsOf('/invoices/9/credit-notes/2', '/invoices')).toEqual([{ label: 'Detalle', to: '/invoices/9' }, { label: 'Nota de crédito' }])
   })
 
-  it('los módulos con pestañas a la vista no las repiten', () => {
+  it('modules with tabs in view do not repeat them', () => {
     expect(breadcrumbsOf('/team/members', '/team')).toEqual([])
     expect(breadcrumbsOf('/reports/606', '/reports')).toEqual([])
   })
