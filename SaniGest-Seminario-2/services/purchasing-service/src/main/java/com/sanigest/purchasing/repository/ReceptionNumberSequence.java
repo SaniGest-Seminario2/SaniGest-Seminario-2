@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Sequence of receipts of goods per company ({@code RCP-000001}) in
- * {@code purchase_reception_sequences} (db/purchases.sql). Same atomic mechanism as
+ * {@code purchase_reception_sequences}. Same atomic mechanism as
  * {@link PurchaseNumberSequence}. The unique index {@code uk_purchase_receptions_company_number} is
  * the final guarantee.
  */

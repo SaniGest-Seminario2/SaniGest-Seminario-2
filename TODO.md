@@ -184,6 +184,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | D10 | Two languages: Spanish for Spanish-speaking countries, English for all others | User's decision. See [Languages](#languages) |
 | D11 | Java for transactional services, Python for data, files and AI. No rewrite of what already works | See [Technology per service](#technology-per-service) |
 | D12 | Keep Keycloak for sign-in; do not move to Amazon Cognito. Roles and permissions stay in company-service with either one | A person can be OWNER of one company and CASHIER in another, which Cognito does not solve either. Keycloak runs on a laptop, in the end-to-end tests and on a customer's own server; Cognito does not, and it does not export passwords. Review if operating Keycloak takes real time every month |
+| D13 | Real emails go out through **Amazon SES, over standard SMTP**. Resend is plan B if AWS delays or rejects the account. Dev stays on Mailpit until there is a domain | Chosen by the user on 2026-12-30. SaniGest already runs on AWS and SES charges per email. With SMTP, changing provider is configuration, not code. See `OPS-04` |
 
 ### Open: ask the user
 
@@ -266,6 +267,14 @@ Each step has a condition. Do not take a step before its condition is met: every
 | **2. Ready for customers** | Before the first customer, when the user says so | The same EC2 with Docker Compose, PostgreSQL on Amazon RDS with automatic backups, and logs, metrics and alerts (`OPS-01`) |
 | **3. ECS Fargate** | An outage costs customers money, or one server is no longer enough after measuring | Several copies of each service and deployments without downtime. Needs step 2 and a decision on where Kafka and Keycloak run |
 | **4. Kubernetes** | At least one: a large customer requires installing it on their own servers; more than one cloud is needed; or someone is dedicated to operating it | EKS or the customer's cluster. The EKS control plane alone costs about 73 USD per month, before any machine |
+
+Other AWS services, reviewed on 2026-12-30 (prices are approximate: confirm them on the AWS page before contracting):
+
+| Service | Recommendation | Why |
+|---|---|---|
+| **RDS** (PostgreSQL) | Yes, in step 2 | Automatic backups, which do not exist today, and it frees memory on the server. One instance with one database per service: about 28 USD per month for a `db.t4g.small` with 30 GB, without a standby copy |
+| **API Gateway** | No | It does not replace `gateway-service`, which translates REST to gRPC, checks the session, limits requests and combines reports. It would add a cost and a hop |
+| **ElastiCache** (Redis) | Not before step 3 | Redis is only a cache here: if it goes down, the application keeps working. A shared cache makes sense with several copies of each service. From about 9 USD per month |
 
 Logs, metrics and traces, chosen by the user on 2026-12-30:
 
@@ -509,7 +518,7 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **How:** migrations in `resources/db/migration/V1__baseline.sql`, `V2__….sql`. `V1` is the real schema (`pg_dump --schema-only`) of a database that already ran the current version, scripts included. Use `baselineOnMigrate` with version 1 for databases that exist, and `ddl-auto=validate` always.
   - `libraries/outbox` has its own `sanigest-outbox.sql`: each service copies it into its own migration.
   - **Order:** customer-service (one script), then user, notification, catalog, purchasing, company and billing. One PR per service. New services start with Flyway.
-  - **Progress:** [x] customer · [x] user · [x] notification · [x] catalog · [ ] purchasing · [ ] company · [ ] billing.
+  - **Progress:** [x] customer · [x] user · [x] notification · [x] catalog · [x] purchasing · [ ] company · [ ] billing.
   - `customer-service` is the model: `V1__baseline.sql`, `before-flyway.sql` (frozen dump with rows) and `SchemaMigrationTest`. In the frozen dump write the enum CHECKs with `IN (...)`: PostgreSQL stores the text of a reloaded dump in another form, and the comparison would fail.
   - A merged migration is never edited: a mistake is fixed with another one. A migration that rewrites a large table says how long it takes.
   - Done when: for each service, a test creates the database from zero, another upgrades one with data without losing rows, both end with the same schema, and the service does not start if the schema does not match.
@@ -998,14 +1007,14 @@ Each one needs `FND-03` and stays off by default. Build one only when a prospect
 
 ### Current state
 
-- Dev was last deployed on 2026-12-25 and is more than 30 PRs behind `main`.
+- Dev was last deployed on 2026-12-30. The server is off.
 - The EC2 is **off** (about 6 USD a month fixed; about 0.10 USD more per hour while on). GitHub → Actions → **Power** → `start` / `stop`. It takes 7 to 10 minutes to start.
 - To deploy: PR to `main`, then PR from `main` to `release-dev`. **Merging the second one turns on the EC2.** Always ask the user first.
 
 | Stage | When | What is real |
 |---|---|---|
 | 1. Dev updated | Now | The application. Everything external is simulated |
-| 2. Dev connected | As each procedure below is finished | Real emails; Azul and e-CF in test mode |
+| 2. Dev connected | As each procedure below is finished | Real emails (`OPS-04`); Azul and e-CF in test mode |
 | 3. Production, only us | Before the first customer | Everything, with a company of ours, few and small transactions, and the accountant informed |
 | 4. First customer | When stage 3 goes well | Everything |
 
@@ -1015,7 +1024,7 @@ There is no UAT for now: dev does that job. After stage 4, a stable copy to revi
 
 - [x] Merge PR #235 (menu by task, permissions and cash shift).
 - [ ] Raise billing's memory: it reached 90 % of its 512 MB limit when loading the data. See O1.
-- [ ] Deploy to dev (ask first).
+- [x] Deploy to dev (2026-12-30). Ask first each time.
 - [ ] Change the owner user's password: the site is public and the current one is easy to guess.
 - [ ] Decide whether to reload the demo data. First check whether dev has anything worth keeping.
 - [ ] Go through every module between two people, in Spanish and in English. At least:
@@ -1037,7 +1046,8 @@ There is no UAT for now: dev does that job. After stage 4, a stable copy to revi
 
 ### Procedures that depend on third parties (the user, start now)
 
-- [ ] **Buy a domain.** Needed for real emails.
+- [ ] **Buy a domain.** Needed for real emails (`OPS-04`) and for the public address.
+- [ ] **Ask AWS to take SES out of its test mode**, once the domain is verified (`OPS-04`). The answer can take several days.
 - [ ] **Join Azul** to charge subscriptions by card. Ask about its test environment.
 - [ ] **Choose a certified e-CF provider.** With our own software there are 14 steps; with a provider, far fewer. Ask about its test environment before contracting. Each customer company is certified with its own digital certificate.
 - [ ] **Ask the DGII before contracting** ((809) 689-3444 or informacion@dgii.gov.do): "Si nuestro software emite e-CF a través de un proveedor ya autorizado, ¿necesitamos también la autorización de Proveedor de Servicios?".
@@ -1060,7 +1070,16 @@ Do not harden for production until the user says so. All of these are required b
 - [ ] Recovery plan: how to rebuild everything on a new machine, practiced once.
 - [ ] A fast and tested way to go back to the previous version.
 - [ ] Production environment and `release-prod` branch.
-- [ ] Real emails with Amazon SES, also for Keycloak.
+- [ ] **OPS-04 · Real emails with Amazon SES** · M · Needs: a domain
+  - **Today:** all emails end in Mailpit. `MailDeliveryMode` only has `CAPTURE`, which accepts only local servers, without password or TLS. Keycloak sends its own emails, also to Mailpit.
+  - **Cost:** about 0.10 to 0.16 USD per 1,000 emails, depending on the plan. Nothing to pay yet. Confirm it on the AWS page before contracting.
+  - [ ] **1. Domain (user and Terraform).** Verify it in SES and publish its SPF, DKIM and DMARC records. Without them the emails go to spam.
+  - [ ] **2. Leave the test mode (user).** Until AWS approves it, SES only writes to verified addresses: 200 emails per day at most, 1 per second. AWS asks what is sent and how bounces and complaints are handled, so have step 4 designed first. If it delays or rejects the request, use Resend.
+  - [ ] **3. Real sending in notification-service.** A new, explicit mode next to `CAPTURE`: server, user and password from secrets, STARTTLS required, and a sender of our own domain. The service does not start if anything is missing. `CAPTURE` keeps its limits, so dev can never write to a real person by mistake.
+  - [ ] **4. Bounces and complaints.** Receive the SES notices, keep a list of addresses not to write to again, and check it before each email. The person who sent the invitation sees that it did not arrive.
+  - [ ] **5. Keycloak.** Its emails (password recovery, address verification) through the same account, with its own SMTP password.
+  - Laptops and automated tests stay on Mailpit.
+  - Done when: an invitation and a password recovery reach a Gmail and an Outlook inbox, not spam, with SPF, DKIM and DMARC passing; and a bounced address, tested with the SES simulator, receives no second email.
 - [ ] Azul integration, first in its test environment. e-CF: `ECF-01`.
 - [ ] Decide what happens to companies with an expired trial when real payments go live: they would become read only.
 - [ ] `SUPPORT_EMAIL` with the real address.

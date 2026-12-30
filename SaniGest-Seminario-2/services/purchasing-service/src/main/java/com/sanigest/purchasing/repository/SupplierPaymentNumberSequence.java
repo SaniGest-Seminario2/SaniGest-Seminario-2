@@ -7,8 +7,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Sequence of payment receipts per company ({@code PAG-000001}) in {@code supplier_payment_sequences}
- * (db/payables.sql). Same atomic mechanism as {@link PurchaseNumberSequence}: if the transaction is rolled back,
+ * Sequence of payment receipts per company ({@code PAG-000001}) in {@code supplier_payment_sequences}.
+ * Same atomic mechanism as {@link PurchaseNumberSequence}: if the transaction is rolled back,
  * the number is not consumed. The unique index {@code uk_purchase_payments_company_number} is the final guarantee.
  */
 @Repository

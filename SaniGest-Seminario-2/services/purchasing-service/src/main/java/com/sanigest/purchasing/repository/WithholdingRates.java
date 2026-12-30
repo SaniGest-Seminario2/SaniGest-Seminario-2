@@ -10,7 +10,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Withholding rates with their effective date (db/withholdings.sql): the same for all companies. */
+/** Withholding rates with their effective date ({@code withholding_rates}): the same for all companies. */
 @Repository
 public class WithholdingRates {
 

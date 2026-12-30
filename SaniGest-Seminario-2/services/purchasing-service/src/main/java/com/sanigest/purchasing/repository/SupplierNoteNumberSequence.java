@@ -7,8 +7,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Sequence of supplier notes per company ({@code NPR-000001}) in {@code supplier_note_sequences}
- * (db/supplier-notes.sql). Same atomic mechanism as {@link PurchaseNumberSequence}. The unique index
+ * Sequence of supplier notes per company ({@code NPR-000001}) in {@code supplier_note_sequences}.
+ * Same atomic mechanism as {@link PurchaseNumberSequence}. The unique index
  * {@code uk_supplier_notes_company_number} is the final guarantee.
  */
 @Repository
