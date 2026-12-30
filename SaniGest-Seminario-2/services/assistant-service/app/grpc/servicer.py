@@ -15,6 +15,7 @@ import jwt
 
 from app.assistant import catalog
 from app.assistant.agent import Agent, ModelUnavailable, Turn
+from app.assistant.english import translate
 from app.assistant.limits import LimitExceeded, QuestionLimiter
 from app.clients.backends import (
     BackendDenied,
@@ -38,8 +39,14 @@ MAX_HISTORY_TEXT = 4000
 _ROLES = {pb.CHAT_AUTHOR_USER: "user", pb.CHAT_AUTHOR_ASSISTANT: "assistant"}
 
 
-def _suggestions(items: Iterable[catalog.Suggestion]) -> list[pb.Suggestion]:
-    return [pb.Suggestion(label=s.label, prompt=s.text, complete=s.complete) for s in items]
+def _suggestions(items: Iterable[catalog.Suggestion], english: bool) -> list[pb.Suggestion]:
+    return [pb.Suggestion(label=translate(s.label, english), prompt=translate(s.text, english), complete=s.complete)
+            for s in items]
+
+
+def _english(request) -> bool:
+    """Idioma de la interfaz de quien pregunta. Sin indicar, o uno sin traducción: español."""
+    return request.language == "en-US"
 
 
 class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
@@ -80,9 +87,10 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
         caller = await self._caller(request.company_id, context)
         async with self._errors(context):
             access = await self._permissions.access(caller, catalog.PERMISSIONS)
+        english = _english(request)
         return pb.CapabilitiesResponse(
-            available=self._agent.available, starters=_suggestions(catalog.starters(access)),
-            topics=[pb.Topic(id=t.id, name=t.name, suggestions=_suggestions(t.suggestions))
+            available=self._agent.available, starters=_suggestions(catalog.starters(access), english),
+            topics=[pb.Topic(id=t.id, name=translate(t.name, english), suggestions=_suggestions(t.suggestions, english))
                     for t in catalog.allowed_topics(access)],
         )
 
@@ -102,11 +110,12 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
             if not self._agent.available:
                 raise ModelUnavailable("sin ANTHROPIC_API_KEY ni ASSISTANT_BASE_URL")
             async with self._quota.question(caller):
-                answer = await self._agent.ask(caller, access, question, history, datetime.now(self._timezone).date())
+                answer = await self._agent.ask(caller, access, question, history, datetime.now(self._timezone).date(),
+                                               _english(request))
         return pb.AskResponse(
             answer=answer.text, outcome=pb.AnswerOutcome.Value(f"ANSWER_OUTCOME_{answer.outcome}"),
             links=[pb.AnswerLink(label=link.label, path=link.path) for link in answer.links],
-            suggestions=_suggestions(answer.suggestions),
+            suggestions=_suggestions(answer.suggestions, _english(request)),
         )
 
     @staticmethod

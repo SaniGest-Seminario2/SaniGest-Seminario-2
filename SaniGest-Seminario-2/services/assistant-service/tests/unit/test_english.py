@@ -1,0 +1,87 @@
+"""Asistente en inglés: ningún texto fijo sin traducir y las mismas garantías que en español."""
+
+import re
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from app.assistant import agent as agent_module
+from app.assistant import catalog, english, help_guide, tools
+from app.assistant.agent import NO_PERMISSION, Agent
+from app.assistant.english import translate
+from app.assistant.prompt import system_prompt
+from app.clients.backends import Caller
+from app.config.settings import Settings
+from tests.fakes import FakeBackends, FakeModel, access, reply, text, use
+
+TODAY = date(2026, 12, 24)
+MONTH = {"desde": "2026-12-01", "hasta": "2026-12-24"}
+
+
+def fixed_texts() -> set[str]:
+    suggestions = [s for t in catalog.TOPICS for s in t.suggestions]
+    links = re.findall(r'Link\("([^"]+)"', Path(tools.__file__).read_text(encoding="utf-8"))
+    return {*(t.name for t in catalog.TOPICS), catalog.HELP_NAME, *(s.label for s in suggestions),
+            *(s.text for s in suggestions), *(a.question for a in help_guide.ARTICLES), *links,
+            *agent_module._EXPLAINED.values(), agent_module._UNSUPPORTED, agent_module._UNREADABLE}
+
+
+def test_every_fixed_text_is_translated_and_none_is_left_over():
+    assert set(english.TEXTS) == fixed_texts()
+    assert set(english.ARTICLES) == {a.id for a in help_guide.ARTICLES}
+
+
+def test_incomplete_suggestions_keep_the_space_where_the_user_types():
+    for spanish, translated in english.TEXTS.items():
+        assert spanish.endswith(" ") == translated.endswith(" "), spanish
+
+
+def test_names_in_links_are_not_translated():
+    assert translate("Ver FAC-000016", True) == "View FAC-000016"
+    assert translate("Ver Colmado Ana", True) == "View Colmado Ana"
+    assert translate("Ver Colmado Ana", False) == "Ver Colmado Ana"
+
+
+async def ask(role, *replies, question="How much did we sell?"):
+    model = FakeModel(*replies)
+    answer = await Agent(Settings(), FakeBackends(role), client=model).ask(
+        Caller(10, "Bearer x"), access(role), question, [], TODAY, english=True)
+    return answer, model
+
+
+async def test_answers_and_links_in_english():
+    answer, model = await ask("OWNER", reply(use("resumen_de_ventas", **MONTH)),
+                              reply(text("You sold RD$ 1,200.00 this month.")))
+    assert (answer.text, answer.outcome) == ("You sold RD$ 1,200.00 this month.", "ANSWERED")
+    assert [link.label for link in answer.links] == ["View sales"]
+    assert "Answer only in English" in model.sent[0]["system"]
+
+
+async def test_the_guide_gives_the_english_names_of_screens_and_buttons():
+    answer, model = await ask("OWNER", reply(use("guia_de_uso", articulo="registrar_cobro")), reply(text("Click it.")))
+    assert '"Record payment"' in model.results()[0]["respuesta"]
+    assert [link.label for link in answer.links] == ["Go to Accounts receivable"]
+
+
+@pytest.mark.parametrize("invented", ["You sold RD$ 15,000.00.", "You sold fifteen thousand pesos.",
+                                      "You sold RD$ 15 thousand.", "You sold 15K pesos."])
+async def test_an_invented_amount_is_never_shown(invented):
+    answer, _ = await ask("CASHIER", reply(text(invented)))
+    assert answer.outcome == "NO_DATA" and answer.text.startswith("I can’t give you that amount")
+
+
+async def test_denials_and_refusals_in_english():
+    call = '{"name": "informar_sin_respuesta", "arguments": {"motivo": "sin_permiso", "tema": "sales"}}'
+    answer, _ = await ask("CASHIER", reply(text(call)))
+    assert (answer.outcome, answer.text[:9]) == (NO_PERMISSION, "Your role")
+    answer, _ = await ask("OWNER", reply(stop="refusal"))
+    assert answer.text.startswith("I can’t help")
+
+
+def test_only_the_language_rules_change():
+    spanish, translated = (system_prompt(access("CASHIER"), TODAY, e).splitlines() for e in (False, True))
+    changed = [line for line in translated[:len(spanish)] if line not in spanish]
+    assert len(changed) == 2 and "January 5, 2027" in changed[1]
+    assert translated[-1] == "- Answer only in English."
+    assert "inglés" not in "\n".join(spanish)
