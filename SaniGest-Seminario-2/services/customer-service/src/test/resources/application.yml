@@ -5,16 +5,14 @@ spring:
   cloud:
     config:
       enabled: false
-  # Same as config-data/customer-service.yml: SQL constraints after Hibernate's DDL.
+  # Same as config-data/customer-service.yml.
   jpa:
     open-in-view: false
-    defer-datasource-initialization: true
     hibernate:
-      ddl-auto: create-drop
-  sql:
-    init:
-      mode: always
-      schema-locations: classpath:db/customers.sql
+      ddl-auto: validate
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 1
 
 customer:
   grpc:
