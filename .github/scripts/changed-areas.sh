@@ -24,8 +24,6 @@ else
       sanigest-frontend-seminario/*) enable frontend ;;
       SaniGest-Seminario-2/services/analytics-service/*) enable analytics ;;
       SaniGest-Seminario-2/services/assistant-service/*) enable assistant ;;
-      # The assistant tests read the permissions from this document.
-      SaniGest-Seminario-2/docs/company-rbac.md) enable assistant ;;
       # A frontend test checks that every error code is translated.
       SaniGest-Seminario-2/libraries/http-response/src/main/resources/*) all ;;
       SaniGest-Seminario-2/docs/* | SaniGest-Seminario-2/jmeter/*) ;;
