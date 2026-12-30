@@ -31,7 +31,7 @@ async def pool(postgres_url):
 
     from app.db.pool import migrate
 
-    async with AsyncConnectionPool(postgres_url, min_size=1, max_size=4) as pool:
+    async with AsyncConnectionPool(postgres_url, min_size=1, max_size=12) as pool:
         async with pool.connection() as conn:
             await migrate(conn)
         yield pool

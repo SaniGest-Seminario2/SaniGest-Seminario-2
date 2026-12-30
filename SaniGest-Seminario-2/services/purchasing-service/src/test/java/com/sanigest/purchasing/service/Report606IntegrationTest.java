@@ -196,6 +196,24 @@ class Report606IntegrationTest {
             WHERE topic = 'purchasing.purchases.v1' ORDER BY created_at""", String.class));
     }
 
+    /** Each note alone would take 10.00 to cost instead of 10.004: ten of them would leave 0.04 of the invoice. */
+    @Test
+    void partialNotesOfSeveralMonthsAddUpToTheItbisTheInvoiceTookToCost() {
+        var purchase = fees(supplier(10, PERSON), "B0100000001", "2026-10-05", PaymentCondition.CREDIT,
+            PurchaseStatus.REGISTERED, new PurchaseTaxes(null, null, null, new BigDecimal("100.04"), new BigDecimal("33.33")));
+        for (int i = 0; i < 10; i++) {
+            note(purchase, SupplierNoteKind.CREDIT, "B04%08d".formatted(i + 1), i < 5 ? "2026-10-20" : "2026-11-08",
+                CashPayment.NONE);
+        }
+
+        var left = report(OCTOBER).totals().taxes().plus(report(NOVEMBER).totals().taxes());
+        assertEquals(new BigDecimal("0.00"), left.itbisToCost());
+        assertEquals(new BigDecimal("0.00"), left.itbisProportional());
+        assertEquals(new BigDecimal("100.04"), jdbc.queryForObject("""
+            SELECT sum(((payload::jsonb) -> 'data' ->> 'extraCost')::numeric) FROM outbox_events
+            WHERE topic = 'purchasing.purchases.v1' AND event_type LIKE '%note%'""", BigDecimal.class));
+    }
+
     /** The instructions ask to send the document again, with its original date, in the month in which it is withheld. */
     @Test
     void aWithholdingSendsAgainTheInvoiceOfAnotherMonth() {

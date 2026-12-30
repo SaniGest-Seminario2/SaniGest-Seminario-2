@@ -57,15 +57,20 @@ public class PurchaseRecordedOutbox {
             PurchaseRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
     }
 
-    /** Call within the transaction that records {@code note}. */
-    public void noted(SupplierNote note, Purchase purchase) {
+    /**
+     * Call within the transaction that records {@code note}.
+     *
+     * @param itbisLeft ITBIS of the purchase left before the note
+     */
+    public void noted(SupplierNote note, Purchase purchase, BigDecimal itbisLeft) {
         var event = SupplierNoteRecordedEvent.of(clock.instant(), new SupplierNoteRecordedEvent.Data(note.getId(),
             purchase.getId(), note.getCompanyId(), note.getNumber(),
             SupplierNoteRecordedEvent.Kind.valueOf(note.getKind().name()), date(note.getNoteDate()),
             PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), name(purchase.getExpenseCategory()),
             amount(note.getGoodsAmount().add(note.getServicesAmount())), amount(note.getItbis()),
             amount(note.getTotal()),
-            amount(purchase.getTaxes().ofNote(note.getTaxes(), note.getItbis(), purchase.getItbis()).extraCost())));
+            amount(purchase.getTaxes().ofNote(note.getKind(), note.getTaxes(), itbisLeft, note.getItbis(), purchase.getItbis())
+                .extraCost())));
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             event.aggregateType(), event.aggregateId(), topic, event.partitionKey(), event));
     }

@@ -1,5 +1,6 @@
 package com.sanigest.purchasing.entity;
 
+import com.sanigest.purchasing.enums.SupplierNoteKind;
 import com.sanigest.purchasing.policy.PurchaseCalculator;
 
 import jakarta.persistence.Column;
@@ -55,14 +56,25 @@ public record PurchaseTaxes(
     /**
      * Those of a supplier's note: the ones that add up are its own ({@code added}) and its ITBIS is split like that of the
      * invoice it modifies. Without this, the note of an invoice with the ITBIS taken to cost would subtract a credit that
-     * was never taken.
+     * was never taken. It is the difference between the split before and after the note, so that several partial notes add
+     * up exactly to the invoice.
+     *
+     * @param left ITBIS of the invoice left before this note ({@code SupplierNotePolicy.itbisLeft})
      */
-    public PurchaseTaxes ofNote(AddedTaxes added, BigDecimal noteItbis, BigDecimal invoiceItbis) {
+    public PurchaseTaxes ofNote(SupplierNoteKind kind, AddedTaxes added, BigDecimal left, BigDecimal noteItbis,
+            BigDecimal invoiceItbis) {
         if (invoiceItbis.signum() == 0) return of(added, null, null);
-        BigDecimal toCost = share(itbisToCost, noteItbis, invoiceItbis);
-        // Two halves rounded up cannot add up to more than the note's ITBIS.
-        BigDecimal proportional = share(itbisProportional, noteItbis, invoiceItbis).min(noteItbis.subtract(toCost));
-        return of(added, toCost, proportional);
+        boolean credit = kind == SupplierNoteKind.CREDIT;
+        BigDecimal from = credit ? left.subtract(noteItbis) : left;
+        BigDecimal to = credit ? left : left.add(noteItbis);
+        BigDecimal costFrom = share(itbisToCost, from, invoiceItbis);
+        BigDecimal costTo = share(itbisToCost, to, invoiceItbis);
+        // Over what is not taken to cost: that way the two parts never add up to more than the note's ITBIS.
+        BigDecimal rest = invoiceItbis.subtract(itbisToCost);
+        BigDecimal proportional = rest.signum() == 0 ? PurchaseCalculator.ZERO
+            : share(itbisProportional, to.subtract(costTo), rest)
+                .subtract(share(itbisProportional, from.subtract(costFrom), rest));
+        return of(added, costTo.subtract(costFrom), proportional);
     }
 
     private static PurchaseTaxes of(AddedTaxes added, BigDecimal itbisToCost, BigDecimal itbisProportional) {
@@ -79,8 +91,8 @@ public record PurchaseTaxes(
             itbisProportional.negate());
     }
 
-    private static BigDecimal share(BigDecimal part, BigDecimal note, BigDecimal invoice) {
-        return part.multiply(note).divide(invoice, 2, RoundingMode.HALF_UP);
+    private static BigDecimal share(BigDecimal part, BigDecimal amount, BigDecimal whole) {
+        return part.multiply(amount).divide(whole, 2, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal money(BigDecimal value) {

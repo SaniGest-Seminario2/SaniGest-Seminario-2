@@ -1,12 +1,15 @@
 package com.sanigest.purchasing.policy;
 
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.enums.SupplierNoteKind;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.HashSet;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -52,6 +55,12 @@ public final class SupplierNotePolicy {
         } else if (c.settlement().method() != null && c.settlement().method().requiresReference() && reference == null) {
             errors.reject("paymentReference", SupplierPaymentPolicy.REFERENCE_REQUIRED);
         }
+    }
+
+    /** ITBIS of the purchase left after {@code notes}: a credit one lowers it and a debit one raises it. */
+    public static BigDecimal itbisLeft(Purchase purchase, List<SupplierNote> notes) {
+        return notes.stream().map(n -> n.getKind() == SupplierNoteKind.DEBIT ? n.getItbis() : n.getItbis().negate())
+            .reduce(purchase.getItbis(), BigDecimal::add);
     }
 
     private static void amounts(RegisterSupplierNoteCommand c, ValidationErrors errors) {
