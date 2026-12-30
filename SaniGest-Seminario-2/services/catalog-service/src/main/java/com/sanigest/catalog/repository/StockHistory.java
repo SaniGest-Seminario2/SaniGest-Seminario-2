@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Stock history ({@code stock_movements}, db/stock-history.sql). Rows are only added: it is immutable. */
+/** Stock history ({@code stock_movements}). Rows are only added: it is immutable. */
 @Repository
 public class StockHistory {
 

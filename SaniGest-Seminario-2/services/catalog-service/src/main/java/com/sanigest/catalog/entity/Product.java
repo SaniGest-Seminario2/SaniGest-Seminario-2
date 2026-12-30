@@ -73,8 +73,7 @@ public class Product {
     @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
     private BigDecimal taxRate;
 
-    /** It accepts nulls only to add the column to a table with rows: db/products.sql fills them in. */
-    @Column(name = "tax_exempt")
+    @Column(name = "tax_exempt", nullable = false)
     private Boolean taxExempt;
 
     @Column(name = "track_inventory", nullable = false)

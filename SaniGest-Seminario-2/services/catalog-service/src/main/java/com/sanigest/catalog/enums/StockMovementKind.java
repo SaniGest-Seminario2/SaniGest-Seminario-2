@@ -4,7 +4,7 @@ package com.sanigest.catalog.enums;
 public enum StockMovementKind {
     /** Initial stock set on creation. */
     INITIAL,
-    /** Stock the product already had when the history started being kept (db/stock-history.sql). */
+    /** Stock the product already had when the history started being kept. */
     OPENING,
     /** Purchase recorded with the goods received. */
     PURCHASE,
