@@ -190,7 +190,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(name = "search_text", nullable = false, columnDefinition = "text")
     private String searchText;
 
-    /** Creation key; unique per company (partial index in db/invoices.sql). */
+    /** Creation key; unique per company ({@code uk_invoices_company_idempotency_key}). */
     @Column(name = "idempotency_key", updatable = false)
     private UUID idempotencyKey;
 

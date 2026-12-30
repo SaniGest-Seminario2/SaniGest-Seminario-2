@@ -69,7 +69,7 @@ public class Payment {
     @Column(updatable = false, length = 500)
     private String notes;
 
-    /** Record key; unique per company (index in db/receivables.sql). */
+    /** Record key; unique per company ({@code uk_invoice_payments_company_idempotency_key}). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 

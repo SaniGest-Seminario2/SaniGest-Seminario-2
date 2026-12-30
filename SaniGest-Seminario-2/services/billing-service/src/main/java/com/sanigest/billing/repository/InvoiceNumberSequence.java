@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Internal sequence per company ({@code FAC-000001}) in the {@code invoice_sequences} table (db/invoices.sql). A single
+ * Internal sequence per company ({@code FAC-000001}) in the {@code invoice_sequences} table. A single
  * {@code INSERT ... ON CONFLICT DO UPDATE ... RETURNING}: atomic, and the row stays locked until the commit, so two
  * simultaneous creations in the same company do not get the same number. If the transaction is rolled back, the number
  * is not consumed. The unique index {@code uk_invoices_company_own_number} is the final guarantee.

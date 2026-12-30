@@ -513,12 +513,12 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Measure each container (`docker stats`, JVM heap and non-heap) after 10 minutes at rest and during 10 minutes of JMeter: 20 users who list, sell and collect. Use the demo data and the limits of `compose.prod.yml`.
   - Set each limit to the peak plus 25 %. Only if that is not enough, try one service as a GraalVM native image and compare memory, startup and build time before deciding.
   - Done when: a table in `SaniGest-Seminario-2/README.md` shows rest, peak and limit of each container, none passes 80 % of its limit, and O1 is updated with the result.
-- [ ] **STK-03 · Versioned migrations with Flyway** · M · all Java services · Needs: none
+- [x] **STK-03 · Versioned migrations with Flyway** · M · all Java services · Needs: none
   - **Today:** Hibernate changes the tables at startup (`ddl-auto=update`) and `resources/db/*.sql` repeats on every start. Nobody can review or reproduce a change, and Hibernate never removes or converts anything. A ledger needs better.
   - **How:** migrations in `resources/db/migration/V1__baseline.sql`, `V2__….sql`. `V1` is the real schema (`pg_dump --schema-only`) of a database that already ran the current version, scripts included. Use `baselineOnMigrate` with version 1 for databases that exist, and `ddl-auto=validate` always.
   - `libraries/outbox` has its own `sanigest-outbox.sql`: each service copies it into its own migration.
   - **Order:** customer-service (one script), then user, notification, catalog, purchasing, company and billing. One PR per service. New services start with Flyway.
-  - **Progress:** [x] customer · [x] user · [x] notification · [x] catalog · [x] purchasing · [x] company · [ ] billing.
+  - **Progress:** [x] customer · [x] user · [x] notification · [x] catalog · [x] purchasing · [x] company · [x] billing.
   - `customer-service` is the model: `V1__baseline.sql`, `before-flyway.sql` (frozen dump with rows) and `SchemaMigrationTest`. In the frozen dump write the enum CHECKs with `IN (...)`: PostgreSQL stores the text of a reloaded dump in another form, and the comparison would fail.
   - A merged migration is never edited: a mistake is fixed with another one. A migration that rewrites a large table says how long it takes.
   - Done when: for each service, a test creates the database from zero, another upgrades one with data without losing rows, both end with the same schema, and the service does not start if the schema does not match.

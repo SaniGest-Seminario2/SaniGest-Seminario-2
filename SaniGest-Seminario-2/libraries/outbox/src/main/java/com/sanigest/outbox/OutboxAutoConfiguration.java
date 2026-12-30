@@ -22,8 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Registers {@link OutboxWriter} and, with {@code sanigest.outbox.enabled=true} (the default), {@link OutboxRelay}.
- * The service only has to add {@code classpath:db/sanigest-outbox.sql} to {@code spring.sql.init.schema-locations}
- * and call {@link OutboxWriter#append} within its transaction.
+ * The service only has to copy {@code db/sanigest-outbox.sql} into one of its Flyway migrations and call
+ * {@link OutboxWriter#append} within its transaction.
  */
 @AutoConfiguration(afterName = {
     "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",

@@ -141,7 +141,7 @@ public class CreditNote implements FiscalDocument {
     @Column(name = "cash_session_id", updatable = false)
     private UUID cashSessionId;
 
-    /** Record key; unique per company (index in db/credit-notes.sql). */
+    /** Record key; unique per company ({@code uk_credit_notes_company_idempotency_key}). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 

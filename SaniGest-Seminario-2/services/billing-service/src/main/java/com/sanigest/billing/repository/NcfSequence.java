@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * NCF sequence per company and series ({@link #SERIES}) in {@code ncf_sequences} (db/invoices.sql): same atomic
+ * NCF sequence per company and series ({@link #SERIES}) in {@code ncf_sequences}: same atomic
  * mechanism as {@link InvoiceNumberSequence}. It is consumed only when issuing; if the transaction is rolled back, the
  * NCF is not spent. The unique index {@code uk_invoices_company_ncf} is the final guarantee.
  * <p>

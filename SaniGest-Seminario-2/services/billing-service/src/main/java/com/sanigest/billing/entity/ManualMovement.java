@@ -55,8 +55,8 @@ public class ManualMovement {
     @Column(updatable = false, length = 20)
     private PaymentMethod method;
 
-    /** {@link MoneyAccount}. Its NOT NULL is in db/movements.sql, after migrating the old rows. */
-    @Column(name = "account_id", updatable = false)
+    /** {@link MoneyAccount}. */
+    @Column(name = "account_id", nullable = false, updatable = false)
     private UUID accountId;
 
     @Column(name = "destination_account_id", updatable = false)
@@ -74,7 +74,7 @@ public class ManualMovement {
     @Column(updatable = false, length = 500)
     private String notes;
 
-    /** Record key; unique per company (index in db/movements.sql). */
+    /** Record key; unique per company ({@code uk_manual_movements_company_idempotency_key}). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 

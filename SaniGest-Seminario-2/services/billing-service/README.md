@@ -18,3 +18,10 @@ Packages: `client` (User/Company/Customer/Catalog Service), `policy` (invoice ru
 `service` (facade outside the transaction + `@Transactional` service), `grpc`, `mappers`, `metrics`, `entity`,
 `repository` (includes the `FAC-` running number and the NCF sequence), `enums`, `dtos`, `config`, `utils`,
 `messaging` (events through the outbox and the supplier payments consumer).
+
+## Database
+
+Flyway applies `src/main/resources/db/migration/V<n>__<name>.sql` at startup and Hibernate only checks that the
+entities match (`ddl-auto: validate`): if they do not, the service does not start. To change a table, add the next
+migration in the same change as the entity. A merged migration is never edited: a mistake is fixed with another one.
+A database from before Flyway is marked as version 1, which is the schema it already had.

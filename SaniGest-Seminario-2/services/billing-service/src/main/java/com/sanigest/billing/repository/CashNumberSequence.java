@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cash register sequences per company in {@code cash_sequences} (db/cash.sql): shifts ({@code CAJ-000001}) and register
+ * Cash register sequences per company in {@code cash_sequences}: shifts ({@code CAJ-000001}) and register
  * collections ({@code RCJ-000001}). Same atomic mechanism as {@link PaymentNumberSequence}: if the transaction is rolled
  * back, the number is not consumed. The unique indexes per company are the final guarantee.
  */

@@ -19,7 +19,7 @@ import java.util.UUID;
 
 /**
  * A company's money account: cash, bank or cards to be settled. It is not deleted: movements refer to it, so it is
- * deactivated. The name is unique per company, case-insensitive (index in db/movements.sql).
+ * deactivated. The name is unique per company, case-insensitive ({@code uk_money_accounts_company_name}).
  */
 @Entity
 @Table(name = "money_accounts")
