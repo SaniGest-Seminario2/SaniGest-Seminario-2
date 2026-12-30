@@ -276,7 +276,7 @@ class CompanyToNotificationE2ETest {
         // 6. Notification Service logs without email, token, hash, key or encrypted material.
         String logs = notification.getLogs();
         assertTrue(logs.contains(eventId.toString()), "the processing was recorded by eventId");
-        assertTrue(logs.contains("Descifrado de invitaciones disponible"), "decryption key loaded");
+        assertTrue(logs.contains("Invitation decryption available"), "decryption key loaded");
         for (String sensitive : List.of(RECIPIENT, rawToken, storedHash, outboxCiphertext, t.get("nonce").asText(), TEST_KEY)) {
             assertFalse(logs.contains(sensitive), "sensitive data in Notification Service logs");
         }

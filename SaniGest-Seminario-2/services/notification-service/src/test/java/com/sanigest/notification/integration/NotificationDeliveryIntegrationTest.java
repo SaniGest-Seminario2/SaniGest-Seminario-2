@@ -16,11 +16,15 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -194,6 +198,7 @@ class NotificationDeliveryIntegrationTest {
         String to = recipient("owner");
         var f = invitation(to, Duration.ofHours(48));
         UUID id = consume(f);
+        Instant expiresAt = jdbc.queryForObject("SELECT expires_at FROM notifications WHERE id = ?", Timestamp.class, id).toInstant();
 
         await("SENT", () -> "SENT".equals(status(id)));
         Map<String, Object> r = row(id);
@@ -218,7 +223,9 @@ class NotificationDeliveryIntegrationTest {
         assertEquals("Has sido invitado a Comercial del Caribe en SaniGest", message.get("Subject").stringValue());
         assertTrue(html.contains("Comercial del Caribe") && text.contains("Comercial del Caribe"), "company");
         assertTrue(html.contains("Cajero") && text.contains("Rol asignado: Cajero"), "role");
-        assertTrue(html.contains("de diciembre de 2026") && text.contains("de diciembre de 2026"), "expiry");
+        String expiry = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.of("es", "DO"))
+            .format(expiresAt.atZone(ZoneId.of("America/Santo_Domingo")));
+        assertTrue(html.contains(expiry) && text.contains(expiry), "expiry");
         assertTrue(html.contains("href=\"" + link.replace("&", "&amp;") + "\""), "button with the synthetic link");
         assertTrue(text.contains(link), "text with the synthetic link");
         String sentToken = text.substring(text.indexOf("&token=") + 7).split("\\s")[0];
