@@ -1,6 +1,6 @@
-import type { InvoiceLine, InvoiceLineInput } from '@/features/invoices/model/types'
+import type { InvoiceLineInput } from '@/features/invoices/model/types'
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
-import type { Amounts } from '@/shared/lib/decimal'
 
 const t = translator('quotes')
 
@@ -22,30 +22,10 @@ export type CreateQuoteRequest = {
 }
 export type UpdateQuoteRequest = CreateQuoteRequest & { version: number }
 
-export type QuoteDetail = {
-  id: string
-  companyId: number
-  /** Prefix from the settings plus a sequence number: `COT-000001`. */
-  number: string
-  status: QuoteStatus
-  customerId: string
-  customerName: string
-  customerTaxId: string | null
-  /** Day it was last saved: that of its prices. */
-  issueDate: string
-  validUntil: string
-  notes: string | null
-  lines: InvoiceLine[]
-  totals: Amounts
-  /** Invoice it became. */
-  invoice: { id: string; number: string } | null
-  version: number
-  createdAt: string
-  updatedAt: string
-}
+export type QuoteDetail = Schemas['QuoteBody']
 
-export type QuoteSummary = Pick<QuoteDetail, 'id' | 'number' | 'status' | 'customerName' | 'issueDate' | 'validUntil'> & { total: string }
-export type QuotesPage = { items: QuoteSummary[]; page: number; size: number; totalElements: number; totalPages: number }
+export type QuoteSummary = Schemas['QuotePageBody.Item']
+export type QuotesPage = Schemas['QuotePageBody']
 export type QuoteListParams = { companyId: number; page?: number; size?: number; search?: string; status?: QuoteStatus }
 
 export const QUOTES_PATH = '/invoices/quotes'

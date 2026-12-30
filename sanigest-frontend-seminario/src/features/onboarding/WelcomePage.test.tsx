@@ -21,7 +21,7 @@ beforeEach(() => {
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
-const company = (companyId: number, companyName = `Empresa ${companyId}`, joinedAt: string | null = null): MyCompanyBody =>
+const company = (companyId: number, companyName = `Empresa ${companyId}`, joinedAt = '2026-01-10T14:00:00Z'): MyCompanyBody =>
   ({ companyId, companyName, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt })
 
 describe('WelcomePage', () => {
@@ -47,7 +47,7 @@ describe('WelcomePage', () => {
     const items = await screen.findAllByRole('article', { name: 'Caribe SRL' })
     expect(items).toHaveLength(2)
     expect(within(items[0]).getByText('Administrador · Miembro desde 05/03/2026')).toBeTruthy()
-    expect(within(items[1]).getByText('Administrador')).toBeTruthy()
+    expect(within(items[1]).getByText('Administrador · Miembro desde 10/01/2026')).toBeTruthy()
     expect(screen.queryByRole('searchbox')).toBeNull()
     expect(screen.getByRole('link', { name: /Registrar otra empresa/ }).getAttribute('href')).toBe('/companies/new')
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy()

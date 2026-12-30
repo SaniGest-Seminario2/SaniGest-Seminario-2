@@ -1,5 +1,12 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.purchasing.v1.SupplierCategory;
+import com.sanigest.contract.purchasing.v1.SupplierPaymentTerm;
+import com.sanigest.contract.purchasing.v1.SupplierStatus;
+import com.sanigest.gateway.openapi.Values;
+
+import org.jspecify.annotations.Nullable;
+
 /**
  * Row of the supplier list. {@code outstandingBalance} (string with 2 decimals) is what is owed to them in Cuentas por
  * pagar; {@code null} if the user cannot see them.
@@ -7,13 +14,13 @@ package com.sanigest.gateway.dtos;
 public record SupplierListItemBody(
     String id,
     String name,
-    String taxId,
-    String contactName,
-    String phone,
-    String category,
-    String paymentTerm,
-    String status,
-    String outstandingBalance
+    @Nullable String taxId,
+    @Nullable String contactName,
+    @Nullable String phone,
+    @Values(of = SupplierCategory.class) @Nullable String category,
+    @Values(of = SupplierPaymentTerm.class) String paymentTerm,
+    @Values(of = SupplierStatus.class) String status,
+    @Nullable String outstandingBalance
 ) {
 
     /** Without document, contact or phone number: an accidental log must not record personal data. */

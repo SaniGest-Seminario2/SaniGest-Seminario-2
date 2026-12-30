@@ -1,4 +1,5 @@
-import type { CashPaymentDetail, CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
+import type { CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
+import type { Schemas } from '@/shared/api'
 import type { Amounts } from '@/shared/lib/decimal'
 
 import type { WithholdingInput } from '@/features/shared-ledger/model/withholding'
@@ -13,19 +14,17 @@ const doc = translator('documents')
  * changes, this file and that document are updated in the same PR.
  */
 
-export type PurchaseType = 'PURCHASE' | 'EXPENSE' | 'ASSET'
-export type PurchaseStatus = 'DRAFT' | 'REGISTERED'
+export type PurchaseType = PurchaseDetail['type']
+export type PurchaseStatus = PurchaseDetail['status']
 /** Accounts payable moves it; `null` in drafts, which create no obligation. */
-export type PaymentStatus = 'PAID' | 'PENDING' | 'PARTIAL'
-export type ReceiptType = 'CREDITO_FISCAL' | 'CONSUMO' | 'COMPRAS' | 'GASTOS_MENORES' | 'OTRO'
-export type PaymentCondition = 'CASH' | 'CREDIT'
-export type ReceptionStatus = 'PENDING' | 'COMPLETE' | 'PARTIAL'
-export type ExpenseCategory = 'ELECTRICITY' | 'RENT' | 'TELECOM' | 'TRANSPORT' | 'MAINTENANCE' | 'ADVERTISING'
-  | 'PROFESSIONAL_SERVICES' | 'OTHER'
+export type PaymentStatus = NonNullable<PurchaseDetail['paymentStatus']>
+export type ReceiptType = PurchaseDetail['receiptType']
+export type PaymentCondition = PurchaseDetail['paymentCondition']
+export type ReceptionStatus = PurchaseReceptions['receptionStatus']
+export type ExpenseCategory = NonNullable<PurchaseDetail['expense']>['category']
 /** Type of goods and services purchased of the DGII's form 606. */
-export type CostType = 'PERSONNEL' | 'WORK_SUPPLIES_SERVICES' | 'LEASES' | 'FIXED_ASSETS' | 'REPRESENTATION' | 'OTHER_DEDUCTIONS'
-  | 'FINANCIAL' | 'EXTRAORDINARY' | 'COST_OF_SALES' | 'ASSET_ACQUISITION' | 'INSURANCE'
-export type AssetCategory = 'IT_EQUIPMENT' | 'FURNITURE' | 'MACHINERY' | 'VEHICLES' | 'OTHER'
+export type CostType = PurchaseDetail['costType']
+export type AssetCategory = NonNullable<PurchaseDetail['assetCategory']>
 
 /** Status filter of the list: the payment one of the registered ones, or the drafts. */
 export type PurchaseStatusFilter = PaymentStatus | 'DRAFT'
@@ -77,86 +76,20 @@ export type UpdatePurchaseRequest = CreatePurchaseRequest & { version: number }
 /** Amounts calculated by the server (rounding rule in `@/shared/lib/decimal`). */
 export type { Amounts }
 
-export type PurchaseLine = Amounts & {
-  /** Purchase: the product and its stored name. Asset: `null` and `description`. */
-  productId: string | null
-  productName: string | null
-  description: string | null
-  quantity: string
-  unitCost: string
-  discountPercent: string
-  itbisRate: string
-}
+export type PurchaseLine = Schemas['PurchaseLineBody']
 
-export type PurchaseDetail = Amounts & CashPaymentDetail & {
-  id: string
-  companyId: number
-  /** `CMP-000123`. */
-  number: string
-  type: PurchaseType
-  status: PurchaseStatus
-  supplierId: string
-  /** Name stored when registering: it does not change if the supplier is renamed later. */
-  supplierName: string
-  documentDate: string
-  supplierInvoiceNumber: string | null
-  receiptType: ReceiptType
-  ncf: string | null
-  paymentCondition: PaymentCondition
-  dueDate: string | null
-  notes: string | null
-  /** Empty in expenses. */
-  lines: PurchaseLine[]
-  receptionStatus: ReceptionStatus | null
-  warehouse: string | null
-  assetCategory: AssetCategory | null
-  expense: (ExpenseInput & { itbis: string; total: string }) | null
-  costType: CostType
-  /** Without ITBIS; they add up to the subtotal minus the discount. */
-  goodsAmount: string
-  servicesAmount: string
-  /** The selective tax, the other fees and the tip are inside `total`. */
-  taxes: PurchaseTaxes
-  /** Sum of the supplier's credit and debit notes. `total` is always the invoice's. */
-  credited: string
-  debited: string
-  /** Withheld from the supplier in its payments: it is inside what was paid. */
-  isrWithheld: string
-  itbisWithheld: string
-  /** Outstanding balance and payment status: accounts payable moves them. In a draft, `"0.00"` and `null`. */
-  balance: string
-  paymentStatus: PaymentStatus | null
-  version: number
-  createdAt: string
-  updatedAt: string
-}
+export type PurchaseDetail = Schemas['PurchaseBody']
 
-export type ReceptionLine = { productId: string; productName: string; quantity: string }
+export type ReceptionLine = Schemas['ReceptionBody.Line']
 
 /** A delivery received after registering the purchase. */
-export type Reception = {
-  id: string
-  /** `RCP-000123`. */
-  number: string
-  receptionDate: string
-  notes: string | null
-  lines: ReceptionLine[]
-  createdBy: string
-  createdAt: string
-}
+export type Reception = Schemas['ReceptionBody']
 
 /** A product of the purchase, adding up all its lines. */
-export type ReceptionProduct = { productId: string; productName: string; ordered: string; received: string; pending: string }
+export type ReceptionProduct = Schemas['PurchaseReceptionsBody.Product']
 
 /** `GET /companies/{companyId}/purchases/{id}/receptions`: only registered purchases. */
-export type PurchaseReceptions = {
-  purchaseId: string
-  receptionStatus: ReceptionStatus
-  purchaseVersion: number
-  products: ReceptionProduct[]
-  /** Empty if it was registered with complete reception. */
-  receptions: Reception[]
-}
+export type PurchaseReceptions = Schemas['PurchaseReceptionsBody']
 
 export type CreateReceptionRequest = {
   receptionDate: string
@@ -164,35 +97,15 @@ export type CreateReceptionRequest = {
   lines: { productId: string; quantity: string }[]
   purchaseVersion: number
 }
-export type CreateReceptionResponse = { reception: Reception; purchase: PurchaseReceptions }
+export type CreateReceptionResponse = Schemas['RegisteredReceptionBody']
 
 /** Row of `GET /companies/{companyId}/purchases`. */
-export type PurchaseSummary = Pick<PurchaseDetail,
-  'id' | 'number' | 'supplierId' | 'supplierName' | 'documentDate' | 'type' | 'total' | 'credited' | 'debited' | 'balance' | 'paymentStatus' | 'status'> & {
-  /** The expense's concept, or the first line of a purchase or an asset. */
-  concept: string
-  /** Lines of the purchase or the asset (0 in expenses): the list shows "+N" with the others. */
-  lineCount: number
-}
+export type PurchaseSummary = Schemas['PurchaseListItemBody']
 
 /** Indicators over **all** the registered documents in the filter (not only the page), without the drafts and net of supplier notes. */
-export type PurchasesTotals = {
-  purchases: string
-  expenses: string
-  assets: string
-  outstanding: string
-  paid: string
-  total: string
-}
+export type PurchasesTotals = Schemas['PurchaseTotalsBody']
 
-export type PurchasesPage = {
-  items: PurchaseSummary[]
-  page: number
-  size: number
-  totalElements: number
-  totalPages: number
-  summary: PurchasesTotals
-}
+export type PurchasesPage = Schemas['PurchasePageBody']
 
 export type PurchaseListParams = {
   companyId: number

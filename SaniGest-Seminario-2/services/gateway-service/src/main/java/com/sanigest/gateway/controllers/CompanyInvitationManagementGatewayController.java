@@ -9,8 +9,11 @@ import com.sanigest.contract.company.v1.InvitationStatus;
 import com.sanigest.contract.company.v1.ListInvitationsRequest;
 import com.sanigest.contract.company.v1.ResendInvitationRequest;
 import com.sanigest.contract.company.v1.RevokeInvitationRequest;
+import com.sanigest.gateway.dtos.InvitationDetailBody;
+import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -51,6 +54,7 @@ public class CompanyInvitationManagementGatewayController {
 
     /** {@code ?page=0&size=20&status=PENDING&role=CASHIER&email=a@b.com&sort=createdAt,desc}. */
     @GetMapping
+    @Returns(value = InvitationDetailBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -89,6 +93,7 @@ public class CompanyInvitationManagementGatewayController {
     }
 
     @GetMapping("/{invitationId}")
+    @Returns(InvitationDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("invitationId") String invitationId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -106,6 +111,7 @@ public class CompanyInvitationManagementGatewayController {
     }
 
     @PostMapping("/{invitationId}/revoke")
+    @Returns(InvitationDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> revoke(@PathVariable("companyId") String companyId,
             @PathVariable("invitationId") String invitationId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -124,6 +130,7 @@ public class CompanyInvitationManagementGatewayController {
 
     /** 202: the resend and its event were committed; the email goes out later, asynchronously. */
     @PostMapping("/{invitationId}/resend")
+    @Returns(InvitationDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> resend(@PathVariable("companyId") String companyId,
             @PathVariable("invitationId") String invitationId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {

@@ -13,8 +13,10 @@ import com.sanigest.contract.billing.v1.StatementRow;
 import com.sanigest.contract.billing.v1.UndoReconciliationRequest;
 import com.sanigest.errors.ImportRows;
 import com.sanigest.gateway.dtos.ImportResultBody;
+import com.sanigest.gateway.dtos.ReconciliationBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ReconciliationRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.ReconciliationServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -62,6 +64,7 @@ public class ReconciliationGatewayController {
 
     /** Lines of the period with what was reconciled or proposed, and their summary. {@code from} and {@code to} are required. */
     @GetMapping
+    @Returns(ReconciliationBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -85,6 +88,7 @@ public class ReconciliationGatewayController {
 
     /** The account's unreconciled movements. {@code search} searches number, concept and reference. */
     @GetMapping("/movements")
+    @Returns(ReconciliationBody.MovementPage.class)
     public Mono<ResponseEntity<ApiResponse<?>>> movements(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -108,6 +112,7 @@ public class ReconciliationGatewayController {
 
     /** A batch of the bank statement, all or nothing. It skips what already exists; with {@code validateOnly} it only checks. */
     @PostMapping("/statement-lines/import")
+    @Returns(ImportResultBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> importStatement(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -128,6 +133,7 @@ public class ReconciliationGatewayController {
 
     /** Deletes the period's unreconciled lines. */
     @DeleteMapping("/statement-lines")
+    @Returns(ReconciliationBody.Count.class)
     public Mono<ResponseEntity<ApiResponse<?>>> deleteLines(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -144,6 +150,7 @@ public class ReconciliationGatewayController {
 
     /** Reconciles the line with the given movements, which must add up to its amount. 409 if something was already reconciled. */
     @PutMapping("/statement-lines/{lineId}/movements")
+    @Returns(ReconciliationBody.Line.class)
     public Mono<ResponseEntity<ApiResponse<?>>> reconcile(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId, @PathVariable("lineId") String lineId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -162,6 +169,7 @@ public class ReconciliationGatewayController {
 
     /** Undoes the line's reconciliation. Repeating it gives the same result. */
     @DeleteMapping("/statement-lines/{lineId}/movements")
+    @Returns(ReconciliationBody.Line.class)
     public Mono<ResponseEntity<ApiResponse<?>>> undo(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId, @PathVariable("lineId") String lineId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -176,6 +184,7 @@ public class ReconciliationGatewayController {
 
     /** Reconciles all the matches proposed for the period. */
     @PostMapping("/suggestions")
+    @Returns(ReconciliationBody.Count.class)
     public Mono<ResponseEntity<ApiResponse<?>>> reconcileSuggested(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

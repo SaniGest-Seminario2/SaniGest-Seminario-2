@@ -53,13 +53,12 @@ const SEED_FIRMS = ['Colmado', 'Farmacia', 'Constructora', 'Cafetería', 'Transp
 
 /** Sample data of a company: always the same, so that the tests and the screenshots are reproducible. */
 function seed(companyId: number): CustomerDetail[] {
-  // `null` balance: there are no accounts receivable (nor in the backend).
   const make = (i: number, row: Partial<Editable>): CustomerDetail => {
     const at = new Date(SEED_BASE_TIME + i * DAY_MS).toISOString()
     return {
       ...EMPTY_CUSTOMER, taxId: seedRnc(i), ...row,
       id: `00000000-0000-4000-9000-${String(companyId).padStart(4, '0')}${String(i).padStart(8, '0')}`,
-      companyId, createdBy: MOCK_CREATED_BY, createdAt: at, updatedAt: at, version: 0, outstandingBalance: null,
+      companyId, createdBy: MOCK_CREATED_BY, createdAt: at, updatedAt: at, version: 0,
     }
   }
   const rows = MOCKUP_ROWS.map((row, i) => make(i, row))
@@ -116,15 +115,13 @@ const toListItem = (c: CustomerDetail): CustomerListItem => ({
   paymentTerm: c.paymentTerm, status: c.status, outstandingBalance: null,
 })
 
-/** Sum in whole cents, without passing the amounts through binary decimals. */
+/** Without balances: they come from accounts receivable. */
 function summaryOf(rows: readonly CustomerDetail[]): CustomersSummary {
-  const cents = rows.map((c) => BigInt((c.outstandingBalance ?? '0.00').replace('.', '')))
-  const total = cents.reduce((sum, value) => sum + value, 0n).toString().padStart(3, '0')
   return {
     totalCustomers: rows.length,
     activeCustomers: rows.filter((c) => c.status === 'ACTIVE').length,
-    customersWithBalance: cents.filter((value) => value > 0n).length,
-    outstandingBalance: `${total.slice(0, -2)}.${total.slice(-2)}`,
+    customersWithBalance: 0,
+    outstandingBalance: '0.00',
   }
 }
 
@@ -162,7 +159,7 @@ export function validateCustomer(raw: unknown): { errors: string[] } | { values:
       paymentTerm: v.paymentTerm, category: v.category, status: v.status,
       taxId: v.taxId.replace(/[-\s]/g, '') || null, email: v.email.toLowerCase() || null,
       primaryPhone: v.primaryPhone || null, secondaryPhone: v.secondaryPhone || null, address: v.address || null,
-      province: v.province || null, municipality: v.municipality || null, country: v.country || null, notes: v.notes || null,
+      province: v.province || null, municipality: v.municipality || null, country: v.country || CUSTOMER_FORM_DEFAULTS.country, notes: v.notes || null,
     },
   }
 }

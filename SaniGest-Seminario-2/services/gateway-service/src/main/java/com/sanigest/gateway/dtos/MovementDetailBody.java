@@ -1,6 +1,13 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.MovementOrigin;
+import com.sanigest.contract.billing.v1.MovementType;
+import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * Detail of a movement: its row plus account, third party and auditing. {@code account} is {@code null} in what was
@@ -8,10 +15,30 @@ import java.time.Instant;
  * manual); {@code createdBy}, a name ({@code null} in cash sales and purchases). The voiding data and {@code support} are
  * {@code null} if there are none.
  */
-public record MovementDetailBody(String id, String number, String date, String concept, String category, String type,
-        String origin, String method, String amount, boolean voided, MoneyAccountBody.Ref account,
-        MoneyAccountBody.Ref destinationAccount, String party, String reference, String notes, String sourceId,
-        String createdBy, Instant createdAt, String voidReason, String voidedBy, Instant voidedAt, Support support) {
+public record MovementDetailBody(
+    String id,
+    String number,
+    String date,
+    String concept,
+    @Nullable String category,
+    @Values(of = MovementType.class) String type,
+    @Values(of = MovementOrigin.class) String origin,
+    @Values(of = PaymentMethod.class) @Nullable String method,
+    String amount,
+    boolean voided,
+    MoneyAccountBody.@Nullable Ref account,
+    MoneyAccountBody.@Nullable Ref destinationAccount,
+    @Nullable String party,
+    @Nullable String reference,
+    @Nullable String notes,
+    @Nullable String sourceId,
+    @Nullable String createdBy,
+    Instant createdAt,
+    @Nullable String voidReason,
+    @Nullable String voidedBy,
+    @Nullable Instant voidedAt,
+    @Nullable Support support
+) {
 
     /** The file's data; the content is downloaded separately. */
     public record Support(String fileName, String contentType, int size, String uploadedBy, Instant uploadedAt) {}

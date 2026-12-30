@@ -1,7 +1,6 @@
+import type { Schemas } from '@/shared/api'
 import { z } from 'zod'
-import {
-  addedTaxesFormValues, addedTaxesOf, addedTaxesShape, NO_ADDED_TAXES, type AddedTaxes, type AddedTaxesFormValues,
-} from '@/features/shared-ledger/model/addedTaxes'
+import { addedTaxesFormValues, addedTaxesOf, addedTaxesShape, NO_ADDED_TAXES, type AddedTaxesFormValues } from '@/features/shared-ledger/model/addedTaxes'
 import { moneyField } from '@/shared/forms/decimalFields'
 import { translator } from '@/shared/i18n'
 import { addMoney, subtractMoney, toCents } from '@/shared/lib/decimal'
@@ -9,11 +8,7 @@ import { addMoney, subtractMoney, toCents } from '@/shared/lib/decimal'
 const t = translator('purchases')
 
 /** What the 606 asks for about an invoice besides the ITBIS invoiced (the backend's `PurchaseTaxes` and `PurchasePolicy`). */
-export type PurchaseTaxes = AddedTaxes & {
-  /** Part of the ITBIS invoiced; together they do not exceed it. The rest is credited in full. */
-  itbisToCost: string
-  itbisProportional: string
-}
+export type PurchaseTaxes = Schemas['PurchaseTaxesBody']
 
 export const NO_TAXES: PurchaseTaxes = { ...NO_ADDED_TAXES, itbisToCost: '0.00', itbisProportional: '0.00' }
 

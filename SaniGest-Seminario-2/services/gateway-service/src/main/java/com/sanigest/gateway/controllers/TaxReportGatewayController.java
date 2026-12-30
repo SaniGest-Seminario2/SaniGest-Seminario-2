@@ -3,8 +3,10 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.purchasing.v1.Purchases606Request;
+import com.sanigest.gateway.dtos.Report606Body;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.TaxReportRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.purchasing.PurchaseTaxReportServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -40,6 +42,7 @@ public class TaxReportGatewayController {
     }
 
     @GetMapping
+    @Returns(Report606Body.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
@@ -53,6 +56,7 @@ public class TaxReportGatewayController {
 
     /** The TXT, inside the response: {@code fileName}, {@code content} and {@code records}. */
     @GetMapping("/file")
+    @Returns(Report606Body.File.class)
     public Mono<ResponseEntity<ApiResponse<?>>> file(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {

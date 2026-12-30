@@ -6,6 +6,7 @@ import com.sanigest.contract.billing.v1.DeleteOpeningReceivableRequest;
 import com.sanigest.contract.billing.v1.DeleteOpeningReceivableResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.GetReceivableRequest;
+import com.sanigest.contract.billing.v1.GetReminderScheduleRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
@@ -16,13 +17,21 @@ import com.sanigest.contract.billing.v1.ReceivableAging;
 import com.sanigest.contract.billing.v1.ReceivableSort;
 import com.sanigest.contract.billing.v1.ReceivableStatusFilter;
 import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
-import com.sanigest.contract.billing.v1.GetReminderScheduleRequest;
-import com.sanigest.contract.billing.v1.UpdateReminderScheduleRequest;
 import com.sanigest.contract.billing.v1.SendCollectionReminderRequest;
+import com.sanigest.contract.billing.v1.UpdateReminderScheduleRequest;
 import com.sanigest.errors.ImportRows;
+import com.sanigest.gateway.dtos.AgingPageBody;
+import com.sanigest.gateway.dtos.CustomerAgingBody;
+import com.sanigest.gateway.dtos.CustomerBalanceBody;
 import com.sanigest.gateway.dtos.ImportResultBody;
+import com.sanigest.gateway.dtos.ReceivableBody;
+import com.sanigest.gateway.dtos.ReceivablePageBody;
+import com.sanigest.gateway.dtos.RegisteredPaymentBody;
+import com.sanigest.gateway.dtos.ReminderScheduleBody;
+import com.sanigest.gateway.dtos.SentReminderBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.ReceivableServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -95,6 +104,7 @@ public class ReceivableGatewayController {
      * {@code includePaid=true}. Read without effects: safe to retry.
      */
     @GetMapping("/receivables")
+    @Returns(ReceivablePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -144,6 +154,7 @@ public class ReceivableGatewayController {
      * {@code summary}; it requires {@code RECEIVABLES_READ}. Safe to retry.
      */
     @GetMapping("/receivables/by-customer")
+    @Returns(value = CustomerAgingBody.class, in = AgingPageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> byCustomer(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -172,6 +183,7 @@ public class ReceivableGatewayController {
      * Safe to retry.
      */
     @GetMapping("/receivables/customer-balances")
+    @Returns(value = CustomerBalanceBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> customerBalances(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "customerIds", required = false) List<String> customerIds) {
@@ -198,6 +210,7 @@ public class ReceivableGatewayController {
      * invoice does not exist, is a draft, is cash or the id is not a UUID. Safe to retry.
      */
     @GetMapping("/receivables/{invoiceId}")
+    @Returns(ReceivableBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -224,6 +237,7 @@ public class ReceivableGatewayController {
      * {@code account}.
      */
     @PostMapping("/invoices/{invoiceId}/payments")
+    @Returns(RegisteredPaymentBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> registerPayment(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -280,6 +294,7 @@ public class ReceivableGatewayController {
      * It requires {@code RECEIVABLES_MANAGE}.
      */
     @PostMapping("/receivables/opening-balances/import")
+    @Returns(ImportResultBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> importOpeningBalances(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -321,6 +336,7 @@ public class ReceivableGatewayController {
      * balance; 409 if it already has collections.
      */
     @DeleteMapping("/receivables/opening-balances/{invoiceId}")
+    @Returns(Void.class)
     public Mono<ResponseEntity<ApiResponse<?>>> deleteOpeningBalance(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -343,6 +359,7 @@ public class ReceivableGatewayController {
      * repeating it does not send another email.
      */
     @PostMapping("/receivables/{invoiceId}/reminders")
+    @Returns(SentReminderBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> remind(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -365,6 +382,7 @@ public class ReceivableGatewayController {
 
     /** The company's automatic payment reminders. It requires {@code RECEIVABLES_MANAGE}. */
     @GetMapping("/receivables/reminder-schedule")
+    @Returns(ReminderScheduleBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> reminderSchedule(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -381,6 +399,7 @@ public class ReceivableGatewayController {
 
     /** Body: {@code days}, the full list (empty turns them off). Turning them on requires the Pro plan. */
     @PutMapping("/receivables/reminder-schedule")
+    @Returns(ReminderScheduleBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> updateReminderSchedule(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {

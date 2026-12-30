@@ -13,9 +13,14 @@ import com.sanigest.contract.billing.v1.ListSessionsRequest;
 import com.sanigest.contract.billing.v1.OpenSessionRequest;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.RegisterCollectionRequest;
+import com.sanigest.gateway.dtos.CashSessionBody;
+import com.sanigest.gateway.dtos.CashSessionDetailBody;
+import com.sanigest.gateway.dtos.PageBody;
+import com.sanigest.gateway.dtos.RegisteredCollectionBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CashRestMapper;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.CashSessionServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -76,6 +81,7 @@ public class CashSessionGatewayController {
 
     /** The user's open shift; 404 if they have none. It requires {@code PAYMENTS_CREATE}. Safe to retry. */
     @GetMapping("/current")
+    @Returns(value = CashSessionBody.class, nullable = true)
     public Mono<ResponseEntity<ApiResponse<?>>> current(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
@@ -92,6 +98,7 @@ public class CashSessionGatewayController {
      * own.
      */
     @GetMapping
+    @Returns(value = CashSessionBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -119,6 +126,7 @@ public class CashSessionGatewayController {
 
     /** Record with {@code collections}; 404 if it does not exist or belongs to another cashier without {@code CASH_SESSIONS_READ}. */
     @GetMapping("/{sessionId}")
+    @Returns(CashSessionDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("sessionId") String sessionId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -132,6 +140,7 @@ public class CashSessionGatewayController {
 
     /** Opens the user's shift with {@code openingFloat} (≥ 0) and {@code durationHours} (1 to 12). 201; 409 if they already have one open. */
     @PostMapping
+    @Returns(CashSessionBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> open(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
@@ -160,6 +169,7 @@ public class CashSessionGatewayController {
      * current one.
      */
     @PostMapping("/{sessionId}/extend")
+    @Returns(CashSessionBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> extend(@PathVariable("companyId") String companyId,
             @PathVariable("sessionId") String sessionId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -187,6 +197,7 @@ public class CashSessionGatewayController {
      * is not zero) and {@code version}. 200 with the closed shift; 409 if it is already closed or the version is not the current one.
      */
     @PostMapping("/{sessionId}/close")
+    @Returns(CashSessionBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> close(@PathVariable("companyId") String companyId,
             @PathVariable("sessionId") String sessionId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -218,6 +229,7 @@ public class CashSessionGatewayController {
      * if the shift is closed.
      */
     @PostMapping("/{sessionId}/collections")
+    @Returns(RegisteredCollectionBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> collect(@PathVariable("companyId") String companyId,
             @PathVariable("sessionId") String sessionId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

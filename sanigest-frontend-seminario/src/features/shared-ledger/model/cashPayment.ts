@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { Schemas } from '@/shared/api'
 import { optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { translator } from '@/shared/i18n'
 import { REFERENCE_MAX, REFERENCE_REQUIRED } from './schemas'
@@ -21,7 +22,7 @@ export type CashPaymentValues = {
 /** As they travel in the body: only what has a value. */
 export type CashPaymentInput = { paymentMethod?: PaymentMethod; paymentAccount?: string; paymentReference?: string }
 /** In the responses. `null` with credit, in an incomplete draft and in what is from before they were requested. */
-export type CashPaymentDetail = { paymentMethod: PaymentMethod | null; paymentAccount: string | null; paymentReference: string | null }
+export type CashPaymentDetail = Pick<Schemas['InvoiceBody'], 'paymentMethod' | 'paymentAccount' | 'paymentReference'>
 
 export const CASH_PAYMENT_FIELDS = ['paymentMethod', 'paymentAccount', 'paymentReference'] as const satisfies readonly (keyof CashPaymentValues)[]
 /** Same text as the server's 400. */

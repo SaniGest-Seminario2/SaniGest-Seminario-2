@@ -7,8 +7,11 @@ import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
 import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
 import com.sanigest.contract.billing.v1.ListSalesRequest;
 import com.sanigest.contract.billing.v1.SaleSort;
+import com.sanigest.gateway.dtos.SaleBody;
+import com.sanigest.gateway.dtos.SalePageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.SaleRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.SaleServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -53,6 +56,7 @@ public class SaleGatewayController {
      * Read without effects: safe to retry.
      */
     @GetMapping("/sales")
+    @Returns(SalePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -96,6 +100,7 @@ public class SaleGatewayController {
 
     /** One sale. 404 if it does not exist, is a draft, belongs to another company or the id is not a UUID. Safe to retry. */
     @GetMapping("/sales/{invoiceId}")
+    @Returns(SaleBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {

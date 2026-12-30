@@ -16,6 +16,7 @@ import com.sanigest.contract.purchasing.v1.Row606Kind;
 import com.sanigest.contract.purchasing.v1.WithheldTotal;
 import com.sanigest.contract.purchasing.v1.WithholdingConcept;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.purchasing.PurchaseTaxReportServiceClient;
@@ -52,7 +53,7 @@ class TaxReportGatewayControllerTest {
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(new TaxReportGatewayController(
                 new PurchaseTaxReportServiceClient(channel, Duration.ofSeconds(5))))
-            .webFilter(new CorrelationIdWebFilter()).build();
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter()).build();
     }
 
     @AfterEach

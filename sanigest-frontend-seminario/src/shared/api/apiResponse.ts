@@ -1,5 +1,6 @@
 import { translator } from '@/shared/i18n'
 import serverMessages from '@/shared/i18n/es/server'
+import type { Schemas } from './schemas'
 
 const t = translator('common')
 /** Without the type of each key: the code arrives from the server and {@link isServerCode} checks that it exists. */
@@ -51,13 +52,7 @@ export type ApiError = {
 }
 
 /** Page of results from the backend; `page` is 0-based. */
-export type Page<T> = {
-  items: T[]
-  page: number
-  size: number
-  totalElements: number
-  totalPages: number
-}
+export type Page<T> = Omit<Schemas['PageBody.CustomerListItemBody'], 'items'> & { items: T[] }
 
 /** Pagination parameters: `page` 0..10000, `size` 1..100 (the gateway rejects other values with 400). */
 export type PageParams = {

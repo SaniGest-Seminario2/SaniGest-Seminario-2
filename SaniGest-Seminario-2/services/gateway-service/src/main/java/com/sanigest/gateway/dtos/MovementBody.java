@@ -1,8 +1,25 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.MovementOrigin;
+import com.sanigest.contract.billing.v1.MovementType;
+import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.gateway.openapi.Values;
+
+import org.jspecify.annotations.Nullable;
+
 /**
  * Row of income and expenses. {@code category} and {@code method} are {@code null} in an internal transfer;
  * {@code method}, also in cash sales and purchases that did not record it. {@code voided} ones do not count in any total.
  */
-public record MovementBody(String id, String number, String date, String concept, String category, String type,
-        String origin, String method, String amount, boolean voided) {}
+public record MovementBody(
+    String id,
+    String number,
+    String date,
+    String concept,
+    @Nullable String category,
+    @Values(of = MovementType.class) String type,
+    @Values(of = MovementOrigin.class) String origin,
+    @Values(of = PaymentMethod.class) @Nullable String method,
+    String amount,
+    boolean voided
+) {}

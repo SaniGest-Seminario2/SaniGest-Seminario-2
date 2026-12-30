@@ -8,8 +8,11 @@ import com.sanigest.contract.company.v1.ListMembersRequest;
 import com.sanigest.contract.company.v1.MemberActionRequest;
 import com.sanigest.contract.company.v1.MembershipStatus;
 import com.sanigest.contract.company.v1.UpdateMemberRoleRequest;
+import com.sanigest.gateway.dtos.MembershipBody;
+import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -60,6 +63,7 @@ public class CompanyMemberGatewayController {
      * {@code lastName} and {@code email}; they are null if User Service did not respond.
      */
     @GetMapping
+    @Returns(value = MembershipBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -92,6 +96,7 @@ public class CompanyMemberGatewayController {
     }
 
     @GetMapping("/{userId}")
+    @Returns(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -110,6 +115,7 @@ public class CompanyMemberGatewayController {
 
     /** Body: {@code {"role": "CASHIER"}}. OWNER is not assigned here (400 from Company Service). */
     @PatchMapping("/{userId}/role")
+    @Returns(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> updateRole(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -135,6 +141,7 @@ public class CompanyMemberGatewayController {
     }
 
     @PostMapping("/{userId}/suspend")
+    @Returns(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> suspend(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -143,6 +150,7 @@ public class CompanyMemberGatewayController {
     }
 
     @PostMapping("/{userId}/reactivate")
+    @Returns(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> reactivate(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -152,6 +160,7 @@ public class CompanyMemberGatewayController {
 
     /** Soft removal (INACTIVE): the history is kept and they can come back through a new invitation. Idempotent. */
     @DeleteMapping("/{userId}")
+    @Returns(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> remove(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {

@@ -28,9 +28,16 @@ import com.sanigest.contract.purchasing.v1.RegisterSupplierNoteRequest;
 import com.sanigest.contract.purchasing.v1.SupplierNoteKind;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
 import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
+import com.sanigest.gateway.dtos.PurchaseBody;
+import com.sanigest.gateway.dtos.PurchasePageBody;
+import com.sanigest.gateway.dtos.PurchaseReceptionsBody;
+import com.sanigest.gateway.dtos.RegisteredReceptionBody;
+import com.sanigest.gateway.dtos.SupplierNoteBody;
+import com.sanigest.gateway.dtos.SupplierNotesBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.PayableRestMapper;
 import com.sanigest.gateway.mappers.PurchaseRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.purchasing.PurchaseServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -115,6 +122,7 @@ public class PurchaseGatewayController {
      * default or {@code documentDate}). Read without effects: safe to retry.
      */
     @GetMapping
+    @Returns(PurchasePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -160,6 +168,7 @@ public class PurchaseGatewayController {
      * It answers 201 with the record, also when the key had already been used (it is the same record).
      */
     @PostMapping
+    @Returns(PurchaseBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
@@ -187,6 +196,7 @@ public class PurchaseGatewayController {
      * record that does not exist in the company. Safe to retry.
      */
     @GetMapping("/{purchaseId}")
+    @Returns(PurchaseBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -212,6 +222,7 @@ public class PurchaseGatewayController {
      * registered: a registered one is immutable.
      */
     @PutMapping("/{purchaseId}")
+    @Returns(PurchaseBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -239,6 +250,7 @@ public class PurchaseGatewayController {
      * 404 if it does not exist, or if it is a draft, an expense or an asset. Safe to retry.
      */
     @GetMapping("/{purchaseId}/receptions")
+    @Returns(PurchaseReceptionsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> receptions(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -263,6 +275,7 @@ public class PurchaseGatewayController {
      * {@code purchaseVersion} is not the current one.
      */
     @PostMapping("/{purchaseId}/receptions")
+    @Returns(RegisteredReceptionBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> registerReception(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -298,6 +311,7 @@ public class PurchaseGatewayController {
      * permission. 404 as in the record. Safe to retry.
      */
     @GetMapping("/{purchaseId}/supplier-notes")
+    @Returns(SupplierNotesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> supplierNotes(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -322,6 +336,7 @@ public class PurchaseGatewayController {
      * note). 409 if {@code purchaseVersion} is not the current one.
      */
     @PostMapping("/{purchaseId}/supplier-notes")
+    @Returns(SupplierNoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> registerSupplierNote(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

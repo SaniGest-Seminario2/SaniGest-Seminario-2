@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.analytics.v1.*;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.analytics.AnalyticsServiceClient;
@@ -45,7 +46,7 @@ class AnalyticsGatewayControllerTest {
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(
                 new AnalyticsGatewayController(new AnalyticsServiceClient(channel, Duration.ofSeconds(5))))
-            .webFilter(new CorrelationIdWebFilter())
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
 

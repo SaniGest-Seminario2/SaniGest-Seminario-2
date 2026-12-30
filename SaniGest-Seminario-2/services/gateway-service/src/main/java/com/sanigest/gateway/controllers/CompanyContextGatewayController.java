@@ -7,8 +7,14 @@ import com.sanigest.contract.company.v1.GetCompanyRequest;
 import com.sanigest.contract.company.v1.GetMyMembershipRequest;
 import com.sanigest.contract.company.v1.GetMyPermissionsRequest;
 import com.sanigest.contract.company.v1.TransferOwnershipRequest;
+import com.sanigest.gateway.dtos.CompanyBody;
+import com.sanigest.gateway.dtos.EffectivePermissionsBody;
+import com.sanigest.gateway.dtos.MembershipBody;
+import com.sanigest.gateway.dtos.OwnershipTransferBody;
+import com.sanigest.gateway.dtos.PermissionCheckBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -51,6 +57,7 @@ public class CompanyContextGatewayController {
     }
 
     @GetMapping
+    @Returns(CompanyBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> company(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -67,6 +74,7 @@ public class CompanyContextGatewayController {
     }
 
     @GetMapping("/members/me")
+    @Returns(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> myMembership(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -83,6 +91,7 @@ public class CompanyContextGatewayController {
     }
 
     @GetMapping("/permissions/me")
+    @Returns(EffectivePermissionsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> myPermissions(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -100,6 +109,7 @@ public class CompanyContextGatewayController {
 
     /** Body: {@code {"permissions": ["INVOICES_CREATE", ...]}} (1..50). Company Service validates the names. */
     @PostMapping("/permissions/check")
+    @Returns(PermissionCheckBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> checkPermissions(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -126,6 +136,7 @@ public class CompanyContextGatewayController {
      * retried: after a deadline, the transfer may have been committed and a new attempt will get 403.
      */
     @PostMapping("/transfer-ownership")
+    @Returns(OwnershipTransferBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> transferOwnership(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {

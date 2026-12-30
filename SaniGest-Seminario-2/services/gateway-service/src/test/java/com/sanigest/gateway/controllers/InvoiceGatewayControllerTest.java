@@ -2,8 +2,10 @@ package com.sanigest.gateway.controllers;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.protobuf.Timestamp;
 import com.sanigest.contract.billing.v1.*;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
@@ -32,6 +34,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
  */
 class InvoiceGatewayControllerTest {
 
+    private static final Timestamp AT = Timestamp.newBuilder().setSeconds(1_797_256_800L).build();
     private static final String TOKEN = "Bearer test-token";
     private static final Metadata.Key<String> AUTHORIZATION =
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
@@ -66,7 +69,7 @@ class InvoiceGatewayControllerTest {
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(
                 new InvoiceGatewayController(new InvoiceServiceClient(channel, Duration.ofSeconds(5))))
-            .webFilter(new CorrelationIdWebFilter())
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
 
@@ -435,7 +438,7 @@ class InvoiceGatewayControllerTest {
 
         private InvoiceResponse response(InvoiceInput input, long version) {
             boolean issued = input.getStatus() == InvoiceStatus.INVOICE_STATUS_ISSUED;
-            var builder = InvoiceResponse.newBuilder()
+            var builder = InvoiceResponse.newBuilder().setCreatedAt(AT).setUpdatedAt(AT)
                 .setId(ID).setCompanyId(10).setNumber("FAC-000001").setStatus(input.getStatus())
                 .setReceiptType(InvoiceReceiptType.INVOICE_RECEIPT_TYPE_CREDITO_FISCAL)
                 .setNcf(issued ? "B0100000001" : "")

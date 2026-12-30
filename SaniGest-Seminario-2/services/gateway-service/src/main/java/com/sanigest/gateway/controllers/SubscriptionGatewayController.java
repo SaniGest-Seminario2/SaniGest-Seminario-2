@@ -8,8 +8,10 @@ import com.sanigest.contract.company.v1.ContactSupportResponse;
 import com.sanigest.contract.company.v1.GetSubscriptionRequest;
 import com.sanigest.contract.company.v1.StartSubscriptionCheckoutRequest;
 import com.sanigest.contract.company.v1.UpdateSubscriptionRenewalRequest;
+import com.sanigest.gateway.dtos.SubscriptionBodies;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.SubscriptionRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -48,6 +50,7 @@ public class SubscriptionGatewayController {
     }
 
     @GetMapping
+    @Returns(SubscriptionBodies.Subscription.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -65,6 +68,7 @@ public class SubscriptionGatewayController {
 
     /** Body: {@code {plan}}. */
     @PostMapping("/checkouts")
+    @Returns(SubscriptionBodies.Checkout.class)
     public Mono<ResponseEntity<ApiResponse<?>>> startCheckout(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -81,6 +85,7 @@ public class SubscriptionGatewayController {
 
     /** Body: {@code {result}}. A declined payment is 200 with {@code approved: false}. */
     @PostMapping("/checkouts/{checkoutId}/confirm")
+    @Returns(SubscriptionBodies.Confirmation.class)
     public Mono<ResponseEntity<ApiResponse<?>>> confirmCheckout(@PathVariable("companyId") String companyId,
             @PathVariable("checkoutId") String checkoutId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -99,6 +104,7 @@ public class SubscriptionGatewayController {
 
     /** Body: {@code {autoRenew, plan}}. */
     @PutMapping("/renewal")
+    @Returns(SubscriptionBodies.Subscription.class)
     public Mono<ResponseEntity<ApiResponse<?>>> updateRenewal(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -116,6 +122,7 @@ public class SubscriptionGatewayController {
 
     /** Message to SaniGest, which receives it by email. Body: {@code {message}}. */
     @PostMapping("/support")
+    @Returns(Void.class)
     public Mono<ResponseEntity<ApiResponse<?>>> contactSupport(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -124,7 +131,7 @@ public class SubscriptionGatewayController {
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             var request = ContactSupportRequest.newBuilder().setCompanyId(Long.parseLong(companyId)).setMessage(message).build();
             return unary("ContactSupport", observer -> client.contactSupport(request, authorization, observer),
-                HttpStatus.ACCEPTED, "Mensaje enviado", (ContactSupportResponse r) -> Map.of());
+                HttpStatus.ACCEPTED, "Mensaje enviado", (ContactSupportResponse r) -> null);
         });
     }
 

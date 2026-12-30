@@ -6,8 +6,10 @@ import com.sanigest.contract.analytics.v1.AnalyticsRangeRequest;
 import com.sanigest.contract.analytics.v1.IncomeStatementResponse;
 import com.sanigest.contract.billing.v1.CashFlowRequest;
 import com.sanigest.contract.billing.v1.CashFlowResponse;
+import com.sanigest.gateway.dtos.ReportBodies;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ReportRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.analytics.AnalyticsServiceClient;
 import com.sanigest.grpc.billing.MovementServiceClient;
@@ -47,6 +49,7 @@ public class ReportGatewayController {
 
     /** Sales, cost and expenses from Analytics, plus the other income and expenses from Billing in that same range. */
     @GetMapping("/income-statement")
+    @Returns(ReportBodies.IncomeStatement.class)
     public Mono<ResponseEntity<ApiResponse<?>>> incomeStatement(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
@@ -64,6 +67,7 @@ public class ReportGatewayController {
     }
 
     @GetMapping("/cash-flow")
+    @Returns(ReportBodies.CashFlow.class)
     public Mono<ResponseEntity<ApiResponse<?>>> cashFlow(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,

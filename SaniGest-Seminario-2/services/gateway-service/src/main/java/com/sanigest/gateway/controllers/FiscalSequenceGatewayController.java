@@ -7,8 +7,10 @@ import com.sanigest.contract.billing.v1.ResendFiscalVoidRequest;
 import com.sanigest.contract.billing.v1.SetElectronicSimulationRequest;
 import com.sanigest.contract.billing.v1.SetFiscalSequenceRequest;
 import com.sanigest.contract.billing.v1.VoidFiscalRangeRequest;
+import com.sanigest.gateway.dtos.FiscalSequencesBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -45,6 +47,7 @@ public class FiscalSequenceGatewayController {
     }
 
     @GetMapping
+    @Returns(FiscalSequencesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -61,6 +64,7 @@ public class FiscalSequenceGatewayController {
 
     /** Only with the simulated provider (404 otherwise): what the DGII will answer to the company's invoices. */
     @PutMapping("/simulation")
+    @Returns(FiscalSequencesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> simulate(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -84,6 +88,7 @@ public class FiscalSequenceGatewayController {
 
     /** Loads the authorized range of {@code series}: {@code from}, {@code to} and {@code expiresOn} (optional). */
     @PutMapping("/{series}")
+    @Returns(FiscalSequencesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> set(@PathVariable("companyId") String companyId,
             @PathVariable("series") String series,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -110,6 +115,7 @@ public class FiscalSequenceGatewayController {
      * It cannot be undone.
      */
     @PostMapping("/{series}/voids")
+    @Returns(FiscalSequencesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> voidRange(@PathVariable("companyId") String companyId,
             @PathVariable("series") String series,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -134,6 +140,7 @@ public class FiscalSequenceGatewayController {
 
     /** Reports a rejected voiding to the DGII again (409 if it is not rejected). */
     @PostMapping("/voids/{voidId}/resend")
+    @Returns(FiscalSequencesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> resendVoid(@PathVariable("companyId") String companyId,
             @PathVariable("voidId") String voidId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {

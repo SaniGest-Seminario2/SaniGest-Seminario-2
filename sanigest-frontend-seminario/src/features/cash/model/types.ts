@@ -1,4 +1,4 @@
-import type { Page } from '@/shared/api'
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 
 const t = translator('cash')
@@ -10,8 +10,8 @@ const t = translator('cash')
  */
 
 /** The backend only has `CARD`: the mockup separates credit and debit, here it is a single "Tarjeta" option. */
-export type TenderMethod = 'CASH' | 'CARD' | 'TRANSFER' | 'CHECK'
-export type SessionStatus = 'OPEN' | 'CLOSED'
+export type TenderMethod = Tender['method']
+export type SessionStatus = CashSession['status']
 
 export const TENDER_METHODS = ['CASH', 'CARD', 'TRANSFER', 'CHECK'] as const satisfies readonly TenderMethod[]
 export const SESSION_STATUSES = ['OPEN', 'CLOSED'] as const satisfies readonly SessionStatus[]
@@ -23,54 +23,13 @@ export const SESSION_STATUS_LABELS: Readonly<Record<SessionStatus, string>> = { 
 export const TENDERS_WITH_REFERENCE: readonly TenderMethod[] = ['TRANSFER', 'CHECK']
 
 /** Totals of the shift, calculated by the server. */
-export type SessionTotals = {
-  /** Sum of what was applied to invoices. */
-  collected: string
-  /** Cash received (before the change). */
-  cash: string
-  /** Change given. */
-  cashChange: string
-  /** `cash − cashChange`. */
-  netCash: string
-  /** Card, transfer and check. */
-  otherMethods: string
-  /** `openingFloat + cash − cashChange + cashSales − cashRefunds`. */
-  expectedCash: string
-  /** Number of collections. */
-  count: number
-  /** Cash invoices paid with cash that the cashier issued during the shift. */
-  cashSales: string
-  /** What they returned in cash with credit notes. */
-  cashRefunds: string
-}
+export type SessionTotals = Schemas['CashSessionTotalsBody']
 
 /** Cash invoice (`FAC-…`) or credit note (`NC-…`) that moved the shift's cash. */
-export type CashDocument = { invoiceId: string; number: string; customerName: string; amount: string }
+export type CashDocument = Schemas['CashSessionDetailBody.Document']
 
 /** Cash register shift: `CAJ-000001`, the company's sequence. A single open shift per user and company. */
-export type CashSession = {
-  id: string
-  number: string
-  cashierId: string
-  /** Visible name of whoever opened it. */
-  openedBy: string
-  openedAt: string
-  /** From here on it only accepts the count. `null` in the shifts opened before the duration was requested: they do not expire. */
-  expiresAt: string | null
-  /** Open and expired, according to the server. */
-  expired: boolean
-  openingFloat: string
-  status: SessionStatus
-  version: number
-  totals: SessionTotals
-  /** Only in the closed ones. */
-  countedCash: string | null
-  /** `countedCash − expectedCash`; negative if cash is short. */
-  difference: string | null
-  closedAt: string | null
-  closedBy: string | null
-  notes: string | null
-}
+export type CashSession = Schemas['CashSessionBody']
 
 /** A payment method in the body of the `POST`. */
 export type TenderInput = {
@@ -82,38 +41,14 @@ export type TenderInput = {
   reference?: string
 }
 
-export type Tender = {
-  method: TenderMethod
-  amount: string
-  /** `null` if there is none. */
-  reference?: string | null
-  /** Only in responses: the invoice payment (`REC-…`) this method created; `null` if it applied no amount. */
-  paymentId?: string | null
-}
+export type Tender = Schemas['CashTenderBody']
 
 /** Register collection: `RCJ-000001`. In the backend it creates one invoice payment per payment method, with the change deducted from the cash. */
-export type Collection = {
-  id: string
-  number: string
-  invoiceId: string
-  invoiceNumber: string
-  customerName: string
-  received: string
-  applied: string
-  change: string
-  tenders: Tender[]
-  notes: string | null
-  createdAt: string
-}
+export type Collection = Schemas['CashCollectionBody']
 
-export type CashSessionDetail = CashSession & {
-  /** From most recent to oldest. */
-  collections: Collection[]
-  sales: CashDocument[]
-  refunds: CashDocument[]
-}
+export type CashSessionDetail = Schemas['CashSessionDetailBody']
 
-export type CashSessionsPage = Page<CashSession>
+export type CashSessionsPage = Schemas['PageBody.CashSessionBody']
 
 export type CashSessionsParams = {
   companyId: number
@@ -140,8 +75,4 @@ export type CreateCollectionRequest = {
   sessionVersion: number
 }
 
-export type CreateCollectionResponse = {
-  collection: Collection
-  invoice: { balance: string; paymentStatus: 'PENDING' | 'PARTIAL' | 'PAID'; invoiceVersion: number }
-  session: { totals: SessionTotals; version: number }
-}
+export type CreateCollectionResponse = Schemas['RegisteredCollectionBody']

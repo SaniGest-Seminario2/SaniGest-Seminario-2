@@ -16,7 +16,7 @@ import com.sanigest.contract.company.v1.MembershipResponse;
 import com.sanigest.contract.company.v1.MembershipStatus;
 import com.sanigest.contract.company.v1.PageInfo;
 import com.sanigest.contract.company.v1.TransferOwnershipResponse;
-import com.sanigest.gateway.controllers.CompanyGatewayController.CompanyBody;
+import com.sanigest.gateway.dtos.CompanyBody;
 import com.sanigest.gateway.dtos.DeclinedInvitationBody;
 import com.sanigest.gateway.dtos.EffectivePermissionsBody;
 import com.sanigest.gateway.dtos.InvitationDetailBody;

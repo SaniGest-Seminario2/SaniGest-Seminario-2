@@ -27,7 +27,7 @@ import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { todayIso } from '@/shared/lib/businessDate'
 import { addQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
 import { findMockProduct } from './products'
-import { findMockSupplier } from './suppliers'
+import { findMockSupplier, MOCK_CREATED_BY } from './suppliers'
 import { mockWithhold, withholdingRatesHandler, withholdingValuesOf } from './withholding'
 import {
   companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond, splitVersion,
@@ -200,7 +200,8 @@ function toDetail(companyId: number, s: Stored): PurchaseDetail {
     costType: r.costType ?? defaultCostType(r.type, r.type === 'EXPENSE' ? r.expense.category : 'OTHER'),
     goodsAmount: subtractMoney(net, servicesAmount), servicesAmount, taxes,
     ...amounts,
-    credited, debited, isrWithheld: withholding.isr?.amount ?? '0.00', itbisWithheld: withholding.itbis?.amount ?? '0.00', balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
+    credited, debited, isrWithheld: withholding.isr?.amount ?? '0.00', itbisWithheld: withholding.itbis?.amount ?? '0.00', balance, paymentStatus, version: s.version,
+    createdBy: MOCK_CREATED_BY, createdAt: s.createdAt, updatedAt: s.updatedAt,
   }
 }
 

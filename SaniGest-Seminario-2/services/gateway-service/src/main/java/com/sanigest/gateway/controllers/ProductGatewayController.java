@@ -21,8 +21,15 @@ import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.ImportRows;
 import com.sanigest.gateway.dtos.ImportResultBody;
+import com.sanigest.gateway.dtos.PageBody;
+import com.sanigest.gateway.dtos.ProductDetailBody;
+import com.sanigest.gateway.dtos.ProductListItemBody;
+import com.sanigest.gateway.dtos.ProductSummaryBody;
+import com.sanigest.gateway.dtos.StockAdjustmentBody;
+import com.sanigest.gateway.dtos.StockMovementBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ProductRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -100,6 +107,7 @@ public class ProductGatewayController {
      * (default) or {@code createdAt,desc}. Read without effects: safe to retry.
      */
     @GetMapping
+    @Returns(value = ProductListItemBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -146,6 +154,7 @@ public class ProductGatewayController {
 
     /** Indicators for the whole company, without filters; it requires {@code PRODUCTS_READ}. Safe to retry. */
     @GetMapping("/summary")
+    @Returns(ProductSummaryBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> summary(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -166,6 +175,7 @@ public class ProductGatewayController {
      * The booleans and {@code status} are required: there are no surprising default values.
      */
     @PostMapping
+    @Returns(ProductDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -190,6 +200,7 @@ public class ProductGatewayController {
      * requires {@code PRODUCTS_CREATE}.
      */
     @PostMapping("/import")
+    @Returns(ImportResultBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> importRows(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -219,6 +230,7 @@ public class ProductGatewayController {
      * not exist in the company (the service decides it, after validating the user). Safe to retry.
      */
     @GetMapping("/{productId}")
+    @Returns(ProductDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("productId") String productId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -242,6 +254,7 @@ public class ProductGatewayController {
      * retry.
      */
     @GetMapping("/{productId}/stock-movements")
+    @Returns(value = StockMovementBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> movements(@PathVariable("companyId") String companyId,
             @PathVariable("productId") String productId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -269,6 +282,7 @@ public class ProductGatewayController {
      * {@code Idempotency-Key}. 400 in {@code lines[i].countedStock} if the stock is no longer {@code expectedStock}.
      */
     @PostMapping("/stock-adjustments")
+    @Returns(StockAdjustmentBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> adjustStock(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
@@ -323,6 +337,7 @@ public class ProductGatewayController {
      * becomes empty. 409 if the version is not the current one or if the SKU belongs to another item of the company.
      */
     @PutMapping("/{productId}")
+    @Returns(ProductDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("productId") String productId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

@@ -4,11 +4,16 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.company.v1.ListMyCompaniesRequest;
 import com.sanigest.contract.company.v1.ListMyInvitationsRequest;
+import com.sanigest.gateway.dtos.MyCompanyBody;
+import com.sanigest.gateway.dtos.MyInvitationBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
+
+import java.util.List;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -35,6 +40,7 @@ public class MyAccountGatewayController {
     }
 
     @GetMapping("/companies")
+    @Returns(value = MyCompanyBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> myCompanies(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -46,6 +52,7 @@ public class MyAccountGatewayController {
     }
 
     @GetMapping("/invitations")
+    @Returns(value = MyInvitationBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> myInvitations(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {

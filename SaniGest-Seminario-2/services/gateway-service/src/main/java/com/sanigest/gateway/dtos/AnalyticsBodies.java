@@ -1,6 +1,12 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.analytics.v1.ItemType;
+import com.sanigest.contract.analytics.v1.PurchaseType;
+import com.sanigest.gateway.openapi.Values;
+
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /** Analytics REST responses ({@code /companies/{companyId}/analytics/...}). Money and quantities as decimal text. */
 public final class AnalyticsBodies {
@@ -21,13 +27,19 @@ public final class AnalyticsBodies {
 
     public record DailySales(Range range, List<DailySale> days) {}
 
-    public record DailyPurchase(String day, String type, long count, String total) {}
+    public record DailyPurchase(String day, @Values(of = PurchaseType.class) String type, long count, String total) {}
 
     public record DailyPurchases(Range range, List<DailyPurchase> days) {}
 
     /** {@code projected} is {@code null} if there is not enough history to estimate. */
-    public record SalesProjection(Range month, String asOf, String actual, String projected, String previousMonth,
-            int historyDays) {}
+    public record SalesProjection(
+        Range month,
+        String asOf,
+        String actual,
+        @Nullable String projected,
+        String previousMonth,
+        int historyDays
+    ) {}
 
     public record SalesDrop(Range period, String total, String expected) {}
 
@@ -35,10 +47,16 @@ public final class AnalyticsBodies {
             String total) {}
 
     /** {@code salesDrop} is {@code null} if there is no drop or if it could not be evaluated ({@code salesEvaluated}). */
-    public record Alerts(String asOf, boolean salesEvaluated, SalesDrop salesDrop, long inactiveCustomerCount,
+    public record Alerts(String asOf, boolean salesEvaluated, @Nullable SalesDrop salesDrop, long inactiveCustomerCount,
             List<InactiveCustomer> inactiveCustomers) {}
 
-    public record TopProduct(String productId, String productName, String itemType, String quantity, String total) {}
+    public record TopProduct(
+        String productId,
+        String productName,
+        @Values(of = ItemType.class) String itemType,
+        String quantity,
+        String total
+    ) {}
 
     public record TopProducts(Range range, List<TopProduct> products) {}
 }

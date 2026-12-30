@@ -116,7 +116,7 @@ function seedUser(current: CompanyStore, userKey: string, user: string, now: Dat
   const collection: Collection = {
     id: crypto.randomUUID(), number: `RCJ-${pad(current.nextCollection++, 6)}`, invoiceId: '00000000-0000-4000-c000-000000000000',
     invoiceNumber: 'FAC-000001', customerName: 'Cliente de contado', received: '1500.00', applied: '1500.00', change: '0.00',
-    tenders: [{ method: 'CASH', amount: '1500.00', reference: null }], notes: null, createdAt: openedAt,
+    tenders: [{ method: 'CASH', amount: '1500.00', reference: null, paymentId: null }], notes: null, createdAt: openedAt,
   }
   const session: Session = {
     id: crypto.randomUUID(), number: sessionNumber(n), cashierId: userId(current, userKey), openedBy: user, openedAt, expiresAt: plusHours(Date.parse(openedAt), 10), openingFloat: '2000.00',

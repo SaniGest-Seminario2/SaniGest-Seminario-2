@@ -18,7 +18,8 @@ export const me = { id: ME, firstName: 'Rosa', lastName: 'Díaz', email: 'rosa@e
   emailVerified: true, locale: 'es-DO', timezone: 'America/Santo_Domingo', status: 'ACTIVE', createdAt: null, updatedAt: null }
 
 export function member(userId: string, role: Role, status: MembershipStatus = 'ACTIVE'): MembershipBody {
-  return { membershipId: `m-${userId}`, companyId: 1, userId, role, status, joinedAt: '2026-01-10T14:00:00Z', updatedAt: null }
+  return { membershipId: `m-${userId}`, companyId: 1, userId, role, status, joinedAt: '2026-01-10T14:00:00Z', updatedAt: '2026-01-10T14:00:00Z',
+    firstName: null, lastName: null, email: null }
 }
 
 export const page = (items: MembershipBody[]) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 })

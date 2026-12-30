@@ -1,5 +1,11 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.purchasing.v1.PurchasePaymentStatus;
+import com.sanigest.contract.purchasing.v1.PurchaseType;
+import com.sanigest.gateway.openapi.Values;
+
+import org.jspecify.annotations.Nullable;
+
 /**
  * Row of the accounts payable list (a purchase, an expense or an asset registered on credit or, with
  * {@code openingBalance}, an opening balance, without a purchase to open). Money as a string with 2 decimals; {@code supplierInvoiceNumber} and {@code ncf} are {@code null} if they have none.
@@ -8,13 +14,13 @@ package com.sanigest.gateway.dtos;
 public record PayableListItemBody(
     String purchaseId,
     String purchaseNumber,
-    String type,
+    @Values(of = PurchaseType.class) String type,
     String concept,
     int lineCount,
     String supplierId,
     String supplierName,
-    String supplierInvoiceNumber,
-    String ncf,
+    @Nullable String supplierInvoiceNumber,
+    @Nullable String ncf,
     String documentDate,
     String dueDate,
     String total,
@@ -22,7 +28,7 @@ public record PayableListItemBody(
     String debited,
     String paid,
     String balance,
-    String paymentStatus,
+    @Values(of = PurchasePaymentStatus.class) String paymentStatus,
     int daysOverdue,
     boolean openingBalance
 ) {}

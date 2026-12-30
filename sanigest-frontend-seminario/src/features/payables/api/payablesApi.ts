@@ -1,15 +1,11 @@
-import type { AgingReport, AgingReportParams, AgingRow } from '@/features/shared-ledger/model/agingReport'
+import type { AgingReport, AgingReportParams } from '@/features/shared-ledger/model/agingReport'
 import type { ImportResult } from '@/features/data-import/model/importer'
-import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
+import { baseApi, companyPath, isUncertainWrite, type Schemas } from '@/shared/api'
 import { netTotal } from '@/features/purchases/model/supplierNotes'
 import { subtractMoney, toCents } from '@/shared/lib/decimal'
 import type {
   CreateSupplierPaymentRequest, CreateSupplierPaymentResponse, OpeningPayable, PayableDetail, PayableListParams, PayablesPage,
 } from '../model/types'
-
-type PayablesByParty = Omit<AgingReport, 'items'> & {
-  items: (Omit<AgingRow, 'id' | 'name'> & { supplierId: string; supplierName: string })[]
-}
 
 /** The payable after the payment: the server's balance, status and version; the payment is added to the history. */
 export function applySupplierPayment(draft: PayableDetail, { payment, balance, ...rest }: CreateSupplierPaymentResponse): void {
@@ -40,7 +36,7 @@ export const payablesApi = baseApi.injectEndpoints({
     /** Aging of balances: one row per supplier with a balance, from highest to lowest. */
     getPayablesBySupplier: build.query<AgingReport, AgingReportParams>({
       query: ({ companyId, ...params }) => ({ url: companyPath(companyId, '/payables/by-supplier'), params }),
-      transformResponse: ({ items, ...rest }: PayablesByParty) => ({
+      transformResponse: ({ items, ...rest }: Schemas['AgingPageBody.SupplierAgingBody']) => ({
         ...rest, items: items.map(({ supplierId, supplierName, ...amounts }) => ({ id: supplierId, name: supplierName, ...amounts })),
       }),
       providesTags: ['Payable'],

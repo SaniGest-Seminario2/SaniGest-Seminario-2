@@ -1,7 +1,11 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
 import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * A company's settings in REST responses. The ITBIS rate goes as decimal text with 2 decimals
@@ -16,12 +20,21 @@ public record CompanySettingsBody(
     Finance finance,
     Inventory inventory,
     Documents documents,
-    Instant updatedAt,
-    String updatedBy
+    @Nullable Instant updatedAt,
+    @Nullable String updatedBy
 ) {
-    public record General(String language, String timezone, int fiscalYearStartMonth, int quantityDecimals) {}
+    public record General(
+        @Values({"es-DO", "en-US"}) String language,
+        @Values("America/Santo_Domingo") String timezone,
+        @Values({"1", "4", "7", "10"}) int fiscalYearStartMonth,
+        @Values({"0", "1", "2", "3", "4"}) int quantityDecimals
+    ) {}
 
-    public record Fiscal(String itbisRate, String invoicingMode, List<String> enabledReceiptTypes) {}
+    public record Fiscal(
+        @Values({"18.00", "16.00", "0.00"}) String itbisRate,
+        @Values({"UNSET", "ELECTRONIC", "TRADITIONAL"}) String invoicingMode,
+        @Values({"B01", "B02", "B14", "B15"}) List<String> enabledReceiptTypes
+    ) {}
 
     public record Finance(int defaultCreditTermDays) {}
 

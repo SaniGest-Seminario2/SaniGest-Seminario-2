@@ -1,6 +1,11 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.PaymentMethod;
+import com.sanigest.gateway.openapi.Values;
+
 import java.time.Instant;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * Recorded collection or supplier payment (immutable). {@code createdBy} is the visible name of whoever recorded it.
@@ -13,13 +18,13 @@ public record PaymentBody(
     String number,
     String amount,
     String paymentDate,
-    String method,
-    String reference,
-    String notes,
+    @Values(of = PaymentMethod.class) @Nullable String method,
+    @Nullable String reference,
+    @Nullable String notes,
     String createdBy,
     Instant createdAt,
     String isrWithheld,
     String itbisWithheld,
     String net,
-    WithholdingBody withholding
+    @Nullable WithholdingBody withholding
 ) {}

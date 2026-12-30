@@ -2,6 +2,7 @@ package com.sanigest.gateway.controllers;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.protobuf.Timestamp;
 import com.sanigest.contract.user.v1.ChangePasswordRequest;
 import com.sanigest.contract.user.v1.ChangePasswordResponse;
 import com.sanigest.contract.user.v1.UpdateCurrentUserRequest;
@@ -9,6 +10,7 @@ import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserServiceGrpc;
 import com.sanigest.contract.user.v1.UserStatus;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.user.UserServiceClient;
@@ -33,6 +35,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 /** PATCH /users/me and POST /users/me/password against a simulated gRPC User Service. */
 class UserGatewayControllerTest {
 
+    private static final Timestamp AT = Timestamp.newBuilder().setSeconds(1_797_256_800L).build();
     private final List<UpdateCurrentUserRequest> received = new CopyOnWriteArrayList<>();
     private final List<ChangePasswordRequest> passwords = new CopyOnWriteArrayList<>();
     private volatile Status failure;
@@ -57,7 +60,7 @@ class UserGatewayControllerTest {
                     observer.onError(failure.asRuntimeException());
                     return;
                 }
-                var user = UserResponse.newBuilder().setId("u1").setFirstName("Ana").setStatus(UserStatus.ACTIVE);
+                var user = UserResponse.newBuilder().setCreatedAt(AT).setUpdatedAt(AT).setId("u1").setFirstName("Ana").setStatus(UserStatus.ACTIVE);
                 if (!request.getPhone().isEmpty()) {
                     user.setPhone(request.getPhone());
                 }
@@ -69,7 +72,7 @@ class UserGatewayControllerTest {
         server.start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(new UserGatewayController(new UserServiceClient(channel, Duration.ofSeconds(5))))
-            .webFilter(new CorrelationIdWebFilter())
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
 

@@ -536,11 +536,14 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Done when: each property runs at least 1,000 cases in CI in under 30 seconds per service, and a failure prints the seed to repeat it.
   - Done: `MoneyPropertiesTest` in billing and purchasing, and `test_event_properties.py` in analytics. They found that several partial notes of a supplier did not add up to the ITBIS the invoice had taken to cost or left subject to proportionality (606, IT-1 and analytics); `PurchaseTaxes.ofNote` is fixed.
   - Still to come, each with its task: Kardex with `INV-02`, balanced entries with `ACC-04`, and those of `AST-02` and `PAY-04`.
-- [ ] **STK-06 · Frontend types generated from the API** · M · gateway, frontend · Needs: none
+- [x] **STK-06 · Frontend types generated from the API** · M · gateway, frontend · Needs: none
   - The gateway publishes its OpenAPI document at build time (not in production without a session) and the frontend generates its types from it; today they are written by hand in each feature.
   - Migrate feature by feature, starting with customers. The generated file is committed and never edited by hand.
   - It is also the base of `API-01`.
   - Done when: renaming a field in the gateway without regenerating makes CI fail, and no feature has hand-written response types.
+  - Done: `openapi.json` in the gateway comes from the controllers and their `@Returns`, and `schema.d.ts` in the frontend comes from it. `OpenApiDocumentTest` and a CI step fail if either is out of date, and every controller test checks the real response against the document. The gateway serves nothing new.
+  - After changing a response: `mvn test -pl services/gateway-service -Dtest=OpenApiDocumentTest -Dopenapi.write=true`, and then `npm run api:types` in the frontend.
+  - Still to come, with `API-01`: the request bodies (the document only says that they are an object). `CustomersSummary` stays hand-written because the gateway does not have that endpoint.
 - [ ] **STK-07 · Traces across services** · M · Needs: STK-02
   - OpenTelemetry from the gateway through gRPC, the outbox and Kafka, so that one sale can be followed to its journal entry. The outbox row stores the trace context, because it is published later and from another thread.
   - Local viewer as an optional Compose profile, off by default. No personal data or amounts in traces: ids and codes only.

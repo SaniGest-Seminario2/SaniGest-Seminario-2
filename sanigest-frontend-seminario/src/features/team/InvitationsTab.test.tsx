@@ -24,7 +24,7 @@ const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString()
 function invitation(id: string, overrides: Partial<InvitationDetailBody> = {}): InvitationDetailBody {
   return {
     id, companyId: 1, email: `${id}@example.com`, role: 'CASHIER', status: 'PENDING', invitedBy: ANA,
-    createdAt: iso(-3_600_000), expiresAt: iso(86_400_000), updatedAt: null, resendCount: 0, lastSentAt: iso(-120_000),
+    createdAt: iso(-3_600_000), expiresAt: iso(86_400_000), updatedAt: iso(-3_600_000), resendCount: 0, lastSentAt: iso(-120_000),
     acceptedAt: null, acceptedBy: null, revokedAt: null, revokedBy: null, declinedAt: null, declinedBy: null, ...overrides,
   }
 }

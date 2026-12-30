@@ -6,7 +6,8 @@ import type { PaymentStatus } from '@/features/invoices/model/types'
  * PR.
  */
 
-import type { AgingBucket, AgingTotals, LedgerPayment, LedgerPaymentFields, LedgerStatusFilter, LedgerSort } from '@/features/shared-ledger/model/types'
+import type { AgingBucket, LedgerPayment, LedgerPaymentFields, LedgerStatusFilter, LedgerSort } from '@/features/shared-ledger/model/types'
+import type { Schemas } from '@/shared/api'
 
 export type { PaymentStatus }
 export type { AgingBucket, PaymentMethod } from '@/features/shared-ledger/model/types'
@@ -18,26 +19,7 @@ export {
 export type ReceivableStatusFilter = LedgerStatusFilter
 export type ReceivablesSort = LedgerSort
 /** A receivable is an invoice issued on credit or an imported opening balance. Money: string with 2 decimals. */
-export type ReceivableSummary = {
-  invoiceId: string
-  invoiceNumber: string
-  /** `''` in an opening balance. */
-  ncf: string
-  customerId: string
-  customerName: string
-  issueDate: string
-  dueDate: string
-  total: string
-  /** Sum of the invoice's credit notes. */
-  credited: string
-  collected: string
-  balance: string
-  paymentStatus: PaymentStatus
-  /** Days since the due date with a balance > 0; 0 if it is up to date or paid. */
-  daysOverdue: number
-  /** It was already owed when SaniGest started being used: it has no invoice to open and `invoiceNumber` is the one it came with. */
-  openingBalance: boolean
-}
+export type ReceivableSummary = Schemas['ReceivableListItemBody']
 
 /** Row of `POST /receivables/opening-balances/import`. The customer's document or name is enough. */
 export type OpeningReceivable = {
@@ -51,19 +33,9 @@ export type OpeningReceivable = {
 }
 
 /** Indicators over the **whole** filter (not only the page). */
-export type ReceivablesTotals = AgingTotals & {
-  /** Collections with `paymentDate` between `from` and `to` of the receivables that match the search and the customer. */
-  collectedInRange: string
-}
+export type ReceivablesTotals = Schemas['ReceivableTotalsBody']
 
-export type ReceivablesPage = {
-  items: ReceivableSummary[]
-  page: number
-  size: number
-  totalElements: number
-  totalPages: number
-  summary: ReceivablesTotals
-}
+export type ReceivablesPage = Schemas['ReceivablePageBody']
 
 export type ReceivableListParams = {
   companyId: number
@@ -84,39 +56,21 @@ export type ReceivableListParams = {
 /** Collection: `REC-000001`, the company's sequence. */
 export type Payment = LedgerPayment
 
-/** What the customer withheld in their payments; it is inside `collected`. */
-type Withheld = { isrWithheld: string; itbisWithheld: string }
-
-export type ReceivableDetail = ReceivableSummary & Withheld & {
-  /** The most the customer can still withhold. */
-  isrWithholdable: string
-  itbisWithholdable: string
-  /** Version of the invoice: the collection sends it to detect changes between reading and recording. */
-  invoiceVersion: number
-  /** Date of the last payment reminder sent by email; `null` if none. */
-  lastReminderOn: string | null
-  /** Empty without `PAYMENTS_READ` (the server does not send them). */
-  payments: Payment[]
-}
+export type ReceivableDetail = Schemas['ReceivableBody']
 
 /** Payment reminder sent: to which email, how many receivables it carries and how much they add up to. */
-export type SentReminder = { recipientEmail: string; documents: number; total: string; sentOn: string }
+export type SentReminder = Schemas['SentReminderBody']
 
 /** Days relative to the due date on which a receivable can be reminded; negative, before it is due. */
 export const REMINDER_DAYS = [-3, 0, 3, 7, 15, 30] as const
 export type ReminderDay = (typeof REMINDER_DAYS)[number]
 
 /** Automatic reminders: without days they are off; `included`, if the plan includes them. */
-export type ReminderSchedule = { days: ReminderDay[]; included: boolean }
+export type ReminderSchedule = Schemas['ReminderScheduleBody']
 
 /** A customer's balance on credit; `"0.00"` if they owe nothing. */
-export type CustomerBalance = { customerId: string; outstandingBalance: string }
+export type CustomerBalance = Schemas['CustomerBalanceBody']
 
 export type CreatePaymentRequest = LedgerPaymentFields & { invoiceVersion: number }
 
-export type CreatePaymentResponse = Withheld & {
-  payment: Payment
-  balance: string
-  paymentStatus: PaymentStatus
-  invoiceVersion: number
-}
+export type CreatePaymentResponse = Schemas['RegisteredPaymentBody']

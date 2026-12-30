@@ -16,7 +16,7 @@ export type MemberDisplay = {
  * How to show a member. The list carries name and email; other responses (detail, role change) or a failure of the
  * user service only carry the `userId`, and then an abbreviated form is shown.
  */
-export function memberDisplayName(member: Pick<MembershipBody, 'userId' | 'firstName' | 'lastName' | 'email'>,
+export function memberDisplayName(member: Pick<MembershipBody, 'userId'> & Partial<Pick<MembershipBody, 'firstName' | 'lastName' | 'email'>>,
   currentUserId: string | null | undefined): MemberDisplay {
   const fullName = [member.firstName, member.lastName].map((part) => part?.trim()).filter(Boolean).join(' ')
   const email = member.email?.trim() || null

@@ -10,9 +10,12 @@ import com.sanigest.contract.billing.v1.RecurrenceFrequency;
 import com.sanigest.contract.billing.v1.RecurringInvoiceInput;
 import com.sanigest.contract.billing.v1.RecurringInvoiceStatus;
 import com.sanigest.contract.billing.v1.UpdateRecurringInvoiceRequest;
+import com.sanigest.gateway.dtos.RecurringInvoiceBody;
+import com.sanigest.gateway.dtos.RecurringInvoicePageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRequestMapper;
 import com.sanigest.gateway.mappers.RecurringInvoiceRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.RecurringInvoiceServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -58,6 +61,7 @@ public class RecurringInvoiceGatewayController {
 
     /** Paginated list. Filters: {@code search} (customer) and {@code status} (ACTIVE, PAUSED, FINISHED). */
     @GetMapping
+    @Returns(RecurringInvoicePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -88,6 +92,7 @@ public class RecurringInvoiceGatewayController {
     }
 
     @GetMapping("/{recurringInvoiceId}")
+    @Returns(RecurringInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("recurringInvoiceId") String recurringInvoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -106,6 +111,7 @@ public class RecurringInvoiceGatewayController {
 
     /** It requires {@code Idempotency-Key}: repeating it with the same key returns the already created one. */
     @PostMapping
+    @Returns(RecurringInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = RequestShape.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
@@ -133,6 +139,7 @@ public class RecurringInvoiceGatewayController {
 
     /** The creation body plus {@code version}. 409 if it is not the current one. */
     @PutMapping("/{recurringInvoiceId}")
+    @Returns(RecurringInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("recurringInvoiceId") String recurringInvoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -158,6 +165,7 @@ public class RecurringInvoiceGatewayController {
 
     /** {@code status: PAUSED} to stop invoicing, {@code ACTIVE} to resume; plus {@code version}. */
     @PutMapping("/{recurringInvoiceId}/status")
+    @Returns(RecurringInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> changeStatus(@PathVariable("companyId") String companyId,
             @PathVariable("recurringInvoiceId") String recurringInvoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

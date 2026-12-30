@@ -44,7 +44,7 @@ function setup(path: string, permissions = OWNER) {
     permissionsHandler({ 1: permissions }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
     http.get(apiUrl('/users/me/companies'), () => ok([
-      { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'OWNER', membershipStatus: 'ACTIVE', joinedAt: null },
+      { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'OWNER', membershipStatus: 'ACTIVE', joinedAt: '2026-01-10T14:00:00Z' },
     ])),
     http.post(apiUrl('/companies/1/invoices/:id/credit-notes'), async ({ request }) => {
       sent.push(await request.clone().json() as Record<string, unknown>)

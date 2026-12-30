@@ -5,8 +5,10 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 import com.sanigest.contract.company.v1.GetTaxFilingsRequest;
 import com.sanigest.contract.company.v1.MarkTaxFilingRequest;
 import com.sanigest.contract.company.v1.UndoTaxFilingRequest;
+import com.sanigest.gateway.dtos.TaxFilingsBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.TaxFilingRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
 import reactor.core.publisher.Mono;
 
 /**
@@ -44,6 +47,7 @@ public class TaxFilingGatewayController {
     }
 
     @GetMapping
+    @Returns(TaxFilingsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
@@ -59,6 +63,7 @@ public class TaxFilingGatewayController {
 
     /** Body: {@code {month, form, filedOn}}. */
     @PostMapping("/mark")
+    @Returns(TaxFilingsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> mark(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -80,6 +85,7 @@ public class TaxFilingGatewayController {
 
     /** Body: {@code {month, form}}. */
     @PostMapping("/undo")
+    @Returns(TaxFilingsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> undo(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {

@@ -1,27 +1,12 @@
+import type { Schemas } from '@/shared/api'
 import { z } from 'zod'
 import { locale, translator } from '@/shared/i18n'
 
 const t = translator('reports')
 
-export type MonthClosingEvent = {
-  action: 'CLOSED' | 'REOPENED'
-  /** YYYY-MM */
-  month: string
-  /** Only in a reopening. */
-  reason: string | null
-  actorName: string | null
-  occurredAt: string
-}
+export type MonthClosingEvent = Schemas['MonthClosingBody.Event']
 
-export type MonthClosing = {
-  companyId: number
-  /** Last closed day (YYYY-MM-DD); `null` if nothing is closed. */
-  closedThrough: string | null
-  /** The last finished month (YYYY-MM). */
-  lastClosableMonth: string
-  /** The most recent first. */
-  events: MonthClosingEvent[]
-}
+export type MonthClosing = Schemas['MonthClosingBody']
 
 export const REASON_MAX = 300
 /** How many months are offered when closing for the first time or when reopening. */

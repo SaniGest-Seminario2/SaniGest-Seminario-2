@@ -8,6 +8,7 @@ import com.sanigest.contract.billing.v1.CountIssuedInvoicesRequest;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesResponse;
 import com.sanigest.contract.billing.v1.PlatformUsageServiceGrpc;
 import com.sanigest.contract.company.v1.*;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.billing.PlatformUsageServiceClient;
@@ -44,7 +45,7 @@ class PlatformGatewayControllerTest {
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         var timeout = Duration.ofSeconds(5);
         web = WebTestClient.bindToController(new PlatformGatewayController(new PlatformServiceClient(channel, timeout),
-            new PlatformUsageServiceClient(channel, timeout))).build();
+            new PlatformUsageServiceClient(channel, timeout))).webFilter(new ContractCheck()).build();
     }
 
     @AfterEach

@@ -1,3 +1,4 @@
+import type { Schemas } from '@/shared/api'
 import { z } from 'zod'
 import { AMOUNT_POSITIVE } from '@/shared/forms/decimalFields'
 import { REQUIRED } from '@/shared/forms/fieldSchemas'
@@ -26,11 +27,11 @@ export const CONCEPT_LABELS: Readonly<Record<WithholdingConcept, string>> = {
 }
 
 /** Rate from `validFrom` on; it applies until the next one of the same concept. */
-export type WithholdingRate = { concept: WithholdingConcept; validFrom: string; rate: string }
+export type WithholdingRate = Schemas['WithholdingRateBody']
 
 /** What was withheld in a payment. */
-export type WithheldTax = { concept: WithholdingConcept; rate: string; base: string; amount: string }
-export type Withholding = { isr: WithheldTax | null; itbis: WithheldTax | null }
+export type WithheldTax = Schemas['WithholdingBody.Tax']
+export type Withholding = Schemas['WithholdingBody']
 /** As it travels in the body: only the taxes that are withheld. */
 export type WithholdingInput = { isrConcept?: IsrConcept; isrBase?: string; itbisConcept?: ItbisConcept; itbisBase?: string }
 

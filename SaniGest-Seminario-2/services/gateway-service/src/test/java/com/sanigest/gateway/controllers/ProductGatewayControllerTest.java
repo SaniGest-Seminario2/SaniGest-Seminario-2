@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.catalog.v1.*;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.catalog.ProductServiceClient;
@@ -33,6 +34,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
  */
 class ProductGatewayControllerTest {
 
+    private static final Timestamp AT = Timestamp.newBuilder().setSeconds(1_797_256_800L).build();
     private static final String TOKEN = "Bearer test-token";
     private static final Metadata.Key<String> AUTHORIZATION =
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
@@ -64,7 +66,7 @@ class ProductGatewayControllerTest {
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(
                 new ProductGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5))))
-            .webFilter(new CorrelationIdWebFilter())
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
 
@@ -309,7 +311,7 @@ class ProductGatewayControllerTest {
         public void getProduct(GetProductRequest request, StreamObserver<ProductResponse> observer) {
             respond(request, detail(CreateProductRequest.newBuilder().setCompanyId(request.getCompanyId())
                 .setType(ProductType.PRODUCT_TYPE_PRODUCT).setUnit(ProductUnit.PRODUCT_UNIT_BOX)
-                .setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE).build(), 7), observer);
+                .setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE).setTaxRate("18.00").build(), 7), observer);
         }
 
         @Override
@@ -354,7 +356,7 @@ class ProductGatewayControllerTest {
         }
 
         private ProductResponse detail(CreateProductRequest p, long version) {
-            return ProductResponse.newBuilder().setId(PRODUCT_ID).setCompanyId(p.getCompanyId()).setType(p.getType())
+            return ProductResponse.newBuilder().setUpdatedAt(AT).setId(PRODUCT_ID).setCompanyId(p.getCompanyId()).setType(p.getType())
                 .setName(p.getName()).setSku("PRO-001").setCategory(p.getCategory()).setUnit(p.getUnit())
                 .setCost(p.getCost()).setPrice(p.getPrice()).setTaxRate(p.getTaxRate())
                 .setTrackInventory(p.getTrackInventory()).setStatus(p.getStatus()).setFinalPrice("1475.00")

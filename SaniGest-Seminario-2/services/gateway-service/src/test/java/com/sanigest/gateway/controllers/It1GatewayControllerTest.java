@@ -16,11 +16,12 @@ import com.sanigest.contract.purchasing.v1.PurchaseTaxReportServiceGrpc;
 import com.sanigest.contract.purchasing.v1.Purchases606Request;
 import com.sanigest.contract.purchasing.v1.PurchasesIt1Response;
 import com.sanigest.contract.purchasing.v1.WithheldIt1;
+import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.billing.SalesTaxReportServiceClient;
 import com.sanigest.grpc.purchasing.PurchaseTaxReportServiceClient;
-import com.sanigest.gateway.config.CorrelationIdWebFilter;
 
 import io.grpc.InsecureChannelCredentials;
 import io.grpc.InsecureServerCredentials;
@@ -56,7 +57,7 @@ class It1GatewayControllerTest {
         web = WebTestClient.bindToController(new It1GatewayController(
                 new SalesTaxReportServiceClient(billingChannel, Duration.ofSeconds(5)),
                 new PurchaseTaxReportServiceClient(purchasingChannel, Duration.ofSeconds(5))))
-            .webFilter(new CorrelationIdWebFilter()).build();
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter()).build();
     }
 
     @AfterEach

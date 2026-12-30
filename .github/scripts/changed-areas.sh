@@ -20,12 +20,14 @@ else
   while IFS= read -r file; do
     case "$file" in
       .github/workflows/ci.yml | .github/actions/* | .github/scripts/*) all ;;
-      .gitattributes) backend ;;
+      .gitattributes) all ;;
       sanigest-frontend-seminario/*) enable frontend ;;
       SaniGest-Seminario-2/services/analytics-service/*) enable analytics ;;
       SaniGest-Seminario-2/services/assistant-service/*) enable assistant ;;
       # A frontend test checks that every error code is translated.
       SaniGest-Seminario-2/libraries/http-response/src/main/resources/*) all ;;
+      # The frontend generates its types from it.
+      SaniGest-Seminario-2/services/gateway-service/openapi.json) all ;;
       SaniGest-Seminario-2/jmeter/*) ;;
       SaniGest-Seminario-2/infrastructure/* | SaniGest-Seminario-2/compose*.yml) ;;
       SaniGest-Seminario-2/.vscode/* | SaniGest-Seminario-2/.settings/* | SaniGest-Seminario-2/README.md) ;;

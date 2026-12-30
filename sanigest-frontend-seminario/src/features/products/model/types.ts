@@ -1,16 +1,16 @@
 /** catalog-service's contract, in docs/api/products.md: if something changes, update both in the same PR. */
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
-import type { AdjustmentReason } from './adjustments'
 
 const t = translator('products')
 const common = translator('common')
 const doc = translator('documents')
 
-export type ProductType = 'PRODUCT' | 'SERVICE'
-export type StockStatus = 'AVAILABLE' | 'AT_MINIMUM' | 'LOW' | 'OUT_OF_STOCK'
-export type ProductStatus = 'ACTIVE' | 'INACTIVE'
+export type ProductType = ProductDetail['type']
+export type StockStatus = NonNullable<ProductDetail['stockStatus']>
+export type ProductStatus = ProductDetail['status']
 /** ITBIS in %: the rates the DGII accepts. */
-export type TaxRate = '18.00' | '16.00' | '0.00'
+export type TaxRate = ProductDetail['taxRate']
 /** "Exento" option of the ITBIS dropdowns: it travels as rate `0.00` plus the exempt mark. */
 export const EXEMPT = 'EXEMPT'
 export type TaxOption = TaxRate | typeof EXEMPT
@@ -61,61 +61,23 @@ export type CreateProductRequest = ProductInput & { initialStock?: string }
 /** Replaces all the editable fields; an optional one that is not sent becomes empty (the SKU is generated again). */
 export type UpdateProductRequest = ProductInput & { version: number }
 
-/** In the responses, the optional ones without a value are `null`. */
-type Resolved<T> = { [K in keyof T]-?: undefined extends T[K] ? Exclude<T[K], undefined> | null : T[K] }
-
-export type ProductDetail = Omit<Resolved<ProductInput>, 'sku' | 'cost' | 'taxExempt'> & {
-  taxExempt: boolean
-  /** `null` without `PRODUCTS_COST_READ`, same as `grossProfit`, `grossMargin` and `stockValue`. */
-  cost: string | null
-  id: string
-  companyId: number
-  sku: string
-  /** Optimistic locking: it is returned as is in the `PUT`. */
-  version: number
-  /** Calculated on the server. `grossProfit` can be negative; `grossMargin` (in %) is `null` with a price of 0. */
-  finalPrice: string
-  grossProfit: string | null
-  grossMargin: string | null
-  /** `null` if it does not track stock. */
-  currentStock: string | null
-  stockStatus: StockStatus | null
-  stockValue: string | null
-  mainSupplierName: string | null
-  createdBy: string
-  createdAt: string | null
-  updatedAt: string | null
-}
+export type ProductDetail = Schemas['ProductDetailBody']
 
 /** Row of `GET /companies/{companyId}/products`. */
-export type ProductListItem = Pick<ProductDetail,
-  'id' | 'sku' | 'name' | 'type' | 'category' | 'cost' | 'price' | 'minStock' | 'currentStock' | 'stockStatus' | 'status'>
+export type ProductListItem = Schemas['ProductListItemBody']
 
 /** `OPENING`: stock the product already had when the history was activated. */
-export type StockMovementKind = 'INITIAL' | 'OPENING' | 'PURCHASE' | 'SALES_INVOICE' | 'ADJUSTMENT'
+export type StockMovementKind = StockMovement['kind']
 
 /** Row of `GET /products/{id}/stock-movements`, from most recent to oldest. */
-export type StockMovement = {
-  id: string
-  kind: StockMovementKind
-  /** Signed: positive if it comes in, negative if it goes out. */
-  quantity: string
-  stockAfter: string
-  /** Purchase, invoice or adjustment that caused it; `null` in `INITIAL` and `OPENING`. */
-  documentId: string | null
-  documentNumber: string | null
-  occurredAt: string
-  /** Only in `ADJUSTMENT`. */
-  reason: AdjustmentReason | null
-  notes: string | null
-}
+export type StockMovement = Schemas['StockMovementBody']
 
 export const STOCK_MOVEMENT_LABELS: Readonly<Record<StockMovementKind, string>> = {
   INITIAL: t('movement_INITIAL'), OPENING: t('movement_OPENING'), PURCHASE: t('movement_PURCHASE'),
   SALES_INVOICE: t('movement_SALES_INVOICE'), ADJUSTMENT: t('movement_ADJUSTMENT'),
 }
 
-export type ProductSummary = { total: number; products: number; services: number; lowOrOutOfStock: number }
+export type ProductSummary = Schemas['ProductSummaryBody']
 
 export type ProductListParams = {
   companyId: number

@@ -35,7 +35,7 @@ function setup(entry: string, permissions = ALL) {
     permissionsHandler({ 1: permissions }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
     http.get(apiUrl('/users/me/companies'), () => ok([
-      { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt: null },
+      { companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt: '2026-01-10T14:00:00Z' },
     ])),
     http.post(ADJUSTMENTS, async ({ request }) => {
       sent.push({ key: request.headers.get('Idempotency-Key'), body: await request.clone().json() as AdjustStockRequest })

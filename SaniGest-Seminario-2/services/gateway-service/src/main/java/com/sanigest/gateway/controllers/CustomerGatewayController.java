@@ -15,9 +15,13 @@ import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.PaymentTerm;
 import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
 import com.sanigest.errors.ImportRows;
+import com.sanigest.gateway.dtos.CustomerBody;
+import com.sanigest.gateway.dtos.CustomerListItemBody;
 import com.sanigest.gateway.dtos.ImportResultBody;
+import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CustomerRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.customer.CustomerServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -81,6 +85,7 @@ public class CustomerGatewayController {
      * {@code paymentTerm=CASH}, {@code category=REGULAR}, {@code status=ACTIVE}, {@code country="República Dominicana"}.
      */
     @PostMapping
+    @Returns(CustomerBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -105,6 +110,7 @@ public class CustomerGatewayController {
      * only checks. It requires {@code CUSTOMERS_CREATE}.
      */
     @PostMapping("/import")
+    @Returns(ImportResultBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> importRows(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
@@ -135,6 +141,7 @@ public class CustomerGatewayController {
      * without effects: safe to retry. The text may be a document: it is not logged.
      */
     @GetMapping
+    @Returns(value = CustomerListItemBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -173,6 +180,7 @@ public class CustomerGatewayController {
      * implemented yet).
      */
     @GetMapping("/{customerId}")
+    @Returns(CustomerBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("customerId") String customerId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -198,6 +206,7 @@ public class CustomerGatewayController {
      * value. 409 if the version is not the current one or if the document belongs to another customer of the company.
      */
     @PutMapping("/{customerId}")
+    @Returns(CustomerBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("customerId") String customerId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

@@ -1,3 +1,4 @@
+import type { Schemas } from '@/shared/api'
 import { z } from 'zod'
 import { moneyField } from '@/shared/forms/decimalFields'
 import { translator } from '@/shared/i18n'
@@ -6,7 +7,7 @@ import { addMoney, toCents, type Amounts } from '@/shared/lib/decimal'
 const doc = translator('documents')
 
 /** What a sale or a purchase adds to the total besides the amount and its ITBIS. The 606 and the 607 ask for it separately. */
-export type AddedTaxes = { selectiveTax: string; otherTaxes: string; legalTip: string }
+export type AddedTaxes = Schemas['AddedTaxesBody']
 
 export const NO_ADDED_TAXES: AddedTaxes = { selectiveTax: '0.00', otherTaxes: '0.00', legalTip: '0.00' }
 

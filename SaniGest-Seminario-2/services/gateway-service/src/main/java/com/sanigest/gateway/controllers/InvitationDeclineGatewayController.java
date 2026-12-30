@@ -3,8 +3,10 @@ package com.sanigest.gateway.controllers;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.company.v1.DeclineInvitationRequest;
+import com.sanigest.gateway.dtos.DeclinedInvitationBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -37,6 +39,7 @@ public class InvitationDeclineGatewayController {
     }
 
     @PostMapping("/{invitationId}/decline")
+    @Returns(DeclinedInvitationBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> decline(@PathVariable("invitationId") String invitationId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {

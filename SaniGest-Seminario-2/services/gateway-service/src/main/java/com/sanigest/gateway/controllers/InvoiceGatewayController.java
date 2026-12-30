@@ -20,15 +20,21 @@ import com.sanigest.contract.billing.v1.ResendCreditNoteRequest;
 import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
 import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
+import com.sanigest.gateway.dtos.CreditNoteBody;
+import com.sanigest.gateway.dtos.InvoiceBody;
+import com.sanigest.gateway.dtos.InvoicePageBody;
+import com.sanigest.gateway.dtos.InvoiceUsageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRequestMapper;
 import com.sanigest.gateway.mappers.InvoiceRestMapper;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -93,6 +99,7 @@ public class InvoiceGatewayController {
      * effects: safe to retry.
      */
     @GetMapping
+    @Returns(InvoicePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -139,6 +146,7 @@ public class InvoiceGatewayController {
      * It answers 201 with the record, also when the key had already been used (it is the same invoice).
      */
     @PostMapping
+    @Returns(InvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = RequestShape.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
@@ -171,6 +179,7 @@ public class InvoiceGatewayController {
      * requires {@code SALES_READ}.
      */
     @GetMapping("/usage")
+    @Returns(InvoiceUsageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> usage(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (RequestShape.missing(authorization)) {
@@ -190,6 +199,7 @@ public class InvoiceGatewayController {
      * does not exist in the company. Safe to retry.
      */
     @GetMapping("/{invoiceId}")
+    @Returns(InvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -214,6 +224,7 @@ public class InvoiceGatewayController {
      * immutable.
      */
     @PutMapping("/{invoiceId}")
+    @Returns(InvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -241,6 +252,7 @@ public class InvoiceGatewayController {
      * it is not rejected.
      */
     @PostMapping("/{invoiceId}/electronic/resend")
+    @Returns(InvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> resend(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -260,6 +272,7 @@ public class InvoiceGatewayController {
 
     /** An invoice's credit notes, from first to last; it requires {@code INVOICES_READ}. */
     @GetMapping("/{invoiceId}/credit-notes")
+    @Returns(value = CreditNoteBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> creditNotes(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -282,6 +295,7 @@ public class InvoiceGatewayController {
      * {@code INVOICES_CANCEL} and {@code Idempotency-Key}. 409 if the invoice changed.
      */
     @PostMapping("/{invoiceId}/credit-notes")
+    @Returns(CreditNoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> createCreditNote(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -331,6 +345,7 @@ public class InvoiceGatewayController {
 
     /** Resends a rejected credit note to the DGII, with another e-NCF; it requires {@code INVOICES_RESEND}. */
     @PostMapping("/credit-notes/{creditNoteId}/electronic/resend")
+    @Returns(CreditNoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> resendCreditNote(@PathVariable("companyId") String companyId,
             @PathVariable("creditNoteId") String creditNoteId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {

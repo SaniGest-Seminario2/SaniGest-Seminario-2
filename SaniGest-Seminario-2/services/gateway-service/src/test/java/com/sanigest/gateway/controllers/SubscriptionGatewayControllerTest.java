@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.company.v1.*;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.grpc.GrpcServer;
@@ -39,7 +40,7 @@ class SubscriptionGatewayControllerTest {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend().bindService()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(new SubscriptionGatewayController(
-            new CompanyServiceClient(channel, Duration.ofSeconds(5)))).build();
+            new CompanyServiceClient(channel, Duration.ofSeconds(5)))).webFilter(new ContractCheck()).build();
     }
 
     @AfterEach

@@ -2,8 +2,10 @@ package com.sanigest.gateway.controllers;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.protobuf.Timestamp;
 import com.sanigest.contract.purchasing.v1.*;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.purchasing.PayableServiceClient;
@@ -28,6 +30,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 /** Accounts payable and payments against a simulated gRPC Purchasing Service: filters, form of the payment and errors. */
 class PayableGatewayControllerTest {
 
+    private static final Timestamp AT = Timestamp.newBuilder().setSeconds(1_797_256_800L).build();
     private static final String TOKEN = "Bearer test-token";
     private static final String PURCHASE = "00000000-0000-4000-c000-000100000010";
     private static final String SUPPLIER = "00000000-0000-4000-b000-000000000001";
@@ -49,7 +52,7 @@ class PayableGatewayControllerTest {
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(
                 new PayableGatewayController(new PayableServiceClient(channel, Duration.ofSeconds(5))))
-            .webFilter(new CorrelationIdWebFilter())
+            .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
 
@@ -303,7 +306,7 @@ class PayableGatewayControllerTest {
     }
 
     private static SupplierPayment.Builder payment(String number) {
-        return SupplierPayment.newBuilder().setId(KEY).setNumber(number).setAmount("1000.00")
+        return SupplierPayment.newBuilder().setCreatedAt(AT).setId(KEY).setNumber(number).setAmount("1000.00")
             .setPaymentDate("2027-01-05").setMethod(SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_CASH)
             .setCreatedBy("Carla Contable");
     }

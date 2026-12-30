@@ -6,8 +6,10 @@ import com.sanigest.contract.assistant.v1.AskRequest;
 import com.sanigest.contract.assistant.v1.ChatAuthor;
 import com.sanigest.contract.assistant.v1.ChatMessage;
 import com.sanigest.contract.assistant.v1.GetCapabilitiesRequest;
+import com.sanigest.gateway.dtos.AssistantBodies;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.AssistantRestMapper;
+import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.assistant.AssistantServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -58,6 +60,7 @@ public class AssistantGatewayController {
     }
 
     @GetMapping("/capabilities")
+    @Returns(AssistantBodies.Capabilities.class)
     public Mono<ResponseEntity<ApiResponse<?>>> capabilities(@PathVariable("companyId") String companyId,
             @RequestParam(value = "language", required = false) String language,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -76,6 +79,7 @@ public class AssistantGatewayController {
     }
 
     @PostMapping("/ask")
+    @Returns(AssistantBodies.Answer.class)
     public Mono<ResponseEntity<ApiResponse<?>>> ask(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {

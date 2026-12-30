@@ -1,8 +1,11 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.purchasing.v1.ExpenseCategory;
+import com.sanigest.gateway.openapi.Values;
+
 /** An expense's block: amount without ITBIS, rate and the calculated amounts. */
 public record PurchaseExpenseBody(
-    String category,
+    @Values(of = ExpenseCategory.class) String category,
     String concept,
     String amount,
     String itbisRate,

@@ -1,5 +1,5 @@
 import type { ImportResult } from '@/features/data-import/model/importer'
-import { baseApi, companyPath, isApiError, isUncertainWrite, type Page } from '@/shared/api'
+import { baseApi, companyPath, isApiError, isUncertainWrite, type Page, type Schemas } from '@/shared/api'
 import type { AccountMovement, AccountPeriod, LineStatus, Reconciliation, StatementLine, StatementRow } from '../model/types'
 
 const base = (companyId: number, accountId: string) => companyPath(companyId, `/money-accounts/${encodeURIComponent(accountId)}/reconciliation`)
@@ -38,12 +38,12 @@ export const reconciliationApi = baseApi.injectEndpoints({
       query: (line) => ({ url: linePath(line), method: 'DELETE' }),
       invalidatesTags: changed,
     }),
-    reconcileSuggested: build.mutation<{ count: number }, AccountPeriod>({
+    reconcileSuggested: build.mutation<Schemas['ReconciliationBody.Count'], AccountPeriod>({
       query: ({ companyId, accountId, from, to }) => ({ url: `${base(companyId, accountId)}/suggestions`, method: 'POST', body: { from, to } }),
       invalidatesTags: changed,
     }),
     /** Deletes the period's unreconciled lines. */
-    deleteStatementLines: build.mutation<{ count: number }, AccountPeriod>({
+    deleteStatementLines: build.mutation<Schemas['ReconciliationBody.Count'], AccountPeriod>({
       query: ({ companyId, accountId, from, to }) => ({ url: `${base(companyId, accountId)}/statement-lines`, method: 'DELETE', params: { from, to } }),
       invalidatesTags: changed,
     }),

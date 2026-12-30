@@ -1,3 +1,4 @@
+import type { Schemas } from '@/shared/api'
 import { decimalsMessage } from '@/shared/forms/decimalFields'
 import { translator } from '@/shared/i18n'
 import { compareQuantities, normalizeQuantity, quantityScale, subtractQuantities } from '@/shared/lib/quantity'
@@ -18,7 +19,7 @@ export type AdjustStockRequest = {
   /** `expectedStock`: the stock whoever counted saw. If it is already different, the server rejects the line. */
   lines: { productId: string; expectedStock: string; countedStock: string }[]
 }
-export type StockAdjustment = { id: string; number: string; countedProducts: number; changedProducts: number; createdAt: string }
+export type StockAdjustment = Schemas['StockAdjustmentBody']
 
 export const ADJUSTMENT_NOTES_MAX = 500
 export const ADJUSTMENT_MAX_LINES = 200

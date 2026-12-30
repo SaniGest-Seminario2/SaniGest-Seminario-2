@@ -1,4 +1,4 @@
-import type { Page } from '@/shared/api'
+import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 import { csvAmount, csvContent, escapeCsv } from '@/shared/lib/csv'
 import { AGING_SUMMARY_FIELD } from './aging'
@@ -11,11 +11,7 @@ const doc = translator('documents')
 export type AgingRow = AgingTotals & { id: string; name: string }
 
 /** Aging of balances: one row per customer or supplier with a balance. `summary` covers all of them, not only the page. */
-export type AgingReport = Page<AgingRow> & {
-  summary: AgingTotals
-  /** "Today" the server calculated the days overdue with (`YYYY-MM-DD`). */
-  asOf: string
-}
+export type AgingReport = Omit<Schemas['AgingPageBody.CustomerAgingBody'], 'items'> & { items: AgingRow[] }
 
 export type AgingReportParams = { companyId: number; page?: number; size?: number }
 

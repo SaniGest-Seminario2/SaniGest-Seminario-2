@@ -1,3 +1,4 @@
+import type { Schemas } from '@/shared/api'
 import { addMonths } from './monthClosing'
 import { it1DueDate } from './it1'
 import { dueDate } from './taxReport'
@@ -11,22 +12,8 @@ export const FORM_PATHS: Readonly<Record<TaxForm, string>> = {
   606: '/reports/606', 607: '/reports/607', 608: '/reports/608', IT1: '/reports/it1',
 }
 
-export type TaxFilingEvent = {
-  form: TaxForm
-  /** `UNDONE`: the mark was removed. */
-  action: 'FILED' | 'UNDONE'
-  filedOn: string | null
-  actorName: string | null
-  occurredAt: string
-}
-export type TaxFilings = {
-  companyId: number
-  month: string
-  /** The current ones, at most one per form. */
-  filings: TaxFilingEvent[]
-  /** History of the month, the most recent first. */
-  events: TaxFilingEvent[]
-}
+export type TaxFilingEvent = Schemas['TaxFilingsBody.Event']
+export type TaxFilings = Schemas['TaxFilingsBody']
 
 export const formDueDate = (form: TaxForm, month: string) => (form === 'IT1' ? it1DueDate(month) : dueDate(month))
 /** First day on which the month can be filed. */
