@@ -91,7 +91,10 @@ class UserProvisioningIntegrationTest {
 
         @BeforeEach
         void cleanDatabase() {
+                // Insert-only table: only the cleanup turns off its triggers.
+                jdbcTemplate.execute("ALTER TABLE identity_audit_events DISABLE TRIGGER USER");
                 auditRepository.deleteAllInBatch();
+                jdbcTemplate.execute("ALTER TABLE identity_audit_events ENABLE TRIGGER USER");
                 repository.deleteAllInBatch();
         }
 

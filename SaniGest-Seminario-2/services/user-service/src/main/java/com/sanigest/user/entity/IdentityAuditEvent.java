@@ -17,7 +17,7 @@ import java.util.UUID;
 import org.hibernate.annotations.Immutable;
 
 /**
- * Audit of identity changes, insert-only (triggers in {@code db/identity-audit-events.sql}). It stores which
+ * Audit of identity changes, insert-only (triggers in {@code db/migration/V1__baseline.sql}). It stores which
  * fields changed, never their values (neither emails nor names).
  */
 @Entity
