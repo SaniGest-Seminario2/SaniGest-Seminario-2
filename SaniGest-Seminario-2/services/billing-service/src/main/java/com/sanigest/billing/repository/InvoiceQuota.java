@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Invoices issued per company and calendar month in {@code invoice_usage} (db/invoices.sql): same atomic mechanism as
+ * Invoices issued per company and calendar month in {@code invoice_usage}: same atomic mechanism as
  * {@link InvoiceNumberSequence}. It counts the month of issue, not the invoice's date. Drafts do not count.
  */
 @Repository

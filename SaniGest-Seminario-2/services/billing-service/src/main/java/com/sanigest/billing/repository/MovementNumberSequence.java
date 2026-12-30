@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Manual movement sequence per company ({@code MOV-000001}) in {@code movement_sequences} (db/movements.sql). Same
+ * Manual movement sequence per company ({@code MOV-000001}) in {@code movement_sequences}. Same
  * atomic mechanism as {@link PaymentNumberSequence}: if the transaction is rolled back, the number is not
  * consumed. The unique index {@code uk_manual_movements_company_number} is the final guarantee.
  */

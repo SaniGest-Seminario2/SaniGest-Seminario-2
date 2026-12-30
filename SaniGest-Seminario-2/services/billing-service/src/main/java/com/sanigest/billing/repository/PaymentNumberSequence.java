@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Receipt sequence per company ({@code REC-000001}, with the prefix from its settings) in {@code payment_sequences} (db/receivables.sql). Same atomic
+ * Receipt sequence per company ({@code REC-000001}, with the prefix from its settings) in {@code payment_sequences}. Same atomic
  * mechanism as {@link InvoiceNumberSequence}: if the transaction is rolled back, the number is not consumed. The unique index
  * {@code uk_invoice_payments_company_number} is the final guarantee. Changing the
  * prefix does not restart the sequence.

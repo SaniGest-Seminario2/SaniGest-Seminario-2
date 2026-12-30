@@ -1,5 +1,5 @@
--- Transactional Outbox table (libraries/outbox). Idempotent: it runs on each startup from the
--- service's spring.sql.init.schema-locations. Spring splits by ';', so there are no DO blocks.
+-- Transactional Outbox table (libraries/outbox). Each service copies it into one of its Flyway migrations: a change
+-- here does not reach them, it needs a new migration in each one. Only this library's tests run this file.
 CREATE TABLE IF NOT EXISTS outbox_events (
     id              UUID PRIMARY KEY,
     aggregate_type  VARCHAR(100) NOT NULL,

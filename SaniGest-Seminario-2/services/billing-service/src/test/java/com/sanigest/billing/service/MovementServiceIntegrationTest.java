@@ -49,7 +49,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,13 +57,11 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Income and expenses on a real PostgreSQL, with db/movements.sql: collections, payments received over Kafka and manual ones. */
+/** Income and expenses on a real PostgreSQL: collections, payments received over Kafka and manual ones. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -85,7 +82,6 @@ class MovementServiceIntegrationTest {
     @Autowired private PaymentRepository paymentRepository;
     @Autowired private MoneyAccountService accounts;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private DataSource dataSource;
 
     private SupplierPaymentConsumer consumer;
 
@@ -606,31 +602,6 @@ class MovementServiceIntegrationTest {
         accounts.update(new SaveMoneyAccountCommand(10, movement.getAccountId(), "Caja principal",
             MoneyAccountType.CASH, true));
         assertEquals("Caja principal", service.get(10, movement.getId()).getAccountName());
-    }
-
-    /** How an environment that already had movements with the fixed list's accounts starts. */
-    @Test
-    void migratesTheFixedListOfAccounts() {
-        var transfer = register(MovementType.INTERNAL_TRANSFER, null, "Reposición", "50.00", "2027-01-20");
-        var income = register(MovementType.INCOME, "Otros ingresos", "Intereses", "5.00", "2027-01-20");
-        for (String sql : List.of("ALTER TABLE manual_movements DROP CONSTRAINT ck_manual_movements_type",
-                "ALTER TABLE manual_movements ALTER COLUMN account_id DROP NOT NULL",
-                "ALTER TABLE manual_movements ADD COLUMN account VARCHAR(30)",
-                "ALTER TABLE manual_movements ADD COLUMN destination_account VARCHAR(30)",
-                "UPDATE manual_movements SET account_id = NULL, destination_account_id = NULL, account = 'BANRESERVAS'",
-                "UPDATE manual_movements SET account = 'GENERAL_CASH', destination_account = 'PETTY_CASH' "
-                    + "WHERE type = 'INTERNAL_TRANSFER'",
-                "DELETE FROM money_accounts")) {
-            jdbc.execute(sql);
-        }
-        var script = new ResourceDatabasePopulator(new ClassPathResource("db/movements.sql"));
-        script.execute(dataSource);
-        script.execute(dataSource);
-
-        assertEquals("Banreservas", service.get(10, income.getId()).getAccountName());
-        assertEquals("Caja general", service.get(10, transfer.getId()).getAccountName());
-        assertEquals("Caja chica", service.get(10, transfer.getId()).getDestinationAccountName());
-        assertEquals(5, accounts.list(10).size());
     }
 
     @Test

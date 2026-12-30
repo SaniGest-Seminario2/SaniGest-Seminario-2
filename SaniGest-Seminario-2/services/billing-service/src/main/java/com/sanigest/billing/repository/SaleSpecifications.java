@@ -15,7 +15,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 /**
  * Sales filters on invoices: always by {@code companyId} and only issued ones (never drafts). It uses the partial index
- * {@code ix_invoices_company_sales} (db/invoices.sql).
+ * {@code ix_invoices_company_sales}.
  */
 public final class SaleSpecifications {
 

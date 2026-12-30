@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /**
  * A receivable the customer was reminded of by email on a given day. One per receivable and day (unique index
- * in db/receivables.sql). It does not store the customer's email.
+ * {@code uk_collection_reminders_invoice_day}). It does not store the customer's email.
  */
 @Entity
 @Table(name = "collection_reminders")
