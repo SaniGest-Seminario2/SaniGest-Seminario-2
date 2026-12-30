@@ -28,7 +28,7 @@ const TRANSLATED = [
 ]
 
 export default defineConfig([
-  globalIgnores(['dist', 'public/mockServiceWorker.js', 'src/shared/api/schema.d.ts']),
+  globalIgnores(['dist', 'test-dist', 'playwright-report', 'test-results', 'public/mockServiceWorker.js', 'src/shared/api/schema.d.ts']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

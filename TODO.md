@@ -549,10 +549,11 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Local viewer as an optional Compose profile, off by default. No personal data or amounts in traces: ids and codes only.
   - No vendor library in the code: where traces go is configuration. In production they go to X-Ray (`OPS-03`).
   - Done when: issuing one invoice gives a single trace with gateway, billing, catalog's reservation, the outbox, Kafka and catalog's consumer; and with the exporter unavailable, sales continue without delay.
-- [ ] **STK-08 · Browser tests** · M · frontend · Needs: none
+- [x] **STK-08 · Browser tests** · M · frontend · Needs: none
   - Playwright for the operations that can never fail: sell, collect, buy, pay, issue a note and close the shift. In Spanish and English, on desktop (1366 px) and phone width (390 px).
   - They run against the full stack with the demo data, in their own workflow. Select by role and visible name, not by CSS class.
   - Done when: the 6 operations pass in the 4 combinations, 3 times in a row without retries, and a failure uploads video and trace.
+  - Done: `sanigest-frontend-seminario/browser-tests` (its README explains how to run them) and the workflow `browser-tests.yml`: every night, by hand and on the pull requests that touch them. They have their own user and company, which `dev-seed` creates with `DEV_SEED_HISTORY=false`.
 - [ ] **FND-06 · document-service: PDF and Excel** · M · new service, gateway · Needs: STK-04
   - First part of the service, in Python, with the new microservice checklist. No storage yet (`DOC-01`).
   - **gRPC** `RenderDocument(company_id, template, language, format, data_json)` → stream of bytes with name and content type. Only internal services can call it. Templates: `invoice`, `quote`, `purchase-order`, `statement`, `report-table`. Limits: 5 MB of data, 200 pages, 30 seconds.
