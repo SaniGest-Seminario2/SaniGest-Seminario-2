@@ -54,14 +54,9 @@ spring.data.redis:
 
 management.health.redis.enabled: false
 
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
-
 # No proxy routes or discovery locator: no /actuator path is forwarded to other services.
 # Readiness with its own state only: the gRPC targets are static and their channels connect on demand, so an outage of
-# User/Company Service, Eureka or Config Server must not take the gateway out of service (cascading failure).
+# User/Company Service or Config Server must not take the gateway out of service (cascading failure).
 management:
   endpoints:
     web:

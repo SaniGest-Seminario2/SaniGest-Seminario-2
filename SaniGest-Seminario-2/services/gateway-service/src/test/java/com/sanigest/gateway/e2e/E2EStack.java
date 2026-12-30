@@ -52,7 +52,6 @@ public final class E2EStack implements AutoCloseable {
 
     // ---- Services (built in start() once Keycloak's port is known) -----------------------
     private GenericContainer<?> configService;
-    private GenericContainer<?> eurekaService;
     private GenericContainer<?> userService;
     private GenericContainer<?> companyService;
     private GenericContainer<?> notificationService;
@@ -60,7 +59,6 @@ public final class E2EStack implements AutoCloseable {
 
     // ---- Public accessors --------------------------------------------------------------------------
     public GenericContainer<?> configService()      { return configService; }
-    public GenericContainer<?> eurekaService()      { return eurekaService; }
     public GenericContainer<?> userService()        { return userService; }
     public GenericContainer<?> companyService()     { return companyService; }
     public GenericContainer<?> notificationService(){ return notificationService; }
@@ -204,17 +202,10 @@ public final class E2EStack implements AutoCloseable {
             .waitingFor(Wait.forHttp("/actuator/health/readiness").forPort(8081).forStatusCode(200)
                 .withStartupTimeout(Duration.ofMinutes(2)));
 
-        eurekaService = new GenericContainer<>("sanigest-seminario-2-eureka-service:latest")
-            .withNetwork(network).withNetworkAliases("eureka-service")
-            .withExposedPorts(8761)
-            .waitingFor(Wait.forHttp("/actuator/health/readiness").forPort(8761).forStatusCode(200)
-                .withStartupTimeout(Duration.ofMinutes(2)));
-
         userService = new GenericContainer<>("sanigest-seminario-2-user-service:latest")
             .withNetwork(network).withNetworkAliases("user-service")
             .withExposedPorts(8084, 50052)
             .withEnv("CONFIG_SERVER_URL", "http://config-service:8081")
-            .withEnv("EUREKA_URL", "http://eureka-service:8761/eureka/")
             .withEnv("USER_DB_URL", "jdbc:postgresql://user-db:5432/sanigest_user")
             .withEnv("USER_DB_USERNAME", "user_service")
             .withEnv("USER_DB_PASSWORD", userDbPassword)
@@ -228,7 +219,6 @@ public final class E2EStack implements AutoCloseable {
             .withNetwork(network).withNetworkAliases("company-service")
             .withExposedPorts(8083, 50051)
             .withEnv("CONFIG_SERVER_URL", "http://config-service:8081")
-            .withEnv("EUREKA_URL", "http://eureka-service:8761/eureka/")
             .withEnv("COMPANY_DB_URL", "jdbc:postgresql://company-db:5432/sanigest_company")
             .withEnv("COMPANY_DB_USERNAME", "company")
             .withEnv("COMPANY_DB_PASSWORD", companyDbPassword)
@@ -251,7 +241,6 @@ public final class E2EStack implements AutoCloseable {
             .withNetwork(network).withNetworkAliases("notification-service")
             .withExposedPorts(8085)
             .withEnv("CONFIG_SERVER_URL", "http://config-service:8081")
-            .withEnv("EUREKA_URL", "http://eureka-service:8761/eureka/")
             .withEnv("NOTIFICATION_DB_URL", "jdbc:postgresql://notification-db:5432/sanigest_notification")
             .withEnv("NOTIFICATION_DB_USERNAME", "notification_service")
             .withEnv("NOTIFICATION_DB_PASSWORD", notificationDbPassword)
@@ -271,7 +260,6 @@ public final class E2EStack implements AutoCloseable {
             .withNetwork(network).withNetworkAliases("gateway-service")
             .withExposedPorts(8082)
             .withEnv("CONFIG_SERVER_URL", "http://config-service:8081")
-            .withEnv("EUREKA_URL", "http://eureka-service:8761/eureka/")
             .withEnv("COMPANY_GRPC_TARGET", "company-service:50051")
             .withEnv("USER_GRPC_TARGET", "user-service:50052")
             .withEnv("GATEWAY_SERVICE_CLIENT_ID", "sanigest-gateway-service")
@@ -283,10 +271,9 @@ public final class E2EStack implements AutoCloseable {
             .waitingFor(Wait.forHttp("/actuator/health/readiness").forPort(8082).forStatusCode(200)
                 .withStartupTimeout(Duration.ofMinutes(3)));
 
-        // 5. Config + Eureka
+        // 5. Config
         for (var c : java.util.List.of(userService, companyService, notificationService, gatewayService)) logTo(c);
         configService.start();
-        eurekaService.start();
 
         // 6. Business services
         userService.start();
@@ -303,7 +290,6 @@ public final class E2EStack implements AutoCloseable {
         safeStop(notificationService);
         safeStop(companyService);
         safeStop(userService);
-        safeStop(eurekaService);
         safeStop(configService);
         safeStop(kafka);
         safeStop(keycloak);

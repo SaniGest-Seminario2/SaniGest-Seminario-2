@@ -852,7 +852,7 @@ def main() -> None:
     ensure_subscription(owner, company)
     start = start_of(owner, base, today)
     if start is None:
-        log(f"Company {company} comes from an earlier version of this data: left untouched. See docs/docker.md, Rehacer los datos")
+        log(f"Company {company} comes from an earlier version of this data: left untouched.")
         return
     log("Team, customers, suppliers and items:")
     ensure_team(owner, company)

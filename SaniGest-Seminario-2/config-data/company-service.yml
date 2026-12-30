@@ -23,16 +23,12 @@ spring:
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
           # RS256 only (Keycloak's asymmetric signature). An HS256/none token is rejected before validating claims.
           jws-algorithms: RS256
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
 
 # Without a JWT only GET /actuator/health, /health/liveness and /health/readiness (libraries/security).
 # Liveness: only the internal state. Readiness: PostgreSQL (invitations and Outbox are written in the same
 # transaction).
 # Kafka is left out on purpose: with the broker down the Transactional Outbox accumulates events and publishes them
-# later, so the service keeps accepting operations. Neither are Keycloak, User Service, Eureka or Config Server.
+# later, so the service keeps accepting operations. Neither are Keycloak, User Service or Config Server.
 management:
   endpoints:
     web:

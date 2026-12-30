@@ -38,7 +38,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Full startup of the service with a real PostgreSQL, without Config Server or Eureka (test profile in
+ * Full startup of the service with a real PostgreSQL, without Config Server (test profile in
  * src/test/resources/application.yml). SMTP points to a local port that is not used: the test verifies
  * that nothing is sent.
  */

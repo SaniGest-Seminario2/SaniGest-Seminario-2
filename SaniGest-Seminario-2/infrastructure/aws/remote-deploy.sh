@@ -100,7 +100,7 @@ cd "$BACKEND_DIR"
 docker compose pull --quiet
 docker compose up -d --no-build --remove-orphans
 
-# Waits for the gateway to be ready (implies config, eureka and a provisioned Keycloak). Up to 15 minutes.
+# Waits for the gateway to be ready (implies config and a provisioned Keycloak). Up to 15 minutes.
 echo "Waiting for the gateway..."
 for _ in $(seq 1 90); do
   cid=$(docker compose ps -q gateway-service || true)

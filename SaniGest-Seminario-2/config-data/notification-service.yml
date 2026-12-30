@@ -58,11 +58,6 @@ spring:
         # Never true: Jakarta Mail's debug dumps headers, recipients and the body (with the invitation link).
         debug: false
 
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
-
 management:
   endpoints:
     web:

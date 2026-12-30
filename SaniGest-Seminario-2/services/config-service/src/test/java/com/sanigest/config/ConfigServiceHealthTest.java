@@ -114,7 +114,7 @@ class ConfigServiceHealthTest {
 
     @Test
     void readinessGroupsOnlyIncludeTheirCriticalDependencies() throws Exception {
-        // Kafka, Keycloak, Eureka, Config Server, SMTP and other microservices are not part of any readiness.
+        // Kafka, Keycloak, Config Server, SMTP and other microservices are not part of any readiness.
         var include = Pattern.compile("\"management\\.endpoint\\.health\\.group\\.readiness\\.include\":\"([^\"]*)\"");
         var expected = Map.of(
             "gateway-service", Set.of("readinessState"),

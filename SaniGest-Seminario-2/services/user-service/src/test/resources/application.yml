@@ -15,9 +15,6 @@ spring:
     init:
       mode: never
 
-eureka:
-  client:
-    enabled: false
 
 # Service matrix as in config-data (the gRPC tests build their own servers).
 sanigest:

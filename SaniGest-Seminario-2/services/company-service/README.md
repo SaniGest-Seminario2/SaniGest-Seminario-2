@@ -1,8 +1,8 @@
 # Company service
 
-Service to register companies of the authenticated user. It requires Java 21, PostgreSQL, Config Server, Eureka and a JWT access token issued by Keycloak's `sanigest` realm.
+Service to register companies of the authenticated user. It requires Java 21, PostgreSQL, Config Server and a JWT access token issued by Keycloak's `sanigest` realm.
 
-The configuration is in `config-data/company-service.yml`. To run it locally, create the `sanigest_company` database and its user, and set `COMPANY_DB_PASSWORD`. Optionally set `COMPANY_DB_URL`, `COMPANY_DB_USERNAME`, `CONFIG_SERVER_URL`, `EUREKA_URL`, `KEYCLOAK_ISSUER_URI` and `KEYCLOAK_JWK_SET_URI`. The issuer must match the tokens' `iss` field exactly; the keys URL must be reachable from the service. `COMPANY_DDL_AUTO` uses `update` by default for development; in production, migrations must be managed and an appropriate value configured.
+The configuration is in `config-data/company-service.yml`. To run it locally, create the `sanigest_company` database and its user, and set `COMPANY_DB_PASSWORD`. Optionally set `COMPANY_DB_URL`, `COMPANY_DB_USERNAME`, `CONFIG_SERVER_URL`, `KEYCLOAK_ISSUER_URI` and `KEYCLOAK_JWK_SET_URI`. The issuer must match the tokens' `iss` field exactly; the keys URL must be reachable from the service. `COMPANY_DDL_AUTO` uses `update` by default for development; in production, migrations must be managed and an appropriate value configured.
 
 With Docker Compose, add `COMPANY_DB_PASSWORD` to the `.env` file and run `docker compose up --build`. Compose creates a separate PostgreSQL database with persistent storage, without publishing company-service's ports on the host. The issuer must match the token's `iss`; the public keys are queried separately through `KEYCLOAK_JWK_SET_URI` on Compose's internal network. If Keycloak's port or public URL changes, adjust `KEYCLOAK_ISSUER_URI` so that it matches the issued tokens.
 

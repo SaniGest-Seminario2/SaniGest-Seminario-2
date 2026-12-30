@@ -26,14 +26,6 @@ services:
       start_period: 180s
       retries: 12
 
-  eureka-service:
-    <<: *java-service
-    image: ${IMAGE_REGISTRY}/sanigest-eureka-service:${IMAGE_TAG}
-    mem_limit: 384m
-    healthcheck:
-      start_period: 180s
-      retries: 12
-
   company-service:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-company-service:${IMAGE_TAG}
