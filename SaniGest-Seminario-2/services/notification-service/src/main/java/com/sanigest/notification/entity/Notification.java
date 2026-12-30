@@ -22,7 +22,7 @@ import com.sanigest.notification.policy.RecipientPolicy;
  *   <li>{@code companyId} and {@code referenceId} are logical references to other services: there are no JPA
  *       relations or foreign keys between databases.</li>
  *   <li>Uniqueness of the delivery: {@code (source_event_id, type, channel, recipient)}, see
- *       {@code db/notifications.sql}. A duplicate event cannot create a second equivalent delivery.</li>
+ *       {@code db/migration/V1__baseline.sql}. A duplicate event cannot create a second equivalent delivery.</li>
  *   <li>{@code templateKey}/{@code templateVersion} identify the template; the rendered content is not
  *       stored, nor are tokens, invitation links, keys or credentials.</li>
  *   <li>{@code attempts}, {@code nextAttemptAt}, {@code lockedBy}/{@code lockedUntil}/{@code claimId},

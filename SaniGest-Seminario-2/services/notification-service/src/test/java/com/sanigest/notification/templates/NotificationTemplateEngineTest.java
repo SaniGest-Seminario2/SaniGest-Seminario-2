@@ -198,7 +198,7 @@ class NotificationTemplateEngineTest {
         // Text template requested from the HTML engine, resources outside the root and the service's configuration: nothing
         // resolves.
         for (String name : new String[] {"company-invitation/v1/es/email.txt", "../application.yml",
-            "../../application.yml", "../../db/notifications.sql"}) {
+            "../../application.yml", "../../db/migration/V1__baseline.sql"}) {
             assertThrows(org.thymeleaf.exceptions.TemplateInputException.class, () -> html.process(name, ctx), name);
         }
     }
