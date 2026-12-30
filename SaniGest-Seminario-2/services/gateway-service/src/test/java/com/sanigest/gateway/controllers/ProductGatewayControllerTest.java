@@ -28,8 +28,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * {@code /companies/{companyId}/products} contra un Catalog Service gRPC simulado: forma de la solicitud, reenvío del
- * header Authorization, mapeo de la respuesta y de los errores.
+ * {@code /companies/{companyId}/products} against a simulated gRPC Catalog Service: form of the request, forwarding
+ * of the Authorization header, mapping of the response and of the errors.
  */
 class ProductGatewayControllerTest {
 

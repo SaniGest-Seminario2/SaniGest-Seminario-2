@@ -1,6 +1,6 @@
-"""Espejo de ``PurchaseRecordedEvent`` (``purchasing.purchase.recorded`` v1).
+"""Mirror of ``PurchaseRecordedEvent`` (``purchasing.purchase.recorded`` v1).
 
-Contrato Java: ``libraries/purchasing-event-contract``.
+Java contract: ``libraries/purchasing-event-contract``.
 """
 
 from datetime import date, datetime
@@ -43,7 +43,7 @@ class PurchaseData(EventModel):
     itbis: Decimal
     total: Decimal
     lines: list[PurchaseLine] = Field(default_factory=list)
-    # Selectivo, otras tasas, propina legal e ITBIS llevado al costo. Falta en los eventos anteriores.
+    # Selective tax, other fees, legal tip and ITBIS taken to cost. Missing in earlier events.
     extra_cost: Decimal | None = Field(default=None, alias="extraCost")
 
 

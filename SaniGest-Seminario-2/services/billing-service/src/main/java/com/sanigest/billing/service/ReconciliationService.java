@@ -39,13 +39,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Conciliación bancaria. Los cambios en una cuenta se serializan con un bloqueo por cuenta; anular un movimiento manual,
- * que no lo toma, se excluye con el bloqueo de su fila ({@link MovementService#voidMovement}).
+ * Bank reconciliation. The changes to an account are serialized with a lock per account; voiding a manual movement,
+ * which does not take it, is excluded by locking its row ({@link MovementService#voidMovement}).
  */
 @Service
 public class ReconciliationService {
 
-    /** Mismo mensaje si no existe, si es de otra cuenta o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another account or if the id is not a UUID. */
     public static final String LINE_NOT_FOUND = "La línea del estado de cuenta no existe";
     static final String CASH_ACCOUNT = "account: Una caja no tiene estado de cuenta";
     static final String ALREADY_RECONCILED = "La línea o el movimiento ya están conciliados";
@@ -71,9 +71,9 @@ public class ReconciliationService {
     }
 
     /**
-     * Registra las filas, ya validadas, omitiendo las que existen.
+     * Records the rows, already validated, skipping those that exist.
      *
-     * @param validateOnly comprueba sin registrar nada
+     * @param validateOnly checks without recording anything
      */
     @Transactional
     public ImportResult importAll(long companyId, UUID accountId, List<StatementRow> rows, UUID actorId, boolean validateOnly) {
@@ -93,7 +93,7 @@ public class ReconciliationService {
         return new ImportResult(added.size(), existing);
     }
 
-    /** @param onlyReconciled {@code null} = todas las líneas */
+    /** @param onlyReconciled {@code null} = all the lines */
     @Transactional(readOnly = true)
     public Reconciliation get(ReconciliationPeriod p, Boolean onlyReconciled, int page, int size) {
         requireAccount(p.companyId(), p.accountId());
@@ -117,7 +117,7 @@ public class ReconciliationService {
             "%" + InvoiceSpecifications.escape(SearchText.key(text)) + "%", PageRequest.of(page, size)), Function.identity());
     }
 
-    /** @param movementIds sin repetir */
+    /** @param movementIds without repeats */
     @Transactional
     public Reconciliation.Line reconcile(long companyId, UUID accountId, UUID lineId, Set<UUID> movementIds, String actorName) {
         requireAccount(companyId, accountId);
@@ -135,14 +135,14 @@ public class ReconciliationService {
         return new Reconciliation.Line(line, chosen, null);
     }
 
-    /** @return cuántas líneas quedaron conciliadas */
+    /** @return how many lines were reconciled */
     @Transactional
     public int reconcileSuggested(ReconciliationPeriod p, String actorName) {
         requireAccount(p.companyId(), p.accountId());
         lock(p.accountId());
         var suggestions = suggestions(p);
         if (suggestions.isEmpty()) return 0;
-        // Uno anulado entre la propuesta y el bloqueo se queda fuera.
+        // One voided between the proposal and the lock is left out.
         var valid = lockedMovements(p.companyId(), suggestions.values().stream().map(Movement::getId).toList()).stream()
             .filter(m -> !m.isVoided()).collect(Collectors.toMap(Movement::getId, Function.identity()));
         int count = 0;
@@ -165,7 +165,7 @@ public class ReconciliationService {
         return line;
     }
 
-    /** @return cuántas líneas se eliminaron */
+    /** @return how many lines were deleted */
     @Transactional
     public int deletePending(ReconciliationPeriod p) {
         requireAccount(p.companyId(), p.accountId());
@@ -174,8 +174,8 @@ public class ReconciliationService {
     }
 
     /**
-     * Propuesta de cada línea pendiente del período. Se calcula con lo que rodea al período: una línea del mes anterior que
-     * también encaje con el movimiento lo hace dudoso.
+     * Proposal for each pending line of the period. It is calculated with what surrounds the period: a line from the
+     * previous month that also fits the movement makes it doubtful.
      */
     private Map<UUID, Movement> suggestions(ReconciliationPeriod p) {
         int margin = ReconciliationMatcher.DAYS_BEFORE + ReconciliationMatcher.DAYS_AFTER;
@@ -202,7 +202,7 @@ public class ReconciliationService {
             ReconciledMovement::getLineId, Collectors.mapping(link -> byId.get(link.getMovementId()), Collectors.toList())));
     }
 
-    /** Los manuales, con su fila bloqueada antes de leerlos: no se anulan mientras se concilian. */
+    /** The manual ones, with their row locked before reading them: they are not voided while being reconciled. */
     private List<Movement> lockedMovements(long companyId, Collection<UUID> ids) {
         manual.lockAll(companyId, ids);
         return movements.findByCompanyIdAndIdIn(companyId, ids);

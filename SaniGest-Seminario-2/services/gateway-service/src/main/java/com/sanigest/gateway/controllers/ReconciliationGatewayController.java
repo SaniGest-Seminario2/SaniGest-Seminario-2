@@ -41,8 +41,8 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * API REST de la conciliación bancaria de una cuenta. Billing Service autoriza: {@code FINANCE_READ} para consultar y
- * {@code FINANCE_MANAGE} para lo demás. Aquí solo se valida la forma. Ver docs/bank-reconciliation.md.
+ * REST API of an account's bank reconciliation. Billing Service authorizes: {@code FINANCE_READ} to query and
+ * {@code FINANCE_MANAGE} for the rest. Only the form is validated here. See docs/bank-reconciliation.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/money-accounts/{accountId}/reconciliation")
@@ -60,7 +60,7 @@ public class ReconciliationGatewayController {
         this.client = client;
     }
 
-    /** Líneas del período con lo conciliado o propuesto, y su resumen. {@code from} y {@code to} son obligatorias. */
+    /** Lines of the period with what was reconciled or proposed, and their summary. {@code from} and {@code to} are required. */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
@@ -83,7 +83,7 @@ public class ReconciliationGatewayController {
             HttpStatus.OK, "Conciliación obtenida", ReconciliationRestMapper::reconciliation);
     }
 
-    /** Movimientos de la cuenta sin conciliar. {@code search} busca en número, concepto y referencia. */
+    /** The account's unreconciled movements. {@code search} searches number, concept and reference. */
     @GetMapping("/movements")
     public Mono<ResponseEntity<ApiResponse<?>>> movements(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
@@ -106,7 +106,7 @@ public class ReconciliationGatewayController {
             HttpStatus.OK, "Movimientos obtenidos", ReconciliationRestMapper::movements);
     }
 
-    /** Un lote del estado de cuenta, todo o nada. Omite lo que ya existe; con {@code validateOnly} solo comprueba. */
+    /** A batch of the bank statement, all or nothing. It skips what already exists; with {@code validateOnly} it only checks. */
     @PostMapping("/statement-lines/import")
     public Mono<ResponseEntity<ApiResponse<?>>> importStatement(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
@@ -126,7 +126,7 @@ public class ReconciliationGatewayController {
         });
     }
 
-    /** Elimina las líneas sin conciliar del período. */
+    /** Deletes the period's unreconciled lines. */
     @DeleteMapping("/statement-lines")
     public Mono<ResponseEntity<ApiResponse<?>>> deleteLines(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
@@ -142,7 +142,7 @@ public class ReconciliationGatewayController {
             HttpStatus.OK, "Líneas eliminadas", ReconciliationRestMapper::count);
     }
 
-    /** Concilia la línea con los movimientos indicados, que deben sumar su importe. 409 si algo ya estaba conciliado. */
+    /** Reconciles the line with the given movements, which must add up to its amount. 409 if something was already reconciled. */
     @PutMapping("/statement-lines/{lineId}/movements")
     public Mono<ResponseEntity<ApiResponse<?>>> reconcile(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId, @PathVariable("lineId") String lineId,
@@ -160,7 +160,7 @@ public class ReconciliationGatewayController {
         });
     }
 
-    /** Deshace la conciliación de la línea. Repetirla da el mismo resultado. */
+    /** Undoes the line's reconciliation. Repeating it gives the same result. */
     @DeleteMapping("/statement-lines/{lineId}/movements")
     public Mono<ResponseEntity<ApiResponse<?>>> undo(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId, @PathVariable("lineId") String lineId,
@@ -174,7 +174,7 @@ public class ReconciliationGatewayController {
             HttpStatus.OK, "Conciliación deshecha", ReconciliationRestMapper::line);
     }
 
-    /** Concilia todas las coincidencias propuestas del período. */
+    /** Reconciles all the matches proposed for the period. */
     @PostMapping("/suggestions")
     public Mono<ResponseEntity<ApiResponse<?>>> reconcileSuggested(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
@@ -192,7 +192,7 @@ public class ReconciliationGatewayController {
         });
     }
 
-    /** La obligatoriedad la juzga el servicio: así un archivo recibe todos sus errores juntos. */
+    /** The service judges what is required: that way a file gets all its errors together. */
     private static StatementRow row(Map<String, Object> row, RequestShape shape) {
         return StatementRow.newBuilder().setDate(shape.optionalText(row, "date"))
             .setDescription(shape.optionalText(row, "description")).setReference(shape.optionalText(row, "reference"))

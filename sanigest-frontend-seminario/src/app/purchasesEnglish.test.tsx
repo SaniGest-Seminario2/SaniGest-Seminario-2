@@ -27,9 +27,9 @@ import { withholdingRatesHandler } from '@/mocks/withholding'
 import { english, leftInSpanish } from '@/test/english'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 
-/** Compras, facturas recibidas, cuentas por cobrar y por pagar en inglés; la compra impresa sale en español. */
+/** Purchases, received invoices, accounts receivable and payable in English; the printed purchase comes out in Spanish. */
 
-// El idioma se fija al cargar los módulos: se elige antes de los `import`.
+// The language is set when the modules load: it is chosen before the `import`s.
 vi.hoisted(() => {
   for (const flag of ['ENGLISH', 'PURCHASES', 'SUPPLIERS', 'PRODUCTS', 'CUSTOMERS', 'INVOICES', 'RECEIVABLES', 'PAYABLES']) {
     vi.stubEnv(`VITE_FEATURE_${flag}`, 'true')

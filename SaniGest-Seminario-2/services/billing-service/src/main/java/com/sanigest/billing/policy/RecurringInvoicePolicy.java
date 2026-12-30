@@ -3,7 +3,7 @@ package com.sanigest.billing.policy;
 import com.sanigest.billing.dtos.RecurringInvoiceCommand;
 import com.sanigest.validation.ValidationErrors;
 
-/** Reglas de una factura recurrente; las líneas siguen las mismas que una factura ({@link InvoicePolicy}). */
+/** Rules of a recurring invoice; the lines follow the same ones as an invoice ({@link InvoicePolicy}). */
 public final class RecurringInvoicePolicy {
 
     public static final int MAX_CREDIT_DAYS = 365;

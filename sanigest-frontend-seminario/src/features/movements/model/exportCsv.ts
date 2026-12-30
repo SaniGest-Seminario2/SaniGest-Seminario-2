@@ -11,10 +11,10 @@ const LABELS = [
   'origin_SUPPLIER_NOTE', 'origin_MANUAL', 'method_CASH', 'method_TRANSFER', 'method_CARD', 'method_CHECK',
   'noMethod', 'noAccount', 'voided', 'csvActive',
 ] as const
-/** Texto del servidor → texto en el idioma del usuario. */
+/** Server text → text in the user's language. */
 const TEXTS: ReadonlyMap<string, string> = new Map(LABELS.map((key) => [spanish(key), t(key)]))
 
-/** Posiciones en `csvHeaders`. */
+/** Positions in `csvHeaders`. */
 const CONCEPT = 2
 const CATEGORY = 3
 const TYPE = 4
@@ -22,20 +22,20 @@ const ORIGIN = 5
 const METHOD = 6
 const ACCOUNT = 8
 const STATUS = 10
-/** Columnas con textos del servidor. Las demás son datos: un destino llamado «Efectivo» no se traduce. */
+/** Columns with server texts. The others are data: a destination called «Efectivo» is not translated. */
 const FIXED: ReadonlySet<number> = new Set([TYPE, ORIGIN, METHOD, STATUS])
 
-/** Cada campo va entre comillas, y puede llevar dentro `;`, saltos de línea y comillas duplicadas. */
+/** Each field goes in quotes, and may have `;`, line breaks and doubled quotes inside. */
 const FIELD = /"((?:[^"]|"")*)"(;|\r\n|$)/g
 
-/** El CSV de ingresos y egresos que arma el servidor, siempre en español, con los mismos textos que la pantalla. */
+/** The income and expenses CSV the server builds, always in Spanish, with the same texts as the screen. */
 export function translateMovementsCsv(content: string): string {
   const rows: { value: string; end: string }[][] = [[]]
   for (const [, value, end] of content.matchAll(FIELD)) {
     rows.at(-1)?.push({ value, end })
     if (end === '\r\n') rows.push([])
   }
-  // Si el servidor cambia las columnas, se descarga como llegó: mejor en español que con un dato cambiado.
+  // If the server changes the columns, it is downloaded as it arrived: better in Spanish than with changed data.
   if (rows[0].map((f) => f.value).join('|') !== spanish('csvHeaders')) return content
   const headers = t('csvHeaders').split('|')
   return BOM + rows.map((row, line) => row.map(({ value, end }, i) => {
@@ -46,13 +46,13 @@ export function translateMovementsCsv(content: string): string {
 
 function cell(value: string, column: number, origin: string | undefined): string {
   if (column === CATEGORY) return categoryLabel(value)
-  // El de uno manual lo escribió alguien.
+  // A manual one's was written by someone.
   if (column === CONCEPT) return origin === spanish('origin_MANUAL') ? value : conceptLabel({ origin: 'COLLECTION', concept: value })
   if (FIXED.has(column) || (column === ACCOUNT && value === spanish('noAccount'))) return TEXTS.get(value) ?? value
   return value
 }
 
-/** El archivo para guardar. En español es el del servidor, byte por byte. */
+/** The file to save. In Spanish it is the server's, byte by byte. */
 export async function localizedCsv(file: Blob): Promise<Blob> {
   return language === 'es' ? file : new Blob([translateMovementsCsv(await file.text())], { type: file.type })
 }

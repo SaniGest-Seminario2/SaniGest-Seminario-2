@@ -67,8 +67,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Traduce entre el contrato gRPC de ingresos y egresos y el dominio, con las mismas reglas de forma que
- * {@link InvoiceGrpcMapper} y después {@link MovementPolicy}. Un único INVALID_ARGUMENT con todos los errores.
+ * Translates between the income and expenses gRPC contract and the domain, with the same form rules as
+ * {@link InvoiceGrpcMapper} and then {@link MovementPolicy}. A single INVALID_ARGUMENT with all the errors.
  */
 @Component
 public class MovementGrpcMapper {
@@ -150,7 +150,7 @@ public class MovementGrpcMapper {
         return MovementExport.newBuilder().setContent(ByteString.copyFrom(MovementCsv.of(movements))).build();
     }
 
-    /** Un id que no es un UUID canónico no identifica a ningún movimiento: NOT_FOUND. */
+    /** An id that is not a canonical UUID does not identify any movement: NOT_FOUND. */
     public UUID toMovementId(String value) {
         UUID id = canonicalUuid(value);
         if (id == null) throw MovementService.notFound();
@@ -254,12 +254,12 @@ public class MovementGrpcMapper {
             .addAllAccounts(accounts.stream().map(this::toAccount).toList()).build();
     }
 
-    /** Período de los saldos, ya validado. */
+    /** Period of the balances, already validated. */
     public BalanceRange toRange(ListAccountBalancesRequest r) {
         return range(r.getCompanyId(), r.getFrom(), r.getTo(), new ValidationErrors());
     }
 
-    /** Un flujo de efectivo es de un período: aquí las dos fechas son obligatorias. */
+    /** A cash flow belongs to a period: here both dates are required. */
     public BalanceRange toRange(CashFlowRequest r) {
         var errors = new ValidationErrors();
         if (r.getFrom().isBlank()) errors.reject("from", "Es obligatorio");

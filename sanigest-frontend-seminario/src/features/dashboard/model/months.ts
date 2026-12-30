@@ -6,20 +6,20 @@ import type { DailyPurchase, DailySale } from './types'
 
 export const MONTHS_SHOWN = 6
 
-/** Ventas de un mes contra lo que costó: mercancía + gastos. Los activos (inversiones puntuales) no cuentan. */
+/** A month's sales against what it cost: goods + expenses. Assets (one-off investments) do not count. */
 export type MonthBalance = {
   key: string; from: string; to: string
   sales: string; merchandise: string; expenses: string; costs: string; difference: string
 }
 
-/** Los últimos `MONTHS_SHOWN` meses, del día 1 del primero a hoy. */
+/** The last `MONTHS_SHOWN` months, from day 1 of the first one to today. */
 export function monthsRange(now: Date = new Date()): Range {
   const to = todayIso(now)
   const [year, month] = to.split('-').map(Number)
   return { from: new Date(Date.UTC(year, month - MONTHS_SHOWN, 1)).toISOString().slice(0, 10), to }
 }
 
-/** Un elemento por mes, sin los meses iniciales sin movimientos (anteriores a los datos de la empresa). */
+/** One item per month, without the initial months without movements (from before the company's data). */
 export function monthlyBalance({ from, to }: Range, sales: readonly DailySale[], purchases: readonly DailyPurchase[]): MonthBalance[] {
   const months = bucketize(from, to, sales, 'month').map((b) => {
     const sumOf = (type: DailyPurchase['type']) => purchases

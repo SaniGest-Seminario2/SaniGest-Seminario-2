@@ -1,23 +1,23 @@
 package com.sanigest.notification.enums;
 
 /**
- * Tipo de notificación: qué se comunica al destinatario. Es independiente del tipo de evento que la origina
- * ({@code company.invitation.created}), del topic Kafka, del canal y de la plantilla.
+ * Notification type: what is communicated to the recipient. It is independent of the type of the event that
+ * causes it ({@code company.invitation.created}), of the Kafka topic, of the channel and of the template.
  * <p>
- * Cada tipo declara qué referencias de origen son obligatorias, para que la entidad las valide al crearse.
+ * Each type declares which source references are required, so that the entity validates them when created.
  */
 public enum NotificationType {
 
-    /** Invitación a una empresa: companyId, referenceId (id de la invitación) y expiración obligatorios. */
+    /** Invitation to a company: companyId, referenceId (the invitation's id) and expiration required. */
     COMPANY_INVITATION(true, true, true),
 
-    /** Factura emitida enviada al cliente: companyId y referenceId (id de la factura) obligatorios; no vence. */
+    /** Issued invoice sent to the customer: companyId and referenceId (the invoice's id) required; it does not expire. */
     INVOICE_ISSUED(true, true, false),
 
-    /** Aviso sobre la suscripción de la empresa: companyId y referenceId (también la empresa) obligatorios; no vence. */
+    /** Notice about the company's subscription: companyId and referenceId (also the company) required; it does not expire. */
     SUBSCRIPTION_NOTICE(true, true, false),
 
-    /** Recordatorio de cobro a un cliente: companyId y referenceId (id de la cuenta) obligatorios; no vence. */
+    /** Payment reminder to a customer: companyId and referenceId (the receivable's id) required; it does not expire. */
     COLLECTION_REMINDER(true, true, false);
 
     private final boolean requiresCompany;

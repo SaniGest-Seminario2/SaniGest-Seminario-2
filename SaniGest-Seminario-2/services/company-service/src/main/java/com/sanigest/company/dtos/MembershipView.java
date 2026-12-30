@@ -7,7 +7,7 @@ import com.sanigest.company.enums.MembershipStatus;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Membresía para respuestas: solo IDs, rol, estado y fechas. Usable fuera de la transacción. */
+/** Membership for responses: only IDs, role, status and dates. Usable outside the transaction. */
 public record MembershipView(UUID membershipId, Long companyId, UUID userId, CompanyRole role,
                              MembershipStatus status, Instant joinedAt, Instant updatedAt) {
 

@@ -3,7 +3,7 @@ import type { ReceivedInvoice, ReceivedInvoicesPage, ReceivedInvoicesParams, Rec
 
 type Key = { companyId: number; id: string }
 const path = ({ companyId, id }: Key) => companyPath(companyId, `/received-invoices/${encodeURIComponent(id)}`)
-/** Dicen si el emisor es proveedor y si ya hay una compra: cambian al registrarlos. */
+/** They say whether the issuer is a supplier and whether there is already a purchase: they change when those are registered. */
 const PROVIDED = ['ReceivedInvoice', 'Purchase', 'Supplier'] as const
 
 export const receivedInvoicesApi = baseApi.injectEndpoints({
@@ -16,12 +16,12 @@ export const receivedInvoicesApi = baseApi.injectEndpoints({
       providesTags: PROVIDED,
     }),
     getReceivedInvoice: build.query<ReceivedInvoice, Key>({ query: path, providesTags: PROVIDED }),
-    /** Aprueba o rechaza, una sola vez (409 si ya se respondió). Tras un error se vuelve a leer: pudo guardarse. */
+    /** Approves or rejects, only once (409 if it was already answered). After an error it is read again: it may have been saved. */
     respondReceivedInvoice: build.mutation<ReceivedInvoice, Key & { body: ReceivedResponse }>({
       query: ({ body, ...key }) => ({ url: `${path(key)}/response`, method: 'POST', body }),
       invalidatesTags: ['ReceivedInvoice'],
     }),
-    /** Solo desarrollo. Sin `supplierId`, la emite alguien que no está registrado. */
+    /** Development only. Without `supplierId`, someone who is not registered issues it. */
     simulateReceivedInvoice: build.mutation<ReceivedInvoice, { companyId: number; supplierId?: string; kind: SimulatedKind }>({
       query: ({ companyId, supplierId, kind }) => ({
         url: companyPath(companyId, '/received-invoices/simulation'), method: 'POST', body: { kind, ...(supplierId ? { supplierId } : {}) },

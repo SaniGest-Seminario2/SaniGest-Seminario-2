@@ -18,11 +18,11 @@ describe('normalizeMoney', () => {
   })
 
   it('redondea HALF_UP sobre la cadena, sin pasar por double', () => {
-    expect(normalizeMoney('1.005')).toBe('1.01') // parseFloat daría 1.00
+    expect(normalizeMoney('1.005')).toBe('1.01') // parseFloat would give 1.00
     expect(normalizeMoney('1.004')).toBe('1.00')
     expect(normalizeMoney('9.995')).toBe('10.00')
     expect(normalizeMoney('99999999999.999')).toBe('100000000000.00')
-    expect(normalizeMoney('12345678901234567.89')).toBe('12345678901234567.89') // sin pérdida de precisión
+    expect(normalizeMoney('12345678901234567.89')).toBe('12345678901234567.89') // without loss of precision
   })
 
   it.each(['-1', 'abc', '1.2.3', '1e3'])('rechaza %j', (input) => {

@@ -1,7 +1,7 @@
-"""Base común de los contratos de entrada.
+"""Common base of the input contracts.
 
-Importes y cantidades llegan como texto decimal y se convierten a ``Decimal`` (nunca ``float``). Los campos
-desconocidos se ignoran: un productor más nuevo puede añadir campos sin romper al consumidor.
+Amounts and quantities arrive as decimal text and are converted to ``Decimal`` (never ``float``). Unknown
+fields are ignored: a newer producer can add fields without breaking the consumer.
 """
 
 from enum import StrEnum

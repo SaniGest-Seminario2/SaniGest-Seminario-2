@@ -24,8 +24,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Autoriza la conciliación fuera de la transacción. Un mes cerrado no la impide: conciliar no cambia importes ni saldos, y
- * lo normal es hacerlo cuando el banco ya emitió el estado de cuenta del mes.
+ * Authorizes the reconciliation outside the transaction. A closed month does not prevent it: reconciling changes neither
+ * amounts nor balances, and it is normally done once the bank has issued the month's statement.
  */
 @Component
 public class ReconciliationFacade {
@@ -49,7 +49,7 @@ public class ReconciliationFacade {
         this.calendar = calendar;
     }
 
-    /** @param included si el plan permite importar y conciliar; lo ya conciliado se consulta siempre */
+    /** @param included whether the plan allows importing and reconciling; what is already reconciled can always be queried */
     public record View(Reconciliation reconciliation, boolean included) {}
 
     public ImportResult importAll(long companyId, UUID accountId, List<StatementRow> rows, boolean validateOnly,
@@ -86,7 +86,7 @@ public class ReconciliationFacade {
         return service.reconcileSuggested(period, author);
     }
 
-    /** Deshacer y eliminar no dependen del plan: quien baja de plan puede corregir y anular movimientos conciliados. */
+    /** Undoing and deleting do not depend on the plan: whoever downgrades can correct and void reconciled movements. */
     public StatementLine undo(long companyId, UUID accountId, UUID lineId, String authorization) {
         permissions.requirePermission(companyId, MANAGE, authorization);
         return service.undo(companyId, accountId, lineId);

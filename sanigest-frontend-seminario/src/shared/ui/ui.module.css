@@ -1,4 +1,4 @@
-/* === Botones === */
+/* === Buttons === */
 .button {
   display: inline-flex;
   align-items: center;
@@ -57,7 +57,7 @@
 .block {
   width: 100%;
 }
-/* Enlace de regreso, encima del título de una ficha. */
+/* Return link, above a record's title. */
 .back {
   display: inline-flex;
   align-items: center;
@@ -77,24 +77,24 @@
   }
 }
 
-/* === Campos === */
+/* === Fields === */
 .field {
   display: grid;
   gap: 6px;
-  /* Si el campo vecino es más alto (ayuda o error), el espacio sobra abajo en vez de estirar el control. */
+  /* If the neighboring field is taller (help or error), the extra space goes below instead of stretching the control. */
   align-content: start;
 }
 .label {
   font-size: var(--font-size-sm);
   font-weight: 600;
-  /* Solo el texto es clicable, no toda la fila. */
+  /* Only the text is clickable, not the whole row. */
   justify-self: start;
 }
 .required {
   color: var(--color-error);
   margin-left: 2px;
 }
-/* El aspecto está en `styles/global.css`, común a todos los controles. */
+/* The look is in `styles/global.css`, common to all the controls. */
 .control {
   width: 100%;
 }
@@ -125,7 +125,7 @@ textarea.control {
   margin: 0;
 }
 
-/* === Contenedores === */
+/* === Containers === */
 .panel {
   background: var(--color-white);
   border: 1px solid var(--color-border);
@@ -158,7 +158,7 @@ textarea.control {
 }
 .alertIcon {
   flex: none;
-  /* Centrado con la primera línea de texto. */
+  /* Centered with the first line of text. */
   height: 1.5em;
 }
 .alertBody {
@@ -234,7 +234,7 @@ textarea.control {
     animation-duration: 2s;
   }
 }
-/* Se ve solo si la espera pasa de 200 ms: un esqueleto de un instante parece un parpadeo. */
+/* It is only seen if the wait goes over 200 ms: a skeleton that lasts an instant looks like a flicker. */
 @keyframes reveal { from { visibility: hidden; } }
 .spinner-block {
   animation: reveal 0.01s 0.2s backwards;
@@ -275,7 +275,7 @@ textarea.control {
   flex-wrap: wrap;
 }
 
-/* === Monto (MoneyInput) === */
+/* === Amount (MoneyInput) === */
 .money {
   position: relative;
 }
@@ -294,7 +294,7 @@ textarea.control {
   font-variant-numeric: tabular-nums;
 }
 
-/* === Casilla en línea (`.sg-form .sg-check` de la maqueta) === */
+/* === Inline checkbox (`.sg-form .sg-check` of the mockup) === */
 .check {
   display: flex;
   align-items: center;

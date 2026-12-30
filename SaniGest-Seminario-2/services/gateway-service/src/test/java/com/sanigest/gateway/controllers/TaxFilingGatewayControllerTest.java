@@ -66,7 +66,7 @@ class TaxFilingGatewayControllerTest {
         post("/mark", Map.of("month", "2026-11", "form", "606", "filedOn", "2026-12-10")).expectStatus().isOk();
         assertEquals(MarkTaxFilingRequest.newBuilder().setCompanyId(10).setMonth("2026-11").setForm("606")
             .setFiledOn("2026-12-10").build(), received.get(0));
-        // Repetirlo choca con el estado actual.
+        // Repeating it clashes with the current status.
         post("/undo", Map.of("month", "2026-11", "form", "606")).expectStatus().isEqualTo(409);
         assertEquals("606", ((UndoTaxFilingRequest) received.get(1)).getForm());
     }

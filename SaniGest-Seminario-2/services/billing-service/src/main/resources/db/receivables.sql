@@ -1,24 +1,24 @@
--- Cuentas por cobrar y cobros: restricciones que Hibernate no expresa. Idempotente (se ejecuta en cada arranque,
--- despues de la DDL de Hibernate y de db/invoices.sql). Spring separa por ';' (sin bloques DO): DROP + ADD.
+-- Accounts receivable and collections: constraints Hibernate does not express. Idempotent (it runs on each
+-- startup, after Hibernate's DDL and db/invoices.sql). Spring splits by ';' (no DO blocks): DROP + ADD.
 
--- Correlativo de recibos por empresa (PaymentNumberSequence).
+-- Sequence of receipts per company (PaymentNumberSequence).
 CREATE TABLE IF NOT EXISTS payment_sequences (
     company_id BIGINT PRIMARY KEY,
     last_value BIGINT NOT NULL CHECK (last_value > 0)
 );
 
--- El numero de recibo es unico dentro de cada empresa: garantia final del correlativo.
+-- The receipt number is unique within each company: final guarantee of the sequence.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_invoice_payments_company_number ON invoice_payments (company_id, number);
 
--- Cobro idempotente: la misma clave en la empresa es el mismo cobro (tambien ante dos envios simultaneos).
+-- Idempotent collection: the same key in the company is the same collection (also with two simultaneous submissions).
 CREATE UNIQUE INDEX IF NOT EXISTS uk_invoice_payments_company_idempotency_key
     ON invoice_payments (company_id, idempotency_key);
 
--- Historial de una factura y "Cobrado en el periodo".
+-- History of an invoice and "Cobrado en el periodo".
 CREATE INDEX IF NOT EXISTS ix_invoice_payments_invoice ON invoice_payments (company_id, invoice_id, payment_date);
 CREATE INDEX IF NOT EXISTS ix_invoice_payments_date ON invoice_payments (company_id, payment_date);
 
--- Listado de cuentas por cobrar: emitidas a credito y saldos iniciales, por vencimiento.
+-- List of accounts receivable: issued on credit and opening balances, by due date.
 DROP INDEX IF EXISTS ix_invoices_company_receivables;
 CREATE INDEX IF NOT EXISTS ix_invoices_company_open_accounts
     ON invoices (company_id, due_date, number)
@@ -33,7 +33,7 @@ ALTER TABLE invoice_payments ADD CONSTRAINT ck_invoice_payments_values
     CHECK (company_id > 0 AND amount > 0 AND method IN ('CASH', 'TRANSFER', 'CARD', 'CHECK')
         AND (method NOT IN ('TRANSFER', 'CHECK') OR reference IS NOT NULL));
 
--- Lo que retuvo el cliente va dentro del importe. Si lo es todo no entro dinero: ni medio ni cuenta.
+-- What the customer withheld goes inside the amount. If it is all of it no money came in: neither payment method nor account.
 ALTER TABLE invoice_payments ALTER COLUMN method DROP NOT NULL;
 ALTER TABLE invoice_payments DROP CONSTRAINT IF EXISTS ck_invoice_payments_withheld;
 ALTER TABLE invoice_payments ADD CONSTRAINT ck_invoice_payments_withheld
@@ -42,7 +42,7 @@ ALTER TABLE invoice_payments ADD CONSTRAINT ck_invoice_payments_withheld
         AND (COALESCE(isr_withheld, 0) + COALESCE(itbis_withheld, 0) = amount) = (method IS NULL)
         AND (method IS NOT NULL OR account_id IS NULL));
 
--- Estado de pago coherente con el saldo en las emitidas.
+-- Payment status consistent with the balance in the issued ones.
 ALTER TABLE invoices DROP CONSTRAINT IF EXISTS ck_invoices_payment_status_balance;
 ALTER TABLE invoices ADD CONSTRAINT ck_invoices_payment_status_balance
     CHECK (payment_status IS NULL
@@ -50,10 +50,10 @@ ALTER TABLE invoices ADD CONSTRAINT ck_invoices_payment_status_balance
         OR (payment_status = 'PENDING' AND balance = total - COALESCE(credited, 0))
         OR (payment_status = 'PARTIAL' AND balance > 0 AND balance < total - COALESCE(credited, 0)));
 
--- Los automaticos no tienen usuario.
+-- The automatic ones have no user.
 ALTER TABLE collection_reminders ALTER COLUMN sent_by DROP NOT NULL;
 
--- Un recordatorio de cobro por cuenta y dia. Se borran con un saldo inicial importado por error.
+-- One payment reminder per receivable and day. They are deleted with an opening balance imported by mistake.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_collection_reminders_invoice_day
     ON collection_reminders (company_id, invoice_id, sent_on);
 

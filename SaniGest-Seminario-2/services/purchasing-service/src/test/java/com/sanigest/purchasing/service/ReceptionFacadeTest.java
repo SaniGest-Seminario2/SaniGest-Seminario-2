@@ -20,7 +20,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
-/** Ver las recepciones exige PURCHASES_READ; registrarlas, PURCHASES_UPDATE. */
+/** Viewing the receipts of goods requires PURCHASES_READ; recording them, PURCHASES_UPDATE. */
 class ReceptionFacadeTest {
 
     private static final String TOKEN = "Bearer t";

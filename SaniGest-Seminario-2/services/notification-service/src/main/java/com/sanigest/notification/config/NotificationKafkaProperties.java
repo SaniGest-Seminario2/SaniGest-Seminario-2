@@ -12,15 +12,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Consumidor Kafka de Notification Service ({@code notification.kafka.*}). Se valida al arrancar; los mensajes de
- * error nombran la propiedad, nunca su valor.
+ * Notification Service's Kafka consumer ({@code notification.kafka.*}). It is validated on startup; the error
+ * messages name the property, never its value.
  *
- * @param bootstrapServers brokers (en Docker, {@code kafka:19092})
- * @param clientId         {@code client.id} del consumidor
- * @param consumer         grupo, topic, polling y timeouts
- * @param retry            backoff de los registros que fallan
- * @param properties       propiedades Kafka adicionales (TLS/SASL en producción, con valores secretos solo por
- *                         entorno). No pueden sobrescribir las que fija el servicio.
+ * @param bootstrapServers brokers (in Docker, {@code kafka:19092})
+ * @param clientId         the consumer's {@code client.id}
+ * @param consumer         group, topic, polling and timeouts
+ * @param retry            backoff of the records that fail
+ * @param properties additional Kafka properties (TLS/SASL in production, with secret values only through the
+ *                         environment). They cannot override the ones the service sets.
  */
 @ConfigurationProperties("notification.kafka")
 public record NotificationKafkaProperties(
@@ -31,22 +31,23 @@ public record NotificationKafkaProperties(
     Map<String, String> properties
 ) {
 
-    /** Propiedades que controla el servicio o la librería: no se aceptan en {@code properties}. */
+    /** Properties controlled by the service or the library: they are not accepted in {@code properties}. */
     static final Set<String> PROTECTED_KEYS = Set.of("bootstrap.servers", "group.id", "client.id",
         "enable.auto.commit", "auto.offset.reset", "max.poll.records", "max.poll.interval.ms", "session.timeout.ms",
         "default.api.timeout.ms", "allow.auto.create.topics", "key.deserializer", "value.deserializer");
 
     /**
-     * @param enabled           arranca o no el consumidor (desactivable para pruebas aisladas)
-     * @param groupId           consumer group exclusivo de Notification Service
-     * @param invitationTopic   topic de entrega de invitaciones
-     * @param invoiceTopic      topic de facturas emitidas que se envían por correo
-     * @param subscriptionTopic topic de avisos sobre la suscripción
-     * @param reminderTopic     topic de recordatorios de cobro
-     * @param autoOffsetReset   {@code earliest} (grupo nuevo: procesa lo retenido) o {@code latest}; no afecta a un
-     *                          grupo con offsets confirmados
-     * @param maxPollRecords    registros por poll
-     * @param maxMessageBytes   tamaño máximo aceptado de un mensaje (UTF-8)
+     * @param enabled           whether the consumer starts (it can be turned off for isolated tests)
+     * @param groupId           consumer group exclusive to Notification Service
+     * @param invitationTopic   invitation delivery topic
+     * @param invoiceTopic      topic of issued invoices sent by email
+     * @param subscriptionTopic topic of notices about the subscription
+     * @param reminderTopic     payment reminder topic
+     * @param autoOffsetReset {@code earliest} (new group: it processes what is retained) or {@code latest}; it does
+     * not affect a
+     *                          group with committed offsets
+     * @param maxPollRecords    records per poll
+     * @param maxMessageBytes   maximum accepted size of a message (UTF-8)
      */
     public record Consumer(
         @DefaultValue("true") boolean enabled,
@@ -90,7 +91,8 @@ public record NotificationKafkaProperties(
     }
 
     /**
-     * @param maxImmediateAttempts fallos seguidos antes de declarar la partición suspendida (no descarta nada)
+     * @param maxImmediateAttempts consecutive failures before declaring the partition suspended (it discards
+     * nothing)
      */
     public record Retry(
         @DefaultValue("3") int maxImmediateAttempts,
@@ -118,14 +120,14 @@ public record NotificationKafkaProperties(
                 throw new IllegalArgumentException("notification.kafka.properties no puede definir " + key);
             }
         }
-        // Una espera de reintento (sin poll durante la creación del consumidor o tras un fallo de poll) no debe
-        // acercarse a max.poll.interval, o el broker expulsaría al consumidor del grupo.
+        // A retry wait (without a poll while the consumer is being created or after a poll failure) must not
+        // come close to max.poll.interval, or the broker would expel the consumer from the group.
         if (retry.maxBackoff().multipliedBy(2).compareTo(consumer.maxPollInterval()) >= 0) {
             throw new IllegalArgumentException("notification.kafka.retry.max-backoff debe ser menor que la mitad de max-poll-interval");
         }
     }
 
-    /** Propiedades del cliente; {@code enable.auto.commit=false} y los deserializadores los fija kafka-messaging. */
+    /** Client properties; kafka-messaging sets {@code enable.auto.commit=false} and the deserializers. */
     public Properties clientProperties() {
         var p = new Properties();
         p.putAll(properties);
@@ -135,7 +137,7 @@ public record NotificationKafkaProperties(
         p.put("max.poll.interval.ms", Long.toString(consumer.maxPollInterval().toMillis()));
         p.put("session.timeout.ms", Long.toString(consumer.sessionTimeout().toMillis()));
         p.put("default.api.timeout.ms", Long.toString(consumer.defaultApiTimeout().toMillis()));
-        // El topic lo crea la infraestructura (kafka-init) con su retención; el consumidor nunca lo crea.
+        // The infrastructure (kafka-init) creates the topic with its retention; the consumer never creates it.
         p.put("allow.auto.create.topics", "false");
         p.put("enable.auto.commit", "false");
         return p;
@@ -146,7 +148,7 @@ public record NotificationKafkaProperties(
             retry.maxImmediateAttempts(), consumer.closeTimeout());
     }
 
-    /** Sin valores de {@code properties}: pueden contener credenciales. */
+    /** Without the values of {@code properties}: they may contain credentials. */
     @Override
     public String toString() {
         return "NotificationKafkaProperties[bootstrapServers=" + bootstrapServers + ", clientId=" + clientId

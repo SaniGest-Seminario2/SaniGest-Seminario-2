@@ -10,13 +10,13 @@ import org.springframework.stereotype.Component;
 import com.sanigest.notification.enums.DecryptionFailure;
 
 /**
- * Métricas del descifrado de invitaciones. Etiquetas acotadas: {@code reason} ({@link DecryptionFailure}),
- * {@code category} y {@code result}. Nunca token, correo, ciphertext, keyId, notificationId, eventId ni
+ * Metrics of invitation decryption. Bounded labels: {@code reason} ({@link DecryptionFailure}),
+ * {@code category} and {@code result}. Never token, email, ciphertext, keyId, notificationId, eventId or
  * invitationId.
  * <ul>
  *   <li>{@code sanigest.notification.decryption.success}</li>
- *   <li>{@code sanigest.notification.decryption.failure{reason,category}}: incluye fallos de clave
- *       ({@code category=KEY_MANAGEMENT}) y de integridad ({@code category=INTEGRITY}).</li>
+ *   <li>{@code sanigest.notification.decryption.failure{reason,category}}: it includes key failures
+ *       ({@code category=KEY_MANAGEMENT}) and integrity ones ({@code category=INTEGRITY}).</li>
  *   <li>{@code sanigest.notification.decryption.duration{result}}</li>
  * </ul>
  */

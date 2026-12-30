@@ -1,6 +1,7 @@
-"""El asistente no puede escribir, ni por su cliente ni por lo que cada servicio le autoriza.
+"""The assistant cannot write, neither through its client nor through what each service authorizes it
+to do.
 
-Única excepción: contar las preguntas que incluye el plan.
+Only exception: counting the questions the plan includes.
 """
 
 import yaml

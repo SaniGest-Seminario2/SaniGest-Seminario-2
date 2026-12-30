@@ -28,9 +28,10 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Declaraciones marcadas como presentadas (docs/tax-filings.md). No autentica ni autoriza: reenvía el header
- * {@code Authorization} a Company Service, que exige {@code REPORTS_READ} para verlas y {@code REPORTS_EXPORT} para
- * marcarlas. El mes, el formato y la fecha los valida el servicio. Las escrituras no se reintentan: repetir una es 409.
+ * Returns marked as filed (docs/tax-filings.md). It neither authenticates nor authorizes: it forwards the
+ * {@code Authorization} header to Company Service, which requires {@code REPORTS_READ} to see them and
+ * {@code REPORTS_EXPORT} to mark them. The service validates the month, the form and the date. Writes are not retried:
+ * repeating one is 409.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/tax-filings")
@@ -56,7 +57,7 @@ public class TaxFilingGatewayController {
             HttpStatus.OK, "Declaraciones presentadas obtenidas", TaxFilingRestMapper::filings);
     }
 
-    /** Cuerpo: {@code {month, form, filedOn}}. */
+    /** Body: {@code {month, form, filedOn}}. */
     @PostMapping("/mark")
     public Mono<ResponseEntity<ApiResponse<?>>> mark(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -77,7 +78,7 @@ public class TaxFilingGatewayController {
         });
     }
 
-    /** Cuerpo: {@code {month, form}}. */
+    /** Body: {@code {month, form}}. */
     @PostMapping("/undo")
     public Mono<ResponseEntity<ApiResponse<?>>> undo(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

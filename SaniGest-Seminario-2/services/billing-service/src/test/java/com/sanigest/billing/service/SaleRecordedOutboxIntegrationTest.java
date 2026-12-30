@@ -24,7 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** La emisión de una factura registra en el outbox, en la misma transacción, la venta para analítica. */
+/** Issuing an invoice records in the outbox, in the same transaction, the sale for analytics. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -77,7 +77,7 @@ class SaleRecordedOutboxIntegrationTest {
         assertEquals("2026-12-20", data.issueDate());
         assertEquals(SaleRecordedEvent.PaymentCondition.CASH, data.paymentCondition());
         assertEquals(invoice.getTotal().setScale(2).toPlainString(), data.total());
-        // Productos y servicios: la venta incluye las dos líneas.
+        // Products and services: the sale includes both lines.
         assertEquals(2, data.lines().size());
         var product = data.lines().stream().filter(l -> l.productId().equals(PRODUCT)).findFirst().orElseThrow();
         assertEquals(SaleRecordedEvent.ItemType.PRODUCT, product.itemType());

@@ -39,9 +39,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC de cuentas por cobrar y cobros. El JWT y el servicio llamante ya fueron validados por los
- * interceptores; aquí se reenvía ese JWT a User y Company Service. Importes, referencias y notas nunca se registran:
- * solo IDs, códigos y duración.
+ * gRPC entry layer of accounts receivable and collections. The interceptors already validated the JWT and the
+ * calling service; here that JWT is forwarded to User and Company Service. Amounts, references and notes are never
+ * logged: only IDs, codes and duration.
  */
 @Component
 public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServiceImplBase {
@@ -74,7 +74,7 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
         this.metrics = metrics;
     }
 
-    /** El texto de búsqueda no se registra. */
+    /** The search text is not logged. */
     @Override
     public void listReceivables(ListReceivablesRequest request, StreamObserver<ListReceivablesResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> {
@@ -110,7 +110,7 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
         }, listener(GET));
     }
 
-    /** La respuesta se emite después del commit (o es el cobro ya registrado con la misma clave). */
+    /** The response is emitted after the commit (or it is the collection already recorded with the same key). */
     @Override
     public void registerPayment(RegisterPaymentRequest request, StreamObserver<RegisterPaymentResponse> observer) {
         GrpcUnaryHandler.unary(log, REGISTER, observer, () -> {
@@ -122,7 +122,7 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
         }, listener(REGISTER));
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
     @Override
     public void importOpeningReceivables(ImportOpeningReceivablesRequest request,
             StreamObserver<ImportOpeningReceivablesResponse> observer) {
@@ -149,7 +149,7 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
         }, listener(DELETE_OPENING));
     }
 
-    /** La respuesta se emite después del commit; el correo sale después. */
+    /** The response is emitted after the commit; the email goes out later. */
     @Override
     public void sendCollectionReminder(SendCollectionReminderRequest request,
             StreamObserver<SendCollectionReminderResponse> observer) {

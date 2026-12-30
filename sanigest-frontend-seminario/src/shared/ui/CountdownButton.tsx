@@ -3,9 +3,9 @@ import { useNow } from '@/shared/hooks/useNow'
 import { Button } from './Button'
 
 type Props = {
-  /** Momento a partir del cual el botón se habilita. */
+  /** Moment from which the button is enabled. */
   availableAt: Date
-  /** Prefijo de la cuenta atrás: "Reenviar en" → "Reenviar en 0:42". */
+  /** Prefix of the countdown: "Reenviar en" → "Reenviar en 0:42". */
   waitingLabel: string
   onClick: () => void
   className?: string
@@ -17,7 +17,7 @@ function formatRemaining(ms: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
-/** Botón secundario deshabilitado hasta `availableAt`, con la cuenta atrás en el texto. */
+/** Secondary button disabled until `availableAt`, with the countdown in the text. */
 export function CountdownButton({ availableAt, waitingLabel, onClick, className, children }: Props) {
   const now = useNow(1000)
   const remaining = availableAt.getTime() - now.getTime()

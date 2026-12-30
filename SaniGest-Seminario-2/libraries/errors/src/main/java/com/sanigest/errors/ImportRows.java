@@ -5,19 +5,20 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Convierte o valida las filas de una importación. Acumula los errores de validación de todas las filas con su
- * posición delante ({@code rows[3].taxId: Es obligatorio}), para que quien importa los corrija de una vez.
+ * Converts or validates the rows of an import. It accumulates the validation errors of all the rows with their
+ * position in front ({@code rows[3].taxId: Es obligatorio}), so that whoever imports them corrects them in one
+ * go.
  */
 public final class ImportRows {
 
-    /** Máximo de filas por solicitud; un archivo mayor se envía en varias. */
+    /** Maximum rows per request; a larger file is sent in several. */
     public static final int MAX = 100;
-    /** El detalle viaja en los metadatos de gRPC, que admiten pocos KB: no se añaden más filas al superarlo. */
+    /** The detail travels in the gRPC metadata, which allows only a few KB: no more rows are added once it is exceeded. */
     private static final int MAX_DETAILS = 1000;
 
     private ImportRows() {}
 
-    /** @throws ServiceException INVALID_ARGUMENT si falla alguna fila; cualquier otro error se propaga tal cual */
+    /** @throws ServiceException INVALID_ARGUMENT if any row fails; any other error is propagated as is */
     public static <S, T> List<T> map(List<S> rows, Function<S, T> step) {
         if (rows.isEmpty() || rows.size() > MAX) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "rows: Debe tener entre 1 y " + MAX + " elementos");

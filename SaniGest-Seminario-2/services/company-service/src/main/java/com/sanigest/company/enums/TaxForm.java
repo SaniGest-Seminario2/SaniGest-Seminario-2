@@ -1,6 +1,6 @@
 package com.sanigest.company.enums;
 
-/** Formatos y declaraciones mensuales de la DGII que SaniGest prepara. Se persisten por {@link #code()}. */
+/** Monthly DGII forms and returns that SaniGest prepares. They are persisted by {@link #code()}. */
 public enum TaxForm {
     F606("606"),
     F607("607"),
@@ -17,7 +17,7 @@ public enum TaxForm {
         return code;
     }
 
-    /** @throws IllegalArgumentException si no es ninguno */
+    /** @throws IllegalArgumentException if it is none of them */
     public static TaxForm ofCode(String code) {
         for (var form : values()) {
             if (form.code.equals(code)) return form;

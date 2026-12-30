@@ -2,12 +2,12 @@ package com.sanigest.gateway.dtos;
 
 import java.util.List;
 
-/** Cuerpos REST del asistente (docs/assistant-api.md). */
+/** REST bodies of the assistant (docs/assistant-api.md). */
 public final class AssistantBodies {
 
     private AssistantBodies() {}
 
-    /** {@code complete=false}: al texto le falta un dato (un nombre) y el cliente lo deja escrito para completarlo. */
+    /** {@code complete=false}: the text is missing something (a name) and the client leaves it typed so it can be completed. */
     public record Suggestion(String label, String prompt, boolean complete) {}
 
     public record Topic(String id, String name, List<Suggestion> suggestions) {}

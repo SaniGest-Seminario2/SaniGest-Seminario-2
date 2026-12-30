@@ -4,7 +4,7 @@ import { afterAll, expect, it, vi } from 'vitest'
 import { resources } from '@/shared/i18n'
 import { localizedCsv, translateMovementsCsv } from './exportCsv'
 
-// El idioma se fija al cargar los módulos: se elige antes de los `import`.
+// The language is set when the modules load: it is chosen before the `import`s.
 vi.hoisted(() => {
   vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
   vi.stubGlobal('localStorage', { getItem: () => 'en-US', setItem: () => {} })
@@ -22,7 +22,7 @@ it('traduce lo que pone el servidor', async () => {
   )], { type: 'text/csv' })
   const translated = await localizedCsv(file)
   expect(translated.type).toBe('text/csv')
-  // Excel necesita la marca del principio para leer los acentos.
+  // Excel needs the mark at the beginning to read the accents.
   expect([...new Uint8Array(await translated.arrayBuffer()).slice(0, 4)]).toEqual([0xEF, 0xBB, 0xBF, 0x22])
   expect(lines(await translated.text())).toEqual([
     '"Reference";"Date";"Description";"Category";"Type";"Source";"Method";"Amount";"Account";"To account";"Status"',

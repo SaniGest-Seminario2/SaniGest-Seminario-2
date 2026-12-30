@@ -18,15 +18,15 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Registra en el Transactional Outbox la entrega de la invitación con su token <b>vigente</b>, cifrado y vinculado
- * (AAD) a los metadatos del evento. Se usa al crear y al reenviar una invitación, siempre dentro de la transacción
- * que persiste la invitación ({@link Propagation#MANDATORY}).
+ * Records in the Transactional Outbox the invitation's delivery with its <b>current</b> token, encrypted and bound
+ * (AAD) to the event's metadata. It is used when creating and when resending an invitation, always within the
+ * transaction that persists the invitation ({@link Propagation#MANDATORY}).
  * <p>
- * Ambos casos usan el mismo contrato {@code company.invitation.created.v1} y el mismo topic: semánticamente el evento
- * es "entregar al destinatario la invitación X con este token". Cada registro tiene un {@code eventId} nuevo, de modo
- * que el Inbox de Notification Service trata un reenvío como una entrega nueva y legítima, y un duplicado del mismo
- * evento como duplicado. Un evento antiguo que se entregue tarde lleva un token que ya no coincide con el hash
- * almacenado: no reactiva nada.
+ * Both cases use the same {@code company.invitation.created.v1} contract and the same topic: semantically the event
+ * is "deliver invitation X to the recipient with this token". Each record has a new {@code eventId}, so Notification
+ * Service's Inbox treats a resend as a new, legitimate delivery, and a duplicate of the same event as a duplicate. An
+ * old event delivered late carries a token that no longer matches the stored
+ * hash: it reactivates nothing.
  */
 @Component
 public class InvitationDeliveryOutbox {
@@ -44,7 +44,7 @@ public class InvitationDeliveryOutbox {
         this.settings = settings;
     }
 
-    /** @return el {@code eventId} registrado */
+    /** @return the recorded {@code eventId} */
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID append(CompanyInvitation invitation, Company company, String rawToken, Instant now) {
         UUID eventId = UUID.randomUUID();
@@ -60,9 +60,9 @@ public class InvitationDeliveryOutbox {
     }
 
     /**
-     * Registra, en la transacción que lleva la invitación a un estado terminal, que sus correos pendientes ya no son
-     * útiles. Notification Service los cancela y descarta cualquier evento de entrega de esa invitación que le llegue
-     * después, aunque fuera publicado antes (outbox concurrente).
+     * Records, in the transaction that takes the invitation to a terminal status, that its pending emails are no
+     * longer useful. Notification Service cancels them and discards any delivery event of that invitation that
+     * arrives later, even if it was published before (concurrent outbox).
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID appendClosed(CompanyInvitation invitation, CompanyInvitationClosedEvent.Reason reason, Instant now) {

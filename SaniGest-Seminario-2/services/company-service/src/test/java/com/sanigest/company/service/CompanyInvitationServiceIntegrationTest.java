@@ -55,8 +55,9 @@ import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.company.security.InvitationTokenGenerator;
 
 /**
- * Creación de invitaciones contra PostgreSQL real, con el índice parcial y las restricciones del script SQL.
- * Sin la transacción de prueba de @DataJpaTest: cada llamada al servicio abre y confirma su propia transacción.
+ * Creation of invitations against a real PostgreSQL, with the partial index and the constraints of the SQL
+ * script.
+ * Without @DataJpaTest's test transaction: each call to the service opens and commits its own transaction.
  */
 @Testcontainers
 @DataJpaTest(properties = {
@@ -214,7 +215,7 @@ class CompanyInvitationServiceIntegrationTest {
             jdbc.execute("DROP FUNCTION reject_invitation()");
         }
 
-        // Comprobado desde otra transacción: ni la nueva invitación ni la expiración se confirmaron.
+        // Checked from another transaction: neither the new invitation nor the expiry was committed.
         assertEquals(1, invitationCount(company));
         assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM company_invitations WHERE id = ?", String.class, overdue.getId()));
         assertEquals(0L, jdbc.queryForObject("SELECT version FROM company_invitations WHERE id = ?", Long.class, overdue.getId()));
@@ -264,8 +265,8 @@ class CompanyInvitationServiceIntegrationTest {
 
         assertEquals(1, invitationCount(company));
         assertEquals(membershipsBefore, jdbc.queryForObject("SELECT count(*) FROM company_memberships", Integer.class));
-        // Company DB no tiene tablas de usuarios: los perfiles viven en User Service y las identidades en Keycloak.
-        // audit_events solo guarda IDs internos y códigos (ver AuditTrail), nunca el correo del invitado.
+        // The Company DB has no user tables: profiles live in User Service and identities in Keycloak. audit_events
+        // only stores internal IDs and codes (see AuditTrail), never the invitee's email.
         assertEquals(List.of("assistant_usage", "audit_events", "companies", "company_activity", "company_invitations", "company_memberships", "company_settings", "company_subscriptions", "month_closings",
             "outbox_events", "platform_accesses",
             "subscription_checkouts", "subscription_payments", "subscription_trials", "tax_filings"),
@@ -297,11 +298,11 @@ class CompanyInvitationServiceIntegrationTest {
         assertFalse(result.toString().contains(storedHash));
     }
 
-    // --- Utilidades ---
+    // --- Utilities ---
 
     /**
-     * Transacción 1: crea la invitación y queda abierta. Transacción 2 (otro hilo): intenta lo mismo y queda
-     * bloqueada en PostgreSQL. Al confirmar la 1, la 2 debe fallar con un conflicto.
+     * Transaction 1: creates the invitation and stays open. Transaction 2 (another thread): tries the same
+     * and gets blocked in PostgreSQL. When 1 commits, 2 must fail with a conflict.
      */
     private ServiceException race(Company company, String email, CurrentUserIdentity actor) throws Exception {
         var executor = Executors.newSingleThreadExecutor();

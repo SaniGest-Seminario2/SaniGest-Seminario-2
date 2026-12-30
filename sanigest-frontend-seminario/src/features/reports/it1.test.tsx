@@ -32,13 +32,13 @@ describe('cálculo del IT-1', () => {
   it('sigue las fórmulas del formulario', () => {
     const it1 = calculate()
     const annex = boxes(it1.annex)
-    // La nota de más de 30 días resta en la 4 y vuelve en la 9.
+    // The note of more than 30 days subtracts in box 4 and comes back in box 9.
     expect(annex).toMatchObject({ 4: '30000.00', 9: '10000.00', 11: '480000.00', 19: '560000.00', 24: '20000.00', 26: '480000.00', 33: '1080.00', 43: '10000.00' })
     const form = boxes(it1.form)
     expect(form).toMatchObject({ 1: '480000.00', 4: '120000.00', 9: '120000.00', 10: '360000.00', 11: '300000.00', 12: '40000.00', 15: '20000.00' })
     expect(form).toMatchObject({ 16: '54000.00', 17: '6400.00', 20: '3600.00', 21: '64000.00', 25: '36450.00', 26: '27550.00', 27: '0.00' })
     expect(form).toMatchObject({ 30: '1080.00', 33: '26470.00', 34: '0.00', 38: '26470.00' })
-    // Lo retenido, con la base que da esa casilla.
+    // What was withheld, with the base that gives that box.
     expect(form).toMatchObject({ 39: '7000.00', 43: '10000.00', 47: '2000.00', 50: '1260.00', 52: '540.00', 58: '360.00', 60: '2160.00', 68: '28630.00' })
   })
 

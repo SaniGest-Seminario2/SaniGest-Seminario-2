@@ -7,8 +7,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Correlativo de cotizaciones por empresa; mismo mecanismo que {@link InvoiceNumberSequence}. Cambiar el prefijo no
- * reinicia el correlativo: dos cotizaciones nunca comparten la parte numérica.
+ * Quote sequence per company; same mechanism as {@link InvoiceNumberSequence}. Changing the prefix does not restart
+ * the sequence: two quotes never share the numeric part.
  */
 @Repository
 public class QuoteNumberSequence {
@@ -19,7 +19,7 @@ public class QuoteNumberSequence {
         this.entityManager = entityManager;
     }
 
-    /** Debe ejecutarse en la transacción del alta. */
+    /** It must run in the creation's transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public String next(long companyId, String prefix) {
         Number value = (Number) entityManager.createNativeQuery("""

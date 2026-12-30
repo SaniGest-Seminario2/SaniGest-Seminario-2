@@ -37,7 +37,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** {@code billing.collection.reminder} v1: validador → Inbox → correo renderizado, contra PostgreSQL real. */
+/** {@code billing.collection.reminder} v1: validator → Inbox → rendered email, against a real PostgreSQL. */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class CollectionReminderNotificationIntegrationTest {

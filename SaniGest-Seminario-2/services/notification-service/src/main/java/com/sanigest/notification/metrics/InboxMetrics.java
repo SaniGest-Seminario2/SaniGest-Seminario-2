@@ -10,9 +10,9 @@ import org.springframework.stereotype.Component;
 import com.sanigest.notification.enums.InboxProcessingResult;
 
 /**
- * Métricas del Inbox y del consumidor. Etiquetas de baja cardinalidad: {@code result}, {@code reason} (prefijo del
- * código de error, antes de ':') y {@code exception} (nombre simple de la clase). Nunca eventId, notificationId,
- * invitationId, companyId ni correos.
+ * Metrics of the Inbox and of the consumer. Low-cardinality labels: {@code result}, {@code reason} (prefix of the
+ * error code, before ':') and {@code exception} (simple name of the class). Never eventId, notificationId,
+ * invitationId, companyId or emails.
  */
 @Component
 public class InboxMetrics {
@@ -54,7 +54,7 @@ public class InboxMetrics {
             .tag("reason", reason(errorCode)).register(registry).increment();
     }
 
-    /** Fallo transitorio: no se confirma el offset y el registro se reintentará. */
+    /** Transient failure: the offset is not committed and the record will be retried. */
     public void failure(Throwable error) {
         Counter.builder("sanigest.inbox.processing.failure").description("Fallos de procesamiento reintentables")
             .tag("exception", error.getClass().getSimpleName()).register(registry).increment();

@@ -17,9 +17,9 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente reutilizable del contrato gRPC del asistente (assistant-service). El canal pertenece al llamador; cada llamada
- * lleva el deadline configurado, el header {@code authorization} del usuario y el identificador de correlación. No
- * reintenta: una pregunta repetida volvería a consumir el límite del usuario y la API de IA.
+ * Reusable client of the assistant gRPC contract (assistant-service). The channel belongs to the caller; each call
+ * carries the configured deadline, the user's {@code authorization} header and the correlation identifier. It does
+ * not retry: a repeated question would consume the user's limit and the AI API again.
  */
 public class AssistantServiceClient {
 

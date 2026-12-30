@@ -12,7 +12,7 @@ const common = translator('common')
 
 type Props = { companyId: number; sequence: FiscalSequence; onSaved: () => void; onClose: () => void }
 
-/** Rango que autorizó la DGII para una serie. El servidor impide repetir un número ya emitido. */
+/** Range the DGII authorized for a series. The server prevents repeating an already issued number. */
 export function SequenceRangeDialog({ companyId, sequence, onSaved, onClose }: Props) {
   const [from, setFrom] = useState(String(sequence.next))
   const [to, setTo] = useState(sequence.rangeEnd === null ? '' : String(sequence.rangeEnd))

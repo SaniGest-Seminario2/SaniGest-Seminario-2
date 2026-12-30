@@ -39,8 +39,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * notifications contra PostgreSQL 17 real, con el esquema de Hibernate y las restricciones de
- * db/notifications.sql. Sin transacción de prueba: cada operación confirma como en producción.
+ * notifications against a real PostgreSQL 17, with Hibernate's schema and the constraints of
+ * db/notifications.sql. Without a test transaction: each operation commits as in production.
  */
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
@@ -100,7 +100,7 @@ class NotificationRepositoryTest {
         assertEquals(0L, stored.getVersion());
         assertNull(stored.getSentAt());
         assertNull(stored.getClaimId());
-        // Enumerados como texto.
+        // Enums as text.
         assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM notifications WHERE id = ?", String.class, saved.getId()));
         assertEquals("EMAIL", jdbc.queryForObject("SELECT channel FROM notifications WHERE id = ?", String.class, saved.getId()));
     }
@@ -110,7 +110,7 @@ class NotificationRepositoryTest {
         var eventId = UUID.randomUUID();
         save(eventId, "ana@example.com", now);
 
-        // Misma dirección con otra capitalización: tras normalizar es la misma entrega.
+        // Same address with other capitalization: after normalizing it is the same delivery.
         var e = assertThrows(DataIntegrityViolationException.class, () -> save(eventId, "ANA@example.com ", now));
         assertTrue(e.getMostSpecificCause().getMessage().contains("uk_notifications_source_delivery"));
         assertEquals(1, repository.findBySourceEventIdOrderByCreatedAtAscIdAsc(eventId).size());
@@ -122,7 +122,7 @@ class NotificationRepositoryTest {
         var second = UUID.randomUUID();
         save(first, "ana@example.com", now);
         save(second, "ana@example.com", now);
-        // Mismo evento, otro destinatario: entrega legítima distinta.
+        // Same event, another recipient: a different, legitimate delivery.
         save(first, "luis@example.com", now);
 
         assertEquals(3, repository.count());
@@ -193,7 +193,7 @@ class NotificationRepositoryTest {
         var t = Timestamp.from(now);
         var later = Timestamp.from(now.plusSeconds(60));
         var earlier = Timestamp.from(now.minusSeconds(60));
-        // Inserción válida por SQL: la referencia para los casos inválidos.
+        // Valid insertion through SQL: the reference for the invalid cases.
         assertDoesNotThrow(() -> insert("PENDING", 0, 1, t, t, null, null, null, null, later));
 
         assertViolation("ck_notifications_attempts", () -> insert("PENDING", -1, 1, t, t, null, null, null, null, later));

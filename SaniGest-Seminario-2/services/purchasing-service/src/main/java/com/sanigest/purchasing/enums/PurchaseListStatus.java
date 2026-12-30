@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Filtro de estado del listado: los tres primeros son registros por estado de pago; {@code DRAFT}, los borradores. */
+/** Status filter of the list: the first three are registered documents by payment status; {@code DRAFT}, the drafts. */
 public enum PurchaseListStatus {
     PAID, PENDING, PARTIAL, DRAFT
 }

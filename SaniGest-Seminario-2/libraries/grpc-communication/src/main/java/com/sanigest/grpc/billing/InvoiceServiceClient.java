@@ -33,12 +33,12 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente reutilizable del contrato gRPC de facturas (billing-service). El canal pertenece al llamador; cada
- * llamada lleva el deadline configurado, el header {@code authorization} del usuario y el identificador de correlación.
+ * Reusable client of the invoice gRPC contract (billing-service). The channel belongs to the caller; each call carries the
+ * configured deadline, the user's {@code authorization} header and the correlation identifier.
  * <p>
- * No reintenta. El alta es idempotente por {@code idempotency_key}: un reintento <b>manual</b> con la misma clave tras
- * un {@code DEADLINE_EXCEEDED} devuelve la factura ya creada (sin gastar otro NCF). Repetir una edición con la misma versión recibe
- * {@code ALREADY_EXISTS}.
+ * It does not retry. Creation is idempotent by {@code idempotency_key}: a <b>manual</b> retry with the same key after a
+ * {@code DEADLINE_EXCEEDED} returns the invoice already created (without spending another NCF). Repeating an edit with the same
+ * version gets {@code ALREADY_EXISTS}.
  */
 public class InvoiceServiceClient {
 
@@ -56,61 +56,61 @@ public class InvoiceServiceClient {
         }
     }
 
-    /** Lectura. {@code request} puede llevar texto de búsqueda: no se registra aquí. */
+    /** Read. {@code request} may carry search text: it is not logged here. */
     public void listInvoices(ListInvoicesRequest request, String authorization,
             StreamObserver<ListInvoicesResponse> observer) {
         authenticatedStub(authorization).listInvoices(request, observer);
     }
 
-    /** Lectura de la ficha. */
+    /** Reads the record. */
     public void getInvoice(GetInvoiceRequest request, String authorization,
             StreamObserver<InvoiceResponse> observer) {
         authenticatedStub(authorization).getInvoice(request, observer);
     }
 
-    /** Lectura del consumo del plan. */
+    /** Reads the plan usage. */
     public void getInvoiceUsage(GetInvoiceUsageRequest request, String authorization,
             StreamObserver<InvoiceUsageResponse> observer) {
         authenticatedStub(authorization).getInvoiceUsage(request, observer);
     }
 
-    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    /** Write idempotent by key: it is never retried automatically. */
     public void createInvoice(CreateInvoiceRequest request, String authorization,
             StreamObserver<InvoiceResponse> observer) {
         authenticatedStub(authorization).createInvoice(request, observer);
     }
 
-    /** Escritura: nunca se reintenta automáticamente. */
+    /** Write: it is never retried automatically. */
     public void updateInvoice(UpdateInvoiceRequest request, String authorization,
             StreamObserver<InvoiceResponse> observer) {
         authenticatedStub(authorization).updateInvoice(request, observer);
     }
 
-    /** Escritura: nunca se reintenta automáticamente (gastaría otro e-NCF). */
+    /** Write: it is never retried automatically (it would spend another e-NCF). */
     public void resendElectronicInvoice(ResendElectronicInvoiceRequest request, String authorization,
             StreamObserver<InvoiceResponse> observer) {
         authenticatedStub(authorization).resendElectronicInvoice(request, observer);
     }
 
-    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    /** Write idempotent by key: it is never retried automatically. */
     public void createCreditNote(CreateCreditNoteRequest request, String authorization,
             StreamObserver<CreditNote> observer) {
         authenticatedStub(authorization).createCreditNote(request, observer);
     }
 
-    /** Lectura de las notas de crédito de una factura. */
+    /** Reads an invoice's credit notes. */
     public void listCreditNotes(ListCreditNotesRequest request, String authorization,
             StreamObserver<ListCreditNotesResponse> observer) {
         authenticatedStub(authorization).listCreditNotes(request, observer);
     }
 
-    /** Escritura: nunca se reintenta automáticamente (gastaría otro e-NCF). */
+    /** Write: it is never retried automatically (it would spend another e-NCF). */
     public void resendCreditNote(ResendCreditNoteRequest request, String authorization,
             StreamObserver<CreditNote> observer) {
         authenticatedStub(authorization).resendCreditNote(request, observer);
     }
 
-    /** Lectura de los rangos de comprobantes. */
+    /** Reads the receipt ranges. */
     public void getFiscalSequences(GetFiscalSequencesRequest request, String authorization,
             StreamObserver<FiscalSequencesResponse> observer) {
         authenticatedStub(authorization).getFiscalSequences(request, observer);

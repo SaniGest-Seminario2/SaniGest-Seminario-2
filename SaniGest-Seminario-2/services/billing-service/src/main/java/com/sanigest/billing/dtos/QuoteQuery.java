@@ -5,10 +5,10 @@ import com.sanigest.billing.enums.QuoteStatus;
 import java.time.LocalDate;
 
 /**
- * Filtros del listado; {@code text} no se registra.
+ * List filters; {@code text} is not logged.
  *
- * @param status {@code null} para todas
- * @param today  separa las abiertas de las vencidas
+ * @param status {@code null} for all
+ * @param today  separates the open ones from the expired ones
  */
 public record QuoteQuery(long companyId, int page, int size, String text, QuoteStatus status, LocalDate today) {
 

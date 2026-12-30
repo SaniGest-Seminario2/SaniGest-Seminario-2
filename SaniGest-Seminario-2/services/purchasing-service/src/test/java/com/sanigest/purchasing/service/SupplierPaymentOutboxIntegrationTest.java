@@ -38,7 +38,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Un pago registra en el outbox, en la misma transacción, el egreso para "Ingresos y egresos". */
+/** A payment records in the outbox, in the same transaction, the money out for "Ingresos y egresos". */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"

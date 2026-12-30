@@ -3,7 +3,7 @@ import { translator } from '@/shared/i18n'
 const common = translator('common')
 const t = translator('ledger')
 
-/** "vencida hace 3 días" (en rojo bajo el vencimiento). */
+/** "vencida hace 3 días" (in red under the due date). */
 export const overdueText = (days: number) => t('overdueBy', { count: days })
 
 export const EXPORT_LABEL = common('exportCsv')

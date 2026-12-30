@@ -13,7 +13,7 @@ const KIND_OPTIONS = SIMULATED_KINDS.map((value) => ({ value, label: SIMULATED_K
 
 type Props = { companyId: number; onReceived: (invoice: ReceivedInvoice) => void; onClose: () => void }
 
-/** Solo desarrollo: hace llegar una factura inventada. */
+/** Development only: it makes a made-up invoice arrive. */
 export function SimulateReceivedModal({ companyId, onReceived, onClose }: Props) {
   const [supplierId, setSupplierId] = useState('')
   const [kind, setKind] = useState<SimulatedKind>('SUPPLIES')

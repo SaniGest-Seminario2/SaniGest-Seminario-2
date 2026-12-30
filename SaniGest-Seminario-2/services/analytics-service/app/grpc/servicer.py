@@ -1,9 +1,9 @@
-"""Implementación de ``sanigest.analytics.v1.AnalyticsService`` (``libraries/analytics-contract``).
+"""Implementation of ``sanigest.analytics.v1.AnalyticsService`` (``libraries/analytics-contract``).
 
-Cada RPC: rango válido → ``REPORTS_READ`` (proyección y alertas: ``INSIGHTS_READ``) en Company Service → consulta →
-respuesta. La autenticación (los dos JWT)
-ya la hizo ``AuthenticationInterceptor``. Errores como los servicios Java (``ErrorMapper``): INVALID_ARGUMENT con
-mensaje para el cliente; PERMISSION_DENIED/UNAVAILABLE genéricos.
+Each RPC: valid range → ``REPORTS_READ`` (projection and alerts: ``INSIGHTS_READ``) in Company Service → query →
+response. ``AuthenticationInterceptor``
+already did the authentication (both JWTs). Errors like the Java services (``ErrorMapper``): INVALID_ARGUMENT with
+a message for the client; generic PERMISSION_DENIED/UNAVAILABLE.
 """
 
 import logging
@@ -27,7 +27,7 @@ from app.queries.ranges import DateRange, InvalidRange, business_today, resolve
 log = logging.getLogger(__name__)
 
 REPORTS_READ = "REPORTS_READ"
-INSIGHTS_READ = "INSIGHTS_READ"  # proyección y alertas: además del rol, exige el plan Pro
+INSIGHTS_READ = "INSIGHTS_READ"  # projection and alerts: besides the role, they require the Pro plan
 DEFAULT_TOP_LIMIT = 10
 MAX_TOP_LIMIT = 50
 _CENT = Decimal("0.01")
@@ -43,7 +43,7 @@ def money(value: Decimal) -> str:
 
 
 def amount(value: Decimal) -> str:
-    """Cantidad sin ceros sobrantes ("2", "1.5")."""
+    """Quantity without trailing zeros ("2", "1.5")."""
     text = format(Decimal(value).normalize(), "f")
     return text
 

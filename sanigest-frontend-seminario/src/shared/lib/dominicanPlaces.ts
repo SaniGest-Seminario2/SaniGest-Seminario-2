@@ -4,8 +4,8 @@ import type { SelectOption } from '@/shared/ui'
 const t = translator('common')
 
 /**
- * Provincias y municipios de la tabla III del formato de e-CF de la DGII, sin los distritos municipales. "Santiago" se
- * escribe "Santiago de los Caballeros" para distinguirlo de la provincia.
+ * Provinces and municipalities of table III of the DGII's e-CF format, without the municipal districts. "Santiago" is
+ * written "Santiago de los Caballeros" to tell it apart from the province.
  */
 const PLACES: Readonly<Record<string, readonly string[]>> = {
   'Azua': ['Azua', 'Estebanía', 'Guayabal', 'Las Charcas', 'Las Yayas de Viajama', 'Padre Las Casas', 'Peralta', 'Pueblo Viejo', 'Sabana Yegua', 'Tábara Arriba'],
@@ -44,7 +44,7 @@ const PLACES: Readonly<Record<string, readonly string[]>> = {
 
 export const PROVINCES = Object.keys(PLACES)
 
-/** Se guarda el nombre como texto: uno guardado que no está en la lista se ofrece también, para no perderlo al editar. */
+/** The name is stored as text: a stored one that is not in the list is offered too, so as not to lose it when editing. */
 function options(names: readonly string[], saved: string, emptyLabel: string): SelectOption[] {
   const all = saved === '' || names.includes(saved) ? names : [saved, ...names]
   return [{ value: '', label: emptyLabel }, ...all.map((name) => ({ value: name, label: name }))]
@@ -54,7 +54,7 @@ type Place = { province: string; municipality: string }
 
 export const provinceOptions = (saved: Place) => options(PROVINCES, saved.province, t('selectProvince'))
 
-/** Los de la provincia elegida. El municipio guardado solo se añade con su propia provincia. */
+/** Those of the chosen province. The stored municipality is only added with its own province. */
 export const municipalityOptions = (province: string, saved: Place) => options(
   PLACES[province] ?? [], province === saved.province ? saved.municipality : '',
   province === '' ? t('provinceFirst') : t('selectMunicipality'))

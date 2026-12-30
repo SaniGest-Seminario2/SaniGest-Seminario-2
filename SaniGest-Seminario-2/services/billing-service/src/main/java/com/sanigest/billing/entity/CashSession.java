@@ -19,10 +19,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Turno de caja de un usuario ({@code CAJ-000001}). Lleva los totales acumulados de sus cobros, que mueve
- * {@link #registerCollection} en la transacción del cobro con el turno bloqueado, y los de las ventas de contado y
- * devoluciones en efectivo que registra el cajero. Se cierra una sola vez con el arqueo:
- * desde entonces es inmutable. Pertenece a un único {@code companyId}: toda consulta filtra por él.
+ * A user's cash register shift ({@code CAJ-000001}). It keeps the accumulated totals of its collections, which
+ * {@link #registerCollection} moves in the collection's transaction with the shift locked, and those of the cash
+ * sales and cash refunds the cashier records. It is closed only once with the count:
+ * from then on it is immutable. It belongs to a single {@code companyId}: every query filters by it.
  */
 @Entity
 @Table(name = "cash_sessions")
@@ -37,7 +37,7 @@ public class CashSession {
     @Column(nullable = false, updatable = false, length = 20)
     private String number;
 
-    /** UUID interno (User Service) del cajero. */
+    /** Internal UUID (User Service) of the cashier. */
     @Column(name = "cashier_id", nullable = false, updatable = false)
     private UUID cashierId;
 
@@ -54,18 +54,18 @@ public class CashSession {
     @Column(name = "opened_at", nullable = false, updatable = false)
     private Instant openedAt;
 
-    /** Desde aquí no admite cobros, solo el arqueo. {@code null} en los turnos anteriores a pedir la duración. */
+    /** From here on it accepts no collections, only the count. {@code null} in shifts from before the duration was requested. */
     @Column(name = "expires_at")
     private Instant expiresAt;
 
     @Column(name = "open_idempotency_key", nullable = false, updatable = false)
     private UUID openIdempotencyKey;
 
-    /** Suma de lo aplicado a facturas. */
+    /** Sum of what was applied to invoices. */
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal collected;
 
-    /** Efectivo recibido, antes del cambio. */
+    /** Cash received, before the change. */
     @Column(name = "cash_received", nullable = false, precision = 18, scale = 2)
     private BigDecimal cashReceived;
 
@@ -78,18 +78,18 @@ public class CashSession {
     @Column(name = "collections_count", nullable = false)
     private int collectionsCount;
 
-    /** Efectivo de las facturas de contado que emitió el cajero durante el turno; {@code null} si no hay. */
+    /** Cash from the cash invoices the cashier issued during the shift; {@code null} if there is none. */
     @Column(name = "cash_sales", precision = 18, scale = 2)
     private BigDecimal cashSales;
 
-    /** Efectivo que devolvió con notas de crédito; {@code null} si no hay. */
+    /** Cash refunded with credit notes; {@code null} if there is none. */
     @Column(name = "cash_refunds", precision = 18, scale = 2)
     private BigDecimal cashRefunds;
 
     @Column(name = "counted_cash", precision = 18, scale = 2)
     private BigDecimal countedCash;
 
-    /** {@code countedCash − expectedCash()} al cerrar; negativa si falta efectivo. */
+    /** {@code countedCash − expectedCash()} at closing; negative if cash is missing. */
     @Column(precision = 18, scale = 2)
     private BigDecimal difference;
 
@@ -124,7 +124,7 @@ public class CashSession {
         session.openingFloat = InvoiceCalculator.round2(Objects.requireNonNull(openingFloat, "openingFloat"));
         session.openIdempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         session.status = CashSessionStatus.OPEN;
-        // PostgreSQL guarda microsegundos: así la respuesta del alta coincide con la de una lectura posterior.
+        // PostgreSQL stores microseconds: that way the creation's response matches that of a later read.
         session.openedAt = now.truncatedTo(ChronoUnit.MICROS);
         session.expiresAt = session.openedAt.plus(duration);
         session.collected = InvoiceCalculator.ZERO;
@@ -138,7 +138,7 @@ public class CashSession {
         return status == CashSessionStatus.OPEN;
     }
 
-    /** Vencido y sin arqueo. No es un estado guardado: depende solo de la hora. */
+    /** Expired and without a count. It is not a stored status: it depends only on the time. */
     public boolean isExpired(Instant now) {
         return isOpen() && expiresAt != null && !now.isBefore(expiresAt);
     }
@@ -148,7 +148,7 @@ public class CashSession {
         expiresAt = expiresAt.plus(duration);
     }
 
-    /** Suma un cobro ya validado. Hibernate sube la versión: una lectura previa queda desactualizada. */
+    /** Adds an already validated collection. Hibernate raises the version: an earlier read becomes outdated. */
     public void registerCollection(BigDecimal applied, BigDecimal cash, BigDecimal change, BigDecimal others) {
         if (!isOpen()) throw new IllegalStateException("El turno está cerrado");
         collected = collected.add(applied);
@@ -158,29 +158,29 @@ public class CashSession {
         collectionsCount++;
     }
 
-    /** Venta de contado en efectivo. También en un turno vencido: ese dinero está en la caja que se va a contar. */
+    /** Cash sale paid in cash. Also in an expired shift: that money is in the register that is going to be counted. */
     public void registerCashSale(BigDecimal amount) {
         if (!isOpen()) throw new IllegalStateException("El turno está cerrado");
         cashSales = getCashSales().add(amount);
     }
 
-    /** Devolución en efectivo. Como las ventas, también en un turno vencido. */
+    /** Cash refund. Like the sales, also in an expired shift. */
     public void registerCashRefund(BigDecimal amount) {
         if (!isOpen()) throw new IllegalStateException("El turno está cerrado");
         cashRefunds = getCashRefunds().add(amount);
     }
 
-    /** Efectivo de los cobros, sin las ventas de contado. */
+    /** Cash from the collections, without the cash sales. */
     public BigDecimal netCash() {
         return cashReceived.subtract(cashChange);
     }
 
-    /** Fondo inicial + efectivo de los cobros + ventas en efectivo − devoluciones en efectivo. */
+    /** Opening float + cash from the collections + cash sales − cash refunds. */
     public BigDecimal expectedCash() {
         return openingFloat.add(netCash()).add(getCashSales()).subtract(getCashRefunds());
     }
 
-    /** Arqueo: fija contado, diferencia y autor del cierre. */
+    /** Count: sets counted, difference and the author of the closing. */
     public void close(BigDecimal counted, String closingNotes, UUID actorId, String actorName, UUID idempotencyKey) {
         if (!isOpen()) throw new IllegalStateException("El turno ya está cerrado");
         countedCash = InvoiceCalculator.round2(counted);
@@ -219,7 +219,7 @@ public class CashSession {
     public UUID getCloseIdempotencyKey() { return closeIdempotencyKey; }
     public long getVersion() { return version; }
 
-    /** Sin importes ni notas. */
+    /** No amounts or notes. */
     @Override
     public String toString() {
         return "CashSession[id=" + id + ", companyId=" + companyId + ", status=" + status + "]";

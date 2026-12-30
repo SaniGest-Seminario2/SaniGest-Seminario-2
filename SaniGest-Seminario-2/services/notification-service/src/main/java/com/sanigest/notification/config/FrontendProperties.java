@@ -9,47 +9,47 @@ import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * URL pública del frontend de SaniGest ({@code notification.frontend.*}), a la que apuntan los enlaces de los correos.
- * Solo la fija la infraestructura (Config Server / variables de entorno): nunca un evento, un payload, un usuario ni
- * una cabecera HTTP. Se valida al arrancar; una configuración inválida impide iniciar el servicio.
+ * Public URL of SaniGest's frontend ({@code notification.frontend.*}), which the emails' links point to.
+ * Only the infrastructure sets it (Config Server / environment variables): never an event, a payload, a user or an HTTP
+ * header. It is validated on startup; an invalid configuration prevents the service from starting.
  * <ul>
- *   <li>{@code base-url}: URI absoluta {@code https://host[:puerto][/ruta]}. Sin credenciales ({@code user@}), sin
- *       consulta ({@code ?}) y sin fragmento ({@code #}). {@code http} solo para {@code localhost}/loopback (desarrollo
- *       local). Se rechazan nombres de un solo segmento distintos de {@code localhost} (p. ej. {@code gateway-service},
- *       nombres internos de Docker) y {@code *.internal}: el enlace debe abrirse desde el navegador del destinatario.</li>
- *   <li>{@code invitation-accept-path}: ruta absoluta controlada (segmentos {@code [A-Za-z0-9._~-]}, sin {@code .} ni
- *       {@code ..}, sin consulta ni fragmento).</li>
+ *   <li>{@code base-url}: absolute URI {@code https://host[:port][/path]}. Without credentials ({@code user@}),
+ *       query ({@code ?}) or fragment ({@code #}). {@code http} only for {@code localhost}/loopback (local
+ *       development). Single-segment names other than {@code localhost} (e.g. {@code gateway-service},
+ *       Docker internal names) and {@code *.internal} are rejected: the link must open from the recipient's browser.</li>
+ *   <li>{@code invitation-accept-path}: controlled absolute path (segments {@code [A-Za-z0-9._~-]}, without {@code .} or
+ *       {@code ..}, without query or fragment).</li>
  * </ul>
- * Los mensajes de error nombran la propiedad, nunca su valor.
+ * The error messages name the property, never its value.
  *
- * @param baseUrl              p. ej. {@code https://app.sanigest.example} o {@code http://localhost:3000}
- * @param invitationAcceptPath p. ej. {@code /invitations/accept}
+ * @param baseUrl              e.g. {@code https://app.sanigest.example} or {@code http://localhost:3000}
+ * @param invitationAcceptPath e.g. {@code /invitations/accept}
  */
 @ConfigurationProperties("notification.frontend")
 public record FrontendProperties(String baseUrl, String invitationAcceptPath) {
 
     private static final Set<String> LOOPBACK_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]");
-    /** Etiquetas DNS (RFC 1123) separadas por puntos, o un literal IPv4. */
+    /** DNS labels (RFC 1123) separated by dots, or an IPv4 literal. */
     private static final Pattern HOST = Pattern.compile(
         "(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*");
-    /** Segmentos de ruta sin codificar: solo caracteres no reservados de RFC 3986. */
+    /** Path segments without encoding: only RFC 3986 unreserved characters. */
     private static final Pattern PATH = Pattern.compile("(?:/[A-Za-z0-9._~-]+)+");
 
     public FrontendProperties {
         URI base = parseBase(baseUrl);
         validatePath(invitationAcceptPath, "notification.frontend.invitation-accept-path", false);
-        // Forma normalizada: esquema y host en minúsculas, sin "/" final en la ruta base.
+        // Normalized form: scheme and host in lowercase, without a trailing "/" in the base path.
         String path = base.getRawPath() == null || base.getRawPath().equals("/") ? "" : stripTrailingSlash(base.getRawPath());
         baseUrl = base.getScheme().toLowerCase(Locale.ROOT) + "://" + base.getHost().toLowerCase(Locale.ROOT)
             + (base.getPort() == -1 ? "" : ":" + base.getPort()) + path;
     }
 
-    /** URL de aceptación, sin fragmento: {@code baseUrl + invitationAcceptPath}. */
+    /** Acceptance URL, without a fragment: {@code baseUrl + invitationAcceptPath}. */
     public String invitationAcceptUrl() {
         return baseUrl + invitationAcceptPath;
     }
 
-    /** {@code true} si el frontend configurado es local (loopback) y por tanto admite HTTP. */
+    /** {@code true} if the configured frontend is local (loopback) and therefore accepts HTTP. */
     public boolean local() {
         return LOOPBACK_HOSTS.contains(URI.create(baseUrl).getHost());
     }

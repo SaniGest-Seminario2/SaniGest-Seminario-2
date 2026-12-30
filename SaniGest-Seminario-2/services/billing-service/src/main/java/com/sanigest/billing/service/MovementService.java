@@ -36,23 +36,23 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Persistencia de ingresos y egresos. Sin llamadas remotas: identidad y autorización las resuelve
- * {@link MovementFacade} antes de abrir la transacción. Lee {@link Movement} (cobros, pagos y manuales) y solo escribe
- * {@link ManualMovement}: los cobros los registra {@link ReceivableService} o {@link CashSessionService}, y los pagos
- * llegan por {@link SupplierPaymentMovementService}.
+ * Income and expense persistence. No remote calls: {@link MovementFacade} resolves identity and authorization before
+ * opening the transaction. It reads {@link Movement} (collections, payments and manual ones) and only writes
+ * {@link ManualMovement}: collections are recorded by {@link ReceivableService} or {@link CashSessionService}, and
+ * payments arrive through {@link SupplierPaymentMovementService}.
  */
 @Service
 public class MovementService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
     public static final String NOT_FOUND = "El movimiento no existe en la empresa";
     static final String ALREADY_VOIDED = "El movimiento ya está anulado";
     static final String ONLY_MANUAL = "Solo se puede hacer en un movimiento manual";
     static final String RECONCILED = "reason: Está conciliado con el banco. Deshaz antes la conciliación";
     static final String NO_SUPPORT = "El movimiento no tiene soporte";
-    /** El mismo límite que las demás exportaciones ({@code CSV_MAX_ROWS} del frontend). */
+    /** The same limit as the other exports (the frontend's {@code CSV_MAX_ROWS}). */
     static final int MAX_EXPORT = 5000;
-    /** Del más reciente al más antiguo; en un mismo día, el último registrado primero. Orden estable. */
+    /** From most recent to oldest; within a day, the last one recorded first. Stable order. */
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("date"), Sort.Order.desc("createdAt"),
         Sort.Order.desc("number"), Sort.Order.asc("id"));
 
@@ -78,7 +78,7 @@ public class MovementService {
         this.clock = clock;
     }
 
-    /** Página ya convertida dentro de la transacción, más el resumen del filtro completo y los saldos del período. */
+    /** Page already converted within the transaction, plus the summary of the full filter and the period's balances. */
     @Transactional(readOnly = true)
     public <T> MovementPage<T> list(MovementQuery query, Function<Movement, T> mapper) {
         var page = movements.findAll(MovementSpecifications.matching(query),
@@ -103,7 +103,7 @@ public class MovementService {
             .map(m -> get(companyId, m.getId()));
     }
 
-    /** Registra un movimiento manual ya validado por {@code MovementPolicy}; aquí falta la fecha y que las cuentas valgan. */
+    /** Records a manual movement already validated by {@code MovementPolicy}; what is missing here is the date and that the accounts are valid. */
     @Transactional
     public Movement register(RegisterMovementCommand command, UUID actorId, String actorName, LocalDate today) {
         var existing = findByIdempotencyKey(command.companyId(), command.idempotencyKey());
@@ -124,7 +124,7 @@ public class MovementService {
         return get(command.companyId(), movement.getId());
     }
 
-    /** Anula un movimiento manual, bloqueado: dos anulaciones simultáneas no se pisan, ni se concilia mientras tanto. */
+    /** Voids a manual movement, locked: two simultaneous voidings do not overwrite each other, nor is it reconciled in the meantime. */
     @Transactional
     public Movement voidMovement(VoidMovementCommand command, UUID actorId, String actorName) {
         var movement = manualForUpdate(command.companyId(), command.movementId());
@@ -134,7 +134,7 @@ public class MovementService {
         return get(command.companyId(), command.movementId());
     }
 
-    /** Guarda o reemplaza el soporte. El bloqueo del movimiento impide dos primeras subidas simultáneas. */
+    /** Saves or replaces the supporting document. Locking the movement prevents two simultaneous first uploads. */
     @Transactional
     public Movement attach(AttachSupportCommand command, UUID actorId, String actorName) {
         var movement = manualForUpdate(command.companyId(), command.movementId());
@@ -150,7 +150,7 @@ public class MovementService {
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NO_SUPPORT));
     }
 
-    /** Todo el filtro, en el orden del listado, hasta {@link #MAX_EXPORT} filas. */
+    /** The whole filter, in the list's order, up to {@link #MAX_EXPORT} rows. */
     @Transactional(readOnly = true)
     public <T> T export(MovementQuery query, Function<List<Movement>, T> mapper) {
         var filter = MovementSpecifications.matching(query);
@@ -162,7 +162,7 @@ public class MovementService {
         return mapper.apply(movements.findAll(filter, NEWEST_FIRST));
     }
 
-    /** Vigente y bloqueado hasta el fin de la transacción. */
+    /** Current and locked until the end of the transaction. */
     private ManualMovement manualForUpdate(long companyId, UUID movementId) {
         var movement = manual.findForUpdate(companyId, movementId).orElseThrow(() ->
             movements.findByCompanyIdAndId(companyId, movementId).isPresent()

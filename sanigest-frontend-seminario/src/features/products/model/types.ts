@@ -1,4 +1,4 @@
-/** Contrato de catalog-service, en docs/api/products.md: si cambia algo, actualizar ambos en el mismo PR. */
+/** catalog-service's contract, in docs/api/products.md: if something changes, update both in the same PR. */
 import { translator } from '@/shared/i18n'
 import type { AdjustmentReason } from './adjustments'
 
@@ -9,13 +9,13 @@ const doc = translator('documents')
 export type ProductType = 'PRODUCT' | 'SERVICE'
 export type StockStatus = 'AVAILABLE' | 'AT_MINIMUM' | 'LOW' | 'OUT_OF_STOCK'
 export type ProductStatus = 'ACTIVE' | 'INACTIVE'
-/** ITBIS en %: las tasas que admite la DGII. */
+/** ITBIS in %: the rates the DGII accepts. */
 export type TaxRate = '18.00' | '16.00' | '0.00'
-/** Opción "Exento" de los desplegables de ITBIS: viaja como tasa `0.00` más la marca de exento. */
+/** "Exento" option of the ITBIS dropdowns: it travels as rate `0.00` plus the exempt mark. */
 export const EXEMPT = 'EXEMPT'
 export type TaxOption = TaxRate | typeof EXEMPT
 
-/** Lista fija por ahora: la administración de categorías queda para después. `OTHER` vale para ambos tipos. */
+/** Fixed list for now: the category administration is left for later. `OTHER` works for both types. */
 export const CATEGORIES_BY_TYPE = {
   PRODUCT: ['OFFICE_SUPPLIES', 'TECHNOLOGY', 'MERCHANDISE', 'FOOD_AND_BEVERAGES', 'OTHER'],
   SERVICE: ['CONSULTING', 'MAINTENANCE', 'PROFESSIONAL_SERVICES', 'OTHER'],
@@ -31,22 +31,22 @@ export type ProductUnit = (typeof UNITS_BY_TYPE)[ProductType][number]
 export type ProductInput = {
   type: ProductType
   name: string
-  /** Si falta, lo genera el servidor. */
+  /** If it is missing, the server generates it. */
   sku?: string
   category?: ProductCategory
-  /** Solo `PRODUCT`. */
+  /** Only `PRODUCT`. */
   barcode?: string
   unit: ProductUnit
   description?: string
-  /** Dinero sin ITBIS: string con 2 decimales. */
+  /** Money without ITBIS: string with 2 decimals. */
   cost: string
   price: string
   taxRate: TaxRate
-  /** Exento, distinto de gravado al 0 % (exportaciones). Solo con tasa `0.00`; se envía si es `true`. */
+  /** Exempt, different from taxed at 0 % (exports). Only with rate `0.00`; it is sent if it is `true`. */
   taxExempt?: boolean
-  /** Siempre `false` en `SERVICE`. */
+  /** Always `false` in `SERVICE`. */
   trackInventory: boolean
-  /** Cantidades y ubicación: solo con `trackInventory`. */
+  /** Quantities and location: only with `trackInventory`. */
   minStock?: string
   maxStock?: string
   location?: string
@@ -56,28 +56,28 @@ export type ProductInput = {
   availableForPurchase: boolean
 }
 
-/** La existencia inicial solo existe en el alta; después cambia con movimientos de inventario. */
+/** The initial stock only exists on creation; after that it changes with inventory movements. */
 export type CreateProductRequest = ProductInput & { initialStock?: string }
-/** Reemplaza todos los campos editables; un opcional que no se envía queda vacío (el SKU se genera de nuevo). */
+/** Replaces all the editable fields; an optional one that is not sent becomes empty (the SKU is generated again). */
 export type UpdateProductRequest = ProductInput & { version: number }
 
-/** En las respuestas, los opcionales sin valor son `null`. */
+/** In the responses, the optional ones without a value are `null`. */
 type Resolved<T> = { [K in keyof T]-?: undefined extends T[K] ? Exclude<T[K], undefined> | null : T[K] }
 
 export type ProductDetail = Omit<Resolved<ProductInput>, 'sku' | 'cost' | 'taxExempt'> & {
   taxExempt: boolean
-  /** `null` sin `PRODUCTS_COST_READ`, igual que `grossProfit`, `grossMargin` y `stockValue`. */
+  /** `null` without `PRODUCTS_COST_READ`, same as `grossProfit`, `grossMargin` and `stockValue`. */
   cost: string | null
   id: string
   companyId: number
   sku: string
-  /** Bloqueo optimista: se devuelve tal cual en el `PUT`. */
+  /** Optimistic locking: it is returned as is in the `PUT`. */
   version: number
-  /** Calculados en el servidor. `grossProfit` puede ser negativo; `grossMargin` (en %) es `null` con precio 0. */
+  /** Calculated on the server. `grossProfit` can be negative; `grossMargin` (in %) is `null` with a price of 0. */
   finalPrice: string
   grossProfit: string | null
   grossMargin: string | null
-  /** `null` si no controla existencias. */
+  /** `null` if it does not track stock. */
   currentStock: string | null
   stockStatus: StockStatus | null
   stockValue: string | null
@@ -87,25 +87,25 @@ export type ProductDetail = Omit<Resolved<ProductInput>, 'sku' | 'cost' | 'taxEx
   updatedAt: string | null
 }
 
-/** Fila de `GET /companies/{companyId}/products`. */
+/** Row of `GET /companies/{companyId}/products`. */
 export type ProductListItem = Pick<ProductDetail,
   'id' | 'sku' | 'name' | 'type' | 'category' | 'cost' | 'price' | 'minStock' | 'currentStock' | 'stockStatus' | 'status'>
 
-/** `OPENING`: existencias que ya tenía el producto cuando se activó el historial. */
+/** `OPENING`: stock the product already had when the history was activated. */
 export type StockMovementKind = 'INITIAL' | 'OPENING' | 'PURCHASE' | 'SALES_INVOICE' | 'ADJUSTMENT'
 
-/** Fila de `GET /products/{id}/stock-movements`, del más reciente al más antiguo. */
+/** Row of `GET /products/{id}/stock-movements`, from most recent to oldest. */
 export type StockMovement = {
   id: string
   kind: StockMovementKind
-  /** Con signo: positiva si entra, negativa si sale. */
+  /** Signed: positive if it comes in, negative if it goes out. */
   quantity: string
   stockAfter: string
-  /** Compra, factura o ajuste que lo originó; `null` en `INITIAL` y `OPENING`. */
+  /** Purchase, invoice or adjustment that caused it; `null` in `INITIAL` and `OPENING`. */
   documentId: string | null
   documentNumber: string | null
   occurredAt: string
-  /** Solo en `ADJUSTMENT`. */
+  /** Only in `ADJUSTMENT`. */
   reason: AdjustmentReason | null
   notes: string | null
 }
@@ -122,7 +122,7 @@ export type ProductListParams = {
   page?: number
   size?: number
   q?: string
-  /** Código de barras o SKU exacto. Puede devolver varios: el código de barras no es único. */
+  /** Exact barcode or SKU. It may return several: the barcode is not unique. */
   code?: string
   type?: ProductType
   stockStatus?: StockStatus
@@ -147,7 +147,7 @@ export const TAX_OPTION_LABELS: Readonly<Record<TaxOption, string>> = {
   '18.00': t('taxRate', { rate: '18%' }), '16.00': t('taxRate', { rate: '16%' }), '0.00': t('taxZero'), EXEMPT: doc('exempt'),
 }
 export const taxOptionOf = (p: Pick<ProductDetail, 'taxRate' | 'taxExempt'>): TaxOption => (p.taxExempt ? EXEMPT : p.taxRate)
-/** Opción del desplegable → la tasa que se usa en el cálculo. */
+/** Dropdown option → the rate used in the calculation. */
 export const taxRateOf = (option: TaxOption): TaxRate => (option === EXEMPT ? '0.00' : option)
 export const PRODUCT_CATEGORY_LABELS: Readonly<Record<ProductCategory, string>> = {
   OFFICE_SUPPLIES: t('category_OFFICE_SUPPLIES'),

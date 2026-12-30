@@ -31,8 +31,8 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Prepara el recordatorio de cobro (COLLECTION_REMINDER por EMAIL) a partir del snapshot guardado. Las respuestas del
- * cliente van al correo de la empresa. No envía ni cambia estados, y los logs no llevan datos del cliente.
+ * Prepares the payment reminder (COLLECTION_REMINDER by EMAIL) from the stored snapshot. The customer's replies go to
+ * the company's email. It neither sends nor changes statuses, and the logs carry no customer data.
  */
 @Component
 public class CollectionReminderEmailRenderer implements NotificationRenderer {

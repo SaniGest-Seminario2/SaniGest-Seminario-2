@@ -2,7 +2,7 @@ package com.sanigest.gateway.dtos;
 
 import java.util.List;
 
-/** Cuerpos REST de la suscripción. El dinero viaja como texto decimal y las fechas en ISO-8601 UTC. */
+/** REST bodies of the subscription. Money travels as decimal text and dates in ISO-8601 UTC. */
 public final class SubscriptionBodies {
 
     private SubscriptionBodies() {}
@@ -15,10 +15,10 @@ public final class SubscriptionBodies {
     public record Card(String brand, String last4) {}
 
     /**
-     * {@code card} es {@code null} si no hay tarjeta guardada; {@code upgradePrice}, si no se puede pasar ahora a Pro.
-     * {@code activeUsers} y {@code assistantQuestionsUsed} (mes en curso) son el consumo del plan.
-     * {@code complimentary}: Pro por cortesía de SaniGest, no vence ni se cobra. {@code suspensionReason}:
-     * por qué la suspendió SaniGest, o {@code null}.
+     * {@code card} is {@code null} if there is no saved card; {@code upgradePrice}, if it is not possible to move to
+     * Pro now. {@code activeUsers} and {@code assistantQuestionsUsed} (current month) are the plan's usage.
+     * {@code complimentary}: Pro by courtesy of SaniGest, it neither expires nor is charged. {@code suspensionReason}:
+     * why SaniGest suspended it, or {@code null}.
      */
     public record Subscription(long companyId, String plan, String nextPlan, String status, String periodEnd,
                                String graceUntil, boolean autoRenew, Card card, boolean paymentsAvailable, String currency,

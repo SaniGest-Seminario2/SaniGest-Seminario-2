@@ -6,16 +6,16 @@ import com.sanigest.billing.enums.InvoiceReceiptType;
 import java.util.Set;
 
 /**
- * Datos de la empresa para emitir una factura y enviarla por correo ({@code GetInvoiceSender} de Company Service).
+ * Company data to issue an invoice and send it by email (Company Service's {@code GetInvoiceSender}).
  *
- * @param companyName       nombre que muestra la factura
- * @param email             correo de contacto de la empresa; {@code null} si no tiene
- * @param emailOnIssue      si la empresa activó "Enviar factura por correo al emitir"
- * @param invoiceFooter     pie de factura; {@code null} si no hay
- * @param taxId             RNC o cédula de la empresa
- * @param electronicInvoicing si la modalidad de facturación de la empresa es electrónica
- * @param details           razón social, domicilio y correo; {@code null} si no se conocen
- * @param receiptSeries     series tradicionales ({@code B01}...) de los comprobantes que emite; vacío, todos
+ * @param companyName       name shown on the invoice
+ * @param email             the company's contact email; {@code null} if it has none
+ * @param emailOnIssue      whether the company turned on "Enviar factura por correo al emitir"
+ * @param invoiceFooter     invoice footer; {@code null} if there is none
+ * @param taxId             the company's RNC or national ID
+ * @param electronicInvoicing whether the company's invoicing mode is electronic
+ * @param details           legal name, address and email; {@code null} if unknown
+ * @param receiptSeries     traditional series ({@code B01}...) of the receipts it issues; empty, all
  */
 public record InvoiceSender(String companyName, String email, boolean emailOnIssue, String invoiceFooter,
         String taxId, boolean electronicInvoicing, IssuerDetails details, Set<String> receiptSeries) {
@@ -33,12 +33,12 @@ public record InvoiceSender(String companyName, String email, boolean emailOnIss
         return receiptSeries.isEmpty() || receiptSeries.contains(type.series(false));
     }
 
-    /** Quien emite. @param electronicAvailable si hay un proveedor de facturación electrónica configurado */
+    /** The issuer. @param electronicAvailable whether an electronic invoicing provider is configured */
     public InvoiceIssuer issuer(boolean electronicAvailable) {
         return new InvoiceIssuer(companyName, taxId, electronicAvailable && electronicInvoicing, details);
     }
 
-    /** Sin correo ni pie. */
+    /** Without email or footer. */
     @Override
     public String toString() {
         return "InvoiceSender[emailOnIssue=" + emailOnIssue + "]";

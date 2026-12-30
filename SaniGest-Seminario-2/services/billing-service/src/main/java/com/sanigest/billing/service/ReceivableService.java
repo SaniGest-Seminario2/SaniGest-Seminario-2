@@ -41,14 +41,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Persistencia de cuentas por cobrar y cobros. Sin llamadas remotas: identidad y autorización las resuelve
- * {@link ReceivableFacade} antes de abrir la transacción. El cobro, el número de recibo y el nuevo saldo de la factura se
- * escriben juntos: si algo falla, no queda nada a medias.
+ * Persistence of accounts receivable and collections. No remote calls: {@link ReceivableFacade} resolves identity and
+ * authorization before opening the transaction. The collection, the receipt number and the invoice's new balance are
+ * written together: if something fails, nothing is left halfway.
  */
 @Service
 public class ReceivableService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa, si es un borrador o de contado, o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company, if it is a draft or cash, or if the id is not a UUID. */
     public static final String NOT_FOUND = "La cuenta por cobrar no existe en la empresa";
     static final String ALREADY_PAID = "La factura ya está pagada";
     static final String VERSION_CONFLICT = "La factura cambió; revisa el saldo antes de registrar el cobro";
@@ -75,7 +75,7 @@ public class ReceivableService {
         this.cash = cash;
     }
 
-    /** Página ya convertida dentro de la transacción, más los totales del filtro completo. Orden estable. */
+    /** Page already converted within the transaction, plus the totals of the full filter. Stable order. */
     @Transactional(readOnly = true)
     public <T> ReceivablePage<T> list(ReceivableQuery query, Function<Invoice, T> mapper) {
         Sort sort = switch (query.sort()) {
@@ -88,13 +88,13 @@ public class ReceivableService {
         return new ReceivablePage<>(PageResult.of(page, mapper), totals.totals(query));
     }
 
-    /** Antigüedad de saldos por cliente: la página y el total de todos. */
+    /** Aging of balances per customer: the page and the total of all of them. */
     @Transactional(readOnly = true)
     public CustomerAgingPage byCustomer(ReceivableQuery query) {
         return new CustomerAgingPage(totals.byCustomer(query), totals.balances(query), query.today());
     }
 
-    /** Un saldo por cliente pedido, en el mismo orden; 0.00 si no debe nada. Una sola consulta. */
+    /** One balance per requested customer, in the same order; 0.00 if they owe nothing. A single query. */
     @Transactional(readOnly = true)
     public List<CustomerBalance> balances(long companyId, List<UUID> customerIds) {
         Map<UUID, BigDecimal> owed = invoices.outstandingByCustomer(companyId, customerIds).stream()
@@ -121,9 +121,10 @@ public class ReceivableService {
     }
 
     /**
-     * Registra el cobro con la factura bloqueada ({@code FOR UPDATE}): dos cobros simultáneos se serializan y el segundo
-     * ve el saldo y la versión nuevos. Orden de las comprobaciones: la cuenta existe; luego el conflicto (pagada o
-     * versión vieja, 409), porque con una factura ya pagada el motivo no es el monto; después saldo y fechas (400).
+     * Records the collection with the invoice locked ({@code FOR UPDATE}): two simultaneous collections are serialized
+     * and the second one sees the new balance and version. Order of the checks: the receivable exists; then the conflict
+     * (paid or old version, 409), because with an already paid invoice the reason is not the amount; then balance and
+     * dates (400).
      */
     @Transactional
     public PaymentResult register(RegisterPaymentCommand command, UUID actorId, String actorName, LocalDate today,
@@ -133,7 +134,7 @@ public class ReceivableService {
             return new PaymentResult(existing.get(),
                 invoices.findByCompanyIdAndId(command.companyId(), existing.get().getInvoiceId()).orElseThrow());
         }
-        // El turno se bloquea antes que la factura: el mismo orden que el cobro en caja.
+        // The shift is locked before the invoice: the same order as the register collection.
         var session = cash.openForCash(command.companyId(), actorId, command.method());
         var invoice = receivable(invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId()));
         if (invoice.getBalance().signum() == 0) {
@@ -178,7 +179,7 @@ public class ReceivableService {
         }
     }
 
-    /** Lo facturado menos sus notas de crédito y lo que ya retuvo el cliente. */
+    /** What was invoiced minus its credit notes and what the customer already withheld. */
     private Withholdable withholdable(Invoice invoice) {
         var notes = creditNotes.findByCompanyIdAndInvoiceIdOrderByNumberAsc(invoice.getCompanyId(), invoice.getId());
         BigDecimal itbis = notes.stream().map(CreditNote::getItbis).reduce(invoice.getItbis(), BigDecimal::subtract);
@@ -187,7 +188,7 @@ public class ReceivableService {
             itbis.subtract(invoice.getItbisWithheld()).max(InvoiceCalculator.ZERO));
     }
 
-    /** Solo una factura emitida a crédito es una cuenta por cobrar; cualquier otra responde como inexistente. */
+    /** Only an invoice issued on credit is a receivable; any other answers as nonexistent. */
     private static Invoice receivable(Optional<Invoice> invoice) {
         return invoice.filter(Invoice::isReceivable).orElseThrow(ReceivableService::notFound);
     }

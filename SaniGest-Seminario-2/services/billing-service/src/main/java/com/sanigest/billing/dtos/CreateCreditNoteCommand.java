@@ -5,23 +5,25 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Nota de crédito que se emite. Idempotente: la misma clave en la empresa es la misma nota.
+ * Credit note being issued. Idempotent: the same key in the company is the same note.
  *
- * @param invoiceVersion la de la última ficha leída: si cambió, el saldo o lo ya acreditado pueden ser otros
- * @param restock        si los productos vuelven al inventario
- * @param refund         cómo se devuelve lo ya cobrado; {@link CashPayment#NONE} si solo baja el saldo
+ * @param invoiceVersion that of the last record read: if it changed, the balance or what was already
+ * credited may differ
+ * @param restock        whether the products return to inventory
+ * @param refund how what was already collected is refunded; {@link CashPayment#NONE} if it only lowers the
+ * balance
  */
 public record CreateCreditNoteCommand(long companyId, UUID invoiceId, long invoiceVersion, String reason, boolean restock,
         List<Line> lines, CashPayment refund, UUID idempotencyKey) {
 
-    /** @param invoiceLine posición de la línea en la factura, desde 0 */
+    /** @param invoiceLine position of the line on the invoice, from 0 */
     public record Line(int invoiceLine, BigDecimal quantity) {}
 
     public CreateCreditNoteCommand {
         lines = List.copyOf(lines);
     }
 
-    /** Sin el motivo ni las cantidades. */
+    /** Without the reason or the quantities. */
     @Override
     public String toString() {
         return "CreateCreditNoteCommand[companyId=" + companyId + ", invoiceId=" + invoiceId + "]";

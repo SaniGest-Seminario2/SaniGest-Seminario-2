@@ -8,11 +8,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Campos editables de una factura recurrente. Lo valida {@code RecurringInvoicePolicy}; los importes los pone el servicio.
+ * Editable fields of a recurring invoice. {@code RecurringInvoicePolicy} validates it; the service sets the amounts.
  *
- * @param endDate    última fecha posible; {@code null} si no termina
- * @param creditDays días para pagar; 0 si es de contado
- * @param incomeType {@code null}: por operaciones
+ * @param endDate    last possible date; {@code null} if it does not end
+ * @param creditDays days to pay; 0 if it is cash
+ * @param incomeType {@code null}: from operations
  */
 public record RecurringInvoiceCommand(long companyId, UUID customerId, RecurrenceFrequency frequency, LocalDate nextDate,
         LocalDate endDate, int creditDays, String notes, List<InvoiceLineCommand> lines, IncomeType incomeType) {
@@ -27,7 +27,7 @@ public record RecurringInvoiceCommand(long companyId, UUID customerId, Recurrenc
             incomeType);
     }
 
-    /** Sin notas ni líneas: un log accidental no debe registrar datos comerciales. */
+    /** Without notes or lines: an accidental log must not record business data. */
     @Override
     public String toString() {
         return "RecurringInvoiceCommand[companyId=" + companyId + "]";

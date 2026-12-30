@@ -32,7 +32,7 @@ export function SupplierDetailRoute() {
   return <SuppliersGuard need="read"><SupplierDetailPage key={supplierId} id={supplierId} /></SuppliersGuard>
 }
 
-/** Mismos datos que `#ficha-proveedor` de la maqueta, agrupados en secciones. */
+/** Same data as `#ficha-proveedor` of the mockup, grouped in sections. */
 function SupplierDetailPage({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { state } = useLocation()
@@ -66,7 +66,7 @@ function commercialItems(s: SupplierDetail): DetailItem[] {
     { label: t('supplyType'), value: s.supplyType ? SUPPLY_TYPE_LABELS[s.supplyType] : EMPTY },
     { label: doc('paymentCondition'), value: s.paymentTerm ? SUPPLIER_PAYMENT_TERM_LABELS[s.paymentTerm] : EMPTY },
   ]
-  // Con Contado no hay plazo que mostrar.
+  // With Contado there is no term to show.
   if (s.paymentTerm && s.paymentTerm !== 'CASH') {
     items.push({ label: t('creditTerm'), value: s.creditTermDays ? creditTermLabel(s.creditTermDays) : EMPTY })
   }

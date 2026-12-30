@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 
 import org.junit.jupiter.api.Test;
 
-/** Ticket promedio: total / cantidad con HALF_UP a 2 decimales, sin coma flotante. */
+/** Average ticket: total / count with HALF_UP to 2 decimals, without floating point. */
 class SaleTotalsTest {
 
     private static BigDecimal average(String total, long count) {

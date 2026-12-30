@@ -6,11 +6,11 @@ import jakarta.persistence.Embedded;
 
 import java.math.BigDecimal;
 
-/** Lo que una nota de crédito acredita de una línea de la factura. */
+/** What a credit note credits of an invoice line. */
 @Embeddable
 public class CreditNoteLine {
 
-    /** Posición de la línea en la factura, desde 0. */
+    /** Position of the line on the invoice, from 0. */
     @Column(name = "invoice_line", nullable = false)
     private int invoiceLine;
 
@@ -20,8 +20,8 @@ public class CreditNoteLine {
     protected CreditNoteLine() {}
 
     /**
-     * @param before       cantidad ya acreditada por notas anteriores
-     * @param withoutItbis la nota restituye solo el precio
+     * @param before       quantity already credited by earlier notes
+     * @param withoutItbis the note only returns the price
      */
     public CreditNoteLine(int invoiceLine, InvoiceLine line, BigDecimal before, BigDecimal quantity,
             boolean withoutItbis) {
@@ -30,6 +30,6 @@ public class CreditNoteLine {
     }
 
     public int getInvoiceLine() { return invoiceLine; }
-    /** Los datos de la línea con la cantidad y los importes acreditados. */
+    /** The line's data with the credited quantity and amounts. */
     public InvoiceLine getCredited() { return credited; }
 }

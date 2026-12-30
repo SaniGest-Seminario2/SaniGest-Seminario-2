@@ -11,7 +11,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
     <dependencies>
-        <!-- Solo para la interfaz DomainEvent compartida. -->
+        <!-- Only for the shared DomainEvent interface. -->
         <dependency>
             <groupId>com.sanigest</groupId>
             <artifactId>kafka-messaging</artifactId>

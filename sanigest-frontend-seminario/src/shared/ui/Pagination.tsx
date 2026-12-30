@@ -13,7 +13,7 @@ type PaginationProps = {
 
 const number = new Intl.NumberFormat(locale)
 
-/** Paginación de `Page<T>` del backend (base 0). */
+/** Pagination of the backend's `Page<T>` (0-based). */
 export function Pagination({ page, onPageChange, disabled = false }: PaginationProps) {
   const { page: current, size, totalElements, totalPages } = page
   const from = totalElements === 0 ? 0 : current * size + 1
@@ -26,7 +26,7 @@ export function Pagination({ page, onPageChange, disabled = false }: PaginationP
         {totalElements === 0 ? t('noResults')
           : t('showingRange', { from: number.format(from), to: number.format(to), total: number.format(totalElements) })}
       </span>
-      {/* Con una sola página los botones no aportan nada. */}
+      {/* With a single page the buttons add nothing. */}
       {totalPages > 1 && (
         <nav className={styles.pageButtons} aria-label={t('pagination')}>
           <Button variant="secondary" className={styles.pageButton} onClick={() => onPageChange(current - 1)} disabled={disabled || isFirst}>{t('previous')}</Button>

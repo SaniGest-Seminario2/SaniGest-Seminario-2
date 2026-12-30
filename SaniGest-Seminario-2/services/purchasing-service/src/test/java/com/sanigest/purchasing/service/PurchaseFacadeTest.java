@@ -31,7 +31,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Permisos por tipo: compras y activos con PURCHASES_*, gastos con EXPENSES_*. */
+/** Permissions per type: purchases and assets with PURCHASES_*, expenses with EXPENSES_*. */
 class PurchaseFacadeTest {
 
     private static final String TOKEN = "Bearer t";

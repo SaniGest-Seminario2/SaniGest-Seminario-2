@@ -7,10 +7,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Correlativo de recibos por empresa ({@code REC-000001}, con el prefijo de su configuración) en {@code payment_sequences} (db/receivables.sql). Mismo
- * mecanismo atómico que {@link InvoiceNumberSequence}: si la transacción se revierte, el número no se consume. El índice
- * único {@code uk_invoice_payments_company_number} es la garantía final. Cambiar el
- * prefijo no reinicia el correlativo.
+ * Receipt sequence per company ({@code REC-000001}, with the prefix from its settings) in {@code payment_sequences} (db/receivables.sql). Same atomic
+ * mechanism as {@link InvoiceNumberSequence}: if the transaction is rolled back, the number is not consumed. The unique index
+ * {@code uk_invoice_payments_company_number} is the final guarantee. Changing the
+ * prefix does not restart the sequence.
  */
 @Repository
 public class PaymentNumberSequence {
@@ -21,7 +21,7 @@ public class PaymentNumberSequence {
         this.entityManager = entityManager;
     }
 
-    /** Debe ejecutarse en la transacción del cobro. */
+    /** It must run in the collection's transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public String next(long companyId, String prefix) {
         Number value = (Number) entityManager.createNativeQuery("""

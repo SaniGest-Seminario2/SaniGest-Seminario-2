@@ -16,16 +16,18 @@ import { openingBalanceHandlers, removeOpening } from './openingBalances'
 import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
 /**
- * Backend simulado de cuentas por cobrar y cobros (contrato propuesto en src/features/receivables/api/contract.md):
- * para los tests (MSW en Node) y, con VITE_MOCK_RECEIVABLES, en el navegador.
+ * Simulated accounts receivable and collections backend (contract proposed in
+ * src/features/receivables/api/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_RECEIVABLES, in the
+ * browser.
  *
- * Es **autónomo**: las facturas reales de billing-service no se pueden modificar desde aquí, así que usa facturas
- * propias (`FAC-9xxxxx`, que no existen en `/invoices`) y los clientes del mock de clientes. Los cobros recalculan el
- * saldo y el estado en memoria, con las validaciones del contrato: monto > saldo, referencia según el método, fechas,
- * 409 enmascarado (factura pagada o `invoiceVersion` vieja) e idempotencia por `Idempotency-Key`.
+ * It is **standalone**: billing-service's real invoices cannot be modified from here, so it uses its own invoices
+ * (`FAC-9xxxxx`, which do not exist in `/invoices`) and the customers of the customer mock. The collections
+ * recalculate the balance and the status in memory, with the contract's validations: amount > balance, reference
+ * according to the method, dates, masked 409 (invoice already paid or old `invoiceVersion`) and idempotency by
+ * `Idempotency-Key`.
  *
- * "Hoy" sale de `now` (inyectable): los datos de ejemplo se fechan respecto de él y `daysOverdue`, la antigüedad y
- * `OVERDUE` se calculan con él, para que los tests sean deterministas.
+ * "Today" comes from `now` (injectable): the sample data is dated relative to it and `daysOverdue`, the aging and
+ * `OVERDUE` are calculated with it, so that the tests are deterministic.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -51,20 +53,21 @@ type CompanyStore = {
   rows: Stored[]
   nextPayment: number
   reminderDays: ReminderDay[]
-  /** Clave → respuesta del primer cobro con ella. */
+  /** Key → response of the first collection with it. */
   idempotency: Map<string, CreatePaymentResponse>
 }
 
 const store = new Map<number, CompanyStore>()
 
-// === Datos de ejemplo ===
+// === Sample data ===
 
 export const RECEIVABLES_SEED = 15
 
 /**
- * Clientes del mock de clientes: 0 Sarai Rodríguez, 1 Joan Manuel Vásquez, 2 Ángel Manuel Francis Santana,
- * 3 Ana Pérez 1, 4 Farmacia 2 y 5 Carmen Báez 3. `due` es el vencimiento en días respecto de hoy; cada factura se
- * emite 30 días antes. `paid` son los cobros ya registrados (fracción del total, días respecto de hoy).
+ * Customers of the customer mock: 0 Sarai Rodríguez, 1 Joan Manuel Vásquez, 2 Ángel Manuel Francis Santana, 3 Ana
+ * Pérez 1, 4 Farmacia 2 and 5 Carmen Báez 3. `due` is the due date in days relative to today; each invoice is
+ * issued 30 days before. `paid` are the collections already recorded (fraction of the total, days relative to
+ * today).
  */
 const SEED: readonly { customer: number; due: number; total: string; paid?: readonly { share: 'half' | 'third' | 'all'; at: number; method: PaymentMethod }[] }[] = [
   { customer: 0, due: 20, total: '18500.00' },
@@ -87,7 +90,7 @@ const SEED: readonly { customer: number; due: number; total: string; paid?: read
 const pad = (n: number, width: number) => String(n).padStart(width, '0')
 const customerIdOf = (companyId: number, index: number) => `00000000-0000-4000-9000-${pad(companyId, 4)}${pad(index, 8)}`
 const receiptNumber = (n: number) => `REC-${pad(n, 6)}`
-/** La mitad o el tercio exactos en centavos (el último cobro de una pagada completa el total). */
+/** The exact half or third in cents (the last collection of a paid one completes the total). */
 const shareOf = (total: string, share: 'half' | 'third') => fromCents(toCents(total) / (share === 'half' ? 2n : 3n))
 
 function seed(companyId: number, today: string): CompanyStore {
@@ -130,12 +133,12 @@ function companyStore(companyId: number, today: string): CompanyStore {
   return current
 }
 
-/** Vacía la memoria (entre tests). */
+/** Empties the memory (between tests). */
 export function resetReceivablesMock(): void {
   store.clear()
 }
 
-// === Respuestas derivadas ===
+// === Derived responses ===
 
 const collectedOf = (s: Stored) => addMoney(...s.payments.map((p) => p.amount))
 const balanceOf = (s: Stored) => subtractMoney(s.total, collectedOf(s))
@@ -158,7 +161,7 @@ function toSummary(s: Stored, today: string): ReceivableSummary {
 const withheldOf = (s: Stored) => ({
   isrWithheld: addMoney(...s.payments.map((p) => p.isrWithheld)), itbisWithheld: addMoney(...s.payments.map((p) => p.itbisWithheld)),
 })
-/** Los importes de ejemplo llevan ITBIS del 18 %. */
+/** The sample amounts carry 18 % ITBIS. */
 function withholdableOf(s: Stored): Bases {
   const net = fromCents((toCents(s.total) * 100n) / 118n)
   const { isrWithheld, itbisWithheld } = withheldOf(s)
@@ -187,9 +190,9 @@ const matches = (r: ReceivableSummary, search: string) =>
 
 const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
 
-// === Validación del cobro ===
+// === Validation of the collection ===
 
-/** Errores `campo: mensaje` del cuerpo del cobro, o la solicitud normalizada. El saldo se compara aparte. */
+/** Errors `field: message` of the collection's body, or the normalized request. The balance is compared separately. */
 function validatePayment(raw: unknown, s: Stored, todayDate: string): { errors: string[] } | { request: CreatePaymentRequest } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
   const body = raw as Record<string, unknown>
@@ -201,14 +204,14 @@ function validatePayment(raw: unknown, s: Stored, todayDate: string): { errors: 
     if (body[key] !== undefined && body[key] !== null && typeof body[key] !== 'string') add(key, 'Debe ser texto')
   }
   const withheld = { withholds: body.isrWithheld !== undefined || body.itbisWithheld !== undefined, isrWithheld: text(body.isrWithheld), itbisWithheld: text(body.itbisWithheld) }
-  // Todo el monto es retención: no lleva método ni cuenta.
+  // The whole amount is withholding: it carries no method or account.
   const noMoney = isOnlyWithheld({ ...withheld, amount: text(body.amount) })
   if (noMoney) for (const key of ['method', 'account']) if (body[key] !== undefined) add(key, 'No aplica: todo el monto es retención')
   if (!noMoney && !PAYMENT_METHODS.includes(body.method as PaymentMethod)) add('method', `Valor no permitido. Valores: ${PAYMENT_METHODS.join(', ')}`)
   if (text(body.account) !== '' && !UUID.test(text(body.account))) add('account', 'Debe ser un UUID')
   const version = body.invoiceVersion
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) add('invoiceVersion', 'Es obligatorio y debe ser un entero')
-  // El saldo se valida después del 409: con la factura ya pagada, el motivo es el conflicto, no el monto.
+  // The balance is validated after the 409: with the invoice already paid, the reason is the conflict, not the amount.
   const parsed = paymentSchema({ balance: '9999999999999.99', issueDate: s.issueDate, today: todayDate, withholdable: withholdableOf(s) }).safeParse({
     amount: text(body.amount), paymentDate: text(body.paymentDate), method: noMoney ? 'CASH' : body.method,
     account: text(body.account), reference: text(body.reference), notes: text(body.notes),
@@ -259,7 +262,7 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
       if (errors.length > 0) return invalid(errors)
 
       const current = companyStore(companyId, todayDate)
-      // Búsqueda y cliente acotan también "Cobrado en el período"; estado, antigüedad y vencimiento, solo las filas.
+      // Search and customer also narrow "Cobrado en el período"; status, aging and due date, only the rows.
       const scope = current.rows.filter((s) => (!customerId || s.customerId === customerId) && (!search || matches(toSummary(s, todayDate), search)))
       const matching = scope.map((s) => toSummary(s, todayDate)).filter((r) => {
         const open = hasBalance(r.balance)
@@ -282,7 +285,7 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
         summary: totalsOf(matching, payments, todayDate),
       })
     }),
-    // Antes que `/:invoiceId`: "customer-balances" no es un id.
+    // Before `/:invoiceId`: "customer-balances" is not an id.
     http.get(`${base}/receivables/customer-balances`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
@@ -319,7 +322,7 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
         page, size, totalElements: all.length, totalPages: Math.ceil(all.length / size), summary: amounts(open), asOf: todayDate,
       })
     }),
-    // Antes que `/:invoiceId`: "reminder-schedule" no es un id.
+    // Before `/:invoiceId`: "reminder-schedule" is not an id.
     http.get(`${base}/receivables/reminder-schedule`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
@@ -374,10 +377,10 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
       const key = request.headers.get('Idempotency-Key')
       if (!key || !UUID.test(key)) return invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
       const body: unknown = await request.json().catch(() => null)
-      // Desde aquí no hay `await`: dos peticiones con la misma clave no pueden cruzarse.
+      // From here on there is no `await`: two requests with the same key cannot interleave.
       const todayDate = todayIso(now())
       const current = companyStore(companyId, todayDate)
-      // La misma clave devuelve el primer resultado, sin registrar otro cobro.
+      // The same key returns the first result, without recording another collection.
       const repeated = current.idempotency.get(key)
       if (repeated) return respond(201, true, 'Cobro registrado correctamente', repeated)
       const found = current.rows.find((s) => s.invoiceId === params.invoiceId)

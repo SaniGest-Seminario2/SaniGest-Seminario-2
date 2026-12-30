@@ -31,11 +31,11 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Consultas del panel de plataforma sobre <b>todas</b> las empresas. Solo las usa {@code PlatformPanel}. */
+/** Platform panel queries over <b>every</b> company. Only {@code PlatformPanel} uses them. */
 @Repository
 public class PlatformRepository {
 
-    /** Misma regla que {@code CompanySubscription.status}; una prueba comprueba que coinciden. */
+    /** Same rule as {@code CompanySubscription.status}; a test checks that they match. */
     private static final String STATUS = """
         CASE WHEN s.suspended THEN 'SUSPENDED'
              WHEN s.complimentary THEN 'ACTIVE'
@@ -49,13 +49,13 @@ public class PlatformRepository {
         + "AND s.period_end > :now AND s.period_end <= :soon)";
     private static final String RENEWAL_FAILED = "(NOT s.suspended AND s.paid AND s.auto_renew AND s.failed_renewals > 0)";
     private static final String CANCELLATION = "(NOT s.suspended AND NOT s.complimentary AND s.paid AND NOT s.auto_renew)";
-    /** Misma regla que {@code CompanySubscription.getPlan}. */
+    /** Same rule as {@code CompanySubscription.getPlan}. */
     private static final String PLAN = "CASE WHEN s.complimentary THEN 'PRO' ELSE s.plan END";
 
     private static final String COMPANIES = " FROM companies c JOIN company_subscriptions s ON s.company_id = c.id ";
 
     private static final String ZONE = "America/Santo_Domingo";
-    /** {@code companies.created_at} no tiene zona: es la hora local del servicio. */
+    /** {@code companies.created_at} has no zone: it is the service's local time. */
     private static final String CREATED_AT = "(c.created_at AT TIME ZONE :serverZone)";
 
     private final JdbcClient jdbc;
@@ -77,7 +77,7 @@ public class PlatformRepository {
         return counts;
     }
 
-    /** Empresas que se volverán a cobrar solas, por el plan que se les cobrará. */
+    /** Companies that will be charged again on their own, by the plan they will be charged for. */
     public Map<SubscriptionPlan, Integer> renewingByPlan(Instant now) {
         var counts = new EnumMap<SubscriptionPlan, Integer>(SubscriptionPlan.class);
         jdbc.sql("SELECT s.next_plan, COUNT(*) AS total" + COMPANIES
@@ -96,8 +96,8 @@ public class PlatformRepository {
     }
 
     /**
-     * {@code [terminadas, pagaron]}: pruebas ya decididas (vencieron o pagaron antes) y cuántas pagaron alguna vez. Las
-     * empresas sin prueba, porque ese RNC ya la usó, no cuentan; tampoco las que usan Pro sin costo.
+     * {@code [ended, paid]}: trials already decided (they expired or paid before) and how many ever paid. Companies
+     * without a trial, because that RNC already used it, do not count; neither do those using Pro at no cost.
      */
     public int[] trialOutcome(Instant now) {
         return jdbc.sql("""
@@ -111,8 +111,8 @@ public class PlatformRepository {
     }
 
     /**
-     * Últimos {@code months} meses, el actual incluido. Una cancelación es desactivar la renovación: cambiar el plan
-     * siguiente con la renovación ya desactivada, o ampliar el plan, no cuenta como otra.
+     * Last {@code months} months, including the current one. A cancellation is turning off renewal: changing the
+     * next plan with renewal already off, or upgrading the plan, does not count as another one.
      */
     public List<Month> months(LocalDate currentMonth, int months) {
         return jdbc.sql("""
@@ -145,7 +145,7 @@ public class PlatformRepository {
         params.put("now", Timestamp.from(now));
         var where = new StringBuilder("WHERE TRUE");
         if (!filter.text().isEmpty()) {
-            // POSITION y no LIKE: un "%" escrito en la búsqueda es solo texto.
+            // POSITION and not LIKE: a "%" typed in the search is just text.
             where.append(" AND (POSITION(LOWER(:text) IN LOWER(c.name)) > 0 OR POSITION(LOWER(:text) IN LOWER(c.legal_name)) > 0");
             params.put("text", filter.text());
             if (filter.text().matches("[0-9 -]*[0-9][0-9 -]*")) {
@@ -167,7 +167,7 @@ public class PlatformRepository {
             params.put("soon", Timestamp.from(now.plus(trialEnding)));
         }
         long total = jdbc.sql("SELECT COUNT(*)" + COMPANIES + where).params(params).query(Long.class).single();
-        // Lo que vence antes, primero; en el listado general, por nombre.
+        // What expires earlier, first; in the general list, by name.
         String order = filter.situation() == null || filter.situation() == PlatformSituation.COMPLIMENTARY
             ? "LOWER(c.name), c.id" : "s.period_end, c.id";
         params.put("limit", filter.page().size());
@@ -205,7 +205,7 @@ public class PlatformRepository {
             .list();
     }
 
-    /** {@code approved} nulo = todos. */
+    /** Null {@code approved} = all. */
     public PageResult<Payment> payments(PageQuery page, Boolean approved) {
         String where = approved == null ? "" : approved ? " WHERE p.approved" : " WHERE NOT p.approved";
         long total = jdbc.sql("SELECT COUNT(*) FROM subscription_payments p JOIN companies c ON c.id = p.company_id" + where)

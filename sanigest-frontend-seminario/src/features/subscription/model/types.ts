@@ -2,7 +2,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('subscription')
 
-/** Contrato: docs/subscriptions.md del backend. */
+/** Contract: the backend's docs/subscriptions.md. */
 export type PlanCode = 'BASIC' | 'PRO'
 export type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'READ_ONLY' | 'CANCELED' | 'SUSPENDED'
 
@@ -33,19 +33,19 @@ export type SubscriptionBody = {
   graceUntil: string
   autoRenew: boolean
   card: { brand: string; last4: string } | null
-  /** Sin pasarela configurada nadie puede pagar, y el backend no bloquea a nadie. */
+  /** Without a gateway configured nobody can pay, and the backend blocks nobody. */
   paymentsAvailable: boolean
   currency: string
   plans: PlanBody[]
   payments: SubscriptionPaymentBody[]
-  /** Consumo del plan: miembros activos y preguntas al asistente en el mes. */
+  /** Usage of the plan: active members and questions to the assistant in the month. */
   activeUsers: number
   assistantQuestionsUsed: number
-  /** Lo que cuesta pasar a Pro ahora; `null` si no se puede. */
+  /** What it costs to move to Pro now; `null` if it is not possible. */
   upgradePrice: string | null
-  /** Pro por cortesía de SaniGest: no vence ni se cobra. */
+  /** Pro at no cost, given by SaniGest: it neither expires nor is charged. */
   complimentary: boolean
-  /** Por qué la suspendió SaniGest; `null` si no está suspendida. */
+  /** Why SaniGest suspended it; `null` if it is not suspended. */
   suspensionReason: string | null
 }
 
@@ -56,7 +56,7 @@ export type CheckoutBody = {
   currency: string
   provider: string
   expiresAt: string
-  /** Cobra solo la diferencia por lo que queda del periodo. */
+  /** It charges only the difference for what is left of the period. */
   upgrade: boolean
 }
 
@@ -64,13 +64,13 @@ export type ConfirmationBody = { approved: boolean; declineReason: string | null
 
 const DAY_MS = 86_400_000
 
-/** Días de prueba que quedan; uno empezado cuenta entero. */
+/** Trial days left; one already started counts as a whole one. */
 export const trialDaysLeft = (subscription: Pick<SubscriptionBody, 'periodEnd'>, now: number) =>
   Math.max(0, Math.ceil((Date.parse(subscription.periodEnd) - now) / DAY_MS))
 
 export const PLAN_LABELS: Readonly<Record<PlanCode, string>> = { BASIC: t('basic'), PRO: 'Pro' }
 
-/** Lo que tienen los dos planes: el Básico opera el negocio completo. */
+/** What both plans have: Básico runs the whole business. */
 export const IN_BOTH_PLANS = t('features')
 
 export const PLAN_EXTRAS: Readonly<Record<PlanCode, readonly string[]>> = {
@@ -93,6 +93,6 @@ export const STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
   SUSPENDED: t('suspended'),
 }
 
-/** No se arregla pagando: la reactiva SaniGest. */
+/** It is not fixed by paying: SaniGest reactivates it. */
 export const suspendedText = ({ suspensionReason }: Pick<SubscriptionBody, 'suspensionReason'>) =>
   `${suspensionReason ? `${t('suspendedReason', { reason: suspensionReason.replace(/\.$/, '') })} ` : ''}${t('suspendedText')}`

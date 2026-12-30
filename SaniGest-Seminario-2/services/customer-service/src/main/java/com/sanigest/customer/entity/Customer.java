@@ -22,11 +22,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Cliente de una empresa. Pertenece siempre a un único {@code companyId}: toda consulta debe filtrar por él.
+ * A company's customer. It always belongs to a single {@code companyId}: every query must filter by it.
  * <p>
- * {@code taxId} se guarda normalizado (solo dígitos) para que el índice único {@code (company_id, tax_id)} detecte el
- * mismo documento escrito con o sin guiones. {@code createdBy} es el UUID interno de User Service, nunca el
- * {@code sub} de Keycloak.
+ * {@code taxId} is stored normalized (digits only) so that the unique index {@code (company_id, tax_id)} detects the
+ * same document written with or without hyphens. {@code createdBy} is User Service's internal UUID, never Keycloak's
+ * {@code sub}.
  */
 @Entity
 @Table(name = "customers")
@@ -102,7 +102,7 @@ public class Customer {
 
     protected Customer() {}
 
-    /** Crea un cliente a partir de un comando ya validado y normalizado por {@code CustomerPolicy}. */
+    /** Creates a customer from a command already validated and normalized by {@code CustomerPolicy}. */
     public static Customer create(CreateCustomerCommand command, UUID createdBy) {
         Objects.requireNonNull(command, "command");
         var customer = new Customer();
@@ -113,7 +113,7 @@ public class Customer {
         return customer;
     }
 
-    /** Reemplaza todos los campos editables con los de un comando ya validado; la empresa y la autoría no cambian. */
+    /** Replaces all the editable fields with those of an already validated command; the company and the authorship do not change. */
     public void update(CreateCustomerCommand values) {
         customerType = Objects.requireNonNull(values.customerType(), "customerType");
         fullName = values.fullName();
@@ -166,7 +166,7 @@ public class Customer {
     public Instant getUpdatedAt() { return updatedAt; }
     public long getVersion() { return version; }
 
-    /** Sin datos personales: un log accidental no debe registrar documento, correo ni teléfonos. */
+    /** No personal data: an accidental log must not record document, email or phone numbers. */
     @Override
     public String toString() {
         return "Customer[id=" + id + ", companyId=" + companyId + "]";

@@ -1,4 +1,4 @@
-"""PostgreSQL real con Testcontainers (misma imagen que compose). Sin Docker, los tests de base se saltan."""
+"""Real PostgreSQL with Testcontainers (same image as compose). Without Docker, the database tests are skipped."""
 
 import asyncio
 import sys
@@ -6,7 +6,7 @@ import sys
 import pytest
 
 if sys.platform == "win32":
-    # psycopg async no funciona con el ProactorEventLoop por defecto de Windows.
+    # psycopg async does not work with Windows' default ProactorEventLoop.
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 
@@ -17,7 +17,7 @@ def postgres_url():
 
         container = PostgresContainer("postgres:17", driver=None)
         container.start()
-    except Exception as e:  # Docker no disponible
+    except Exception as e:  # Docker not available
         pytest.skip(f"PostgreSQL de prueba no disponible: {e}")
     try:
         yield container.get_connection_url()

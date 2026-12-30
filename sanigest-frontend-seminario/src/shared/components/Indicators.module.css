@@ -1,4 +1,4 @@
-/* `.cliente-indicadores` de la maqueta (styles/main.css). */
+/* `.cliente-indicadores` of the mockup (styles/main.css). */
 .summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -24,7 +24,7 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-/* Sin tarjetas sueltas en una segunda fila: 3 y 6 van de tres en tres; 5, en una sola fila si cabe. */
+/* Without loose cards in a second row: 3 and 6 go three by three; 5, in a single row if it fits. */
 @media (min-width: 901px) {
   .summary:has(> :nth-child(3):last-child),
   .summary:has(> :nth-child(6):last-child) {
@@ -36,7 +36,7 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
-/* Cinco que no caben en una fila: tres columnas, con la primera ocupando dos. */
+/* Five that do not fit in one row: three columns, with the first one taking up two. */
 @media (min-width: 901px) and (max-width: 1200px) {
   .summary:has(> :nth-child(5):last-child) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -45,7 +45,7 @@
     grid-column: span 2;
   }
 }
-/* Siete: la primera, el total, ocupa dos columnas y completa las filas. */
+/* Seven: the first one, the total, takes up two columns and completes the rows. */
 @media (min-width: 601px) {
   .summary:has(> :nth-child(7):last-child) > :first-child {
     grid-column: span 2;
@@ -61,7 +61,7 @@
     grid-template-columns: 1fr;
   }
 }
-/* `.articulo-rentabilidad`: dos tarjetas dentro de un formulario. */
+/* `.articulo-rentabilidad`: two cards inside a form. */
 .summary.pair {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: 20px;
@@ -71,7 +71,7 @@
     grid-template-columns: 1fr;
   }
 }
-/* Mientras carga, el guion se ve solo si la espera pasa de 200 ms: antes parecía un parpadeo. */
+/* While it loads, the dash is seen only if the wait goes over 200 ms: before, it looked like a flicker. */
 .pending {
   animation: reveal 0.01s 0.2s backwards;
 }

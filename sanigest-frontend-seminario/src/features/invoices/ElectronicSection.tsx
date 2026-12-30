@@ -14,12 +14,12 @@ import styles from './InvoiceDetailPage.module.css'
 const t = translator('invoices')
 
 
-/** Factura: su estado ante la DGII y el reenvío de una rechazada. */
+/** Invoice: its status with the DGII and the resend of a rejected one. */
 export function ElectronicSection({ invoice, electronic, canResend }: {
   invoice: InvoiceDetail; electronic: ElectronicInvoice; canResend: boolean
 }) {
   const key = { companyId: invoice.companyId, id: invoice.id }
-  // La respuesta llega en segundo plano: se consulta la ficha hasta tenerla.
+  // The response arrives in the background: the record is queried until it is there.
   useGetInvoiceQuery(key, { pollingInterval: isWaiting(electronic) ? POLL_MS : 0 })
   const [resend, { isLoading, error }] = useResendElectronicInvoiceMutation()
   const { canUpdate: canUpdateCustomer } = useCustomersAccess()
@@ -37,13 +37,13 @@ type PanelProps = {
   error: unknown
   loading: boolean
   resendHint: string
-  /** Sin él no se ofrece reenviar. */
+  /** Without it resending is not offered. */
   onResend?: () => void
-  /** Cómo corregir lo que rechazó la DGII. */
+  /** How to correct what the DGII rejected. */
   fix?: ReactNode
 }
 
-/** Estado ante la DGII, reenvío y sello (QR y código) de un documento electrónico impreso. */
+/** Status with the DGII, resend and stamp (QR and code) of a printed electronic document. */
 export function ElectronicPanel({ electronic, document, error, loading, resendHint, onResend, fix }: PanelProps) {
   const doc = usePrintTranslator('documents')
   const isInvoice = document === 'invoice'

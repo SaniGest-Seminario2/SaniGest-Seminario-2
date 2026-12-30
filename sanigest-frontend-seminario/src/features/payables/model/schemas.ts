@@ -9,7 +9,7 @@ import type { CreateSupplierPaymentRequest, PayableDetail } from './types'
 
 const t = translator('payables')
 
-/** Reglas del pago a proveedores: las comunes de `features/shared-ledger`, con los textos y la versión de la compra. */
+/** Rules of the supplier payment: the common ones of `features/shared-ledger`, with the purchase's texts and version. */
 
 export const AMOUNT_REQUIRED = t('amountRequired')
 export const DATE_BEFORE_DOCUMENT = t('dateBeforeDocument')
@@ -18,10 +18,10 @@ export const PAYABLE_PAYMENT_MESSAGES: LedgerPaymentMessages = { amountRequired:
 export const supplierPaymentSchema = ({ balance, documentDate, today, available }: { balance: string; documentDate: string; today: string; available: Bases }) =>
   ledgerPaymentSchema({ balance, minDate: documentDate, today, withholding: { by: 'company', ...available } }, PAYABLE_PAYMENT_MESSAGES)
 
-/** Centavos que puede dejar el redondeo de varios pagos parciales: el último se los lleva. */
+/** Cents that the rounding of several partial payments may leave: the last one takes them. */
 const ROUNDING = 2n
 
-/** Las bases que corresponden a un pago: la misma proporción de los servicios y del ITBIS que paga del total. */
+/** The bases that correspond to a payment: the same proportion of the services and of the ITBIS as it pays of the total. */
 export function proposedBases(p: Pick<PayableDetail, 'total' | 'credited' | 'debited' | 'payments' | 'withholdable'>, amount: string): Bases {
   const total = toCents(netTotal(p))
   const share = (left: string, withheld: readonly (string | undefined)[]) => {

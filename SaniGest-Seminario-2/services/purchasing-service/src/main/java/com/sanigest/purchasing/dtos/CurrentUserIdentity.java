@@ -4,9 +4,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * UUID interno (User Service) del usuario autenticado. No es el {@code sub} de Keycloak. No se persiste como tal.
- * {@code displayName} (nombre y apellido) se guarda como autor visible de un pago a proveedor; puede ser {@code null}
- * (una entrada de caché anterior a este campo).
+ * Internal UUID (User Service) of the authenticated user. It is not Keycloak's {@code sub}. It is not persisted as
+ * such. {@code displayName} (first and last name) is stored as the visible author of a supplier payment; it may be
+ * {@code null} (a cache entry from before this field).
  */
 public record CurrentUserIdentity(UUID userId, String displayName) {
 

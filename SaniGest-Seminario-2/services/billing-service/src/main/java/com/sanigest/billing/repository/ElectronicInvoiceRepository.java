@@ -17,7 +17,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface ElectronicInvoiceRepository extends JpaRepository<ElectronicInvoice, UUID> {
 
-    /** De todas las empresas: solo para el envío en segundo plano. */
+    /** Of every company: only for the background submission. */
     @Query("SELECT e.invoiceId FROM ElectronicInvoice e WHERE e.nextAttemptAt <= :now ORDER BY e.nextAttemptAt")
     List<UUID> findDue(@Param("now") Instant now, Limit limit);
 

@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Condición de pago: con crédito el registro queda pendiente hasta la fecha de vencimiento. */
+/** Payment condition: with credit the document stays pending until the due date. */
 public enum PaymentCondition {
     CASH, CREDIT
 }

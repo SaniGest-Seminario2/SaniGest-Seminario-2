@@ -13,7 +13,7 @@ const common = translator('common')
 const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' })
 const monthName = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-/** Cierre estimado del mes en curso: no depende del período elegido, y si falla no afecta al resto del dashboard. */
+/** Estimated close of the current month: it does not depend on the chosen period, and if it fails it does not affect the rest of the dashboard. */
 export function ProjectionCard({ companyId }: { companyId: number }) {
   const { currentData: p, error, refetch } = useGetSalesProjectionQuery({ companyId }, { skip: !companyId })
   const projected = p ? Number(p.projected) : 0

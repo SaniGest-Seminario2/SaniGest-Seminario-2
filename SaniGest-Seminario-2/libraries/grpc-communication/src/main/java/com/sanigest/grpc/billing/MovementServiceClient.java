@@ -33,18 +33,18 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente reutilizable del contrato gRPC de ingresos y egresos (billing-service). El canal pertenece al llamador; cada
- * llamada lleva el deadline configurado, el header {@code authorization} del usuario y el identificador de correlación.
+ * Reusable client of the income and expenses gRPC contract (billing-service). The channel belongs to the caller; each
+ * call carries the configured deadline, the user's {@code authorization} header and the correlation identifier.
  * <p>
- * No reintenta. Registrar es idempotente por {@code idempotency_key}: un reintento <b>manual</b> con la misma clave
- * tras un {@code DEADLINE_EXCEEDED} devuelve el movimiento ya registrado, sin duplicarlo.
+ * It does not retry. Recording is idempotent by {@code idempotency_key}: a <b>manual</b> retry with the same key after
+ * a {@code DEADLINE_EXCEEDED} returns the movement already recorded, without duplicating it.
  */
 public class MovementServiceClient {
 
     private static final Metadata.Key<String> AUTHORIZATION =
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
 
-    /** Un archivo de 5 MB con sus datos; el límite de gRPC por defecto es 4 MB. También lo usa el servidor. */
+    /** A 5 MB file with its data; gRPC's default limit is 4 MB. The server uses it too. */
     public static final int MAX_FILE_MESSAGE_BYTES = 6 * 1024 * 1024;
 
     private final GrpcClient client;
@@ -68,19 +68,19 @@ public class MovementServiceClient {
         stub(authorization).getMovement(request, observer);
     }
 
-    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    /** Write idempotent by key: it is never retried automatically. */
     public void registerMovement(RegisterMovementRequest request, String authorization,
             StreamObserver<MovementDetailResponse> observer) {
         stub(authorization).registerMovement(request, observer);
     }
 
-    /** Repetirla no anula dos veces: la segunda falla con ALREADY_EXISTS. */
+    /** Repeating it does not void twice: the second one fails with ALREADY_EXISTS. */
     public void voidMovement(VoidMovementRequest request, String authorization,
             StreamObserver<MovementDetailResponse> observer) {
         stub(authorization).voidMovement(request, observer);
     }
 
-    /** Reemplaza el soporte: repetirla da el mismo resultado. */
+    /** Replaces the supporting document: repeating it gives the same result. */
     public void attachSupport(AttachSupportRequest request, String authorization,
             StreamObserver<MovementDetailResponse> observer) {
         stub(authorization).attachSupport(request, observer);

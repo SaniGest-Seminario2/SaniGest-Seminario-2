@@ -1,4 +1,4 @@
-/* Pestañas de página: subrayadas, sobre el fondo. */
+/* Page tabs: underlined, over the background. */
 .tabs {
   display: flex;
   gap: 4px;
@@ -23,7 +23,7 @@
   color: var(--color-text);
   background: color-mix(in srgb, var(--color-border) 45%, transparent);
 }
-/* Hacia dentro: la lista recorta lo que sobresale. */
+/* Inwards: the list clips what sticks out. */
 .tab:focus-visible {
   outline-offset: -2px;
 }
@@ -33,7 +33,7 @@
   border-bottom-color: var(--color-primary);
 }
 
-/* Secciones dentro de una ficha o un formulario: un grupo compacto, para no confundirlas con las de página. */
+/* Sections inside a record or a form: a compact group, so as not to confuse them with the page's. */
 .pills {
   display: flex;
   flex-wrap: wrap;

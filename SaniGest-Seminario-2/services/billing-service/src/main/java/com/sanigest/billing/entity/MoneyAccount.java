@@ -18,8 +18,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Cuenta de dinero de una empresa: caja, banco o tarjetas por liquidar. No se borra: los movimientos la citan, así que
- * se desactiva. El nombre es único por empresa sin distinguir mayúsculas (índice en db/movements.sql).
+ * A company's money account: cash, bank or cards to be settled. It is not deleted: movements refer to it, so it is
+ * deactivated. The name is unique per company, case-insensitive (index in db/movements.sql).
  */
 @Entity
 @Table(name = "money_accounts")
@@ -31,7 +31,7 @@ public class MoneyAccount {
     @Column(name = "company_id", nullable = false, updatable = false)
     private long companyId;
 
-    /** Solo en las cuentas iniciales ({@code GENERAL_CASH}…): las identifica aunque cambien de nombre. */
+    /** Only in the initial accounts ({@code GENERAL_CASH}…): it identifies them even if their name changes. */
     @Column(updatable = false, length = 30)
     private String code;
 
@@ -45,11 +45,11 @@ public class MoneyAccount {
     @Column(nullable = false)
     private boolean active;
 
-    /** Lo que había al empezar {@link #startingDate}; {@code null} mientras la empresa no lo indique. */
+    /** What there was at the start of {@link #startingDate}; {@code null} until the company provides it. */
     @Column(name = "starting_balance", precision = 18, scale = 2)
     private BigDecimal startingBalance;
 
-    /** Desde este día, incluido, los movimientos cuentan en el saldo. */
+    /** From this day, inclusive, movements count in the balance. */
     @Column(name = "starting_date")
     private LocalDate startingDate;
 

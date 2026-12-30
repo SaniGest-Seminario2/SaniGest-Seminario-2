@@ -27,17 +27,18 @@ const doc = translator('documents')
 const FORBIDDEN = t('createForbidden')
 const NOT_AVAILABLE = t('createUnavailable')
 const UNAVAILABLE = t('unavailable')
-// Sin SKU propio, repetir el alta no choca: el servidor generaría otro código y el artículo quedaría duplicado.
+// Without its own SKU, repeating the creation does not clash: the server would generate another code and the item would be
+// duplicated.
 const UNCERTAIN = t('uncertain')
 
 export function NewProductRoute() {
   return <ProductsGuard need="create"><NewProductPage /></ProductsGuard>
 }
 
-/** `#editor-articulo` de la maqueta (pages/productos.html), sin la administración de categorías. */
+/** `#editor-articulo` of the mockup (pages/productos.html), without the category administration. */
 function NewProductPage() {
   const [created, setCreated] = useState<ProductDetail | null>(null)
-  // La `key` remonta el formulario vacío al registrar otro artículo.
+  // The `key` remounts the empty form when another item is recorded.
   const [formKey, setFormKey] = useState(0)
   return (
     <>

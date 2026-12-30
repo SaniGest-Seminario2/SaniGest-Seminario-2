@@ -6,23 +6,23 @@ import type {
 import type { IsrConcept } from '@/features/shared-ledger/model/withholding'
 
 /**
- * Contrato de cuentas por pagar y pagos a proveedores (../api/contract.md, oficial en docs/payable-api.md). Si cambia
- * algo, se actualizan este archivo, el mock (src/mocks/payables.ts) y ese documento en el mismo PR.
+ * Contract of accounts payable and supplier payments (../api/contract.md, official in docs/payable-api.md). If
+ * something changes, this file, the mock (src/mocks/payables.ts) and that document are updated in the same PR.
  */
 
 export type { AgingBucket, PaymentStatus, PurchaseType }
 export type PayableStatusFilter = LedgerStatusFilter
 export type PayablesSort = LedgerSort
 
-/** Una cuenta por pagar es una compra, un gasto o un activo registrado a crédito, o un saldo inicial importado. Dinero: string con 2 decimales. */
+/** A payable is a purchase, an expense or an asset registered on credit, or an imported opening balance. Money: string with 2 decimals. */
 export type PayableSummary = {
   purchaseId: string
   /** `CMP-000123`. */
   purchaseNumber: string
   type: PurchaseType
-  /** Concepto del gasto, o la primera línea de una compra o un activo. */
+  /** The expense's concept, or the first line of a purchase or an asset. */
   concept: string
-  /** Líneas de la compra o el activo (0 en los gastos): el listado muestra "+N" con las demás. */
+  /** Lines of the purchase or the asset (0 in expenses): the list shows "+N" with the others. */
   lineCount: number
   supplierId: string
   supplierName: string
@@ -31,20 +31,20 @@ export type PayableSummary = {
   documentDate: string
   dueDate: string
   total: string
-  /** Suma de sus notas de crédito y de débito del proveedor: cambian la deuda, no son pagos. */
+  /** Sum of the supplier's credit and debit notes: they change the debt, they are not payments. */
   credited: string
   debited: string
   /** `total + debited − credited − balance`. */
   paid: string
   balance: string
   paymentStatus: PaymentStatus
-  /** Días desde el vencimiento con saldo > 0; 0 si está al día o pagada. */
+  /** Days since the due date with a balance > 0; 0 if it is up to date or paid. */
   daysOverdue: number
-  /** Ya se debía al empezar a usar SaniGest: no tiene compra que abrir y `purchaseNumber` es el que traía. */
+  /** It was already owed when SaniGest started being used: it has no purchase to open and `purchaseNumber` is the one it came with. */
   openingBalance: boolean
 }
 
-/** Fila de `POST /payables/opening-balances/import`. Basta con el documento o el nombre del proveedor. */
+/** Row of `POST /payables/opening-balances/import`. The supplier's document or name is enough. */
 export type OpeningPayable = {
   supplierTaxId: string | null
   supplierName: string | null
@@ -56,9 +56,9 @@ export type OpeningPayable = {
   itbis: string | null
 }
 
-/** Indicadores sobre **todo** el filtro (no solo la página). */
+/** Indicators over the **whole** filter (not only the page). */
 export type PayablesTotals = AgingTotals & {
-  /** Pagos con `paymentDate` entre `from` y `to` de las cuentas que cumplen la búsqueda, el tipo y el proveedor. */
+  /** Payments with `paymentDate` between `from` and `to` of the payables that match the search, the type and the supplier. */
   paidInRange: string
 }
 
@@ -80,31 +80,31 @@ export type PayableListParams = {
   aging?: AgingBucket
   type?: PurchaseType
   supplierId?: string
-  /** Sobre el vencimiento. */
+  /** On the due date. */
   from?: string
   to?: string
-  /** Sin `status`, las pagadas se excluyen salvo con `includePaid=true`. */
+  /** Without `status`, the paid ones are excluded except with `includePaid=true`. */
   includePaid?: boolean
   sort?: PayablesSort
 }
 
-/** Pago a proveedor: `PAG-000001`, correlativo de la empresa. */
+/** Supplier payment: `PAG-000001`, the company's sequence. */
 export type SupplierPayment = LedgerPayment
 
-/** Lo que falta por retener: servicios sin ITBIS e ITBIS facturado, con sus notas. */
+/** What is left to withhold: services without ITBIS and ITBIS invoiced, with their notes. */
 export type Withholdable = {
   isrBase: string
   itbisBase: string
-  /** El que ya usó un pago: los siguientes no pueden usar otro. */
+  /** The one a payment already used: later ones cannot use another. */
   isrConcept: IsrConcept | null
-  /** RNC (9 dígitos, empresa) o cédula (11, persona física). */
+  /** RNC (9 digits, company) or national ID (11, natural person). */
   supplierTaxId: string | null
 }
-/** Retenido en sus pagos; está dentro de `paid`. */
+/** Withheld in its payments; it is inside `paid`. */
 type Withheld = { isrWithheld: string; itbisWithheld: string }
 
 export type PayableDetail = PayableSummary & Withheld & {
-  /** Versión de la compra: el pago la envía para detectar cambios entre la lectura y el registro. */
+  /** Version of the purchase: the payment sends it to detect changes between reading and recording. */
   purchaseVersion: number
   payments: SupplierPayment[]
   withholdable: Withholdable

@@ -7,18 +7,19 @@ import { apiBaseUrl } from '@/shared/config/env'
 import { toApiError, unwrapApiResponse, type ApiError } from './apiResponse'
 import { refreshAccessToken } from './authRefresh'
 
-/** Mayor que el deadline del gateway (10 s): lo normal es recibir su 504 antes de cortar en el cliente. */
+/** Greater than the gateway's deadline (10 s): the normal thing is to receive its 504 before cutting off on the client. */
 export const CLIENT_TIMEOUT_MS = 15_000
 
 /**
- * Serializa el refresh: el refresh token de Keycloak rota y no se puede reutilizar, así que dos refresh en paralelo
- * invalidarían la sesión. Es de módulo porque el refresh token es uno solo por pestaña.
+ * Serializes the refresh: Keycloak's refresh token rotates and cannot be reused, so two refreshes in parallel would
+ * invalidate the session. It is module-level because there is only one refresh token per tab.
  */
 const refreshMutex = new Mutex()
 
 /**
- * Resultado del último refresh. Quien esperaba en el mutex compara la generación con la que vio al empezar: si cambió,
- * ya hubo un refresh por él y no debe hacer otro; si ese refresh falló, devuelve su 401 sin repetir la petición.
+ * Result of the last refresh. Whoever was waiting on the mutex compares the generation with the one they saw at the
+ * start: if it changed, there was already a refresh on their behalf and they must not do another; if that refresh
+ * failed, it returns its 401 without repeating the request.
  */
 let refreshGeneration = 0
 let lastRefreshToken: string | null = null
@@ -33,7 +34,7 @@ const rawBaseQuery = fetchBaseQuery({
     }
     return headers
   },
-  // Texto primero: un 503 con HTML o un 504 sin cuerpo no deben producir PARSE_ERROR ni excepciones.
+  // Text first: a 503 with HTML or a 504 without a body must not produce PARSE_ERROR or exceptions.
   async responseHandler(response) {
     const text = await response.text()
     if (text === '') {
@@ -53,7 +54,7 @@ function toResult(raw: RawResult): { data: unknown } | { error: ApiError } {
   if (raw.error) {
     return { error: fromFetchError(raw.error) }
   }
-  // Sin respuesta HTTP no hay estado que validar; no debería ocurrir con fetchBaseQuery.
+  // Without an HTTP response there is no status to validate; it should not happen with fetchBaseQuery.
   const status = raw.meta?.response?.status
   if (status === undefined) {
     return { error: toApiError('PARSE_ERROR', undefined) }
@@ -70,10 +71,10 @@ function fromFetchError(error: FetchBaseQueryError): ApiError {
     case 'TIMEOUT_ERROR':
       return toApiError(error.status, undefined)
     case 'PARSING_ERROR':
-      // RTK lo llama PARSING_ERROR; en ApiError se conserva el estado HTTP original con el cuerpo como texto.
+      // RTK calls it PARSING_ERROR; in ApiError the original HTTP status is kept with the body as text.
       return toApiError(error.originalStatus, error.data)
     default:
-      // CUSTOM_ERROR: lo produce solo código propio (p. ej. un responseHandler que lanza).
+      // CUSTOM_ERROR: only our own code produces it (e.g. a responseHandler that throws).
       return toApiError('PARSE_ERROR', undefined)
   }
 }
@@ -83,19 +84,19 @@ function isUnauthorized(raw: RawResult): boolean {
 }
 
 /**
- * Desenvuelve `ApiResponse` y normaliza los errores a {@link ApiError}. Ante un 401 renueva el token una sola vez y
- * repite la petición: es seguro incluso en escrituras porque el servidor la rechazó sin procesarla. Ningún otro error
- * se reintenta; tras un 504 una escritura pudo haberse confirmado (ver `isUncertainWrite`). Un 403 es una denegación
- * de permisos, no de sesión: nunca dispara el refresh.
+ * Unwraps `ApiResponse` and normalizes the errors to {@link ApiError}. On a 401 it renews the token only once and
+ * repeats the request: it is safe even for writes because the server rejected it without processing it. No other
+ * error is retried; after a 504 a write may have been committed (see `isUncertainWrite`). A 403 is a denial of
+ * permissions, not of the session: it never triggers the refresh.
  */
-/** Debe llamarse con el mutex tomado. */
+/** It must be called with the mutex held. */
 async function performRefresh(dispatch: Dispatch): Promise<void> {
   const token = await refreshAccessToken()
   refreshGeneration++
   lastRefreshToken = token
   if (token === null) {
-    // sessionExpired vacía la caché (resetApiState), lo que aborta las queries en vuelo: se despacha después de que
-    // terminen para que quien llamó reciba su 401 y no un aborto.
+    // sessionExpired empties the cache (resetApiState), which aborts the queries in flight: it is dispatched after
+    // they finish so that the caller receives its 401 and not an abort.
     setTimeout(() => dispatch(sessionExpired()), 0)
   } else {
     dispatch(tokenReceived(token))
@@ -103,8 +104,9 @@ async function performRefresh(dispatch: Dispatch): Promise<void> {
 }
 
 /**
- * Refresh fuera de una petición (p. ej. el proactivo de Keycloak al vencer el access token). Pasa por el mismo mutex
- * que el refresh por 401: con refresh tokens que rotan, dos refresh en paralelo cerrarían la sesión.
+ * Refresh outside a request (e.g. Keycloak's proactive one when the access token expires). It goes through the same
+ * mutex as the refresh caused by a 401: with refresh tokens that rotate, two refreshes in parallel would close the
+ * session.
  */
 export function refreshSession(dispatch: Dispatch): Promise<string | null> {
   return refreshMutex.runExclusive(async () => {
@@ -114,7 +116,7 @@ export function refreshSession(dispatch: Dispatch): Promise<string | null> {
 }
 
 export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = async (args, api, extraOptions) => {
-  // Si hay un refresh en curso, la petición esperaría a fallar con el token viejo.
+  // If there is a refresh in progress, the request would wait only to fail with the old token.
   await refreshMutex.waitForUnlock()
   const generation = refreshGeneration
   let raw = await rawBaseQuery(args, api, extraOptions)
@@ -125,7 +127,7 @@ export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = asy
   const release = await refreshMutex.acquire()
   try {
     if (refreshGeneration === generation) {
-      // Esta petición es la primera en ver el 401 desde su generación: renueva.
+      // This request is the first one to see the 401 since its generation: it renews.
       await performRefresh(api.dispatch)
     }
     if (lastRefreshToken === null) {
@@ -134,7 +136,7 @@ export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = asy
   } finally {
     release()
   }
-  // Una sola repetición: es segura incluso en escrituras porque el 401 indica que el servidor no la procesó.
+  // A single repetition: it is safe even for writes because the 401 indicates that the server did not process it.
   raw = await rawBaseQuery(args, api, extraOptions)
   return toResult(raw)
 }

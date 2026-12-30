@@ -62,7 +62,7 @@ function PayableDetailPage({ purchaseId }: { purchaseId: string }) {
   )
 }
 
-/** El id puede ser una compra de contado o un borrador: si existe en compras, se ofrece su ficha. */
+/** The id may be a cash purchase or a draft: if it exists in purchases, its record is offered. */
 function NotAPayable({ purchaseId, listPath }: { purchaseId: string; listPath: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canRead: canReadPurchases } = usePurchasesAccess()
@@ -111,7 +111,7 @@ function PayableCard({ payable: p, listPath }: { payable: PayableDetail; listPat
         { label: doc('daysOverdue'), value: String(p.daysOverdue) },
         ...(p.openingBalance ? [] : [{ label: t('purchase'), value: <ViewPurchaseButton purchaseId={p.purchaseId} type={p.type} state={from} /> }]),
       ]} />
-      {/* PAYABLES_READ también cubre el historial: no hay un permiso aparte. */}
+      {/* PAYABLES_READ also covers the history: there is no separate permission. */}
       <PaymentHistory title={doc('paymentHistory')} numberHeader={doc('paymentNumber')} payments={p.payments} canRead emptyText={NO_PAYMENTS} />
       {canPay && (hasBalance(p.balance) || canDelete) && (
         <div className={styles.actions}>

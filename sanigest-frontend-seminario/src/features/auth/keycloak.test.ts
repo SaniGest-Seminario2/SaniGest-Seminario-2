@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-/** Las pantallas de Keycloak se piden en el idioma de la aplicación, también con el inglés apagado. */
+/** Keycloak's screens are requested in the application's language, also with English turned off. */
 
 const kc = { init: vi.fn(async () => false), login: vi.fn(async () => {}), register: vi.fn(async () => {}) }
 vi.mock('keycloak-js', () => ({ default: vi.fn(function Keycloak() { return kc }) }))

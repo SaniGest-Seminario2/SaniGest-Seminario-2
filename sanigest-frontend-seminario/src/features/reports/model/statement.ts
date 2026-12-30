@@ -8,7 +8,7 @@ import type { CashFlow, CashFlowActivity, CategoryTotal, IncomeStatement } from 
 const t = translator('reports')
 const doc = translator('documents')
 
-/** Una fila del reporte. Lo que resta va en negativo: cada subtotal es la suma de lo que tiene encima. */
+/** A row of the report. What subtracts goes as negative: each subtotal is the sum of what is above it. */
 export type StatementRow = { label: string; amount?: string; kind: 'heading' | 'line' | 'subtotal' | 'total' }
 
 const negative = (amount: string) => subtractMoney('0.00', amount)
@@ -16,7 +16,7 @@ const line = (label: string, amount: string): StatementRow => ({ label, amount, 
 const lines = (list: readonly CategoryTotal[], sign: 1 | -1, labelOf = categoryLabel as (category: string) => string) =>
   list.map(({ category, total }) => line(labelOf(category), sign === 1 ? total : negative(total)))
 
-/** Una categoría más nueva que el frontend se muestra con su código. */
+/** A category newer than the frontend is shown with its code. */
 const expenseLabel = (category: string) => EXPENSE_CATEGORY_LABELS[category as ExpenseCategory] ?? category
 
 export function incomeRows(s: IncomeStatement): StatementRow[] {
@@ -54,7 +54,7 @@ export function cashFlowRows(f: CashFlow): StatementRow[] {
   ]
 }
 
-/** Los saldos solo cuentan lo que lleva cuenta, desde su saldo de partida: pueden no explicar toda la variación. */
+/** The balances only count what has an account, from its opening balance: they may not explain the whole variation. */
 export const balancesMatch = ({ net, openingBalance, closingBalance }: CashFlow): boolean =>
   openingBalance === null || closingBalance === null || fromCents(signedCents(closingBalance) - signedCents(openingBalance)) === net
 

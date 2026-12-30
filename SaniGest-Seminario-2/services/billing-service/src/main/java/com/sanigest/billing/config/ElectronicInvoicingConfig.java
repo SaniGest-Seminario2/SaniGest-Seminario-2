@@ -10,8 +10,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Proveedor de facturación electrónica ({@code billing.electronic.provider}): {@code none} (no disponible, todo se emite
- * con NCF tradicional) o {@code simulated} (desarrollo). Un valor desconocido impide arrancar.
+ * Electronic invoicing provider ({@code billing.electronic.provider}): {@code none} (unavailable, everything is issued
+ * with a traditional NCF) or {@code simulated} (development). An unknown value prevents startup.
  */
 @Configuration(proxyBeanMethods = false)
 public class ElectronicInvoicingConfig {

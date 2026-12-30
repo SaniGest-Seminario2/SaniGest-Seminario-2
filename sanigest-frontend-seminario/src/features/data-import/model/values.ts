@@ -7,27 +7,27 @@ const t = translator('imports')
 export const AMBIGUOUS_AMOUNT = t('ambiguousAmount')
 export const INVALID_DATE = t('invalidDate')
 
-/** `1.250,50` o `850,5`: al quitar la coma como separador de miles saldría otro importe. */
+/** `1.250,50` or `850,5`: removing the comma as a thousands separator would give another amount. */
 export const hasDecimalComma = (text: string) => /,\d{1,2}$|\..*,/.test(text)
 
-/** Importe normalizado; `''` si está vacío y el texto original si no es un importe. */
+/** Normalized amount; `''` if it is empty and the original text if it is not an amount. */
 export const amountOf = (text: string) => (text === '' ? '' : normalizeMoney(text) ?? text)
 
-/** Excel guarda como número una cédula sin guiones y pierde los ceros del principio. */
+/** Excel stores a national ID without hyphens as a number and loses the leading zeros. */
 export function restoreZeros(value: string): string {
   const digits = normalizeTaxId(value) ?? ''
   const cedula = digits.padStart(11, '0')
   return /^\d{8,10}$/.test(digits) && !isValidRnc(digits) && isValidCedula(cedula) ? cedula : value
 }
 
-/** Días de Excel (1 = 1900-01-01, con su 29 de febrero de 1900 inexistente) hasta el 1970-01-01. */
+/** Excel days (1 = 1900-01-01, with its nonexistent February 29, 1900) up to 1970-01-01. */
 const EXCEL_EPOCH = 25_569
-/** Del 2000-01-01 al 2099-12-31: un número fuera de ahí es un error de columna, no una fecha. */
+/** From 2000-01-01 to 2099-12-31: a number outside that is a wrong column, not a date. */
 const SERIAL = { min: 36_526, max: 73_050 }
 
 /**
- * Fecha de una celda → `AAAA-MM-DD`; `null` si no lo es. Excel guarda las fechas como un número de días; como texto se
- * admite `día/mes/año` (también con `-` o `.` y con el año de dos cifras) y `AAAA-MM-DD`.
+ * A cell's date → `YYYY-MM-DD`; `null` if it is not one. Excel stores dates as a number of days; as text,
+ * `day/month/year` is accepted (also with `-` or `.` and with a two-digit year) and `YYYY-MM-DD`.
  */
 export function dateOf(text: string): string | null {
   if (/^\d{5}(\.\d+)?$/.test(text)) {

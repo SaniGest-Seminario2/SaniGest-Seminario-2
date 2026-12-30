@@ -16,18 +16,18 @@ describe('totales', () => {
   it('sin coma flotante: 0.1 × 3 y 1.15 × 3 exactos', () => {
     expect(line('3', '0.10', '0', '0').total).toBe('0.30')
     expect(line('3', '1.15', '0', '0').subtotal).toBe('3.45')
-    // Con `number`: 0.1 * 3 = 0.30000000000000004 y 1.005 * 100 = 100.49999999999999.
+    // With `number`: 0.1 * 3 = 0.30000000000000004 and 1.005 * 100 = 100.49999999999999.
     expect(line('1', '1.01', '50', '0').discount).toBe('0.51')
   })
 
   it('redondea HALF_UP a 2 decimales en cada importe de la línea', () => {
-    // 2.5 × 0.33 = 0.825 → 0.83; descuento 10% = 0.083 → 0.08; ITBIS 18% de 0.75 = 0.135 → 0.14.
+    // 2.5 × 0.33 = 0.825 → 0.83; discount 10% = 0.083 → 0.08; ITBIS 18% of 0.75 = 0.135 → 0.14.
     expect(line('2.5', '0.33', '10')).toEqual({ subtotal: '0.83', discount: '0.08', itbis: '0.14', total: '0.89' })
   })
 
   it('los totales suman los importes ya redondeados de cada línea', () => {
     const lines = [line('1', '0.05', '0', '18.00'), line('1', '0.05', '0', '18.00')]
-    // ITBIS por línea: 0.009 → 0.01; sobre el total (0.10 × 18%) sería 0.02.
+    // ITBIS per line: 0.009 → 0.01; over the total (0.10 × 18%) it would be 0.02.
     expect(lines.map((l) => l.itbis)).toEqual(['0.01', '0.01'])
     expect(sumAmounts(lines)).toEqual({ subtotal: '0.10', discount: '0.00', itbis: '0.02', total: '0.12' })
   })
@@ -137,7 +137,7 @@ describe('esquema', () => {
     expect(errorsOf(both('1000.01')).servicesAmount).toBe('No puede superar el importe sin ITBIS')
     expect(errorsOf(both('1000.00'))).toEqual({})
     expect(registrationIssues(purchaseSchema(2).parse(both('0.00')), '2026-12-01')).toEqual([{ path: 'servicesAmount', message: 'Debe ser mayor que 0' }])
-    // Lo que se escribió y ya no aplica no estorba.
+    // What was typed and no longer applies does not get in the way.
     expect(errorsOf({ ...both('5000.00'), nature: 'GOODS' })).toEqual({})
   })
 
@@ -159,7 +159,7 @@ describe('esquema', () => {
     expect(errorsOf(base({ paymentCondition: 'CREDIT', dueDate: '2026-11-30' })).dueDate).toBe(DUE_BEFORE_DOCUMENT)
     expect(errorsOf(base({ paymentCondition: 'CREDIT', dueDate: '2026-12-01' }))).toEqual({})
     expect(errorsOf(base({ paymentCondition: 'CREDIT', dueDate: '2026-02-30' })).dueDate).toBe('Debe ser una fecha válida')
-    // Al contado no importa.
+    // In cash it does not matter.
     expect(errorsOf(base({ paymentCondition: 'CASH', dueDate: '2020-01-01' }))).toEqual({})
   })
 
@@ -241,7 +241,7 @@ describe('mappers', () => {
   })
 
   it('fechas de negocio en Santo Domingo', () => {
-    // 2026-12-20 02:00 UTC = 19 de diciembre, 22:00 en Santo Domingo.
+    // 2026-12-20 02:00 UTC = December 19, 22:00 in Santo Domingo.
     expect(todayIso(new Date('2026-12-20T02:00:00Z'))).toBe('2026-12-19')
     expect(addDays('2026-12-15', 30)).toBe('2027-01-14')
     expect(addDays('2028-02-28', 1)).toBe('2028-02-29')

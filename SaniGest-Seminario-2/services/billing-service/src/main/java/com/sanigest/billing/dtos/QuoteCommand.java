@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** Campos editables de una cotización. Lo valida {@code QuotePolicy}; los importes y la fecha los pone el servicio. */
+/** Editable fields of a quote. {@code QuotePolicy} validates it; the service sets the amounts and the date. */
 public record QuoteCommand(long companyId, UUID customerId, LocalDate validUntil, String notes,
         List<InvoiceLineCommand> lines) {
 
@@ -16,7 +16,7 @@ public record QuoteCommand(long companyId, UUID customerId, LocalDate validUntil
         return new QuoteCommand(companyId, customerId, validUntil, notes, priced);
     }
 
-    /** Sin notas ni líneas: un log accidental no debe registrar datos comerciales. */
+    /** Without notes or lines: an accidental log must not record business data. */
     @Override
     public String toString() {
         return "QuoteCommand[companyId=" + companyId + "]";

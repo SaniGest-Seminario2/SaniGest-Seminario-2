@@ -9,7 +9,7 @@ import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-/** Todas las consultas reciben {@code companyId}: autorizar no sustituye el filtro por empresa. */
+/** Every query takes {@code companyId}: authorizing does not replace the company filter. */
 public interface SupplierNoteRepository extends JpaRepository<SupplierNote, UUID> {
 
     Optional<SupplierNote> findByCompanyIdAndIdempotencyKey(long companyId, UUID idempotencyKey);

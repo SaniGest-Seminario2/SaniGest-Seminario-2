@@ -15,8 +15,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Números de comprobante que la empresa declara que no usará. No se deshace. Los de una serie electrónica se comunican a
- * la DGII en segundo plano; los tradicionales no tienen {@code status} (la empresa los reporta en el formato 608).
+ * Receipt numbers that the company declares it will not use. It cannot be undone. Those of an electronic series are
+ * reported to the DGII in the background; the traditional ones have no {@code status} (the company reports them in the
+ * 608 format).
  */
 @Entity
 @Table(name = "ncf_voids")
@@ -42,7 +43,7 @@ public class VoidedRange {
     @Column(nullable = false, updatable = false, length = MAX_REASON)
     private String reason;
 
-    /** Para el 608; {@code null} en una serie electrónica y en las anteriores a pedirlo. */
+    /** For the 608; {@code null} in an electronic series and in those from before it was requested. */
     @Enumerated(EnumType.STRING)
     @Column(name = "void_type", updatable = false, length = 30)
     private VoidType type;
@@ -66,19 +67,20 @@ public class VoidedRange {
     @Column(length = MAX_REASON)
     private String message;
 
-    /** Cuándo comunicarlo; {@code null} con un resultado final o en una serie tradicional. */
+    /** When to report it; {@code null} with a final result or in a traditional series. */
     @Column(name = "next_attempt_at")
     private Instant nextAttemptAt;
 
-    /** Además de la concurrencia, le dice a Spring Data que una recién creada es nueva. */
+    /** Besides concurrency, it tells Spring Data that a freshly created one is new. */
     @Version
     private Long version;
 
     protected VoidedRange() {}
 
     /**
-     * @param type        {@code null} en una serie electrónica
-     * @param issuerTaxId RNC de la empresa en una serie electrónica; {@code null} en una tradicional
+     * @param type        {@code null} in an electronic series
+     * @param issuerTaxId the company's RNC in an electronic series; {@code null} in a traditional
+     * one
      */
     public VoidedRange(long companyId, String series, long from, long to, String reason, VoidType type,
             String issuerTaxId, UUID createdBy, String createdByName, Instant now) {
@@ -96,14 +98,14 @@ public class VoidedRange {
         if (issuerTaxId != null) send(now);
     }
 
-    /** A la cola de envío, al crearlo o tras un rechazo. */
+    /** To the submission queue, when created or after a rejection. */
     public void send(Instant now) {
         status = ElectronicStatus.PENDING;
         message = null;
         nextAttemptAt = now;
     }
 
-    /** Nadie más lo toma hasta {@code leaseUntil}, aunque el proceso muera a medias. */
+    /** Nobody else takes it until {@code leaseUntil}, even if the process dies halfway. */
     public void claim(Instant leaseUntil) {
         nextAttemptAt = leaseUntil;
     }

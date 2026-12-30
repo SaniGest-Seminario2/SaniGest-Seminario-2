@@ -16,27 +16,31 @@ import com.sanigest.notification.metrics.RenderingMetrics;
 import com.sanigest.notification.security.DecryptedInvitationToken;
 
 /**
- * Construye el enlace de aceptación de una invitación. Única responsabilidad: componer la URL; no descifra, no
- * renderiza, no envía y no registra nada.
+ * Builds an invitation's acceptance link. Single responsibility: composing the URL; it does not decrypt, render, send
+ * or log anything.
  * <p>
- * <b>Formato</b> (v1):
- * <pre>{@code <base-url><invitation-accept-path>#invitationId=<UUID>&token=<TOKEN>}</pre>
- * p. ej. {@code https://app.sanigest.example/invitations/accept#invitationId=…&token=…}.
+ * <b>Format</b> (v1):
+ * <pre>{@code <base-url><invitation-accept-path>#invitationId=<UUID>&token=<TOKEN>}</pre> e.g.
+ * {@code https://app.sanigest.example/invitations/accept#invitationId=…&token=…}.
  * <ul>
- *   <li>El host, el esquema y la ruta salen <b>solo</b> de {@link FrontendProperties} (validada al arrancar). La firma
- *       no acepta hosts ni URLs: ningún dato del evento, del payload o de la empresa puede alterarlos.</li>
- *   <li>La parte fija ({@code base-url + path}) se construye y codifica con {@link UriComponentsBuilder} una sola vez.
- *       Los valores variables tienen alfabetos cerrados que solo contienen caracteres no reservados de RFC 3986
- *       ({@code invitationId}: UUID canónico {@code [0-9a-f-]}; token: Base64 URL-safe {@code [A-Za-z0-9_-]}, 43
- *       caracteres), así que se validan carácter a carácter y se copian sin transformación: el token llega
- *       <b>exactamente</b> igual y no hace falta crear un {@link String} intermedio con él.</li>
- *   <li>Los datos van en el <b>fragmento</b> ({@code #…}), que el navegador no envía al servidor en la petición HTTP:
- *       no aparecen en access logs, proxies inversos ni en {@code Referer}. No protege frente a extensiones o scripts
- *       del navegador, historial, proveedores de correo que reescriben o inspeccionan enlaces, ni copias manuales.</li>
- *   <li>Solo {@code invitationId} y el token. Nunca correo, rol, JWT, {@code tokenHash}, claves, invitador ni datos
- *       fiscales o administrativos. Sin parámetros de analítica ni seguimiento.</li>
- *   <li>Abrir el enlace (GET) no acepta nada: el frontend deberá pedir una acción explícita y enviar el token por POST
- *       autenticado (ver {@code docs/notification-email-rendering.md}).</li>
+ *   <li>The host, the scheme and the path come <b>only</b> from {@link FrontendProperties} (validated on startup). The
+ *   signature
+ *       accepts no hosts or URLs: no data from the event, the payload or the company can alter them.</li>
+ *   <li>The fixed part ({@code base-url + path}) is built and encoded with {@link UriComponentsBuilder} only once.
+ *       The variable values have closed alphabets that only contain RFC 3986 unreserved characters
+ *       ({@code invitationId}: canonical UUID {@code [0-9a-f-]}; token: URL-safe Base64 {@code [A-Za-z0-9_-]}, 43
+ *       characters), so they are validated character by character and copied without transformation: the token arrives
+ *       <b>exactly</b> the same and there is no need to create an intermediate {@link String} with it.</li>
+ *   <li>The data goes in the <b>fragment</b> ({@code #…}), which the browser does not send to the server in the HTTP
+ *   request:
+ *       it does not appear in access logs, reverse proxies or in {@code Referer}. It does not protect against browser
+ *       extensions
+ *       or scripts, history, email providers that rewrite or inspect links, or manual copies.</li>
+ *   <li>Only {@code invitationId} and the token. Never email, role, JWT, {@code tokenHash}, keys, inviter or fiscal
+ *       or administrative data. Without analytics or tracking parameters.</li>
+ *   <li>Opening the link (GET) accepts nothing: the frontend must ask for an explicit action and send the token through
+ *   an
+ *       authenticated POST (see {@code docs/notification-email-rendering.md}).</li>
  * </ul>
  */
 @Component
@@ -56,7 +60,7 @@ public class InvitationLinkBuilder {
             .build()
             .encode();
         String acceptUrl = accept.toUriString();
-        // Doble comprobación: la parte fija debe ser exactamente la configuración validada, sin consulta ni fragmento.
+        // Double check: the fixed part must be exactly the validated configuration, without query or fragment.
         URI uri = URI.create(acceptUrl);
         if (!acceptUrl.equals(frontend.invitationAcceptUrl()) || uri.getRawQuery() != null || uri.getRawFragment() != null
             || uri.getRawUserInfo() != null) {
@@ -66,10 +70,11 @@ public class InvitationLinkBuilder {
     }
 
     /**
-     * @param invitationId id de la invitación (no nulo, no el UUID nulo)
-     * @param token        token descifrado, abierto; no se modifica ni se cierra aquí
-     * @return el enlace, que el llamador debe cerrar en cuanto lo haya pasado a la plantilla
-     * @throws NotificationRenderingException {@link RenderingFailure#INVALID_INVITATION_LINK}, sin datos en el mensaje
+     * @param invitationId the invitation's id (not null, not the nil UUID)
+     * @param token        decrypted token, open; it is neither modified nor closed here
+     * @return the link, which the caller must close as soon as it has passed it to the template
+     * @throws NotificationRenderingException {@link RenderingFailure#INVALID_INVITATION_LINK}, without data in the
+     * message
      */
     public SensitiveInvitationLink build(UUID invitationId, DecryptedInvitationToken token) {
         if (invitationId == null || (invitationId.getMostSignificantBits() == 0 && invitationId.getLeastSignificantBits() == 0)) {

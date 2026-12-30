@@ -1,4 +1,4 @@
-"""Emisor de JWT de prueba (RS256) y un JWKS falso: mismos claims que pone Keycloak."""
+"""Test JWT issuer (RS256) and a fake JWKS: same claims that Keycloak sets."""
 
 import time
 import uuid
@@ -22,7 +22,7 @@ class _SigningKey:
 
 
 class FakeJwks:
-    """Sustituye a ``jwt.PyJWKClient``: siempre devuelve la clave pública del emisor de prueba."""
+    """Replaces ``jwt.PyJWKClient``: it always returns the test issuer's public key."""
 
     def get_signing_key_from_jwt(self, token: str) -> _SigningKey:
         return _SigningKey(_KEY.public_key())
@@ -45,5 +45,5 @@ def service_token(**overrides) -> str:
 
 
 def foreign_token() -> str:
-    """Firmado con otra clave: la firma no valida."""
+    """Signed with another key: the signature does not validate."""
     return _sign({"sub": "x", "aud": ["sanigest-api"]}, key=_OTHER_KEY)

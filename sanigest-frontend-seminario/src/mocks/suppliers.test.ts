@@ -42,7 +42,7 @@ describe('mock de proveedores', () => {
     const invalid = await post(1, { ...VALID, paymentTerm: 'BOTH' })
     expect(invalid.status).toBe(400)
     expect((await invalid.json() as { data: string }).data).toBe('creditTermDays: Es obligatorio cuando la condición de pago es a crédito; phone: Con crédito, indica un teléfono o un correo')
-    // Sin handler de otra ruta: no la intercepta.
+    // Without a handler for another route: it does not intercept it.
     server.use(http.get(apiUrl('/x'), () => new Response(null, { status: 204 })))
   })
 })
@@ -85,7 +85,7 @@ describe('mock de proveedores: listado', () => {
     const maintenance = await list(1, '?q=mantenimiento&size=100')
     expect(maintenance.totalElements).toBe(all.items.filter((s) => s.category === 'MAINTENANCE').length)
     expect(maintenance.items.every((s) => s.category === 'MAINTENANCE')).toBe(true)
-    // Sin acentos, como el servidor.
+    // Ignoring accents, like the server.
     expect((await list(1, '?q=tecnologicos&size=100')).items.every((s) => s.category === 'TECHNOLOGY_EQUIPMENT')).toBe(true)
   })
 

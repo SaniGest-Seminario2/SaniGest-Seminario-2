@@ -1,6 +1,6 @@
 package com.sanigest.billing.enums;
 
-/** Filtro de estado del listado: emitidas por estado de cobro, o borradores. */
+/** Status filter of the list: issued ones by collection status, or drafts. */
 public enum InvoiceListStatus {
     PAID, PENDING, PARTIAL, DRAFT
 }

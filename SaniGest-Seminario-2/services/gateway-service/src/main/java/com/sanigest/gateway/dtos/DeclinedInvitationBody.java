@@ -2,6 +2,6 @@ package com.sanigest.gateway.dtos;
 
 import java.time.Instant;
 
-/** Resultado de rechazar una invitación: solo metadatos (sin token ni correo). */
+/** Result of declining an invitation: metadata only (without token or email). */
 public record DeclinedInvitationBody(String invitationId, long companyId, String status, Instant declinedAt) {
 }

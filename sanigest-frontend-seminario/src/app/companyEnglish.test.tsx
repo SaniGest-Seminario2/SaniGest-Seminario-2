@@ -23,9 +23,9 @@ import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import { leftInSpanish } from '@/test/english'
 import { apiUrl, ok, server } from '@/test/server'
 
-/** Empresa, equipo, invitaciones, suscripción, plataforma, clientes y asistente en inglés; lo que se guarda, en español. */
+/** Company, team, invitations, subscription, platform, clients and assistant in English; what is saved, in Spanish. */
 
-// El idioma se fija al cargar los módulos: se elige antes de los `import`.
+// The language is set when the modules load: it is chosen before the `import`s.
 vi.hoisted(() => {
   for (const flag of ['ENGLISH', 'COMPANY_SETTINGS', 'REPORTS', 'ASSISTANT']) vi.stubEnv(`VITE_FEATURE_${flag}`, 'true')
   localStorage.setItem('sanigest.language', 'en-US')
@@ -139,7 +139,7 @@ function open(path: string, { accessToken = 't', subscription, readOnly = false,
 }
 const click = async (name: string | RegExp) => userEvent.click((await screen.findAllByRole('button', { name }))[0])
 
-/** Lo que `leftInSpanish` no ve: frases con datos. Los nombres de provincias y los ejemplos van en español. */
+/** What `leftInSpanish` does not see: sentences with data. Province names and the examples are in Spanish. */
 const SPANISH_WORDS = /[¿¡áéíóúñ]|\b(?:de|del|el|la|los|las|para|con|sin|tu|una?|por|hasta|desde|que|se|más)\b/i
 const DATA = [/Ferretería El Progreso/, /Gracias por su compra/, /^http/]
 function untranslated(): string[] {

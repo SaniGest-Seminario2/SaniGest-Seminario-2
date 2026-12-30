@@ -13,8 +13,9 @@ import java.time.Clock;
 import java.util.UUID;
 
 /**
- * Proveedor simulado (solo desarrollo): no firma ni envía nada. Responde lo que la empresa eligió en Comprobantes
- * fiscales. El QR apunta a un dominio que no existe, para que nadie lo confunda con uno de la DGII.
+ * Simulated provider (development only): it neither signs nor sends anything. It answers what the company chose
+ * in Comprobantes fiscales. The QR points to a domain that does not exist, so that nobody mistakes it for one of
+ * the DGII's.
  */
 public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProvider {
 
@@ -48,7 +49,7 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
             clock.instant());
     }
 
-    /** Un envío en proceso sigue así hasta que se elige otra respuesta. */
+    /** A submission in process stays that way until another response is chosen. */
     @Override
     public ElectronicInvoiceResult status(ElectronicInvoiceDocument document) {
         var result = resultFor(document);
@@ -58,7 +59,7 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
     @Override
     public ElectronicVoidResult voidRange(VoidedRange range) {
         var result = resultFor(range.getCompanyId());
-        // La DGII no hace observaciones a una anulación: solo la acepta o la rechaza.
+        // The DGII makes no remarks on a voiding: it only accepts or rejects it.
         return switch (result) {
             case REJECTED -> new ElectronicVoidResult(ElectronicStatus.REJECTED, VOID_REJECTED);
             case IN_PROCESS -> new ElectronicVoidResult(ElectronicStatus.IN_PROCESS, null);

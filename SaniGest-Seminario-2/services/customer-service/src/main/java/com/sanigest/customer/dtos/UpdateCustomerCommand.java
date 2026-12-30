@@ -3,9 +3,10 @@ package com.sanigest.customer.dtos;
 import java.util.UUID;
 
 /**
- * Edición de un cliente: reemplaza todos los campos editables.
+ * Edit of a customer: it replaces all the editable fields.
  *
- * @param expectedVersion la que leyó el usuario; si no es la vigente, otro lo modificó antes
- * @param values          mismos campos y reglas que el alta
+ * @param expectedVersion the one the user read; if it is not the current one, someone else modified
+ * it first
+ * @param values          same fields and rules as creation
  */
 public record UpdateCustomerCommand(UUID customerId, long expectedVersion, CreateCustomerCommand values) {}

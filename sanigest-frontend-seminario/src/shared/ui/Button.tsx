@@ -6,7 +6,7 @@ type Variant = 'primary' | 'secondary' | 'link' | 'danger'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant
-  /** Deshabilita el botón y anuncia el estado: evita el doble envío. */
+  /** Disables the button and announces the state: it avoids the double submission. */
   loading?: boolean
   loadingText?: string
   block?: boolean

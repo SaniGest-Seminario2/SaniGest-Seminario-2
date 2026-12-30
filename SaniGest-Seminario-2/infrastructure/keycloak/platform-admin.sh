@@ -1,14 +1,15 @@
 #!/bin/bash
-# Da o quita el acceso al panel de plataforma (docs/platform-panel.md): el rol de realm PLATFORM_ADMIN. Es la unica via
-# junto con la consola de Keycloak: ninguna empresa, invitacion ni API de SaniGest puede asignarlo.
+# Grants or removes access to the platform panel (docs/platform-panel.md): the PLATFORM_ADMIN realm role. It is the
+# only way besides the Keycloak console: no company, invitation or SaniGest API can assign it.
 #
 #   docker compose run --rm --entrypoint /bin/bash -v ./infrastructure/keycloak:/opt/platform:ro \
-#     keycloak-provisioner /opt/platform/platform-admin.sh grant persona@ejemplo.com
-#   ... revoke persona@ejemplo.com     quita el rol y cierra sus sesiones
-#   ... list                           quien lo tiene
+#     keycloak-provisioner /opt/platform/platform-admin.sh grant person@example.com
+#   ... revoke person@example.com      removes the role and closes their sessions
+#   ... list                           who has it
 #
-# grant exige correo verificado y la verificacion en dos pasos ya configurada: si falta, se la pide a la persona en su
-# proximo inicio de sesion y NO da el rol. Asi nadie con solo la contrasena puede registrar su propio telefono.
+# grant requires a verified email and two-step verification already set up: if it is missing, the person is asked for
+# it at their next login and the role is NOT granted. That way nobody with only the password can register their own
+# phone.
 set -euo pipefail
 umask 077
 
@@ -41,7 +42,7 @@ IFS=, read -r id verified <<<"$user"
 
 if [ "$action" = revoke ]; then
   kc remove-roles -r "$REALM" --uid "$id" --rolename "$ROLE"
-  # El access token vigente dura como maximo 15 minutos; sin sesion no se renueva.
+  # The current access token lasts at most 15 minutes; without a session it is not renewed.
   kc create "users/$id/logout" -r "$REALM" -b '{}' >/dev/null
   echo "Acceso retirado."
   exit 0

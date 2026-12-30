@@ -1,6 +1,6 @@
 package com.sanigest.billing.enums;
 
-/** Filtro de estado de cuentas por cobrar: el de pago, u {@code OVERDUE} (saldo > 0 y vencimiento anterior a hoy). */
+/** Status filter for receivables: the payment one, or {@code OVERDUE} (balance > 0 and due date before today). */
 public enum ReceivableStatusFilter {
     PENDING, PARTIAL, PAID, OVERDUE
 }

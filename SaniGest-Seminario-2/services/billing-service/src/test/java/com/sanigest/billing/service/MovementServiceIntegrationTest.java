@@ -64,7 +64,7 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Ingresos y egresos en PostgreSQL real, con db/movements.sql: cobros, pagos recibidos por Kafka y manuales. */
+/** Income and expenses on a real PostgreSQL, with db/movements.sql: collections, payments received over Kafka and manual ones. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -189,14 +189,14 @@ class MovementServiceIntegrationTest {
         assertEquals(collection.getId(), service.get(10, collection.getId()).getId());
     }
 
-    /** "sección tipo categoría total" de cada línea; las manuales, con asterisco. */
+    /** "section type category total" of each line; the manual ones, with an asterisk. */
     private List<String> cashFlow(String from, String to) {
         return service.cashFlow(10, LocalDate.parse(from), LocalDate.parse(to)).lines().stream()
             .map(l -> l.activity() + " " + l.type() + " " + l.category() + " " + l.total() + (l.manual() ? " *" : ""))
             .toList();
     }
 
-    /** Un cobro con ISR retenido y otro que es solo la constancia del ITBIS. */
+    /** A collection with ISR withheld and another that is only the ITBIS certificate. */
     @Test
     void whatTheCustomerWithholdsSettlesTheInvoiceButIsNotMoney() {
         var invoice = invoices.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.ISSUED,
@@ -210,7 +210,7 @@ class MovementServiceIntegrationTest {
         assertEquals(invoice.getTotal().subtract(new BigDecimal("1000.00")), first.invoice().getBalance());
         assertEquals(itbis, receivables.get(10, invoice.getId(), true, TODAY).withholdable().itbis());
 
-        // Más tarde llega la constancia del ITBIS retenido: salda esa parte sin que entre dinero.
+        // The certificate of the withheld ITBIS arrives later: it settles that part without any money coming in.
         var second = receivables.register(new RegisterPaymentCommand(10, invoice.getId(), itbis, date, null, null, null,
             null, first.invoice().getVersion(), UUID.randomUUID(), null, itbis), ACTOR, "Ana", TODAY, "REC-");
         assertEquals(itbis, second.invoice().getItbisWithheld());
@@ -236,7 +236,7 @@ class MovementServiceIntegrationTest {
             "RENT"), 1);
         receive(paid(UUID.randomUUID(), "PAG-000002", "700.00", "2027-01-21", PurchaseRecordedEvent.Type.ASSET,
             null), 2);
-        // Una pagada a crédito y otra de contado: la misma categoría, una sola línea.
+        // One paid on credit and another for cash: the same category, a single line.
         receive(paid(UUID.randomUUID(), "PAG-000003", "20.00", "2027-01-21", PurchaseRecordedEvent.Type.PURCHASE,
             null), 3);
         receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, null), 4);
@@ -254,14 +254,14 @@ class MovementServiceIntegrationTest {
             cashFlow("2027-01-20", "2027-01-22"));
         assertEquals(List.of(), cashFlow("2027-01-01", "2027-01-19"));
 
-        // Los pagos sin cuenta no mueven el saldo, aunque sí estén en el flujo.
+        // Payments without an account do not move the balance, although they are in the flow.
         var response = new MovementGrpcMapper().toCashFlow(
             service.cashFlow(10, LocalDate.parse("2027-01-20"), LocalDate.parse("2027-01-22")));
         assertEquals("1000.00", response.getOpeningBalance());
         assertEquals("2155.00", response.getClosingBalance());
         assertEquals("", new MovementGrpcMapper().toCashFlow(
             service.cashFlow(11, LocalDate.parse("2027-01-20"), LocalDate.parse("2027-01-22"))).getOpeningBalance());
-        // Un flujo es de un período: sin las dos fechas no hay reporte.
+        // A cash flow belongs to a period: without both dates there is no report.
         for (var request : List.of(CashFlowRequest.newBuilder().setCompanyId(10).setFrom("2027-01-20").build(),
                 CashFlowRequest.newBuilder().setCompanyId(10).setFrom("2027-01-20").setTo("2027-01-19").build())) {
             assertFails(ErrorCode.INVALID_ARGUMENT, () -> new MovementGrpcMapper().toRange(request));
@@ -289,7 +289,7 @@ class MovementServiceIntegrationTest {
         invoices.create(new CreateInvoiceCommand(Invoices.invoice(10, InvoiceStatus.DRAFT,
             InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
 
-        // El borrador no cuenta, y la de crédito solo por su cobro.
+        // The draft does not count, and the credit one only through its collection.
         assertEquals(List.of("REC-000001", "FAC-000002"), list(all()).page().items());
         assertEquals(new BigDecimal("300.00").add(invoice.getTotal()), list(all()).summary().income());
         var sale = byOrigin(MovementOrigin.CASH_SALE);
@@ -328,7 +328,7 @@ class MovementServiceIntegrationTest {
         assertEquals("Compras de mercancía", purchase.getCategory());
         assertEquals("Caja chica", purchase.getAccountName());
 
-        // De otra empresa, y una antigua sin medio ni cuenta: ninguna va a cuarentena.
+        // From another company, and an old one without a method or account: none goes to quarantine.
         receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, accounts.list(11).getFirst().getId()), 2);
         receive(cashPurchase(null, null), 3);
         var rows = service.list(query("", null, null, MovementOrigin.CASH_PURCHASE, null), m -> m).page().items();
@@ -362,7 +362,7 @@ class MovementServiceIntegrationTest {
             cashFlow("2027-01-20", "2027-01-22"));
     }
 
-    /** Un tipo que no corresponde a su contenido se aparta: contaría una devolución como un pago. */
+    /** A type that does not match its content is set aside: it would count a refund as a payment. */
     @Test
     void aNoteDisguisedAsAPaymentIsQuarantined() {
         var event = note(SupplierPaymentRegisteredEvent.NoteKind.CREDIT, PurchaseRecordedEvent.Type.PURCHASE, "118.00");
@@ -385,7 +385,7 @@ class MovementServiceIntegrationTest {
             list(query("", LocalDate.parse("2027-01-21"), null, null, null)).page().items());
         assertTrue(list(query("", null, MovementType.EXPENSE, null, null)).page().items().isEmpty());
 
-        // Al elegir una categoría, las demás siguen disponibles en el filtro.
+        // When a category is chosen, the others are still available in the filter.
         var byCategory = list(query("", null, null, null, "Préstamo recibido"));
         assertEquals(List.of("MOV-000001"), byCategory.page().items());
         assertEquals(new BigDecimal("900.00"), byCategory.summary().income());
@@ -433,7 +433,7 @@ class MovementServiceIntegrationTest {
         assertFails(ErrorCode.NOT_FOUND, () -> accounts.update(
             new SaveMoneyAccountCommand(11, bank.getId(), "Ajena", MoneyAccountType.BANK, true)));
 
-        // Desactivada: no admite movimientos nuevos; tampoco una de otra empresa.
+        // Deactivated: it accepts no new movements; nor does one from another company.
         accounts.update(new SaveMoneyAccountCommand(10, bank.getId(), "BHD", MoneyAccountType.BANK, false));
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.requireActive(10, bank.getId(), "account"));
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.requireActive(11, accountId("Caja chica"), "account"));
@@ -444,7 +444,7 @@ class MovementServiceIntegrationTest {
             LocalDate.parse(date)), TODAY);
     }
 
-    /** "inicial → final" de cada cuenta, por nombre. */
+    /** "opening → closing" of each account, by name. */
     private List<String> balances(String from, String to) {
         return accounts.balances(10, from == null ? null : LocalDate.parse(from), to == null ? null : LocalDate.parse(to))
             .stream().map(b -> b.account().getName() + ": " + b.opening() + " → " + b.closing()).toList();
@@ -465,16 +465,16 @@ class MovementServiceIntegrationTest {
         startWith("Caja chica", "50.00", "2027-01-15");
         assertEquals(List.of("Caja chica: 50.00 → 250.00", "Caja general: 1000.00 → 1170.00",
             "Tarjetas por liquidar: null → null"), balances(null, null));
-        // El inicial es el del comienzo del día "from"; "to" se incluye. Caja chica empezó dentro del período.
+        // The opening one is that of the start of day "from"; "to" is included. Caja chica started within the period.
         assertEquals(List.of("Caja chica: 50.00 → 250.00", "Caja general: 1100.00 → 870.00",
             "Tarjetas por liquidar: null → null"), balances("2027-01-12", "2027-01-15"));
-        // Antes del saldo de partida no se sabe cuánto había.
+        // Before the opening balance it is unknown how much there was.
         assertEquals(List.of("Caja chica: null → null", "Caja general: 1000.00 → 1070.00",
             "Tarjetas por liquidar: null → null"), balances("2027-01-01", "2027-01-14"));
         assertEquals(List.of("Caja chica: 250.00 → 250.00", "Caja general: 1170.00 → 1170.00",
             "Tarjetas por liquidar: null → null"), balances("2027-01-21", null));
 
-        // El listado suma las cuentas con saldo y no depende de los demás filtros.
+        // The list adds up the accounts with a balance and does not depend on the other filters.
         var page = list(query("", LocalDate.parse("2027-01-12"), MovementType.EXPENSE, null, null));
         assertEquals(new BigDecimal("1150.00"), AccountBalance.total(page.balances(), AccountBalance::opening));
         assertEquals(new BigDecimal("1420.00"), AccountBalance.total(page.balances(), AccountBalance::closing));
@@ -579,7 +579,7 @@ class MovementServiceIntegrationTest {
         receive(cashPurchase(null, null), 2);
         startWith("Tarjetas por liquidar", "0.00", sale.getIssueDate().toString());
         startWith("Caja chica", "10.00", "2027-01-21");
-        // Sin cuenta no cuenta en ninguna. Un saldo puede quedar negativo.
+        // Without an account it counts in none. A balance may be negative.
         assertEquals(List.of("Caja chica: 10.00 → -70.00", "Caja general: null → null",
             "Tarjetas por liquidar: 0.00 → " + sale.getTotal()), balances(null, null));
     }
@@ -595,7 +595,7 @@ class MovementServiceIntegrationTest {
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> startWith("Caja general", "1.00", "2027-01-26"));
         assertFails(ErrorCode.NOT_FOUND, () -> accounts.startWith(
             new StartingBalanceCommand(11, account.getId(), BigDecimal.TEN, TODAY), TODAY));
-        // Renombrarla no lo borra.
+        // Renaming it does not erase it.
         accounts.update(new SaveMoneyAccountCommand(10, account.getId(), "Caja 1", MoneyAccountType.CASH, true));
         assertTrue(balances(null, null).contains("Caja 1: 20.00 → 20.00"));
     }
@@ -608,7 +608,7 @@ class MovementServiceIntegrationTest {
         assertEquals("Caja principal", service.get(10, movement.getId()).getAccountName());
     }
 
-    /** Como arranca un ambiente que ya tenía movimientos con las cuentas de la lista fija. */
+    /** How an environment that already had movements with the fixed list's accounts starts. */
     @Test
     void migratesTheFixedListOfAccounts() {
         var transfer = register(MovementType.INTERNAL_TRANSFER, null, "Reposición", "50.00", "2027-01-20");

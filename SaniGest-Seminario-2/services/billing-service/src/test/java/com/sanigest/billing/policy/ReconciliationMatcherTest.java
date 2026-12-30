@@ -41,7 +41,7 @@ class ReconciliationMatcherTest {
         var referenced = item("2026-12-01", "500.00", "451823");
         assertEquals(Map.of(first.id(), referenced.id(), second.id(), other.id()),
             suggest(List.of(first, second), List.of(other, referenced)));
-        // "12" no distingue nada: decide la fecha.
+        // "12" does not distinguish anything: the date decides.
         var vague = item("2026-12-15", "80.00", "12");
         var sameDay = item("2026-12-15", "80.00", "99");
         assertEquals(Map.of(vague.id(), sameDay.id()), suggest(List.of(vague), List.of(item("2026-12-02", "80.00", "12"), sameDay)));

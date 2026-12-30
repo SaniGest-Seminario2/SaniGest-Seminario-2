@@ -15,11 +15,11 @@ const common = translator('common')
 const layout = translator('layout')
 
 /**
- * Inicio sin empresa activa, y "Mis empresas" desde el menú de usuario: entrar a una empresa propia o registrar otra.
- * De `pages/onboarding/bienvenida.html`, sin "Acceder como asesor" ni el dashboard de demostración (no hay backend).
+ * Home without an active company, and "Mis empresas" from the user menu: enter one's own company or register another.
+ * From `pages/onboarding/bienvenida.html`, without "Acceder como asesor" or the demo dashboard (there is no backend).
  *
- * No hay opción de "unirse": la invitación llega por correo. Las pendientes sí se muestran, y primero: quien se registró
- * por una suele llegar aquí desde el correo de verificación, en otra pestaña que no conserva el enlace.
+ * There is no option to "join": the invitation arrives by email. The pending ones are shown, and first: whoever signed
+ * up because of one usually gets here from the verification email, in another tab that does not keep the link.
  */
 export function WelcomePage() {
   const { data, error, isLoading, refetch } = useGetMyCompaniesQuery()
@@ -30,7 +30,7 @@ export function WelcomePage() {
   const companies = (data ?? []).filter((c) => c.membershipStatus === 'ACTIVE')
   const hasCompanies = companies.length > 0
 
-  // Una cuenta de SaniGest no registra empresas: si no la han invitado a ninguna, aquí no hay nada que elegir.
+  // A SaniGest account does not register companies: if it has not been invited to any, there is nothing to choose here.
   if (platform && data && invitations && !hasCompanies && pending === 0 && !notice) return <Navigate to="/platform" replace />
 
   return (

@@ -4,7 +4,7 @@ export type LastAccounts = Partial<Record<PaymentMethod, string>>
 
 const key = (companyId: number) => `sanigest.pos-accounts.${companyId}`
 
-/** La última cuenta usada con cada medio de pago, por empresa y en este navegador. Solo es una propuesta. */
+/** The last account used with each payment method, per company and in this browser. It is only a suggestion. */
 export function readLastAccounts(companyId: number): LastAccounts {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(key(companyId)) ?? '{}')
@@ -20,6 +20,6 @@ export function saveLastAccount(companyId: number, method: PaymentMethod, accoun
   try {
     localStorage.setItem(key(companyId), JSON.stringify({ ...readLastAccounts(companyId), [method]: accountId }))
   } catch {
-    // Sin almacenamiento, se elige cada vez.
+    // Without storage, it is chosen each time.
   }
 }

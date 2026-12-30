@@ -2,15 +2,15 @@ import { screen } from '@testing-library/react'
 import { ISSUER } from '@/features/invoices/model/printedTexts'
 import { resources } from '@/shared/i18n'
 
-/** Para las pruebas de un módulo en inglés: los textos que solo son de un idioma y los que quedaron sin traducir. */
+/** For a module's tests in English: the texts that only belong to one language and the ones left untranslated. */
 
-/** Los ejemplos de las plantillas de Excel no salen en pantalla y coinciden con datos de prueba. */
+/** The examples of the Excel templates do not appear on screen and match test data. */
 const textsOf = (language: keyof typeof resources) => new Set(Object.values(resources[language])
   .flatMap((ns) => Object.entries(ns) as [string, string][]).filter(([key]) => !key.startsWith('example_')).map(([, text]) => text))
 const [allSpanish, allEnglish] = [textsOf('es'), textsOf('en')]
 
 export const english = new Set([...allEnglish].filter((text) => !allSpanish.has(text)))
-/** También son datos de prueba: los nombres de un cliente, un almacén y una cuenta. */
+/** They are test data too: the names of a customer, a store and an account. */
 const DATA = ['Consumidor final', 'Almacén principal', 'Tarjetas por liquidar']
 const spanish = new Set([...allSpanish].filter((text) => !allEnglish.has(text) && !text.includes('{{') && !DATA.includes(text)))
 

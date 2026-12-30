@@ -28,9 +28,10 @@ export function CashSessionDetailRoute() {
 }
 
 /**
- * `/cash/sessions/:sessionId`: ficha del turno con sus cobros. Un turno ajeno sin `CASH_SESSIONS_READ` responde 404,
- * igual que uno inexistente: los dos son "Turno no encontrado". El dueño del turno abierto cobra y cierra en
- * `/cash`. En uno ajeno solo se ofrece el arqueo, a OWNER y ADMIN, si venció o no tiene vencimiento.
+ * `/cash/sessions/:sessionId`: the shift's record with its collections. Someone else's shift without
+ * `CASH_SESSIONS_READ` answers 404, same as a nonexistent one: both are "Turno no encontrado". The owner of the open
+ * shift collects and closes in `/cash`. On someone else's only the count is offered, to OWNER and ADMIN, if it
+ * expired or has no expiry.
  */
 function CashSessionDetailPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
@@ -60,7 +61,7 @@ function CashSessionDetailPage() {
   }
   if (!data) return <Spinner />
   const own = canOperate && current?.id === data.id && data.status === 'OPEN'
-  // `current` sin leer: aún no se sabe si es el propio.
+  // `current` not read yet: it is not known whether it is one's own.
   const countable = canCloseOthers && current !== undefined && !own && data.status === 'OPEN' && (data.expired || data.expiresAt === null)
   return (
     <>

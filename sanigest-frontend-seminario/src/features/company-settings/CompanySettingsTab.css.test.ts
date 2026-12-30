@@ -1,10 +1,10 @@
 /// <reference types="node" />
-// Se lee el CSS como texto: los CSS Modules no se aplican en jsdom.
+// The CSS is read as text: CSS Modules are not applied in jsdom.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const css = readFileSync(new URL('./CompanySettingsTab.module.css', import.meta.url), 'utf8')
-const rule = (selector: string) => new RegExp(`\\n${selector.replace(/[.[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
+const rule = (selector: string) => new RegExp(`\\n${selector.replace(/[\\.[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
 
 describe('Configuración: estilos de la maqueta', () => {
   it('el formulario va en una sola columna (`.form-grid` sin columnas)', () => {

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Resume reportes JUnit XML (Surefire, pytest, Vitest): tabla con color en el log, tabla en el Summary y anotaciones.
+"""Summarizes JUnit XML reports (Surefire, pytest, Vitest): colored table in the log, table in the Summary and
+annotations.
 
-    python3 test_report.py "Título" "ruta/**/TEST-*.xml" [más patrones]
+    python3 test_report.py "Title" "path/**/TEST-*.xml" [more patterns]
 
-Solo informa: el resultado del job lo decide el paso que ejecuta las pruebas, así que siempre termina con código 0.
+It only reports: the job's result is decided by the step that runs the tests, so it always exits with code 0.
 """
 
 import glob
@@ -13,13 +14,13 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
 
-MAX_ANNOTATIONS = 10  # GitHub no muestra más por paso
+MAX_ANNOTATIONS = 10  # GitHub does not show more per step
 RESET, BOLD, DIM = "\033[0m", "\033[1m", "\033[90m"
 RED, GREEN, YELLOW, CYAN = "\033[31m", "\033[32m", "\033[33m", "\033[36m"
 
 
 def group_name(path: str) -> str:
-    """Módulo Maven (carpeta que contiene target/) o, si no lo hay, el nombre del reporte."""
+    """Maven module (folder that contains target/) or, if there is none, the report's name."""
     parts = Path(path).parts
     return parts[parts.index("target") - 1] if "target" in parts[1:] else Path(path).stem
 

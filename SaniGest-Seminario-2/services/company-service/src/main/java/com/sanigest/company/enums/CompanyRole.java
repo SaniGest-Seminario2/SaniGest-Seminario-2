@@ -5,7 +5,7 @@ public enum CompanyRole {
     ADMIN,
     BILLER,
     CASHIER,
-    /** Vendedor de mostrador: vende de contado y opera su propio turno de caja. */
+    /** Counter salesperson: sells for cash and operates their own cash register shift. */
     SELLER,
     PURCHASING_MANAGER,
     ACCOUNTANT,

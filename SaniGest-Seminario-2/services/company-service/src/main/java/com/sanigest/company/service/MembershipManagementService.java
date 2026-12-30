@@ -33,22 +33,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Gestión de miembros de una empresa. Cada escritura es una transacción local que:
+ * Management of a company's members. Each write is a local transaction that:
  * <ol>
- *   <li>bloquea con {@code FOR UPDATE}, en orden de id, la membresía del actor y la del objetivo (sin interbloqueos
- *       y sin que la autorización del actor cambie antes del commit);</li>
- *   <li>autoriza al actor con su fila bloqueada (ACTIVE + permiso RBAC) <b>antes</b> de mirar al objetivo, de modo
- *       que un actor sin acceso no averigua si el objetivo existe;</li>
- *   <li>aplica {@link MembershipManagementPolicy} (no sobre sí mismo, OWNER intocable, jerarquía de delegación);</li>
- *   <li>cambia el estado con las transiciones de {@link CompanyMembership} y audita en la misma transacción.</li>
+ *   <li>locks with {@code FOR UPDATE}, in id order, the actor's membership and the target's (no deadlocks
+ *       and without the actor's authorization changing before the commit);</li>
+ *   <li>authorizes the actor with their row locked (ACTIVE + RBAC permission) <b>before</b> looking at the target, so
+ *       that an actor without access does not find out whether the target exists;</li>
+ *   <li>applies {@link MembershipManagementPolicy} (not on oneself, untouchable OWNER, delegation hierarchy);</li>
+ *   <li>changes the status with {@link CompanyMembership}'s transitions and audits in the same transaction.</li>
  * </ol>
- * Las operaciones repetidas son idempotentes (suspender a un suspendido, etc.): devuelven el estado actual sin
- * escribir ni auditar. Suspender o dar de baja solo afecta a esta empresa.
+ * Repeated operations are idempotent (suspending someone suspended, etc.): they return the current status without
+ * writing or auditing. Suspending or removing only affects this company.
  */
 @Service
 public class MembershipManagementService {
 
-    /** Tope de miembros sobre los que se busca por texto (cuatro lotes a User Service). Holgado para una pyme. */
+    /** Cap on the members searched by text (four batches to User Service). Ample for a small business. */
     public static final int MAX_SEARCH_CANDIDATES = 2_000;
 
     static final String MEMBER_NOT_FOUND = "Miembro no encontrado";
@@ -84,8 +84,8 @@ public class MembershipManagementService {
     }
 
     /**
-     * Página de miembros restringida a {@code userIds} (los que coincidieron con la búsqueda en User Service).
-     * Vuelve a autorizar: entre la búsqueda y esta consulta el actor pudo perder el permiso.
+     * Page of members restricted to {@code userIds} (the ones that matched the search in User Service).
+     * It authorizes again: between the search and this query the actor may have lost the permission.
      */
     @Transactional(readOnly = true)
     public PageResult<MembershipView> list(Long companyId, UUID actorId, MemberQuery query, Collection<UUID> userIds) {
@@ -99,10 +99,10 @@ public class MembershipManagementService {
     }
 
     /**
-     * IDs de usuario que cumplen los filtros de estado y rol: los candidatos que se envían a User Service para buscar
-     * por nombre o correo. Autoriza antes de leer, para no enviar IDs de una empresa ajena.
+     * User IDs that match the status and role filters: the candidates sent to User Service to search by name or
+     * email. It authorizes before reading, so as not to send IDs from someone else's company.
      *
-     * @throws ServiceException INVALID_ARGUMENT si hay más de {@link #MAX_SEARCH_CANDIDATES} candidatos
+     * @throws ServiceException INVALID_ARGUMENT if there are more than {@link #MAX_SEARCH_CANDIDATES} candidates
      */
     @Transactional(readOnly = true)
     public List<UUID> searchCandidates(Long companyId, UUID actorId, MemberQuery query) {
@@ -184,7 +184,7 @@ public class MembershipManagementService {
         return saveAndAudit(target, companyId, actorId, AuditAction.MEMBER_REACTIVATED);
     }
 
-    /** Baja lógica (INACTIVE). Idempotente: una baja repetida devuelve el estado actual. */
+    /** Soft removal (INACTIVE). Idempotent: a repeated removal returns the current status. */
     @Transactional
     public MembershipView remove(Long companyId, UUID actorId, UUID targetUserId) {
         var locked = lock(companyId, actorId, targetUserId, CompanyPermission.MEMBERS_REMOVE);
@@ -198,10 +198,10 @@ public class MembershipManagementService {
     }
 
     /**
-     * Transfiere la propiedad (modelo de un único OWNER). Solo el OWNER activo; el destino debe ser un miembro ACTIVE.
-     * En una transacción: bloquea la empresa (serializa transferencias), degrada al OWNER actual a ADMIN y
-     * <b>después</b> promueve al destino (el índice único parcial de OWNER se comprueba por sentencia), y actualiza la
-     * proyección {@code companies.owner_id}.
+     * Transfers ownership (single OWNER model). Only the active OWNER; the target must be an ACTIVE member.
+     * In one transaction: it locks the company (it serializes transfers), demotes the current OWNER to ADMIN and
+     * <b>then</b> promotes the target (OWNER's partial unique index is checked per statement), and updates the
+     * {@code companies.owner_id} projection.
      */
     @Transactional
     public OwnershipTransfer transferOwnership(Long companyId, UUID actorId, UUID newOwnerId) {
@@ -209,7 +209,7 @@ public class MembershipManagementService {
         var locked = lock(companyId, actorId, newOwnerId, CompanyPermission.COMPANY_OWNERSHIP_TRANSFER);
         CompanyMembership current = locked.actorMembership();
         if (current.getRole() != CompanyRole.OWNER) {
-            // Defensa en profundidad: el permiso ya es exclusivo del OWNER.
+            // Defense in depth: the permission is already exclusive to the OWNER.
             throw CompanyAuthorizationService.denied();
         }
         if (actorId.equals(newOwnerId)) {
@@ -250,8 +250,9 @@ public class MembershipManagementService {
     }
 
     /**
-     * Bloquea actor y objetivo en una sola consulta ordenada y autoriza al actor con su fila bloqueada. Un actor sin
-     * membresía ACTIVE o sin el permiso recibe la denegación genérica, exista o no el objetivo.
+     * Locks actor and target in a single ordered query and authorizes the actor with their row locked. An actor
+     * without an ACTIVE membership or without the permission gets the generic denial, whether the target exists or
+     * not.
      */
     private Locked lock(Long companyId, UUID actorId, UUID targetUserId, CompanyPermission permission) {
         if (actorId == null) {
@@ -274,7 +275,7 @@ public class MembershipManagementService {
 
     private record Locked(CompanyAccess actor, CompanyMembership actorMembership, CompanyMembership target) {
 
-        /** @param excludeInactive {@code true} si una baja (INACTIVE) cuenta como inexistente para la operación */
+        /** @param excludeInactive {@code true} if a removed one (INACTIVE) counts as nonexistent for the operation */
         CompanyMembership requireTarget(boolean excludeInactive) {
             if (target == null || (excludeInactive && target.getStatus() == MembershipStatus.INACTIVE)) {
                 throw notFound();

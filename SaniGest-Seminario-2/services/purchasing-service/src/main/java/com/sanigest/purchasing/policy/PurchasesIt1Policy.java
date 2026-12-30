@@ -21,10 +21,10 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Cómo se reparten las compras y las retenciones en las casillas del IT-1 (docs/tax-report-it1.md). Sin acceso a datos. */
+/** How the purchases and the withholdings are split among the IT-1's boxes (docs/tax-report-it1.md). Without data access. */
 public final class PurchasesIt1Policy {
 
-    /** Comprobante de compras: el proveedor no está registrado como contribuyente. */
+    /** Purchase receipt: the supplier is not registered as a taxpayer. */
     private static final Set<String> INFORMAL = Set.of("B11", "E41");
     private static final BigDecimal REDUCED = new BigDecimal("16");
     private static final int COMPANY_TAX_ID = 9;
@@ -34,7 +34,7 @@ public final class PurchasesIt1Policy {
 
     private PurchasesIt1Policy() {}
 
-    /** @param report el 606 armado con {@code source} */
+    /** @param report the 606 built with {@code source} */
     public static PurchasesIt1 build(Report606 report, Report606Policy.Source source) {
         var sent = report.rows().stream().filter(r -> r.kind() != Kind.WITHHOLDING && r.problems().isEmpty()).toList();
         BigDecimal leftOut = report.rows().stream().filter(r -> r.kind() != Kind.WITHHOLDING && !r.problems().isEmpty())
@@ -50,7 +50,7 @@ public final class PurchasesIt1Policy {
             .reduce(NONE, Split::plus);
     }
 
-    /** Un registro no dice qué ITBIS es de sus servicios: se reparte según el importe. */
+    /** A document does not say which ITBIS belongs to its services: it is split according to the amount. */
     private static Split split(BigDecimal itbis, BigDecimal services, BigDecimal invoiced) {
         BigDecimal ofServices = share(itbis, services, invoiced);
         return new Split(itbis.subtract(ofServices), ofServices);
@@ -82,9 +82,9 @@ public final class PurchasesIt1Policy {
     }
 
     /**
-     * Todo el ITBIS: a una persona física por sus servicios, a un informal por sus bienes o a un acogido al RST. SaniGest no
-     * sabe quién está en el RST: lo está una empresa, o quien vende bienes con comprobante de crédito fiscal, porque a los demás
-     * no se les retiene.
+     * All the ITBIS: from a natural person for their services, from an informal supplier for their goods or from one under the
+     * RST. SaniGest does not know who is under the RST: it is a company, or whoever sells goods with a tax credit receipt,
+     * because nothing is withheld from the others.
      */
     private static void full(Purchase purchase, BigDecimal amount, Supplier supplier, Map<Box, BigDecimal> boxes) {
         boolean informal = purchase.getNcf() != null && INFORMAL.contains(purchase.getNcf().substring(0, 3));
@@ -98,7 +98,7 @@ public final class PurchasesIt1Policy {
         boxes.merge(informal ? Box.INFORMAL_18 : Box.SIMPLIFIED_18, byRate.subtract(reduced), BigDecimal::add);
     }
 
-    /** El ITBIS facturado al 16 %. */
+    /** The ITBIS invoiced at 16 %. */
     private static BigDecimal reducedItbis(Purchase p) {
         if (p.getExpenseItbisRate() != null) return isReduced(p.getExpenseItbisRate()) ? p.getItbis() : PurchaseCalculator.ZERO;
         return p.getLines().stream().filter(l -> isReduced(l.getItbisRate())).map(PurchaseLine::getItbis)

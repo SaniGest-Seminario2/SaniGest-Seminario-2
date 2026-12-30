@@ -1,7 +1,7 @@
-# Las plantillas de correo se renderizan tal cual: su fin de línea forma parte del contenido probado (texto plano con
-# LF). Sin esta regla, core.autocrlf=true en Windows las convierte a CRLF y las pruebas de renderizado fallan.
+# Email templates are rendered as they are: their line endings are part of the tested content (plain text with LF).
+# Without this rule, core.autocrlf=true on Windows converts them to CRLF and the rendering tests fail.
 SaniGest-Seminario-2/services/notification-service/src/main/resources/templates/** text eol=lf
 
-# Scripts ejecutados dentro de contenedores Linux: siempre LF.
+# Scripts run inside Linux containers: always LF.
 *.sh text eol=lf
 Caddyfile text eol=lf

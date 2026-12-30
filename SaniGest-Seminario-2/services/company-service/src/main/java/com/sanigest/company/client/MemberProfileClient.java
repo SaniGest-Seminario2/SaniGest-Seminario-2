@@ -26,19 +26,19 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
 /**
- * Lee nombre y correo de miembros en User Service ({@code GetUserProfiles}), propagando el JWT del usuario.
+ * Reads members' name and email from User Service ({@code GetUserProfiles}), propagating the user's JWT.
  * <p>
- * Solo se invoca con IDs de una empresa sobre la que el actor ya pasó {@code MEMBERS_READ}: User Service no conoce
- * las empresas y confía en esa autorización previa. Es una llamada remota bloqueante con deadline: invocarla fuera
- * de transacciones. Divide los IDs en lotes del máximo que acepta User Service. Lectura: no se cachea, porque el
- * nombre y el correo pueden cambiar y el listado debe mostrar el valor actual.
+ * It is only invoked with IDs from a company for which the actor already passed {@code MEMBERS_READ}: User Service
+ * does not know the companies and trusts that prior authorization. It is a blocking remote call with a deadline:
+ * call it outside transactions. It splits the IDs into batches of the maximum User Service accepts. Read: it is
+ * not cached, because the name and the email may change and the list must show the current value.
  */
 @Component
 public class MemberProfileClient {
 
     private static final Logger log = LoggerFactory.getLogger(MemberProfileClient.class);
 
-    /** Igual a {@code UserProfileService.MAX_IDS} de User Service. */
+    /** Same as User Service's {@code UserProfileService.MAX_IDS}. */
     static final int BATCH_SIZE = 500;
 
     private final UserServiceClient client;
@@ -55,10 +55,11 @@ public class MemberProfileClient {
     }
 
     /**
-     * Perfiles de los IDs dados que existen y, si {@code text} no es nulo, coinciden con él.
+     * Profiles of the given IDs that exist and, if {@code text} is not null, match it.
      *
-     * @return mapa por ID; los usuarios inexistentes o que no coinciden no aparecen
-     * @throws ServiceException UNAVAILABLE / DEADLINE_EXCEEDED si User Service no responde; INTERNAL en otro caso
+     * @return map by ID; users that do not exist or do not match do not appear
+     * @throws ServiceException UNAVAILABLE / DEADLINE_EXCEEDED if User Service does not respond; INTERNAL
+     * otherwise
      */
     public Map<UUID, MemberProfile> find(Collection<UUID> userIds, String text) {
         var result = new HashMap<UUID, MemberProfile>();

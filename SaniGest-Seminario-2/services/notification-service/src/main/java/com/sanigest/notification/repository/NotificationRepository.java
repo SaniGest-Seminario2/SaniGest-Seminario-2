@@ -15,30 +15,30 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
- * Persistencia de {@link Notification}. Las consultas por estado son siempre paginadas.
+ * Persistence of {@link Notification}. The queries by status are always paginated.
  * <p>
- * Un evento puede originar varias entregas (distintos tipos, canales o destinatarios), por eso la búsqueda
- * por {@code sourceEventId} devuelve una lista; la entrega concreta es única por
+ * An event can cause several deliveries (different types, channels or recipients), so the lookup by
+ * {@code sourceEventId} returns a list; the specific delivery is unique by
  * {@code (sourceEventId, type, channel, recipient)}.
  * <p>
- * Las operaciones del Delivery Worker (reclamación, recuperación de leases y transiciones con fencing token) están en
+ * The Delivery Worker's operations (claiming, lease recovery and transitions with a fencing token) are in
  * {@link NotificationRepositoryCustom}.
  */
 public interface NotificationRepository extends JpaRepository<Notification, UUID>, NotificationRepositoryCustom {
 
-    /** Entregas derivadas de un evento. Cardinalidad pequeña y acotada por la unicidad de la entrega. */
+    /** Deliveries derived from an event. Small cardinality, bounded by the delivery's uniqueness. */
     List<Notification> findBySourceEventIdOrderByCreatedAtAscIdAsc(UUID sourceEventId);
 
-    /** La entrega identificada por la restricción única. {@code recipient} debe estar normalizado. */
+    /** The delivery identified by the unique constraint. {@code recipient} must be normalized. */
     Optional<Notification> findBySourceEventIdAndTypeAndChannelAndRecipient(
         UUID sourceEventId, NotificationType type, NotificationChannel channel, String recipient);
 
     Page<Notification> findByStatus(NotificationStatus status, Pageable pageable);
 
     /**
-     * Notificaciones en {@code status} con {@code nextAttemptAt <= now}, en el orden del índice
-     * {@code idx_notifications_pending}. Solo lectura y diagnóstico: el Delivery Worker reclama con
-     * {@link NotificationRepositoryCustom#claim}.
+     * Notifications in {@code status} with {@code nextAttemptAt <= now}, in the order of the
+     * {@code idx_notifications_pending} index. Read-only and diagnosis: the Delivery Worker claims
+     * with {@link NotificationRepositoryCustom#claim}.
      */
     List<Notification> findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAscCreatedAtAscIdAsc(
         NotificationStatus status, Instant now, Pageable pageable);

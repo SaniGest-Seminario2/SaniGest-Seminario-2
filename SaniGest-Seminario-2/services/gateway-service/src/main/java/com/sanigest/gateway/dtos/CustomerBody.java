@@ -3,8 +3,8 @@ package com.sanigest.gateway.dtos;
 import java.time.Instant;
 
 /**
- * Cliente en las respuestas REST. Los campos opcionales sin valor se devuelven como {@code null}. {@code createdBy} es
- * el UUID interno del usuario que lo registró; {@code version} se envía de vuelta al editar.
+ * Customer in REST responses. Optional fields without a value are returned as {@code null}. {@code createdBy} is the
+ * internal UUID of the user who recorded it; {@code version} is sent back when editing.
  */
 public record CustomerBody(
     String id,
@@ -29,7 +29,7 @@ public record CustomerBody(
     Instant updatedAt,
     long version
 ) {
-    /** Sin datos personales: un log accidental no debe registrar documento, correo, teléfonos ni dirección. */
+    /** No personal data: an accidental log must not record document, email, phone numbers or address. */
     @Override
     public String toString() {
         return "CustomerBody[id=" + id + ", companyId=" + companyId + "]";

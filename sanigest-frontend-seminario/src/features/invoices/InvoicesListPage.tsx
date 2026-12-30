@@ -50,7 +50,7 @@ const COLUMNS: readonly Column<InvoiceSummary>[] = [
   { key: 'status', header: doc('status'), render: (i) => (
     <>
       <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} annulled={isAnnulled(i)} />
-      {/* Aceptada es lo normal: solo se muestra lo que falta o hay que resolver. */}
+      {/* Accepted is the normal case: only what is missing or must be resolved is shown. */}
       {i.electronicStatus && i.electronicStatus !== 'ACCEPTED' && <> <ElectronicStatusBadge status={i.electronicStatus} /></>}
     </>
   ) },
@@ -60,7 +60,7 @@ export function InvoicesListRoute() {
   return <InvoicesGuard need="read"><InvoicesListPage /></InvoicesGuard>
 }
 
-/** `#facturacion` de la maqueta (pages/facturacion.html): listado paginado y filtrado en el servidor. */
+/** `#facturacion` of the mockup (pages/facturacion.html): list paginated and filtered on the server. */
 function InvoicesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canCreate, canSeeTotals, createBlockedReason } = useInvoicesAccess()
@@ -71,7 +71,7 @@ function InvoicesListPage() {
   const { data, error, isFetching, refetch } = useGetInvoicesQuery(rangeError ? skipToken : {
     companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, ...list.filters, from, to,
   })
-  // Lo llevan el alta y la ficha para volver al listado con los mismos filtros.
+  // Creation and record carry it so as to return to the list with the same filters.
   const fromList: FromList = { from: location.pathname + location.search }
 
   return (
@@ -105,7 +105,7 @@ function InvoicesListPage() {
           </>
         )}
         filterError={rangeError}
-        // Sin el "Sin conexión al backend" de la maqueta: solo se avisa cuando los datos son simulados.
+        // Without the mockup's "Sin conexión al backend": it is only reported when the data is simulated.
         note={featureFlags.mockInvoices && <Badge tone="info">{MOCK_BADGE}</Badge>}
         columns={COLUMNS}
         rowKey={(i) => i.id}
@@ -125,8 +125,8 @@ function InvoicesListPage() {
 }
 
 /**
- * "+ Nueva factura". Con `INVOICES_CREATE` pero sin poder leer clientes o productos, no se ofrece y se explica por qué
- * (el servidor respondería 403 al guardar).
+ * "+ Nueva factura". With `INVOICES_CREATE` but unable to read customers or products, it is not offered and the reason
+ * is explained (the server would answer 403 when saving).
  */
 function CreateAction({ canCreate, blockedReason, fromList }: { canCreate: boolean; blockedReason: string | null; fromList: FromList }) {
   if (canCreate) return <LinkButton variant="primary" to="/invoices/new" state={fromList}>{t('newInvoiceAction')}</LinkButton>
@@ -134,8 +134,8 @@ function CreateAction({ canCreate, blockedReason, fromList }: { canCreate: boole
 }
 
 /**
- * Indicadores de **todas** las facturas emitidas del filtro (no solo la página). Los borradores no suman: con
- * `status=DRAFT` llegan en cero, y se muestran atenuados con la nota.
+ * Indicators of **all** the issued invoices in the filter (not only the page). Drafts do not add up: with
+ * `status=DRAFT` they arrive as zero, and are shown dimmed with the note.
  */
 function Summary({ summary, draftsOnly }: { summary: InvoicesTotals | undefined; draftsOnly: boolean }) {
   const money = (value: string | undefined) => value && formatMoney(value)

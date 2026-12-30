@@ -84,7 +84,7 @@ class UserProvisioningServiceTest {
                 LAST_NAME,
                 EMAIL,
                 true);
-        // El UUID lo asigna JPA al persistir; en las pruebas unitarias se fija para poder auditar.
+        // JPA assigns the UUID when persisting; in the unit tests it is set so that it can be audited.
         org.springframework.test.util.ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
         return user;
     }

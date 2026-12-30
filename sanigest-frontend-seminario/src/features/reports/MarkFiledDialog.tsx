@@ -18,12 +18,12 @@ const common = translator('common')
 
 type Props = TaxReportParams & {
   form: TaxForm
-  /** Solo donde se ven varias empresas a la vez. */
+  /** Only where several companies are seen at once. */
   companyName?: string
   onClose: () => void
 }
 
-/** Se monta al abrirlo. Requiere `REPORTS_EXPORT`. */
+/** It is mounted on opening. It requires `REPORTS_EXPORT`. */
 export function MarkFiledDialog({ companyId, month, form, companyName, onClose }: Props) {
   const today = todayIso()
   const first = firstFilingDay(month)

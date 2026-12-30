@@ -5,8 +5,8 @@ import com.sanigest.purchasing.enums.WithholdingConcept;
 import java.math.BigDecimal;
 
 /**
- * Lo que se retiene en un pago: el concepto y la base de cada impuesto; los importes los calcula el servicio con la tasa
- * vigente en la fecha del pago. {@link #NONE} si no se retiene.
+ * What is withheld in a payment: the concept and the base of each tax; the service calculates the amounts with the rate
+ * in effect on the payment's date. {@link #NONE} if nothing is withheld.
  */
 public record WithholdingCommand(WithholdingConcept isrConcept, BigDecimal isrBase, WithholdingConcept itbisConcept,
     BigDecimal itbisBase) {
@@ -17,7 +17,7 @@ public record WithholdingCommand(WithholdingConcept isrConcept, BigDecimal isrBa
         return equals(NONE);
     }
 
-    /** Sin importes. */
+    /** No amounts. */
     @Override
     public String toString() {
         return "WithholdingCommand[isr=" + isrConcept + ", itbis=" + itbisConcept + "]";

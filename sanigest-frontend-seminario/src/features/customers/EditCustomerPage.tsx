@@ -43,7 +43,7 @@ function EditCustomerPage({ id }: { id: string }) {
   if (editor.isGone) {
     content = <RecordNotFound text={NOT_FOUND} listPath={listPath} />
   } else if (editor.record) {
-    // La `key` remonta el formulario al cargar otra versión.
+    // The `key` remounts the form when another version is loaded.
     content = (
       <CustomerForm key={editor.record.version} mode="edit" defaultValues={toCustomerFormValues(editor.record)}
         onSubmit={editor.submit} onCancel={editor.cancel} notice={editor.notice} />

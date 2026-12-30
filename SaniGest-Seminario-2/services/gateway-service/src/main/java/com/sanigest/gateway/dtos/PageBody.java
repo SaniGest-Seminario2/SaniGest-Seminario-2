@@ -2,5 +2,5 @@ package com.sanigest.gateway.dtos;
 
 import java.util.List;
 
-/** Página de resultados: {@code page} en base 0. */
+/** Page of results: {@code page} 0-based. */
 public record PageBody<T>(List<T> items, int page, int size, long totalElements, int totalPages) {}

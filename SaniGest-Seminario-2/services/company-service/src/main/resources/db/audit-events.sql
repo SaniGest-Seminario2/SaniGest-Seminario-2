@@ -1,6 +1,6 @@
--- audit_events: auditoria de negocio append-only. Idempotente; se ejecuta en cada arranque tras la DDL de Hibernate.
--- El cuerpo de la funcion usa comillas simples (no $$) porque el separador de spring.sql.init no reconoce el
--- dollar quoting; las comillas internas van duplicadas.
+-- audit_events: append-only business audit. Idempotent; it runs on each startup after Hibernate's DDL.
+-- The function's body uses single quotes (not $$) because the spring.sql.init splitter does not recognize dollar
+-- quoting; the inner quotes are doubled.
 
 CREATE OR REPLACE FUNCTION audit_events_reject_change() RETURNS trigger LANGUAGE plpgsql AS '
 BEGIN
@@ -22,8 +22,8 @@ ALTER TABLE audit_events
     DROP CONSTRAINT IF EXISTS ck_audit_events_outcome,
     ADD CONSTRAINT ck_audit_events_outcome CHECK (outcome IN ('SUCCESS'));
 
--- Hibernate crea audit_events_action_check al crear la tabla y ddl-auto=update no lo amplia cuando AuditAction crece:
--- se sustituye por esta restriccion propia (no destructivo: solo admite valores nuevos).
+-- Hibernate creates audit_events_action_check when creating the table and ddl-auto=update does not extend it when
+-- AuditAction grows: it is replaced with this constraint of our own (not destructive: it only accepts new values).
 ALTER TABLE audit_events
     DROP CONSTRAINT IF EXISTS audit_events_action_check,
     DROP CONSTRAINT IF EXISTS ck_audit_events_action,

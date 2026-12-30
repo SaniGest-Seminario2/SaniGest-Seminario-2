@@ -31,13 +31,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Recepciones de mercancía de una compra registrada. No autoriza: lo hace {@link ReceptionFacade}. La recepción, el
- * estado de la compra y el movimiento de existencias (outbox) se guardan en la misma transacción.
+ * Receipts of goods of a registered purchase. It does not authorize: {@link ReceptionFacade} does. The receipt, the
+ * purchase's status and the stock movement (outbox) are saved in the same transaction.
  */
 @Service
 public class ReceptionService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa, si es un borrador, un gasto o un activo, o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company, if it is a draft, an expense or an asset, or if the id is not a UUID. */
     public static final String NOT_FOUND = "La compra no existe en la empresa o no admite recepciones";
     static final String ALREADY_COMPLETE = "La mercancía de la compra ya se recibió completa";
     static final String VERSION_CONFLICT = "La compra cambió; revisa lo pendiente antes de registrar la recepción";
@@ -66,9 +66,9 @@ public class ReceptionService {
     }
 
     /**
-     * Registra la recepción con la compra bloqueada ({@code FOR UPDATE}): dos recepciones simultáneas se serializan y la
-     * segunda ve lo pendiente y la versión nuevos, así que nunca se recibe más de lo comprado. Primero el conflicto (ya
-     * completa o versión vieja, 409); después fecha y cantidades (400).
+     * Records the receipt with the purchase locked ({@code FOR UPDATE}): two simultaneous receipts are serialized and
+     * the second one sees the new pending quantity and version, so more than what was purchased is never received. First
+     * the conflict (already complete or old version, 409); then date and quantities (400).
      */
     @Transactional
     public ReceptionResult register(RegisterReceptionCommand command, UUID actorId, String actorName, LocalDate today) {
@@ -101,7 +101,7 @@ public class ReceptionService {
         return new ReceptionResult(reception, PurchaseReceptions.of(purchase, all));
     }
 
-    /** Líneas a guardar, con el nombre del producto en la compra; cada una dentro de lo pendiente. */
+    /** Lines to save, with the product's name in the purchase; each one within what is pending. */
     private static List<PurchaseReceptionLine> lines(RegisterReceptionCommand command, PurchaseReceptions current,
             LocalDate today) {
         var errors = new ValidationErrors();

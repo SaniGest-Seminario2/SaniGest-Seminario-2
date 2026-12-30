@@ -5,8 +5,8 @@ import { Spinner } from '@/shared/ui'
 import { usePayablesAccess } from './model/payablesAccess'
 
 /**
- * Rutas de cuentas por pagar: detrás de VITE_FEATURE_PAYABLES (apagado responde "Página no encontrada") y de
- * `PAYABLES_READ`. El backend volverá a autorizar; esto solo evita mostrar lo que fallaría.
+ * Accounts payable routes: behind VITE_FEATURE_PAYABLES (off, it answers "Página no encontrada") and
+ * `PAYABLES_READ`. The backend will authorize again; this only avoids showing what would fail.
  */
 export function PayablesGuard({ children }: { children: ReactNode }) {
   const { canRead, isLoading } = usePayablesAccess()

@@ -17,7 +17,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
-/** Asignar un proveedor es fail-closed; mostrar su nombre es opcional. */
+/** Assigning a supplier is fail-closed; showing its name is optional. */
 class SupplierClientTest {
 
     private static final String TOKEN = "Bearer t";

@@ -3,39 +3,39 @@ package com.sanigest.messaging.kafka.contract;
 import java.util.concurrent.CompletionStage;
 
 /**
- * Publicación y suscripción de eventos. Todas las variantes de {@code publish} devuelven un
- * {@link CompletionStage} que se completa solo cuando Kafka confirma el registro según la configuración del
- * productor ({@code acks}), o de forma excepcional si la publicación falla.
+ * Publishing and subscribing to events. All the {@code publish} variants return a {@link CompletionStage}
+ * that completes only when Kafka confirms the record according to the producer's configuration
+ * ({@code acks}), or exceptionally if publishing fails.
  */
 public interface MessagingService extends AutoCloseable {
 
-    /** Publica el evento serializado como JSON usando {@code event.id()} como clave de Kafka. */
+    /** Publishes the event serialized as JSON using {@code event.id()} as the Kafka key. */
     CompletionStage<Void> publish(String topic, DomainEvent event);
 
     /**
-     * Publica el evento serializado como JSON con una clave de partición explícita. Conserva {@code event.id()}
-     * en el payload y lo añade como cabecera {@value #EVENT_ID_HEADER}.
+     * Publishes the event serialized as JSON with an explicit partition key. It keeps {@code event.id()} in the
+     * payload and adds it as the {@value #EVENT_ID_HEADER} header.
      */
     CompletionStage<Void> publish(String topic, String partitionKey, DomainEvent event);
 
     /**
-     * Publica un evento ya serializado (por ejemplo, desde un outbox) sin volver a serializarlo: el valor del
-     * registro es exactamente {@code jsonPayload}. El JSON debe ser un objeto; si no lo es, el resultado falla
-     * con {@link IllegalArgumentException} y no se envía nada. {@code eventId} se añade como cabecera
-     * {@value #EVENT_ID_HEADER} y no se genera ningún identificador nuevo.
+     * Publishes an already serialized event (for example, from an outbox) without serializing it again: the
+     * record's value is exactly {@code jsonPayload}. The JSON must be an object; if it is not, the result
+     * fails with {@link IllegalArgumentException} and nothing is sent. {@code eventId} is added as the
+     * {@value #EVENT_ID_HEADER} header and no new identifier is generated.
      */
     CompletionStage<Void> publishSerialized(String topic, String partitionKey, String eventId, String jsonPayload);
 
     <T extends DomainEvent> Subscription subscribe(String topic, Class<T> eventType, EventHandler<T> handler);
 
     /**
-     * Suscribe un {@link RecordHandler} que recibe cada registro sin deserializar y con su metadata (topic,
-     * partición, offset, cabeceras). Confirma el offset solo cuando el handler termina correctamente y, ante un
-     * fallo, pausa únicamente esa partición con backoff exponencial y jitter, sin bloquear el polling. El
-     * consumidor se crea en su propio hilo y se reintenta si el broker no está disponible al arrancar.
+     * Subscribes a {@link RecordHandler} that receives each record without deserializing and with its metadata
+     * (topic, partition, offset, headers). It commits the offset only when the handler finishes correctly and,
+     * on a failure, pauses only that partition with exponential backoff and jitter, without blocking the
+     * polling. The consumer is created on its own thread and retried if the broker is not available at startup.
      * <p>
-     * Método por defecto para no romper otras implementaciones de esta interfaz; {@code KafkaMessagingService}
-     * lo implementa.
+     * Default method so as not to break other implementations of this interface; {@code KafkaMessagingService}
+     * implements it.
      */
     default Subscription subscribeRecords(String topic, ConsumerOptions options, RecordHandler handler) {
         throw new UnsupportedOperationException("subscribeRecords no está soportado por esta implementación");
@@ -43,6 +43,6 @@ public interface MessagingService extends AutoCloseable {
 
     @Override void close();
 
-    /** Cabecera Kafka con el identificador del evento (UTF-8). */
+    /** Kafka header with the event's identifier (UTF-8). */
     String EVENT_ID_HEADER = "event-id";
 }

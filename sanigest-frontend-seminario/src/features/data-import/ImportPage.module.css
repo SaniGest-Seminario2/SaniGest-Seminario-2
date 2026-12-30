@@ -1,6 +1,6 @@
 .panel {
   display: grid;
-  /* La tabla ancha se desplaza dentro del panel en vez de ensancharlo. */
+  /* The wide table scrolls inside the panel instead of widening it. */
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }

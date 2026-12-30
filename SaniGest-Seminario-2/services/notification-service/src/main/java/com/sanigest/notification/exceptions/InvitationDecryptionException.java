@@ -4,10 +4,10 @@ import java.util.Objects;
 import com.sanigest.notification.enums.DecryptionFailure;
 
 /**
- * No se pudo recuperar el token de una invitación. Uso interno: nunca se expone por HTTP ni gRPC.
+ * An invitation's token could not be recovered. Internal use: it is never exposed over HTTP or gRPC.
  * <p>
- * El mensaje es fijo por {@link DecryptionFailure} y no incluye tokens, claves, nonces, texto cifrado, AAD ni
- * correos. No se encadena la causa criptográfica: no aporta diagnóstico y podría acabar en un log.
+ * The message is fixed per {@link DecryptionFailure} and does not include tokens, keys, nonces, ciphertext,
+ * AAD or emails. The cryptographic cause is not chained: it adds no diagnosis and could end up in a log.
  */
 public class InvitationDecryptionException extends RuntimeException {
 

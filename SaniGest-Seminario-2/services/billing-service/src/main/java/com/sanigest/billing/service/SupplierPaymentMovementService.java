@@ -17,9 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Copia local de los pagos a proveedores, las compras de contado y el dinero que mueven las notas de proveedores
- * ({@code supplier_payment_movements}), que son de Purchasing Service y llegan por Kafka. Purchasing no comprueba la cuenta: una que no es de la empresa se guarda como
- * {@code null} (sin especificar). Un pago es inmutable: la clave primaria {@code payment_id} descarta las reentregas.
+ * Local copy of the supplier payments, the cash purchases and the money moved by supplier notes
+ * ({@code supplier_payment_movements}), which belong to Purchasing Service and arrive over Kafka. Purchasing does not check the account: one that does not belong to
+ * the company is stored as {@code null} (unspecified). A payment is immutable: the primary key {@code payment_id} discards redeliveries.
  */
 @Service
 public class SupplierPaymentMovementService {
@@ -27,15 +27,15 @@ public class SupplierPaymentMovementService {
     static final String PURCHASE = "Compras de mercancía";
     static final String OTHER_EXPENSE = "Otros gastos";
     static final String OTHER_ASSET = "Otros activos";
-    /** Etiquetas de {@code ExpenseCategory} de Purchasing Service, como en la pantalla de compras. */
+    /** Labels of Purchasing Service's {@code ExpenseCategory}, as on the purchases screen. */
     static final Map<String, String> EXPENSES = Map.of("ELECTRICITY", "Electricidad", "RENT", "Alquiler",
         "TELECOM", "Internet y telefonía", "TRANSPORT", "Transporte", "MAINTENANCE", "Mantenimiento",
         "ADVERTISING", "Publicidad", "PROFESSIONAL_SERVICES", "Servicios profesionales", "OTHER", OTHER_EXPENSE);
-    /** Etiquetas de {@code AssetCategory}. */
+    /** Labels of {@code AssetCategory}. */
     static final Map<String, String> ASSETS = Map.of("IT_EQUIPMENT", "Equipos informáticos",
         "FURNITURE", "Mobiliario", "MACHINERY", "Maquinaria", "VEHICLES", "Vehículos", "OTHER", OTHER_ASSET);
 
-    /** Dinero que un proveedor devuelve con una nota de crédito; el de un activo es de inversión en el flujo de efectivo. */
+    /** Money a supplier refunds with a credit note; an asset's is investing in the cash flow. */
     static final String REFUND = "Devoluciones de proveedores";
     public static final String ASSET_REFUND = "Devoluciones de activos";
 
@@ -47,7 +47,7 @@ public class SupplierPaymentMovementService {
         this.clock = clock;
     }
 
-    /** @return {@code false} si el pago ya estaba registrado */
+    /** @return {@code false} if the payment was already recorded */
     @Transactional
     public boolean apply(SupplierPaymentRegisteredEvent event) {
         var data = event.data();
@@ -84,7 +84,7 @@ public class SupplierPaymentMovementService {
             .update() == 1;
     }
 
-    /** Una categoría desconocida (más nueva que este servicio) se agrupa en "Otros". */
+    /** An unknown category (newer than this service) is grouped under "Otros". */
     static String category(SupplierPaymentRegisteredEvent.Data data) {
         if (data.noteKind() == NoteKind.CREDIT) {
             return data.purchaseType() == PurchaseRecordedEvent.Type.ASSET ? ASSET_REFUND : REFUND;
@@ -96,7 +96,7 @@ public class SupplierPaymentMovementService {
         };
     }
 
-    /** Guarda las coordenadas de un mensaje inválido para revisión. Repetirlo no hace nada. */
+    /** Stores the coordinates of an invalid message for review. Repeating it does nothing. */
     @Transactional
     public void quarantine(String topic, int partition, long offset, String eventId, String reason) {
         jdbc.sql("""

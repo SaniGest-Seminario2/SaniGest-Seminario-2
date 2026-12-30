@@ -30,8 +30,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * GET/PUT {@code /companies/{companyId}/settings} contra un Company Service gRPC simulado: forma del cuerpo anidado,
- * reenvío del header Authorization, mapeo de la respuesta (dinero como texto) y de los errores.
+ * GET/PUT {@code /companies/{companyId}/settings} against a simulated gRPC Company Service: form of the nested body,
+ * forwarding of the Authorization header, mapping of the response (money as text) and of the errors.
  */
 class CompanySettingsGatewayControllerTest {
 

@@ -1,12 +1,12 @@
 package com.sanigest.validation;
 
 /**
- * Teléfonos para negocios dominicanos. Sin {@code +} el número es local: 10 dígitos con código de área 809, 829 u 849
- * ({@code 809-555-1234}, {@code (829) 555-9876}, {@code 1 849 555 0000}). Un número extranjero se acepta solo con
- * {@code +} y código de país: un cliente o proveedor puede estar fuera del país, pero un número local incompleto o con
- * un área ajena es casi siempre un error de tecleo.
+ * Phone numbers for Dominican businesses. Without {@code +} the number is local: 10 digits with area code 809, 829 or
+ * 849 ({@code 809-555-1234}, {@code (829) 555-9876}, {@code 1 849 555 0000}). A foreign number is accepted only with
+ * {@code +} and a country code: a customer or supplier may be abroad, but an incomplete local number or one with a
+ * foreign area code is almost always a typing error.
  * <p>
- * Son constantes para usarlas en {@code @Pattern}. La longitud máxima (20) es la de las columnas de teléfono.
+ * They are constants for use in {@code @Pattern}. The maximum length (20) is that of the phone columns.
  */
 public final class DominicanPhone {
 

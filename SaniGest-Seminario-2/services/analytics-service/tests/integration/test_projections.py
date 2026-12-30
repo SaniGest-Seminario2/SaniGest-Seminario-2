@@ -117,7 +117,7 @@ async def test_supplier_notes_change_the_purchase_once_and_in_any_order(db):
     await _send(db, PURCHASES, note)
     await _send(db, PURCHASES, supplier_note(purchase_id, "DEBIT"))
     await _send(db, PURCHASES, supplier_note(purchase_id))
-    # En la fecha de la compra; la factura se conserva.
+    # On the purchase's date; the invoice is kept.
     assert await _one(db, "SELECT day::text, document_count, net, itbis, total FROM daily_purchases") == (
         "2026-12-20", 1, Decimal("900.00"), Decimal("162.00"), Decimal("1062.00"))
     assert await _one(db, "SELECT total FROM purchases") == (Decimal("1180.00"),)

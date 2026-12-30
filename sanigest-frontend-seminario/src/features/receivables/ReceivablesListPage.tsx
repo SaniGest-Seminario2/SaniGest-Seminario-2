@@ -52,7 +52,7 @@ export function ReceivablesListRoute() {
   return <ReceivablesGuard><ReceivablesListPage /></ReceivablesGuard>
 }
 
-/** `#cobrar` de la maqueta (pages/cobrar.html): listado paginado y filtrado en el servidor. */
+/** `#cobrar` of the mockup (pages/cobrar.html): list paginated and filtered on the server. */
 function ReceivablesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canCollect, canImport, canManage } = useReceivablesAccess()
@@ -120,7 +120,7 @@ function ReceivablesListPage() {
         extraFilters={(
           <>
             <label className={styles.check}>
-              {/* Con un estado elegido no aplica: "Pagada" ya las muestra y los demás las excluyen. */}
+              {/* With a chosen status it does not apply: "Pagada" already shows them and the others exclude them. */}
               <input type="checkbox" checked={status === 'PAID' || (!status && includePaid === 'true')} disabled={status !== undefined}
                 onChange={(event) => list.setFilter('includePaid', event.target.checked ? 'true' : undefined)} />
               {INCLUDE_PAID}
@@ -139,7 +139,7 @@ function ReceivablesListPage() {
           </>
         )}
         filterError={rangeError}
-        // Sin el "Sin conexión al backend" de la maqueta: solo se avisa cuando los datos son simulados.
+        // Without the mockup's "Sin conexión al backend": it is only reported when the data is simulated.
         note={featureFlags.mockReceivables && <Badge tone="info">{MOCK_BADGE}</Badge>}
         columns={columns}
         rowKey={(r) => r.invoiceId}

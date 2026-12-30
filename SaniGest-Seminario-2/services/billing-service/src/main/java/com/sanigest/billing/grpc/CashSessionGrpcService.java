@@ -29,9 +29,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC de caja. El JWT y el servicio llamante ya fueron validados por los interceptores; aquí se
- * reenvía ese JWT a User y Company Service. Importes, referencias y notas nunca se registran: solo IDs, códigos y
- * duración.
+ * gRPC entry layer of the cash register. The interceptors already validated the JWT and the calling service; here
+ * that JWT is forwarded to User and Company Service. Amounts, references and notes are never logged: only IDs,
+ * codes and duration.
  */
 @Component
 public class CashSessionGrpcService extends CashSessionServiceGrpc.CashSessionServiceImplBase {
@@ -107,7 +107,7 @@ public class CashSessionGrpcService extends CashSessionServiceGrpc.CashSessionSe
             () -> mapper.toListResponse(cash.list(mapper.toQuery(request), bearer(), mapper::session)), listener(LIST));
     }
 
-    /** La respuesta se emite después del commit (o es el cobro ya registrado con la misma clave). */
+    /** The response is emitted after the commit (or it is the collection already recorded with the same key). */
     @Override
     public void registerCollection(RegisterCollectionRequest request, StreamObserver<RegisterCollectionResponse> observer) {
         GrpcUnaryHandler.unary(log, COLLECT, observer, () -> {

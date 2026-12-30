@@ -15,23 +15,24 @@ import java.util.ArrayList;
 import java.util.regex.Pattern;
 
 /**
- * Reglas de negocio de una compra, gasto o activo. Un registro exige además el NCF (salvo con OTRO) y costos o importe
- * mayores que 0: un borrador puede guardarse sin ellos. Sin estado ni dependencias: acumula los errores en {@link ValidationErrors} con rutas como {@code lines[0].quantity} o {@code expense.amount}.
- * El mapper gRPC ya registró los valores que no pudo interpretar (llegan como {@code null}); aquí solo se informa la
- * ausencia de los que no tienen error previo ({@code reject} no reemplaza uno existente).
+ * Business rules of a purchase, expense or asset. A registered one also requires the NCF (except with OTRO) and costs or an amount
+ * greater than 0: a draft can be saved without them. Without state or dependencies: it accumulates the errors in {@link ValidationErrors} with paths like {@code lines[0].quantity} or
+ * {@code expense.amount}.
+ * The gRPC mapper already recorded the values it could not parse (they arrive as {@code null}); here only the
+ * absence of those without a previous error is reported ({@code reject} does not replace an existing one).
  */
 public final class PurchasePolicy {
 
     public static final int MAX_LINES = 200;
     public static final int MAX_QUANTITY_DECIMALS = 4;
-    /** Límite de las columnas {@code numeric(18,2)}: 16 dígitos enteros. */
+    /** Limit of the {@code numeric(18,2)} columns: 16 integer digits. */
     public static final BigDecimal MAX_AMOUNT = new BigDecimal("1000000000000000");
-    /** NCF de la DGII: serie B + tipo (2) + secuencia (8), o e-CF: E + tipo (2) + secuencia (10). */
+    /** DGII NCF: series B + type (2) + sequence (8), or e-CF: E + type (2) + sequence (10). */
     static final Pattern NCF = Pattern.compile("^(?:B\\d{2}\\d{8}|E\\d{2}\\d{10})$");
     static final BigDecimal HUNDRED = new BigDecimal("100");
     /**
-     * Tasa general del ITBIS: ninguna factura cobra más. No se limita a 18, 16 y 0 como en las ventas: la factura de un
-     * proveedor puede traer el ITBIS sobre una parte del importe (construcción, por ejemplo) y la tasa efectiva es otra.
+     * General ITBIS rate: no invoice charges more. It is not limited to 18, 16 and 0 as in sales: a supplier's invoice
+     * may carry the ITBIS on a part of the amount (construction, for example) and the effective rate is another one.
      */
     static final BigDecimal MAX_ITBIS_RATE = new BigDecimal("18");
 
@@ -112,7 +113,7 @@ public final class PurchasePolicy {
         }
     }
 
-    /** Un registro de contado dice cómo y de dónde se pagó; un borrador puede dejarlo para después. */
+    /** A cash document says how and from where it was paid; a draft can leave it for later. */
     private static void cashPayment(PurchaseCommand c, ValidationErrors errors) {
         var payment = c.cashPayment();
         if (c.paymentCondition() == PaymentCondition.CREDIT) {
@@ -193,7 +194,7 @@ public final class PurchasePolicy {
         }
     }
 
-    /** Importes del documento: solo se comprueba que quepan en su ITBIS y en su total. */
+    /** Amounts of the document: it is only checked that they fit in its ITBIS and in its total. */
     private static void taxes(PurchaseCommand c, PurchaseCalculator.Amounts amounts, ValidationErrors errors) {
         var t = c.taxes();
         boolean ok = money(t.selectiveTax(), "taxes.selectiveTax", errors)
@@ -210,7 +211,7 @@ public final class PurchasePolicy {
         }
     }
 
-    /** Lo que son servicios es parte del importe sin ITBIS. */
+    /** What is services is part of the amount without ITBIS. */
     private static void services(PurchaseCommand c, PurchaseCalculator.Amounts amounts, ValidationErrors errors) {
         if (c.servicesAmount() == null || !money(c.servicesAmount(), "servicesAmount", errors)) return;
         if (c.servicesAmount().compareTo(amounts.subtotal().subtract(amounts.discount())) > 0) {
@@ -232,7 +233,7 @@ public final class PurchasePolicy {
         return c.status() == PurchaseStatus.REGISTERED;
     }
 
-    /** Costo unitario o importe del gasto: 0 solo se admite en un borrador (una bonificación lleva 100 % de descuento). */
+    /** Unit cost or the expense's amount: 0 is only accepted in a draft (a bonus item carries a 100 % discount). */
     private static boolean cost(PurchaseCommand c, BigDecimal value, String field, ValidationErrors errors) {
         if (value != null && value.signum() == 0 && registered(c)) return reject(field, POSITIVE, errors);
         return money(value, field, errors);

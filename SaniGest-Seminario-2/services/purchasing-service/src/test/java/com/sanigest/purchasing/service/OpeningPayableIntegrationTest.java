@@ -46,7 +46,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Saldos iniciales en PostgreSQL real: se pagan como una compra a crédito, pero no son compras. */
+/** Opening balances in a real PostgreSQL: they are paid like a purchase on credit, but they are not purchases. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -175,7 +175,7 @@ class OpeningPayableIntegrationTest {
         assertEquals(3, repository.count());
     }
 
-    /** El 606 pide reenviar el comprobante el mes de la retención, pero aquí no se conocen todos sus datos. */
+    /** The 606 asks to send the document again in the month of the withholding, but not all its data is known here. */
     @Test
     void the606OnlyWarnsAboutItWhenItWasWithheld() {
         var opening = opening("F-1");

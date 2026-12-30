@@ -50,7 +50,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Retenciones a proveedores en PostgreSQL real, con las tasas de db/withholdings.sql. */
+/** Withholdings from suppliers in a real PostgreSQL, with the rates of db/withholdings.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -91,7 +91,7 @@ class WithholdingIntegrationTest {
         jdbc.update("TRUNCATE outbox_events");
     }
 
-    /** Honorarios por 1,000.00 + 180.00 de ITBIS. */
+    /** Fees of 1,000.00 + 180.00 of ITBIS. */
     private PurchaseCommand fees(String taxId, String ncf, PaymentCondition condition, CashPayment cash,
             WithholdingCommand withholding) {
         UUID supplier = suppliers.save(Supplier.create(SupplierCommands.cash(10, taxId), ACTOR)).getId();
@@ -151,7 +151,7 @@ class WithholdingIntegrationTest {
         assertEquals(0, result.withholdable().isrBase().signum());
     }
 
-    /** Manda la fecha del pago, no la de la factura: es del 15 de junio y la tasa cambió el 1 de julio. */
+    /** The payment's date rules, not the invoice's: it is from June 15 and the rate changed on July 1. */
     @Test
     void theRateIsTheOneOfThePaymentDate() {
         var purchase = credit(PERSON, PAPER);
@@ -180,7 +180,7 @@ class WithholdingIntegrationTest {
                 new BigDecimal("500.00"), null, null)));
     }
 
-    /** Norma 02-2026: empresa + e-CF + pago desde el 16 de septiembre. Si falta una de las tres, se retiene. */
+    /** Norma 02-2026: company + e-CF + payment from September 16. If any of the three is missing, it is withheld. */
     @Test
     void companiesWithElectronicInvoicesAreExemptSinceTheRuling() {
         var exempt = itbis(WithholdingConcept.ITBIS_PROFESSIONAL);
@@ -207,7 +207,7 @@ class WithholdingIntegrationTest {
         assertEquals("900.00", movedAmount());
     }
 
-    /** Se le pagaron 850.00 de una factura de 1,180.00: al anularla no puede devolver más que eso. */
+    /** They were paid 850.00 of an invoice of 1,180.00: when it is voided they cannot return more than that. */
     @Test
     void theSupplierNeverReturnsWhatItDidNotReceive() {
         var purchase = credit(PERSON, PAPER);

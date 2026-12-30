@@ -19,7 +19,7 @@ const TEST_CARDS = [
 
 type Props = { companyId: number; checkout: CheckoutBody; onPaid: () => void; onClose: () => void }
 
-/** Sustituye en desarrollo a la página de la pasarela. Nunca pide datos de una tarjeta. */
+/** Replaces the gateway's page in development. It never asks for card data. */
 export function SimulatedPaymentDialog({ companyId, checkout, onPaid, onClose }: Props) {
   const [card, setCard] = useState<string>(TEST_CARDS[0].result)
   const [declined, setDeclined] = useState<string | null>(null)

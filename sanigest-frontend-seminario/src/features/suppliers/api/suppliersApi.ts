@@ -8,10 +8,10 @@ type SupplierKey = { companyId: number; id: string }
 
 const supplierPath = ({ companyId, id }: SupplierKey) => companyPath(companyId, `/suppliers/${encodeURIComponent(id)}`)
 
-/** El alta no es idempotente y no se reintenta: tras un 504 repetirla puede dar 409 (documento duplicado). */
+/** The creation is not idempotent and is not retried: after a 504 repeating it may give a 409 (duplicate document). */
 export const suppliersApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /** Solo se envían los parámetros con valor: los valores por defecto los decide el servidor. */
+    /** Only the parameters with a value are sent: the server decides the default values. */
     getSuppliers: build.query<Page<SupplierListItem>, SupplierListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/suppliers'),
@@ -23,7 +23,7 @@ export const suppliersApi = baseApi.injectEndpoints({
       query: ({ companyId, body }) => ({ url: companyPath(companyId, '/suppliers'), method: 'POST', body }),
       invalidatesTags: ['Supplier'],
     }),
-    /** Repetirla no duplica: el servidor omite los que ya existen. Con `validateOnly` solo comprueba. */
+    /** Repeating it does not duplicate: the server skips the ones that already exist. With `validateOnly` it only checks. */
     importSuppliers: build.mutation<ImportResult, { companyId: number; rows: CreateSupplierRequest[]; validateOnly: boolean }>({
       query: ({ companyId, ...body }) => ({ url: companyPath(companyId, '/suppliers/import'), method: 'POST', body }),
       invalidatesTags: (_result, _error, { validateOnly }) => (validateOnly ? [] : ['Supplier']),
@@ -32,18 +32,18 @@ export const suppliersApi = baseApi.injectEndpoints({
       query: supplierPath,
       providesTags: ['Supplier'],
     }),
-    /** No se reintenta: tras un 504 pudo guardarse, y repetirla daría 409 por la versión. */
+    /** It is not retried: after a 504 it may have been saved, and repeating it would give a 409 because of the version. */
     updateSupplier: build.mutation<SupplierDetail, SupplierKey & { body: UpdateSupplierRequest }>({
       query: ({ body, ...key }) => ({ url: supplierPath(key), method: 'PUT', body }),
-      // Un rechazo no cambió nada; tras un 504 sí pudo cambiar.
+      // A rejection changed nothing; after a 504 it may have changed.
       invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Supplier']),
-      // La ficha se abre con lo guardado, sin mostrar un instante los datos anteriores.
+      // The record opens with what was saved, without showing the previous data for an instant.
       async onQueryStarted({ companyId, id }, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled
           dispatch(suppliersApi.util.updateQueryData('getSupplier', { companyId, id }, () => data))
         } catch {
-          // El error lo muestra la pantalla.
+          // The screen shows the error.
         }
       },
     }),

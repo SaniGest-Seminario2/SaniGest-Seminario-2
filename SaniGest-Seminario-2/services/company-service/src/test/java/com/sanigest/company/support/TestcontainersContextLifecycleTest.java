@@ -18,10 +18,10 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Regresión de BUG-TEST-004. Una clase con contenedor estático ({@code @Container}) que arranca un contexto de Spring
- * debe cerrarlo al terminar ({@code @DirtiesContext}): Testcontainers detiene el contenedor al acabar la clase, y un
- * contexto que quede en la caché se cerraría en el hook de salida de la JVM contra servicios ya detenidos (Hibernate
- * create-drop esperaba 30 s una conexión y Surefire mataba el fork).
+ * Regression of BUG-TEST-004. A class with a static container ({@code @Container}) that starts a Spring context must
+ * close it when it ends ({@code @DirtiesContext}): Testcontainers stops the container when the class ends, and a
+ * context left in the cache would be closed in the JVM's shutdown hook against already stopped services (Hibernate
+ * create-drop waited 30 s for a connection and Surefire killed the fork).
  */
 class TestcontainersContextLifecycleTest {
 

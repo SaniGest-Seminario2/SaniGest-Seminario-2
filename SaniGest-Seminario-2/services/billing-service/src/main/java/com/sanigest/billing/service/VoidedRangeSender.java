@@ -8,7 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Comunica a la DGII los rangos electrónicos anulados. Un fallo no detiene a los demás. */
+/** Reports the voided electronic ranges to the DGII. A failure does not stop the others. */
 @Component
 public class VoidedRangeSender {
 
@@ -47,7 +47,7 @@ public class VoidedRangeSender {
         try {
             service.postpone(id);
         } catch (RuntimeException e) {
-            // La reserva del intento caduca sola y se reintenta.
+            // The attempt's reservation expires on its own and it is retried.
             log.warn("No se pudo reprogramar la anulación {}: {}", id, e.getClass().getSimpleName());
         }
     }

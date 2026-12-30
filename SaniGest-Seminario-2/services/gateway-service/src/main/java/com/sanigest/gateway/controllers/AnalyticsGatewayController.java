@@ -26,10 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Analítica de una empresa para el dashboard. No autentica ni autoriza: reenvía el header {@code Authorization} a
- * Analytics Service, que valida el JWT y exige {@code REPORTS_READ}. Aquí solo se valida la forma (empresa, enteros,
- * enums); las fechas ({@code from}/{@code to}, AAAA-MM-DD) y el rango las valida el servicio. Todas son lecturas sin
- * efectos: seguras de reintentar. Ver docs/analytics-api.md.
+ * A company's analytics for the dashboard. It neither authenticates nor authorizes: it forwards the
+ * {@code Authorization} header to Analytics Service, which validates the JWT and requires {@code REPORTS_READ}. Only
+ * the form is validated here (company, integers, enums); the service validates the dates ({@code from}/{@code to},
+ * YYYY-MM-DD) and the range. They are all reads without
+ * effects: safe to retry. See docs/analytics-api.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/analytics")
@@ -83,7 +84,7 @@ public class AnalyticsGatewayController {
             HttpStatus.OK, DAILY_SALES_MESSAGE, AnalyticsRestMapper::dailySales);
     }
 
-    /** Cierre estimado del mes en curso; no admite rango. */
+    /** Estimated close of the current month; it does not accept a range. */
     @GetMapping("/sales/projection")
     public Mono<ResponseEntity<ApiResponse<?>>> salesProjection(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -99,7 +100,7 @@ public class AnalyticsGatewayController {
             HttpStatus.OK, SALES_PROJECTION_MESSAGE, AnalyticsRestMapper::salesProjection);
     }
 
-    /** Caída de ventas y clientes que dejaron de comprar, a hoy; no admite rango. */
+    /** Drop in sales and customers who stopped buying, as of today; it does not accept a range. */
     @GetMapping("/alerts")
     public Mono<ResponseEntity<ApiResponse<?>>> alerts(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -132,7 +133,7 @@ public class AnalyticsGatewayController {
             HttpStatus.OK, DAILY_PURCHASES_MESSAGE, AnalyticsRestMapper::dailyPurchases);
     }
 
-    /** {@code limit} 1–50 (10 por defecto); {@code itemType} PRODUCT o SERVICE (ambos si se omite). */
+    /** {@code limit} 1–50 (10 by default); {@code itemType} PRODUCT or SERVICE (both if omitted). */
     @GetMapping("/products/top")
     public Mono<ResponseEntity<ApiResponse<?>>> topProducts(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

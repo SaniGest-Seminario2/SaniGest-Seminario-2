@@ -28,7 +28,7 @@ export const company = {
   economicActivity: 'RETAIL', email: null, phone: null, province: null, municipality: null, address: null, currency: 'DOP',
 }
 
-/** Actor con su rol y permisos en la empresa 1; cuenta las llamadas a permisos para verificar invalidaciones. */
+/** Actor with their role and permissions in company 1; it counts the calls to permissions to verify invalidations. */
 export function mockActorBackend(role: Role, permissions: string[]) {
   const calls = { permissions: 0 }
   server.use(

@@ -1,4 +1,4 @@
 package com.sanigest.gateway.dtos;
 
-/** Saldo pendiente de un cliente en cuentas por cobrar (cadena con 2 decimales). */
+/** A customer's outstanding balance in accounts receivable (string with 2 decimals). */
 public record CustomerBalanceBody(String customerId, String outstandingBalance) {}

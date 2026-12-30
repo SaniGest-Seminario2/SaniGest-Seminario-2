@@ -3,7 +3,7 @@ import styles from './ui.module.css'
 
 type LinkButtonProps = LinkProps & { variant?: 'primary' | 'secondary' }
 
-/** Enlace con aspecto de botón (`<a class="btn-secondary">` de la maqueta): navega, no ejecuta acciones. */
+/** Link that looks like a button (`<a class="btn-secondary">` of the mockup): it navigates, it does not run actions. */
 export function LinkButton({ variant = 'secondary', className, ...rest }: LinkButtonProps) {
   return <Link {...rest} data-variant={variant} className={[styles.button, styles[variant], className].filter(Boolean).join(' ')} />
 }

@@ -53,7 +53,7 @@ const ON_ACCOUNT_FIELDS: readonly Field[] = [
   { name: 'withholdingPaymentsOnAccount', label: t('withholdingOnAccount') },
 ]
 
-/** Requiere los permisos del 606 y del 607; guardar, `REPORTS_EXPORT`. */
+/** It requires the permissions of the 606 and the 607; saving, `REPORTS_EXPORT`. */
 export function It1Panel({ companyId }: { companyId: number }) {
   const [month, selectMonth] = useReportMonth()
   const options = { refetchOnMountOrArgChange: true }
@@ -61,7 +61,7 @@ export function It1Panel({ companyId }: { companyId: number }) {
   const purchases = useGetPurchasesIt1Query({ companyId, month }, options)
   const isFetching = sales.isFetching || purchases.isFetching
   const both = {
-    // El formulario arranca con estos datos: aquí sí se espera a los recién pedidos.
+    // The form starts with this data: here it does wait for the freshly requested data.
     currentData: !isFetching && sales.currentData && purchases.currentData ? { sales: sales.currentData, purchases: purchases.currentData } : undefined,
     error: sales.error ?? purchases.error,
     isFetching,

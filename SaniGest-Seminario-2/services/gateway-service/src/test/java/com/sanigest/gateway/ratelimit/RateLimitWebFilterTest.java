@@ -27,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class RateLimitWebFilterTest {
 
-    /** 10 s dentro de la ventana de 1 min que empieza en el minuto 1000. */
+    /** 10 s into the 1-min window that starts at minute 1000. */
     static final Clock CLOCK = Clock.fixed(Instant.ofEpochMilli(1000 * 60_000L + 10_000), ZoneOffset.UTC);
 
     static class FakeLimiter implements RequestCounter {

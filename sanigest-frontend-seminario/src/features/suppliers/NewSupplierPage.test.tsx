@@ -17,12 +17,12 @@ beforeEach(() => vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true'))
 afterEach(() => { server.resetHandlers(); resetSuppliersMock(); vi.unstubAllEnvs() })
 afterAll(() => server.close())
 
-/** Membresía activa con sus permisos efectivos: el acceso lo decide `SUPPLIERS_CREATE`. */
+/** Active membership with its effective permissions: `SUPPLIERS_CREATE` decides the access. */
 function membership(role: string, permissions: string[] = ['SUPPLIERS_CREATE']) {
   return http.get(apiUrl('/companies/:id/permissions/me'), () => ok({ companyId: 1, membershipId: 'm-1', role, permissions }))
 }
 
-/** Handlers del mock (sin latencia) que además cuentan las peticiones. */
+/** Handlers of the mock (without latency) that also count the requests. */
 function useMock(latencyMs = 0) {
   const state = { calls: 0 }
   server.use(
@@ -49,7 +49,7 @@ const field = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElemen
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar proveedor' }))
 const name = () => screen.findByLabelText(/^Nombre comercial o razón social/) as Promise<HTMLInputElement>
 
-/** Nombre, documento y categoría: lo que siempre se pide. */
+/** Name, document and category: what is always asked for. */
 const fillRequired = async (text = 'Sol') => {
   await userEvent.type(await name(), text)
   await userEvent.type(field(/RNC o cédula/), '401007551')

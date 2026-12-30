@@ -21,9 +21,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 /**
- * Servidor gRPC de Purchasing Service. Todas sus operaciones son <b>delegadas</b>: exigen la identidad del servicio que
- * llama (token client credentials, matriz {@code sanigest.security.service-auth}) y la del usuario (JWT con
- * {@code aud=sanigest-api}). Transporte según {@code sanigest.grpc.tls}.
+ * Purchasing Service's gRPC server. All its operations are <b>delegated</b>: they require the calling service's
+ * identity (client credentials token, {@code sanigest.security.service-auth} matrix) and the user's (JWT with
+ * {@code aud=sanigest-api}). Transport according to {@code sanigest.grpc.tls}.
  */
 @Configuration
 @EnableConfigurationProperties({ServiceAuthenticationProperties.class, GrpcTlsProperties.class})
@@ -64,7 +64,7 @@ public class GrpcServerConfig {
         GrpcServer server = new GrpcServer(
             port,
             GrpcTransportCredentials.server(tls),
-            // El último interceptor se ejecuta primero: correlación, luego servicio llamador, luego usuario.
+            // The last interceptor runs first: correlation, then calling service, then user.
             ServerInterceptors.intercept(suppliers, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(purchases, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(payables, auth, serviceAuth, CorrelationId.serverInterceptor()),

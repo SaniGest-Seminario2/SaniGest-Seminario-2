@@ -64,7 +64,7 @@ const ROWS: readonly Column<Row607>[] = [
   },
 ]
 
-/** Requiere también `INVOICES_READ` y `PAYMENTS_READ`. */
+/** It also requires `INVOICES_READ` and `PAYMENTS_READ`. */
 export function Report607Panel({ companyId }: { companyId: number }) {
   const [month, selectMonth] = useReportMonth()
   const query = useGetReport607Query({ companyId, month }, { refetchOnMountOrArgChange: true })

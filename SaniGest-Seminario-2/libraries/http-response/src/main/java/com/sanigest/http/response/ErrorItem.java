@@ -3,11 +3,11 @@ package com.sanigest.http.response;
 import java.util.Map;
 
 /**
- * Un error de la respuesta, para mostrarlo en el idioma del usuario.
+ * An error in the response, to show it in the user's language.
  *
- * @param field   campo al que se refiere ({@code lines[0].quantity}), o {@code null}
- * @param code    código fijo del mensaje, o {@code null} si no está en el catálogo
- * @param params  datos del mensaje, como texto ({@code max → 150})
- * @param message el mensaje en español, sin el campo
+ * @param field   field it refers to ({@code lines[0].quantity}), or {@code null}
+ * @param code    fixed code of the message, or {@code null} if it is not in the catalog
+ * @param params  the message's data, as text ({@code max → 150})
+ * @param message the message in Spanish, without the field
  */
 public record ErrorItem(String field, String code, Map<String, String> params, String message) {}

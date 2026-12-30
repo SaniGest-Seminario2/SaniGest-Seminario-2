@@ -41,7 +41,7 @@ const BILLER = ['SALES_READ', 'INVOICES_READ', 'INVOICES_CREATE', 'CUSTOMERS_REA
 const FINISHED = recurringPath(mockRecurringId(1, 0))
 const ACTIVE = recurringPath(mockRecurringId(1, 2))
 const PRODUCT_0 = '00000000-0000-4000-a000-000100000000'
-// En la primera página del selector de clientes (orden alfabético).
+// On the first page of the customer selector (alphabetical order).
 const CUSTOMER_2 = '00000000-0000-4000-9000-000100000002'
 
 function setup(entry: string, permissions = BILLER) {

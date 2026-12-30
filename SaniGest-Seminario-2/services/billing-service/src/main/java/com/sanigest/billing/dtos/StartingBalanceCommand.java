@@ -4,5 +4,5 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** Saldo de partida de una cuenta: lo que había al empezar {@code date}. */
+/** Opening balance of an account: what there was at the start of {@code date}. */
 public record StartingBalanceCommand(long companyId, UUID accountId, BigDecimal amount, LocalDate date) {}

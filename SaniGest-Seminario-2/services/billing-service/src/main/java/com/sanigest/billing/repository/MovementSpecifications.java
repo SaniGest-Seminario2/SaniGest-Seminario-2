@@ -13,8 +13,8 @@ import java.util.ArrayList;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Filtros de ingresos y egresos: siempre por {@code companyId}. PostgreSQL los aplica dentro de cada rama de la unión
- * de {@link Movement}, donde usan los índices {@code (company_id, fecha)}.
+ * Income and expense filters: always by {@code companyId}. PostgreSQL applies them inside each branch of the
+ * {@link Movement} union, where they use the {@code (company_id, fecha)} indexes.
  */
 public final class MovementSpecifications {
 

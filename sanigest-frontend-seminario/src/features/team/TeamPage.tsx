@@ -11,11 +11,11 @@ export function TeamPage() {
   const canReadCompany = usePermission('COMPANY_READ')
   const canReadMembers = usePermission('MEMBERS_READ')
   const canReadInvitations = usePermission('INVITATIONS_READ')
-  // Incluye el flag VITE_FEATURE_COMPANY_SETTINGS.
+  // Includes the VITE_FEATURE_COMPANY_SETTINGS flag.
   const { canRead: canReadSettings } = useCompanySettingsAccess()
   const canReadReceipts = usePermission('COMPANY_SETTINGS_READ')
   const canReadSubscription = usePermission('SUBSCRIPTION_READ')
-  // Orden de la maqueta: Mi empresa · Configuración · Usuarios · Invitaciones. Comprobantes y Suscripción se añadieron después.
+  // The mockup's order: Mi empresa · Configuración · Usuarios · Invitaciones. Comprobantes and Suscripción were added later.
   const tabs: TabItem[] = [
     ...(canReadCompany ? [{ to: '/team/company', label: t('myCompany') }] : []),
     ...(canReadSettings ? [{ to: '/team/settings', label: t('settings') }] : []),
@@ -34,7 +34,7 @@ export function TeamPage() {
   )
 }
 
-/** `/team` abre la primera pestaña permitida. */
+/** `/team` opens the first allowed tab. */
 export function TeamIndexRedirect() {
   const canReadCompany = usePermission('COMPANY_READ')
   const canReadMembers = usePermission('MEMBERS_READ')

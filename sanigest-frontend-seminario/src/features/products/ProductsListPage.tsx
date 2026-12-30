@@ -41,7 +41,7 @@ const STOCK_OPTIONS = [
   { value: '', label: t('allStock') }, ...STOCK_STATUSES.map((value) => ({ value, label: STOCK_STATUS_LABELS[value] })),
 ]
 
-/** Inactivo manda; después, lo que falte de existencias. */
+/** Inactive rules; after that, whatever stock is missing. */
 function statusTone({ status, stockStatus }: ProductListItem) {
   if (status !== 'ACTIVE') return 'neutral'
   if (stockStatus === 'LOW' || stockStatus === 'OUT_OF_STOCK') return 'danger'
@@ -79,7 +79,7 @@ export function ProductsListRoute() {
   return <ProductsGuard need="read"><ProductsListPage /></ProductsGuard>
 }
 
-/** `#listado-articulos` de la maqueta (pages/productos.html): indicadores y listado con los filtros del servidor. */
+/** `#listado-articulos` of the mockup (pages/productos.html): indicators and list with the server's filters. */
 function ProductsListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canCreate, canUpdate, canSeeCosts, canAdjustStock } = useProductsAccess()
@@ -88,7 +88,7 @@ function ProductsListPage() {
   const { data, error, isFetching, refetch } = useGetProductsQuery({
     companyId, page: list.page, size: PRODUCTS_PAGE_SIZE, q: list.q || undefined, ...list.filters,
   })
-  // Lo llevan el alta, la ficha y la edición para volver al listado con los mismos filtros.
+  // Creation, record and edit carry it so as to return to the list with the same filters.
   const from: FromList = { from: location.pathname + location.search }
 
   return (
@@ -139,7 +139,7 @@ function ProductsListPage() {
   )
 }
 
-/** Indicadores de toda la empresa, sin filtros. Un fallo no impide usar el listado: quedan en "—". */
+/** Indicators for the whole company, without filters. A failure does not prevent using the list: they stay at "—". */
 function Summary({ companyId }: { companyId: number }) {
   const { data } = useGetProductsSummaryQuery(companyId)
   return (

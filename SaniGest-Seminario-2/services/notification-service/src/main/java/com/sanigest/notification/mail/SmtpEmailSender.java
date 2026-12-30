@@ -41,46 +41,47 @@ import com.sanigest.notification.policy.RecipientPolicy;
 import com.sanigest.notification.policy.SmtpTargetPolicy;
 
 /**
- * {@link EmailSender} sobre {@link JavaMailSender} (Jakarta Mail, autoconfigurado por Spring Boot desde
- * {@code spring.mail.*}). En esta etapa el destino es siempre un servidor de captura local (Mailpit).
+ * {@link EmailSender} on top of {@link JavaMailSender} (Jakarta Mail, autoconfigured by Spring Boot from
+ * {@code spring.mail.*}). At this stage the target is always a local capture server (Mailpit).
  * <p>
- * <b>Flujo</b> (todas las comprobaciones ocurren antes de abrir ninguna conexión):
+ * <b>Flow</b> (all the checks happen before opening any connection):
  * <ol>
- *   <li>Envío habilitado ({@code notification.mail.enabled}); si no, {@link MailDeliveryFailure#MAIL_DISABLED}.</li>
- *   <li>Modo CAPTURE y destino autorizado ({@link SmtpTargetPolicy}) sobre el emisor <b>efectivo</b>.</li>
- *   <li>Destinatario, asunto y contenido del {@link RenderedEmail}: se <b>rechazan</b>, nunca se sanean ni se
- *       sustituyen.</li>
- *   <li>Mensaje MIME: From (solo de configuración), un único To, Reply-To si el correo lo lleva, Subject y Date; cuerpo {@code multipart/alternative}
- *       con {@code text/plain} y {@code text/html} en UTF-8 (este, con su imagen en {@code multipart/related} si lleva); {@code Message-ID} propio.</li>
- *   <li>Un único {@code JavaMailSender.send}; los fallos se clasifican ({@link SmtpFailureClassifier}).</li>
+ *   <li>Sending enabled ({@code notification.mail.enabled}); otherwise, {@link MailDeliveryFailure#MAIL_DISABLED}.</li>
+ *   <li>CAPTURE mode and authorized target ({@link SmtpTargetPolicy}) on the <b>effective</b> sender.</li>
+ *   <li>Recipient, subject and content of the {@link RenderedEmail}: they are <b>rejected</b>, never sanitized or
+ *       replaced.</li>
+ *   <li>MIME message: From (only from configuration), a single To, Reply-To if the email has it, Subject and Date; {@code multipart/alternative} body
+ *       with {@code text/plain} and {@code text/html} in UTF-8 (the latter, with its image in {@code multipart/related} if it has one); its own
+ *       {@code Message-ID}.</li>
+ *   <li>A single {@code JavaMailSender.send}; failures are classified ({@link SmtpFailureClassifier}).</li>
  * </ol>
- * <b>Message-ID</b>: {@code <uuid-aleatorio@dominio-del-remitente>}, nuevo en cada llamada. Así no se filtra el
- * usuario ni el hostname local (Jakarta Mail los usa por defecto) y no contiene token, correo ni datos de empresa.
- * {@code JavaMailSenderImpl} conserva un Message-ID fijado explícitamente. Un Message-ID igual <b>no</b> evita
- * duplicados: SMTP no ofrece entrega exactamente una vez.
+ * <b>Message-ID</b>: {@code <random-uuid@sender-domain>}, new on each call. That way neither the user
+ * nor the local hostname leaks (Jakarta Mail uses them by default) and it contains no token, email or company data.
+ * {@code JavaMailSenderImpl} keeps an explicitly set Message-ID. An equal Message-ID does <b>not</b> prevent
+ * duplicates: SMTP does not offer exactly-once delivery.
  * <p>
- * <b>Seguridad</b>: no registra destinatario, asunto, cuerpos, enlace ni el mensaje MIME; los logs solo llevan
- * notificationId, plantilla, motivo y Message-ID. Sin {@code @Transactional}, sin repositorios y sin reintentos:
- * la orquestación (claim, renderizado, estado, reintentos) pertenece al futuro {@code NotificationDeliveryWorker}.
+ * <b>Security</b>: it does not log recipient, subject, bodies, link or the MIME message; the logs only carry notificationId, template, reason and
+ * Message-ID. Without {@code @Transactional}, without repositories and without retries:
+ * the orchestration (claim, rendering, status, retries) belongs to the future {@code NotificationDeliveryWorker}.
  */
 @Component
 public class SmtpEmailSender implements EmailSender {
 
     private static final Logger log = LoggerFactory.getLogger(SmtpEmailSender.class);
 
-    /** Límite por cuerpo (caracteres). La plantilla de invitación ocupa unos pocos KB. */
+    /** Limit per body (characters). The invitation template takes up a few KB. */
     public static final int MAX_BODY_LENGTH = 512 * 1024;
     static final String CHARSET = "UTF-8";
 
     /**
-     * Caracteres que nunca aparecen en un destinatario canónico de SaniGest y que permitirían listas
-     * ({@code ,} {@code ;}), nombres visibles o rutas ({@code <} {@code >} {@code "} {@code (} {@code )}), grupos
-     * ({@code :}), o inyección de cabeceras (controles, CR, LF y cualquier espacio, incluidos los Unicode).
+     * Characters that never appear in a canonical SaniGest recipient and that would allow lists ({@code ,}
+     * {@code ;}), visible names or routes ({@code <} {@code >} {@code "} {@code (} {@code )}), groups
+     * ({@code :}), or header injection (controls, CR, LF and any space, including the Unicode ones).
      */
     private static final Pattern FORBIDDEN_IN_RECIPIENT =
         Pattern.compile("[\\p{Cc}\\p{Z}\\s,;:<>()\\[\\]\"\\\\\\u2028\\u2029]");
-    private static final Pattern HTML_START = Pattern.compile("^(?:<!doctype html[^>]*>\\s*)?(?:<!--.*?-->\\s*)*<html[\\s>]",
-        Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern DOCTYPE = Pattern.compile("<!doctype html[^>]*>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern HTML_TAG = Pattern.compile("<html[\\s>]", Pattern.CASE_INSENSITIVE);
 
     private final JavaMailSender mailSender;
     private final NotificationMailProperties properties;
@@ -139,7 +140,7 @@ public class SmtpEmailSender implements EmailSender {
         return new EmailDeliveryResult(messageId, clock.instant(), properties.mode());
     }
 
-    // ---------- configuración ----------
+    // ---------- configuration ----------
 
     private void requireCaptureTarget() {
         try {
@@ -150,7 +151,7 @@ public class SmtpEmailSender implements EmailSender {
         }
     }
 
-    /** Destino del emisor efectivo; si no es un {@link JavaMailSenderImpl}, el de {@code spring.mail.*}. */
+    /** Target of the effective sender; if it is not a {@link JavaMailSenderImpl}, the one in {@code spring.mail.*}. */
     private SmtpTarget currentTarget() {
         if (mailSender instanceof JavaMailSenderImpl impl) {
             Map<String, String> props = new HashMap<>();
@@ -161,9 +162,9 @@ public class SmtpEmailSender implements EmailSender {
             mailProperties.getPassword(), mailProperties.getJndiName(), mailProperties.getProperties());
     }
 
-    // ---------- validación del correo ----------
+    // ---------- email validation ----------
 
-    /** Un único destinatario, ya canónico ({@code Notification.recipient}); nunca se normaliza ni se sustituye. */
+    /** A single recipient, already canonical ({@code Notification.recipient}); it is never normalized or replaced. */
     static InternetAddress recipient(String value) {
         if (value == null || value.isEmpty() || value.length() > RecipientPolicy.EMAIL_MAX_LENGTH
             || FORBIDDEN_IN_RECIPIENT.matcher(value).find() || !value.chars().allMatch(c -> c < 0x80)
@@ -185,7 +186,7 @@ public class SmtpEmailSender implements EmailSender {
         }
     }
 
-    /** Misma política que el renderer ({@link EmailSubjectPolicy}): se rechaza, nunca se sanea. */
+    /** Same policy as the renderer ({@link EmailSubjectPolicy}): it is rejected, never sanitized. */
     static String subject(String value) {
         if (value == null || value.isBlank() || value.length() > EmailSubjectPolicy.MAX_LENGTH
             || !EmailSubjectPolicy.isSafeFragment(value)) {
@@ -198,12 +199,34 @@ public class SmtpEmailSender implements EmailSender {
         if (html == null || text == null || html.isBlank() || text.isBlank()
             || html.length() > MAX_BODY_LENGTH || text.length() > MAX_BODY_LENGTH
             || html.indexOf('\0') >= 0 || text.indexOf('\0') >= 0
-            || !HTML_START.matcher(html.stripLeading()).lookingAt()) {
+            || !startsAsHtml(html)) {
             throw new MailDeliveryException(MailDeliveryFailure.INVALID_EMAIL_CONTENT);
         }
     }
 
-    // ---------- mensaje MIME ----------
+    /**
+     * Optional doctype, any number of comments and {@code <html>}. The comments are skipped one by one: a single
+     * expression for all of them could take exponential time.
+     */
+    private static boolean startsAsHtml(String html) {
+        String rest = html.stripLeading();
+        var doctype = DOCTYPE.matcher(rest);
+        int at = skipSpaces(rest, doctype.lookingAt() ? doctype.end() : 0);
+        while (rest.startsWith("<!--", at)) {
+            int end = rest.indexOf("-->", at + 4);
+            if (end < 0) return false;
+            at = skipSpaces(rest, end + 3);
+        }
+        return HTML_TAG.matcher(rest).region(at, rest.length()).lookingAt();
+    }
+
+    private static int skipSpaces(String text, int from) {
+        int at = from;
+        while (at < text.length() && Character.isWhitespace(text.charAt(at))) at++;
+        return at;
+    }
+
+    // ---------- MIME message ----------
 
     private MimeMessage prepare(InternetAddress recipient, InternetAddress replyTo, String subject, RenderedEmail email, String messageId) {
         try {
@@ -215,7 +238,7 @@ public class SmtpEmailSender implements EmailSender {
             helper.setSubject(subject);
             helper.setSentDate(Date.from(clock.instant()));
 
-            // multipart/alternative en la raíz: texto primero, HTML después (el cliente muestra la última que soporte).
+            // multipart/alternative at the root: text first, HTML after (the client shows the last one it supports).
             var alternative = new MimeMultipart("alternative");
             alternative.addBodyPart(textPart(email.textBody(), "plain"));
             alternative.addBodyPart(email.image() == null ? textPart(email.htmlBody(), "html")
@@ -228,7 +251,7 @@ public class SmtpEmailSender implements EmailSender {
         }
     }
 
-    /** {@code multipart/related}: el HTML y la imagen que muestra. */
+    /** {@code multipart/related}: the HTML and the image it shows. */
     private static MimeBodyPart withImage(String html, RenderedEmail.InlineImage image) throws MessagingException {
         var picture = new MimeBodyPart();
         picture.setDataHandler(new DataHandler(new ByteArrayDataSource(image.png(), "image/png")));

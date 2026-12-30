@@ -32,12 +32,13 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta los casos de uso de compras, gastos y activos: identidad del actor (User Service), autorización (Company
- * Service) y productos (Catalog Service) <b>fuera</b> de la transacción, y después delega en {@link PurchaseService}.
+ * Orchestrates the use cases of purchases, expenses and assets: the actor's identity (User Service), authorization
+ * (Company Service) and products (Catalog Service) <b>outside</b> the transaction, and then delegates to
+ * {@link PurchaseService}.
  * <p>
- * <b>Permisos por tipo</b>: compras y activos exigen {@code PURCHASES_*}; gastos, {@code EXPENSES_*}
- * ({@link PurchaseType}). El listado muestra solo los tipos que el usuario puede leer; cambiar el tipo de un borrador
- * exige el permiso de edición de ambos. La autorización remota no es atómica con la escritura (igual que proveedores).
+ * <b>Permissions per type</b>: purchases and assets require {@code PURCHASES_*}; expenses, {@code EXPENSES_*}
+ * ({@link PurchaseType}). The list shows only the types the user can read; changing a draft's type requires the edit
+ * permission of both. The remote authorization is not atomic with the write (same as suppliers).
  */
 @Component
 public class PurchaseFacade {
@@ -67,8 +68,8 @@ public class PurchaseFacade {
     }
 
     /**
-     * Alta. Una clave de idempotencia ya usada devuelve el registro existente sin volver a consultar el catálogo ni
-     * escribir. Si dos envíos con la misma clave compiten, el segundo devuelve el del primero.
+     * Creation. An already used idempotency key returns the existing document without querying the catalog again or
+     * writing. If two submissions with the same key compete, the second returns the first one's.
      */
     public Purchase create(CreatePurchaseCommand command, String authorization) {
         var values = command.values();
@@ -89,9 +90,10 @@ public class PurchaseFacade {
     }
 
     /**
-     * Listado de los tipos que el usuario puede leer ({@code PURCHASES_READ} y/o {@code EXPENSES_READ}), en una sola
-     * consulta de permisos. Sin ninguno, o filtrando por un tipo que no puede leer, es PERMISSION_DENIED. No resuelve
-     * el actor: {@code CheckPermissions} ya evalúa su membresía y la lectura no registra autoría.
+     * List of the types the user can read ({@code PURCHASES_READ} and/or {@code EXPENSES_READ}), in a single
+     * permission query. Without any, or filtering by a type they cannot read, it is PERMISSION_DENIED. It does not
+     * resolve the actor: {@code CheckPermissions} already evaluates their membership and reading records no
+     * authorship.
      */
     public <T> PurchasePage<T> list(PurchaseQuery query, String authorization, Function<Purchase, T> mapper) {
         var visible = readableTypes(query.companyId(), authorization);
@@ -101,7 +103,7 @@ public class PurchaseFacade {
         return service.list(query.withVisibleTypes(visible), mapper);
     }
 
-    /** Ficha: exige el permiso de lectura de su tipo. */
+    /** Record: it requires the read permission of its type. */
     public Purchase get(long companyId, UUID purchaseId, String authorization) {
         var visible = readableTypes(companyId, authorization);
         var purchase = service.get(companyId, purchaseId);
@@ -112,9 +114,9 @@ public class PurchaseFacade {
     }
 
     /**
-     * Edición de un borrador: exige el permiso de edición de su tipo actual y del nuevo (una sola consulta). Un
-     * registro se rechaza antes de consultar el catálogo; {@link PurchaseService#update} lo vuelve a comprobar con la
-     * fila bloqueada.
+     * Edit of a draft: it requires the edit permission of its current type and of the new one (a single query). A
+     * registered document is rejected before querying the catalog; {@link PurchaseService#update} checks it again
+     * with the row locked.
      */
     public Purchase update(UpdatePurchaseCommand command, String authorization) {
         var values = command.values();
@@ -135,7 +137,7 @@ public class PurchaseFacade {
         return service.update(command, productNames(values, authorization));
     }
 
-    /** Un registro lleva la fecha de un comprobante ya emitido, de un mes abierto; un borrador puede guardarse con otra. */
+    /** A registered document carries the date of an already issued receipt, from an open month; a draft can be saved with another one. */
     private void validateDate(PurchaseCommand values, ClosedMonths closedMonths) {
         if (values.status() != PurchaseStatus.REGISTERED) return;
         if (values.documentDate().isAfter(calendar.today())) {
@@ -158,8 +160,8 @@ public class PurchaseFacade {
     }
 
     /**
-     * Nombre de cada producto distinto de las líneas de una compra, comprobado en el catálogo: debe existir en la
-     * empresa, ser un producto (no un servicio) y estar activo. Los errores se informan en cada línea que lo usa.
+     * Name of each distinct product in a purchase's lines, checked in the catalog: it must exist in the company,
+     * be a product (not a service) and be active. The errors are reported on each line that uses it.
      */
     private Map<UUID, String> productNames(PurchaseCommand values, String authorization) {
         if (values.type() != PurchaseType.PURCHASE) {

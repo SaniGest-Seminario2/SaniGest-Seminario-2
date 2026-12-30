@@ -1,4 +1,4 @@
-"""Consultas del dashboard sobre las tablas de hechos (``app/db/migrations``). Siempre filtradas por empresa."""
+"""Dashboard queries on the fact tables (``app/db/migrations``). Always filtered by company."""
 
 from dataclasses import dataclass
 from datetime import date
@@ -109,7 +109,7 @@ async def daily_purchases(conn: AsyncConnection, company_id: int, r: DateRange) 
 
 async def top_products(conn: AsyncConnection, company_id: int, r: DateRange, limit: int,
                        item_type: str | None) -> list[TopProduct]:
-    # Nombre: el de la venta más reciente del rango (un producto puede cambiar de nombre).
+    # Name: that of the most recent sale in the range (a product's name may change).
     cur = await conn.execute(
         """
         SELECT product_id::text,

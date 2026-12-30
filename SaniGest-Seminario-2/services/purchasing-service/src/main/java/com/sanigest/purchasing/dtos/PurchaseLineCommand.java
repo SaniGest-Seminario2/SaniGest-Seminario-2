@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * Línea ya interpretada: {@code productId} en compras, {@code description} en activos. Un valor que no se pudo
- * interpretar llega como {@code null} y su error ya está registrado.
+ * Line already parsed: {@code productId} in purchases, {@code description} in assets. A value that could not
+ * be parsed arrives as {@code null} and its error is already recorded.
  */
 public record PurchaseLineCommand(
     UUID productId,

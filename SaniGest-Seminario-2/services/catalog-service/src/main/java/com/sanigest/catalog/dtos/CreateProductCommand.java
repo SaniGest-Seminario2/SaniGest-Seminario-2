@@ -14,12 +14,12 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * Alta de un artículo. Las restricciones de forma se validan con Bean Validation y al interpretar los decimales
- * ({@code ProductGrpcMapper}); las reglas que combinan campos las aplica {@code ProductPolicy}. El actor no forma parte
- * del comando: sale del JWT.
+ * Creation of an item. The form constraints are validated with Bean Validation and when interpreting the decimals
+ * ({@code ProductGrpcMapper}); {@code ProductPolicy} applies the rules that combine fields. The actor is not part of
+ * the command: it comes from the JWT.
  * <p>
- * Los opcionales llegan ya como {@code null} cuando están vacíos. {@code cost} y {@code price} tienen 2 decimales.
- * {@code sku} {@code null} ⇒ lo genera el servicio.
+ * Optional values already arrive as {@code null} when they are empty. {@code cost} and {@code price} have 2 decimals.
+ * {@code sku} {@code null} ⇒ the service generates it.
  */
 public record CreateProductCommand(
     @Positive(message = "Debe ser un identificador positivo")
@@ -52,7 +52,7 @@ public record CreateProductCommand(
 
     BigDecimal taxRate,
 
-    /** Exento de ITBIS: no es lo mismo que gravado al 0 % (exportaciones). */
+    /** Exempt from ITBIS: it is not the same as taxed at 0% (exports). */
     boolean taxExempt,
 
     boolean trackInventory,
@@ -75,7 +75,7 @@ public record CreateProductCommand(
 
     boolean availableForPurchase
 ) {
-    /** Sin precios ni costos: un log accidental no debe revelarlos. */
+    /** No prices or costs: an accidental log must not reveal them. */
     @Override
     public String toString() {
         return "CreateProductCommand[companyId=" + companyId + ", type=" + type + "]";

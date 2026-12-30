@@ -21,16 +21,16 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Eventos {@code company.invitation.created} v1 como los publica Company Service: mismo contrato, mismo
- * serializador (Jackson 3 por defecto, como {@code OutboxPayloadSerializer}) y token cifrado de verdad con una
- * clave SOLO DE PRUEBA (bytes 0..31). El token tiene el formato real del generador de Company Service (32 bytes
- * aleatorios en Base64 URL-safe sin relleno), pero es un valor de prueba, no un secreto real.
+ * {@code company.invitation.created} v1 events as Company Service publishes them: same contract, same
+ * serializer (default Jackson 3, like {@code OutboxPayloadSerializer}) and a token truly encrypted with a TEST
+ * ONLY key (bytes 0..31). The token has the real format of Company Service's generator (32 random bytes in
+ * URL-safe Base64 without padding), but it is a test value, not a real secret.
  */
 public final class InvitationEventFixtures {
 
     public static final String TEST_KEY_ID = "test-key-v1";
     public static final SecretKey TEST_KEY = new SecretKeySpec(bytes(), "AES");
-    /** {@link #TEST_KEY} en Base64, para configurar el descifrado en pruebas. */
+    /** {@link #TEST_KEY} in Base64, to configure decryption in tests. */
     public static final String TEST_KEY_BASE64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -47,7 +47,7 @@ public final class InvitationEventFixtures {
         return valid(eventId, invitationId, 42L, email, "CASHIER", occurredAt, occurredAt.plus(ttl), TEST_KEY_ID, TEST_KEY);
     }
 
-    /** Evento completo con clave, empresa, rol y expiración elegidos (rotación, intercambio, fechas). */
+    /** Full event with a chosen key, company, role and expiration (rotation, swapping, dates). */
     public static Fixture valid(UUID eventId, UUID invitationId, long companyId, String email, String role,
                                 Instant occurredAt, Instant expiresAt, String keyId, SecretKey key) {
         var data = new CompanyInvitationCreatedEvent.Data(invitationId, companyId, "Comercial del Caribe", email, role,
@@ -59,14 +59,14 @@ public final class InvitationEventFixtures {
         return new Fixture(JSON.writeValueAsString(event), eventId, invitationId, rawToken, event);
     }
 
-    /** Como {@code InvitationTokenGenerator}: 32 bytes de SecureRandom en Base64 URL-safe sin relleno (43 caracteres). */
+    /** Like {@code InvitationTokenGenerator}: 32 bytes of SecureRandom in URL-safe Base64 without padding (43 characters). */
     public static String newToken() {
         byte[] raw = new byte[32];
         RANDOM.nextBytes(raw);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
     }
 
-    /** SHA-256 hexadecimal, como el {@code tokenHash} que persiste Company Service. */
+    /** Hexadecimal SHA-256, like the {@code tokenHash} Company Service persists. */
     public static String sha256Hex(String token) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII)));
@@ -75,7 +75,7 @@ public final class InvitationEventFixtures {
         }
     }
 
-    /** Clave AES SOLO DE PRUEBA con bytes {@code start..start+31}. */
+    /** TEST ONLY AES key with bytes {@code start..start+31}. */
     public static SecretKey testKey(int start) {
         byte[] b = new byte[32];
         for (int i = 0; i < b.length; i++) b[i] = (byte) (start + i);
@@ -86,7 +86,7 @@ public final class InvitationEventFixtures {
         return Base64.getEncoder().encodeToString(key.getEncoded());
     }
 
-    /** Copia del JSON con una modificación sobre el árbol. */
+    /** Copy of the JSON with a modification on the tree. */
     public static String mutate(String json, Consumer<ObjectNode> change) {
         ObjectNode root = (ObjectNode) JSON.readTree(json);
         change.accept(root);

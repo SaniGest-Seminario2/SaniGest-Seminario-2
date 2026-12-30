@@ -10,22 +10,22 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * El 607 de un mes, antes de escribirlo ({@code TaxReportFile}). {@code taxId} es el de la empresa, {@code null} si le falta o
- * no es válido.
+ * A month's 607, before writing it ({@code TaxReportFile}). {@code taxId} is the company's, {@code null} if it is missing or
+ * not valid.
  *
- * @param electronic e-CF del mes: la DGII ya los tiene y no se reportan
- * @param withheld   todo lo que retuvieron los clientes en el mes, también en e-CF
+ * @param electronic the month's e-CFs: the DGII already has them and they are not reported
+ * @param withheld   everything customers withheld in the month, e-CFs included
  */
 public record Report607(YearMonth month, String taxId, List<Row> rows, Totals totals, Consumer consumer, int electronic,
     int drafts, Withheld withheld) {
 
-    /** Factura o nota del mes, o factura anterior que se reenvía por lo que retuvo el cliente. */
+    /** Invoice or note of the month, or an earlier invoice resubmitted because of what the customer withheld. */
     public enum Kind { INVOICE, CREDIT_NOTE, WITHHOLDING }
 
-    /** Lo que impide enviar la fila. */
+    /** What prevents sending the row. */
     public enum Problem { TAX_ID, AMOUNT, MODIFIED_NCF }
 
-    /** Cómo se cobró, con ITBIS y {@code taxes}. Lo vendido a crédito no cambia al cobrarse. */
+    /** How it was collected, with ITBIS and {@code taxes}. What was sold on credit does not change when it is collected. */
     public record PaymentForms(BigDecimal cash, BigDecimal transfer, BigDecimal card, BigDecimal credit) {
 
         public static final PaymentForms NONE = new PaymentForms(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
@@ -44,12 +44,12 @@ public record Report607(YearMonth month, String taxId, List<Row> rows, Totals to
         }
     }
 
-    /** {@code amount} va sin ITBIS ni {@code taxes}. */
+    /** {@code amount} is without ITBIS or {@code taxes}. */
     public record Row(Kind kind, UUID invoiceId, String number, UUID customerId, String customerName, String taxId, String ncf,
         String modifiedNcf, LocalDate issueDate, LocalDate withheldOn, BigDecimal amount, BigDecimal itbis,
         SaleTaxes taxes, IncomeType incomeType, Withheld withheld, PaymentForms paymentForms, List<Problem> problems) {
 
-        /** Sin importes ni documentos fiscales. */
+        /** No amounts or fiscal documents. */
         @Override
         public String toString() {
             return "Row[kind=" + kind + ", number=" + number + ", problems=" + problems + "]";
@@ -58,10 +58,10 @@ public record Report607(YearMonth month, String taxId, List<Row> rows, Totals to
 
     public record Totals(BigDecimal invoiced, BigDecimal itbis, SaleTaxes taxes, Withheld withheld) {}
 
-    /** Facturas de consumo que no llegan al mínimo: se declaran como totales al enviar el archivo. */
+    /** Consumer invoices that do not reach the minimum: they are reported as totals when submitting the file. */
     public record Consumer(int count, BigDecimal amount, BigDecimal itbis, SaleTaxes taxes, PaymentForms paymentForms) {}
 
-    /** Las que admite el archivo. */
+    /** The ones the file accepts. */
     public List<Row> valid() {
         return rows.stream().filter(r -> r.problems().isEmpty()).toList();
     }

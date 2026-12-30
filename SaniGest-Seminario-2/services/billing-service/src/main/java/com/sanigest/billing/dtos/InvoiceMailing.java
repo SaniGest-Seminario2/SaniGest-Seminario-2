@@ -3,9 +3,9 @@ package com.sanigest.billing.dtos;
 import java.util.Objects;
 
 /**
- * Envío por correo de una factura que se emite: a quién y en nombre de qué empresa. Lo resuelve {@code InvoiceFacade}
- * antes de la transacción; {@code InvoiceService} lo registra en el outbox junto con la emisión. SENSIBLE: no se
- * registra.
+ * Emailing of an invoice being issued: to whom and on behalf of which company. {@code InvoiceFacade} resolves it
+ * before the transaction; {@code InvoiceService} records it in the outbox together with the issue. SENSITIVE: it is
+ * not logged.
  */
 public record InvoiceMailing(String recipientEmail, InvoiceSender sender) {
 

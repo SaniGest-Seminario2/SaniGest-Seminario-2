@@ -15,24 +15,24 @@ import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Política HTTP compartida: toda petición exige un JWT válido, salvo las consultas GET de salud usadas por Docker y
- * por la monitorización ({@link #PUBLIC_HEALTH_ENDPOINTS}). Las rutas son exactas: no se abre {@code /actuator/**},
- * ni otros métodos HTTP, ni subcomponentes de salud como {@code /actuator/health/db}.
+ * Shared HTTP policy: every request requires a valid JWT, except the health GET queries used by Docker and by
+ * monitoring ({@link #PUBLIC_HEALTH_ENDPOINTS}). The paths are exact: neither {@code /actuator/**}, nor other HTTP
+ * methods, nor health subcomponents such as {@code /actuator/health/db} are opened.
  * <ul>
- *   <li><b>Stateless</b>: sin sesión HTTP ({@link SessionCreationPolicy#STATELESS}); cada petición se autentica
- *       solo con su access token. No se crea ni se lee {@code JSESSIONID}.</li>
- *   <li><b>CSRF deshabilitado</b> con justificación: las credenciales viajan únicamente en el header
- *       {@code Authorization}, nunca en cookies, así que un sitio ajeno no puede hacer que el navegador las
- *       adjunte. Si algún día se usan cookies de sesión, CSRF debe volver a activarse.</li>
- *   <li>Los JWT se validan con las reglas de {@link JwtValidationConfig} (audiencia, tipo, sujeto) además de
- *       firma, issuer y vigencia.</li>
+ *   <li><b>Stateless</b>: no HTTP session ({@link SessionCreationPolicy#STATELESS}); each request authenticates
+ *       only with its access token. {@code JSESSIONID} is neither created nor read.</li>
+ *   <li><b>CSRF disabled</b> with a justification: the credentials travel only in the
+ *       {@code Authorization} header, never in cookies, so an unrelated site cannot make the browser
+ *       attach them. If session cookies are ever used, CSRF must be turned on again.</li>
+ *   <li>JWTs are validated with the rules in {@link JwtValidationConfig} (audience, type, subject) in addition to
+ *       signature, issuer and validity.</li>
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)
 @Import(JwtValidationConfig.class)
 public class SecurityConfig {
 
-    /** Únicas rutas accesibles sin autenticación, y solo con GET. Su contenido lo limita show-details=never. */
+    /** The only paths accessible without authentication, and only with GET. show-details=never limits their content. */
     static final String[] PUBLIC_HEALTH_ENDPOINTS = {
         "/actuator/health",
         "/actuator/health/liveness",

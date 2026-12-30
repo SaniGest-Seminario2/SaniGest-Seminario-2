@@ -10,11 +10,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Lo que la empresa escribe en su borrador del IT-1 porque SaniGest no lo conoce ({@code It1Draft} en tax_report.proto).
- * {@code null} es cero.
+ * What the company enters in its IT-1 draft because SaniGest does not know it ({@code It1Draft} in tax_report.proto).
+ * {@code null} is zero.
  *
- * @param stateWithheld la parte de lo que retuvieron los clientes que retuvo el Estado
- * @param newCredit     saldo a favor que dio el borrador al guardarlo
+ * @param stateWithheld the part of what customers withheld that the State withheld
+ * @param newCredit     credit balance the draft gave when it was saved
  */
 @Embeddable
 public record It1Entries(
@@ -47,7 +47,7 @@ public record It1Entries(
         newCredit = money(newCredit);
     }
 
-    /** Los importes, por su nombre en la API. */
+    /** The amounts, by their name in the API. */
     public Map<String, BigDecimal> amounts() {
         var amounts = new LinkedHashMap<String, BigDecimal>();
         amounts.put("importItbis", importItbis);
@@ -68,7 +68,7 @@ public record It1Entries(
         return value == null ? InvoiceCalculator.ZERO : value;
     }
 
-    /** Sin importes. */
+    /** No amounts. */
     @Override
     public String toString() {
         return "It1Entries[]";

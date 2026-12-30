@@ -6,10 +6,10 @@ import type { PaymentCondition } from '../model/types'
 
 const t = translator('purchases')
 
-/** Contrato: docs/received-invoice-api.md del backend. */
+/** Contract: the backend's docs/received-invoice-api.md. */
 
 export const RECEIVED_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const
-/** Respuesta de la empresa al proveedor. */
+/** The company's response to the supplier. */
 export type ReceivedStatus = (typeof RECEIVED_STATUSES)[number]
 
 export const RECEIVED_STATUS_LABELS: Readonly<Record<ReceivedStatus, string>> = {
@@ -22,44 +22,44 @@ export type ReceivedLine = {
   unitPrice: string
   discountPercent: string
   itbisRate: string
-  /** Con descuento e ITBIS. */
+  /** With discount and ITBIS. */
   total: string
 }
 
-/** Factura electrónica que un proveedor emitió a la empresa. */
+/** Electronic invoice a supplier issued to the company. */
 export type ReceivedInvoice = Amounts & {
   id: string
-  /** Solo dígitos. */
+  /** Digits only. */
   issuerTaxId: string
   issuerName: string
   ncf: string
   issueDate: string
   paymentCondition: PaymentCondition
   dueDate: string | null
-  /** Dentro del total. */
+  /** Inside the total. */
   taxes: AddedTaxes
   receivedAt: string
   status: ReceivedStatus
-  /** Motivo, si se rechazó. */
+  /** Reason, if it was rejected. */
   reason: string | null
   respondedBy: string | null
   respondedAt: string | null
-  /** La respuesta ya se comunicó al proveedor y a la DGII. */
+  /** The response was already communicated to the supplier and to the DGII. */
   responseSent: boolean
-  /** Proveedor con el RNC del emisor; `null` si no está registrado. */
+  /** Supplier with the issuer's RNC; `null` if it is not registered. */
   supplierId: string | null
-  /** Lo registrado con ese proveedor y e-NCF. */
+  /** What was registered with that supplier and e-NCF. */
   purchase: { id: string; number: string } | null
-  /** Vacío en el listado. */
+  /** Empty in the list. */
   lines: ReceivedLine[]
 }
 
-/** `available`: hay un proveedor de facturación que las recibe. `simulated`: es el de desarrollo. */
+/** `available`: there is an invoicing provider that receives them. `simulated`: it is the development one. */
 export type ReceivedInvoicesPage = Page<ReceivedInvoice> & { available: boolean; simulated: boolean }
 export type ReceivedInvoicesParams = { companyId: number; page?: number; size?: number; search?: string; status?: ReceivedStatus }
 export type ReceivedResponse = { decision: 'APPROVED' } | { decision: 'REJECTED'; reason: string }
 
-/** Solo desarrollo: qué factura inventa el simulador. */
+/** Development only: which invoice the simulator makes up. */
 export const SIMULATED_KINDS = ['SUPPLIES', 'RESTAURANT', 'TELECOM'] as const
 export type SimulatedKind = (typeof SIMULATED_KINDS)[number]
 export const SIMULATED_KIND_LABELS: Readonly<Record<SimulatedKind, string>> = {

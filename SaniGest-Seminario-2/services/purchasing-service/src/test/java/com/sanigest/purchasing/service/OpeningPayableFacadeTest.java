@@ -24,7 +24,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
-/** Permisos y reglas de cada fila, antes de escribir. */
+/** Permissions and rules of each row, before writing. */
 class OpeningPayableFacadeTest {
 
     private static final String TOKEN = "Bearer t";

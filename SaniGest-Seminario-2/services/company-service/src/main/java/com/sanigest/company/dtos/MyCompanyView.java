@@ -6,7 +6,7 @@ import com.sanigest.company.enums.MembershipStatus;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Empresa a la que pertenece el usuario autenticado, con su membresía en ella. */
+/** Company the authenticated user belongs to, with their membership in it. */
 public record MyCompanyView(Long companyId, String companyName, UUID membershipId, CompanyRole role,
                             MembershipStatus membershipStatus, Instant joinedAt) {
 }

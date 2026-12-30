@@ -93,7 +93,7 @@ class ProductPolicyTest {
     void onlyAZeroRateItemCanBeExempt() {
         assertInvalid("taxRate: Un artículo exento debe tener tasa 0", () -> ProductPolicy.check(taxed("18.00", true)));
         assertDoesNotThrow(() -> ProductPolicy.check(taxed("0.00", true)));
-        // Gravado al 0 % (exportaciones): no es exento.
+        // Taxed at 0% (exports): it is not exempt.
         assertDoesNotThrow(() -> ProductPolicy.check(taxed("0.00", false)));
     }
 

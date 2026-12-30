@@ -26,7 +26,7 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-/** Contra Keycloak real, con el realm del repositorio y el cliente que crea su aprovisionamiento. */
+/** Against a real Keycloak, with the repository's realm and the client its provisioning creates. */
 @Testcontainers
 class KeycloakAccountClientIntegrationTest {
 
@@ -56,7 +56,7 @@ class KeycloakAccountClientIntegrationTest {
     @BeforeAll
     static void provision() {
         try (var provisioner = new GenericContainer<>("quay.io/keycloak/keycloak:26.8.2")) {
-            // Las mismas funciones del script real, solo para este cliente: el script completo tarda varios minutos.
+            // The same functions as the real script, only for this client: the full script takes several minutes.
             provisioner.withNetwork(NETWORK)
                 .withCreateContainerCmdModifier(c -> c.withEntrypoint("/bin/bash", "-c",
                     "source <(sed '$d' /opt/sanigest/provision-realm.sh); wait_for_keycloak; ensure_user_service_client"))

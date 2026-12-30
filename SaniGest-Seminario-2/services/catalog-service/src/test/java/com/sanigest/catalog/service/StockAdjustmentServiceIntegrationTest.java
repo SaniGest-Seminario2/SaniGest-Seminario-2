@@ -82,10 +82,10 @@ class StockAdjustmentServiceIntegrationTest {
         assertEquals("lines[1].countedStock: Las existencias cambiaron a 3 mientras contabas; vuelve a contar", e.getMessage());
         assertStock(paper, "50");
         assertEquals(0, rows("stock_adjustments"));
-        assertEquals("AJU-000001", count(UUID.randomUUID(), line(ink, "3", "2")).number()); // el fallido no gastó número
+        assertEquals("AJU-000001", count(UUID.randomUUID(), line(ink, "3", "2")).number()); // the failed one did not spend a number
     }
 
-    /** Lo vendido en una factura cuyo movimiento aún no llega se descontaría dos veces. */
+    /** What was sold in an invoice whose movement has not arrived yet would be deducted twice. */
     @Test
     void waitsForInvoicesInProgress() {
         UUID invoice = UUID.randomUUID();

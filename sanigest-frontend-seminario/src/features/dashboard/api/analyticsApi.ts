@@ -5,8 +5,9 @@ const paramsOf = (params: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''))
 
 /**
- * Analítica (analytics-service por el gateway, docs/analytics-api.md del backend). Sin `from`/`to` el servidor usa los
- * últimos 30 días. Los datos llegan por eventos: comparten las etiquetas de ventas y compras para refrescarse con ellas.
+ * Analytics (analytics-service through the gateway, the backend's docs/analytics-api.md). Without `from`/`to` the server
+ * uses the last 30 days. The data arrives through events: it shares the tags of sales and purchases so as to refresh
+ * with them.
  */
 export const analyticsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({

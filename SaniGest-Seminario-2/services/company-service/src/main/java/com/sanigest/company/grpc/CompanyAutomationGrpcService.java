@@ -15,9 +15,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Datos de una empresa para las tareas programadas de otros servicios.
- * <b>Sin usuario</b>: la única autorización es la matriz {@code service-auth}, que solo admite a Billing Service. No añadir aquí
- * nada que un usuario pueda pedir.
+ * A company's data for other services' scheduled tasks.
+ * <b>No user</b>: the only authorization is the {@code service-auth} matrix, which only allows Billing Service. Do not add here
+ * anything a user could request.
  */
 @Component
 public class CompanyAutomationGrpcService extends CompanyAutomationServiceGrpc.CompanyAutomationServiceImplBase {

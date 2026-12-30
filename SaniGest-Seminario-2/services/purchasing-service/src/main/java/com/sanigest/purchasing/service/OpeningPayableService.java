@@ -24,9 +24,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Saldos iniciales: lo que la empresa ya debía al empezar a usar SaniGest. Se guardan junto a las compras
- * ({@link PurchaseStatus#OPENING_BALANCE}) para que se paguen igual, pero no son compras: no mueven existencias ni
- * publican eventos.
+ * Opening balances: what the company already owed when it started using SaniGest. They are stored next to the
+ * purchases ({@link PurchaseStatus#OPENING_BALANCE}) so that they are paid the same way, but they are not
+ * purchases: they neither move stock nor publish events.
  */
 @Service
 public class OpeningPayableService {
@@ -46,11 +46,11 @@ public class OpeningPayableService {
     }
 
     /**
-     * Registra las filas en una transacción, omitiendo las que ya existen: el mismo número del mismo proveedor. Las
-     * importaciones de una empresa se serializan: repetir una que aún no terminó tampoco duplica. A un proveedor inactivo
-     * también se le puede deber: solo tiene que existir.
+     * Records the rows in one transaction, skipping the ones that already exist: the same number from the same supplier.
+     * A company's imports are serialized: repeating one that has not finished yet does not duplicate either. An inactive
+     * supplier can also be owed money: it only has to exist.
      *
-     * @param validateOnly comprueba sin registrar nada
+     * @param validateOnly checks without recording anything
      */
     @Transactional
     public ImportResult importAll(long companyId, List<OpeningPayable> rows, UUID actorId, boolean validateOnly) {
@@ -76,7 +76,7 @@ public class OpeningPayableService {
         return new ImportResult(added.size(), existing);
     }
 
-    /** Con la fila bloqueada: un pago simultáneo lo impide o, si llega después, ya no la encuentra. */
+    /** With the row locked: a simultaneous payment prevents it or, if it arrives later, no longer finds it. */
     @Transactional
     public void delete(long companyId, UUID purchaseId, Set<PurchaseType> visibleTypes) {
         var purchase = purchases.findByCompanyIdAndIdForUpdate(companyId, purchaseId).filter(Purchase::isOpeningBalance)

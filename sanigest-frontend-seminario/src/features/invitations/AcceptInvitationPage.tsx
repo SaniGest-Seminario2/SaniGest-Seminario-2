@@ -28,8 +28,8 @@ type Outcome =
 
 export function AcceptInvitationPage() {
   const location = useLocation()
-  // Primero el state de navegación (enlace pegado en /invitations); si no, la capturada antes del login, que se borra
-  // del storage al tomarla. El token solo vive en el estado de esta página.
+  // First the navigation state (link pasted in /invitations); otherwise, the one captured before the login, which is
+  // deleted from storage when it is taken. The token only lives in this page's state.
   const [fromState] = useState(() => asPendingInvitation((location.state as { invitation?: unknown } | null)?.invitation))
   const [invitation] = useState<PendingInvitation | null>(() => fromState ?? takePendingInvitation())
   const [outcome, setOutcome] = useState<Outcome | null>(null)
@@ -43,7 +43,7 @@ export function AcceptInvitationPage() {
   const navigate = useNavigate()
   const busy = acceptState.isLoading || declineState.isLoading
 
-  // El state de navegación se guarda en el historial del navegador: se quita para que el token no siga ahí.
+  // The navigation state is kept in the browser's history: it is removed so that the token does not stay there.
   useEffect(() => {
     if (fromState !== null) navigate(ACCEPT_PATH, { replace: true, state: null })
   }, [fromState, navigate])
@@ -57,7 +57,8 @@ export function AcceptInvitationPage() {
     )
   }
   const pending = invitation
-  // Datos de la empresa cruzando con mis invitaciones; si no aparece (p. ej. ya vencida), la tarjeta va sin ellos.
+  // The company's data by matching it with my invitations; if it does not appear (e.g. already expired), the card goes without
+  // it.
   const details = myInvitations?.find((i) => i.invitationId === pending.invitationId)
 
   async function onAccept(event?: FormEvent) {
@@ -156,7 +157,7 @@ export function AcceptInvitationPage() {
 }
 
 function acceptError(error: unknown): Outcome {
-  // Aceptar es idempotente para el mismo usuario: tras un 504 se puede repetir sin riesgo.
+  // Accepting is idempotent for the same user: after a 504 it can be repeated without risk.
   if (isUncertainWrite(error)) return { kind: 'error', message: UNCERTAIN, retry: true, toCompanies: false }
   if (isApiError(error)) {
     switch (error.status) {

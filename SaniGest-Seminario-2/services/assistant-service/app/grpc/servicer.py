@@ -1,7 +1,7 @@
-"""Implementación de ``sanigest.assistant.v1.AssistantService`` (``libraries/assistant-contract``).
+"""Implementation of ``sanigest.assistant.v1.AssistantService`` (``libraries/assistant-contract``).
 
-La autenticación (los dos JWT) ya la hizo ``AuthenticationInterceptor``. Cada RPC consulta primero los permisos vigentes
-en Company Service. Nunca se registra la pregunta ni la respuesta.
+``AuthenticationInterceptor`` already did the authentication (both JWTs). Each RPC first checks the current permissions
+in Company Service. Neither the question nor the answer is ever logged.
 """
 
 import logging
@@ -45,7 +45,7 @@ def _suggestions(items: Iterable[catalog.Suggestion], english: bool) -> list[pb.
 
 
 def _english(request) -> bool:
-    """Idioma de la interfaz de quien pregunta. Sin indicar, o uno sin traducción: español."""
+    """Interface language of whoever asks. Not given, or one without a translation: Spanish."""
     return request.language == "en-US"
 
 
@@ -120,5 +120,5 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
 
     @staticmethod
     def _subject(caller: Caller) -> str:
-        # Sin verificar la firma: el interceptor ya validó este mismo token.
+        # Without verifying the signature: the interceptor already validated this same token.
         return jwt.decode(bearer(caller.authorization), options={"verify_signature": False})["sub"]

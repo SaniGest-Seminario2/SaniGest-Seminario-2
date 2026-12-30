@@ -36,8 +36,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de cuentas por cobrar y cobros. En REST los enums van sin prefijo ({@code OVERDUE}); en el
- * contrato, con él. Un valor desconocido en la respuesta indica contratos desalineados (INTERNAL).
+ * REST ↔ gRPC translation of accounts receivable and collections. In REST enums have no prefix ({@code OVERDUE});
+ * in the contract, they do. An unknown value in the response means misaligned contracts (INTERNAL).
  */
 public final class ReceivableRestMapper {
 
@@ -71,7 +71,7 @@ public final class ReceivableRestMapper {
         return parse(value, METHOD, PaymentMethod.class, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED);
     }
 
-    /** {@code dueDate} (por defecto), {@code -dueDate} o {@code -balance}. */
+    /** {@code dueDate} (default), {@code -dueDate} or {@code -balance}. */
     public static ReceivableSort parseSort(String value) {
         return switch (value) {
             case "dueDate" -> ReceivableSort.RECEIVABLE_SORT_DUE_DATE_ASC;
@@ -142,7 +142,7 @@ public final class ReceivableRestMapper {
             paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(), s.getCredited(), s.getOpeningBalance());
     }
 
-    /** Sin método, el cliente entregó solo la constancia de retención: no entró dinero. */
+    /** Without a method, the customer only handed over the withholding certificate: no money came in. */
     private static PaymentBody payment(Payment p) {
         return new PaymentBody(p.getId(), p.getNumber(), p.getAmount(), p.getPaymentDate(),
             p.getMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null : domainName(p.getMethod(), METHOD),
@@ -151,7 +151,7 @@ public final class ReceivableRestMapper {
             p.getReceived(), null);
     }
 
-    /** Una cuenta por cobrar siempre está emitida: tiene estado de pago. */
+    /** A receivable is always issued: it has a payment status. */
     private static String paymentStatus(InvoicePaymentStatus value) {
         return domainName(value, PAYMENT_STATUS);
     }

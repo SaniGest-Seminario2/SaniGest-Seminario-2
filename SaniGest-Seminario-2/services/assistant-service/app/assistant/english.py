@@ -1,16 +1,16 @@
-"""Textos del asistente en inglés.
+"""The assistant's texts in English.
 
-El español es la referencia y vive en su módulo (``catalog``, ``help_guide``, ``tools``, ``agent``); aquí está su
-traducción, con el texto en español como clave. ``tests/unit/test_english.py`` falla si falta alguno. Las herramientas y
-sus datos siguen en español: el modelo los traduce al redactar.
+Spanish is the reference and lives in its own module (``catalog``, ``help_guide``, ``tools``, ``agent``); its
+translation is here, with the Spanish text as the key. ``tests/unit/test_english.py`` fails if any is missing. The tools
+and their data stay in Spanish: the model translates them when writing.
 
-Los nombres de pantallas y botones son los del frontend en inglés (``src/shared/i18n/en``).
+The names of screens and buttons are those of the English frontend (``src/shared/i18n/en``).
 """
 
 from app.assistant import help_guide
 
 TEXTS: dict[str, str] = {
-    # Temas
+    # Topics
     "Resumen del día": "Today’s summary",
     "Ventas": "Sales",
     "Más vendidos y resultado del período": "Best sellers and period results",
@@ -22,7 +22,7 @@ TEXTS: dict[str, str] = {
     "Productos y existencias": "Products and stock",
     "Costos y márgenes": "Costs and margins",
     "Cómo usar SaniGest": "How to use SaniGest",
-    # Sugerencias
+    # Suggestions
     "¿Qué debo atender hoy?": "What needs my attention today?",
     "¿Cuánto vendimos este mes?": "How much did we sell this month?",
     "¿Vendimos más que el mes pasado?": "Did we sell more than last month?",
@@ -47,7 +47,7 @@ TEXTS: dict[str, str] = {
     "¿Qué precio tiene y cuánto queda de ": "What is the price and stock of ",
     "Costo y margen de un producto": "A product’s cost and margin",
     "¿Qué costo y margen tiene ": "What is the cost and margin of ",
-    # Enlaces
+    # Links
     "Ver ventas": "View sales",
     "Ver dashboard": "View dashboard",
     "Ver ingresos y egresos": "View income and expenses",
@@ -55,7 +55,7 @@ TEXTS: dict[str, str] = {
     "Ver facturas vencidas": "View overdue invoices",
     "Ver cuentas por cobrar": "View accounts receivable",
     "Ver productos": "View products",
-    # Respuestas que no escribe el modelo
+    # Answers the model does not write
     "No puedo ayudarte con esa pregunta. Prueba con otra sobre tu negocio.":
         "I can’t help with that question. Try another one about your business.",
     "Tu rol o el plan de tu empresa no incluye esa información. Consúltalo con un administrador.":
@@ -75,7 +75,7 @@ def _article(question: str, screen: str, text: str) -> tuple[str, str, str]:
     return question, screen, " ".join(text.split())
 
 
-# Por id de ``help_guide.ARTICLES``: pregunta, pantalla y explicación.
+# By ``help_guide.ARTICLES`` id: question, screen and explanation.
 ARTICLES: dict[str, tuple[str, str, str]] = {
     "registrar_cobro": _article("How do I record a payment?", "Accounts receivable", """
         In "Accounts receivable", find the invoice by number or customer and click "Record payment". Enter the amount,
@@ -131,12 +131,12 @@ ARTICLES: dict[str, tuple[str, str, str]] = {
         In "Company and team", in the list of the company’s users, open the person’s actions and choose
         "Change role"."""),
 }
-# Las preguntas de la guía también son sugerencias.
+# The guide's questions are also suggestions.
 TEXTS |= {a.question: ARTICLES[a.id][0] for a in help_guide.ARTICLES if a.id in ARTICLES}
 
 
 def translate(text: str, english: bool) -> str:
-    """Un texto fijo, o «Ver » más un nombre propio (una factura, un cliente o un producto)."""
+    """A fixed text, or «Ver » plus a proper name (an invoice, a customer or a product)."""
     if not english:
         return text
     if text in TEXTS:
@@ -145,5 +145,5 @@ def translate(text: str, english: bool) -> str:
 
 
 def help_article(article: help_guide.Article, english: bool) -> tuple[str, str, str]:
-    """Pregunta, pantalla y explicación de un artículo."""
+    """An article's question, screen and explanation."""
     return ARTICLES[article.id] if english else (article.question, article.screen, article.text)

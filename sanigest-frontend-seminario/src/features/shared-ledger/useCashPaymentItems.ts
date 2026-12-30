@@ -8,8 +8,8 @@ import type { CashPaymentDetail } from './model/cashPayment'
 type Operation = CashPaymentDetail & { companyId: number; paymentCondition: 'CASH' | 'CREDIT'; status: string }
 
 /**
- * Filas de la ficha de una operación de contado. Lo registrado antes de pedir el medio dice "No especificado"; la cuenta
- * se omite si el usuario no puede leer el catálogo.
+ * Rows of a cash operation's record. What was recorded before the payment method was requested says "No especificado";
+ * the account is omitted if the user cannot read the catalog.
  */
 export function useCashPaymentItems(o: Operation, doc: DocumentTranslator = translator('documents')): DetailItem[] {
   const { data } = useGetMoneyAccountsQuery(o.paymentAccount ? { companyId: o.companyId } : skipToken)

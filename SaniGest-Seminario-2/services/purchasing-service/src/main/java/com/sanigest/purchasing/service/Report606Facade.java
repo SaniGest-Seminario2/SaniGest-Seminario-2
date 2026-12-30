@@ -18,8 +18,8 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 /**
- * Autoriza el 606 y las compras del IT-1, y pide el RNC de la empresa <b>fuera</b> de la transacción. Exige leer compras y gastos: un 606 con solo
- * una parte sería falso.
+ * Authorizes the 606 and the IT-1's purchases, and requests the company's RNC <b>outside</b> the transaction. It requires reading purchases and
+ * expenses: a 606 with only a part would be false.
  */
 @Component
 public class Report606Facade {
@@ -50,7 +50,7 @@ public class Report606Facade {
         return report(companyId, month, READ, authorization);
     }
 
-    /** El mismo reporte, comprobado que se puede escribir ({@link Report606File}). */
+    /** The same report, checked that it can be written ({@link Report606File}). */
     public Report606 export(long companyId, YearMonth month, String authorization) {
         var report = report(companyId, month, EXPORT, authorization);
         if (report.taxId() == null) throw invalid(WITHOUT_TAX_ID);
@@ -68,7 +68,7 @@ public class Report606Facade {
         return service.report(companyId, month, authorize(companyId, month, required, authorization));
     }
 
-    /** @return el RNC de la empresa */
+    /** @return the company's RNC */
     private String authorize(long companyId, YearMonth month, Set<String> required, String authorization) {
         if (!permissions.grantedPermissions(companyId, required, authorization).containsAll(required)) {
             throw PayableFacade.denied();

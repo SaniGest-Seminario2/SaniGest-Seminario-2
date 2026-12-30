@@ -1,8 +1,8 @@
 package com.sanigest.company.enums;
 
 /**
- * Planes de SaniGest (docs/subscriptions.md). Los dos operan el negocio completo; Pro añade volumen, análisis (proyección
- * y alertas) y los correos a los clientes: facturas y recordatorios de cobro. Los límites son por empresa; los mensuales, por mes calendario.
+ * SaniGest plans (docs/subscriptions.md). Both run the full business; Pro adds volume, analysis (forecast and alerts) and the emails to
+ * customers: invoices and payment reminders. The limits are per company; the monthly ones, per calendar month.
  */
 public enum SubscriptionPlan {
     BASIC(3, 300, 30, false),
@@ -24,16 +24,16 @@ public enum SubscriptionPlan {
     public int maxInvoicesPerMonth() { return maxInvoicesPerMonth; }
     public int assistantQuestionsPerMonth() { return assistantQuestionsPerMonth; }
 
-    /** Enviar la factura por correo al emitirla. */
+    /** Emailing the invoice when issuing it. */
     public boolean includesInvoiceEmail() { return advanced; }
 
-    /** Enviar por correo recordatorios de cobro a los clientes. */
+    /** Emailing payment reminders to customers. */
     public boolean includesCollectionReminders() { return advanced; }
 
-    /** Importar estados de cuenta y conciliarlos. */
+    /** Importing bank statements and reconciling them. */
     public boolean includesBankReconciliation() { return advanced; }
 
-    /** Permisos que dependen del plan además del rol. Todo lo demás está en ambos planes. */
+    /** Permissions that depend on the plan as well as the role. Everything else is in both plans. */
     public boolean includes(CompanyPermission permission) {
         return advanced || permission != CompanyPermission.INSIGHTS_READ;
     }

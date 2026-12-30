@@ -4,25 +4,26 @@ import java.time.Duration;
 import java.util.Optional;
 
 /**
- * Caché distribuida de solo optimización: ningún dato de negocio vive únicamente aquí.
+ * Distributed cache for optimization only: no business data lives solely here.
  * <p>
- * Las lecturas y escrituras fallan "abiertas": si Redis no responde dentro del timeout, {@link #get} devuelve vacío
- * y {@link #put} no hace nada, y el llamador consulta la fuente real. Así una caída de Redis degrada la latencia,
- * nunca la disponibilidad.
+ * Reads and writes fail "open": if Redis does not answer within the timeout, {@link #get} returns empty and
+ * {@link #put} does nothing, and the caller queries the real source. That way a Redis outage degrades latency,
+ * never availability.
  * <p>
- * {@link #evict} es distinto: devuelve si la invalidación se confirmó, porque una invalidación perdida en silencio
- * deja datos viejos (por ejemplo, un permiso revocado que sigue valiendo). El TTL acota ese riesgo en el peor caso.
+ * {@link #evict} is different: it returns whether the invalidation was confirmed, because an invalidation lost in
+ * silence leaves stale data (for example, a revoked permission that still applies). The TTL bounds that risk in the
+ * worst case.
  * <p>
- * Las claves no deben contener datos personales (correos, tokens): usar IDs o {@link CacheKeys#hash}.
+ * Keys must not contain personal data (emails, tokens): use IDs or {@link CacheKeys#hash}.
  */
 public interface CacheService {
 
     <T> Optional<T> get(String key, Class<T> type);
 
-    /** El TTL es obligatorio: no hay entradas sin expiración. */
+    /** The TTL is required: there are no entries without expiry. */
     void put(String key, Object value, Duration ttl);
 
-    /** @return {@code true} si Redis confirmó el borrado (exista o no la clave); {@code false} si falló */
+    /** @return {@code true} if Redis confirmed the deletion (whether or not the key exists); {@code false} if it failed */
     boolean evict(String key);
 
     boolean exists(String key);

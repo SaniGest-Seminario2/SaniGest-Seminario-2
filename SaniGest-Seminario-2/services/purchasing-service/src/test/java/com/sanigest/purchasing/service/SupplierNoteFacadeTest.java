@@ -28,7 +28,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Registrar una nota exige el permiso de edición del tipo del registro y un mes abierto. */
+/** Recording a note requires the edit permission of the document's type and an open month. */
 class SupplierNoteFacadeTest {
 
     private static final String TOKEN = "Bearer t";

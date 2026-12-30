@@ -26,7 +26,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** {@code /companies/{companyId}/recurring-invoices} contra un Billing Service gRPC simulado: forma y mapeo. */
+/** {@code /companies/{companyId}/recurring-invoices} against a simulated gRPC Billing Service: form and mapping. */
 class RecurringInvoiceGatewayControllerTest {
 
     private static final String ID = "00000000-0000-4000-c000-000100000011";

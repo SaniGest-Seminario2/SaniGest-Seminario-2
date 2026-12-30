@@ -2,7 +2,7 @@ import type { Role } from '@/shared/types/session'
 import { getAssignableRoles } from './memberPolicy'
 import type { InvitationDetailBody } from './types'
 
-/** Límites del backend para reenviar (company-service). */
+/** The backend's limits for resending (company-service). */
 export const MAX_RESENDS = 5
 export const RESEND_COOLDOWN_MS = 60_000
 
@@ -10,7 +10,7 @@ export type InvitationActions = {
   canRevoke: boolean
   canResend: boolean
   resendBlockedReason?: 'cooldown' | 'max'
-  /** Segundos que faltan, con `resendBlockedReason === 'cooldown'`. */
+  /** Seconds left, with `resendBlockedReason === 'cooldown'`. */
   cooldownSeconds?: number
 }
 
@@ -18,16 +18,16 @@ type InvitationActor = { role: Role | null | undefined; permissions: readonly st
 
 type PolicyInvitation = Pick<InvitationDetailBody, 'status' | 'role' | 'expiresAt' | 'resendCount' | 'lastSentAt' | 'createdAt'>
 
-/** Desde cuándo se puede reenviar: 60 s después del último envío (o de la creación si nunca se reenvió). */
+/** From when it can be resent: 60 s after the last send (or after the creation if it was never resent). */
 export function resendAvailableAt(invitation: Pick<InvitationDetailBody, 'lastSentAt' | 'createdAt'>): Date {
   const base = Date.parse(invitation.lastSentAt ?? invitation.createdAt ?? '')
   return new Date((Number.isNaN(base) ? 0 : base) + RESEND_COOLDOWN_MS)
 }
 
 /**
- * Réplica de las reglas del backend, solo para decidir qué mostrar (el backend sigue siendo la autoridad). Solo una
- * invitación pendiente y vigente admite acciones, y solo si el actor podría asignar su rol: un ADMIN no administra
- * invitaciones de ADMIN.
+ * Replica of the backend's rules, only to decide what to show (the backend is still the authority). Only a pending
+ * and valid invitation accepts actions, and only if the actor could assign its role: an ADMIN does not manage ADMIN
+ * invitations.
  */
 export function getInvitationActions(actor: InvitationActor, invitation: PolicyInvitation, now: Date): InvitationActions {
   const none: InvitationActions = { canRevoke: false, canResend: false }

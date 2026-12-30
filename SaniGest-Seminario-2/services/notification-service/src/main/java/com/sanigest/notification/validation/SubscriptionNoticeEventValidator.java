@@ -22,13 +22,13 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Interpreta y valida {@code company.subscription.notice} v1 ({@link SubscriptionNoticeEvent}) con las mismas reglas de
- * lectura segura que {@link EventValidator}.
+ * Parses and validates {@code company.subscription.notice} v1 ({@link SubscriptionNoticeEvent}) with the same safe
+ * reading rules as {@link EventValidator}.
  */
 @Component
 public class SubscriptionNoticeEventValidator implements IncomingEventValidator {
 
-    /** Servicio de origen del contrato (no se toma del mensaje). */
+    /** The contract's source service (it is not taken from the message). */
     public static final String SOURCE_SERVICE = "company-service";
     public static final String FINGERPRINT_LABEL = "sanigest:inbox:company.subscription.notice.v1:fingerprint:v1";
 
@@ -87,7 +87,7 @@ public class SubscriptionNoticeEventValidator implements IncomingEventValidator 
             Integer.toString(eventVersion), EventValidator.iso(occurredAt), aggregateType, aggregateId,
             Long.toString(companyId), kindName, companyName, recipient, plan, EventValidator.iso(date), empty(amount),
             empty(card), empty(declineReason)));
-        // Solo si llegan: los avisos anteriores conservan su huella.
+        // Only if they arrive: earlier notices keep their fingerprint.
         if (message != null || replyTo != null) {
             fields.addAll(List.of(empty(message), empty(replyTo)));
         }

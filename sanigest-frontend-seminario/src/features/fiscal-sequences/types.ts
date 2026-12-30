@@ -3,14 +3,14 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('sequences')
 
-/** Contrato: docs/electronic-invoicing.md del backend. */
+/** Contract: the backend's docs/electronic-invoicing.md. */
 export type FiscalSeries = 'B01' | 'B02' | 'B04' | 'B14' | 'B15' | 'E31' | 'E32' | 'E34' | 'E44' | 'E45'
 
 export type FiscalSequence = {
   series: FiscalSeries
-  /** Próximo número que se emitirá. */
+  /** Next number to be issued. */
   next: number
-  /** Último número autorizado; `null` sin rango cargado. */
+  /** Last authorized number; `null` without a loaded range. */
   rangeEnd: number | null
   expiresOn: string | null
 }
@@ -20,13 +20,13 @@ export type SimulatedResult = 'ACCEPTED' | 'ACCEPTED_CONDITIONAL' | 'REJECTED' |
 export type FiscalSequences = {
   sequences: FiscalSequence[]
   electronicAvailable: boolean
-  /** Qué responde la DGII simulada; `null` con un proveedor real. */
+  /** What the simulated DGII answers; `null` with a real provider. */
   simulatedResult: SimulatedResult | null
-  /** Los más recientes primero. */
+  /** The most recent first. */
   voids: VoidedRange[]
 }
 
-/** Números que la empresa declaró que no usará. No se deshace. */
+/** Numbers the company declared it will not use. It cannot be undone. */
 export type VoidedRange = {
   id: string
   series: FiscalSeries
@@ -35,20 +35,20 @@ export type VoidedRange = {
   reason: string
   createdBy: string
   createdAt: string
-  /** Respuesta de la DGII; `null` en las series tradicionales, que se reportan en el formato 608. */
+  /** The DGII's response; `null` in the traditional series, which are reported in form 608. */
   status: ElectronicStatus | null
   message: string | null
-  /** Para el 608; `null` en las series electrónicas y en las anulaciones anteriores a pedirlo. */
+  /** For the 608; `null` in the electronic series and in the voids from before it was requested. */
   dgiiType: VoidType | null
 }
 
-/** Tipos de anulación de la DGII que sirven para un número sin usar. */
+/** The DGII's void types that work for an unused number. */
 export type VoidType = '01' | '02' | '03' | '08' | '09' | '10'
 export const VOID_TYPE_LABELS: Readonly<Record<VoidType, string>> = {
   '01': t('voidType_01'), '02': t('voidType_02'), '03': t('voidType_03'), '08': t('voidType_08'), '09': t('voidType_09'), '10': t('voidType_10'),
 }
 
-/** `dgiiType`, solo y siempre en una serie tradicional; vacío lo rechaza el servidor. */
+/** `dgiiType`, only and always in a traditional series; the server rejects an empty one. */
 export type VoidRequest = { from: number; to: number; reason: string; dgiiType?: VoidType | '' }
 export type SequenceRange = { from: number; to: number; expiresOn?: string }
 
@@ -63,5 +63,5 @@ export const SIMULATED_RESULT_LABELS: Readonly<Record<SimulatedResult, string>> 
   IN_PROCESS: t('result_IN_PROCESS'), UNAVAILABLE: t('result_UNAVAILABLE'),
 }
 
-/** Le quedan números sin usar en el rango cargado. */
+/** It has unused numbers left in the loaded range. */
 export const canVoid = (s: FiscalSequence): s is FiscalSequence & { rangeEnd: number } => s.rangeEnd !== null && s.next <= s.rangeEnd

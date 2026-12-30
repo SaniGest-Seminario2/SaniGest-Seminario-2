@@ -4,10 +4,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Evento reclamado para publicar: copia inmutable de la fila que se usa fuera de la transacción.
+ * Event claimed for publishing: immutable copy of the row that is used outside the transaction.
  *
- * @param claimId  identificador de esta reclamación; las actualizaciones posteriores lo exigen (fencing token)
- * @param attempts intentos contados, incluido el actual
+ * @param claimId  identifier of this claim; later updates require it (fencing token)
+ * @param attempts attempts counted, including the current one
  */
 public record ClaimedMessage(UUID eventId, UUID claimId, String eventType, String topic, String partitionKey,
                              String payload, int attempts) {
@@ -19,7 +19,7 @@ public record ClaimedMessage(UUID eventId, UUID claimId, String eventType, Strin
         Objects.requireNonNull(payload, "payload");
     }
 
-    /** Sin payload ni clave. */
+    /** No payload or key. */
     @Override
     public String toString() {
         return "ClaimedMessage[eventId=" + eventId + ", eventType=" + eventType + ", topic=" + topic

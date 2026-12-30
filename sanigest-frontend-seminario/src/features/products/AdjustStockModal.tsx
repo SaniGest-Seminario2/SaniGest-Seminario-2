@@ -30,11 +30,11 @@ type Props = {
   open: boolean
   product: ProductDetail
   onClose: () => void
-  /** Tras el registro, con el número (`AJU-…`). */
+  /** After recording, with the number (`AJU-…`). */
   onAdjusted: (number: string) => void
 }
 
-/** Corrige las existencias de un producto con lo que hay de verdad. */
+/** Corrects a product's stock with what there really is. */
 export function AdjustStockModal({ open, onClose, ...rest }: Props) {
   const [busy, setBusy] = useState(false)
   return (
@@ -49,7 +49,8 @@ type FormValues = { reason: AdjustmentReason | ''; counted: string; notes: strin
 function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, 'open'> & { onBusy: (busy: boolean) => void }) {
   const { companyId, id } = product
   const decimals = useQuantityDecimals(companyId)
-  // Las que ve quien cuenta: no cambian solas mientras escribe; el servidor avisa si ya son otras.
+  // The ones whoever is counting sees: they do not change on their own while typing; the server gives notice if they are already
+  // different.
   const [expected, setExpected] = useState(product.currentStock ?? '0')
   const { register, handleSubmit, setError, control, formState: { errors } } = useForm<FormValues>({
     defaultValues: { reason: '', counted: '', notes: '' },

@@ -82,10 +82,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * §26: entrega SMTP real contra Mailpit (Testcontainers, contenedor aislado y efímero; misma imagen que compose.yml,
- * {@code MAILPIT_VERSION} o {@code latest}). Los mensajes se inspeccionan con la API REST de Mailpit y se localizan por
- * su Message-ID (nunca se borra la bandeja). Solo direcciones ficticias de example.com y tokens sintéticos de prueba.
- * Sin Keycloak, PostgreSQL ni Kafka.
+ * §26: real SMTP delivery against Mailpit (Testcontainers, isolated and ephemeral container; same image as compose.yml,
+ * {@code MAILPIT_VERSION} or {@code latest}). The messages are inspected with Mailpit's REST API and located by their
+ * Message-ID (the inbox is never cleared). Only dummy example.com addresses and synthetic test tokens.
+ * Without Keycloak, PostgreSQL or Kafka.
  */
 @Testcontainers
 class MailpitEmailIntegrationTest {
@@ -139,7 +139,7 @@ class MailpitEmailIntegrationTest {
         assertEquals(normalize(text), normalize(message.get("Text").stringValue()));
         assertTrue(isEmpty(message.get("Attachments")));
 
-        // Estructura MIME real tal como la recibió Mailpit.
+        // Real MIME structure exactly as Mailpit received it.
         MimeMessage raw = raw(summary.get("ID").stringValue());
         assertEquals(result.messageId(), raw.getMessageID(), "JavaMailSenderImpl conserva el Message-ID propio");
         assertEquals("1.0", raw.getHeader("MIME-Version")[0]);
@@ -264,7 +264,7 @@ class MailpitEmailIntegrationTest {
         assertEquals(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION, e.failure());
         verify(impl, never()).send(any(MimeMessage.class));
 
-        // Arranque: la autoconfiguración de Spring Boot con un host externo no levanta el contexto.
+        // Startup: Spring Boot's autoconfiguration with an external host does not bring up the context.
         bootRunner().withPropertyValues("spring.mail.host=smtp.example.com", "spring.mail.port=587")
             .run(ctx -> assertNotNull(ctx.getStartupFailure()));
     }
@@ -290,7 +290,7 @@ class MailpitEmailIntegrationTest {
         for (var type : SmtpEmailSender.class.getConstructors()[0].getParameterTypes()) {
             assertFalse(type.getName().toLowerCase(Locale.ROOT).contains("keycloak"), type.getName());
         }
-        // TC-01..TC-03 entregan a Mailpit en este mismo contexto, sin contenedor ni credenciales de Keycloak.
+        // TC-01..TC-03 deliver to Mailpit in this same context, without a Keycloak container or credentials.
     }
 
     @Test
@@ -312,7 +312,7 @@ class MailpitEmailIntegrationTest {
         assertFalse(webui.get("MessageRelay").get("Enabled").asBoolean(), "Mailpit no reenvía mensajes");
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     NotificationMailProperties props(boolean enabled) {
         return new NotificationMailProperties(enabled, MailDeliveryMode.CAPTURE, "notifications@sanigest.local", "SaniGest",
@@ -330,7 +330,7 @@ class MailpitEmailIntegrationTest {
         return mailSender(MAILPIT.getHost(), MAILPIT.getMappedPort(1025));
     }
 
-    /** Equivalente a lo que construye Spring Boot desde config-data/notification-service.yml. */
+    /** Equivalent to what Spring Boot builds from config-data/notification-service.yml. */
     static JavaMailSenderImpl mailSender(String host, int port) {
         var impl = new JavaMailSenderImpl();
         impl.setHost(host);

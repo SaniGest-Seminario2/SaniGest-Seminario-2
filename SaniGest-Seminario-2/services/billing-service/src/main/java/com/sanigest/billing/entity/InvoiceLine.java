@@ -18,9 +18,9 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Línea de una factura, cotización o factura recurrente: un producto o servicio del catálogo. {@code productName} y
- * {@code productType} son los del catálogo al guardar: no cambian si luego se editan allí. {@code itbisExempt} distingue "exento" de "gravado a tasa 0"
- * (mismo importe; importa en los reportes fiscales 606/607). Los importes los calcula el servicio.
+ * Line of an invoice, quote or recurring invoice: a catalog product or service. {@code productName} and
+ * {@code productType} are the catalog's when saving: they do not change if they are later edited there. {@code itbisExempt} distinguishes "exempt" from
+ * "taxed at rate 0" (same amount; it matters in the 606/607 tax reports). The service calculates the amounts.
  */
 @Embeddable
 public class InvoiceLine {
@@ -35,7 +35,7 @@ public class InvoiceLine {
     @Column(name = "product_type", nullable = false, length = 20)
     private ProductType productType;
 
-    /** Unidad de medida del catálogo al guardar; {@code null} en las líneas anteriores a guardarla. */
+    /** The catalog's unit of measure when saving; {@code null} in lines from before it was stored. */
     @Column(length = 20)
     private String unit;
 
@@ -86,7 +86,7 @@ public class InvoiceLine {
         this.total = total;
     }
 
-    /** Línea ya validada de una factura o cotización, con los datos del artículo que se guardan. */
+    /** Already validated line of an invoice or quote, with the item's data that are stored. */
     static InvoiceLine of(InvoiceLineCommand line, CatalogItem item) {
         Objects.requireNonNull(item, "product");
         var amounts = InvoiceCalculator.line(line.quantity(), line.unitPrice(), line.discountPercent(), line.itbisRate());
@@ -96,7 +96,7 @@ public class InvoiceLine {
             amounts.itbis(), amounts.total());
     }
 
-    /** Precio de cada producto. Uno repetido lleva el mismo en todas sus líneas: el que tenía al guardar. */
+    /** Price of each product. A repeated one has the same price on all its lines: the one it had when saved. */
     public static Map<UUID, BigDecimal> prices(List<InvoiceLine> lines) {
         return lines.stream().collect(Collectors.toMap(l -> l.productId, l -> l.unitPrice, (first, same) -> first));
     }
@@ -107,11 +107,11 @@ public class InvoiceLine {
     }
 
     /**
-     * La parte de esta línea que acredita una nota. El importe es la diferencia entre lo acreditado después y antes: así
-     * varias notas parciales suman exactamente la línea, sin centavos de más ni de menos.
+     * The part of this line that a note credits. The amount is the difference between what was credited after and
+     * before: that way several partial notes add up exactly to the line, without a cent too many or too few.
      *
-     * @param before       cantidad ya acreditada por notas anteriores
-     * @param withoutItbis la nota restituye solo el precio ({@link com.sanigest.billing.policy.TaxRules})
+     * @param before       quantity already credited by earlier notes
+     * @param withoutItbis the note only returns the price ({@link com.sanigest.billing.policy.TaxRules})
      */
     InvoiceLine credit(BigDecimal before, BigDecimal credited, boolean withoutItbis) {
         var until = InvoiceCalculator.line(before.add(credited), unitPrice, discountPercent, itbisRate);

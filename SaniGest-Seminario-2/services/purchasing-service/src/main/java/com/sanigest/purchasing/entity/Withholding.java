@@ -11,8 +11,9 @@ import jakarta.persistence.Enumerated;
 import java.math.BigDecimal;
 
 /**
- * Lo retenido en un pago (o en un registro de contado), con la tasa que se aplicó: si la tasa cambia después, lo ya
- * retenido no. Cada impuesto lleva sus cuatro datos o ninguno. No sale dinero por ello: se le debe a la DGII.
+ * What was withheld in a payment (or in a cash document), with the rate that was applied: if the rate changes
+ * later, what was already withheld does not. Each tax carries its four values or none. No money goes out for it: it
+ * is owed to the DGII.
  */
 @Embeddable
 public class Withholding {
@@ -77,7 +78,7 @@ public class Withholding {
         return value == null ? PurchaseCalculator.ZERO : value;
     }
 
-    /** Sin importes. */
+    /** No amounts. */
     @Override
     public String toString() {
         return "Withholding[isr=" + isrConcept + ", itbis=" + itbisConcept + "]";

@@ -16,7 +16,7 @@ import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/** {@link CurrentUserResolver#resolveWithTokenEmail()}: el correo del JWT validado debe coincidir con el perfil. */
+/** {@link CurrentUserResolver#resolveWithTokenEmail()}: the validated JWT's email must match the profile's. */
 class CurrentUserResolverTokenEmailTest {
 
     private static final UUID INTERNAL_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
@@ -48,7 +48,7 @@ class CurrentUserResolverTokenEmailTest {
 
     @Test
     void rejectsAnOldJwtAfterTheEmailChangeWasSynchronized() {
-        // User Service ya aplicó el correo nuevo; el JWT anterior conserva el correo antiguo.
+        // User Service already applied the new email; the earlier JWT keeps the old one.
         when(client.getCurrentUser("Bearer t")).thenReturn(user("new@example.com"));
         var resolver = resolver(b -> b.claim("email", "old@example.com").claim("email_verified", true));
 

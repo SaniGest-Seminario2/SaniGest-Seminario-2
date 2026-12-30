@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-/** Corrección de existencias. {@code notes} es {@code null} si no tiene. */
+/** Stock correction. {@code notes} is {@code null} if there are none. */
 public record AdjustStockCommand(long companyId, UUID idempotencyKey, StockAdjustmentReason reason, String notes,
         List<Line> lines) {
 
@@ -14,8 +14,8 @@ public record AdjustStockCommand(long companyId, UUID idempotencyKey, StockAdjus
     public static final int MAX_NOTES = 500;
 
     /**
-     * @param expected existencias que vio quien contó
-     * @param counted  las que hay
+     * @param expected stock seen by whoever counted
+     * @param counted  what there is
      */
     public record Line(UUID productId, BigDecimal expected, BigDecimal counted) {}
 

@@ -30,7 +30,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** Ramas de AcceptInvitationService sin base de datos. Las garantías transaccionales se prueban con PostgreSQL. */
+/** Branches of AcceptInvitationService without a database. The transactional guarantees are tested with PostgreSQL. */
 class AcceptInvitationServiceTest {
 
     private static final String TOKEN = "Ab-_0123456789abcdefghijklmnopqrstuvwxyzABC";
@@ -69,7 +69,7 @@ class AcceptInvitationServiceTest {
         when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.empty());
         when(memberships.saveAndFlush(any())).thenAnswer(i -> {
             CompanyMembership membership = i.getArgument(0);
-            ReflectionTestUtils.setField(membership, "id", UUID.randomUUID()); // lo asignaría JPA
+            ReflectionTestUtils.setField(membership, "id", UUID.randomUUID()); // JPA would assign it
             return i.getArgument(0);
         });
 
@@ -81,7 +81,7 @@ class AcceptInvitationServiceTest {
         assertEquals(CompanyRole.ACCOUNTANT, result.role(), "El rol sale de la invitación");
         assertFalse(result.replayed());
         verify(invitations).saveAndFlush(invitation);
-        // Los correos pendientes de esta invitación quedan obsoletos (misma transacción, vía outbox).
+        // This invitation's pending emails become obsolete (same transaction, through the outbox).
         verify(deliveryOutbox).appendClosed(invitation,
             com.sanigest.contract.company.event.CompanyInvitationClosedEvent.Reason.ACCEPTED, NOW);
     }
@@ -93,7 +93,7 @@ class AcceptInvitationServiceTest {
         when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.empty());
         when(memberships.saveAndFlush(any())).thenAnswer(i -> {
             CompanyMembership membership = i.getArgument(0);
-            ReflectionTestUtils.setField(membership, "id", UUID.randomUUID()); // lo asignaría JPA
+            ReflectionTestUtils.setField(membership, "id", UUID.randomUUID()); // JPA would assign it
             return membership;
         });
 
@@ -206,7 +206,7 @@ class AcceptInvitationServiceTest {
         assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
     }
 
-    /** Tras un cambio de correo sincronizado: el UUID es el mismo, pero el correo vigente es otro. */
+    /** After a synchronized email change: the UUID is the same, but the current email is another one. */
     private static final CurrentUserIdentity AFTER_EMAIL_CHANGE =
         new CurrentUserIdentity(USER, "contadora.nueva@example.com", true);
 
@@ -253,7 +253,7 @@ class AcceptInvitationServiceTest {
         when(company.getId()).thenReturn(10L);
         var invitation = new CompanyInvitation(company, email, CompanyRole.ACCOUNTANT, tokens.hash(TOKEN), UUID.randomUUID(),
             NOW.minusSeconds(3600), NOW.plusSeconds(3600));
-        ReflectionTestUtils.setField(invitation, "id", INVITATION); // lo asignaría JPA
+        ReflectionTestUtils.setField(invitation, "id", INVITATION); // JPA would assign it
         return invitation;
     }
 

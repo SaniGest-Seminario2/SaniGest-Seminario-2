@@ -30,19 +30,19 @@ const NOT_AVAILABLE = t('createUnavailable')
 const UNAVAILABLE = t('unavailable')
 const UNCERTAIN = t('uncertain')
 
-/** Detrás de VITE_FEATURE_SUPPLIERS: con el flag apagado responde "Página no encontrada". */
+/** Behind VITE_FEATURE_SUPPLIERS: with the flag off it answers "Página no encontrada". */
 export function SuppliersRoute() {
   return <SuppliersGuard need="create"><NewSupplierPage /></SuppliersGuard>
 }
 
-/** Con lo que se llega desde una factura recibida: los datos del emisor y a dónde volver. */
+/** What one arrives with from a received invoice: the issuer's data and where to return to. */
 type FromInvoice = { supplier?: { name: string; taxId: string }; returnTo?: string }
 const useFromInvoice = () => (useLocation().state as FromInvoice | null) ?? {}
 
-/** `#editor-proveedor` de la maqueta (pages/proveedores.html), sin los suministros ni las categorías editables. */
+/** `#editor-proveedor` of the mockup (pages/proveedores.html), without the supplies or the editable categories. */
 export function NewSupplierPage() {
   const [created, setCreated] = useState<SupplierBody | null>(null)
-  // La `key` remonta el formulario vacío al registrar otro proveedor.
+  // The `key` remounts the empty form when another supplier is registered.
   const [formKey, setFormKey] = useState(0)
   return (
     <>

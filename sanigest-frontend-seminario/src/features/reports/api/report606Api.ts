@@ -8,7 +8,7 @@ export const report606Api = baseApi.injectEndpoints({
       query: ({ companyId, month }) => ({ url: companyPath(companyId, '/reports/606'), params: { month } }),
       providesTags: ['Purchase', 'Payable', 'Supplier'],
     }),
-    /** El TXT lo escribe el servidor con lo que hay en ese momento: no se guarda en caché. */
+    /** The server writes the TXT with what there is at that moment: it is not cached. */
     getFile606: build.query<TaxReportFile, TaxReportParams>({
       query: ({ companyId, month }) => ({ url: companyPath(companyId, '/reports/606/file'), params: { month } }),
       keepUnusedDataFor: 0,

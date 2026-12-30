@@ -19,9 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cierre de mes (docs/month-close.md). Los libros se cierran hasta una fecha: cerrar un mes cierra también los
- * anteriores, y reabrirlo reabre los posteriores. Billing y Purchasing Service reciben esa fecha en
- * {@code CheckPermissions} y rechazan lo que caiga en ella o antes.
+ * Month close (docs/month-close.md). The books are closed through a date: closing a month also closes the
+ * earlier ones, and reopening it reopens the later ones. Billing and Purchasing Service get that date in
+ * {@code CheckPermissions} and reject whatever falls on it or before.
  */
 @Service
 public class MonthClosingService {
@@ -30,7 +30,7 @@ public class MonthClosingService {
     static final String ALREADY_CLOSED = "El mes ya está cerrado";
     static final String NOT_CLOSED = "El mes no está cerrado";
     static final int EVENTS = 24;
-    /** La misma zona que las fechas de facturas y compras. */
+    /** The same zone as the invoice and purchase dates. */
     private static final ZoneId ZONE = ZoneId.of("America/Santo_Domingo");
 
     private final MonthClosingRepository closings;
@@ -64,7 +64,7 @@ public class MonthClosingService {
         return record(companyId, actorId, month, null, month.atEndOfMonth());
     }
 
-    /** @param reason obligatorio, ya validado */
+    /** @param reason required, already validated */
     @Transactional
     public MonthClosing reopen(Long companyId, UUID actorId, YearMonth month, String reason) {
         var closedThrough = lock(companyId, actorId, CompanyPermission.MONTHS_REOPEN);
@@ -72,7 +72,7 @@ public class MonthClosingService {
         return record(companyId, actorId, month, reason, month.atDay(1).minusDays(1));
     }
 
-    /** Autoriza y bloquea la empresa: dos cierres simultáneos se serializan y el segundo ve el del primero. */
+    /** Authorizes and locks the company: two simultaneous closes are serialized and the second one sees the first one's. */
     private LocalDate lock(Long companyId, UUID actorId, CompanyPermission permission) {
         authorization.requirePermissionLocked(companyId, actorId, permission);
         companies.findByIdForUpdate(companyId);
@@ -83,7 +83,7 @@ public class MonthClosingService {
         boolean closed = reason == null;
         closings.add(companyId, new MonthClosing.Event(closed, month, reason, actorId, null,
             clock.instant().truncatedTo(ChronoUnit.MICROS)), through);
-        // El motivo es texto libre: queda en month_closings y no en la auditoría.
+        // The reason is free text: it stays in month_closings and not in the audit.
         audit.record(closed ? AuditAction.MONTH_CLOSED : AuditAction.MONTH_REOPENED, actorId, companyId, null, "MONTH",
             month, "closedThrough=" + through);
         return view(companyId);

@@ -47,8 +47,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.sanigest.company.client.CurrentUserResolver;
 
 /**
- * Creación de empresas contra PostgreSQL real. Sin la transacción de prueba de @DataJpaTest: cada operación
- * confirma o revierte su propia transacción y los resultados se verifican con consultas JDBC independientes.
+ * Company creation against a real PostgreSQL. Without @DataJpaTest's test transaction: each operation
+ * commits or rolls back its own transaction and the results are verified with independent JDBC queries.
  */
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
@@ -123,7 +123,7 @@ class CompanyCreationIntegrationTest {
             jdbc.execute("DROP FUNCTION reject_membership()");
         }
 
-        // El INSERT de companies se ejecutó (la secuencia avanzó; no se revierte) y PostgreSQL deshizo la fila.
+        // The companies INSERT ran (the sequence moved forward; it is not rolled back) and PostgreSQL undid the row.
         assertTrue(companySequence() > sequenceBefore, "El INSERT de companies debió ejecutarse");
         assertEquals(0, count("companies"));
         assertEquals(0, count("company_memberships"));

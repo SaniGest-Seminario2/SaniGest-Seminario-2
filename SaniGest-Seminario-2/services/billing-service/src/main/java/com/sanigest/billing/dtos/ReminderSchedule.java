@@ -3,9 +3,9 @@ package com.sanigest.billing.dtos;
 import java.util.List;
 
 /**
- * Recordatorios de cobro automáticos de una empresa.
+ * A company's automatic payment reminders.
  *
- * @param days     días respecto del vencimiento (negativos, antes); vacío si están desactivados
- * @param included si su plan los incluye: si no, no se envían aunque haya días elegidos
+ * @param days     days relative to the due date (negative, before); empty if they are off
+ * @param included whether its plan includes them: if not, they are not sent even if days are chosen
  */
 public record ReminderSchedule(List<Integer> days, boolean included) {}

@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** Recepción ya validada en su forma ({@code ReceptionPolicy}). Lo pendiente, la fecha y la versión los comprueba el servicio. */
+/** Receipt of goods already validated in its form ({@code ReceptionPolicy}). The service checks what is pending, the date and the version. */
 public record RegisterReceptionCommand(
     long companyId,
     UUID purchaseId,
@@ -19,7 +19,7 @@ public record RegisterReceptionCommand(
         lines = List.copyOf(lines);
     }
 
-    /** Sin notas. */
+    /** Without notes. */
     @Override
     public String toString() {
         return "RegisterReceptionCommand[companyId=" + companyId + ", purchaseId=" + purchaseId + "]";

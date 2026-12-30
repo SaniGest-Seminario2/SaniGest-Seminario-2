@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Cuentas por pagar y pagos contra un Purchasing Service gRPC simulado: filtros, forma del pago y errores. */
+/** Accounts payable and payments against a simulated gRPC Purchasing Service: filters, form of the payment and errors. */
 class PayableGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";
@@ -273,7 +273,7 @@ class PayableGatewayControllerTest {
         assertEquals(WithholdingConcept.WITHHOLDING_CONCEPT_ITBIS_INDIVIDUAL, sent.getItbisConcept());
         assertEquals("54.00", sent.getItbisBase());
 
-        // Un concepto de otro impuesto, un campo de más o algo que no es un objeto no llegan al servicio
+        // A concept of another tax, an extra field or something that is not an object do not reach the service
         body.put("withholding", Map.of("isrConcept", "ITBIS_SECURITY"));
         pay(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
             "withholding.isrConcept: Valor no permitido. Valores: ISR_RENT, ISR_FEES, ISR_OTHER, ISR_TECHNICAL");

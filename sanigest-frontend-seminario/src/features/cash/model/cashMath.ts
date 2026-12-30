@@ -7,15 +7,16 @@ import { translator } from '@/shared/i18n'
 const t = translator('cash')
 
 /**
- * Reglas del cobro en caja y del arqueo (las de `caja.js` de la maqueta), con aritmética decimal exacta en centavos.
- * Las comparten el formulario y el mock, como hace el contrato oficial.
+ * Rules of the register collection and of the count (those of the mockup's `caja.js`), with exact decimal arithmetic
+ * in cents.
+ * The form and the mock share them, as the official contract does.
  */
 
 export const MAX_TENDERS = 5
 export const REFERENCE_MAX = 50
 export const NOTES_MAX = 500
 
-/** Mismo texto que el 400 del servidor (`tenders: …`). */
+/** Same text as the server's 400 (`tenders: …`). */
 export const EXCESS_OVER_CASH = t('excessOverCash')
 export const AMOUNT_POSITIVE = t('amountPositive')
 export const AMOUNT_REQUIRED = t('amountRequired')
@@ -25,18 +26,18 @@ export const NOTES_REQUIRED = t('notesRequired')
 export const COUNTED_REQUIRED = t('countedRequired')
 export const FLOAT_REQUIRED = t('floatRequired')
 
-/** Un medio en el formulario: `account` es el id de la cuenta, o vacío; `amount`, normalizado (`"1234.50"`) o vacío. */
+/** A payment method in the form: `account` is the account's id, or empty; `amount`, normalized (`"1234.50"`) or empty. */
 export type TenderDraft = { method: TenderMethod; account: string; amount: string; reference: string }
 
 export type CollectionTotals = {
   received: string
   cash: string
-  /** `min(recibido, saldo)`. */
+  /** `min(received, balance)`. */
   applied: string
-  /** `max(0, recibido − saldo)`: solo se entrega en efectivo. */
+  /** `max(0, received − balance)`: it is only given in cash. */
   change: string
   newBalance: string
-  /** El excedente supera el efectivo recibido. */
+  /** The excess is greater than the cash received. */
   excessOverCash: boolean
 }
 
@@ -57,7 +58,7 @@ export function collectionTotals(balance: string, tenders: readonly Pick<TenderD
 export type TenderErrors = { account?: string; amount?: string; reference?: string }
 export type CollectionErrors = { tenders?: string; lines: TenderErrors[]; notes?: string }
 
-/** Errores del cobro; vacío (`valid`) si cumple el contrato. */
+/** Errors of the collection; empty (`valid`) if it meets the contract. */
 export function validateCollection(balance: string, tenders: readonly TenderDraft[], notes: string):
   { valid: boolean; errors: CollectionErrors; totals: CollectionTotals } {
   const totals = collectionTotals(balance, tenders)
@@ -81,8 +82,8 @@ export function validateCollection(balance: string, tenders: readonly TenderDraf
 }
 
 /**
- * Lo que cada medio aplica a la factura, como `CashPolicy.split` del servidor: el cambio se descuenta de los medios en
- * efectivo, empezando por el **último**. Cada medio con importe aplicado crea un cobro de factura (`REC-…`).
+ * What each payment method applies to the invoice, like the server's `CashPolicy.split`: the change is deducted from
+ * the cash ones, starting with the **last**. Each one with an applied amount creates an invoice payment (`REC-…`).
  */
 export function appliedByTender(balance: string, tenders: readonly Pick<TenderDraft, 'method' | 'amount'>[]): string[] {
   const byTender = tenders.map((t) => centsOf(t.amount))
@@ -97,8 +98,8 @@ export function appliedByTender(balance: string, tenders: readonly Pick<TenderDr
 }
 
 /**
- * Formulario → medios del `POST`. `reference` solo va si tiene valor (nunca en efectivo): el backend rechaza propiedades
- * desconocidas, y una referencia vacía no aporta nada.
+ * Form → payment methods of the `POST`. `reference` only goes if it has a value (never in cash): the backend rejects
+ * unknown properties, and an empty reference adds nothing.
  */
 export const toTenders = (tenders: readonly TenderDraft[]): TenderInput[] =>
   tenders.map((t) => {
@@ -106,7 +107,7 @@ export const toTenders = (tenders: readonly TenderDraft[]): TenderInput[] =>
     return { method: t.method, account: t.account, amount: t.amount, ...(reference === '' ? {} : { reference }) }
   })
 
-/** Diferencia del arqueo, `contado − esperado`; `null` si aún no hay monto. */
+/** Difference of the count, `counted − expected`; `null` if there is no amount yet. */
 export function cashDifference(countedCash: string, expectedCash: string): string | null {
   if (!NORMALIZED_MONEY.test(countedCash)) return null
   return fromCents(toCents(countedCash) - toCents(expectedCash))
@@ -118,5 +119,5 @@ export function differenceTone(difference: string): DifferenceTone {
   return cents === 0n ? 'even' : cents < 0n ? 'short' : 'over'
 }
 
-/** Con diferencia distinta de cero, las notas son obligatorias. */
+/** With a difference other than zero, the notes are required. */
 export const closingNotesRequired = (difference: string | null) => difference !== null && differenceTone(difference) !== 'even'

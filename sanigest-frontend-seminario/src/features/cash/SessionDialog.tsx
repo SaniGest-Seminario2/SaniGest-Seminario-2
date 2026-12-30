@@ -24,16 +24,16 @@ const common = translator('common')
 const t = translator('cash')
 
 type Props = {
-  /** `null` = cerrado; `'open'` abre la caja; un turno, su arqueo. */
+  /** `null` = closed; `'open'` opens the register; a shift, its count. */
   mode: 'open' | CashSession | null
   onClose: () => void
   onOpened: () => void
-  /** Al abrir, el 409 era un turno ya abierto (otra pestaña, por ejemplo): se muestra ese turno. */
+  /** On opening, the 409 was an already open shift (another tab, for example): that shift is shown. */
   onAlreadyOpen: () => void
   onClosed: (session: CashSession) => void
 }
 
-/** `#panel-turno` de la maqueta dentro del modal accesible: apertura con fondo inicial, o arqueo con confirmación. */
+/** `#panel-turno` of the mockup inside the accessible modal: opening with an initial float, or count with confirmation. */
 export function SessionDialog({ mode, onClose, onOpened, onAlreadyOpen, onClosed }: Props) {
   const [busy, setBusy] = useState(false)
   return (
@@ -119,9 +119,9 @@ type CloseProps = { session: CashSession; onClose: () => void; onClosed: (s: Cas
 function CloseForm({ session, onClose, onClosed, onBusy }: CloseProps) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const [closeSession] = useCloseSessionMutation()
-  // Por su id y no el turno actual: puede ser el de otro cajero.
+  // By its id and not the current shift: it may be another cashier's.
   const { currentData: fresh, refetch } = useGetSessionQuery({ companyId, sessionId: session.id })
-  // Tras un 409 se usa el turno releído: su esperado y su versión.
+  // After a 409 the shift read again is used: its expected amount and its version.
   const current = fresh ?? session
   const idempotency = useIdempotencyKey()
   const [counted, setCounted] = useState('')

@@ -37,8 +37,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Persistencia de productos y servicios. No hace llamadas remotas: la identidad, la autorización y el proveedor los
- * resuelve {@link ProductFacade} antes de abrir la transacción.
+ * Persistence of products and services. It makes no remote calls: {@link ProductFacade} resolves identity,
+ * authorization and supplier before opening the transaction.
  */
 @Service
 public class ProductService {
@@ -46,7 +46,7 @@ public class ProductService {
     static final String DUPLICATE_SKU = "Ya existe un artículo con ese SKU en la empresa";
     static final String VERSION_CONFLICT =
         "El artículo fue modificado por otro usuario; recárgalo antes de guardar";
-    /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
     public static final String NOT_FOUND = "El artículo no existe en la empresa";
 
     private static final String UNIQUE_SKU_INDEX = "uk_products_company_sku";
@@ -65,9 +65,9 @@ public class ProductService {
     }
 
     /**
-     * La comprobación previa da un mensaje claro en el caso habitual; el índice único {@code uk_products_company_sku} es
-     * la garantía ante dos altas concurrentes con el mismo SKU. La existencia inicial es el primer movimiento del
-     * historial.
+     * The prior check gives a clear message in the usual case; the unique index {@code uk_products_company_sku} is the
+     * guarantee against two concurrent creations with the same SKU. The initial stock is the first movement in the
+     * history.
      */
     @Transactional
     public Product create(CreateProductCommand command, UUID actorId) {
@@ -88,11 +88,11 @@ public class ProductService {
     }
 
     /**
-     * Alta de varios artículos en una transacción, omitiendo los que ya existen: el mismo SKU o, sin SKU, el mismo
-     * nombre. Uno repetido dentro de {@code rows} se registra una vez. Las importaciones de una empresa se serializan:
-     * repetir una que aún no terminó tampoco duplica.
+     * Creation of several items in one transaction, skipping those that already exist: the same SKU or, without a SKU,
+     * the same name. One repeated within {@code rows} is recorded once. A company's imports are serialized: repeating
+     * one that has not finished yet does not duplicate either.
      *
-     * @param validateOnly comprueba sin registrar nada
+     * @param validateOnly checks without recording anything
      */
     @Transactional
     public ImportResult importAll(long companyId, List<CreateProductCommand> rows, UUID actorId,
@@ -115,7 +115,7 @@ public class ProductService {
             }
         }
         if (!validateOnly) {
-            // Primero los que traen SKU: uno generado no puede quitarle el suyo a una fila posterior.
+            // First the ones that come with a SKU: a generated one cannot take a later row's.
             added.sort(Comparator.comparing(row -> row.sku() == null));
             added.forEach(row -> create(row, actorId));
         }
@@ -131,7 +131,7 @@ public class ProductService {
         return repository.findByCompanyIdAndId(companyId, productId).orElseThrow(ProductService::notFound);
     }
 
-    /** Historial de existencias. NOT_FOUND si el artículo no existe en la empresa. */
+    /** Stock history. NOT_FOUND if the item does not exist in the company. */
     @Transactional(readOnly = true)
     public PageResult<StockMovement> movements(StockMovementQuery query) {
         get(query.companyId(), query.productId());
@@ -144,9 +144,9 @@ public class ProductService {
     }
 
     /**
-     * Bloquea la fila y aplica concurrencia optimista con la versión que leyó el cliente. Un guardado sin cambios no
-     * escribe ni sube la versión. El flush inmediato detecta aquí un SKU registrado a la vez por otra transacción y deja
-     * la versión y la fecha nuevas en la entidad devuelta.
+     * Locks the row and applies optimistic concurrency with the version the client read. Saving without changes neither
+     * writes nor raises the version. The immediate flush detects here a SKU recorded at the same time by another
+     * transaction and leaves the new version and date in the returned entity.
      */
     @Transactional
     public Product update(UpdateProductCommand command) {
@@ -171,8 +171,8 @@ public class ProductService {
     }
 
     /**
-     * Página del listado, ya convertida con {@code mapper} dentro de la transacción. El {@code id} desempata el orden
-     * para que la paginación sea estable entre páginas.
+     * Page of the list, already converted with {@code mapper} within the transaction. The {@code id} breaks ties in
+     * the order so that pagination is stable between pages.
      */
     @Transactional(readOnly = true)
     public <T> PageResult<T> list(ProductQuery query, Function<Product, T> mapper) {
@@ -184,7 +184,7 @@ public class ProductService {
         return PageResult.of(page, mapper);
     }
 
-    /** Siguiente número libre: salta los SKU que el usuario ya escribió a mano con la misma forma. */
+    /** Next free number: it skips the SKUs the user already typed by hand with the same form. */
     private String generateSku(CreateProductCommand command) {
         String sku;
         do {

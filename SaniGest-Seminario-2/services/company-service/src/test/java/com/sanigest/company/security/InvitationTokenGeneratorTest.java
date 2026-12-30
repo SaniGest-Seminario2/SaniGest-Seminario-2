@@ -23,9 +23,9 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Comprueba formato, determinismo del hash y que el secreto no se filtre. Que varias generaciones
- * produzcan valores distintos no demuestra seguridad criptográfica: esta se apoya en SecureRandom y en
- * los 256 bits de entropía.
+ * Checks format, hash determinism and that the secret does not leak. Several generations producing
+ * different values does not prove cryptographic security: that relies on SecureRandom and the 256 bits
+ * of entropy.
  */
 class InvitationTokenGeneratorTest {
 
@@ -52,7 +52,7 @@ class InvitationTokenGeneratorTest {
         assertNotEquals(token.rawToken(), token.tokenHash());
     }
 
-    /** El consumidor valida el token descifrado con el contrato compartido: debe describir exactamente este generador. */
+    /** The consumer validates the decrypted token with the shared contract: it must describe exactly this generator. */
     @Test
     void generatedTokensSatisfyTheSharedConsumerFormat() {
         assertEquals(InvitationTokenGenerator.TOKEN_BYTES, com.sanigest.contract.company.event.InvitationTokenFormat.TOKEN_BYTES);
@@ -94,7 +94,7 @@ class InvitationTokenGeneratorTest {
         assertTrue(generator.matches(a.rawToken(), a.tokenHash()));
         assertFalse(generator.matches(b.rawToken(), a.tokenHash()));
         assertFalse(generator.matches(a.tokenHash(), a.tokenHash()), "El hash no sirve como token");
-        // Un carácter distinto.
+        // One different character.
         char last = a.rawToken().charAt(42);
         String altered = a.rawToken().substring(0, 42) + (last == 'A' ? 'B' : 'A');
         assertFalse(generator.matches(altered, a.tokenHash()));

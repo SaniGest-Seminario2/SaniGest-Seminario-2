@@ -1,4 +1,4 @@
 package com.sanigest.gateway.dtos;
 
-/** Otro documento de la empresa, para enlazarlo. */
+/** Another document of the company, to link to it. */
 public record DocumentRefBody(String id, String number) {}

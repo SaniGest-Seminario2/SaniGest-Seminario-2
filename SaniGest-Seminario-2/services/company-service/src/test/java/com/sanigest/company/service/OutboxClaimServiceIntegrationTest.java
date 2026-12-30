@@ -66,8 +66,8 @@ import com.sanigest.company.policy.OutboxRetryPolicy;
 import com.sanigest.company.utils.OutboxLogThrottle;
 
 /**
- * Reclamación, leases, fencing tokens y registro de resultados contra PostgreSQL real (sin mocks de base de
- * datos). El reloj es controlable para vencer leases sin esperar.
+ * Claims, leases, fencing tokens and recording of results against a real PostgreSQL (without database
+ * mocks). The clock is controllable to expire leases without waiting.
  */
 @Testcontainers
 @DataJpaTest(properties = {
@@ -148,7 +148,7 @@ class OutboxClaimServiceIntegrationTest {
             assertEquals(START.plus(Duration.ofMinutes(2)), event.lockedUntil());
             assertFalse(event.reclaimedAfterExpiry());
             assertTrue(claimIds.add(event.claimId()), "claimId único por reclamación");
-            // Visible desde otra conexión: la reclamación ya está confirmada.
+            // Visible from another connection: the claim is already committed.
             Map<String, Object> row = row(event.eventId());
             assertEquals("PROCESSING", row.get("status"));
             assertEquals(event.claimId(), row.get("claim_id"));
@@ -186,9 +186,9 @@ class OutboxClaimServiceIntegrationTest {
         assertEquals(3, first.size());
         assertTrue(state.markPublished(published, claimOf(first, published)));
         assertTrue(state.markFailed(failed, claimOf(first, failed), "INVALID_PAYLOAD"));
-        // leased sigue PROCESSING con lease vigente.
+        // leased is still PROCESSING with a valid lease.
 
-        clock.advance(Duration.ofSeconds(30)); // el lease (2m) sigue vigente; future aún no vence
+        clock.advance(Duration.ofSeconds(30)); // the lease (2m) is still valid; future is not due yet
         assertTrue(claims.claimAvailableEvents(10).isEmpty());
         assertEquals("PROCESSING", row(leased).get("status"));
         assertEquals("PENDING", row(future).get("status"));
@@ -206,7 +206,7 @@ class OutboxClaimServiceIntegrationTest {
         var claimedByA = new AtomicReference<List<OutboxClaimedEvent>>();
         var tx = new TransactionTemplate(transactionManager);
 
-        // Worker A reclama 2 eventos y mantiene su transacción (y los bloqueos) abierta.
+        // Worker A claims 2 events and keeps its transaction (and the locks) open.
         Future<?> workerA = pool.submit(() -> tx.executeWithoutResult(status -> {
             claimedByA.set(repository.claim("worker-a", START, START.plus(Duration.ofMinutes(2)), 3, 2));
             lockedByA.countDown();
@@ -214,7 +214,7 @@ class OutboxClaimServiceIntegrationTest {
         }));
         assertTrue(lockedByA.await(10, TimeUnit.SECONDS));
 
-        // Worker B no se bloquea: salta las filas de A y obtiene las restantes.
+        // Worker B is not blocked: it skips A's rows and gets the remaining ones.
         var claimedByB = CompletableFuture.supplyAsync(() -> claims.claimAvailableEvents(10), pool)
             .get(10, TimeUnit.SECONDS);
         releaseA.countDown();
@@ -286,14 +286,14 @@ class OutboxClaimServiceIntegrationTest {
         var workerB = claims.claimAvailableEvents(1).getFirst();
         Map<String, Object> before = row(id);
 
-        // Resultados tardíos del worker A: todos rechazados.
+        // Late results of worker A: all rejected.
         assertFalse(state.markPublished(id, workerA.claimId()));
         assertFalse(state.scheduleRetry(id, workerA.claimId(), clock.instant().plusSeconds(5), "PUBLISH_TIMEOUT"));
         assertFalse(state.markFailed(id, workerA.claimId(), "INVALID_PAYLOAD"));
         assertEquals(before, row(id), "el estado de B permanece intacto");
 
         assertTrue(state.markPublished(id, workerB.claimId()));
-        // Una vez PUBLISHED, ningún resultado antiguo lo devuelve a PENDING.
+        // Once PUBLISHED, no old result takes it back to PENDING.
         assertFalse(state.scheduleRetry(id, workerB.claimId(), clock.instant(), "PUBLISH_TIMEOUT"));
         assertEquals("PUBLISHED", row(id).get("status"));
     }
@@ -317,7 +317,7 @@ class OutboxClaimServiceIntegrationTest {
         assertNull(row.get("claim_id"));
         assertEquals("KAFKA_RETRIABLE:NetworkException", row.get("last_error"));
 
-        // No vuelve a reclamarse antes de next_attempt_at, sí después.
+        // It is not claimed again before next_attempt_at, but it is after it.
         assertTrue(claims.claimAvailableEvents(1).isEmpty());
         clock.advance(Duration.ofSeconds(5));
         assertEquals(2, claims.claimAvailableEvents(1).getFirst().attempts());
@@ -389,7 +389,7 @@ class OutboxClaimServiceIntegrationTest {
         for (int attempt = 1; attempt <= 3; attempt++) {
             var claimed = claims.claimAvailableEvents(1);
             assertEquals(1, claimed.size());
-            clock.advance(Duration.ofMinutes(3)); // el proceso "cae": nadie registra el resultado
+            clock.advance(Duration.ofMinutes(3)); // the process "crashes": nobody records the result
         }
         assertEquals(3, row(id).get("attempts"));
 
@@ -462,12 +462,12 @@ class OutboxClaimServiceIntegrationTest {
         assertEquals(List.of(id.toString()), sent);
     }
 
-    // --- Migración -----------------------------------------------------------------------------------------
+    // --- Migration -----------------------------------------------------------------------------------------
 
     @Test
     void schemaScriptRecoversProcessingRowsFromPreviousVersion() {
         UUID id = pending(START);
-        // Fila PROCESSING sin claim_id, como podría dejarla una versión anterior (sin la restricción nueva).
+        // PROCESSING row without claim_id, as an earlier version could leave it (without the new constraint).
         jdbc.execute("ALTER TABLE outbox_events DROP CONSTRAINT ck_outbox_events_claim");
         jdbc.update("UPDATE outbox_events SET status = 'PROCESSING', attempts = 1, locked_by = 'old', "
             + "locked_until = now() + interval '1 hour' WHERE id = ?", id);
@@ -480,12 +480,12 @@ class OutboxClaimServiceIntegrationTest {
         assertEquals(1, row.get("attempts"));
         assertEquals(1, jdbc.queryForObject(
             "SELECT count(*) FROM pg_constraint WHERE conname = 'ck_outbox_events_claim'", Integer.class));
-        // Idempotente: una segunda ejecución no cambia nada.
+        // Idempotent: a second run changes nothing.
         new ResourceDatabasePopulator(new ClassPathResource("db/outbox-publisher.sql")).execute(dataSource);
         assertEquals(row.get("version"), row(id).get("version"));
     }
 
-    // --- Utilidades ----------------------------------------------------------------------------------------
+    // --- Utilities ----------------------------------------------------------------------------------------
 
     private OutboxPublisher publisher(MessagingService messaging, OutboxStateService stateService) {
         var executor = Executors.newFixedThreadPool(properties.maxConcurrency());
@@ -544,7 +544,7 @@ class OutboxClaimServiceIntegrationTest {
         }
     }
 
-    /** MessagingService mínimo para observar la publicación sin Kafka. */
+    /** Minimal MessagingService to observe the publication without Kafka. */
     static final class RecordingMessaging implements MessagingService {
         private final java.util.function.Supplier<CompletionStage<Void>> result;
         private final List<String> sentEventIds;

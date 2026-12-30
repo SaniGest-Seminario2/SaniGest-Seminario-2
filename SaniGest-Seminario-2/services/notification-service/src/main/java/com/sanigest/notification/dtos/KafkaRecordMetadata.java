@@ -4,14 +4,14 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Metadata de transporte de un registro consumido. Sirve para auditoría y diagnóstico; nunca para identificar
- * el evento (el mismo {@code eventId} puede llegar en otros offsets).
+ * Transport metadata of a consumed record. It is for auditing and diagnosis; never for identifying the event
+ * (the same {@code eventId} may arrive at other offsets).
  *
- * @param consumerName    consumidor lógico estable (no el host ni el worker)
- * @param recordTimestamp marca de tiempo del registro en Kafka
- * @param receivedAt      instante local de recepción
- * @param payloadSha256   SHA-256 hexadecimal de los bytes UTF-8 del valor, o {@code null} si no hay valor
- * @param payloadBytes    tamaño del valor en bytes UTF-8 (0 si no hay valor)
+ * @param consumerName    stable logical consumer (not the host or the worker)
+ * @param recordTimestamp the record's timestamp in Kafka
+ * @param receivedAt      local instant of reception
+ * @param payloadSha256   hexadecimal SHA-256 of the value's UTF-8 bytes, or {@code null} if there is no value
+ * @param payloadBytes    size of the value in UTF-8 bytes (0 if there is no value)
  */
 public record KafkaRecordMetadata(
     String consumerName,
@@ -33,7 +33,7 @@ public record KafkaRecordMetadata(
         }
     }
 
-    /** Coordenadas para logs: sin contenido del mensaje. */
+    /** Coordinates for logs: without the message's content. */
     public String coordinates() {
         return topic + "-" + partition + "@" + offset;
     }

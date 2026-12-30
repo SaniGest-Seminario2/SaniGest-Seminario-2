@@ -3,13 +3,13 @@ package com.sanigest.notification.validation;
 import com.sanigest.notification.dtos.ValidatedEvent;
 import com.sanigest.notification.exceptions.InvalidEventException;
 
-/** Valida los mensajes de un topic contra su contrato. Una implementación por topic. */
+/** Validates a topic's messages against its contract. One implementation per topic. */
 public interface IncomingEventValidator {
 
     /**
-     * @param value         valor del registro Kafka
-     * @param eventIdHeader cabecera {@code event-id}, si existe; debe coincidir con {@code eventId}
-     * @throws InvalidEventException si el mensaje no cumple el contrato (error permanente)
+     * @param value         value of the Kafka record
+     * @param eventIdHeader {@code event-id} header, if it exists; it must match {@code eventId}
+     * @throws InvalidEventException if the message does not meet the contract (permanent error)
      */
     ValidatedEvent validate(String value, String eventIdHeader);
 }

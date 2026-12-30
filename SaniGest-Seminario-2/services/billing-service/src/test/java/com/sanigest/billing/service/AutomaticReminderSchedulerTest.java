@@ -12,7 +12,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-/** A partir de la hora configurada, en hora dominicana (UTC−4), y sin que una empresa detenga a las demás. */
+/** From the configured hour on, in Dominican time (UTC−4), and without one company stopping the others. */
 class AutomaticReminderSchedulerTest {
 
     private static final LocalDate TODAY = LocalDate.parse("2027-01-25");

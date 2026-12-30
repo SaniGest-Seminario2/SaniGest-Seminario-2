@@ -7,8 +7,9 @@ import { mockLedger, MOCK_USER, reconciledIds } from './movements'
 import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
 /**
- * Conciliación simulada (docs/bank-reconciliation.md del backend) sobre los movimientos de mocks/movements.ts. Propone el
- * único movimiento del mismo importe entre 30 días antes y 5 después; el servidor real distingue además por referencia y cercanía.
+ * Simulated reconciliation (the backend's docs/bank-reconciliation.md) over the movements of mocks/movements.ts. It proposes the
+ * only movement of the same amount between 30 days before and 5 after; the real server also tells them apart by reference and
+ * closeness.
  */
 type Line = Omit<StatementLine, 'movements' | 'suggestion'> & { key: string; movementIds: string[] }
 const store = new Map<string, Line[]>()
@@ -24,7 +25,7 @@ export function createReconciliationHandlers({ latencyMs = MOCK_LATENCY_MS, incl
   const base = `${apiBaseUrl}/companies/:companyId/money-accounts/:accountId/reconciliation`
   const NOT_IN_PLAN = 'plan: La conciliación bancaria está incluida en el plan Pro'
 
-  /** Lo que hay en la cuenta, o la respuesta de error. */
+  /** What there is in the account, or the error response. */
   async function open(request: Request, params: Record<string, unknown>) {
     await delay(latencyMs)
     const companyId = companyOf(request, params.companyId)

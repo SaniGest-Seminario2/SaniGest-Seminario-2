@@ -51,13 +51,13 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Ciclo de vida real de la autenticación contra Keycloak 26 con el realm del repositorio (item 16).
+ * Real life cycle of authentication against Keycloak 26 with the repository's realm (item 16).
  *
- * <p>Sin Direct Access Grants. Cada usuario entra por Authorization Code + PKCE S256 con el cliente público
- * {@code sanigest-local}: la prueba hace lo mismo que un navegador (formulario de login, cookies, redirección con
- * {@code code}) y canjea el código. La API de administración (cliente {@code admin-cli} del realm {@code master}) solo
- * prepara los usuarios de prueba en esta instancia efímera; el realm {@code sanigest} no se modifica. Los correos
- * (recuperación y verificación) los captura Mailpit, con direcciones ficticias.
+ * <p>Without Direct Access Grants. Each user enters through Authorization Code + PKCE S256 with the public client
+ * {@code sanigest-local}: the test does the same as a browser (login form, cookies, redirect with {@code code}) and
+ * exchanges the code. The administration API (client {@code admin-cli} of the {@code master} realm) only prepares the
+ * test users in this ephemeral instance; the {@code sanigest} realm is not modified. The emails (recovery and
+ * verification) are captured by Mailpit, with dummy addresses.
  */
 @Testcontainers
 class KeycloakAuthLifecycleIntegrationTest {
@@ -66,7 +66,7 @@ class KeycloakAuthLifecycleIntegrationTest {
     static final String CLIENT = "sanigest-local";
     static final String REDIRECT = "http://localhost:3000/";
     static final String ADMIN = "tc-admin";
-    /** Solo existe en este contenedor efímero. */
+    /** It only exists in this ephemeral container. */
     static final String ADMIN_PASSWORD = UUID.randomUUID().toString();
     static final Path INFRA = Path.of("..", "..", "infrastructure", "keycloak").toAbsolutePath().normalize();
     static final SecureRandom RANDOM = new SecureRandom();
@@ -102,7 +102,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         issuer = base + "/realms/" + REALM;
     }
 
-    // ---- Escenarios ---------------------------------------------------------------------------------------------
+    // ---- Scenarios ---------------------------------------------------------------------------------------------
 
     @Test
     void realmClientsDoNotAllowDirectAccessGrants() throws Exception {
@@ -132,7 +132,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         Tokens tokens = new Browser().login(user.email, user.password);
         Instant exp = Instant.ofEpochSecond(((Number) claims(tokens.access()).get("exp")).longValue());
 
-        // Más allá del exp + 60 s de tolerancia del validador de Spring.
+        // Beyond the exp + 60 s of tolerance of Spring's validator.
         var afterExpiry = Clock.fixed(exp.plus(Duration.ofSeconds(61)), ZoneOffset.UTC);
         assertThrows(JwtException.class, () -> decoder(afterExpiry).decode(tokens.access()));
     }
@@ -207,7 +207,7 @@ class KeycloakAuthLifecycleIntegrationTest {
     @Test
     void anUnverifiedEmailBlocksLoginUntilItIsVerifiedAgain() throws Exception {
         var user = TestUser.create();
-        // Como un cambio de correo en Keycloak: vuelve a quedar sin verificar.
+        // Like an email change in Keycloak: it becomes unverified again.
         admin("PUT", "/users/" + user.id, "{\"emailVerified\":false,\"requiredActions\":[\"VERIFY_EMAIL\"]}");
         var browser = new Browser();
 
@@ -218,7 +218,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         var verified = browser.followToPage(verifyLink);
         String code = browser.codeFrom(verified);
         if (code == null) {
-            // Algunas versiones muestran una página intermedia con un enlace para continuar.
+            // Some versions show an intermediate page with a link to continue.
             code = browser.codeFrom(browser.followToPage(absolute(link(verified.body(), "login-actions"))));
         }
         assertNotNull(code, "tras verificar el correo se completa el login");
@@ -226,7 +226,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         assertEquals(Boolean.TRUE, claims.get("email_verified"));
     }
 
-    // ---- Navegador mínimo (Authorization Code + PKCE) -----------------------------------------------------------
+    // ---- Minimal browser (Authorization Code + PKCE) -----------------------------------------------------------
 
     record Tokens(String access, String refresh) {}
 
@@ -280,7 +280,7 @@ class KeycloakAuthLifecycleIntegrationTest {
             return followKeycloakRedirects(get(url));
         }
 
-        /** Sigue redirecciones dentro de Keycloak; se detiene en la del cliente (que contiene el código). */
+        /** Follows redirects within Keycloak; it stops at the client's one (which contains the code). */
         HttpResponse<String> followKeycloakRedirects(HttpResponse<String> response) throws Exception {
             for (int i = 0; i < 10 && response.statusCode() / 100 == 3; i++) {
                 String location = response.headers().firstValue("Location").orElseThrow();
@@ -315,9 +315,9 @@ class KeycloakAuthLifecycleIntegrationTest {
     }
 
     /**
-     * Keycloak marca sus cookies de sesión de autenticación {@code Secure; SameSite=None} incluso por HTTP. Un navegador
-     * (y curl) trata {@code http://localhost} como contexto seguro y las envía; {@link CookieManager} no. Aquí se
-     * reproduce el comportamiento del navegador solo para el host local del contenedor de prueba.
+     * Keycloak marks its authentication session cookies {@code Secure; SameSite=None} even over HTTP. A browser (and
+     * curl) treats {@code http://localhost} as a secure context and sends them; {@link CookieManager} does not. Here the
+     * browser's behavior is reproduced only for the test container's local host.
      */
     static final class LocalhostCookies extends java.net.CookieHandler {
         private final CookieManager delegate = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
@@ -341,7 +341,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         }
     }
 
-    // ---- Usuarios de prueba (solo en esta instancia efímera) ----------------------------------------------------
+    // ---- Test users (only in this ephemeral instance) ----------------------------------------------------------
 
     record TestUser(String id, String email, String password) {
         static TestUser create() throws Exception {
@@ -370,7 +370,7 @@ class KeycloakAuthLifecycleIntegrationTest {
         return response;
     }
 
-    // ---- Utilidades ---------------------------------------------------------------------------------------------
+    // ---- Utilities ---------------------------------------------------------------------------------------------
 
     static TokenResult refresh(String refreshToken) throws Exception {
         var response = post(issuer + "/protocol/openid-connect/token",

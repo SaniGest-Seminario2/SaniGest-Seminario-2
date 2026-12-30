@@ -40,14 +40,14 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Caja: turnos y cobros en caja de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a
- * Billing Service, que valida el JWT y exige {@code PAYMENTS_CREATE} (operar el turno propio) o
- * {@code CASH_SESSIONS_READ} (ver los turnos de todos). Aquí solo se valida la forma: tipos JSON, obligatorios, valores
- * de enums y propiedades permitidas. Importes, saldo, versiones y el excedente los valida el servicio. Ver
- * docs/cash-api.md.
+ * Cash register: a company's shifts and register collections. It neither authenticates nor authorizes: it forwards the
+ * {@code Authorization} header to Billing Service, which validates the JWT and requires {@code PAYMENTS_CREATE}
+ * (operating one's own shift) or {@code CASH_SESSIONS_READ} (seeing everyone's shifts). Only the form is validated
+ * here: JSON types, required fields, enum values and allowed properties. The service validates amounts, balance,
+ * versions and the excess. See docs/cash-api.md.
  * <p>
- * Abrir, cerrar y cobrar exigen {@code Idempotency-Key} (UUID): tras un 504 el cliente puede repetirlos con la misma
- * clave y recibe el resultado ya registrado, sin duplicarlo.
+ * Opening, closing and collecting require {@code Idempotency-Key} (UUID): after a 504 the client can repeat them with
+ * the same key and gets the already recorded result, without duplicating it.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/cash-sessions")
@@ -74,7 +74,7 @@ public class CashSessionGatewayController {
         this.client = client;
     }
 
-    /** El turno abierto del usuario; 404 si no tiene. Exige {@code PAYMENTS_CREATE}. Segura de reintentar. */
+    /** The user's open shift; 404 if they have none. It requires {@code PAYMENTS_CREATE}. Safe to retry. */
     @GetMapping("/current")
     public Mono<ResponseEntity<ApiResponse<?>>> current(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -87,8 +87,9 @@ public class CashSessionGatewayController {
     }
 
     /**
-     * Historial paginado por apertura descendente. Filtros: {@code status} (OPEN, CLOSED), {@code from}/{@code to}
-     * (AAAA-MM-DD sobre la apertura) y {@code cashierId}. Sin {@code CASH_SESSIONS_READ} solo devuelve los propios.
+     * History paginated by descending opening. Filters: {@code status} (OPEN, CLOSED), {@code from}/{@code to}
+     * (YYYY-MM-DD on the opening) and {@code cashierId}. Without {@code CASH_SESSIONS_READ} it only returns one's
+     * own.
      */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -116,7 +117,7 @@ public class CashSessionGatewayController {
             HttpStatus.OK, LISTED_MESSAGE, CashRestMapper::sessions);
     }
 
-    /** Ficha con {@code collections}; 404 si no existe o es de otro cajero sin {@code CASH_SESSIONS_READ}. */
+    /** Record with {@code collections}; 404 if it does not exist or belongs to another cashier without {@code CASH_SESSIONS_READ}. */
     @GetMapping("/{sessionId}")
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("sessionId") String sessionId,
@@ -129,7 +130,7 @@ public class CashSessionGatewayController {
             HttpStatus.OK, CURRENT_MESSAGE, CashRestMapper::detail);
     }
 
-    /** Abre el turno del usuario con {@code openingFloat} (≥ 0) y {@code durationHours} (1 a 12). 201; 409 si ya tiene uno abierto. */
+    /** Opens the user's shift with {@code openingFloat} (≥ 0) and {@code durationHours} (1 to 12). 201; 409 if they already have one open. */
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> open(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -154,8 +155,9 @@ public class CashSessionGatewayController {
     }
 
     /**
-     * Suma {@code hours} al vencimiento del turno propio. Sin {@code Idempotency-Key}: {@code version} impide sumarlas dos
-     * veces. 409 si está cerrado, si ya venció, si no tiene vencimiento o si la versión no es la vigente.
+     * Adds {@code hours} to the expiry of one's own shift. Without {@code Idempotency-Key}: {@code version} prevents
+     * adding them twice. 409 if it is closed, if it already expired, if it has no expiry or if the version is not the
+     * current one.
      */
     @PostMapping("/{sessionId}/extend")
     public Mono<ResponseEntity<ApiResponse<?>>> extend(@PathVariable("companyId") String companyId,
@@ -175,14 +177,14 @@ public class CashSessionGatewayController {
         });
     }
 
-    /** El rango lo valida el servicio; aquí, que sea un entero que quepa en el contrato. */
+    /** The service validates the range; here, that it is an integer that fits in the contract. */
     private static int hours(RequestShape shape, Map<String, Object> json, String field) {
         return (int) Math.clamp(shape.requiredLong(json, field), Integer.MIN_VALUE, Integer.MAX_VALUE);
     }
 
     /**
-     * Arqueo y cierre del turno propio, o del de otro cajero si venció y se ven los de todos: {@code countedCash}, {@code notes} (obligatorias si la diferencia no es cero) y
-     * {@code version}. 200 con el turno cerrado; 409 si ya está cerrado o la versión no es la vigente.
+     * Count and closing of one's own shift, or of another cashier's if it expired and everyone's are visible: {@code countedCash}, {@code notes} (required if the difference
+     * is not zero) and {@code version}. 200 with the closed shift; 409 if it is already closed or the version is not the current one.
      */
     @PostMapping("/{sessionId}/close")
     public Mono<ResponseEntity<ApiResponse<?>>> close(@PathVariable("companyId") String companyId,
@@ -211,9 +213,9 @@ public class CashSessionGatewayController {
     }
 
     /**
-     * Cobro en caja en el turno abierto propio. 201 con el cobro, el nuevo saldo y los totales del turno, también cuando
-     * la clave ya se había usado. 409 si la factura ya está pagada, si alguna versión no es la vigente o si el turno
-     * está cerrado.
+     * Register collection in one's own open shift. 201 with the collection, the new balance and the shift's totals, also
+     * when the key had already been used. 409 if the invoice is already paid, if any version is not the current one or
+     * if the shift is closed.
      */
     @PostMapping("/{sessionId}/collections")
     public Mono<ResponseEntity<ApiResponse<?>>> collect(@PathVariable("companyId") String companyId,

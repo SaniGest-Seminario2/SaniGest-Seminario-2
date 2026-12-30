@@ -1,31 +1,31 @@
 package com.sanigest.billing.enums;
 
 /**
- * Permisos de Company Service ({@code CompanyPermission}) que usa este servicio. Los nombres deben coincidir
- * exactamente: Company Service responde INVALID_ARGUMENT ante un nombre desconocido. La matriz rol → permiso vive allí
- * (docs/company-rbac.md), nunca aquí.
+ * Company Service permissions ({@code CompanyPermission}) that this service uses. The names must match
+ * exactly: Company Service answers INVALID_ARGUMENT to an unknown name. The role → permission matrix lives there
+ * (docs/company-rbac.md), never here.
  * <p>
- * No existe {@code INVOICES_UPDATE}: editar un borrador exige {@code INVOICES_CREATE} (quien puede crearlo puede
- * corregirlo antes de emitir). {@code INVOICES_CANCEL} permite emitir notas de crédito: anular una
- * factura es acreditarla entera. Las cotizaciones usan los dos primeros: quien factura es quien cotiza.
+ * There is no {@code INVOICES_UPDATE}: editing a draft requires {@code INVOICES_CREATE} (whoever can create it can correct it before
+ * issuing). {@code INVOICES_CANCEL} allows issuing credit notes: cancelling an invoice means crediting it in full. Quotes use the
+ * first two: whoever invoices is whoever quotes.
  * <p>
- * Cuentas por cobrar: {@code RECEIVABLES_READ} (listado y ficha), {@code PAYMENTS_READ} (historial de cobros) y
- * {@code PAYMENTS_CREATE} (registrar un cobro). {@code RECEIVABLES_MANAGE}: importar y eliminar saldos iniciales.
+ * Accounts receivable: {@code RECEIVABLES_READ} (list and record), {@code PAYMENTS_READ} (collection history) and
+ * {@code PAYMENTS_CREATE} (recording a collection). {@code RECEIVABLES_MANAGE}: importing and deleting opening balances.
  * <p>
- * Ventas: {@code SALES_READ} (consulta de las facturas emitidas; docs/sale-api.md).
+ * Sales: {@code SALES_READ} (querying the issued invoices; docs/sale-api.md).
  * <p>
- * Caja: operar el turno propio (abrir, cerrar y cobrar) exige {@code PAYMENTS_CREATE}; {@code CASH_SESSIONS_READ} permite
- * ver los turnos de todos los cajeros (sin él, solo los propios).
+ * Cash register: operating one's own shift (open, close and collect) requires {@code PAYMENTS_CREATE}; {@code CASH_SESSIONS_READ}
+ * allows seeing every cashier's shifts (without it, only one's own).
  * <p>
- * Ingresos y egresos: {@code FINANCE_READ} (listado y detalle) y {@code FINANCE_MANAGE} (registrar, anular y
- * adjuntar el soporte de un movimiento manual). {@code REPORTS_EXPORT}, además del primero, para exportarlos.
- * {@code PURCHASES_CREATE}, {@code EXPENSES_CREATE} y {@code PAYABLES_MANAGE} son de Purchasing Service: aquí solo permiten
- * consultar las cuentas de dinero.
+ * Income and expenses: {@code FINANCE_READ} (list and detail) and {@code FINANCE_MANAGE} (recording, voiding and attaching a manual
+ * movement's supporting document). {@code REPORTS_EXPORT}, besides the first one, to export them.
+ * {@code PURCHASES_CREATE}, {@code EXPENSES_CREATE} and {@code PAYABLES_MANAGE} belong to Purchasing Service: here they only allow
+ * querying the money accounts.
  * <p>
- * Formatos 607 y 608: {@code REPORTS_READ}, {@code INVOICES_READ} y {@code PAYMENTS_READ}; los archivos, además,
+ * Formats 607 and 608: {@code REPORTS_READ}, {@code INVOICES_READ} and {@code PAYMENTS_READ}; the files, also
  * {@code REPORTS_EXPORT}.
  * <p>
- * Rangos de comprobantes: {@code COMPANY_SETTINGS_READ} y {@code COMPANY_SETTINGS_UPDATE}, como el resto de la configuración fiscal.
+ * Receipt ranges: {@code COMPANY_SETTINGS_READ} and {@code COMPANY_SETTINGS_UPDATE}, like the rest of the fiscal settings.
  */
 public enum BillingPermission {
     INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, INVOICES_RESEND, SALES_READ, RECEIVABLES_READ, RECEIVABLES_MANAGE, PAYMENTS_READ, PAYMENTS_CREATE,

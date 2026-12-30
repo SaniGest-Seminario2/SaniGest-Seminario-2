@@ -17,11 +17,11 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta las notas de crédito: identidad, autorización y datos de la empresa <b>fuera</b> de la transacción; después
- * delega en {@link CreditNoteService}.
+ * Orchestrates credit notes: identity, authorization and company data <b>outside</b> the transaction; then it delegates to
+ * {@link CreditNoteService}.
  * <p>
- * <b>Permisos</b>: emitir {@code INVOICES_CANCEL} (OWNER y ADMIN); consultar {@code INVOICES_READ}; reenviar una rechazada
- * {@code INVOICES_RESEND}.
+ * <b>Permissions</b>: issuing {@code INVOICES_CANCEL} (OWNER and ADMIN); querying {@code INVOICES_READ}; resending a
+ * rejected one {@code INVOICES_RESEND}.
  */
 @Component
 public class CreditNoteFacade {
@@ -46,7 +46,7 @@ public class CreditNoteFacade {
         this.electronic = electronic;
     }
 
-    /** Una clave ya usada devuelve la nota existente, sin gastar otro NCF. */
+    /** An already used key returns the existing note, without spending another NCF. */
     public CreditNote create(CreateCreditNoteCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
         permissions.requirePermission(command.companyId(), BillingPermission.INVOICES_CANCEL.name(), authorization);

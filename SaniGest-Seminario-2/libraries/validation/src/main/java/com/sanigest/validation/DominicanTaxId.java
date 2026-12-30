@@ -1,10 +1,10 @@
 package com.sanigest.validation;
 
 /**
- * Documentos de identificación fiscal dominicanos: RNC (9 dígitos) y cédula (11 dígitos), ambos con dígito verificador.
+ * Dominican tax identification documents: RNC (9 digits) and national ID (11 digits), both with a check digit.
  * <p>
- * Se trabaja siempre con la forma normalizada (solo dígitos): los guiones y espacios son formato de presentación
- * ({@code 1-01-00755-1}, {@code 001-1391820-5}) y guardarlos impediría detectar duplicados.
+ * The normalized form (digits only) is always used: dashes and spaces are presentation format ({@code 1-01-00755-1},
+ * {@code 001-1391820-5}) and storing them would prevent detecting duplicates.
  */
 public final class DominicanTaxId {
 
@@ -16,8 +16,8 @@ public final class DominicanTaxId {
     private DominicanTaxId() {}
 
     /**
-     * Quita guiones y espacios. Devuelve {@code null} si el valor es nulo o vacío, y el texto sin separadores (que
-     * puede contener otros caracteres) en otro caso, para que la validación posterior lo rechace.
+     * Removes dashes and spaces. Returns {@code null} if the value is null or empty, and the text without
+     * separators (which may contain other characters) otherwise, so that later validation rejects it.
      */
     public static String normalize(String value) {
         if (value == null) return null;
@@ -25,7 +25,7 @@ public final class DominicanTaxId {
         return digits.isEmpty() ? null : digits;
     }
 
-    /** RNC de 9 dígitos con dígito verificador módulo 11 (pesos 7,9,8,6,5,4,3,2 de la DGII). */
+    /** 9-digit RNC with a modulo 11 check digit (the DGII's weights 7,9,8,6,5,4,3,2). */
     public static boolean isValidRnc(String value) {
         String rnc = normalize(value);
         if (!hasDigits(rnc, RNC_LENGTH)) return false;
@@ -42,7 +42,7 @@ public final class DominicanTaxId {
         return digit(rnc, RNC_LENGTH - 1) == expected;
     }
 
-    /** Cédula de 11 dígitos con dígito verificador Luhn (pesos alternos 1,2 sobre los 10 primeros dígitos). */
+    /** 11-digit national ID with a Luhn check digit (alternating weights 1,2 over the first 10 digits). */
     public static boolean isValidCedula(String value) {
         String cedula = normalize(value);
         if (!hasDigits(cedula, CEDULA_LENGTH)) return false;
@@ -55,7 +55,7 @@ public final class DominicanTaxId {
         return digit(cedula, CEDULA_LENGTH - 1) == expected;
     }
 
-    /** RNC o cédula válidos, según la longitud del valor normalizado. */
+    /** Valid RNC or national ID, depending on the length of the normalized value. */
     public static boolean isValid(String value) {
         return isValidRnc(value) || isValidCedula(value);
     }

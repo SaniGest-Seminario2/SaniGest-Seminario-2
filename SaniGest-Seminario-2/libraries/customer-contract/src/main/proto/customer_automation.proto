@@ -3,10 +3,11 @@ package sanigest.customer.v1;
 option java_package = "com.sanigest.contract.customer.v1";
 option java_multiple_files = true;
 
-// Lo que otro servicio necesita de un cliente en una tarea programada, sin usuario. No es delegada: solo exige la
-// credencial del servicio que llama, así que nunca se expone en el gateway. Ver docs/service-to-service-auth.md.
+// What another service needs from a customer in a scheduled task, without a user. It is not delegated: it only
+// requires the calling service's credential, so it is never exposed on the gateway. See
+// docs/service-to-service-auth.md.
 service CustomerAutomationService {
-  // Correo al que se recuerda un pago. Solo el correo: ningún otro dato de la ficha.
+  // Email address a payment reminder is sent to. Only the email: no other data from the record.
   rpc GetReminderContact(GetReminderContactRequest) returns (ReminderContactResponse);
 }
 
@@ -15,7 +16,7 @@ message GetReminderContactRequest {
   string customer_id = 2;
 }
 
-// SENSIBLE: correo del cliente.
+// SENSITIVE: customer's email.
 message ReminderContactResponse {
-  string email = 1;                           // Vacío si no tiene o si el cliente no existe en la empresa
+  string email = 1;                           // Empty if they have none or if the customer does not exist in the company
 }

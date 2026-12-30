@@ -5,45 +5,46 @@ option java_multiple_files = true;
 
 import "purchase.proto";
 
-// Formato 606 de la DGII (compras de bienes y servicios) de un mes, con lo retenido a proveedores. Solo lecturas,
-// delegadas: el actor sale del JWT reenviado. Exige REPORTS_READ, PURCHASES_READ y EXPENSES_READ (un 606 sin gastos sería
-// falso) y COMPANY_READ, por el RNC de la empresa; el archivo, además, REPORTS_EXPORT. Ver docs/tax-report-606.md.
+// The DGII's 606 format (purchases of goods and services) for a month, with what was withheld from suppliers. Reads only,
+// delegated: the actor comes from the forwarded JWT. Requires REPORTS_READ, PURCHASES_READ and EXPENSES_READ (a 606
+// without expenses would be false) and COMPANY_READ, for the company's RNC; the file, also REPORTS_EXPORT. See
+// docs/tax-report-606.md.
 //
-// Dinero como cadena decimal con 2 decimales; fechas AAAA-MM-DD; el mes, AAAA-MM.
+// Money as a decimal string with 2 decimals; dates YYYY-MM-DD; the month, YYYY-MM.
 service PurchaseTaxReportService {
   rpc GetPurchases606(Purchases606Request) returns (Purchases606Response);
-  // El TXT para la Oficina Virtual, con las filas sin problemas. INVALID_ARGUMENT si no queda ninguna.
+  // The TXT for the Oficina Virtual, with the rows without problems. INVALID_ARGUMENT if none is left.
   rpc ExportPurchases606(Purchases606Request) returns (Purchases606FileResponse);
-  // Lo que el IT-1 toma de las compras y los pagos. Ver docs/tax-report-it1.md.
+  // What the IT-1 takes from the purchases and payments. See docs/tax-report-it1.md.
   rpc GetPurchasesIt1(Purchases606Request) returns (PurchasesIt1Response);
 }
 
-// ITBIS de las compras del mes repartido en las dos columnas del Anexo A.
+// ITBIS of the month's purchases split between the two columns of Annex A.
 message ItbisSplit {
   string goods = 1;                           // "Compras locales"
   string services = 2;
 }
 
-// Solo las filas que van en el archivo del 606: la DGII no admite más adelanto que el reportado allí. Las notas de crédito
-// restan y los comprobantes reenviados no cuentan.
+// Only the rows that go in the 606 file: the DGII does not accept more credit than what is reported there. Credit notes
+// subtract and resubmitted receipts do not count.
 message PurchasesIt1Response {
   string month = 1;
-  ItbisSplit to_cost = 2;                     // Llevado al costo: no deducible
-  ItbisSplit deductible = 3;                  // Sin lo proporcional
+  ItbisSplit to_cost = 2;                     // Taken to cost: not deductible
+  ItbisSplit deductible = 3;                  // Without the proportional part
   ItbisSplit proportional = 4;
-  string left_out = 5;                        // ITBIS por adelantar de las filas del 606 con problemas
+  string left_out = 5;                        // Creditable ITBIS of the 606 rows with problems
   int32 drafts = 6;
   WithheldIt1 withheld = 7;
 }
 
-// ITBIS retenido a proveedores en los pagos del mes, por casilla del IT-1. Suma todo lo retenido.
+// ITBIS withheld from suppliers in the month's payments, by IT-1 box. It adds up everything withheld.
 message WithheldIt1 {
-  string individuals = 1;                     // Servicios de personas físicas
-  string companies_full = 2;                  // Seguridad y vigilancia (Norma 07-09)
-  string companies_partial = 3;               // Servicios profesionales y alquiler (Norma 02-05)
-  string simplified_18 = 4;                   // Acogidos al RST, por tasa de la operación
+  string individuals = 1;                     // Services from natural persons
+  string companies_full = 2;                  // Security and surveillance (Norma 07-09)
+  string companies_partial = 3;               // Professional services and rental (Norma 02-05)
+  string simplified_18 = 4;                   // Under the RST, by the transaction's rate
   string simplified_16 = 5;
-  string informal_18 = 6;                     // Bienes con comprobante de compras, por tasa de la operación
+  string informal_18 = 6;                     // Goods with a purchase receipt, by the transaction's rate
   string informal_16 = 7;
 }
 
@@ -54,51 +55,52 @@ message Purchases606Request {
 
 enum Row606Kind {
   ROW_606_KIND_UNSPECIFIED = 0;
-  ROW_606_KIND_PURCHASE = 1;                  // Compra, gasto o activo con fecha del mes
-  ROW_606_KIND_NOTE = 2;                      // Nota de crédito o de débito del proveedor con fecha del mes
-  ROW_606_KIND_WITHHOLDING = 3;               // Comprobante de un mes anterior que se reenvía por lo retenido al pagarlo
+  ROW_606_KIND_PURCHASE = 1;                  // Purchase, expense or asset dated in the month
+  ROW_606_KIND_NOTE = 2;                      // Supplier's credit or debit note dated in the month
+  ROW_606_KIND_WITHHOLDING = 3;               // Receipt from an earlier month resubmitted because of what was withheld when paying it
 }
 
-// Lo que impide que la fila vaya en el archivo: la DGII la rechazaría.
+// What prevents the row from going in the file: the DGII would reject it.
 enum Problem606 {
   PROBLEM_606_UNSPECIFIED = 0;
-  PROBLEM_606_TAX_ID = 1;                     // El proveedor no tiene RNC o cédula
-  PROBLEM_606_NCF = 2;                        // El NCF no es de una serie que admita el 606
-  PROBLEM_606_AMOUNT = 3;                     // Importe facturado en cero
-  PROBLEM_606_DUPLICATED = 4;                 // El mismo NCF del mismo proveedor ya está en otra fila
+  PROBLEM_606_TAX_ID = 1;                     // The supplier has no RNC or national ID
+  PROBLEM_606_NCF = 2;                        // The NCF is not from a series the 606 accepts
+  PROBLEM_606_AMOUNT = 3;                     // Zero invoiced amount
+  PROBLEM_606_DUPLICATED = 4;                 // The same NCF from the same supplier is already in another row
 }
 
 message Row606 {
   Row606Kind kind = 1;
   string purchase_id = 2;
-  string number = 3;                          // De la compra o de la nota
+  string number = 3;                          // Of the purchase or the note
   string supplier_id = 4;
   string supplier_name = 5;
-  string tax_id = 6;                          // Vacío si falta
-  string cost_type = 7;                       // Código de la DGII: 01 a 11
+  string tax_id = 6;                          // Empty if missing
+  string cost_type = 7;                       // DGII code: 01 to 11
   string ncf = 8;
-  string modified_ncf = 9;                    // Solo en una nota
+  string modified_ncf = 9;                    // Only on a note
   string document_date = 10;
-  string paid_on = 11;                        // Vacío si no se ha pagado
+  string paid_on = 11;                        // Empty if it has not been paid
   string services = 12;
   string goods = 13;
   string itbis = 14;
   string itbis_withheld = 15;
-  string isr_type = 16;                       // Código de la DGII; vacío si no se retuvo ISR
+  string isr_type = 16;                       // DGII code; empty if no ISR was withheld
   string isr_withheld = 17;
-  string payment_form = 18;                   // Código de la DGII: 01 a 07
+  string payment_form = 18;                   // DGII code: 01 to 07
   repeated Problem606 problems = 19;
-  PurchaseTaxes taxes = 20;                   // En una nota, solo su ITBIS, repartido como el de la factura
+  PurchaseTaxes taxes = 20;                   // On a note, only its ITBIS, split like the invoice's
 }
 
 enum Excluded606Reason {
   EXCLUDED_606_REASON_UNSPECIFIED = 0;
-  EXCLUDED_606_REASON_WITHOUT_NCF = 1;        // Registrado con el comprobante OTRO
-  EXCLUDED_606_REASON_CONSUMER = 2;           // Factura de consumo: no sustenta gastos ni ITBIS
-  EXCLUDED_606_REASON_OPENING_BALANCE = 3;    // Saldo inicial al que se le retuvo en el mes: se corrige donde se declaró
+  EXCLUDED_606_REASON_WITHOUT_NCF = 1;        // Recorded with the OTRO receipt
+  EXCLUDED_606_REASON_CONSUMER = 2;           // Consumer invoice: it supports neither expenses nor ITBIS
+  EXCLUDED_606_REASON_OPENING_BALANCE = 3;    // Opening balance withheld on in the month: it is corrected where it was filed
 }
 
-// Registro del mes que no va en el 606. Un saldo inicial, solo si se le retuvo al pagarlo en el mes.
+// Record of the month that does not go in the 606. An opening balance, only if something was withheld when paying it in the
+// month.
 message Excluded606 {
   string purchase_id = 1;
   string number = 2;
@@ -108,7 +110,7 @@ message Excluded606 {
   Excluded606Reason reason = 6;
 }
 
-// Lo retenido en el mes por concepto y tasa, de todos los pagos: también los de registros que no van en el 606.
+// What was withheld in the month by concept and rate, from all the payments: also those of records that do not go in the 606.
 message WithheldTotal {
   WithholdingConcept concept = 1;
   string rate = 2;
@@ -118,17 +120,17 @@ message WithheldTotal {
 
 message Purchases606Response {
   string month = 1;
-  string tax_id = 2;                          // De la empresa; vacío si le falta o no es válido
+  string tax_id = 2;                          // The company's; empty if it is missing or not valid
   repeated Row606 rows = 3;
-  // Las notas de crédito restan. Los comprobantes reenviados solo cuentan en lo retenido: ya se facturaron otro mes.
-  string invoiced = 4;                        // Sin ITBIS
+  // Credit notes subtract. Resubmitted receipts only count in what was withheld: they were already invoiced in another month.
+  string invoiced = 4;                        // Without ITBIS
   string itbis = 5;
   string itbis_withheld = 6;
   string isr_withheld = 7;
   repeated Excluded606 excluded = 8;
-  int32 drafts = 9;                           // Borradores con fecha del mes: no cuentan hasta registrarlos
+  int32 drafts = 9;                           // Drafts dated in the month: they do not count until they are recorded
   repeated WithheldTotal withheld = 10;
-  PurchaseTaxes taxes = 11;                   // Suma de las filas, con el mismo criterio que invoiced
+  PurchaseTaxes taxes = 11;                   // Sum of the rows, with the same criterion as invoiced
 }
 
 message Purchases606FileResponse {

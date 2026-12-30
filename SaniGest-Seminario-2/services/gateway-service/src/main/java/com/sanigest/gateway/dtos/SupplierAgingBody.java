@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-/** Fila de la antigüedad de saldos: lo que se debe a un proveedor, por días de atraso. */
+/** Row of the aging of balances: what is owed to a supplier, by days overdue. */
 public record SupplierAgingBody(
     String supplierId,
     String supplierName,

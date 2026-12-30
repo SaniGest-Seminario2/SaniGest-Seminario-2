@@ -34,7 +34,7 @@ const doc = translator('documents')
 
 const TIMEZONE = 'America/Santo_Domingo'
 
-/** Ruta `/team/settings`: con el flag apagado la ruta no existe. */
+/** Route `/team/settings`: with the flag off the route does not exist. */
 export function CompanySettingsRoute() {
   const { canRead, isLoading } = useCompanySettingsAccess()
   if (!featureFlags.companySettings) return <NotFoundPage />
@@ -42,7 +42,7 @@ export function CompanySettingsRoute() {
   return isLoading ? <Spinner /> : <NoAccessPage />
 }
 
-/** `section.panel.sg-panel` de la maqueta (pages/empresas.html, data-panel="configuracion"). */
+/** `section.panel.sg-panel` of the mockup (pages/empresas.html, data-panel="configuracion"). */
 export function CompanySettingsTab() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canUpdate } = useCompanySettingsAccess()
@@ -52,7 +52,7 @@ export function CompanySettingsTab() {
   if (isLoading) {
     content = <Spinner label={t('loading')} />
   } else if (isApiError(error) && error.status === 404) {
-    // Contrato propuesto: hasta que el backend lo implemente, el gateway responde 404.
+    // Proposed contract: until the backend implements it, the gateway answers 404.
     content = <Alert variant="info">{MESSAGES.notAvailable}</Alert>
   } else if (error || !data) {
     content = (
@@ -62,7 +62,7 @@ export function CompanySettingsTab() {
       </Alert>
     )
   } else {
-    // La `key` remonta el formulario si cambia la empresa: nunca se mezclan datos de dos empresas.
+    // The `key` remounts the form if the company changes: data from two companies is never mixed.
     content = <SettingsForm key={companyId} companyId={companyId} initial={data} canUpdate={canUpdate} />
   }
 
@@ -75,7 +75,7 @@ export function CompanySettingsTab() {
   )
 }
 
-/** True si algún valor (a cualquier profundidad) es `true`: así marca react-hook-form los campos cambiados. */
+/** True if some value (at any depth) is `true`: that is how react-hook-form marks the changed fields. */
 function hasTrue(value: unknown): boolean {
   if (value === true) return true
   if (Array.isArray(value)) return value.some(hasTrue)
@@ -113,25 +113,25 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
   const [version, setVersion] = useState(initial.version)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [reloading, setReloading] = useState(false)
-  // Los campos empiezan deshabilitados: "Editar" los habilita y guardar (o cancelar) los vuelve a bloquear.
+  // The fields start disabled: "Editar" enables them and saving (or canceling) locks them again.
   const [editing, setEditing] = useState(false)
-  // Candado síncrono contra el doble envío: `isSaving` cambia en el siguiente render.
+  // Synchronous lock against double submission: `isSaving` changes on the next render.
   const submitting = useRef(false)
 
   const { register, handleSubmit, reset, setError, setFocus, formState } =
     useForm<CompanySettingsForm, unknown, CompanySettingsFormOutput>({
       resolver: zodResolver(companySettingsSchema),
       defaultValues: toFormValues(initial),
-      // Las secciones ocultas siguen montadas, pero un campo oculto no se puede enfocar: el foco lo gestiona
-      // `requestFocus` después de abrir su subpestaña.
+      // The hidden sections stay mounted, but a hidden field cannot be focused: `requestFocus` handles the
+      // focus after opening its subtab.
       shouldFocusError: false,
       shouldUnregister: false,
     })
   const { errors, dirtyFields, isDirty } = formState
 
-  // --- Subpestañas y foco ---
-  // Campo por enfocar cuando su subpestaña sea visible; `focusRequest` vuelve a disparar el efecto aunque la
-  // subpestaña ya estuviera abierta.
+  // --- Subtabs and focus ---
+  // Field to focus when its subtab is visible; `focusRequest` triggers the effect again even if the subtab
+  // was already open.
   const pendingFocus = useRef<SettingsField | null>(null)
   const [focusRequest, setFocusRequest] = useState(0)
 
@@ -142,7 +142,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
     }, { replace: true })
   }
 
-  /** Abre la subpestaña del campo y lo enfoca cuando ya es visible. */
+  /** Opens the field's subtab and focuses it once it is visible. */
   function requestFocus(field: SettingsField) {
     pendingFocus.current = field
     selectSection(sectionOf(field))
@@ -157,12 +157,12 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
     }
   }, [focusRequest, section, setFocus])
 
-  // --- Aviso al salir con cambios ---
-  // Solo al cambiar de ruta: cambiar de subpestaña (`?section=`) no descarta nada.
+  // --- Notice when leaving with changes ---
+  // Only when changing route: changing subtab (`?section=`) discards nothing.
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
     isDirty && currentLocation.pathname !== nextLocation.pathname)
 
-  // --- Guardar ---
+  // --- Save ---
   async function reloadCurrent() {
     setReloading(true)
     try {
@@ -193,7 +193,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
       return
     }
     if (isUncertainWrite(error)) {
-      // No se reintenta: pudo confirmarse. Se muestra lo que hay en el servidor para que el usuario lo verifique.
+      // It is not retried: it may have been committed. What the server has is shown so that the user can verify it.
       setNotice({ kind: 'uncertain' })
       void reloadCurrent()
       return
@@ -231,7 +231,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
     setEditing(true)
   }
 
-  /** Descarta los cambios de todas las subpestañas y vuelve a los últimos valores cargados o guardados. */
+  /** Discards the changes of all the subtabs and returns to the last loaded or saved values. */
   function cancelEditing() {
     reset()
     setNotice(null)
@@ -244,7 +244,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
     if (first) requestFocus(first)
   }
 
-  /** Los prefijos se pasan a mayúsculas mientras se escriben, conservando la posición del cursor. */
+  /** The prefixes are turned to uppercase while they are typed, keeping the cursor's position. */
   function upperCase(name: 'documents.quotePrefix' | 'documents.receiptPrefix') {
     const registration = register(name)
     return {
@@ -266,7 +266,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
   const err = (field: SettingsField) => (getPath(errors, field) as { message?: string } | undefined)?.message
   const sectionProps = (s: SettingsSection) => ({ hidden: s !== section, 'data-section': s })
 
-  // Subpestañas con las píldoras de las pestañas principales; el punto marca errores (rojo) o cambios (azul).
+  // Subtabs with the main tabs' pills; the dot marks errors (red) or changes (blue).
   const subtabs: TabItem[] = SETTINGS_SECTIONS.map((s) => {
     const withErrors = errors[s] !== undefined
     const withChanges = hasTrue(dirtyFields[s])
@@ -299,7 +299,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
               <h3 className={styles.sectionTitle}>{t('general')}</h3>
               <div className={styles.grid}>
                 <SelectField label={t('language')} hint={LANGUAGE_HINT} required options={LANGUAGE_OPTIONS} error={err('general.language')} {...register('general.language')} />
-                {/* El contrato solo admite esta zona: se muestra, pero no se edita. */}
+                {/* The contract only accepts this time zone: it is shown, but not edited. */}
                 <TextField label={t('timezone')} placeholder={TIMEZONE} readOnly error={err('general.timezone')} {...register('general.timezone')} />
                 <SelectField label={t('fiscalYearStart')} required options={FISCAL_YEAR_OPTIONS} error={err('general.fiscalYearStartMonth')}
                   {...register('general.fiscalYearStartMonth', numeric)} />

@@ -13,7 +13,7 @@ import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { countedProblem, NO_CHANGE, NOTES_REQUIRED, ONLY_DECREASES, stockDifference, type AdjustStockRequest } from './model/adjustments'
 
-/** Ajustes de existencias y conteo físico, sobre las rutas reales. */
+/** Stock adjustments and physical count, on the real routes. */
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => vi.stubEnv('VITE_FEATURE_PRODUCTS', 'true'))
@@ -50,7 +50,7 @@ function setup(entry: string, permissions = ALL) {
   return { router, sent }
 }
 
-/** Otra persona cambia las existencias mientras tanto. */
+/** Another person changes the stock in the meantime. */
 async function adjustElsewhere(expectedStock: string, countedStock: string) {
   const response = await fetch(ADJUSTMENTS, {
     method: 'POST', headers: { Authorization: 'Bearer otro', 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },

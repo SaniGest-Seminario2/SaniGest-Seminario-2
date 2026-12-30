@@ -39,7 +39,7 @@ public final class PlatformGrpcMapper {
             optional(PlatformSituation.class, "situation", r.getSituation()));
     }
 
-    /** {@code null} = todos. */
+    /** {@code null} = all. */
     public static Boolean approved(String result) {
         return switch (result) {
             case "" -> null;

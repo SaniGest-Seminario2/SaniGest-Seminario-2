@@ -44,13 +44,13 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Proveedores de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a Purchasing Service,
- * que valida el JWT y exige el permiso de cada operación en la empresa (Company Service). Aquí solo se
- * valida la forma: tipos, obligatorios, valores de enums y propiedades permitidas. Longitudes, formato de teléfono y
- * correo, dígito verificador del documento y la regla del plazo de crédito los valida el servicio.
+ * A company's suppliers. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to
+ * Purchasing Service, which validates the JWT and requires each operation's permission in the company (Company
+ * Service). Only the form is validated here: types, required fields, enum values and allowed properties. The service
+ * validates lengths, phone and email format, the document's check digit and the credit days rule.
  * <p>
- * No se reintenta: tras un 504 el proveedor pudo haberse registrado y un nuevo intento con el mismo documento recibirá
- * 409; repetir una edición con la misma versión, también.
+ * It is not retried: after a 504 the supplier may have been recorded and a new attempt with the same document will get
+ * 409; so will repeating an edit with the same version.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/suppliers")
@@ -75,9 +75,9 @@ public class SupplierGatewayController {
     }
 
     /**
-     * Listado paginado; exige {@code SUPPLIERS_READ} (lo verifica Purchasing Service). {@code q} busca en nombre,
-     * contacto, teléfono, documento (sin guiones) y categoría; {@code status} filtra por estado; {@code sort} admite
-     * {@code name,asc} (por defecto) o {@code createdAt,desc}. Lectura sin efectos: segura de reintentar.
+     * Paginated list; it requires {@code SUPPLIERS_READ} (Purchasing Service verifies it). {@code q} searches name,
+     * contact, phone number, document (without hyphens) and category; {@code status} filters by status; {@code sort}
+     * accepts {@code name,asc} (default) or {@code createdAt,desc}. Read without effects: safe to retry.
      */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -113,9 +113,9 @@ public class SupplierGatewayController {
     }
 
     /**
-     * Cuerpo: {@code name} obligatorio. Por defecto: {@code supplyType=BOTH}, {@code paymentTerm=CASH},
-     * {@code status=ACTIVE}, sin categoría. {@code creditTermDays} (15, 30, 60 o 90) es obligatorio con {@code CREDIT}
-     * o {@code BOTH} y no se admite con {@code CASH}.
+     * Body: {@code name} required. Defaults: {@code supplyType=BOTH}, {@code paymentTerm=CASH}, {@code status=ACTIVE},
+     * no category. {@code creditTermDays} (15, 30, 60 or 90) is required with {@code CREDIT} or {@code BOTH} and is
+     * not accepted with {@code CASH}.
      */
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
@@ -138,9 +138,9 @@ public class SupplierGatewayController {
     }
 
     /**
-     * Importa un lote (Excel leído en el navegador): {@code rows}, entre 1 y 100 con el cuerpo del alta. Todo o
-     * nada; omite los que ya existen, así que repetirla no duplica. Con {@code validateOnly} solo comprueba. Exige
-     * {@code SUPPLIERS_CREATE}.
+     * Imports a batch (Excel read in the browser): {@code rows}, between 1 and 100 with the creation body. All or
+     * nothing; it skips those that already exist, so repeating it does not duplicate. With {@code validateOnly} it
+     * only checks. It requires {@code SUPPLIERS_CREATE}.
      */
     @PostMapping("/import")
     public Mono<ResponseEntity<ApiResponse<?>>> importRows(@PathVariable("companyId") String companyId,
@@ -168,8 +168,8 @@ public class SupplierGatewayController {
     }
 
     /**
-     * Ficha; exige {@code SUPPLIERS_READ}. Un {@code supplierId} que no es un UUID es 404, como cualquier proveedor que
-     * no existe en la empresa (lo decide el servicio, después de validar al usuario). Segura de reintentar.
+     * Record; it requires {@code SUPPLIERS_READ}. A {@code supplierId} that is not a UUID is 404, like any supplier
+     * that does not exist in the company (the service decides it, after validating the user). Safe to retry.
      */
     @GetMapping("/{supplierId}")
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
@@ -191,9 +191,10 @@ public class SupplierGatewayController {
     }
 
     /**
-     * Cuerpo: el del alta más {@code version} (obligatoria, la de la última ficha leída); exige {@code SUPPLIERS_UPDATE}.
-     * Reemplaza todos los campos editables: un opcional que no se envía queda vacío y un enum, con su valor por defecto.
-     * 409 si la versión no es la vigente o si el documento es de otro proveedor de la empresa.
+     * Body: the creation one plus {@code version} (required, that of the last record read); it requires
+     * {@code SUPPLIERS_UPDATE}.
+     * It replaces all the editable fields: an optional one that is not sent becomes empty and an enum gets its default
+     * value. 409 if the version is not the current one or if the document belongs to another supplier of the company.
      */
     @PutMapping("/{supplierId}")
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
@@ -219,7 +220,7 @@ public class SupplierGatewayController {
         });
     }
 
-    /** Campos comunes del alta y la edición; los problemas de forma se acumulan en {@code shape}. */
+    /** Fields common to creation and editing; the form problems accumulate in {@code shape}. */
     private static CreateSupplierRequest supplierRequest(long companyId, Map<String, Object> json, RequestShape shape) {
         String name = shape.requiredText(json, "name");
         return CreateSupplierRequest.newBuilder()

@@ -11,7 +11,7 @@ import com.sanigest.gateway.dtos.TaxReportFileBody;
 
 import io.grpc.Status;
 
-/** Traduce los reportes fiscales de ventas de Billing Service. */
+/** Translates Billing Service's sales tax reports. */
 public final class SalesTaxReportRestMapper {
 
     private SalesTaxReportRestMapper() {}

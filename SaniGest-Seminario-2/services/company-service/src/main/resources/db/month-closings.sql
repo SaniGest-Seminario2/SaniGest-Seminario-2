@@ -1,11 +1,11 @@
--- Cierre de mes (docs/month-close.md). Idempotente; se ejecuta en cada arranque despues de la DDL de Hibernate.
+-- Month close (docs/month-close.md). Idempotent; it runs on each startup after Hibernate's DDL.
 
--- Cada cierre o reapertura es una fila que no cambia: la ultima de la empresa dice hasta que dia estan cerrados los libros.
+-- Each close or reopening is a row that does not change: the company's last one says up to which day the books are closed.
 CREATE TABLE IF NOT EXISTS month_closings (
     id             bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     company_id     bigint       NOT NULL REFERENCES companies (id) ON DELETE CASCADE,
     closed         boolean      NOT NULL,
-    -- Primer dia del mes que se cerro o se reabrio.
+    -- First day of the month that was closed or reopened.
     month          date         NOT NULL,
     closed_through date         NOT NULL,
     reason         varchar(300),

@@ -44,7 +44,7 @@ export function CashRoute() {
   return <CashGuard need="operate"><CashPage /></CashGuard>
 }
 
-/** `#caja` de la maqueta (pages/caja.html): turno, facturas pendientes, cobro con varios medios, recibo y arqueo. */
+/** `#caja` of the mockup (pages/caja.html): shift, pending invoices, collection with several payment methods, receipt and count. */
 function CashPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canReadReceivables } = useCashAccess()
@@ -53,7 +53,7 @@ function CashPage() {
   const now = useNow()
   const expiresAt = open?.expiresAt ? Date.parse(open.expiresAt) : null
   const overdue = expiresAt !== null && now >= expiresAt && !open?.expired
-  // Que venció lo dice el servidor; el reloj del equipo, que puede ir mal, solo decide cuándo volver a preguntar.
+  // The server says that it expired; the computer's clock, which may be wrong, only decides when to ask again.
   useEffect(() => { if (overdue) void refetch() }, [overdue, now, refetch])
   const expiring = open && !open.expired && expiresAt !== null ? open as ExpiringSession : null
   const soon = expiring && expiresAt !== null && expiresAt - now <= WARNING_MS ? expiring : null
@@ -157,12 +157,13 @@ function Pairs({ items }: { items: readonly [string, ReactNode][] }) {
 }
 
 /**
- * `#recibo-caja`: el recibo de caja es `RCJ-…`. Cada medio que aplicó importe creó un cobro de factura `REC-…`
- * (`tenders[].paymentId`), que se muestra como dato secundario con su número del historial de la cuenta por cobrar.
- * Los importes son los del servidor.
+ * `#recibo-caja`: the register receipt is `RCJ-…`. Each payment method that applied an amount created an invoice
+ * payment `REC-…` (`tenders[].paymentId`), which is shown as secondary data with its number from the receivable's
+ * history.
+ * The amounts are the server's.
  */
 function Receipt({ result: { collection: c, invoice } }: { result: CreateCollectionResponse }) {
-  // El recibo se le entrega al cliente: en el papel, español.
+  // The receipt is given to the customer: on paper, Spanish.
   const t = usePrintTranslator('cash')
   const doc = usePrintTranslator('documents')
   const ref = useRef<HTMLDivElement>(null)
@@ -194,7 +195,7 @@ function Receipt({ result: { collection: c, invoice } }: { result: CreateCollect
   )
 }
 
-/** Resultado del arqueo (sin `alert`): el turno cerrado con su diferencia. */
+/** Result of the count (without `alert`): the closed shift with its difference. */
 function ClosingResult({ session: s, onDismiss }: { session: CashSession; onDismiss: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const difference = s.difference ?? '0.00'
@@ -214,7 +215,7 @@ function ClosingResult({ session: s, onDismiss }: { session: CashSession; onDism
   )
 }
 
-/** "Historial del turno": los cobros y ventas en efectivo del turno abierto, del más reciente al más antiguo. */
+/** "Historial del turno": the collections and cash sales of the open shift, from most recent to oldest. */
 function SessionHistory({ session }: { session: CashSession }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { data, error, refetch } = useGetSessionQuery({ companyId, sessionId: session.id })

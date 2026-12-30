@@ -28,42 +28,42 @@ const doc = translator('documents')
 
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))
 
-/** Lo que el modal necesita de la cuenta, sea factura o compra. */
+/** What the modal needs from the account, whether it is an invoice or a purchase. */
 export type LedgerAccount = {
-  /** `FAC-000123` o `CMP-000123`. */
+  /** `FAC-000123` or `CMP-000123`. */
   number: string
-  /** Cliente o proveedor. */
+  /** Customer or supplier. */
   party: string
   balance: string
-  /** La fecha mínima del pago: la emisión de la factura o la fecha del documento de la compra. */
+  /** The payment's minimum date: the invoice's issue date or the purchase's document date. */
   minDate: string
   version: number
   paymentStatus: PaymentStatus
   withholding: AccountWithholding
 }
 
-/** Lo que falta por retener y, en un pago a proveedor, lo que orienta la elección. */
+/** What is left to withhold and, in a supplier payment, what guides the choice. */
 export type AccountWithholding =
   | (WithholdingLimits & { by: 'customer' })
   | (WithholdingLimits & {
     by: 'company'; usedIsrConcept: IsrConcept | null; supplierTaxId: string | null; ncf: string | null
-    /** Las bases que corresponden a un pago de ese monto. */
+    /** The bases that correspond to a payment of that amount. */
     propose: (amount: string) => Bases
   })
 
-/** Textos propios del módulo (cobro o pago). */
+/** The module's own texts (collection or payment). */
 export type PaymentModalTexts = {
-  /** Título del modal y del botón: "Registrar cobro" o "Registrar pago". */
+  /** Title of the modal and of the button: "Registrar cobro" or "Registrar pago". */
   title: string
   /** "Saldo después del cobro". */
   afterLabel: string
-  /** 409 con la cuenta aún abierta. */
+  /** 409 with the account still open. */
   changed: string
-  /** 409 con la cuenta ya pagada. */
+  /** 409 with the account already paid. */
   alreadyPaid: string
-  /** 504: puede haberse registrado. */
+  /** 504: it may have been recorded. */
   uncertain: string
-  /** Ayuda de la fecha, con la mínima ya formateada. */
+  /** The date's help text, with the minimum already formatted. */
   dateHint: (minDate: string) => string
   messages: LedgerPaymentMessages
 }
@@ -72,40 +72,41 @@ type QueryState<D> = {
   data?: D
   error?: unknown
   isFetching: boolean
-  /** Relee la cuenta; resuelve con la ficha nueva (o sin datos si falló). */
+  /** Reads the account again; it resolves with the new record (or without data if it failed). */
   refetch: () => PromiseLike<{ data?: D }>
 }
 
 type CreateResult = { data?: { payment: { number: string } }; error?: unknown }
 
-/** El módulo: cómo leer la cuenta, cómo armar el cuerpo y cómo registrarlo. */
+/** The module: how to read the account, how to build the body and how to record it. */
 export type PaymentModalConfig<D, B> = {
   texts: PaymentModalTexts
-  /** Hook: se llama siempre en el mismo orden, como cualquier hook. */
+  /** Hook: it is always called in the same order, like any hook. */
   useAccount: (id: string) => QueryState<D>
   describe: (account: D) => LedgerAccount
   toRequest: (fields: LedgerPaymentFields, version: number) => B
-  /** Hook que devuelve la función de registro. */
+  /** Hook that returns the recording function. */
   useCreate: () => (id: string, body: B, idempotencyKey: string) => PromiseLike<CreateResult>
-  /** Aviso que acompaña al efectivo: a dónde va ese dinero. */
+  /** Notice that goes with cash: where that money goes. */
   CashNote?: ComponentType<{ paymentDate: string }>
 }
 
 type Props<D, B> = {
   config: PaymentModalConfig<D, B>
-  /** `null` = cerrado. */
+  /** `null` = closed. */
   accountId: string | null
   onClose: () => void
-  /** Tras el registro, con el número del recibo o comprobante. */
+  /** After recording, with the receipt's number. */
   onRegistered: (number: string) => void
-  /** El modal se cerró porque, al releerla tras un 409, la cuenta ya estaba pagada. */
+  /** The modal closed because, when it was read again after a 409, the account was already paid. */
   onAlreadyPaid: () => void
 }
 
 /**
- * "Registrar cobro" o "Registrar pago": modal accesible (foco atrapado, Escape y devolución del foco los da `Modal`).
- * Lee la cuenta para conocer el saldo, la fecha mínima y la versión. El cuerpo se monta en cada apertura: una
- * `Idempotency-Key` por apertura, que se conserva al reintentar tras un 504; un 409 la renueva.
+ * "Registrar cobro" or "Registrar pago": accessible modal (`Modal` provides the focus trap, Escape and the return of
+ * the focus).
+ * It reads the account to know the balance, the minimum date and the version. The body is mounted on each opening:
+ * one `Idempotency-Key` per opening, which is kept when retrying after a 504; a 409 renews it.
  */
 export function PaymentModal<D, B>({ config, accountId, onClose, onRegistered, onAlreadyPaid }: Props<D, B>) {
   const [busy, setBusy] = useState(false)
@@ -160,7 +161,7 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
   const create = config.useCreate()
   const [notice, setNotice] = useState<{ text: string; retry?: B } | null>(null)
   const paid = a.paymentStatus === 'PAID'
-  // Con el saldo nuevo (tras un 409) el monto escrito se conserva, pero se revalida contra ese saldo.
+  // With the new balance (after a 409) the typed amount is kept, but it is validated again against that balance.
   useEffect(() => {
     if (getValues('amount') !== '') void trigger('amount')
   }, [a.balance, getValues, trigger])
@@ -180,7 +181,7 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
       if (isUncertainWrite(failure)) {
         setNotice({ text: texts.uncertain, retry: body })
       } else if (isApiError(failure) && failure.status === 409) {
-        // Ya es otro intento: la clave anterior quedó asociada al rechazo.
+        // It is already another attempt: the previous key stayed associated with the rejection.
         idempotency.renew()
         setNotice({ text: texts.changed })
         const { data: fresh } = await refetch()

@@ -8,8 +8,8 @@ import { todayIso } from '@/shared/lib/businessDate'
 import { companyOf, MOCK_LATENCY_MS, respond } from './support'
 
 /**
- * Backend simulado del 606 (docs/tax-report-606.md del backend). Todos los meses tienen los mismos registros, salvo los
- * anteriores al último declarable, que están vacíos. Autónomo: los enlaces a compras y proveedores no existen en los demás mocks.
+ * Simulated 606 backend (the backend's docs/tax-report-606.md). All the months have the same records, except those before the
+ * last one that can be filed, which are empty. Standalone: the links to purchases and suppliers do not exist in the other mocks.
  */
 
 const row = (month: string, values: Partial<Row606>): Row606 => ({
@@ -58,7 +58,7 @@ const empty = (month: string): Report606 => ({
   excluded: [], drafts: 0, withheld: [],
 })
 
-/** Un formato de la DGII y su archivo. `lines`: lo que distingue cada fila; el formato completo lo escribe y lo prueba el servidor. */
+/** A DGII form and its file. `lines`: what distinguishes each row; the server writes and tests the complete format. */
 export function taxReportHandler<T extends { month: string; taxId: string | null }>(format: string, report: (month: string) => T,
   empty: (month: string) => T, lines: (report: T) => string[], { latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number }) {
   const url = `${apiBaseUrl}/companies/:companyId/reports/${format}`

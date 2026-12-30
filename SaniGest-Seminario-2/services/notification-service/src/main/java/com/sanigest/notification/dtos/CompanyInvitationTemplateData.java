@@ -5,14 +5,14 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Variables tipadas de la plantilla {@code company-invitation} v1. Solo se mapean los campos permitidos: nunca
- * {@code tokenHash}, claves, ciphertext, nonce, AAD, JWT, {@code invitedBy} ni entidades.
+ * Typed variables of the {@code company-invitation} v1 template. Only the allowed fields are mapped: never
+ * {@code tokenHash}, keys, ciphertext, nonce, AAD, JWT, {@code invitedBy} or entities.
  * <p>
- * Contiene el enlace de invitación (con el token): no es un {@code record} para que {@link #toString()} no lo imprima
- * automáticamente; la representación textual está redactada. Vida corta: se construye justo antes de renderizar.
+ * It contains the invitation link (with the token): it is not a {@code record} so that {@link #toString()} does not
+ * print it automatically; the text representation is redacted. Short life: it is built right before rendering.
  * <p>
- * {@code role} y {@code expiresAt} se conservan para trazabilidad del modelo, pero la plantilla recibe solo los textos
- * de presentación ({@code roleDisplayName}, {@code formattedExpiration}): las plantillas no formatean ni traducen.
+ * {@code role} and {@code expiresAt} are kept for the model's traceability, but the template only receives the
+ * presentation texts ({@code roleDisplayName}, {@code formattedExpiration}): templates neither format nor translate.
  */
 public final class CompanyInvitationTemplateData {
 
@@ -38,7 +38,7 @@ public final class CompanyInvitationTemplateData {
         this.formattedExpiration = Objects.requireNonNull(formattedExpiration, "formattedExpiration");
     }
 
-    /** Exactamente {@link NotificationTemplateCatalog#COMPANY_INVITATION_VARIABLES}, todos texto. */
+    /** Exactly {@link NotificationTemplateCatalog#COMPANY_INVITATION_VARIABLES}, all text. */
     public Map<String, Object> toVariables() {
         return Map.of(
             "applicationName", applicationName,

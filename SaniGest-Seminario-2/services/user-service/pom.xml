@@ -24,7 +24,7 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- Versiones con parches de seguridad de librerías indirectas; se quitan cuando Spring traiga una igual o posterior. -->
+            <!-- Versions with security patches of transitive libraries; they are removed when Spring brings an equal or later one. -->
             <dependency>
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
@@ -55,7 +55,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
-        <!-- Health/liveness/readiness para Docker. Exposicion limitada en config-data/user-service.yml. -->
+        <!-- Health/liveness/readiness for Docker. Exposure limited in config-data/user-service.yml. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>

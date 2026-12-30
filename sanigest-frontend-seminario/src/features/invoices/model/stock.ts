@@ -4,16 +4,16 @@ import { addQuantities, compareQuantities, formatQuantity, normalizeQuantity } f
 const t = translator('invoices')
 
 /**
- * Existencias de los productos de las líneas: `null` si el artículo no las controla (servicios o productos sin
- * inventario), y entonces no se limita. Ausente = aún no se conocen.
+ * Stock of the products in the lines: `null` if the item does not track it (services or products without
+ * inventory), and then it is not limited. Absent = not known yet.
  */
 export type StockByProduct = Readonly<Record<string, string | null>>
 
-/** Mismo texto que Billing Service (`InvoiceFacade.INSUFFICIENT_STOCK`). */
+/** Same text as Billing Service (`InvoiceFacade.INSUFFICIENT_STOCK`). */
 export const insufficientStock = (available: string) => t('insufficientStock', { available: formatQuantity(available) })
 export const availableHint = (available: string) => t('available', { available: formatQuantity(available) })
 
-/** Suma de lo pedido por producto, con todas sus líneas. Las cantidades no válidas no cuentan (las marca el esquema). */
+/** Sum of what was requested per product, with all its lines. Invalid quantities do not count (the schema marks them). */
 export function requestedByProduct(lines: readonly { productId: string; quantity: string }[]): Map<string, string> {
   const result = new Map<string, string>()
   for (const line of lines) {
@@ -25,8 +25,8 @@ export function requestedByProduct(lines: readonly { productId: string; quantity
 }
 
 /**
- * Índices de las líneas cuyo producto no alcanza para emitir, con las existencias disponibles. Como en el servidor, se
- * marca cada línea del producto. Un producto cuyas existencias aún no se conocen no se marca: el servidor decide.
+ * Indexes of the lines whose product is not enough to issue, with the available stock. As on the server, each line of
+ * the product is marked. A product whose stock is not known yet is not marked: the server decides.
  */
 export function linesOverStock(lines: readonly { productId: string; quantity: string }[], stocks: StockByProduct) {
   const requested = requestedByProduct(lines)

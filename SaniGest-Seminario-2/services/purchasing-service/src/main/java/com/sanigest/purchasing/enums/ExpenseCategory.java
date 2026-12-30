@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Categoría de un gasto operativo. Lista fija por ahora. */
+/** Category of an operating expense. Fixed list for now. */
 public enum ExpenseCategory {
     ELECTRICITY, RENT, TELECOM, TRANSPORT, MAINTENANCE, ADVERTISING, PROFESSIONAL_SERVICES, OTHER
 }

@@ -26,7 +26,7 @@ class CompanyRolePermissionsTest {
 
     @Test
     void ownerHasEveryDefinedPermission() {
-        // Si se agrega un permiso y no se asigna explícitamente, esta prueba obliga a revisarlo.
+        // If a permission is added and not assigned explicitly, this test forces a review.
         assertEquals(EnumSet.allOf(CompanyPermission.class), CompanyRolePermissions.getPermissions(CompanyRole.OWNER));
     }
 
@@ -72,7 +72,7 @@ class CompanyRolePermissionsTest {
         "BILLER, INVOICES_RESEND",
         "CASHIER, PAYMENTS_CREATE",
         "CASHIER, INVOICES_READ",
-        // Mostrador: vende, fía y cobra.
+        // Counter: sells, gives credit and collects.
         "SELLER, INVOICES_CREATE",
         "SELLER, CUSTOMERS_CREATE",
         "SELLER, PRODUCTS_READ",
@@ -85,11 +85,11 @@ class CompanyRolePermissionsTest {
         "ACCOUNTANT, MONTHS_CLOSE",
         "ADMIN, MONTHS_REOPEN",
         "ACCOUNTANT, PAYABLES_MANAGE",
-        // Caja: ver los turnos de todos.
+        // Cash register: seeing everyone's shifts.
         "ACCOUNTANT, CASH_SESSIONS_READ",
         "ADMIN, CASH_SESSIONS_READ",
         "ACCOUNTANT, REPORTS_EXPORT",
-        // Permisos compartidos: no hace falta acumular roles para leer.
+        // Shared permissions: there is no need to accumulate roles to read.
         "CASHIER, PRODUCTS_READ",
         "VIEWER, PRODUCTS_READ",
         "BILLER, SALES_READ",
@@ -106,7 +106,7 @@ class CompanyRolePermissionsTest {
         "BILLER, MEMBERS_INVITE",
         "BILLER, INVOICES_CANCEL",
         "BILLER, FINANCE_READ",
-        // Mostrador: no ve las ventas de la empresa ni los turnos ajenos, no acredita.
+        // Counter: sees neither the company's sales nor other people's shifts, and does not credit.
         "SELLER, RECEIVABLES_MANAGE",
         "SELLER, SALES_READ",
         "SELLER, CASH_SESSIONS_READ",
@@ -114,12 +114,12 @@ class CompanyRolePermissionsTest {
         "SELLER, CUSTOMERS_UPDATE",
         "SELLER, PRODUCTS_UPDATE",
         "SELLER, MEMBERS_INVITE",
-        // Caja: el cajero solo ve sus turnos (PAYMENTS_CREATE); VIEWER no ve la caja.
+        // Cash register: the cashier only sees their shifts (PAYMENTS_CREATE); VIEWER does not see the register.
         "CASHIER, CASH_SESSIONS_READ",
         "VIEWER, CASH_SESSIONS_READ",
         "BILLER, CASH_SESSIONS_READ",
         "CASHIER, MEMBERS_INVITE",
-        // Segregación de funciones: quien cobra no factura, y no ve las ventas de toda la empresa.
+        // Segregation of duties: whoever collects does not invoice, and does not see the whole company's sales.
         "CASHIER, SALES_READ",
         "CASHIER, INVOICES_CREATE",
         "CASHIER, INVOICES_RESEND",
@@ -154,7 +154,7 @@ class CompanyRolePermissionsTest {
         }
     }
 
-    /** El costo y el margen son información comercial sensible: no los ven quienes atienden al público. */
+    /** Cost and margin are sensitive business information: those who serve the public do not see them. */
     @Test
     void costIsHiddenFromWhoServesTheCounter() {
         for (var role : CompanyRole.values()) {
@@ -163,7 +163,7 @@ class CompanyRolePermissionsTest {
         }
     }
 
-    /** El formulario de artículos y el de compras incluyen el costo: quien los usa debe poder verlo. */
+    /** The item and purchase forms include the cost: whoever uses them must be able to see it. */
     @ParameterizedTest
     @EnumSource(CompanyRole.class)
     void whoeverWritesOrReadsCostsElsewhereCanReadThem(CompanyRole role) {
@@ -174,7 +174,7 @@ class CompanyRolePermissionsTest {
         }
     }
 
-    /** Escribir en un módulo sin poder leerlo dejaría la pantalla sin listado ni ficha. */
+    /** Writing in a module without being able to read it would leave the screen without a list or record. */
     @ParameterizedTest
     @EnumSource(CompanyRole.class)
     void everyWritePermissionComesWithItsRead(CompanyRole role) {

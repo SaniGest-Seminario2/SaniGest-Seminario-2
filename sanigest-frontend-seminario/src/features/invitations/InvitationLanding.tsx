@@ -8,14 +8,15 @@ const t = translator('onboarding')
 const FAILED = t('authFailed')
 
 /**
- * Primera pantalla al abrir el enlace del correo, antes de ir a Keycloak: quien no tiene cuenta debe poder crearla sin
- * buscar el registro en el login. No se consulta si el correo ya está registrado, porque lo revelaría a cualquiera.
+ * First screen when the email's link is opened, before going to Keycloak: whoever has no account must be able to
+ * create it without looking for the sign-up on the login page. It is not checked whether the email is already
+ * registered, because that would reveal it to anyone.
  */
 export function InvitationLanding() {
   const [pending, setPending] = useState<SignInMode | null>(null)
   const [failed, setFailed] = useState(false)
 
-  // Si todo va bien el navegador sale hacia Keycloak; `pending` solo se limpia cuando falla.
+  // If all goes well the browser leaves for Keycloak; `pending` is only cleared when it fails.
   function go(mode: SignInMode) {
     setPending(mode)
     setFailed(false)

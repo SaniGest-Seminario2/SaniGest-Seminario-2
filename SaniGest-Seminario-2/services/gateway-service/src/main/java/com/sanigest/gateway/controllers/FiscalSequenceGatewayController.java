@@ -31,8 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Rangos de comprobantes autorizados por la DGII (docs/electronic-invoicing.md). Billing Service autoriza:
- * {@code COMPANY_SETTINGS_READ} para consultar y {@code COMPANY_SETTINGS_UPDATE} para cambiar.
+ * Receipt ranges authorized by the DGII (docs/electronic-invoicing.md). Billing Service authorizes:
+ * {@code COMPANY_SETTINGS_READ} to query and {@code COMPANY_SETTINGS_UPDATE} to change.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/fiscal-sequences")
@@ -59,7 +59,7 @@ public class FiscalSequenceGatewayController {
             HttpStatus.OK, "Comprobantes obtenidos", InvoiceRestMapper::sequences);
     }
 
-    /** Solo con el proveedor simulado (404 si no): qué responderá la DGII a las facturas de la empresa. */
+    /** Only with the simulated provider (404 otherwise): what the DGII will answer to the company's invoices. */
     @PutMapping("/simulation")
     public Mono<ResponseEntity<ApiResponse<?>>> simulate(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -82,7 +82,7 @@ public class FiscalSequenceGatewayController {
         });
     }
 
-    /** Carga el rango autorizado de {@code series}: {@code from}, {@code to} y {@code expiresOn} (opcional). */
+    /** Loads the authorized range of {@code series}: {@code from}, {@code to} and {@code expiresOn} (optional). */
     @PutMapping("/{series}")
     public Mono<ResponseEntity<ApiResponse<?>>> set(@PathVariable("companyId") String companyId,
             @PathVariable("series") String series,
@@ -106,8 +106,8 @@ public class FiscalSequenceGatewayController {
     }
 
     /**
-     * Anula números sin usar de {@code series}: {@code from}, {@code to}, {@code reason} y, en la serie B, {@code dgiiType}. No
-     * se deshace.
+     * Voids unused numbers of {@code series}: {@code from}, {@code to}, {@code reason} and, in the B series, {@code dgiiType}.
+     * It cannot be undone.
      */
     @PostMapping("/{series}/voids")
     public Mono<ResponseEntity<ApiResponse<?>>> voidRange(@PathVariable("companyId") String companyId,
@@ -132,7 +132,7 @@ public class FiscalSequenceGatewayController {
         });
     }
 
-    /** Vuelve a comunicar a la DGII una anulación rechazada (409 si no lo está). */
+    /** Reports a rejected voiding to the DGII again (409 if it is not rejected). */
     @PostMapping("/voids/{voidId}/resend")
     public Mono<ResponseEntity<ApiResponse<?>>> resendVoid(@PathVariable("companyId") String companyId,
             @PathVariable("voidId") String voidId,

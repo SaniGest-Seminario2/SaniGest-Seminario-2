@@ -16,7 +16,7 @@ const doc = translator('documents')
 const PAGE_SIZE = 20
 const NO_MOVEMENTS = t('noMovements')
 const HISTORY_HINT = t('historyHint')
-/** Una nota devuelve existencias con la factura o la compra como documento, en el sentido contrario al habitual. */
+/** A note returns stock with the invoice or the purchase as the document, in the opposite direction to the usual one. */
 function movementLabel({ kind, quantity, reason, notes }: StockMovement): string {
   if (kind === 'ADJUSTMENT' && reason) {
     const label = ADJUSTMENT_REASON_LABELS[reason]
@@ -28,7 +28,7 @@ function movementLabel({ kind, quantity, reason, notes }: StockMovement): string
   return STOCK_MOVEMENT_LABELS[kind]
 }
 
-/** Movimientos de existencias de un producto, del más reciente al más antiguo. */
+/** Stock movements of a product, from most recent to oldest. */
 export function StockHistory({ companyId, id }: { companyId: number; id: string }) {
   const [page, setPage] = useState(0)
   const { data, error, isFetching, refetch } = useGetStockMovementsQuery(
@@ -50,7 +50,7 @@ export function StockHistory({ companyId, id }: { companyId: number; id: string 
   )
 }
 
-/** Enlace a la compra o la factura si el usuario puede abrirla; si no, solo el número. */
+/** Link to the purchase or the invoice if the user can open it; if not, only the number. */
 function DocumentLink({ movement: m }: { movement: StockMovement }) {
   const { readableTypes } = usePurchasesAccess()
   const { canRead: canReadInvoices } = useInvoicesAccess()

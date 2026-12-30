@@ -35,7 +35,7 @@ function storeWithToken(token: string | null = 'old'): AppStore {
 const get = (store: AppStore, path: string) => store.dispatch(testApi.endpoints.testGet.initiate(path))
 const apiError = (error: unknown) => error as ApiError
 
-/** `unwrap()` devuelve el resultado del propio thunk, aunque la caché se vacíe después por sessionExpired. */
+/** `unwrap()` returns the result of the thunk itself, even if the cache is emptied later by sessionExpired. */
 async function rejection(store: AppStore, path: string): Promise<ApiError> {
   try {
     await get(store, path).unwrap()
@@ -45,7 +45,7 @@ async function rejection(store: AppStore, path: string): Promise<ApiError> {
   throw new Error('se esperaba un error')
 }
 
-/** Responde 401 salvo con el token nuevo; cuenta las llamadas. */
+/** Answers 401 except with the new token; it counts the calls. */
 function protectedEndpoint(path: string, calls: { count: number }) {
   return http.get(url(path), ({ request }) => {
     calls.count++

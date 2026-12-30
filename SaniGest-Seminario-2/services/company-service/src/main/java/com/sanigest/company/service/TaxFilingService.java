@@ -20,8 +20,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Qué declaraciones de cada mes ya se presentaron a la DGII (docs/tax-filings.md). Es una anotación de la empresa o de su
- * contador: SaniGest no envía nada ni lo comprueba con la DGII, y no bloquea cambios (eso lo hace el cierre de mes).
+ * Which of each month's returns were already filed with the DGII (docs/tax-filings.md). It is a note made by the company
+ * or its
+ * accountant: SaniGest neither sends anything nor checks it with the DGII, and it does not block changes (the month close
+ * does that).
  */
 @Service
 public class TaxFilingService {
@@ -74,7 +76,7 @@ public class TaxFilingService {
         return record(companyId, actorId, month, form, null);
     }
 
-    /** Autoriza y bloquea la empresa: dos personas no marcan lo mismo a la vez. {@code true} si ya está presentado. */
+    /** Authorizes and locks the company: two people do not mark the same thing at once. {@code true} if it is already filed. */
     private boolean lock(Long companyId, UUID actorId, YearMonth month, TaxForm form) {
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.REPORTS_EXPORT);
         companies.findByIdForUpdate(companyId);

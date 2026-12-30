@@ -13,7 +13,7 @@ type FormFieldProps = {
   error?: string
   hint?: string
   required?: boolean
-  /** Recibe los atributos de accesibilidad que enlazan el control con su label, su ayuda y su error. */
+  /** Receives the accessibility attributes that link the control with its label, its help and its error. */
   children: (control: ControlProps) => ReactNode
 }
 
@@ -25,8 +25,8 @@ export function FormField({ label, error, hint, required, children }: FormFieldP
   return (
     <div className={styles.field}>
       {/*
-        El clic en la etiqueta solo enfoca el control: el reenvío nativo del clic abre el desplegable de un <select> en
-        algunos navegadores. `htmlFor` se mantiene para lectores de pantalla y `getByLabelText`.
+        Clicking the label only focuses the control: the native forwarding of the click opens a <select>'s dropdown in
+        some browsers. `htmlFor` is kept for screen readers and `getByLabelText`.
       */}
       <label htmlFor={id} className={styles.label} onClick={(event) => {
         event.preventDefault()

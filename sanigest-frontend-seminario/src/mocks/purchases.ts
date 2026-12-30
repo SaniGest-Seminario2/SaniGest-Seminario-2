@@ -34,13 +34,14 @@ import {
 } from './support'
 
 /**
- * Backend simulado de compras y gastos, fiel al contrato propuesto (src/features/purchases/api/contract.md): para los
- * tests (MSW en Node) y, con VITE_MOCK_PURCHASES, en el navegador. Guarda el cuerpo de escritura de cada registro y
- * deriva de ahí los importes (con la misma regla que la vista previa), el listado y los indicadores.
+ * Simulated purchases and expenses backend, faithful to the proposed contract
+ * (src/features/purchases/api/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_PURCHASES, in the
+ * browser. It stores the write body of each registered document and derives from it the amounts (with the same rule
+ * as the preview), the list and the indicators.
  *
- * Los nombres de proveedores y productos salen de los mocks de proveedores y productos (sus datos de ejemplo son los
- * mismos en cada empresa). Un id que esos mocks no conocen (p. ej. de la API real) se acepta con un nombre genérico.
- * Cada empresa arranca con {@link PURCHASES_SEED} registros, siempre los mismos.
+ * The names of suppliers and products come from the supplier and product mocks (their sample data is the same in each
+ * company). An id those mocks do not know (e.g. from the real API) is accepted with a generic name.
+ * Each company starts with {@link PURCHASES_SEED} registered documents, always the same.
  */
 
 const UNKNOWN_SUPPLIER = 'Proveedor (nombre no disponible)'
@@ -67,11 +68,11 @@ type Stored = {
   number: string
   request: CreatePurchaseRequest
   supplierName: string
-  /** Nombre de cada línea de compra, guardado al escribir. */
+  /** Name of each purchase line, stored when writing. */
   productNames: (string | null)[]
-  /** En los datos de ejemplo con pago parcial y tras una nota del proveedor. */
+  /** In the sample data with a partial payment and after a supplier's note. */
   balanceOverride?: string
-  /** Lo que dejaron las recepciones; sin ellas, la elegida al registrar. */
+  /** What the receipts of goods left; without them, the one chosen when registering. */
   receptionStatus?: ReceptionStatus
   receptions?: { key: string; reception: Reception }[]
   notes?: { key: string; note: SupplierNote }[]
@@ -84,7 +85,7 @@ type CompanyStore = { rows: Stored[]; nextNumber: number; idempotency: Map<strin
 
 const store = new Map<number, CompanyStore>()
 
-// === Datos de ejemplo ===
+// === Sample data ===
 
 export const PURCHASES_SEED = 12
 const SEED_BASE_TIME = Date.UTC(2026, 10, 3, 14)
@@ -95,7 +96,7 @@ const supplierIdOf = (companyId: number, index: number) =>
 const productIdOf = (companyId: number, index: number) =>
   `00000000-0000-4000-a000-${String(companyId).padStart(4, '0')}${String(index).padStart(8, '0')}`
 
-/** Proveedores 0–2 (los de la maqueta) y productos 3–5 (Papel bond A4, Cartucho de tinta, Computadora portátil). */
+/** Suppliers 0–2 (the mockup's) and products 3–5 (Papel bond A4, Cartucho de tinta, Computadora portátil). */
 function seedRequests(companyId: number): { request: CreatePurchaseRequest; partial?: boolean }[] {
   const supplier = (i: number) => supplierIdOf(companyId, i)
   const line = (product: number, quantity: string, unitCost: string, discountPercent = '0.00', itbisRate = '18.00') =>
@@ -150,7 +151,7 @@ function companyStore(companyId: number): CompanyStore {
   return current
 }
 
-/** Vacía la memoria (entre tests). */
+/** Empties the memory (between tests). */
 export function resetPurchasesMock(): void {
   store.clear()
 }
@@ -164,7 +165,7 @@ function names(companyId: number, request: CreatePurchaseRequest): Pick<Stored, 
   }
 }
 
-// === Respuestas derivadas ===
+// === Derived responses ===
 
 function toDetail(companyId: number, s: Stored): PurchaseDetail {
   const r = s.request
@@ -220,7 +221,7 @@ function toNotes(companyId: number, s: Stored): SupplierNotes {
 
 const noteTaxes = (body: { taxes?: unknown }): AddedTaxes => ({ ...NO_ADDED_TAXES, ...body.taxes as Partial<AddedTaxes> | undefined })
 
-/** Errores `campo: mensaje` del cuerpo de una nota del proveedor. */
+/** Errors `field: message` of the body of a supplier's note. */
 function validateNote(raw: unknown, purchase: PurchaseDetail, data: SupplierNotes, sameSupplier: readonly SupplierNote[]): string[] {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return ['body: Debe ser un objeto JSON']
   const body = raw as Record<string, unknown>
@@ -255,7 +256,7 @@ function validateNote(raw: unknown, purchase: PurchaseDetail, data: SupplierNote
   return errors
 }
 
-/** Suma las líneas de cada producto y le resta lo recibido, como `PurchaseReceptions` del backend. */
+/** Adds up each product's lines and subtracts what was received, like the backend's `PurchaseReceptions`. */
 function toReceptions(companyId: number, s: Stored): PurchaseReceptions {
   const detail = toDetail(companyId, s)
   const receptions = (s.receptions ?? []).map((r) => r.reception)
@@ -273,7 +274,7 @@ function toReceptions(companyId: number, s: Stored): PurchaseReceptions {
   }
 }
 
-/** Errores `campo: mensaje` del cuerpo de una recepción. */
+/** Errors `field: message` of the body of a receipt of goods. */
 function validateReception(raw: unknown, current: PurchaseReceptions): string[] {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return ['body: Debe ser un objeto JSON']
   const body = raw as Record<string, unknown>
@@ -323,9 +324,9 @@ function matches(d: PurchaseDetail, search: string): boolean {
     .some((v) => v != null && fold(v).includes(text))
 }
 
-// === Validación ===
+// === Validation ===
 
-/** Errores `campo: mensaje` (uno por campo, rutas como `lines[0].quantity`) o el cuerpo normalizado. */
+/** Errors `field: message` (one per field, paths like `lines[0].quantity`) or the normalized body. */
 export function validatePurchase(companyId: number, raw: unknown): { errors: string[] } | { request: CreatePurchaseRequest } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
   const body = raw as Record<string, unknown>
@@ -365,7 +366,7 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
     type, supplierId: text(body.supplierId), documentDate: text(body.documentDate),
     supplierInvoiceNumber: text(body.supplierInvoiceNumber), receiptType: text(body.receiptType), ncf: text(body.ncf),
     paymentCondition: text(body.paymentCondition), dueDate: text(body.dueDate), notes: text(body.notes),
-    // Un borrador puede no traer el medio: el esquema del formulario siempre tiene uno.
+    // A draft may not carry the payment method: the form's schema always has one.
     paymentMethod: (body.paymentMethod === undefined ? 'CASH' : text(body.paymentMethod)) as CashPaymentValues['paymentMethod'],
     paymentAccount: text(body.paymentAccount), paymentReference: text(body.paymentReference),
     ...withholdingValuesOf(body.withholding),
@@ -382,7 +383,7 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
       ? defaultCostType(type as PurchaseType, expense.category as ExpenseCategory) : text(body.costType),
     nature: body.servicesAmount === undefined ? defaultNature(type as PurchaseType) : 'BOTH',
     servicesAmount: body.servicesAmount === undefined ? '0.00' : text(body.servicesAmount),
-    // Los importes tal como llegan: el formulario es quien los calcula según el uso elegido.
+    // The amounts exactly as they arrive: the form is the one that calculates them according to the chosen use.
     taxes: { ...taxesFormValues({ ...NO_TAXES, ...taxes }), added: true, itbisUse: 'SPLIT' },
   } as unknown as PurchaseFormValues
   const parsed = purchaseSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
@@ -390,7 +391,7 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
 
   if (parsed.success && body.status === 'REGISTERED') {
     if (body.paymentCondition === 'CASH' && body.paymentMethod === undefined) add('paymentMethod', REQUIRED)
-    // Un importe de servicios en cero es "todo bienes": solo el formulario lo pide mayor que 0.
+    // A services amount of zero is "all goods": only the form asks for it to be greater than 0.
     for (const { path, message } of registrationIssues(parsed.data, todayIso())) if (path !== 'servicesAmount') add(path.replace(/\.(\d+)/g, '[$1]'), message)
   }
 
@@ -458,11 +459,11 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const key = request.headers.get('Idempotency-Key')
       if (!key || !UUID.test(key)) return invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
       const body: unknown = await request.json().catch(() => null)
-      // Desde aquí no hay `await`: dos peticiones con la misma clave no pueden cruzarse.
+      // From here on there is no `await`: two requests with the same key cannot interleave.
       const current = companyStore(companyId)
       const repeated = current.idempotency.get(key)
       const previous = repeated && current.rows.find((s) => s.id === repeated)
-      // La misma clave devuelve lo que se creó la primera vez, sin crear otro registro.
+      // The same key returns what was created the first time, without creating another registered document.
       if (previous) return respond(201, true, 'Operación registrada correctamente', toDetail(companyId, previous))
       const result = validatePurchase(companyId, body)
       if ('errors' in result) return invalid(result.errors)
@@ -572,7 +573,7 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const result = validatePurchase(companyId, rest)
       if ('errors' in result) return invalid([...result.errors, ...errors])
       if (errors.length > 0) return invalid(errors)
-      // Un registro es inmutable; un borrador solo se edita con su versión actual.
+      // A registered document is immutable; a draft is only edited with its current version.
       if (found.request.status === 'REGISTERED' || version !== found.version) return maskedConflict()
       const updated: Stored = {
         ...found, request: result.request, ...names(companyId, result.request),

@@ -36,9 +36,9 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Administración de miembros de una empresa. Company Service aplica RBAC, la política de delegación (sin escalada,
- * nadie se administra a sí mismo, el OWNER solo cambia por transferencia) y bloqueos para operaciones concurrentes.
- * {@code userId} es el UUID interno de User Service.
+ * Administration of a company's members. Company Service applies RBAC, the delegation policy (no escalation, nobody
+ * manages themselves, the OWNER only changes by transfer) and locks for concurrent operations. {@code userId} is
+ * User Service's internal UUID.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/members")
@@ -56,9 +56,9 @@ public class CompanyMemberGatewayController {
     }
 
     /**
-     * {@code ?page=0&size=20&status=ACTIVE&role=CASHIER&q=ana}. Sin {@code status}: ACTIVE y SUSPENDED. {@code q}
-     * busca en nombre, apellido y correo (User Service). Cada miembro incluye {@code firstName}, {@code lastName} y
-     * {@code email}; son nulos si User Service no respondió.
+     * {@code ?page=0&size=20&status=ACTIVE&role=CASHIER&q=ana}. Without {@code status}: ACTIVE and SUSPENDED.
+     * {@code q} searches first name, last name and email (User Service). Each member includes {@code firstName},
+     * {@code lastName} and {@code email}; they are null if User Service did not respond.
      */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -109,7 +109,7 @@ public class CompanyMemberGatewayController {
             HttpStatus.OK, "Miembro obtenido", CompanyRestMapper::membership);
     }
 
-    /** Cuerpo: {@code {"role": "CASHIER"}}. OWNER no se asigna aquí (400 desde Company Service). */
+    /** Body: {@code {"role": "CASHIER"}}. OWNER is not assigned here (400 from Company Service). */
     @PatchMapping("/{userId}/role")
     public Mono<ResponseEntity<ApiResponse<?>>> updateRole(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
@@ -151,7 +151,7 @@ public class CompanyMemberGatewayController {
             (request, observer) -> client.reactivateMember(request, authorization, observer));
     }
 
-    /** Baja lógica (INACTIVE): se conserva el historial y puede volver mediante una invitación nueva. Idempotente. */
+    /** Soft removal (INACTIVE): the history is kept and they can come back through a new invitation. Idempotent. */
     @DeleteMapping("/{userId}")
     public Mono<ResponseEntity<ApiResponse<?>>> remove(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,

@@ -11,8 +11,8 @@ const t = translator('dashboard')
 const common = translator('common')
 
 /**
- * Períodos rápidos y fechas "Desde"/"Hasta" del dashboard y de los reportes financieros. `fiscalYearStartMonth` añade el ejercicio
- * fiscal en curso si no empieza en enero: ese es "Este año".
+ * Quick periods and "Desde"/"Hasta" dates of the dashboard and of the financial reports. `fiscalYearStartMonth` adds the current
+ * fiscal year if it does not start in January: that one is "Este año".
  */
 export function RangeToolbar({ from, to, error, range, period, setRange, fiscalYearStartMonth = 1 }: RangeParams & { fiscalYearStartMonth?: number }) {
   const fiscalYear = fiscalYearRange(fiscalYearStartMonth)

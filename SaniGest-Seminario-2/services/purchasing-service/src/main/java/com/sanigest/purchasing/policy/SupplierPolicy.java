@@ -10,17 +10,18 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Reglas de negocio del alta y la edición que combinan varios campos. Sin Spring ni base de datos: es código puro y probado.
+ * Business rules of the creation and the edit that combine several fields. Without Spring or a database: it is pure, tested code.
  * <ul>
- *   <li>La categoría es obligatoria.</li>
- *   <li>El documento es obligatorio (lo exige el reporte de compras a la DGII): es una cédula (11 dígitos) o un RNC (9 dígitos) con dígito
- *       verificador válido. Un proveedor puede ser persona física o jurídica, así que se aceptan ambos.</li>
- *   <li>Crédito y Ambas exigen un plazo de 15, 30, 60 o 90 días; Contado no admite plazo (pantalla de proveedores:
+ *   <li>The category is required.</li>
+ *   <li>The document is required (the DGII's purchase report demands it): it is a national ID (11 digits) or an RNC (9 digits) with a
+ *   valid check
+ *       digit. A supplier may be a natural or a legal person, so both are accepted.</li>
+ *   <li>Credit and Both require a term of 15, 30, 60 or 90 days; Cash accepts no term (suppliers screen:
  *       "No aplica").</li>
- *   <li>Crédito y Ambas exigen teléfono o correo: con una deuda de por medio hay que poder contactarlo.</li>
+ *   <li>Credit and Both require a phone number or an email: with a debt involved it must be possible to contact them.</li>
  * </ul>
- * Devuelve el comando con el documento normalizado (solo dígitos). Acumula los errores en el formato
- * {@code campo: mensaje; ...} de las respuestas de validación.
+ * It returns the command with the document normalized (digits only). It accumulates the errors in the
+ * {@code campo: mensaje; ...} format of the validation responses.
  */
 public final class SupplierPolicy {
 

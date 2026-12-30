@@ -30,7 +30,7 @@ const t = translator('products')
 const common = translator('common')
 const doc = translator('documents')
 
-/** Valores de `?tab=`; el primero es el que se abre por defecto y no aparece en la URL. */
+/** Values of `?tab=`; the first one is the one opened by default and does not appear in the URL. */
 const TABS = [
   { id: 'info', label: t('info') },
   { id: 'suppliers', label: t('suppliers') },
@@ -44,7 +44,7 @@ export function ProductDetailRoute() {
   return <ProductsGuard need="read"><ProductDetailPage key={productId} id={productId} /></ProductsGuard>
 }
 
-/** `#ficha-articulo` de la maqueta. Los importes calculados son los que devuelve el servidor. */
+/** `#ficha-articulo` of the mockup. The calculated amounts are the ones the server returns. */
 function ProductDetailPage({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { state } = useLocation()
@@ -141,7 +141,7 @@ function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: Pro
   }
 }
 
-/** "Ajustar existencias", para quien tiene `INVENTORY_MANAGE`. */
+/** "Ajustar existencias", for whoever has `INVENTORY_MANAGE`. */
 function StockAdjustment({ product }: { product: ProductDetail }) {
   const { canAdjustStock } = useProductsAccess()
   const [open, setOpen] = useState(false)
@@ -156,7 +156,7 @@ function StockAdjustment({ product }: { product: ProductDetail }) {
   )
 }
 
-/** El nombre lo da la API de productos; si no lo trae (el mock no conoce los proveedores), se pide a la de proveedores. */
+/** The products API gives the name; if it does not carry it (the mock does not know the suppliers), it is requested from the suppliers one. */
 function MainSupplier({ product }: { product: ProductDetail }) {
   const { canRead } = useSuppliersAccess()
   const { companyId, mainSupplierId: id, mainSupplierName } = product

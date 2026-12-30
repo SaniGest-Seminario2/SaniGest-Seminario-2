@@ -3,11 +3,12 @@ import type { Page } from '@/shared/api'
 import { addDays } from '@/shared/lib/businessDate'
 
 /**
- * Contrato de la conciliación bancaria (docs/bank-reconciliation.md del backend). Los importes llevan signo: positivo,
- * entra en la cuenta. Si cambia algo, se actualizan este archivo y el mock (src/mocks/reconciliation.ts) en el mismo PR.
+ * Contract of the bank reconciliation (the backend's docs/bank-reconciliation.md). The amounts are signed: positive, it
+ * comes into the account. If something changes, this file and the mock (src/mocks/reconciliation.ts) are updated in the
+ * same PR.
  */
 
-/** Ingreso o egreso visto desde la cuenta que se concilia. */
+/** Money in or out seen from the account being reconciled. */
 export type AccountMovement = {
   id: string
   number: string
@@ -19,35 +20,35 @@ export type AccountMovement = {
   origin: MovementOrigin
 }
 
-/** Línea del estado de cuenta. */
+/** Bank statement line. */
 export type StatementLine = {
   id: string
   date: string
   description: string
   reference: string | null
   amount: string
-  /** Con los que está conciliada; vacío si está pendiente. */
+  /** The ones it is reconciled with; empty if it is pending. */
   movements: AccountMovement[]
-  /** Única coincidencia de una pendiente. */
+  /** Single match of a pending one. */
   suggestion: AccountMovement | null
-  /** Los dos, `null` si está pendiente. */
+  /** Both, `null` if it is pending. */
   reconciledBy: string | null
   reconciledAt: string | null
 }
 
 export type Reconciliation = Page<StatementLine> & {
-  /** De todo el período, sin el filtro de estado. */
+  /** Of the whole period, without the status filter. */
   summary: {
     lines: number
     pendingLines: number
     suggestedLines: number
     pendingMovements: number
-    /** Entradas menos salidas según el banco y según lo registrado. */
+    /** Money in minus money out according to the bank and according to what is recorded. */
     statementNet: string
     movementsNet: string
     difference: string
   }
-  /** El plan permite importar y conciliar. */
+  /** The plan allows importing and reconciling. */
   included: boolean
 }
 
@@ -57,21 +58,21 @@ export type LineStatus = (typeof LINE_STATUSES)[number]
 export type Period = { from: string; to: string }
 export type AccountPeriod = Period & { companyId: number; accountId: string }
 
-/** `occurrence`: 1, 2… entre las líneas idénticas del archivo. */
+/** `occurrence`: 1, 2… among the file's identical lines. */
 export type StatementRow = { date: string; description: string; reference: string | null; amount: string; occurrence: number }
 
 const MAX_MONTHS = 3
-/** Días que caben siempre en {@link MAX_MONTHS} meses. */
+/** Days that always fit in {@link MAX_MONTHS} months. */
 const SAFE_DAYS = 88
 
-/** El mismo límite que el servidor. */
+/** The same limit as the server. */
 export function isTooLong({ from, to }: Period): boolean {
   const [y, m, d] = from.split('-').map(Number)
   const lastDay = new Date(Date.UTC(y, m - 1 + MAX_MONTHS + 1, 0)).getUTCDate()
   return to >= new Date(Date.UTC(y, m - 1 + MAX_MONTHS, Math.min(d, lastDay))).toISOString().slice(0, 10)
 }
 
-/** Período que muestra esas fechas; si no caben, las más recientes. */
+/** Period that shows those dates; if they do not fit, the most recent ones. */
 export function periodOf(dates: readonly string[]): Period | null {
   if (dates.length === 0) return null
   const sorted = [...dates].sort()

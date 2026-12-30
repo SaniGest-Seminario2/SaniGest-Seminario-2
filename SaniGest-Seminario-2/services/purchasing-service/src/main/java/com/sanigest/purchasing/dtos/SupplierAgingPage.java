@@ -2,5 +2,5 @@ package com.sanigest.purchasing.dtos;
 
 import java.time.LocalDate;
 
-/** Página de la antigüedad de saldos por proveedor, más el total de todos y el "hoy" con que se calculó. */
+/** Page of the aging of balances per supplier, plus the total of all of them and the "today" it was calculated with. */
 public record SupplierAgingPage(PageResult<SupplierAging> page, AgingBalances totals, LocalDate asOf) {}

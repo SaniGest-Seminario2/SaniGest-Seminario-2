@@ -1,7 +1,7 @@
 import { baseApi, companyPath } from '@/shared/api'
 import type { WithholdingRate } from './model/withholding'
 
-/** Tasas de retención con su vigencia; exige `PAYABLES_READ`. Cambian con la ley: basta la caché de la sesión. */
+/** Withholding rates with their validity; it requires `PAYABLES_READ`. They change with the law: the session's cache is enough. */
 export const withholdingApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getWithholdingRates: build.query<WithholdingRate[], { companyId: number }>({

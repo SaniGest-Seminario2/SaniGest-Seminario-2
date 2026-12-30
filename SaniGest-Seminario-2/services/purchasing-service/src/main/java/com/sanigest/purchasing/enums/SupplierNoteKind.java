@@ -1,11 +1,11 @@
 package com.sanigest.purchasing.enums;
 
-/** Nota que un proveedor emite sobre una factura suya, con los comprobantes de la DGII que le corresponden. */
+/** Note a supplier issues on one of their invoices, with the DGII receipts that correspond to it. */
 public enum SupplierNoteKind {
 
-    /** Baja lo que se debe o devuelve dinero: B04 o E34. */
+    /** It lowers what is owed or returns money: B04 or E34. */
     CREDIT("B04", "E34"),
-    /** Sube el importe de la factura: B03 o E33. */
+    /** It raises the invoice's amount: B03 or E33. */
     DEBIT("B03", "E33");
 
     private final String paper;

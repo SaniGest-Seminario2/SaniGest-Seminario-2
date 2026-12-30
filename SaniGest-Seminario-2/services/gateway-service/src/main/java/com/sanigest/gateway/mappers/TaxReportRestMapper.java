@@ -7,7 +7,7 @@ import com.sanigest.gateway.dtos.Report606Body;
 
 import io.grpc.Status;
 
-/** Traduce los reportes fiscales de compras de Purchasing Service. */
+/** Translates Purchasing Service's purchase tax reports. */
 public final class TaxReportRestMapper {
 
     private TaxReportRestMapper() {}

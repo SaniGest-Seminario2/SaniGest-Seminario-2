@@ -12,10 +12,10 @@
   color: var(--color-text);
   background: var(--color-bg);
   font-synthesis: none;
-  /* Reserva el sitio de la barra de desplazamiento: una pantalla corta o a medio cargar no mueve el contenido de lado. */
+  /* Reserves the scrollbar's place: a short or half-loaded screen does not move the content sideways. */
   scrollbar-gutter: stable;
   -webkit-font-smoothing: antialiased;
-  /* La barra superior y la de acciones de los formularios son fijas: el foco no debe quedar debajo. */
+  /* The top bar and the forms' actions bar are fixed: the focus must not end up underneath. */
   scroll-padding: 90px 0 100px;
 }
 
@@ -48,7 +48,7 @@ a {
   outline-offset: 2px;
 }
 
-/* Aspecto único de todos los controles. Con `:where` no pesa: cualquier clase puede ajustarlo. */
+/* Single look of all the controls. With `:where` it has no weight: any class can adjust it. */
 :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea) {
   min-height: var(--control-height);
   padding: 9px 12px;
@@ -79,7 +79,7 @@ a {
   border-color: color-mix(in srgb, var(--color-focus) 45%, var(--color-border));
 }
 :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea):focus {
-  /* Transparente y no `none`: en alto contraste el navegador sí lo dibuja. */
+  /* Transparent and not `none`: in high contrast the browser does draw it. */
   outline: 2px solid transparent;
   border-color: var(--color-focus);
   box-shadow: var(--focus-ring);
@@ -103,8 +103,8 @@ a {
   white-space: nowrap;
 }
 
-/* Impresión de una sola sección (shared/lib/printSection.ts): un recibo, un cierre o la ficha de un movimiento. El menú
-   y la barra los oculta AppLayout. Con `body` delante gana a los estilos del propio panel. */
+/* Printing a single section (shared/lib/printSection.ts): a receipt, a close or a movement's record. AppLayout hides
+   the menu and the bar. With `body` in front it wins over the panel's own styles. */
 @media print {
   body:has([data-printing]) * {
     visibility: hidden;

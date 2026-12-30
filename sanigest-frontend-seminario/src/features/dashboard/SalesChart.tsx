@@ -17,8 +17,8 @@ const count = new Intl.NumberFormat(locale)
 const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })
 
 /**
- * Ventas por período: columnas apiladas contado + crédito (2 series: leyenda arriba), con 2px de separación entre
- * segmentos. Tooltip al pasar el mouse o con el teclado (Tab y flechas). La tabla equivalente la ofrece la página.
+ * Sales by period: stacked cash + credit columns (2 series: legend above), with a 2px gap between segments.
+ * Tooltip on hover or with the keyboard (Tab and arrows). The page offers the equivalent table.
  */
 export function SalesChart({ buckets, granularity }: { buckets: readonly Bucket[]; granularity: Granularity }) {
   const [ref, W] = useWidth<HTMLDivElement>(720)

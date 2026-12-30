@@ -14,34 +14,34 @@ const common = translator('common')
 const PAGE_SIZE = 20
 const NO_ACCESS = t('noCatalogAccess')
 
-/** Lo que trae la fila del listado: el costo (compras) y el precio de venta (facturas), sin ITBIS. */
+/** What the list's row carries: the cost (purchases) and the sale price (invoices), without ITBIS. */
 export type PickedProduct = { id: string; name: string; type: ProductType | null; cost: string | null; price: string | null }
 
-/** Producto con control de inventario y sin existencias. */
+/** Product with inventory tracking and without stock. */
 const isOutOfStock = (stock: string | null) => stock !== null && compareQuantities(normalizeQuantity(stock) ?? '0', '0') <= 0
 
 type ProductPickerProps = {
   companyId: number
-  /** Tipos que se ofrecen: compras solo `PRODUCT`; facturas, ambos. */
+  /** Types that are offered: purchases only `PRODUCT`; invoices, both. */
   types: readonly ProductType[]
   value: string
-  /** `product` es `null` al quitar la selección. */
+  /** `product` is `null` when the selection is cleared. */
   onChange: (id: string, product: PickedProduct | null) => void
   onBlur?: () => void
   name?: string
   ref?: Ref<HTMLSelectElement>
-  /** Nombre guardado en el borrador, por si el artículo ya no sale en el catálogo. */
+  /** Name stored in the draft, in case the item no longer comes up in the catalog. */
   currentName: string | null
   error?: string
   label?: string
   emptyLabel?: string
-  /** Marca los productos sin existencias (facturas: no se pueden emitir). No los deshabilita: un borrador sí los admite. */
+  /** Marks the products without stock (invoices: they cannot be issued). It does not disable them: a draft does accept them. */
   markOutOfStock?: boolean
 }
 
 /**
- * Artículo del catálogo, de la API real de productos: solo los activos de `types`. Si no caben en una página ofrece
- * una búsqueda en el servidor. El que ya tenía la línea siempre es una opción.
+ * Catalog item, from the real products API: only the active ones of `types`. If they do not fit on one page it
+ * offers a search on the server. The one the line already had is always an option.
  */
 export function ProductPicker({ companyId, types, value, onChange, onBlur, name, ref, currentName, error,
   label = t('catalogItem'), emptyLabel = t('selectItem'), markOutOfStock = false }: ProductPickerProps) {
@@ -55,7 +55,7 @@ export function ProductPicker({ companyId, types, value, onChange, onBlur, name,
     return () => clearTimeout(id)
   }, [searchText])
 
-  // Con un solo tipo filtra el servidor; con ambos, no hace falta filtrar.
+  // With a single type the server filters; with both, there is no need to filter.
   const type = types.length === 1 ? types[0] : undefined
   const list = useGetProductsQuery(canRead
     ? { companyId, type, status: 'ACTIVE', size: PAGE_SIZE, q: q || undefined, sort: 'name,asc' }
@@ -64,7 +64,7 @@ export function ProductPicker({ companyId, types, value, onChange, onBlur, name,
   const isListed = (id: string) => found.some((p) => p.id === id)
   const options = [{ value: '', label: emptyLabel }]
   if (initial && !isListed(initial.id)) options.push({ value: initial.id, label: initial.name })
-  // El elegido sigue a la vista aunque se busque otro.
+  // The chosen one stays in view even if another is searched for.
   if (picked && picked.id === value && picked.id !== initial?.id && !isListed(picked.id)) options.push({ value: picked.id, label: picked.name })
   options.push(...found.map((p) => ({
     value: p.id, label: markOutOfStock && isOutOfStock(p.currentStock) ? t('outOfStock', { name: p.name }) : p.name,
@@ -87,7 +87,7 @@ export function ProductPicker({ companyId, types, value, onChange, onBlur, name,
       {searchable && (
         <input type="search" aria-label={t('searchFor', { what: label.toLowerCase() })} placeholder={t('searchCatalog')} autoComplete="off"
           maxLength={LIST_SEARCH_MAX} value={searchText} onChange={(event) => setSearchText(event.target.value)}
-          // Enter enviaría el formulario.
+          // Enter would submit the form.
           onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />
       )}
       {canRead && list.isError && (

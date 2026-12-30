@@ -2,5 +2,5 @@ package com.sanigest.billing.dtos;
 
 import java.util.List;
 
-/** Página de ingresos y egresos, el resumen del filtro completo y los saldos por cuenta de su período. */
+/** Page of income and expenses, the summary of the full filter and the balances per account of its period. */
 public record MovementPage<T>(PageResult<T> page, MovementSummary summary, List<AccountBalance> balances) {}

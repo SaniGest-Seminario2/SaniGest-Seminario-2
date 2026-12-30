@@ -34,16 +34,16 @@ const CONFIG: PaymentModalConfig<ReceivableDetail, CreatePaymentRequest> = {
 }
 
 type Props = {
-  /** `null` = cerrado. */
+  /** `null` = closed. */
   invoiceId: string | null
   onClose: () => void
-  /** Tras el registro, con el número del recibo. */
+  /** After recording, with the receipt's number. */
   onRegistered: (receiptNumber: string) => void
-  /** El modal se cerró porque, al releerla tras un 409, la factura ya estaba pagada. */
+  /** The modal closed because, when it was read again after a 409, the invoice was already paid. */
   onAlreadyPaid: () => void
 }
 
-/** "Registrar cobro": el modal de pago compartido (`features/shared-ledger`) con los textos y la API de cobros. */
+/** "Registrar cobro": the shared payment modal (`features/shared-ledger`) with the texts and the API of collections. */
 export function RegisterPaymentModal({ invoiceId, ...rest }: Props) {
   return <PaymentModal config={CONFIG} accountId={invoiceId} {...rest} />
 }

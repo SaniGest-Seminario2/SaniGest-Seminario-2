@@ -58,7 +58,7 @@ function ReceivableDetailPage({ invoiceId }: { invoiceId: string }) {
   )
 }
 
-/** El id puede ser una factura de contado o un borrador: si existe en facturación, se ofrece su ficha. */
+/** The id may be a cash invoice or a draft: if it exists in invoicing, its record is offered. */
 function NotAReceivable({ invoiceId, listPath }: { invoiceId: string; listPath: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canRead: canReadInvoices } = useInvoicesAccess()

@@ -1,6 +1,6 @@
 package com.sanigest.customer.enums;
 
-/** Un cliente INACTIVE se conserva (historial de facturas) pero no debe ofrecerse en ventas nuevas. */
+/** An INACTIVE customer is kept (invoice history) but must not be offered in new sales. */
 public enum CustomerStatus {
     ACTIVE, INACTIVE
 }

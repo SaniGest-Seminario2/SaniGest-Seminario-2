@@ -9,7 +9,7 @@ import com.sanigest.catalog.enums.ProductUnit;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/** Comandos válidos para las pruebas; cada {@code with} devuelve una copia modificada. */
+/** Valid commands for the tests; each {@code with} returns a modified copy. */
 public final class ProductCommands {
 
     private ProductCommands() {}
@@ -18,7 +18,7 @@ public final class ProductCommands {
         return value == null ? null : new BigDecimal(value);
     }
 
-    /** Producto con control de inventario. */
+    /** Product with inventory tracking. */
     public static CreateProductCommand tracked(long companyId, String name, String sku, String stock, String min) {
         return new CreateProductCommand(companyId, ProductType.PRODUCT, name, sku, ProductCategory.TECHNOLOGY, "746001",
             ProductUnit.UNIT, "Descripción", dec("850.00"), dec("1250.00"), dec("18.00"), false, true, dec(stock), dec(min),

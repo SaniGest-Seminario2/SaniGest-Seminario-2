@@ -1,5 +1,5 @@
-# Configuracion de pruebas: reemplaza src/main/resources/application.yml para no depender de Config Server
-# ni de Eureka. Reproduce lo necesario de config-data/notification-service.yml.
+# Test configuration: it replaces src/main/resources/application.yml so as not to depend on Config Server
+# or Eureka. It reproduces what is needed from config-data/notification-service.yml.
 spring:
   application:
     name: notification-service
@@ -52,7 +52,7 @@ management:
     mail:
       enabled: false
 notification:
-  # Deshabilitado por defecto; las pruebas de descifrado lo habilitan con claves SOLO DE PRUEBA.
+  # Disabled by default; the decryption tests enable it with TEST ONLY keys.
   invitation:
     decryption:
       enabled: false
@@ -63,17 +63,17 @@ notification:
     default-locale: es-DO
     default-time-zone: America/Santo_Domingo
     cache-enabled: true
-  # Envio deshabilitado: el contexto completo no abre conexiones SMTP. Las pruebas de Mailpit construyen su emisor.
+  # Sending disabled: the full context opens no SMTP connections. The Mailpit tests build their own sender.
   mail:
     enabled: false
     mode: CAPTURE
     from-address: notifications@sanigest.local
     from-name: SaniGest
-  # Sin worker ni limpieza programada: las pruebas de entrega los habilitan o los ejecutan explicitamente.
+  # Without a worker or scheduled cleanup: the delivery tests enable them or run them explicitly.
   delivery:
     enabled: false
     cleanup-enabled: false
-  # Las pruebas que necesitan Kafka arrancan su propio consumidor contra Testcontainers.
+  # The tests that need Kafka start their own consumer against Testcontainers.
   kafka:
     consumer:
       enabled: false

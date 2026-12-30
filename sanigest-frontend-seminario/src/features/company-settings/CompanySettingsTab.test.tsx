@@ -30,7 +30,7 @@ afterAll(() => server.close())
 
 const EDITOR = ['COMPANY_READ', 'COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE', 'MEMBERS_READ', 'INVITATIONS_READ']
 
-/** Backend: el actor y la configuración simulada por los mismos handlers que usa el navegador (sin latencia). */
+/** Backend: the actor and the settings simulated by the same handlers the browser uses (without latency). */
 function setup(role: Role = 'ADMIN', permissions = EDITOR) {
   mockActorBackend(role, permissions)
   server.use(...createCompanySettingsHandlers({ latencyMs: 0, resolveCompanyName: async () => 'Ferretería Sol' }))
@@ -70,7 +70,7 @@ const subtab = (name: RegExp) => screen.getByRole('tab', { name })
 const field = (label: RegExp | string) => screen.getByLabelText(label) as HTMLInputElement
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
 
-/** Espera la carga y entra en modo edición (los campos empiezan deshabilitados). */
+/** Waits for the load and enters edit mode (the fields start disabled). */
 async function loaded() {
   await userEvent.click(await screen.findByRole('button', { name: 'Editar' }))
 }
@@ -100,7 +100,7 @@ describe('CompanySettingsTab', () => {
     expect(screen.getByRole('link', { name: 'Ingresos y egresos', hidden: true }).getAttribute('href')).toBe('/movements')
     expect(screen.getByText('Preferencias de la empresa.')).toBeTruthy()
     expect(screen.queryByText(/Cambios temporales de demostración/)).toBeNull()
-    // Solo la sección activa está visible, con su h3.
+    // Only the active section is visible, with its h3.
     const visible = Array.from(document.querySelectorAll('section[data-section]')).filter((el) => !el.hasAttribute('hidden'))
     expect(visible).toHaveLength(1)
     expect(within(visible[0] as HTMLElement).getByRole('heading', { level: 3 }).textContent).toBe('General')
@@ -173,7 +173,7 @@ describe('CompanySettingsTab', () => {
     expect(body.finance).toEqual({ defaultCreditTermDays: 60 })
     expect(body.fiscal).toEqual({ itbisRate: '18.00', invoicingMode: 'UNSET', enabledReceiptTypes: [] })
 
-    // La versión nueva viaja en el siguiente guardado (no hay 409).
+    // The new version travels in the next save (there is no 409).
     await userEvent.click(screen.getByRole('button', { name: 'Editar' }))
     await userEvent.clear(field('Nombre en facturas'))
     await userEvent.type(field('Nombre en facturas'), 'Ferretería Norte')
@@ -192,7 +192,7 @@ describe('CompanySettingsTab', () => {
     await userEvent.type(field('Pie de factura'), '!')
     await save()
 
-    // El error se marca antes de que la navegación (asíncrona) a ?section=finance seleccione la subpestaña.
+    // The error is marked before the (asynchronous) navigation to ?section=finance selects the subtab.
     await waitFor(() => expect(screen.getByRole('tab', { name: /^Finanzas \(con errores\)/ }).getAttribute('aria-selected')).toBe('true'))
     expect(screen.getByText('Excede el máximo permitido')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toBe('Algo más')
@@ -219,7 +219,7 @@ describe('CompanySettingsTab', () => {
     await waitFor(() => expect(screen.queryByText(MESSAGES.conflict)).toBeNull())
     expect(field('Nombre en facturas').value).toBe('Ferretería Sol')
 
-    // Con la versión recargada ya se puede guardar.
+    // With the reloaded version it can be saved.
     await userEvent.clear(field('Nombre en facturas'))
     await userEvent.type(field('Nombre en facturas'), 'Mío')
     await save()

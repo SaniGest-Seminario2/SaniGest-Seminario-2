@@ -26,12 +26,12 @@ const count = (n: number, { singular, plural }: Noun) => `${number.format(n)} ${
 type ImportPageProps<F extends string, T> = {
   title: string
   noun: Noun
-  /** Listado al que se vuelve; ausente si la persona no puede verlo. */
+  /** List to return to; absent if the person cannot see it. */
   listPath?: string
   spec: ImportSpec<F, T>
-  /** Columnas del archivo que se muestran al revisarlo, además del resultado. */
+  /** Columns of the file that are shown when reviewing it, besides the result. */
   preview: readonly F[]
-  /** Qué se registra y qué hace falta antes. */
+  /** What is recorded and what is needed beforehand. */
   note?: ReactNode
   send: SendRows<T>
 }
@@ -41,7 +41,7 @@ type State<F extends string, T> =
   | { step: 'checking'; fileName: string }
   | { step: 'review' | 'importing' | 'done'; fileName: string; file: CheckedFile<F, T> }
 
-/** Importación desde Excel: elegir el archivo, revisar qué se registrará y confirmar. Nada se guarda antes de confirmar. */
+/** Import from Excel: choose the file, review what will be recorded and confirm. Nothing is saved before confirming. */
 export function ImportPage<F extends string, T>({ title, noun, listPath, spec, preview, note, send }: ImportPageProps<F, T>) {
   const leave = useLeaveForm(listPath ?? '/')
   const [state, setState] = useState<State<F, T>>({ step: 'choose' })
@@ -52,7 +52,7 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
     const chosen = event.target.files?.[0]
-    // Vacío, para que elegir de nuevo el mismo archivo ya corregido vuelva a leerlo.
+    // Empty, so that choosing the same file again, already corrected, reads it again.
     event.target.value = ''
     if (!chosen) return
     setProblem(null)
@@ -151,7 +151,7 @@ function templateStep<F extends string, T>({ columns }: ImportSpec<F, T>): strin
 
 function checkError(error: unknown): string {
   if (error instanceof XlsxError) return error.message
-  // Un fallo al abrir el archivo (borrado, sin permiso) no es de la API.
+  // A failure opening the file (deleted, without permission) does not come from the API.
   return error instanceof Error ? UNREADABLE : getErrorMessage(error, { 403: FORBIDDEN })
 }
 
@@ -164,7 +164,7 @@ type ReviewProps<F extends string, T> = {
 }
 const ORDER = { error: 0, new: 1, existing: 2 } as const
 
-/** Los errores primero: es lo que hay que corregir. */
+/** The errors first: it is what must be corrected. */
 function Review<F extends string, T>({ fileName, file: { rows, ignored }, columns, preview, noun }: ReviewProps<F, T>) {
   const errors = total(rows, 'error')
   const existing = total(rows, 'existing')
@@ -202,7 +202,7 @@ function Result<F extends string, T>({ row }: { row: CheckedRow<F, T> }) {
   )
 }
 
-/** Tras completarse, todas las nuevas están registradas, aunque hiciera falta repetir algún lote. */
+/** After completing, all the new ones are recorded, even if some batch had to be repeated. */
 function Done<F extends string, T>({ rows, noun }: { rows: readonly CheckedRow<F, T>[]; noun: Noun }) {
   const errors = total(rows, 'error')
   const done = total(rows, 'new')

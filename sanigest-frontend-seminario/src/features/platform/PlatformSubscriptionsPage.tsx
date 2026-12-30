@@ -24,7 +24,7 @@ const TABS: Readonly<Record<Situation, { label: string; date?: string; empty: st
   COMPLIMENTARY: { label: t('freePro'), empty: t('noFreePro') },
 }
 
-/** Los cobros y las suscripciones que conviene revisar. La pestaña va en `?view=`. */
+/** The charges and the subscriptions worth reviewing. The tab goes in `?view=`. */
 export function PlatformSubscriptionsPage() {
   const [params] = useSearchParams()
   const view = SITUATIONS.find((s) => s === params.get('view'))

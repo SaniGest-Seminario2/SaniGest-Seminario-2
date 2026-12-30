@@ -1,4 +1,4 @@
-/* Formulario largo dentro de un panel: secciones con su título a la izquierda y los campos a la derecha. */
+/* Long form inside a panel: sections with their title on the left and the fields on the right. */
 .panel {
   --panel-padding: 28px;
   padding: var(--panel-padding);
@@ -16,7 +16,7 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
-/* Cada `h3` abre una sección; lo que le sigue, hasta el próximo, son sus campos. */
+/* Each `h3` opens a section; what follows it, up to the next one, are its fields. */
 .sections {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -49,14 +49,14 @@
   .sections > h3 ~ :not(h3, .actions) {
     grid-column: 2;
   }
-  /* La línea que separa las secciones sigue sobre los campos. */
+  /* The line that separates the sections continues over the fields. */
   .sections > h3 + * {
     margin-top: 12px;
     padding-top: 24px;
     border-top: 1px solid var(--color-border-soft);
   }
 }
-/* Siempre a la vista: en un formulario largo no hay que bajar hasta el final para guardar. */
+/* Always in view: in a long form there is no need to go down to the end to save. */
 .actions {
   display: flex;
   justify-content: flex-end;

@@ -18,7 +18,7 @@ import io.grpc.stub.StreamObserver;
 import java.time.Duration;
 import java.util.Objects;
 
-/** Cliente del contrato gRPC de facturas electrónicas recibidas; mismas reglas que {@link PayableServiceClient}. No reintenta. */
+/** Client of the received electronic invoices gRPC contract; same rules as {@link PayableServiceClient}. It does not retry. */
 public class ReceivedInvoiceServiceClient {
 
     private static final Metadata.Key<String> AUTHORIZATION =

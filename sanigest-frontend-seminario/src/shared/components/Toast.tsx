@@ -7,8 +7,9 @@ const t = translator('common')
 export const TOAST_MS = 6000
 
 /**
- * Aviso breve de una acción terminada (p. ej. "Cobro REC-000016 registrado"). Se anuncia con `role="status"` y se
- * quita solo a los {@link TOAST_MS} o con la ×. Devuelve el elemento a pintar y la función que lo muestra.
+ * Brief notice of a finished action (e.g. "Cobro REC-000016 registrado"). It is announced with `role="status"`
+ * and goes away on its own after {@link TOAST_MS} or with the ×. It returns the element to paint and the function
+ * that shows it.
  */
 export function useToast(): [toast: ReactNode, show: (message: string) => void] {
   const [message, setMessage] = useState<string | null>(null)

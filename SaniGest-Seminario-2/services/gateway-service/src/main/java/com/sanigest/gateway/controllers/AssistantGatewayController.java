@@ -31,9 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Asistente de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a Assistant Service, que
- * responde solo con lo que permite el rol de quien pregunta. La empresa sale de la ruta, nunca del texto. Ver
- * docs/assistant-api.md.
+ * A company's assistant. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to
+ * Assistant Service, which answers only with what the asker's role allows. The company comes from the route, never
+ * from the text. See docs/assistant-api.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/assistant")
@@ -103,7 +103,7 @@ public class AssistantGatewayController {
         });
     }
 
-    /** Idioma de la interfaz de quien pregunta; ausente ⇒ vacío, que Assistant Service responde en español. */
+    /** Interface language of whoever asks; absent ⇒ empty, which Assistant Service answers in Spanish. */
     private static String language(RequestShape shape, String value) {
         return shape.enumParam("language", value, v -> LANGUAGES.contains(v) ? v : null, "", "es-DO, en-US");
     }
@@ -122,7 +122,7 @@ public class AssistantGatewayController {
 
     private static String text(RequestShape shape, Map<String, Object> json, String prefix, String field, int max) {
         String value = shape.requiredText(json, field);
-        // Se cuentan caracteres, no unidades UTF-16, igual que Assistant Service.
+        // Characters are counted, not UTF-16 units, same as Assistant Service.
         if (value != null && value.codePointCount(0, value.length()) > max) {
             shape.add(prefix + field + ": Debe tener como máximo " + max + " caracteres");
             return null;

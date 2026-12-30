@@ -4,7 +4,7 @@ import { compareQuantities, normalizeQuantity, quantityScale, subtractQuantities
 
 const t = translator('products')
 
-/** Ajustes de existencias: reglas de `StockAdjustmentPolicy`, compartidas por las pantallas y el mock. */
+/** Stock adjustments: rules of `StockAdjustmentPolicy`, shared by the screens and the mock. */
 
 export const ADJUSTMENT_REASONS = ['COUNT', 'DAMAGE', 'LOSS', 'CORRECTION'] as const
 export type AdjustmentReason = (typeof ADJUSTMENT_REASONS)[number]
@@ -15,7 +15,7 @@ export const ADJUSTMENT_REASON_LABELS: Readonly<Record<AdjustmentReason, string>
 export type AdjustStockRequest = {
   reason: AdjustmentReason
   notes: string | null
-  /** `expectedStock`: las existencias que vio quien contó. Si ya son otras, el servidor rechaza la línea. */
+  /** `expectedStock`: the stock whoever counted saw. If it is already different, the server rejects the line. */
   lines: { productId: string; expectedStock: string; countedStock: string }[]
 }
 export type StockAdjustment = { id: string; number: string; countedProducts: number; changedProducts: number; createdAt: string }
@@ -27,10 +27,10 @@ export const NOTES_REQUIRED = t('explainReason')
 export const NO_CHANGE = t('noChange')
 export const ONLY_DECREASES = t('onlyDecreases')
 
-/** Un conteo puede confirmar que no hay diferencias; los demás motivos, no. */
+/** A count can confirm that there are no differences; the other reasons cannot. */
 export const needsDifference = (reason: AdjustmentReason) => reason !== 'COUNT'
 
-/** Problema de la cantidad contada, o null. Las existencias pueden tener más decimales que la configuración actual. */
+/** Problem of the counted quantity, or null. The stock may have more decimals than the current settings. */
 export function countedProblem(text: string, expected: string, reason: AdjustmentReason, quantityDecimals: number): string | null {
   const counted = normalizeQuantity(text)
   if (counted === null) return COUNTED_INVALID
@@ -42,6 +42,6 @@ export function countedProblem(text: string, expected: string, reason: Adjustmen
   return difference > 0 && (reason === 'DAMAGE' || reason === 'LOSS') ? ONLY_DECREASES : null
 }
 
-/** Contado − esperado, con signo como en el historial: `"-2.5"`, `"3"`, `"0"`. */
+/** Counted − expected, signed as in the history: `"-2.5"`, `"3"`, `"0"`. */
 export const stockDifference = (counted: string, expected: string) =>
   (compareQuantities(counted, expected) < 0 ? `-${subtractQuantities(expected, counted)}` : subtractQuantities(counted, expected))

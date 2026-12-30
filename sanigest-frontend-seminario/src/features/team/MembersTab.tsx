@@ -28,7 +28,7 @@ const doc = translator('documents')
 
 export const PAGE_SIZE = 20
 const MAX_PAGE = 10_000
-/** Igual que el backend (`q`, máx. 100). */
+/** Same as the backend (`q`, max. 100). */
 const SEARCH_MAX = 100
 const STATUSES: readonly MembershipStatus[] = ['ACTIVE', 'SUSPENDED', 'INACTIVE']
 const ROLES = Object.keys(ROLE_LABELS) as Role[]
@@ -37,7 +37,7 @@ const STATUS_FILTER_LABELS: Record<MembershipStatus, string> = { ACTIVE: t('acti
 
 type Dialog = { kind: MemberAction | 'detail'; member: MembershipBody; display: MemberDisplay }
 
-/** Los filtros viven en la URL (no son datos sensibles): sobreviven al recargar y se pueden compartir. */
+/** The filters live in the URL (they are not sensitive data): they survive reloading and can be shared. */
 function useMemberFilters() {
   const [params, setParams] = useSearchParams()
   const rawStatus = params.get('status')
@@ -55,7 +55,7 @@ function useMemberFilters() {
         if (value === undefined || value === '' || (key === 'page' && value === 0)) next.delete(key)
         else next.set(key, String(value))
       }
-      // Cambiar un filtro vuelve a la primera página.
+      // Changing a filter returns to the first page.
       if (!('page' in changes)) next.delete('page')
       return next
     })
@@ -74,20 +74,20 @@ export function MembersTab() {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [inviting, setInviting] = useState(false)
-  // Solo para el texto de confirmación de la transferencia (el nombre de la empresa).
+  // Only for the transfer's confirmation text (the company's name).
   const { data: company } = useGetCompanyQuery(companyId, { skip: dialog?.kind !== 'transferOwnership' })
 
   const columns: Column<MembershipBody>[] = [
     {
       key: 'member', header: t('user'), render: (m) => {
-        // El correo tiene su propia columna: aquí solo el nombre.
+        // The email has its own column: here only the name.
         const display = memberDisplayName(m, me?.id)
         return <span className={styles.memberName} title={display.title ?? undefined}>{display.name}</span>
       },
     },
     {
       key: 'email', header: common('emailShort'),
-      // Nulo si el servicio de usuarios no respondió: el listado se muestra igual.
+      // Null if the user service did not respond: the list is shown anyway.
       render: (m) => m.email ?? <span className={styles.muted}>—</span>,
     },
     { key: 'role', header: common('role'), render: (m) => <RoleBadge role={m.role} /> },

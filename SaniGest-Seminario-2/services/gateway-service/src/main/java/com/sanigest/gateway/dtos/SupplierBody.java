@@ -3,9 +3,9 @@ package com.sanigest.gateway.dtos;
 import java.time.Instant;
 
 /**
- * Proveedor en las respuestas REST. Los campos opcionales sin valor se devuelven como {@code null} (también
- * {@code category} sin categoría y {@code creditTermDays} con pago de contado). {@code createdBy} es el UUID interno
- * del usuario que lo registró.
+ * Supplier in REST responses. Optional fields without a value are returned as {@code null} (also {@code category}
+ * without a category and {@code creditTermDays} with cash payment). {@code createdBy} is the internal UUID of the
+ * user who recorded it.
  */
 public record SupplierBody(
     String id,
@@ -26,7 +26,7 @@ public record SupplierBody(
     Instant createdAt,
     Instant updatedAt
 ) {
-    /** Sin datos de contacto: un log accidental no debe registrar documento, correo, teléfono ni dirección. */
+    /** No contact data: an accidental log must not record document, email, phone number or address. */
     @Override
     public String toString() {
         return "SupplierBody[id=" + id + ", companyId=" + companyId + "]";

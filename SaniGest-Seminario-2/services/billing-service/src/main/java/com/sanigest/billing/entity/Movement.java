@@ -20,16 +20,15 @@ import org.hibernate.annotations.Subselect;
 import org.hibernate.annotations.Synchronize;
 
 /**
- * Entrada o salida efectiva de dinero, de solo lectura. No tiene tabla: une los cobros de factura
- * ({@code invoice_payments}), las facturas emitidas de contado ({@code invoices}), las devoluciones de
- * notas de crédito ({@code credit_notes}), los pagos a proveedores, las compras de
- * contado y el dinero de las notas de proveedores recibidos por Kafka ({@code supplier_payment_movements}) y los movimientos manuales
- * ({@code manual_movements}), así que nada se guarda dos veces. Un cobro en caja
- * ({@code RCJ-}) ya está en sus {@code REC-} y no se incluye.
+ * Actual money in or out, read-only. It has no table: it joins the invoice collections ({@code invoice_payments}), the invoices
+ * issued for cash ({@code invoices}), the credit note refunds ({@code credit_notes}), the supplier payments, the cash
+ * purchases and the supplier notes' money received over Kafka ({@code supplier_payment_movements}) and the manual movements
+ * ({@code manual_movements}), so nothing is stored twice. A register collection
+ * ({@code RCJ-}) is already in its {@code REC-} ones and is not included.
  * <p>
- * De un cobro solo cuenta el dinero que entró, sin lo que retuvo el cliente.
+ * Only the money that came in counts from a collection, without what the customer withheld.
  * <p>
- * {@code searchText} replica {@code SearchText.key} en SQL para las letras acentuadas del español.
+ * {@code searchText} replicates {@code SearchText.key} in SQL for Spanish accented letters.
  */
 @Entity
 @Immutable
@@ -167,50 +166,50 @@ public class Movement {
     public String getNumber() { return number; }
     public LocalDate getDate() { return date; }
     public String getConcept() { return concept; }
-    /** {@code null} en una transferencia interna. */
+    /** {@code null} in an internal transfer. */
     public String getCategory() { return category; }
     public MovementType getType() { return type; }
     public MovementOrigin getOrigin() { return origin; }
-    /** {@code null} en una transferencia interna y en las ventas y compras de contado que no lo registraron. */
+    /** {@code null} in an internal transfer and in cash sales and purchases that did not record it. */
     public PaymentMethod getMethod() { return method; }
     public BigDecimal getAmount() { return amount; }
-    /** {@code null} en los movimientos registrados antes de pedir la cuenta. */
+    /** {@code null} in movements recorded before the account was requested. */
     public UUID getAccountId() { return accountId; }
-    /** Nombre actual de la cuenta, no el que tenía al registrar. */
+    /** The account's current name, not the one it had when recording. */
     public String getAccountName() { return accountName; }
     public UUID getDestinationAccountId() { return destinationAccountId; }
     public String getDestinationAccountName() { return destinationAccountName; }
     public String getParty() { return party; }
     public String getReference() { return reference; }
     public String getNotes() { return notes; }
-    /** Factura o compra de origen; {@code null} si es manual. */
+    /** Source invoice or purchase; {@code null} if it is manual. */
     public UUID getSourceId() { return sourceId; }
-    /** {@code null} en las ventas y compras de contado: no guardan el nombre de su autor. */
+    /** {@code null} in cash sales and purchases: they do not store their author's name. */
     public String getCreatedByName() { return createdByName; }
     public Instant getCreatedAt() { return createdAt; }
-    /** Si el dinero entró en esa cuenta o salió de ella. */
+    /** Whether the money came into that account or went out of it. */
     public boolean touches(UUID account) {
         return account.equals(accountId) || account.equals(destinationAccountId);
     }
 
-    /** Con signo, visto desde una de sus cuentas: una transferencia resta en el origen y suma en el destino. */
+    /** Signed, from the point of view of one of its accounts: a transfer subtracts at the source and adds at the destination. */
     public BigDecimal amountIn(UUID account) {
         return type == MovementType.INCOME || account.equals(destinationAccountId) ? amount : amount.negate();
     }
 
-    /** Solo uno manual. */
+    /** Only a manual one. */
     public boolean isVoided() { return voidedAt != null; }
     public Instant getVoidedAt() { return voidedAt; }
     public String getVoidedByName() { return voidedByName; }
     public String getVoidReason() { return voidReason; }
-    /** {@code null} sin soporte, igual que los demás datos del archivo. */
+    /** {@code null} without a supporting document, like the file's other data. */
     public String getSupportName() { return supportName; }
     public String getSupportType() { return supportType; }
     public Integer getSupportSize() { return supportSize; }
     public String getSupportUploadedByName() { return supportUploadedByName; }
     public Instant getSupportUploadedAt() { return supportUploadedAt; }
 
-    /** Sin importe, concepto, terceros ni notas. */
+    /** No amount, concept, third parties or notes. */
     @Override
     public String toString() {
         return "Movement[id=" + id + ", companyId=" + companyId + ", origin=" + origin + "]";

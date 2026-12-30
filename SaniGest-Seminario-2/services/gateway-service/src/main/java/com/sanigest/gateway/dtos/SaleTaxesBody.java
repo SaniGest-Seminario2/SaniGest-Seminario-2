@@ -1,4 +1,4 @@
 package com.sanigest.gateway.dtos;
 
-/** Lo que una factura o una nota de crédito lleva en el total además del importe y su ITBIS. */
+/** What an invoice or a credit note includes in the total besides the amount and its ITBIS. */
 public record SaleTaxesBody(String selectiveTax, String otherTaxes, String legalTip) {}

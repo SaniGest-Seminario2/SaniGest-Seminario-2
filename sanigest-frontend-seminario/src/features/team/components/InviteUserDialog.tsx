@@ -29,15 +29,16 @@ type Form = z.infer<typeof schema>
 type Props = {
   companyId: number
   actorRole: Role | null | undefined
-  /** Prellenado (p. ej. al reemplazar una invitación que agotó sus reenvíos). */
+  /** Prefilled (e.g. when replacing an invitation that ran out of resends). */
   defaultValues?: { email?: string; role?: Role }
   onClose: () => void
   onSent: (email: string) => void
 }
 
 /**
- * `<dialog id="invitar">` de la maqueta. Los roles salen de `getAssignableRoles` (nunca OWNER; un ADMIN tampoco ADMIN).
- * El envío nunca se reintenta: tras un 504 la invitación pudo crearse y repetirla daría 409.
+ * `<dialog id="invitar">` of the mockup. The roles come from `getAssignableRoles` (never OWNER; an ADMIN cannot assign
+ * ADMIN either).
+ * The submission is never retried: after a 504 the invitation may have been created and repeating it would give 409.
  */
 export function InviteUserDialog({ companyId, actorRole, defaultValues, onClose, onSent }: Props) {
   const roles = getAssignableRoles(actorRole)

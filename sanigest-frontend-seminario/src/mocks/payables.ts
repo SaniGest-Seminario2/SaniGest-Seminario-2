@@ -18,17 +18,18 @@ import { mockWithhold, withholdingRatesHandler, withholdingValuesOf } from './wi
 import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
 /**
- * Backend simulado de cuentas por pagar y pagos a proveedores (contrato propuesto en
- * src/features/payables/api/contract.md): para los tests (MSW en Node) y, con VITE_MOCK_PAYABLES, en el navegador.
+ * Simulated accounts payable and supplier payments backend (contract proposed in
+ * src/features/payables/api/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_PAYABLES, in the browser.
  *
- * Es **autónomo**, como lo fue el de Cuentas por cobrar: purchasing-service aún no mueve `balance` ni
- * `paymentStatus`, así que usa compras propias (`CMP-9xxxxx`, que no existen en `/purchases`) y los proveedores del
- * mock de proveedores. Los pagos recalculan el saldo y el estado en memoria, con las validaciones del contrato: monto >
- * saldo, referencia según el método, fechas, 409 enmascarado (compra pagada o `purchaseVersion` vieja) e idempotencia
- * por `Idempotency-Key`. Guarda también una compra de contado y un borrador: no son cuentas por pagar (404).
+ * It is **standalone**, as the accounts receivable one was: purchasing-service does not move `balance` or
+ * `paymentStatus` yet, so it uses its own purchases (`CMP-9xxxxx`, which do not exist in `/purchases`) and the
+ * suppliers of the supplier mock. The payments recalculate the balance and the status in memory, with the contract's
+ * validations: amount > balance, reference according to the method, dates, masked 409 (purchase already paid or old
+ * `purchaseVersion`) and idempotency by `Idempotency-Key`. It also stores a cash purchase and a draft: they are not
+ * payables (404).
  *
- * "Hoy" sale de `now` (inyectable): los datos de ejemplo se fechan respecto de él y `daysOverdue`, la antigüedad y
- * `OVERDUE` se calculan con él, para que los tests sean deterministas.
+ * "Today" comes from `now` (injectable): the sample data is dated relative to it and `daysOverdue`, the aging and
+ * `OVERDUE` are calculated with it, so that the tests are deterministic.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -50,7 +51,7 @@ type Stored = {
   total: string
   payments: SupplierPayment[]
   purchaseVersion: number
-  /** Solo `REGISTERED` + `CREDIT` es una cuenta por pagar. */
+  /** Only `REGISTERED` + `CREDIT` is a payable. */
   kind: 'CREDIT' | 'CASH' | 'DRAFT'
   openingBalance?: boolean
 }
@@ -58,13 +59,13 @@ type Stored = {
 type CompanyStore = {
   rows: Stored[]
   nextPayment: number
-  /** Clave → respuesta del primer pago con ella. */
+  /** Key → response of the first payment with it. */
   idempotency: Map<string, CreateSupplierPaymentResponse>
 }
 
 const store = new Map<number, CompanyStore>()
 
-// === Datos de ejemplo ===
+// === Sample data ===
 
 export const PAYABLES_SEED = 15
 
@@ -81,9 +82,10 @@ type SeedRow = {
 }
 
 /**
- * Proveedores del mock de proveedores: 0 OfiCentro Dominicana, 1 Servicios Técnicos del Este, 2 Comercial La Duarte,
- * 3 Distribuidora del Cibao 1 y 4 Suministros del Cibao 2. `due` es el vencimiento en días respecto de hoy; cada
- * documento es de 30 días antes. `paid` son los pagos ya registrados (fracción del total, días respecto de hoy).
+ * Suppliers of the supplier mock: 0 OfiCentro Dominicana, 1 Servicios Técnicos del Este, 2 Comercial La Duarte, 3
+ * Distribuidora del Cibao 1 and 4 Suministros del Cibao 2. `due` is the due date in days relative to today; each
+ * document is from 30 days before. `paid` are the payments already recorded (fraction of the total, days relative to
+ * today).
  */
 const SEED: readonly SeedRow[] = [
   { supplier: 0, type: 'PURCHASE', concept: 'Resma de papel bond 8½ × 11', lines: 3, due: 20, total: '21450.00', invoice: 'F-10234' },
@@ -101,17 +103,17 @@ const SEED: readonly SeedRow[] = [
   { supplier: 2, type: 'PURCHASE', concept: 'Bolsas de basura 55 gal', lines: 1, due: -3, total: '4012.00' },
   { supplier: 0, type: 'PURCHASE', concept: 'Carpetas y archivadores', lines: 2, due: -15, total: '6490.00', paid: [{ share: 'all', at: -20, method: 'TRANSFER' }] },
   { supplier: 3, type: 'EXPENSE', concept: 'Publicidad en redes', lines: 0, due: 10, total: '2360.00', paid: [{ share: 'half', at: -15, method: 'CARD' }, { share: 'half', at: -5, method: 'CASH' }] },
-  // No son cuentas por pagar: el listado no las muestra y su detalle responde 404.
+  // They are not payables: the list does not show them and their detail answers 404.
   { supplier: 0, type: 'PURCHASE', concept: 'Compra de contado', lines: 1, due: 0, total: '1180.00', kind: 'CASH' },
   { supplier: 1, type: 'EXPENSE', concept: 'Borrador de gasto', lines: 0, due: 0, total: '590.00', kind: 'DRAFT' },
 ]
 
 const pad = (n: number, width: number) => String(n).padStart(width, '0')
 const supplierIdOf = (companyId: number, index: number) => `00000000-0000-4000-8000-${pad(companyId, 4)}${pad(index, 8)}`
-/** Ids de las cuentas del mock (para los tests). */
+/** Ids of the mock's payables (for the tests). */
 export const payableIdOf = (companyId: number, index: number) => `00000000-0000-4000-c000-${pad(companyId, 4)}${pad(index, 8)}`
 const voucherNumber = (n: number) => `PAG-${pad(n, 6)}`
-/** La mitad o el tercio exactos en centavos (el último pago de una pagada completa el total). */
+/** The exact half or third in cents (the last payment of a paid one completes the total). */
 const shareOf = (total: string, share: 'half' | 'third') => fromCents(toCents(total) / (share === 'half' ? 2n : 3n))
 
 function seed(companyId: number, today: string): CompanyStore {
@@ -156,12 +158,12 @@ function companyStore(companyId: number, today: string): CompanyStore {
   return current
 }
 
-/** Vacía la memoria (entre tests). */
+/** Empties the memory (between tests). */
 export function resetPayablesMock(): void {
   store.clear()
 }
 
-// === Respuestas derivadas ===
+// === Derived responses ===
 
 const paidOf = (s: Stored) => addMoney(...s.payments.map((p) => p.amount))
 const balanceOf = (s: Stored) => subtractMoney(s.total, paidOf(s))
@@ -186,7 +188,7 @@ const withheldOf = (s: Stored) => ({
   isrWithheld: addMoney(...s.payments.map((p) => p.isrWithheld)), itbisWithheld: addMoney(...s.payments.map((p) => p.itbisWithheld)),
 })
 
-/** Los importes de ejemplo llevan ITBIS del 18 %; solo los gastos son servicios. */
+/** The sample amounts carry 18 % ITBIS; only the expenses are services. */
 function withholdableOf(companyId: number, s: Stored): Withholdable {
   const net = fromCents((toCents(s.total) * 100n) / 118n)
   const used = (tax: 'isr' | 'itbis') => addMoney(...s.payments.map((p) => p.withholding?.[tax]?.base ?? '0.00'))
@@ -215,9 +217,9 @@ const matches = (r: PayableSummary, search: string) =>
 
 const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
 
-// === Validación del pago ===
+// === Validation of the payment ===
 
-/** Errores `campo: mensaje` del cuerpo del pago, o la solicitud normalizada. El saldo se compara aparte. */
+/** Errors `field: message` of the payment's body, or the normalized request. The balance is compared separately. */
 function validatePayment(raw: unknown, s: Stored, todayDate: string, { isrBase, itbisBase }: Withholdable): { errors: string[] } | { request: CreateSupplierPaymentRequest } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
   const body = raw as Record<string, unknown>
@@ -232,7 +234,7 @@ function validatePayment(raw: unknown, s: Stored, todayDate: string, { isrBase, 
   if (text(body.account) !== '' && !UUID.test(text(body.account))) add('account', 'Debe ser un UUID')
   const version = body.purchaseVersion
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) add('purchaseVersion', 'Es obligatorio y debe ser un entero')
-  // El saldo se valida después del 409: con la compra ya pagada, el motivo es el conflicto, no el monto.
+  // The balance is validated after the 409: with the purchase already paid, the reason is the conflict, not the amount.
   const parsed = supplierPaymentSchema({ balance: '9999999999999.99', documentDate: s.documentDate, today: todayDate, available: { isr: isrBase, itbis: itbisBase } }).safeParse({
     amount: text(body.amount), paymentDate: text(body.paymentDate), method: body.method,
     account: text(body.account), reference: text(body.reference), notes: text(body.notes),
@@ -287,7 +289,7 @@ export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () =
       if (errors.length > 0) return invalid(errors)
 
       const current = companyStore(companyId, todayDate)
-      // Búsqueda, tipo y proveedor acotan también "Pagado en el período"; estado, antigüedad y vencimiento, solo las filas.
+      // Search, type and supplier also narrow "Pagado en el período"; status, aging and due date, only the rows.
       const scope = payablesOf(current).filter((s) => (!supplierId || s.supplierId === supplierId) && (!type || s.type === type)
         && (!search || matches(toSummary(s, todayDate), search)))
       const matching = scope.map((s) => toSummary(s, todayDate)).filter((r) => {
@@ -350,10 +352,10 @@ export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () =
       const key = request.headers.get('Idempotency-Key')
       if (!key || !UUID.test(key)) return invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
       const body: unknown = await request.json().catch(() => null)
-      // Desde aquí no hay `await`: dos peticiones con la misma clave no pueden cruzarse.
+      // From here on there is no `await`: two requests with the same key cannot interleave.
       const todayDate = todayIso(now())
       const current = companyStore(companyId, todayDate)
-      // La misma clave devuelve el primer resultado, sin registrar otro pago.
+      // The same key returns the first result, without recording another payment.
       const repeated = current.idempotency.get(key)
       if (repeated) return respond(201, true, 'Pago registrado correctamente', repeated)
       const found = payablesOf(current).find((s) => s.purchaseId === params.purchaseId)

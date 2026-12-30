@@ -77,7 +77,7 @@ describe('FiscalSequencesTab', () => {
     )
     renderTab()
     await screen.findByText(/E31/)
-    // Sin rango o agotada no hay nada que anular.
+    // Without a range or used up there is nothing to void.
     expect(screen.getAllByRole('button', { name: 'Anular sin usar' })).toHaveLength(1)
     await userEvent.click(within(row(/E31/)).getByRole('button', { name: 'Anular sin usar' }))
     const dialog = within(screen.getByRole('dialog', { name: /Anular números E31/ }))

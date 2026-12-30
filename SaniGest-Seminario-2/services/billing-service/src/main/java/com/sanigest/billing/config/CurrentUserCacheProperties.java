@@ -6,10 +6,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Caché de la identidad del actor (JWT {@code (issuer, sub)} → UUID interno), resuelta con {@code GetCurrentUser}.
+ * Cache of the actor's identity (JWT {@code (issuer, sub)} → internal UUID), resolved with {@code GetCurrentUser}.
  *
- * @param ttl es también el tiempo máximo que una cuenta suspendida o con correo sin verificar puede seguir operando
- *            aquí con una entrada ya cacheada: mantenerlo corto. Tope de 10 minutos por esa razón.
+ * @param ttl it is also the maximum time an account that is suspended or has an unverified email can keep operating
+ * here with an already cached entry: keep it short. Capped at 10 minutes for that reason.
  */
 @ConfigurationProperties("billing.current-user-cache")
 public record CurrentUserCacheProperties(@DefaultValue("60s") Duration ttl) {

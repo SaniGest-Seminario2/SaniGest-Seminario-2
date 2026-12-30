@@ -6,52 +6,54 @@ option java_multiple_files = true;
 import "google/protobuf/timestamp.proto";
 import "supplier.proto";
 
-// Compras, gastos y activos de una empresa. Toda operación es delegada: el actor sale del JWT reenviado y la
-// autorización se evalúa en Company Service (CheckPermissions) para company_id. Compras (PURCHASE) y activos (ASSET)
-// usan PURCHASES_*; gastos (EXPENSE), EXPENSES_*. Ver docs/purchase-api.md.
+// A company's purchases, expenses and assets. Every operation is delegated: the actor comes from the forwarded JWT
+// and authorization is evaluated in Company Service (CheckPermissions) for company_id. Purchases (PURCHASE) and
+// assets (ASSET) use PURCHASES_*; expenses (EXPENSE), EXPENSES_*. See docs/purchase-api.md.
 //
-// Dinero, cantidades, porcentajes y tasas viajan como cadenas decimales ("1250.00"); las fechas de negocio, como
-// AAAA-MM-DD. Los importes los calcula el servicio (HALF_UP a 2 decimales por línea).
+// Money, quantities, percentages and rates travel as decimal strings ("1250.00"); business dates, as YYYY-MM-DD. The
+// service calculates the amounts (HALF_UP to 2 decimals per line).
 service PurchaseService {
-  // Listado paginado con los totales del filtro (solo registros, no borradores). Exige PURCHASES_READ o EXPENSES_READ:
-  // con uno solo, el listado se limita a los tipos que permite. Solo lectura.
+  // Paginated list with the filter's totals (records only, no drafts). Requires PURCHASES_READ or EXPENSES_READ: with
+  // only one, the list is limited to the types it allows. Read-only.
   rpc ListPurchases(ListPurchasesRequest) returns (ListPurchasesResponse);
-  // Ficha. Exige el permiso de lectura de su tipo. NOT_FOUND si no existe en la empresa o si el id no es un UUID.
+  // Record. Requires its type's read permission. NOT_FOUND if it does not exist in the company or the id is not a UUID.
   rpc GetPurchase(GetPurchaseRequest) returns (PurchaseResponse);
-  // Alta como borrador o registro. Exige el permiso de creación del tipo. Idempotente por idempotency_key: repetirla
-  // devuelve el registro creado la primera vez.
+  // Creation as a draft or a record. Requires the type's create permission. Idempotent by idempotency_key: repeating
+  // it returns the record created the first time.
   rpc CreatePurchase(CreatePurchaseRequest) returns (PurchaseResponse);
-  // Edición de un borrador (también para registrarlo). Exige el permiso de edición del tipo actual y del nuevo.
-  // ALREADY_EXISTS si version no es la vigente o si ya está registrado (un registro es inmutable). No reintentar.
+  // Edits a draft (also to record it). Requires the edit permission of the current type and the new one.
+  // ALREADY_EXISTS if version is not the current one or it is already recorded (a record is immutable). Do not
+  // retry.
   rpc UpdatePurchase(UpdatePurchaseRequest) returns (PurchaseResponse);
-  // Recepciones de una compra registrada y lo pendiente de cada producto. Exige PURCHASES_READ. NOT_FOUND si no existe en
-  // la empresa, si es un borrador o si no es una compra (gastos y activos no se reciben).
+  // Receptions of a recorded purchase and what is pending for each product. Requires PURCHASES_READ. NOT_FOUND if it does
+  // not exist in the company, is a draft or is not a purchase (expenses and assets are not received).
   rpc ListReceptions(ListReceptionsRequest) returns (PurchaseReceptions);
-  // Registra lo recibido y suma esas cantidades a las existencias. Exige PURCHASES_UPDATE. Idempotente por
-  // idempotency_key. ALREADY_EXISTS si ya se recibió completa o si purchase_version no es la vigente.
+  // Records what was received and adds those quantities to the stock. Requires PURCHASES_UPDATE.
+  // Idempotent by idempotency_key. ALREADY_EXISTS if it was already fully received or purchase_version is
+  // not the current one.
   rpc RegisterReception(RegisterReceptionRequest) returns (RegisterReceptionResponse);
-  // Notas de crédito y débito del proveedor sobre un registro, y lo que aún se le puede devolver. Exige el permiso de
-  // lectura de su tipo. NOT_FOUND si no existe en la empresa.
+  // The supplier's credit and debit notes on a record, and what can still be returned to them. Requires its type's
+  // read permission. NOT_FOUND if it does not exist in the company.
   rpc ListSupplierNotes(ListSupplierNotesRequest) returns (SupplierNotes);
-  // Registra una nota: cambia el saldo y, si aplica, mueve dinero y devuelve mercancía. Exige el permiso de edición del
-  // tipo. Idempotente por idempotency_key. ALREADY_EXISTS si purchase_version no es la vigente.
+  // Records a note: it changes the balance and, if applicable, moves money and returns goods. Requires the type's edit
+  // permission. Idempotent by idempotency_key. ALREADY_EXISTS if purchase_version is not the current one.
   rpc RegisterSupplierNote(RegisterSupplierNoteRequest) returns (SupplierNote);
 }
 
 enum PurchaseType {
-  PURCHASE_TYPE_UNSPECIFIED = 0;              // Inválido en escrituras; "todos" en el listado
-  PURCHASE_TYPE_PURCHASE = 1;                 // Compra de productos del catálogo
-  PURCHASE_TYPE_EXPENSE = 2;                  // Gasto operativo
-  PURCHASE_TYPE_ASSET = 3;                    // Activo fijo
+  PURCHASE_TYPE_UNSPECIFIED = 0;              // Invalid in writes; "all" in the list
+  PURCHASE_TYPE_PURCHASE = 1;                 // Purchase of catalog products
+  PURCHASE_TYPE_EXPENSE = 2;                  // Operating expense
+  PURCHASE_TYPE_ASSET = 3;                    // Fixed asset
 }
 
 enum PurchaseStatus {
-  PURCHASE_STATUS_UNSPECIFIED = 0;            // Inválido
+  PURCHASE_STATUS_UNSPECIFIED = 0;            // Invalid
   PURCHASE_STATUS_DRAFT = 1;
   PURCHASE_STATUS_REGISTERED = 2;
 }
 
-// Lo moverá Cuentas por pagar (módulo futuro). UNSPECIFIED en los borradores.
+// Accounts payable (future module) will move it. UNSPECIFIED in drafts.
 enum PurchasePaymentStatus {
   PURCHASE_PAYMENT_STATUS_UNSPECIFIED = 0;
   PURCHASE_PAYMENT_STATUS_PAID = 1;
@@ -59,9 +61,9 @@ enum PurchasePaymentStatus {
   PURCHASE_PAYMENT_STATUS_PARTIAL = 3;
 }
 
-// Filtro de estado del listado: los tres primeros son registros por estado de pago; DRAFT, los borradores.
+// Status filter of the list: the first three are records by payment status; DRAFT, the drafts.
 enum PurchaseListStatus {
-  PURCHASE_LIST_STATUS_UNSPECIFIED = 0;       // Todos
+  PURCHASE_LIST_STATUS_UNSPECIFIED = 0;       // All
   PURCHASE_LIST_STATUS_PAID = 1;
   PURCHASE_LIST_STATUS_PENDING = 2;
   PURCHASE_LIST_STATUS_PARTIAL = 3;
@@ -69,7 +71,7 @@ enum PurchaseListStatus {
 }
 
 enum ReceiptType {
-  RECEIPT_TYPE_UNSPECIFIED = 0;               // Inválido
+  RECEIPT_TYPE_UNSPECIFIED = 0;               // Invalid
   RECEIPT_TYPE_CREDITO_FISCAL = 1;
   RECEIPT_TYPE_CONSUMO = 2;
   RECEIPT_TYPE_COMPRAS = 3;
@@ -78,20 +80,20 @@ enum ReceiptType {
 }
 
 enum PaymentCondition {
-  PAYMENT_CONDITION_UNSPECIFIED = 0;          // Inválido
+  PAYMENT_CONDITION_UNSPECIFIED = 0;          // Invalid
   PAYMENT_CONDITION_CASH = 1;
   PAYMENT_CONDITION_CREDIT = 2;
 }
 
 enum ReceptionStatus {
-  RECEPTION_STATUS_UNSPECIFIED = 0;           // Sin valor (gastos y activos)
+  RECEPTION_STATUS_UNSPECIFIED = 0;           // No value (expenses and assets)
   RECEPTION_STATUS_PENDING = 1;
   RECEPTION_STATUS_COMPLETE = 2;
   RECEPTION_STATUS_PARTIAL = 3;
 }
 
 enum ExpenseCategory {
-  EXPENSE_CATEGORY_UNSPECIFIED = 0;           // Inválido
+  EXPENSE_CATEGORY_UNSPECIFIED = 0;           // Invalid
   EXPENSE_CATEGORY_ELECTRICITY = 1;
   EXPENSE_CATEGORY_RENT = 2;
   EXPENSE_CATEGORY_TELECOM = 3;
@@ -103,7 +105,7 @@ enum ExpenseCategory {
 }
 
 enum AssetCategory {
-  ASSET_CATEGORY_UNSPECIFIED = 0;             // Sin valor (compras y gastos)
+  ASSET_CATEGORY_UNSPECIFIED = 0;             // No value (purchases and expenses)
   ASSET_CATEGORY_IT_EQUIPMENT = 1;
   ASSET_CATEGORY_FURNITURE = 2;
   ASSET_CATEGORY_MACHINERY = 3;
@@ -111,106 +113,106 @@ enum AssetCategory {
   ASSET_CATEGORY_OTHER = 5;
 }
 
-// Tipo de bienes y servicios comprados del formato 606 de la DGII (el comentario es su código).
+// Type of goods and services purchased in the DGII's 606 format (the comment is its code).
 enum CostType {
-  COST_TYPE_UNSPECIFIED = 0;                  // En escrituras, el habitual del registro (ver PurchaseInput.cost_type)
-  COST_TYPE_PERSONNEL = 1;                    // 01 Gastos de personal
-  COST_TYPE_WORK_SUPPLIES_SERVICES = 2;       // 02 Gastos por trabajos, suministros y servicios
-  COST_TYPE_LEASES = 3;                       // 03 Arrendamientos
-  COST_TYPE_FIXED_ASSETS = 4;                 // 04 Gastos de activos fijos
-  COST_TYPE_REPRESENTATION = 5;               // 05 Gastos de representación
-  COST_TYPE_OTHER_DEDUCTIONS = 6;             // 06 Otras deducciones admitidas
-  COST_TYPE_FINANCIAL = 7;                    // 07 Gastos financieros
-  COST_TYPE_EXTRAORDINARY = 8;                // 08 Gastos extraordinarios
-  COST_TYPE_COST_OF_SALES = 9;                // 09 Compras y gastos que formarán parte del costo de venta
-  COST_TYPE_ASSET_ACQUISITION = 10;           // 10 Adquisiciones de activos
-  COST_TYPE_INSURANCE = 11;                   // 11 Gastos de seguros
+  COST_TYPE_UNSPECIFIED = 0;                  // In writes, the record's usual one (see PurchaseInput.cost_type)
+  COST_TYPE_PERSONNEL = 1;                    // 01 Personnel expenses
+  COST_TYPE_WORK_SUPPLIES_SERVICES = 2;       // 02 Expenses for work, supplies and services
+  COST_TYPE_LEASES = 3;                       // 03 Leases
+  COST_TYPE_FIXED_ASSETS = 4;                 // 04 Fixed asset expenses
+  COST_TYPE_REPRESENTATION = 5;               // 05 Representation expenses
+  COST_TYPE_OTHER_DEDUCTIONS = 6;             // 06 Other accepted deductions
+  COST_TYPE_FINANCIAL = 7;                    // 07 Financial expenses
+  COST_TYPE_EXTRAORDINARY = 8;                // 08 Extraordinary expenses
+  COST_TYPE_COST_OF_SALES = 9;                // 09 Purchases and expenses that will be part of the cost of sales
+  COST_TYPE_ASSET_ACQUISITION = 10;           // 10 Asset acquisitions
+  COST_TYPE_INSURANCE = 11;                   // 11 Insurance expenses
 }
 
 enum PurchaseSort {
-  PURCHASE_SORT_UNSPECIFIED = 0;              // El servicio asume DOCUMENT_DATE_DESC
+  PURCHASE_SORT_UNSPECIFIED = 0;              // The service assumes DOCUMENT_DATE_DESC
   PURCHASE_SORT_DOCUMENT_DATE_DESC = 1;
   PURCHASE_SORT_DOCUMENT_DATE_ASC = 2;
 }
 
-// Línea de compra (product_id) o de activo (description). Los importes los calcula el servicio.
+// Purchase line (product_id) or asset line (description). The service calculates the amounts.
 message PurchaseLineInput {
-  string product_id = 1;                      // UUID; solo compras
-  string description = 2;                     // Solo activos (máx. 200)
-  string quantity = 3;                        // > 0, hasta 4 decimales
-  string unit_cost = 4;                       // Hasta 2 decimales; > 0 al registrar
-  string discount_percent = 5;                // 0-100, hasta 2 decimales; vacío = 0
-  string itbis_rate = 6;                      // 0-18, hasta 2 decimales
+  string product_id = 1;                      // UUID; purchases only
+  string description = 2;                     // Assets only (max. 200)
+  string quantity = 3;                        // > 0, up to 4 decimals
+  string unit_cost = 4;                       // Up to 2 decimals; > 0 when recording
+  string discount_percent = 5;                // 0-100, up to 2 decimals; empty = 0
+  string itbis_rate = 6;                      // 0-18, up to 2 decimals
 }
 
 message ExpenseInput {
   ExpenseCategory category = 1;
-  string concept = 2;                         // Obligatorio (máx. 200)
-  string amount = 3;                          // Importe sin ITBIS, hasta 2 decimales; > 0 al registrar
-  string itbis_rate = 4;                      // 0-18, hasta 2 decimales
+  string concept = 2;                         // Required (max. 200)
+  string amount = 3;                          // Amount without ITBIS, up to 2 decimals; > 0 when recording
+  string itbis_rate = 4;                      // 0-18, up to 2 decimals
 }
 
 enum SupplierPaymentMethod {
-  SUPPLIER_PAYMENT_METHOD_UNSPECIFIED = 0;    // Inválido
+  SUPPLIER_PAYMENT_METHOD_UNSPECIFIED = 0;    // Invalid
   SUPPLIER_PAYMENT_METHOD_CASH = 1;
-  SUPPLIER_PAYMENT_METHOD_TRANSFER = 2;       // Exige referencia
+  SUPPLIER_PAYMENT_METHOD_TRANSFER = 2;       // Requires a reference
   SUPPLIER_PAYMENT_METHOD_CARD = 3;
-  SUPPLIER_PAYMENT_METHOD_CHECK = 4;          // Exige referencia
+  SUPPLIER_PAYMENT_METHOD_CHECK = 4;          // Requires a reference
 }
 
-// Lo que pide el 606 de una factura además del ITBIS facturado. En escrituras, vacío es cero; en respuestas, siempre con valor.
+// What the 606 asks of an invoice besides the ITBIS invoiced. In writes, empty is zero; in responses, always with a value.
 message PurchaseTaxes {
-  string selective_tax = 1;                   // Impuesto selectivo al consumo; se suma al total
-  string other_taxes = 2;                     // Otros impuestos o tasas; se suman al total
-  string legal_tip = 3;                       // Propina legal; se suma al total
-  // Parte del ITBIS facturado; juntas no lo superan. El resto se adelanta entero.
-  string itbis_to_cost = 4;                   // Llevado al costo: no se adelanta
-  string itbis_proportional = 5;              // Sujeto a proporcionalidad (art. 349)
+  string selective_tax = 1;                   // Selective consumption tax; added to the total
+  string other_taxes = 2;                     // Other taxes or fees; added to the total
+  string legal_tip = 3;                       // Legal tip; added to the total
+  // Part of the ITBIS invoiced; together they do not exceed it. The rest is credited in full.
+  string itbis_to_cost = 4;                   // Taken to cost: it is not credited
+  string itbis_proportional = 5;              // Subject to proportionality (art. 349)
 }
 
-// Campos editables, comunes al alta y la edición. El actor nunca viaja en el mensaje.
+// Editable fields, common to creation and editing. The actor never travels in the message.
 message PurchaseInput {
   int64 company_id = 1;
   PurchaseType type = 2;
-  string supplier_id = 3;                     // UUID de un proveedor ACTIVE de la empresa
-  string document_date = 4;                   // AAAA-MM-DD
-  string supplier_invoice_number = 5;         // Opcional (máx. 50)
+  string supplier_id = 3;                     // UUID of an ACTIVE supplier of the company
+  string document_date = 4;                   // YYYY-MM-DD
+  string supplier_invoice_number = 5;         // Optional (max. 50)
   ReceiptType receipt_type = 6;
-  string ncf = 7;                             // Obligatorio al registrar; no se admite con RECEIPT_TYPE_OTRO
+  string ncf = 7;                             // Required when recording; not allowed with RECEIPT_TYPE_OTRO
   PaymentCondition payment_condition = 8;
-  string due_date = 9;                        // Obligatoria con CREDIT (>= document_date); no se admite con CASH
-  string notes = 10;                          // Opcional (máx. 1000)
-  PurchaseStatus status = 11;                 // DRAFT o REGISTERED
-  repeated PurchaseLineInput lines = 12;      // 1..200 en compras y activos; vacío en gastos
-  ReceptionStatus reception_status = 13;      // Obligatorio en compras: PENDING o COMPLETE (PARTIAL lo ponen las recepciones)
-  string warehouse = 14;                      // Opcional en compras (máx. 100)
-  AssetCategory asset_category = 15;          // Obligatorio en activos
-  ExpenseInput expense = 16;                  // Obligatorio en gastos; ausente en el resto
-  // Cómo se pagó de contado: medio y cuenta obligatorios al registrar con CASH, opcionales en borrador; no se admiten
-  // con CREDIT.
+  string due_date = 9;                        // Required with CREDIT (>= document_date); not allowed with CASH
+  string notes = 10;                          // Optional (max. 1000)
+  PurchaseStatus status = 11;                 // DRAFT or REGISTERED
+  repeated PurchaseLineInput lines = 12;      // 1..200 in purchases and assets; empty in expenses
+  ReceptionStatus reception_status = 13;      // Required in purchases: PENDING or COMPLETE (the receptions set PARTIAL)
+  string warehouse = 14;                      // Optional in purchases (max. 100)
+  AssetCategory asset_category = 15;          // Required in assets
+  ExpenseInput expense = 16;                  // Required in expenses; absent in the rest
+  // How a cash purchase was paid: method and account required when recording with CASH, optional in drafts; not
+  // allowed with CREDIT.
   SupplierPaymentMethod payment_method = 17;
-  string payment_account_id = 18;             // UUID; no se comprueba (ver RegisterSupplierPaymentRequest)
-  string payment_reference = 19;              // Obligatoria al registrar con TRANSFER y CHECK (máx. 50)
-  // Sin valor: COST_OF_SALES en compras, ASSET_ACQUISITION en activos, LEASES en alquileres y WORK_SUPPLIES_SERVICES en
-  // los demás gastos.
+  string payment_account_id = 18;             // UUID; not checked (see RegisterSupplierPaymentRequest)
+  string payment_reference = 19;              // Required when recording with TRANSFER and CHECK (max. 50)
+  // No value: COST_OF_SALES in purchases, ASSET_ACQUISITION in assets, LEASES in rents and WORK_SUPPLIES_SERVICES in
+  // the other expenses.
   CostType cost_type = 20;
-  // Parte del importe sin ITBIS que son servicios; el resto son bienes. Vacío: todo en gastos, nada en activos. No se
-  // admite en compras (son productos del catálogo).
+  // Part of the amount without ITBIS that is services; the rest is goods. Empty: everything in expenses, nothing in
+  // assets. Not allowed in purchases (they are catalog products).
   string services_amount = 21;
-  // Lo que se retiene al pagar de contado; solo al registrar con CASH (a crédito se retiene en cada pago).
+  // What is withheld when paying in cash; only when recording with CASH (on credit it is withheld in each payment).
   WithholdingInput withholding = 22;
-  PurchaseTaxes taxes = 23;                   // Opcional
+  PurchaseTaxes taxes = 23;                   // Optional
 }
 
 message CreatePurchaseRequest {
   PurchaseInput purchase = 1;
-  string idempotency_key = 2;                 // UUID obligatorio, uno por intento de formulario
+  string idempotency_key = 2;                 // Required UUID, one per form attempt
 }
 
 message UpdatePurchaseRequest {
   string purchase_id = 1;
   PurchaseInput purchase = 2;
-  int64 version = 3;                          // La de la última ficha leída
+  int64 version = 3;                          // That of the last record read
 }
 
 message GetPurchaseRequest {
@@ -220,20 +222,20 @@ message GetPurchaseRequest {
 
 message ListPurchasesRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  string query = 4;                           // Opcional (máx. 100): número, concepto, proveedor o factura; sin acentos
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Optional (max. 100): number, concept, supplier or invoice; accent-insensitive
   PurchaseType type = 5;
   PurchaseListStatus status = 6;
-  string from = 7;                            // AAAA-MM-DD, inclusive; vacío = sin límite
+  string from = 7;                            // YYYY-MM-DD, inclusive; empty = no limit
   string to = 8;
   PurchaseSort sort = 9;
 }
 
 message PurchaseLine {
-  string product_id = 1;                      // Vacío en activos
-  string product_name = 2;                    // Nombre del producto al guardar; vacío en activos
-  string description = 3;                     // Vacío en compras
+  string product_id = 1;                      // Empty in assets
+  string product_name = 2;                    // Product name when saved; empty in assets
+  string description = 3;                     // Empty in purchases
   string quantity = 4;
   string unit_cost = 5;
   string discount_percent = 6;
@@ -256,11 +258,11 @@ message Expense {
 message PurchaseResponse {
   string id = 1;
   int64 company_id = 2;
-  string number = 3;                          // CMP-000123, correlativo por empresa
+  string number = 3;                          // CMP-000123, sequential per company
   PurchaseType type = 4;
   PurchaseStatus status = 5;
   string supplier_id = 6;
-  string supplier_name = 7;                   // Nombre del proveedor al guardar
+  string supplier_name = 7;                   // Supplier name when saved
   string document_date = 8;
   string supplier_invoice_number = 9;
   ReceiptType receipt_type = 10;
@@ -272,28 +274,28 @@ message PurchaseResponse {
   ReceptionStatus reception_status = 16;
   string warehouse = 17;
   AssetCategory asset_category = 18;
-  Expense expense = 19;                       // Solo gastos
+  Expense expense = 19;                       // Expenses only
   string subtotal = 20;
   string discount = 21;
   string itbis = 22;
   string total = 23;
-  string balance = 24;                        // "0.00" en borradores
-  PurchasePaymentStatus payment_status = 25;  // UNSPECIFIED en borradores
-  string created_by = 26;                     // UUID interno del usuario (User Service)
+  string balance = 24;                        // "0.00" in drafts
+  PurchasePaymentStatus payment_status = 25;  // UNSPECIFIED in drafts
+  string created_by = 26;                     // Internal UUID of the user (User Service)
   google.protobuf.Timestamp created_at = 27;
   google.protobuf.Timestamp updated_at = 28;
   int64 version = 29;
-  SupplierPaymentMethod payment_method = 30;          // UNSPECIFIED a crédito y en las de contado que no lo registraron
-  string payment_account_id = 31;             // Igual que payment_method
+  SupplierPaymentMethod payment_method = 30;          // UNSPECIFIED on credit and in cash ones that did not record it
+  string payment_account_id = 31;             // Same as payment_method
   string payment_reference = 32;
   CostType cost_type = 33;
-  string goods_amount = 34;                   // Bienes, sin ITBIS; goods + services = subtotal - discount
-  string services_amount = 35;                // Servicios, sin ITBIS
-  // Suma de sus notas de crédito y de débito. El total neto es total + debited - credited; lo pagado, ese neto menos el
-  // saldo. Los demás importes son los de la factura y no cambian.
+  string goods_amount = 34;                   // Goods, without ITBIS; goods + services = subtotal - discount
+  string services_amount = 35;                // Services, without ITBIS
+  // Sum of its credit notes and of its debit notes. The net total is total + debited - credited; what was paid, that
+  // net minus the balance. The other amounts are the invoice's and do not change.
   string credited = 36;
   string debited = 37;
-  // Retenido al proveedor en sus pagos: está dentro de lo pagado, pero ese dinero se le debe a la DGII.
+  // Withheld from the supplier in its payments: it is within what was paid, but that money is owed to the DGII.
   string isr_withheld = 38;
   string itbis_withheld = 39;
   PurchaseTaxes taxes = 40;                   // total = subtotal - discount + itbis + selective_tax + other_taxes + legal_tip
@@ -302,8 +304,8 @@ message PurchaseResponse {
 message PurchaseSummary {
   string id = 1;
   string number = 2;
-  string concept = 3;                         // Concepto del gasto o primera línea
-  int32 line_count = 4;                       // 0 en gastos
+  string concept = 3;                         // The expense's concept or the first line
+  int32 line_count = 4;                       // 0 in expenses
   string supplier_id = 5;
   string supplier_name = 6;
   string document_date = 7;
@@ -316,7 +318,7 @@ message PurchaseSummary {
   string debited = 14;
 }
 
-// Sumas sobre todos los registros del filtro (no solo la página), sin borradores y netas de notas de proveedores.
+// Sums over all the records in the filter (not just the page), without drafts and net of supplier notes.
 message PurchaseTotals {
   string purchases = 1;
   string expenses = 2;
@@ -338,18 +340,18 @@ message ListReceptionsRequest {
 }
 
 message ReceptionLineInput {
-  string product_id = 1;                      // UUID de un producto de la compra; sin repetir
-  string quantity = 2;                        // > 0, hasta 4 decimales, sin superar lo pendiente
+  string product_id = 1;                      // UUID of a product of the purchase; no repeats
+  string quantity = 2;                        // > 0, up to 4 decimals, without exceeding what is pending
 }
 
 message RegisterReceptionRequest {
   int64 company_id = 1;
   string purchase_id = 2;
-  string reception_date = 3;                  // AAAA-MM-DD, no posterior a hoy
-  string notes = 4;                           // Opcional (máx. 500)
+  string reception_date = 3;                  // YYYY-MM-DD, not later than today
+  string notes = 4;                           // Optional (max. 500)
   repeated ReceptionLineInput lines = 5;      // 1..200
-  int64 purchase_version = 6;                 // La de la última lectura
-  string idempotency_key = 7;                 // UUID obligatorio, uno por intento de formulario
+  int64 purchase_version = 6;                 // The one from the last read
+  string idempotency_key = 7;                 // Required UUID, one per form attempt
 }
 
 message ReceptionLine {
@@ -360,15 +362,15 @@ message ReceptionLine {
 
 message Reception {
   string id = 1;
-  string number = 2;                          // RCP-000123, correlativo por empresa
+  string number = 2;                          // RCP-000123, sequential per company
   string reception_date = 3;
   string notes = 4;
   repeated ReceptionLine lines = 5;
-  string created_by = 6;                      // Nombre visible del autor
+  string created_by = 6;                      // Author's display name
   google.protobuf.Timestamp created_at = 7;
 }
 
-// Un producto de la compra, sumando todas sus líneas.
+// A product of the purchase, adding up all its lines.
 message ReceptionProduct {
   string product_id = 1;
   string product_name = 2;
@@ -382,7 +384,7 @@ message PurchaseReceptions {
   ReceptionStatus reception_status = 2;
   int64 purchase_version = 3;
   repeated ReceptionProduct products = 4;
-  repeated Reception receptions = 5;          // Vacío si se recibió completa al registrarla
+  repeated Reception receptions = 5;          // Empty if it was fully received when recorded
 }
 
 message RegisterReceptionResponse {
@@ -390,30 +392,30 @@ message RegisterReceptionResponse {
   PurchaseReceptions detail = 2;
 }
 
-// Por qué se retiene al pagar a un proveedor. ISR_*: porcentaje de los servicios sin ITBIS. ITBIS_*: porcentaje del ITBIS
-// facturado. Las tasas, en ListWithholdingRates.
+// Why something is withheld when paying a supplier. ISR_*: percentage of the services without ITBIS. ITBIS_*: percentage
+// of the ITBIS invoiced. The rates, in ListWithholdingRates.
 enum WithholdingConcept {
-  WITHHOLDING_CONCEPT_UNSPECIFIED = 0;        // No se retiene
-  WITHHOLDING_CONCEPT_ISR_RENT = 1;           // 01 del 606: alquileres
-  WITHHOLDING_CONCEPT_ISR_FEES = 2;           // 02: honorarios por servicios
-  WITHHOLDING_CONCEPT_ISR_OTHER = 3;          // 03: otras rentas
-  WITHHOLDING_CONCEPT_ISR_TECHNICAL = 4;      // 04: rentas presuntas (servicios técnicos)
-  WITHHOLDING_CONCEPT_ITBIS_INDIVIDUAL = 5;   // Persona física, proveedor informal o RST
-  WITHHOLDING_CONCEPT_ITBIS_PROFESSIONAL = 6; // Servicios profesionales y alquiler de equipos entre empresas
-  WITHHOLDING_CONCEPT_ITBIS_SECURITY = 7;     // Seguridad y vigilancia
+  WITHHOLDING_CONCEPT_UNSPECIFIED = 0;        // Nothing is withheld
+  WITHHOLDING_CONCEPT_ISR_RENT = 1;           // 01 of the 606: rents
+  WITHHOLDING_CONCEPT_ISR_FEES = 2;           // 02: fees for services
+  WITHHOLDING_CONCEPT_ISR_OTHER = 3;          // 03: other income
+  WITHHOLDING_CONCEPT_ISR_TECHNICAL = 4;      // 04: presumed income (technical services)
+  WITHHOLDING_CONCEPT_ITBIS_INDIVIDUAL = 5;   // Natural person, informal supplier or RST
+  WITHHOLDING_CONCEPT_ITBIS_PROFESSIONAL = 6; // Professional services and equipment rental between companies
+  WITHHOLDING_CONCEPT_ITBIS_SECURITY = 7;     // Security and surveillance
 }
 
-// Concepto y base de cada impuesto, o ninguno de los dos. El importe lo calcula el servicio.
+// Concept and base of each tax, or neither. The service calculates the amount.
 message WithholdingInput {
   WithholdingConcept isr_concept = 1;
-  string isr_base = 2;                        // > 0 y <= servicios sin ITBIS que faltan por retener
+  string isr_base = 2;                        // > 0 and <= services without ITBIS still to be withheld on
   WithholdingConcept itbis_concept = 3;
-  string itbis_base = 4;                      // > 0 y <= ITBIS facturado que falta por retener
+  string itbis_base = 4;                      // > 0 and <= ITBIS invoiced still to be withheld on
 }
 
 message Withholding {
-  WithholdingConcept isr_concept = 1;         // UNSPECIFIED: no se retuvo ISR
-  string isr_rate = 2;                        // Porcentaje aplicado; vacío sin concepto
+  WithholdingConcept isr_concept = 1;         // UNSPECIFIED: no ISR was withheld
+  string isr_rate = 2;                        // Percentage applied; empty without a concept
   string isr_base = 3;
   string isr_amount = 4;
   WithholdingConcept itbis_concept = 5;
@@ -423,7 +425,7 @@ message Withholding {
 }
 
 enum SupplierNoteKind {
-  SUPPLIER_NOTE_KIND_UNSPECIFIED = 0;         // Inválido
+  SUPPLIER_NOTE_KIND_UNSPECIFIED = 0;         // Invalid
   SUPPLIER_NOTE_KIND_CREDIT = 1;              // B04 o E34
   SUPPLIER_NOTE_KIND_DEBIT = 2;               // B03 o E33
 }
@@ -433,40 +435,40 @@ message ListSupplierNotesRequest {
   string purchase_id = 2;
 }
 
-// Los importes son los que trae el documento del proveedor.
+// The amounts are those on the supplier's document.
 message RegisterSupplierNoteRequest {
   int64 company_id = 1;
-  string purchase_id = 2;                     // Un registro con NCF
+  string purchase_id = 2;                     // A record with an NCF
   SupplierNoteKind kind = 3;
-  string ncf = 4;                             // De la serie de su tipo; no se repite por proveedor
-  string note_date = 5;                       // >= document_date y <= hoy
-  string reason = 6;                          // Obligatorio (máx. 500)
-  string goods_amount = 7;                    // Sin ITBIS; vacío = 0. goods + services > 0
+  string ncf = 4;                             // From its type's series; it is not repeated per supplier
+  string note_date = 5;                       // >= document_date and <= today
+  string reason = 6;                          // Required (max. 500)
+  string goods_amount = 7;                    // Without ITBIS; empty = 0. goods + services > 0
   string services_amount = 8;
-  string itbis = 9;                           // Vacío = 0
-  // Mercancía devuelta: solo en una nota de crédito de una compra, sin superar lo recibido. Sale de las existencias.
+  string itbis = 9;                           // Empty = 0
+  // Returned goods: only on a credit note of a purchase, without exceeding what was received. They leave the stock.
   repeated ReceptionLineInput returned = 10;
-  // Obligatorios si la nota mueve dinero; si no, no se admiten. Una de crédito devuelve lo que supere el saldo; una de
-  // débito se paga en el momento si el registro es de contado.
+  // Required if the note moves money; otherwise, not allowed. A credit one refunds what exceeds the balance; a debit
+  // one is paid on the spot if the record is a cash one.
   SupplierPaymentMethod payment_method = 11;
   string payment_account_id = 12;
-  string payment_reference = 13;              // Obligatoria con TRANSFER y CHECK (máx. 50)
-  int64 purchase_version = 14;                // La de la última lectura
-  string idempotency_key = 15;                // UUID obligatorio, uno por intento de formulario
-  AddedTaxes taxes = 16;                      // Vacío = 0. Una de crédito no supera lo que queda de cada uno
+  string payment_reference = 13;              // Required with TRANSFER and CHECK (max. 50)
+  int64 purchase_version = 14;                // The one from the last read
+  string idempotency_key = 15;                // Required UUID, one per form attempt
+  AddedTaxes taxes = 16;                      // Empty = 0. A credit one does not exceed what is left of each
 }
 
-// Lo que un documento suma a su total además del importe y su ITBIS, en las columnas del 606.
+// What a document adds to its total besides the amount and its ITBIS, in the 606's columns.
 message AddedTaxes {
-  string selective_tax = 1;                   // Impuesto selectivo al consumo
-  string other_taxes = 2;                     // Otros impuestos o tasas
-  string legal_tip = 3;                       // Propina legal
+  string selective_tax = 1;                   // Selective consumption tax
+  string other_taxes = 2;                     // Other taxes or fees
+  string legal_tip = 3;                       // Legal tip
 }
 
-// Inmutable.
+// Immutable.
 message SupplierNote {
   string id = 1;
-  string number = 2;                          // NPR-000123, correlativo por empresa
+  string number = 2;                          // NPR-000123, sequential per company
   SupplierNoteKind kind = 3;
   string ncf = 4;
   string note_date = 5;
@@ -475,25 +477,25 @@ message SupplierNote {
   string services_amount = 8;
   string itbis = 9;
   string total = 10;
-  string settled = 11;                        // Dinero que movió; "0.00" si solo cambió el saldo
-  SupplierPaymentMethod payment_method = 12;  // UNSPECIFIED sin dinero de por medio
+  string settled = 11;                        // Money it moved; "0.00" if only the balance changed
+  SupplierPaymentMethod payment_method = 12;  // UNSPECIFIED with no money involved
   string payment_account_id = 13;
   string payment_reference = 14;
   repeated ReceptionLine returned = 15;
-  string created_by = 16;                     // Nombre visible del autor
+  string created_by = 16;                     // Author's display name
   google.protobuf.Timestamp created_at = 17;
-  AddedTaxes taxes = 18;                      // Dentro de total
+  AddedTaxes taxes = 18;                      // Included in total
 }
 
 message ReturnableProduct {
   string product_id = 1;
   string product_name = 2;
-  string quantity = 3;                        // Recibido menos devuelto
+  string quantity = 3;                        // Received minus returned
 }
 
 message SupplierNotes {
   string purchase_id = 1;
   int64 purchase_version = 2;
-  repeated SupplierNote notes = 3;            // De la primera a la última
-  repeated ReturnableProduct returnable = 4;  // Solo compras con mercancía recibida
+  repeated SupplierNote notes = 3;            // From first to last
+  repeated ReturnableProduct returnable = 4;  // Only purchases with goods received
 }

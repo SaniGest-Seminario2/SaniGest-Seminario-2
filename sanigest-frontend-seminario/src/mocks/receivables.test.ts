@@ -5,7 +5,7 @@ import { apiUrl, server } from '@/test/server'
 import { resetCustomersMock } from './customers'
 import { createReceivablesHandlers, RECEIVABLES_SEED, resetReceivablesMock } from './receivables'
 
-/** Fecha fija: el mock fecha sus datos y calcula la antigüedad respecto de ella. */
+/** Fixed date: the mock dates its data and calculates the aging relative to it. */
 const NOW = new Date('2026-12-23T15:00:00Z')
 const TODAY = '2026-12-23'
 
@@ -45,7 +45,7 @@ describe('mock de cuentas por cobrar', () => {
       expect((await list(`?aging=${aging}`)).totalElements, aging).toBeGreaterThanOrEqual(2)
     }
     expect(all.items.filter((r) => r.customerId === SARAI).length).toBeGreaterThan(1)
-    // Por vencimiento ascendente.
+    // By due date ascending.
     const dates = all.items.map((r) => r.dueDate)
     expect(dates).toEqual([...dates].sort())
   })
@@ -55,7 +55,7 @@ describe('mock de cuentas por cobrar', () => {
     expect((await list('?status=PAID')).totalElements).toBe(2)
     const overdue = await list('?status=OVERDUE')
     expect(overdue.items.every((r) => r.daysOverdue > 0 && r.dueDate < TODAY)).toBe(true)
-    // La que vence hoy está al día.
+    // The one due today is up to date.
     const dueToday = (await list('?size=100')).items.find((r) => r.dueDate === TODAY)
     expect(dueToday?.daysOverdue).toBe(0)
   })
@@ -127,7 +127,7 @@ describe('mock de cuentas por cobrar', () => {
   })
 })
 
-/** El servidor calcula la antigüedad; el mock la replica con esta lógica (la pantalla no la usa). */
+/** The server calculates the aging; the mock replicates it with this logic (the screen does not use it). */
 describe('antigüedad y vencida', () => {
   it.each([
     { label: 'vence hoy', due: '2026-12-23', days: 0, bucket: 'CURRENT', overdue: false },

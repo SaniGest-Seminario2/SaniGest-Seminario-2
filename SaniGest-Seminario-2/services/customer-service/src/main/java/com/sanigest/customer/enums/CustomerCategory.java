@@ -1,6 +1,6 @@
 package com.sanigest.customer.enums;
 
-/** Segmento comercial del cliente. */
+/** The customer's business segment. */
 public enum CustomerCategory {
     REGULAR, FREQUENT, WHOLESALE, CORPORATE
 }

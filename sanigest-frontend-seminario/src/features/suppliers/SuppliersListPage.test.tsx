@@ -22,7 +22,7 @@ afterAll(() => server.close())
 
 const FULL_ACCESS = ['SUPPLIERS_READ', 'SUPPLIERS_CREATE', 'SUPPLIERS_UPDATE']
 
-/** Mock sin latencia; guarda los parámetros de cada GET para comprobar qué se pidió al servidor. */
+/** Mock without latency; it stores the parameters of each GET to check what was requested from the server. */
 function useMock(permissions: string[] = FULL_ACCESS) {
   const requests: URLSearchParams[] = []
   server.use(

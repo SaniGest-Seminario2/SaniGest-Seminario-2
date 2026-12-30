@@ -27,8 +27,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * {@code POST} y {@code GET /companies/{companyId}/suppliers}, y {@code GET} y {@code PUT} por id, contra un Purchasing
- * Service gRPC simulado: forma de la solicitud, valores por defecto, reenvío del header Authorization, mapeo de la respuesta y de los errores.
+ * {@code POST} and {@code GET /companies/{companyId}/suppliers}, and {@code GET} and {@code PUT} by id, against a simulated gRPC Purchasing
+ * Service: form of the request, default values, forwarding of the Authorization header, mapping of the response and of the errors.
  */
 class SupplierGatewayControllerTest {
 
@@ -290,7 +290,7 @@ class SupplierGatewayControllerTest {
                 .jsonPath("$.data").isEqualTo("version: Debe ser un número entero");
         }
         assertTrue(updated.isEmpty());
-        // La versión solo existe en la edición.
+        // The version only exists when editing.
         post("/companies/10/suppliers", Map.of("name", "Sol", "version", 1)).expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("version: campo no permitido");
     }

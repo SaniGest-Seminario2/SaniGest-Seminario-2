@@ -3,10 +3,10 @@ package com.sanigest.billing.dtos;
 import java.time.LocalDate;
 
 /**
- * Rango de comprobantes de una serie.
+ * Receipt range of a series.
  *
- * @param next      próximo número que se emitirá
- * @param rangeEnd  último número autorizado; {@code null} sin rango cargado
- * @param expiresOn {@code null} si no vence
+ * @param next      next number to be issued
+ * @param rangeEnd  last authorized number; {@code null} without a loaded range
+ * @param expiresOn {@code null} if it does not expire
  */
 public record FiscalSequence(String series, long next, Long rangeEnd, LocalDate expiresOn) {}

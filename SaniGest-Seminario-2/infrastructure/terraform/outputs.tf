@@ -23,7 +23,7 @@ output "github_deploy_role_arn" {
   value = aws_iam_role.github_deploy.arn
 }
 
-# Variables del repositorio que esperan los workflows (Settings → Secrets and variables → Actions → Variables).
+# Repository variables the workflows expect (Settings → Secrets and variables → Actions → Variables).
 output "github_variables" {
   value = {
     AWS_REGION          = var.region

@@ -4,15 +4,15 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Opciones de una suscripción de {@link MessagingService#subscribeRecords}.
+ * Options of a {@link MessagingService#subscribeRecords} subscription.
  *
- * @param pollTimeout          espera máxima de cada {@code poll}; también acota cuánto tarda en notarse el cierre
- * @param initialBackoff       primera espera tras un fallo de un registro
- * @param maxBackoff           espera máxima; debe ser menor que {@code max.poll.interval.ms}
- * @param maxImmediateAttempts fallos consecutivos del mismo registro antes de considerar la partición
- *                             suspendida (se registra con nivel SEVERE). No descarta el registro: se sigue
- *                             reintentando con {@code maxBackoff}.
- * @param closeTimeout         espera máxima para terminar el registro en curso y cerrar el consumidor
+ * @param pollTimeout maximum wait of each {@code poll}; it also bounds how long the shutdown takes to be noticed
+ * @param initialBackoff       first wait after a record's failure
+ * @param maxBackoff           maximum wait; must be lower than {@code max.poll.interval.ms}
+ * @param maxImmediateAttempts consecutive failures of the same record before considering the partition suspended
+ * (logged at SEVERE level). It does not discard the record: it keeps
+ *                             retrying with {@code maxBackoff}.
+ * @param closeTimeout         maximum wait to finish the record in progress and close the consumer
  */
 public record ConsumerOptions(
     Duration pollTimeout,
@@ -34,7 +34,7 @@ public record ConsumerOptions(
         }
     }
 
-    /** poll 500 ms, backoff 1 s a 30 s, 3 intentos inmediatos, cierre 10 s. */
+    /** poll 500 ms, backoff 1 s to 30 s, 3 immediate attempts, close 10 s. */
     public static ConsumerOptions defaults() {
         return new ConsumerOptions(Duration.ofMillis(500), Duration.ofSeconds(1), Duration.ofSeconds(30), 3,
             Duration.ofSeconds(10));

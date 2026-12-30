@@ -21,8 +21,8 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * Recordatorios de cobro por correo: autoriza ({@code RECEIVABLES_MANAGE}: OWNER, ADMIN y ACCOUNTANT), comprueba el plan y
- * busca el correo del cliente <b>fuera</b> de la transacción; después delega en {@link CollectionReminderService}.
+ * Payment reminders by email: it authorizes ({@code RECEIVABLES_MANAGE}: OWNER, ADMIN and ACCOUNTANT), checks the plan and
+ * looks up the customer's email <b>outside</b> the transaction; then it delegates to {@link CollectionReminderService}.
  */
 @Component
 public class CollectionReminderFacade {
@@ -68,7 +68,7 @@ public class CollectionReminderFacade {
         return new ReminderSchedule(settings.days(companyId), senders.forReminders(companyId, authorization).isPresent());
     }
 
-    /** @param days vacío los desactiva, algo que se puede hacer con cualquier plan */
+    /** @param days empty turns them off, which can be done on any plan */
     public ReminderSchedule updateSchedule(long companyId, List<Integer> days, String authorization) {
         if (!ReminderSettings.ALLOWED_DAYS.containsAll(days)) throw invalid(INVALID_DAYS);
         var actor = currentUser.resolve(authorization);

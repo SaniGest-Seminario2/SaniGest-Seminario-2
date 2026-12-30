@@ -21,26 +21,26 @@ const t = translator('ledger')
 const common = translator('common')
 
 type Props = {
-  /** El formulario del pago o de la compra, visto solo por estos campos. */
+  /** The payment's or purchase's form, seen only through these fields. */
   control: Control<WithholdingValues>
   setValue: UseFormSetValue<WithholdingValues>
-  /** Fecha del pago: decide las tasas. */
+  /** Payment date: it decides the rates. */
   date: string
-  /** Lo que salda este pago, con lo retenido. */
+  /** What this payment settles, including what is withheld. */
   amount: string
-  /** Bases que se proponen al elegir un concepto. */
+  /** Bases that are proposed when choosing a concept. */
   proposed: Bases
   available: Bases
-  /** El concepto que ya usó otro pago de la misma factura. */
+  /** The concept another payment of the same invoice already used. */
   usedIsrConcept?: IsrConcept | null
-  /** RNC (9 dígitos) o cédula (11); `null` si no se conoce. */
+  /** RNC (9 digits) or national ID (11); `null` if it is not known. */
   supplierTaxId: string | null
   ncf: string | null
   hint?: string
   disabled?: boolean
 }
 
-/** Retención de ISR e ITBIS a un proveedor: concepto, base editable y lo que recibe. */
+/** ISR and ITBIS withholding from a supplier: concept, editable base and what they receive. */
 export function WithholdingFields({ hint, disabled, ...props }: Props) {
   const withholds = useWatch({ control: props.control, name: 'withholds' })
   return (
@@ -75,12 +75,12 @@ function Taxes({ control, setValue, date, amount, proposed, available, usedIsrCo
   const itbisConcepts = itbisConceptsFor(supplier)
   const allowed = itbisConcept === '' || itbisConcepts.includes(itbisConcept)
 
-  // La base sigue al concepto y al monto del pago; se puede corregir después.
+  // The base follows the concept and the payment's amount; it can be corrected afterwards.
   const propose = useEffectEvent((field: 'withholding.isrBase' | 'withholding.itbisBase', base: string) =>
     setValue(field, base, { shouldDirty: true, shouldValidate: true }))
   useEffect(() => { if (isrConcept !== '') propose('withholding.isrBase', proposed.isr) }, [isrConcept, proposed.isr])
   useEffect(() => { if (itbisConcept !== '') propose('withholding.itbisBase', proposed.itbis) }, [itbisConcept, proposed.itbis])
-  // Al cambiar la fecha o el NCF, el concepto elegido puede dejar de aplicar.
+  // When the date or the NCF changes, the chosen concept may stop applying.
   const clearItbis = useEffectEvent(() => setValue('withholding.itbisConcept', '', { shouldDirty: true }))
   useEffect(() => { if (!allowed) clearItbis() }, [allowed])
 

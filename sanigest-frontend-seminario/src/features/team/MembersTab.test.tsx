@@ -32,13 +32,13 @@ function renderMembers(path = '/team/members') {
 
 const rowOf = async (text: RegExp) => (await screen.findByText(text)).closest('tr') as HTMLElement
 
-/** Abre "Ver detalle" de la fila y devuelve el diálogo. */
+/** Opens the row's "Ver detalle" and returns the dialog. */
 async function openDetail(text: RegExp) {
   await userEvent.click(within(await rowOf(text)).getByRole('button', { name: 'Ver detalle' }))
   return screen.findByRole('dialog')
 }
 
-/** Las acciones viven en el detalle (como en la maqueta). */
+/** The actions live in the detail (as in the mockup). */
 async function openAction(text: RegExp, action: string) {
   const detail = await openDetail(text)
   await userEvent.click(within(detail).getByRole('button', { name: action }))
@@ -71,7 +71,7 @@ describe('MembersTab', () => {
     renderMembers()
     const row = await rowOf(/^Ana Martínez$/)
     expect(within(row).getByText('ana@pyme.do')).toBeTruthy()
-    // Sin perfil (servicio de usuarios caído) la fila se muestra igual, con "—" en el correo.
+    // Without a profile (user service down) the row is shown anyway, with "—" in the email.
     expect(within(await rowOf(/Miembro · /)).getByText('—')).toBeTruthy()
   })
 
@@ -86,7 +86,7 @@ describe('MembersTab', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?q=ana'))
     await waitFor(() => expect(urls.at(-1)?.searchParams.get('q')).toBe('ana'))
     expect(urls.at(-1)?.searchParams.get('page')).toBe('0')
-    // Una sola consulta con el texto final, no una por tecla.
+    // A single query with the final text, not one per keystroke.
     expect(urls.filter((u) => u.searchParams.has('q'))).toHaveLength(1)
 
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Buscar usuario' }))
@@ -125,7 +125,7 @@ describe('MembersTab', () => {
       return ok(member(ANA, 'VIEWER'))
     }))
     renderMembers()
-    // Un ADMIN no puede asignar ADMIN ni administrarse a sí mismo.
+    // An ADMIN can neither assign ADMIN nor manage themselves.
     const self = await openDetail(/^Tú$/)
     expect(within(self).queryByRole('button', { name: 'Cambiar rol' })).toBeNull()
     await userEvent.click(within(self).getByText('Cerrar', { selector: 'button' }))

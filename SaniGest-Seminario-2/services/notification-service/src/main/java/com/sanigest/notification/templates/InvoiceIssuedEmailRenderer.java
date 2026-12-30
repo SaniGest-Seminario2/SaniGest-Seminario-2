@@ -39,12 +39,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Prepara el correo de una factura emitida (INVOICE_ISSUED por EMAIL) a partir del snapshot guardado del evento.
- * <b>No envía</b> ni cambia estados. No hay secretos: el correo es un resumen de la factura, con el sello de la DGII si es
- * electrónica.
+ * Prepares the email of an issued invoice (INVOICE_ISSUED by EMAIL) from the event's stored snapshot. <b>It does not
+ * send</b> or change statuses. There are no secrets: the email is a summary of the invoice, with the DGII's stamp if it is
+ * electronic.
  * <p>
- * Valida el snapshot (y su consistencia con la notificación) antes de renderizar. Los logs solo llevan
- * notificationId, plantilla y motivo.
+ * It validates the snapshot (and its consistency with the notification) before rendering. The logs only carry
+ * notificationId, template and reason.
  */
 @Component
 public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
@@ -121,7 +121,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
             qrUrl == null ? null : new RenderedEmail.InlineImage(QR_CONTENT_ID, QrCode.png(qrUrl)));
     }
 
-    /** Variables de {@code invoice-issued} v1 desde el snapshot, ya formateadas. */
+    /** Variables of {@code invoice-issued} v1 from the snapshot, already formatted. */
     static Map<String, Object> variables(NotificationDeliveryData n, Locale locale, ZoneId zone) {
         JsonNode t = read(n, InvoiceIssuedEventValidator.SOURCE_SERVICE);
         String invoiceId = text(t, "invoiceId");
@@ -168,7 +168,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         return v;
     }
 
-    /** Lo que falte del sello no se muestra. */
+    /** What is missing from the stamp is not shown. */
     private static void putSeal(Map<String, Object> v, JsonNode electronic, ZoneId zone) {
         if (electronic.path("simulated").asBoolean(false)) v.put("testNotice", TEST_NOTICE);
         String code = optional(electronic, "securityCode");
@@ -188,7 +188,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         }
     }
 
-    /** {@code RNC 131-00000-9} o {@code Cédula 001-0000000-1}, como en la factura impresa. */
+    /** {@code RNC 131-00000-9} or {@code Cédula 001-0000000-1}, as on the printed invoice. */
     static String taxId(String digits) {
         int last = digits.length() - 1;
         return (digits.length() == 11 ? "Cédula " : "RNC ") + digits.substring(0, 3) + "-" + digits.substring(3, last)
@@ -232,7 +232,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         }
     }
 
-    /** Nombre apto para el asunto y el cuerpo: sin caracteres de control ni secuencias que el asunto rechaza. */
+    /** Name suitable for the subject and the body: without control characters or sequences the subject rejects. */
     static String safeName(String value) {
         String stripped = value.strip();
         if (stripped.isEmpty() || CONTROL.matcher(stripped).find() || !EmailSubjectPolicy.isSafeFragment(stripped)) {
@@ -262,7 +262,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         }
     }
 
-    /** {@code 1234.5} → {@code RD$ 1,234.50}: separadores fijos, como en la factura impresa. */
+    /** {@code 1234.5} → {@code RD$ 1,234.50}: fixed separators, as on the printed invoice. */
     static String money(String amount) {
         BigDecimal value;
         try {

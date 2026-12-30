@@ -21,16 +21,16 @@ import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Filtros de cuentas por cobrar sobre las facturas. Siempre por {@code companyId}, y solo emitidas a crédito y saldos
- * iniciales. Vencida y
- * antigüedad se expresan como rangos de {@code due_date} respecto de {@code query.today()} (sin aritmética de fechas en
- * SQL, así usan el índice).
+ * Accounts receivable filters on invoices. Always by {@code companyId}, and only those issued on credit and opening
+ * balances. Overdue and
+ * aging are expressed as ranges of {@code due_date} relative to {@code query.today()} (no date arithmetic in SQL, so
+ * they use the index).
  */
 public final class ReceivableSpecifications {
 
     private ReceivableSpecifications() {}
 
-    /** Las filas del listado: alcance más estado, antigüedad y rango de vencimiento. */
+    /** The list's rows: scope plus status, aging and due date range. */
     public static Specification<Invoice> matching(ReceivableQuery query) {
         return (root, criteria, cb) -> {
             var predicates = scopePredicates(query, root, cb);
@@ -57,18 +57,18 @@ public final class ReceivableSpecifications {
     }
 
     /**
-     * Alcance de "Cobrado en el período": empresa, emitidas a crédito, cliente y búsqueda. Estado, antigüedad y
-     * vencimiento no lo acotan.
+     * Scope of "Cobrado en el período": company, issued on credit, customer and search. Status, aging and due
+     * date do not narrow it.
      */
     public static Specification<Invoice> scope(ReceivableQuery query) {
         return (root, criteria, cb) -> cb.and(scopePredicates(query, root, cb).toArray(Predicate[]::new));
     }
 
-    /** {@code dueDate} en el tramo: días de atraso = hoy − vencimiento. */
+    /** {@code dueDate} in the bucket: days overdue = today − due date. */
     public static Predicate inAging(ReceivableAging aging, Path<LocalDate> dueDate, LocalDate today,
             CriteriaBuilder cb) {
         var bounds = new ArrayList<Predicate>();
-        // Más días de atraso = vencimiento más antiguo: maxDays da el límite inferior del vencimiento.
+        // More days overdue = older due date: maxDays gives the lower limit of the due date.
         if (aging.maxDays() != Integer.MAX_VALUE) {
             bounds.add(cb.greaterThanOrEqualTo(dueDate, today.minusDays(aging.maxDays())));
         }

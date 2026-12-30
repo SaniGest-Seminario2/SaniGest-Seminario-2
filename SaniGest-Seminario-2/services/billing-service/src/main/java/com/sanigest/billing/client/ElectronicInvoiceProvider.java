@@ -5,31 +5,32 @@ import com.sanigest.billing.dtos.ElectronicInvoiceResult;
 import com.sanigest.billing.entity.VoidedRange;
 
 /**
- * Quien firma la factura electrónica, la envía a la DGII y consulta el resultado. Cambiar de proveedor es escribir otra
- * implementación y elegirla en {@code billing.electronic.provider}: ninguna otra clase lo conoce.
+ * Whoever signs the electronic invoice, sends it to the DGII and queries the result. Changing provider means writing
+ * another implementation and choosing it in {@code billing.electronic.provider}: no other class knows about it.
  * <p>
- * Llamadas remotas: siempre fuera de la transacción. Un envío puede repetirse si se perdió la respuesta, así que
- * {@link #submit} debe ser idempotente por e-NCF.
+ * Remote calls: always outside the transaction. A submission may be repeated if the response was lost, so
+ * {@link #submit} must be idempotent by e-NCF.
  */
 public interface ElectronicInvoiceProvider {
 
-    /** Con {@code true}, las facturas se marcan sin validez fiscal. */
+    /** With {@code true}, the invoices are marked as having no fiscal validity. */
     boolean simulated();
 
-    /** @throws ElectronicProviderUnavailableException si no hay respuesta; se reintenta más tarde */
+    /** @throws ElectronicProviderUnavailableException if there is no answer; it is retried later */
     ElectronicInvoiceResult submit(ElectronicInvoiceDocument document);
 
     /**
-     * Resultado de un envío que quedó en proceso ({@code document.trackId()}).
+     * Result of a submission that was left in process ({@code document.trackId()}).
      *
-     * @throws ElectronicProviderUnavailableException si no hay respuesta; se reintenta más tarde
+     * @throws ElectronicProviderUnavailableException if there is no answer; it is retried later
      */
     ElectronicInvoiceResult status(ElectronicInvoiceDocument document);
 
     /**
-     * Comunica que unos e-NCF no se usarán. Se repite mientras el resultado no sea final: debe ser idempotente por rango.
+     * Reports that some e-NCFs will not be used. It is repeated while the result is not final: it must be idempotent by
+     * range.
      *
-     * @throws ElectronicProviderUnavailableException si no hay respuesta; se reintenta más tarde
+     * @throws ElectronicProviderUnavailableException if there is no answer; it is retried later
      */
     ElectronicVoidResult voidRange(VoidedRange range);
 }

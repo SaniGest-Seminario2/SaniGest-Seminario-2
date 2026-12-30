@@ -12,10 +12,10 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Registra eventos en {@code outbox_events} dentro de la transacción de negocio en curso: el evento existe si y
- * solo si la transacción se confirma. No habla con Kafka; {@link OutboxRelay} publica después.
+ * Records events in {@code outbox_events} within the business transaction in progress: the event exists if and
+ * only if the transaction commits. It does not talk to Kafka; {@link OutboxRelay} publishes later.
  * <p>
- * Exige una transacción activa: llamarlo fuera de una falla en lugar de guardar el evento por separado.
+ * Requires an active transaction: calling it outside one fails instead of saving the event separately.
  */
 public class OutboxWriter {
 
@@ -26,8 +26,8 @@ public class OutboxWriter {
     private final Clock clock;
 
     /**
-     * @param mapper mapper propio de eventos, independiente de {@code spring.jackson.*}: fechas ISO-8601, UUID como
-     *               texto y componentes de record como propiedades
+     * @param mapper the events' own mapper, independent of {@code spring.jackson.*}: ISO-8601 dates, UUIDs as text
+     * and record components as properties
      */
     public OutboxWriter(OutboxRepository repository, JsonMapper mapper, Clock clock) {
         this.repository = Objects.requireNonNull(repository, "repository");
@@ -36,10 +36,10 @@ public class OutboxWriter {
     }
 
     /**
-     * Serializa y guarda el evento en estado PENDING. Una violación de la base (p. ej. un {@code eventId} repetido)
-     * se propaga y revierte la transacción completa.
+     * Serializes and saves the event in PENDING status. A database violation (e.g. a repeated {@code eventId}) is
+     * propagated and rolls back the whole transaction.
      *
-     * @throws IllegalStateException si no hay una transacción activa o el payload no se puede serializar
+     * @throws IllegalStateException if there is no active transaction or the payload cannot be serialized
      */
     public void append(OutboxMessage message) {
         Objects.requireNonNull(message, "message");
@@ -59,7 +59,7 @@ public class OutboxWriter {
             }
             return json;
         } catch (JacksonException e) {
-            // Sin el mensaje de Jackson: podría incluir fragmentos del payload.
+            // Without Jackson's message: it could include fragments of the payload.
             throw new IllegalStateException("No se pudo serializar el evento " + message.eventType());
         }
     }

@@ -1,7 +1,7 @@
 name: Infra checks
 
-# Revisa lo que CI no compila: los propios workflows, scripts de shell, Docker Compose, Caddy y Terraform. No accede a
-# AWS ni usa credenciales.
+# Reviews what CI does not compile: the workflows themselves, shell scripts, Docker Compose, Caddy and Terraform. It
+# does not access AWS or use credentials.
 on:
   pull_request:
     branches: [main, release-dev]
@@ -51,7 +51,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # SC2337 (grep -q con pipefail): las salidas de kcadm que se filtran son de una línea; no hay carrera real.
+      # SC2337 (grep -q with pipefail): the kcadm outputs that are filtered are a single line; there is no real race.
       - name: ShellCheck
         run: |
           source .github/scripts/log.sh
@@ -103,7 +103,7 @@ jobs:
       - name: Formato
         run: terraform fmt -check -diff -recursive
 
-      # -backend=false: no lee el estado remoto, así que no necesita credenciales.
+      # -backend=false: it does not read the remote state, so it needs no credentials.
       - name: Validar
         run: |
           for dir in . bootstrap; do

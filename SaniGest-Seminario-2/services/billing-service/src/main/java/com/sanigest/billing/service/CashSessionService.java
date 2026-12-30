@@ -49,15 +49,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Persistencia de caja. Sin llamadas remotas: identidad y autorización las resuelve {@link CashSessionFacade} antes de
- * abrir la transacción. Un cobro en caja escribe juntos los cobros de factura ({@code invoice_payments}, uno por medio
- * con importe aplicado), el nuevo saldo de la factura, el cobro en caja y los totales del turno: si algo falla, no queda
- * nada a medias.
+ * Cash register persistence. No remote calls: {@link CashSessionFacade} resolves identity and authorization before
+ * opening the transaction. A register collection writes together the invoice payments ({@code invoice_payments}, one per
+ * method with an applied amount), the invoice's new balance, the register collection and the shift's totals: if
+ * something fails, nothing is left halfway.
  */
 @Service
 public class CashSessionService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa o de otro cajero (sin permiso para verlo). */
+    /** Same message if it does not exist, or if it belongs to another company or to another cashier (without permission to see it). */
     public static final String NOT_FOUND = "El turno de caja no existe en la empresa";
     static final String NO_OPEN_SESSION = "No tienes un turno de caja abierto";
     static final String ALREADY_OPEN = "Ya tienes un turno de caja abierto";
@@ -99,7 +99,7 @@ public class CashSessionService {
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NO_OPEN_SESSION));
     }
 
-    /** {@code cashierId} {@code null} = puede ver los de todos; si no, solo los suyos. */
+    /** {@code cashierId} {@code null} = can see everyone's; otherwise, only theirs. */
     @Transactional(readOnly = true)
     public CashSessionDetail get(long companyId, UUID sessionId, UUID onlyCashier) {
         var session = sessions.findByCompanyIdAndId(companyId, sessionId)
@@ -112,8 +112,8 @@ public class CashSessionService {
     }
 
     /**
-     * El turno abierto del cajero, bloqueado, para una venta o devolución en efectivo; vacío si no tiene. Se pide antes
-     * de bloquear la factura: el mismo orden que {@link #collect}.
+     * The cashier's open shift, locked, for a cash sale or refund; empty if they have none. It is requested before
+     * locking the invoice: the same order as {@link #collect}.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<CashSession> openForCash(long companyId, UUID cashierId, PaymentMethod method) {
@@ -121,8 +121,8 @@ public class CashSessionService {
     }
 
     /**
-     * Suma al turno una venta de contado en efectivo. Una con fecha anterior a la apertura registra una venta pasada: su
-     * dinero no está en la caja que se cuenta.
+     * Adds a cash sale paid in cash to the shift. One dated before the opening records a past sale: its money is not in
+     * the register being counted.
      */
     void cashSale(CashSession session, Invoice invoice) {
         if (invoice.getIssueDate().isBefore(session.getOpenedAt().atZone(ZONE).toLocalDate())) return;
@@ -131,9 +131,9 @@ public class CashSessionService {
     }
 
     /**
-     * Suma al turno un cobro en efectivo hecho desde Cuentas por cobrar: ese dinero también está en la gaveta. Queda como
-     * un cobro en caja de un solo medio, por lo que entró (sin lo que retuvo el cliente). Uno con fecha anterior a la
-     * apertura registra un cobro pasado y no cuenta, como en {@link #cashSale}.
+     * Adds to the shift a cash collection made from Cuentas por cobrar: that money is also in the drawer. It is kept as a
+     * register collection with a single method, for what came in (without what the customer withheld). One dated before
+     * the opening records a past collection and does not count, as in {@link #cashSale}.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void cashPayment(CashSession session, Invoice invoice, Payment payment, BigDecimal received, UUID key) {
@@ -145,7 +145,7 @@ public class CashSessionService {
         session.registerCollection(received, received, BigDecimal.ZERO, BigDecimal.ZERO);
     }
 
-    /** Por apertura descendente; orden estable. */
+    /** By descending opening; stable order. */
     @Transactional(readOnly = true)
     public <T> PageResult<T> list(CashSessionQuery query, Function<CashSession, T> mapper) {
         Specification<CashSession> spec = (root, q, cb) -> {
@@ -184,9 +184,9 @@ public class CashSessionService {
     }
 
     /**
-     * Abre el turno del cajero. Un segundo turno abierto lo impide el índice parcial {@code uk_cash_sessions_one_open}
-     * aunque dos aperturas compitan: la perdedora recibe ALREADY_EXISTS (o, con la misma clave, el turno ganador en
-     * {@link CashSessionFacade}).
+     * Opens the cashier's shift. A second open shift is prevented by the partial index
+     * {@code uk_cash_sessions_one_open} even if two openings compete: the losing one gets ALREADY_EXISTS (or, with the
+     * same key, the winning shift in {@link CashSessionFacade}).
      */
     @Transactional
     public CashSession open(OpenSessionCommand command, UUID cashierId, String cashierName) {
@@ -205,7 +205,7 @@ public class CashSessionService {
         }
     }
 
-    /** Alarga el turno propio, bloqueado. Vencido ya no se extiende: primero el arqueo. */
+    /** Extends one's own shift, locked. Once expired it is no longer extended: the count comes first. */
     @Transactional
     public CashSession extend(ExtendSessionCommand command, UUID actorId) {
         var session = own(command.companyId(), command.sessionId(), actorId);
@@ -223,10 +223,10 @@ public class CashSessionService {
     }
 
     /**
-     * Cierra el turno con el arqueo, bloqueado ({@code FOR UPDATE}). Con {@code anyCashier} también el de otro cajero, pero
-     * solo si venció o no tiene vencimiento: uno vigente puede estar cobrando. Orden: el turno existe y puede cerrarlo;
-     * luego el conflicto (cerrado, vigente de otro o versión vieja, 409); después las notas obligatorias si la diferencia
-     * no es cero (400).
+     * Closes the shift with the count, locked ({@code FOR UPDATE}). With {@code anyCashier} also another cashier's, but
+     * only if it expired or has no expiry: a current one may be collecting. Order: the shift exists and they can close it;
+     * then the conflict (closed, another cashier's current one or an old version, 409); then the required notes if the
+     * difference is not zero (400).
      */
     @Transactional
     public CashSession close(CloseSessionCommand command, UUID actorId, String actorName, boolean anyCashier) {
@@ -254,10 +254,10 @@ public class CashSessionService {
     }
 
     /**
-     * Cobro en caja con el turno y la factura bloqueados ({@code FOR UPDATE}, siempre en ese orden). Orden de las
-     * comprobaciones: el turno es del cajero y la factura es una cuenta por cobrar; luego los conflictos (turno cerrado,
-     * vencido o cambiado, factura pagada o cambiada: 409), porque con una factura ya pagada el motivo no es el monto; después el
-     * excedente frente al efectivo (400). Crea un cobro de factura por medio con importe aplicado.
+     * Register collection with the shift and the invoice locked ({@code FOR UPDATE}, always in that order). Order of the
+     * checks: the shift belongs to the cashier and the invoice is a receivable; then the conflicts (shift closed, expired or
+     * changed, invoice paid or changed: 409), because with an already paid invoice the reason is not the amount; then the excess
+     * against the cash (400). It creates one invoice payment per method with an applied amount.
      */
     @Transactional
     public CollectionResult collect(RegisterCollectionCommand command, UUID actorId, String actorName, LocalDate today,
@@ -310,17 +310,17 @@ public class CashSessionService {
         }
     }
 
-    /** Clave del cobro de factura de cada medio: estable para la misma clave del cobro en caja. */
+    /** Key of each method's invoice payment: stable for the same register collection key. */
     static UUID paymentKey(UUID collectionKey, int index) {
         return UUID.nameUUIDFromBytes(("cash:" + collectionKey + ":" + index).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Clave del cobro en caja que acompaña a un cobro de Cuentas por cobrar: no choca con las del cobro en caja. */
+    /** Key of the register collection that goes with a collection from Cuentas por cobrar: it does not clash with those of register collections. */
     private static UUID receivableKey(UUID paymentKey) {
         return UUID.nameUUIDFromBytes(("receivable:" + paymentKey).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** El turno, bloqueado, solo si es del actor; otro cajero no puede operarlo (responde como inexistente). */
+    /** The shift, locked, only if it belongs to the actor; another cashier cannot operate it (it answers as nonexistent). */
     private CashSession own(long companyId, UUID sessionId, UUID actorId) {
         return sessions.findByCompanyIdAndIdForUpdate(companyId, sessionId)
             .filter(s -> s.getCashierId().equals(actorId))

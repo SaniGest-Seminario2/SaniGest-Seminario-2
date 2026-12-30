@@ -1,12 +1,12 @@
 package com.sanigest.gateway.dtos;
 
 /**
- * Lo que aún se puede retener de una cuenta por pagar. {@code isrConcept} es el que ya usó un pago (los siguientes no
- * pueden usar otro); {@code supplierTaxId} orienta la elección: 9 dígitos, empresa; 11, persona física.
+ * What can still be withheld on a payable. {@code isrConcept} is the one a payment already used (later ones cannot
+ * use another); {@code supplierTaxId} guides the choice: 9 digits, company; 11, natural person.
  */
 public record WithholdableBody(String isrBase, String itbisBase, String isrConcept, String supplierTaxId) {
 
-    /** Sin el RNC o la cédula: un log accidental no debe registrarlos. */
+    /** Without the RNC or the national ID: an accidental log must not record them. */
     @Override
     public String toString() {
         return "WithholdableBody[isrBase=" + isrBase + ", itbisBase=" + itbisBase + "]";

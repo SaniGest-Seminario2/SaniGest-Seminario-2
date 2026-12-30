@@ -1,9 +1,9 @@
-"""Assistant Service: arranque de la aplicación (equivalente a ``*Application.java``).
+"""Assistant Service: application startup (equivalent to ``*Application.java``).
 
-- HTTP (FastAPI, ``PORT``): solo salud. No se publica hacia el host.
-- gRPC (``ASSISTANT_GRPC_PORT``): ``AssistantService`` para el gateway, con los dos JWT.
+- HTTP (FastAPI, ``PORT``): health only. It is not published to the host.
+- gRPC (``ASSISTANT_GRPC_PORT``): ``AssistantService`` for the gateway, with both JWTs.
 
-No tiene base de datos: no guarda conversaciones. Arranque: ``python -m app``.
+It has no database: it stores no conversations. Startup: ``python -m app``.
 """
 
 import logging
@@ -26,7 +26,7 @@ from app.security.tokens import TokenValidator
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s - %(message)s")
 log = logging.getLogger("assistant")
 
-# Gracia para terminar las llamadas en curso al apagar.
+# Grace period to finish the calls in progress when shutting down.
 _GRPC_SHUTDOWN_GRACE_SECONDS = 5
 
 

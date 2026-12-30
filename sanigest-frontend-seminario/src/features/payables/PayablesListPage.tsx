@@ -52,7 +52,7 @@ export function PayablesListRoute() {
   return <PayablesGuard><PayablesListPage /></PayablesGuard>
 }
 
-/** `#pagar` de la maqueta (pages/pagar.html): listado paginado y filtrado en el servidor, como Cuentas por cobrar. */
+/** `#pagar` of the mockup (pages/pagar.html): list paginated and filtered on the server, like Cuentas por cobrar. */
 function PayablesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canPay, readableTypes } = usePayablesAccess()
@@ -62,7 +62,7 @@ function PayablesListPage() {
   const [supplierId, setSupplierId] = useUuidParam('supplierId')
   const { from, to } = list.dates
   const { status, aging, includePaid } = list.filters
-  // Un tipo que no puede leer (p. ej. de un enlace ajeno) se ignora: el servidor no le daría esas filas.
+  // A type they cannot read (e.g. from someone else's link) is ignored: the server would not give them those rows.
   const type = list.filters.type && readableTypes.includes(list.filters.type) ? list.filters.type : undefined
   const rangeError = from && to && from > to ? RANGE_ERROR : null
   const { data, error, isFetching, refetch } = useGetPayablesQuery(rangeError ? skipToken : {
@@ -130,7 +130,7 @@ function PayablesListPage() {
         extraFilters={(
           <>
             <label className={styles.check}>
-              {/* Con un estado elegido no aplica: "Pagada" ya las muestra y los demás las excluyen. */}
+              {/* With a chosen status it does not apply: "Pagada" already shows them and the others exclude them. */}
               <input type="checkbox" checked={status === 'PAID' || (!status && includePaid === 'true')} disabled={status !== undefined}
                 onChange={(event) => list.setFilter('includePaid', event.target.checked ? 'true' : undefined)} />
               {INCLUDE_PAID}
@@ -149,7 +149,7 @@ function PayablesListPage() {
           </>
         )}
         filterError={rangeError}
-        // Sin el "Sin conexión al backend" de la maqueta: solo se avisa cuando los datos son simulados.
+        // Without the mockup's "Sin conexión al backend": it is only reported when the data is simulated.
         note={featureFlags.mockPayables && <Badge tone="info">{MOCK_BADGE}</Badge>}
         columns={columns}
         rowKey={(p) => p.purchaseId}

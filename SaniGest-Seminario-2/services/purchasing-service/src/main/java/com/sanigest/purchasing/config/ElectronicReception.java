@@ -2,7 +2,7 @@ package com.sanigest.purchasing.config;
 
 import com.sanigest.purchasing.client.ReceivedInvoiceProvider;
 
-/** Proveedor de recepción de facturas electrónicas; {@code null} si no hay ninguno. */
+/** Provider that receives electronic invoices; {@code null} if there is none. */
 public record ElectronicReception(ReceivedInvoiceProvider provider) {
 
     public boolean available() {

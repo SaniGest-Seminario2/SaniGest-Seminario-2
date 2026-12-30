@@ -1,13 +1,14 @@
--- Declaraciones presentadas a la DGII (docs/tax-filings.md). Idempotente; se ejecuta en cada arranque despues de la DDL de Hibernate.
+-- Returns filed with the DGII (docs/tax-filings.md). Idempotent; it runs on each startup after Hibernate's DDL.
 
--- Cada marca, o quitarla, es una fila que no cambia: la ultima de la empresa, el mes y el formato es la vigente.
+-- Each mark, or removing it, is a row that does not change: the last one for the company, the month and the form is the current
+-- one.
 CREATE TABLE IF NOT EXISTS tax_filings (
     id            bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     company_id    bigint      NOT NULL REFERENCES companies (id) ON DELETE CASCADE,
-    -- Primer dia del mes declarado.
+    -- First day of the filed month.
     month         date        NOT NULL,
     form          varchar(3)  NOT NULL,
-    -- NULL = se quito la marca.
+    -- NULL = the mark was removed.
     filed_on      date,
     actor_user_id uuid        NOT NULL,
     occurred_at   timestamptz NOT NULL

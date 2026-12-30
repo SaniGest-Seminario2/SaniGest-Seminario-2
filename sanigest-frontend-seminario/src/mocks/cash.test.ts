@@ -5,7 +5,7 @@ import { createCashHandlers, NO_OPEN_SESSION, OTHER_CASHIER, OTHER_CASHIER_ID, r
 import { resetCustomersMock } from './customers'
 import { createReceivablesHandlers, resetReceivablesMock } from './receivables'
 
-/** Hora fija: el mock fecha sus datos y sus turnos respecto de ella. */
+/** Fixed time: the mock dates its data and its shifts relative to it. */
 const NOW = new Date('2026-12-23T12:03:00Z')
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -20,7 +20,7 @@ afterAll(() => server.close())
 
 type Json = Record<string, unknown>
 const ACCOUNT = '00000000-0000-4000-ac00-000100000000'
-/** Facturas del mock de cuentas por cobrar: 1 = FAC-900002 (RD$ 4,130.00) y 11 = FAC-900012 (RD$ 2,950.00). */
+/** Invoices of the accounts receivable mock: 1 = FAC-900002 (RD$ 4,130.00) and 11 = FAC-900012 (RD$ 2,950.00). */
 const invoiceId = (i: number) => `00000000-0000-4000-d000-0001${String(i).padStart(8, '0')}`
 
 async function call(method: string, path: string, { body, key, token = 't' }: { body?: unknown; key?: string; token?: string } = {}) {
@@ -52,7 +52,7 @@ describe('mock de caja sin CASH_SESSIONS_READ', () => {
     expect(ignored.items.map((s) => s.number)).toEqual(['CAJ-000001'])
     const mine = await call('GET', `/cash-sessions/${own.items[0].id as string}`)
     expect(mine.status).toBe(200)
-    // El ajeno se busca con otro usuario, que sí lo ve en su listado propio.
+    // Someone else's is searched with another user, who does see it in their own list.
     const other = (await call('GET', '/cash-sessions', { token: 'otro' })).data as { items: Json[] }
     const foreign = await call('GET', `/cash-sessions/${other.items[0].id as string}`)
     expect(foreign).toMatchObject({ status: 404, message: SESSION_NOT_FOUND })
@@ -106,14 +106,14 @@ describe('mock de caja', () => {
     expect(r.data.session).toMatchObject({
       version: 1, totals: { collected: '2950.00', cash: '1000.00', cashChange: '50.00', netCash: '950.00', otherMethods: '2000.00', expectedCash: '2950.00', count: 1, cashSales: '0.00', cashRefunds: '0.00' },
     })
-    // Un pago real de factura por medio, con el cambio descontado del efectivo.
+    // One real invoice payment per payment method, with the change deducted from the cash.
     const payments = ((await call('GET', `/receivables/${invoiceId(11)}`)).data as { payments: Json[] }).payments
     expect(payments.map((p) => [p.method, p.amount])).toEqual([['CARD', '2000.00'], ['CASH', '950.00']])
   })
 
   it('el cambio se descuenta del último medio en efectivo, como CashPolicy.split', async () => {
     const id = (await open('0.00')).data.id as string
-    // FAC-900012: RD$ 2,950.00. Efectivo 2,000 + tarjeta 500 + efectivo 600: cambio 150, del último efectivo.
+    // FAC-900012: RD$ 2,950.00. Cash 2,000 + card 500 + cash 600: change 150, from the last cash.
     const r = await collect(id, 11, [{ method: 'CASH', amount: '2000.00' }, { method: 'CARD', amount: '500.00' }, { method: 'CASH', amount: '600.00' }])
     expect(r.data.collection).toMatchObject({ received: '3100.00', applied: '2950.00', change: '150.00' })
     const payments = ((await call('GET', `/receivables/${invoiceId(11)}`)).data as { payments: Json[] }).payments

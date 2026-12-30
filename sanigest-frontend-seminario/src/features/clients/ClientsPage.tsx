@@ -27,7 +27,7 @@ const t = translator('clients')
 const common = translator('common')
 
 const CLIENTS_TITLE = translator('layout')('myClients')
-/** Cada cliente son seis consultas: se piden solo las de la página visible. */
+/** Each client is six queries: only those of the visible page are requested. */
 export const PAGE_SIZE = 10
 const FRESH = { refetchOnMountOrArgChange: true } as const
 
@@ -38,7 +38,7 @@ const STATES: Readonly<Record<FilingState, { tone: 'success' | 'warning' | 'dang
 
 const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
-/** Qué le falta declarar a cada empresa que el usuario lleva como contador. */
+/** What each company the user handles as an accountant still has to file. */
 export function ClientsPage() {
   const { data } = useGetMyCompaniesQuery(undefined, FRESH)
   const { data: invitations } = useGetMyInvitationsQuery()
@@ -53,7 +53,7 @@ export function ClientsPage() {
   const term = fold(search.trim())
   const found = term ? clients.filter((c) => fold(c.companyName).includes(term)) : clients
   const totalPages = Math.ceil(found.length / PAGE_SIZE)
-  // Un cliente que quita el acceso puede dejar sin filas la última página.
+  // A client that removes the access may leave the last page without rows.
   const current = Math.max(0, Math.min(page, totalPages - 1))
   const pending = invitations?.length ?? 0
 
@@ -115,7 +115,7 @@ export function ClientsPage() {
 
 type CellQuery = { error?: unknown; isFetching: boolean; refetch: () => unknown }
 
-/** El fallo de un cliente no afecta a los demás. */
+/** One client's failure does not affect the others. */
 function Loaded<T>({ query, data, children }: { query: CellQuery; data: T | undefined; children: (data: T) => ReactNode }) {
   if (data !== undefined) return <>{children(data)}</>
   if (query.error && !query.isFetching) {
@@ -140,7 +140,7 @@ type FormCellProps = { client: MyCompanyBody; month: string; form: TaxForm; onOp
 
 function FormCell({ client, month, form, onOpen, onMark }: FormCellProps) {
   const params = { companyId: client.companyId, month }
-  // La misma consulta para los cuatro formatos: RTK Query la pide una vez.
+  // The same query for the four forms: RTK Query requests it once.
   const query = useGetTaxFilingsQuery(params, FRESH)
   const label = FORM_LABELS[form]
   return (
@@ -187,7 +187,7 @@ function Problems607(params: Params) {
   return <Loaded query={query} data={query.currentData}>{(report) => <Problems {...report} />}</Loaded>
 }
 
-/** Puede haber saldo a favor y, aparte, retenciones a proveedores que pagar. */
+/** There may be a credit balance and, separately, withholdings from suppliers to pay. */
 function it1Result({ newCredit, total }: It1): string[] {
   const lines = [
     ...(Number(total) > 0 ? [t('toPay', { amount: formatMoney(total) })] : []), ...(Number(newCredit) > 0 ? [t('credit', { amount: formatMoney(newCredit) })] : []),

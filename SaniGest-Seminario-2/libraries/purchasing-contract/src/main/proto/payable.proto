@@ -7,51 +7,53 @@ import "google/protobuf/timestamp.proto";
 import "supplier.proto";
 import "purchase.proto";
 
-// Cuentas por pagar y pagos a proveedores de una empresa. Una cuenta por pagar es una compra, un gasto o un activo
-// REGISTRADO a CRÉDITO, o un saldo inicial (lo que ya se debía al empezar a usar SaniGest); los pagos bajan su saldo y mueven su estado de pago (PENDING → PARTIAL → PAID) en la misma
-// transacción. Toda operación es delegada: el actor sale del JWT reenviado y la autorización se evalúa en Company
-// Service (CheckPermissions). Lectura: PAYABLES_READ más el permiso de lectura del tipo (PURCHASES_READ para compras y
-// activos, EXPENSES_READ para gastos); registrar un pago: PAYABLES_MANAGE y el de lectura del tipo. Ver
+// A company's accounts payable and supplier payments. A payable is a purchase, an expense or an asset
+// RECORDED on CREDIT, or an opening balance (what was already owed when starting to use SaniGest); payments lower its balance and move its payment status (PENDING → PARTIAL → PAID)
+// in the same transaction. Every operation is delegated: the actor comes from the forwarded JWT and authorization is evaluated in Company
+// Service (CheckPermissions). Reading: PAYABLES_READ plus the type's read permission (PURCHASES_READ for purchases and
+// assets, EXPENSES_READ for expenses); recording a payment: PAYABLES_MANAGE and the type's read one. See
 // docs/payable-api.md.
 //
-// Dinero como cadena decimal con 2 decimales; fechas de negocio AAAA-MM-DD. "Hoy" es la fecha en la zona horaria de la
-// empresa (America/Santo_Domingo). Espejo de receivable.proto (billing-service).
+// Money as a decimal string with 2 decimals; business dates YYYY-MM-DD. "Today" is the date in the company's
+// time zone (America/Santo_Domingo). Mirror of receivable.proto (billing-service).
 service PayableService {
-  // Listado paginado con los totales del filtro, limitado a los tipos que el usuario puede leer. Solo lectura.
+  // Paginated list with the filter's totals, limited to the types the user can read. Read-only.
   rpc ListPayables(ListPayablesRequest) returns (ListPayablesResponse);
-  // Antigüedad de saldos: una fila por proveedor con saldo, de mayor a menor saldo. Solo suma los tipos que el usuario puede leer. Solo lectura.
+  // Aging of balances: one row per supplier with a balance, from highest to lowest balance. It only adds up the types the user can read.
+  // Read-only.
   rpc ListPayablesBySupplier(ListPayablesBySupplierRequest) returns (ListPayablesBySupplierResponse);
-  // Ficha con el historial de pagos. NOT_FOUND si el registro no existe en la empresa, si es un borrador o si es de
-  // contado.
+  // Record with the payment history. NOT_FOUND if it does not exist in the company, is a draft or is a cash one.
   rpc GetPayable(GetPayableRequest) returns (PayableResponse);
-  // Registra un pago. Idempotente por idempotency_key: repetirlo devuelve el pago registrado la primera vez.
-  // ALREADY_EXISTS si el registro ya está pagado o si purchase_version no es la vigente.
+  // Records a payment. Idempotent by idempotency_key: repeating it returns the payment recorded the first
+  // time.
+  // ALREADY_EXISTS if the record is already paid or purchase_version is not the current one.
   rpc RegisterSupplierPayment(RegisterSupplierPaymentRequest) returns (RegisterSupplierPaymentResponse);
-  // Registra varios saldos iniciales (importación desde Excel). Exige PAYABLES_MANAGE y el de lectura de cada tipo. Todo
-  // o nada: con alguna fila inválida no registra ninguna. Omite los que ya existen (mismo proveedor y número), así que
-  // repetirla no duplica. No son compras: sin existencias, analítica ni 606.
+  // Records several opening balances (Excel import). Requires PAYABLES_MANAGE and each type's read permission. All or
+  // nothing: with any invalid row it records none. It skips those that already exist (same supplier and number), so
+  // repeating it does not duplicate. They are not purchases: no stock, analytics or 606.
   rpc ImportOpeningPayables(ImportOpeningPayablesRequest) returns (ImportOpeningPayablesResponse);
-  // Borra un saldo inicial sin pagos. Exige PAYABLES_MANAGE y el de lectura del tipo. NOT_FOUND si no es un saldo inicial;
-  // ALREADY_EXISTS si ya tiene pagos.
+  // Deletes an opening balance without payments. Requires PAYABLES_MANAGE and the type's read permission. NOT_FOUND if it
+  // is not an opening balance;
+  // ALREADY_EXISTS if it already has payments.
   rpc DeleteOpeningPayable(DeleteOpeningPayableRequest) returns (DeleteOpeningPayableResponse);
-  // Tasas de retención con la fecha desde la que rige cada una, también las anteriores. Exige PAYABLES_READ. Solo
-  // lectura.
+  // Withholding rates with the date each one applies from, the earlier ones included. Requires PAYABLES_READ.
+  // Read-only.
   rpc ListWithholdingRates(ListWithholdingRatesRequest) returns (ListWithholdingRatesResponse);
 }
 
-// Filtro de estado: los tres de pago, u OVERDUE (saldo > 0 y vencimiento anterior a hoy).
+// Status filter: the three payment ones, or OVERDUE (balance > 0 and due date before today).
 enum PayableStatusFilter {
-  PAYABLE_STATUS_FILTER_UNSPECIFIED = 0;      // Abiertas (saldo > 0), o todas con include_paid
+  PAYABLE_STATUS_FILTER_UNSPECIFIED = 0;      // Open ones (balance > 0), or all with include_paid
   PAYABLE_STATUS_FILTER_PENDING = 1;
   PAYABLE_STATUS_FILTER_PARTIAL = 2;
   PAYABLE_STATUS_FILTER_PAID = 3;
   PAYABLE_STATUS_FILTER_OVERDUE = 4;
 }
 
-// Tramo por días de atraso (hoy − vencimiento), solo con saldo > 0.
+// Bucket by days overdue (today − due date), only with balance > 0.
 enum PayableAging {
-  PAYABLE_AGING_UNSPECIFIED = 0;              // Todos
-  PAYABLE_AGING_CURRENT = 1;                  // Por vencer: vence hoy o después
+  PAYABLE_AGING_UNSPECIFIED = 0;              // All
+  PAYABLE_AGING_CURRENT = 1;                  // Not yet due: due today or later
   PAYABLE_AGING_D1_30 = 2;
   PAYABLE_AGING_D31_60 = 3;
   PAYABLE_AGING_D61_90 = 4;
@@ -59,7 +61,7 @@ enum PayableAging {
 }
 
 enum PayableSort {
-  PAYABLE_SORT_UNSPECIFIED = 0;               // El servicio asume DUE_DATE_ASC
+  PAYABLE_SORT_UNSPECIFIED = 0;               // The service assumes DUE_DATE_ASC
   PAYABLE_SORT_DUE_DATE_ASC = 1;
   PAYABLE_SORT_DUE_DATE_DESC = 2;
   PAYABLE_SORT_BALANCE_DESC = 3;
@@ -67,23 +69,23 @@ enum PayableSort {
 
 message ListPayablesRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  string query = 4;                           // Opcional (máx. 100): número, factura del proveedor, NCF, proveedor o concepto
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Optional (max. 100): number, supplier's invoice, NCF, supplier or concept
   PayableStatusFilter status = 5;
   PayableAging aging = 6;
-  PurchaseType type = 7;                      // UNSPECIFIED = todos los tipos que puede leer
-  string supplier_id = 8;                     // UUID; vacío = todos
-  string from = 9;                            // AAAA-MM-DD sobre due_date, inclusive; vacío = sin límite
+  PurchaseType type = 7;                      // UNSPECIFIED = all the types they can read
+  string supplier_id = 8;                     // UUID; empty = all
+  string from = 9;                            // YYYY-MM-DD on due_date, inclusive; empty = no limit
   string to = 10;
-  bool include_paid = 11;                     // Solo sin status: incluye las pagadas
+  bool include_paid = 11;                     // Only without status: includes the paid ones
   PayableSort sort = 12;
 }
 
 message ListPayablesBySupplierRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
 }
 
 message GetPayableRequest {
@@ -94,16 +96,17 @@ message GetPayableRequest {
 message RegisterSupplierPaymentRequest {
   int64 company_id = 1;
   string purchase_id = 2;
-  string amount = 3;                          // > 0 y <= saldo, 2 decimales
-  string payment_date = 4;                    // >= document_date y <= hoy
+  string amount = 3;                          // > 0 and <= balance, 2 decimals
+  string payment_date = 4;                    // >= document_date and <= today
   SupplierPaymentMethod method = 5;
-  string reference = 6;                       // Obligatoria con TRANSFER y CHECK (máx. 50)
-  string notes = 7;                           // Opcional (máx. 500)
-  int64 purchase_version = 8;                 // La de la última ficha leída
-  string idempotency_key = 9;                 // UUID obligatorio, uno por intento
-  string account_id = 10;                     // Obligatoria: cuenta de dinero (Billing Service) de la que sale. No se
-                                              // comprueba aquí: si no es de la empresa, el egreso queda sin cuenta
-  WithholdingInput withholding = 11;          // Lo retenido va dentro de amount y debe ser menor: sale el resto
+  string reference = 6;                       // Required with TRANSFER and CHECK (max. 50)
+  string notes = 7;                           // Optional (max. 500)
+  int64 purchase_version = 8;                 // That of the last record read
+  string idempotency_key = 9;                 // Required UUID, one per attempt
+  string account_id = 10;                     // Required: money account (Billing Service) it comes out of. It is not
+                                              // checked here: if it does not belong to the company, the expense is left without
+                                              // an account
+  WithholdingInput withholding = 11;          // What is withheld goes within amount and must be lower: the rest is paid out
 }
 
 message ListWithholdingRatesRequest {
@@ -112,35 +115,35 @@ message ListWithholdingRatesRequest {
 
 message WithholdingRate {
   WithholdingConcept concept = 1;
-  string valid_from = 2;                      // AAAA-MM-DD; rige hasta la siguiente fila del mismo concepto
-  string rate = 3;                            // Porcentaje con 2 decimales
+  string valid_from = 2;                      // YYYY-MM-DD; applies until the next row of the same concept
+  string rate = 3;                            // Percentage with 2 decimals
 }
 
 message ListWithholdingRatesResponse {
-  repeated WithholdingRate rates = 1;         // Por concepto y fecha
+  repeated WithholdingRate rates = 1;         // By concept and date
 }
 
-// SENSIBLE: datos personales e importes.
+// SENSITIVE: personal data and amounts.
 message OpeningPayable {
-  string supplier_tax_id = 1;                 // RNC o cédula; manda sobre el nombre
-  string supplier_name = 2;                   // Obligatorio sin documento
-  PurchaseType type = 3;                      // UNSPECIFIED = PURCHASE. Solo un gasto admite retener ISR al pagarlo
-  string number = 4;                          // El de la factura del proveedor (máx. 20)
-  string document_date = 5;                   // <= hoy
-  string due_date = 6;                        // Vacío = document_date
-  string balance = 7;                         // Lo que falta por pagar, > 0
-  string itbis = 8;                           // Parte de balance que es ITBIS; vacío = 0. Lo más que se puede retener
+  string supplier_tax_id = 1;                 // RNC or national ID; takes precedence over the name
+  string supplier_name = 2;                   // Required without a document
+  PurchaseType type = 3;                      // UNSPECIFIED = PURCHASE. Only an expense allows withholding ISR when paying it
+  string number = 4;                          // That of the supplier's invoice (max. 20)
+  string document_date = 5;                   // <= today
+  string due_date = 6;                        // Empty = document_date
+  string balance = 7;                         // What is left to pay, > 0
+  string itbis = 8;                           // Part of balance that is ITBIS; empty = 0. The most that can be withheld
 }
 
 message ImportOpeningPayablesRequest {
   int64 company_id = 1;
-  repeated OpeningPayable rows = 2;           // Entre 1 y 100
-  bool validate_only = 3;                     // Comprueba sin registrar nada
+  repeated OpeningPayable rows = 2;           // Between 1 and 100
+  bool validate_only = 3;                     // Checks without recording anything
 }
 
 message ImportOpeningPayablesResponse {
-  int32 new_count = 1;                        // Registrados; con validate_only, los que se registrarían
-  repeated int32 existing_rows = 2;           // Posición (base 0) de los omitidos porque ya existían
+  int32 new_count = 1;                        // Recorded; with validate_only, the ones that would be recorded
+  repeated int32 existing_rows = 2;           // Position (0-based) of those skipped because they already existed
 }
 
 message DeleteOpeningPayableRequest {
@@ -150,58 +153,58 @@ message DeleteOpeningPayableRequest {
 
 message DeleteOpeningPayableResponse {}
 
-// SENSIBLE: datos fiscales (NCF, importes).
+// SENSITIVE: fiscal data (NCF, amounts).
 message PayableSummary {
   string purchase_id = 1;
   string purchase_number = 2;
   PurchaseType type = 3;
-  string concept = 4;                         // Concepto del gasto o primera línea
-  int32 line_count = 5;                       // 0 en los gastos
+  string concept = 4;                         // The expense's concept or the first line
+  int32 line_count = 5;                       // 0 in expenses
   string supplier_id = 6;
   string supplier_name = 7;
-  string supplier_invoice_number = 8;         // Vacío si no tiene
-  string ncf = 9;                             // Vacío si no tiene
+  string supplier_invoice_number = 8;         // Empty if they have none
+  string ncf = 9;                             // Empty if they have none
   string document_date = 10;
   string due_date = 11;
   string total = 12;
   string paid = 13;                           // total + debited − credited − balance
   string balance = 14;
   PurchasePaymentStatus payment_status = 15;
-  int32 days_overdue = 16;                    // 0 si está al día o pagada
-  string credited = 17;                       // Suma de sus notas de crédito del proveedor
-  string debited = 18;                        // Suma de sus notas de débito
-  string isr_withheld = 19;                   // Retenido en sus pagos (incluido en paid)
+  int32 days_overdue = 16;                    // 0 if it is current or paid
+  string credited = 17;                       // Sum of its supplier credit notes
+  string debited = 18;                        // Sum of its debit notes
+  string isr_withheld = 19;                   // Withheld in its payments (included in paid)
   string itbis_withheld = 20;
-  bool opening_balance = 21;                  // Saldo inicial: sin compra en SaniGest
+  bool opening_balance = 21;                  // Opening balance: no purchase in SaniGest
 }
 
-// Pagos: inmutables. created_by es el nombre visible del usuario al registrarlo.
+// Payments: immutable. created_by is the user's display name when recording it.
 message SupplierPayment {
   string id = 1;
-  string number = 2;                          // PAG-000001, correlativo por empresa
+  string number = 2;                          // PAG-000001, sequential per company
   string amount = 3;
   string payment_date = 4;
   SupplierPaymentMethod method = 5;
-  string reference = 6;                       // Vacío si no tiene
+  string reference = 6;                       // Empty if they have none
   string notes = 7;
   string created_by = 8;
   google.protobuf.Timestamp created_at = 9;
-  Withholding withholding = 10;               // Ausente si no se retuvo nada
-  string paid_out = 11;                       // amount − lo retenido: el dinero que recibió el proveedor
+  Withholding withholding = 10;               // Absent if nothing was withheld
+  string paid_out = 11;                       // amount − what was withheld: the money the supplier received
 }
 
-// Lo que aún se puede retener de la cuenta.
+// What can still be withheld from the payable.
 message Withholdable {
   string isr_base = 1;
   string itbis_base = 2;
-  WithholdingConcept isr_concept = 3;         // El que ya usó un pago: los siguientes no pueden usar otro
-  string supplier_tax_id = 4;                 // SENSIBLE. 9 dígitos, empresa; 11, persona física; vacío si no tiene
+  WithholdingConcept isr_concept = 3;         // The one a payment already used: later ones cannot use another
+  string supplier_tax_id = 4;                 // SENSITIVE. 9 digits, company; 11, natural person; empty if they have none
 }
 
 message PayableResponse {
   PayableSummary payable = 1;
   int64 purchase_version = 2;
-  repeated SupplierPayment payments = 3;      // Del más antiguo al más reciente
+  repeated SupplierPayment payments = 3;      // From oldest to most recent
   Withholdable withholdable = 4;
 }
 
@@ -210,12 +213,12 @@ message RegisterSupplierPaymentResponse {
   string balance = 2;
   PurchasePaymentStatus payment_status = 3;
   int64 purchase_version = 4;
-  string isr_withheld = 5;                    // De la cuenta, con este pago
+  string isr_withheld = 5;                    // Of the payable, with this payment
   string itbis_withheld = 6;
   Withholdable withholdable = 7;
 }
 
-// Sumas sobre todas las cuentas del filtro (no solo la página).
+// Sums over all the receivables in the filter (not just the page).
 message PayableTotals {
   string outstanding = 1;
   string overdue = 2;                         // outstanding − current
@@ -224,7 +227,7 @@ message PayableTotals {
   string d31_60 = 5;
   string d61_90 = 6;
   string d90_plus = 7;
-  string paid_in_range = 8;                   // Pagos con payment_date entre from y to (búsqueda, tipo y proveedor)
+  string paid_in_range = 8;                   // Payments with payment_date between from and to (search, type and supplier)
 }
 
 message ListPayablesResponse {
@@ -233,7 +236,7 @@ message ListPayablesResponse {
   PayableTotals summary = 3;
 }
 
-// Saldo pendiente repartido por días de atraso.
+// Outstanding balance split by days overdue.
 message AgingAmounts {
   string outstanding = 1;
   string overdue = 2;                         // outstanding − current
@@ -246,13 +249,13 @@ message AgingAmounts {
 
 message SupplierAgingRow {
   string supplier_id = 1;
-  string supplier_name = 2;                    // Como figura en sus documentos
+  string supplier_name = 2;                    // As shown on their documents
   AgingAmounts amounts = 3;
 }
 
 message ListPayablesBySupplierResponse {
   repeated SupplierAgingRow suppliers = 1;
   PageInfo page = 2;
-  AgingAmounts summary = 3;                   // Todos los proveedores, no solo la página
-  string as_of = 4;                           // "Hoy" con el que se calculó el atraso (AAAA-MM-DD)
+  AgingAmounts summary = 3;                   // All the suppliers, not just the page
+  string as_of = 4;                           // The "today" used to calculate the days overdue (YYYY-MM-DD)
 }

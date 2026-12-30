@@ -38,7 +38,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** POST /companies/{companyId}/invitations contra un Company Service gRPC simulado. */
+/** POST /companies/{companyId}/invitations against a simulated gRPC Company Service. */
 class CompanyInvitationGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";
@@ -77,7 +77,7 @@ class CompanyInvitationGatewayControllerTest {
                 received.add(request);
                 ((ServerCallStreamObserver<CompanyInvitationResponse>) observer).setOnCancelHandler(cancelled::countDown);
                 if (silent) {
-                    return; // deja la llamada abierta sin bloquear el hilo del servidor
+                    return; // leaves the call open without blocking the server's thread
                 }
                 var failure = failWith.get();
                 if (failure != null) {
@@ -329,7 +329,7 @@ class CompanyInvitationGatewayControllerTest {
             .subscribe(emitted::set);
         long elapsedMillis = (System.nanoTime() - started) / 1_000_000;
 
-        // El backend sigue retenido: si el controlador bloqueara, subscribe no habría retornado.
+        // The backend is still held: if the controller blocked, subscribe would not have returned.
         assertTrue(elapsedMillis < 1_000, "subscribe retornó en " + elapsedMillis + " ms");
         awaitTrue(() -> received.size() == 1);
         assertNull(emitted.get());

@@ -20,7 +20,7 @@ import { OVER_ITBIS } from './model/taxes'
 import { ITBIS_OVER_RATE, NCF_MESSAGES, overTax } from './model/supplierNotes'
 import { NOTHING_RECEIVED } from './model/receptionSchema'
 
-/** Pantallas de compras y gastos sobre las rutas reales, con el menú y los mocks de proveedores y productos. */
+/** Purchases and expenses screens on the real routes, with the menu and the supplier and product mocks. */
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
@@ -42,13 +42,13 @@ afterAll(() => server.close())
 const ALL = ['PURCHASES_READ', 'PURCHASES_CREATE', 'PURCHASES_UPDATE', 'EXPENSES_READ', 'EXPENSES_CREATE', 'EXPENSES_UPDATE',
   'SUPPLIERS_READ', 'PRODUCTS_READ', 'COMPANY_READ']
 const purchasePath = (index: number) => `/purchases/00000000-0000-4000-b000-0001${String(index).padStart(8, '0')}`
-/** CMP-000001: compra al contado de OfiCentro Dominicana, 10 × Papel bond A4. */
+/** CMP-000001: cash purchase from OfiCentro Dominicana, 10 × Papel bond A4. */
 const FIRST = purchasePath(0)
-/** CMP-000011: borrador de compra (2 × Cartucho de tinta). */
+/** CMP-000011: purchase draft (2 × Cartucho de tinta). */
 const DRAFT = purchasePath(10)
-/** CMP-000012: borrador de gasto (publicidad). */
+/** CMP-000012: expense draft (advertising). */
 const EXPENSE_DRAFT = purchasePath(11)
-/** Contador: lee todo y solo crea y edita gastos (EXPENSES_*), como en company-service. */
+/** Accountant: reads everything and only creates and edits expenses (EXPENSES_*), as in company-service. */
 const ACCOUNTANT = ['PURCHASES_READ', 'EXPENSES_READ', 'EXPENSES_CREATE', 'EXPENSES_UPDATE', 'SUPPLIERS_READ', 'PRODUCTS_READ']
 const PURCHASES_URL = apiUrl('/companies/1/purchases')
 
@@ -80,7 +80,7 @@ function setup(entry: InitialEntry, { permissions = ALL } = {}) {
   return { router, writes }
 }
 
-/** Otra sesión escribe directamente en la API. */
+/** Another session writes directly to the API. */
 async function callApi(method: string, path: string, body?: Json): Promise<Json> {
   const response = await fetch(apiUrl(`/companies/1${path}`), {
     method, headers: { Authorization: 'Bearer otro', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body),
@@ -88,12 +88,12 @@ async function callApi(method: string, path: string, body?: Json): Promise<Json>
   expect(response.ok).toBe(true)
   return (await response.json() as { data: Json }).data
 }
-/** Lee un registro de los datos simulados antes de montar la pantalla. */
+/** Reads a document from the simulated data before mounting the screen. */
 async function callApiWithHandlers(path: string): Promise<Json> {
   server.use(...createPurchasesHandlers({ latencyMs: 0 }), ...createSuppliersHandlers({ latencyMs: 0 }), ...createProductsHandlers({ latencyMs: 0 }))
   return callApi('GET', path)
 }
-/** Reescribe el borrador desde otra sesión, cambiando `changes`. */
+/** Rewrites the draft from another session, changing `changes`. */
 async function editElsewhere(path: string, changes: Json) {
   const d = await callApi('GET', path)
   const lines = (d.lines as Json[]).map((l) => ({
@@ -262,7 +262,7 @@ describe('formulario', () => {
   async function openNew(options?: Parameters<typeof setup>[1]) {
     const view = setup({ pathname: '/purchases/new', state: { from: '/purchases' } }, options)
     await screen.findByRole('heading', { name: 'Registrar compra o gasto' })
-    // Proveedores y productos del catálogo cargados.
+    // Suppliers and products of the catalog loaded.
     await waitFor(() => expect(optionsOf(select(/^Proveedor/))).toContain('OfiCentro Dominicana'))
     await waitFor(() => expect(optionsOf(within(line(1)).getByLabelText(/^Producto del catálogo/) as HTMLSelectElement)).toContain('Papel bond A4'))
     return view
@@ -331,7 +331,7 @@ describe('formulario', () => {
     await userEvent.type(field(/^Importe sin ITBIS \(RD\$\)/), '1000')
     expect(totalOf('Total')).toBe('RD$ 1,180.00')
 
-    // Sin datos no pregunta.
+    // Without data it does not ask.
     await userEvent.selectOptions(select(/^Tipo de operación/), 'Adquisición de activos')
     expect(await screen.findByRole('dialog')).toBeTruthy()
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cambiar y descartar' }))
@@ -351,7 +351,7 @@ describe('formulario', () => {
     expect(select(/^Tipo de gasto/).value).toBe('WORK_SUPPLIES_SERVICES')
     await userEvent.selectOptions(select(/^Categoría\*?$/), 'Alquiler')
     expect(select(/^Tipo de gasto/).value).toBe('LEASES')
-    // Uno elegido a mano se respeta.
+    // One chosen by hand is respected.
     await userEvent.selectOptions(select(/^Tipo de gasto/), '11 · Gastos de seguros')
     await userEvent.selectOptions(select(/^Categoría\*?$/), 'Otros')
     expect(select(/^Tipo de gasto/).value).toBe('INSURANCE')
@@ -438,7 +438,7 @@ describe('formulario', () => {
     await userEvent.type(field(/^Importe sin ITBIS \(RD\$\)/), '1000')
     await userEvent.type(field(/^NCF o e-NCF/), 'E310000000001')
     await userEvent.click(field('Retener impuestos al proveedor'))
-    // Empresa con e-CF: los conceptos de la Norma 02-05 no se ofrecen.
+    // Company with an e-CF: the concepts of Norma 02-05 are not offered.
     await waitFor(() => expect(optionsOf(select(/^Retención de ITBIS/))).toEqual(['No retener', 'Persona física o informal · 100 %']))
     await userEvent.selectOptions(select(/^Retención de ISR/), 'Honorarios · 15 %')
     expect(field(/^Servicios sin ITBIS/).value).toBe('1,000.00')
@@ -518,7 +518,7 @@ describe('formulario', () => {
     await fillPurchase()
     await userEvent.type(field(/^NCF o e-NCF/), 'B0100000001')
     await userEvent.selectOptions(select(/^Medio de pago/), 'Cheque')
-    // La caja elegida no corresponde a un cheque, y hay dos bancos: se vuelve a preguntar.
+    // The chosen cash account does not correspond to a check, and there are two banks: it asks again.
     await waitFor(() => expect(select(/^Cuenta\*?$/).value).toBe(''))
     await userEvent.click(button('Registrar operación'))
     await waitFor(() => expect(select(/^Cuenta\*?$/).getAttribute('aria-invalid')).toBe('true'))
@@ -660,7 +660,7 @@ describe('ficha', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Pagos' }))
     expect(await screen.findByText(CASH_PAYMENTS)).toBeTruthy()
     expect(router.state.location.search).toBe('?tab=payments')
-    // Conserva el listado de origen.
+    // It keeps the list it came from.
     expect(screen.getByRole('link', { name: 'Volver al listado' }).getAttribute('href')).toBe('/purchases?type=PURCHASE')
     await userEvent.click(button('Imprimir'))
     expect(print).toHaveBeenCalledOnce()
@@ -719,7 +719,7 @@ describe('ficha', () => {
 })
 
 describe('recepciones', () => {
-  /** CMP-000002: 5 × Cartucho de tinta y 20 × Papel bond A4, pendiente de recibir. */
+  /** CMP-000002: 5 × Cartucho de tinta and 20 × Papel bond A4, pending receipt. */
   const PENDING = purchasePath(1)
   const RECEPTIONS_URL = apiUrl(`/companies/1${PENDING}/receptions`)
   const dialog = () => screen.getByRole('dialog', { name: 'Registrar recepción' })
@@ -742,7 +742,7 @@ describe('recepciones', () => {
     expect(screen.getByText(NO_RECEPTIONS)).toBeTruthy()
     expect(productRow('Cartucho de tinta')).toEqual(['5', '0', '5'])
     await userEvent.click(button('Registrar recepción'))
-    // Propone todo lo pendiente.
+    // It proposes everything pending.
     expect([quantityOf('Cartucho de tinta').value, quantityOf('Papel bond A4').value]).toEqual(['5', '20'])
     await receive('Cartucho de tinta', '2')
     await receive('Papel bond A4', '0')
@@ -815,7 +815,7 @@ describe('recepciones', () => {
 })
 
 describe('notas del proveedor', () => {
-  /** CMP-000002: a crédito, sin recibir, 10,507.90 por pagar. */
+  /** CMP-000002: on credit, not received, 10,507.90 to pay. */
   const CREDIT = purchasePath(1)
   const dialog = () => within(screen.getByRole('dialog', { name: NOTE_TITLE }))
   const input = (label: RegExp) => dialog().getByLabelText(label) as HTMLInputElement
@@ -823,7 +823,7 @@ describe('notas del proveedor', () => {
     await userEvent.clear(input(label))
     await userEvent.type(input(label), text)
   }
-  /** Sin `itbis` se deja el calculado. */
+  /** Without `itbis` the calculated one stays. */
   const fill = async ({ ncf = 'B0400000001', goods = '1000', itbis = '', reason = 'Mercancía dañada' } = {}) => {
     await type(/^NCF/, ncf)
     await type(/^Bienes/, goods)
@@ -847,7 +847,7 @@ describe('notas del proveedor', () => {
   it('una de crédito baja el saldo sin mover dinero; una de débito lo sube', async () => {
     await open(CREDIT)
     await userEvent.click(button(NOTE_TITLE))
-    // Sin mercancía recibida no hay nada que devolver.
+    // Without goods received there is nothing to return.
     expect(dialog().queryByText('Mercancía devuelta al proveedor')).toBeNull()
     await fill()
     expect(preview()).toEqual(['RD$ 1,180.00', 'RD$ 9,327.90', 'RD$ 0.00'])
@@ -927,7 +927,7 @@ describe('notas del proveedor', () => {
   })
 
   it('409: conserva lo escrito y usa el saldo nuevo', async () => {
-    // El store avisa a la pantalla más tarde que la respuesta: el reintento no puede salir con la versión anterior.
+    // The store notifies the screen later than the response: the retry cannot go out with the previous version.
     vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0)
     onTestFinished(() => { vi.restoreAllMocks() })
     await open(CREDIT)

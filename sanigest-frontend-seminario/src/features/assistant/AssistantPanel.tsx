@@ -17,13 +17,13 @@ type PanelProps = {
   companyId: number
   exchanges: readonly Exchange[]
   busy: boolean
-  /** `retryId` repite una pregunta fallida en su lugar. */
+  /** `retryId` repeats a failed question in its place. */
   onAsk: (question: string, retryId?: number) => void
   onClear: () => void
   onClose: () => void
 }
 
-/** Panel lateral no modal: se puede seguir usando la pantalla mientras se pregunta. */
+/** Non-modal side panel: the screen can still be used while asking. */
 export function AssistantPanel({ id, companyId, exchanges, busy, onAsk, onClear, onClose }: PanelProps) {
   const { data, error, isLoading, refetch } = useGetAssistantCapabilitiesQuery({ companyId }, { refetchOnMountOrArgChange: true })
   const [draft, setDraft] = useState('')
@@ -35,7 +35,7 @@ export function AssistantPanel({ id, companyId, exchanges, busy, onAsk, onClear,
   const empty = exchanges.length === 0
 
   useEffect(() => { inputRef.current?.focus() }, [])
-  // Con llaves: en navegadores recientes scrollIntoView devuelve una promesa, que React tomaría por la limpieza.
+  // With braces: in recent browsers scrollIntoView returns a promise, which React would take for the cleanup.
   useEffect(() => { endRef.current?.scrollIntoView?.({ block: 'end' }) }, [exchanges])
 
   function submit(question: string) {
@@ -45,7 +45,7 @@ export function AssistantPanel({ id, companyId, exchanges, busy, onAsk, onClear,
     onAsk(question)
   }
 
-  /** Una sugerencia incompleta se deja escrita, con el cursor al final, para que el usuario ponga el dato. */
+  /** An incomplete suggestion is left typed, with the cursor at the end, so that the user adds the missing data. */
   function choose({ prompt, complete }: Suggestion) {
     if (complete) {
       submit(prompt)
@@ -126,7 +126,7 @@ export function AssistantPanel({ id, companyId, exchanges, busy, onAsk, onClear,
   )
 }
 
-/** En pantallas pequeñas el panel tapa todo: seguir un enlace lo cierra. */
+/** On small screens the panel covers everything: following a link closes it. */
 const closeOnSmallScreen = (close: () => void) => () => {
   if (window.matchMedia?.('(max-width: 900px)').matches) close()
 }

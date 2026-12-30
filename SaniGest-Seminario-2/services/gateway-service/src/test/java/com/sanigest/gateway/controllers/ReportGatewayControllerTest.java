@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Reportes contra Analytics y Billing gRPC simulados: cómo se componen, rangos y errores de cualquiera de los dos. */
+/** Reports against simulated gRPC Analytics and Billing: how they are composed, ranges and errors from either of the two. */
 class ReportGatewayControllerTest {
 
     private static final String RANGE = "?from=2026-12-01&to=2026-12-31";
@@ -88,7 +88,7 @@ class ReportGatewayControllerTest {
         return web.get().uri("/companies/10/reports/" + path).header("Authorization", "Bearer t").exchange();
     }
 
-    /** Tampoco el pago de impuestos: es dinero que se debía, no un gasto del período. */
+    /** Nor the payment of taxes: it is money that was owed, not an expense of the period. */
     @Test
     void theIncomeStatementAddsOnlyManualOperatingMovements() {
         get("income-statement" + RANGE).expectStatus().isOk().expectBody()

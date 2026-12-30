@@ -18,8 +18,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Cliente y productos de una factura o cotización, comprobados en sus servicios con el JWT del usuario. Los problemas se
- * acumulan en {@code errors}: el del cliente en {@code customerId}, el de cada producto en las líneas que lo usan.
+ * Customer and products of an invoice or quote, checked in their services with the user's JWT. The problems accumulate
+ * in {@code errors}: the customer's in {@code customerId}, each product's on the lines that use it.
  */
 record SaleReferences(CustomerLookupClient customers, CatalogProductClient products) {
 
@@ -29,7 +29,7 @@ record SaleReferences(CustomerLookupClient customers, CatalogProductClient produ
     static final String PRODUCT_TYPE = "Debe ser un producto o un servicio";
     static final String PRODUCT_INACTIVE = "El producto está inactivo";
 
-    /** Vacío si no existe o está inactivo (su error ya está en {@code errors}). */
+    /** Empty if they do not exist or are inactive (their error is already in {@code errors}). */
     Optional<InvoiceCustomer> customer(long companyId, UUID customerId, String authorization, ValidationErrors errors) {
         var customer = customers.find(companyId, customerId, authorization);
         if (customer.isEmpty()) {
@@ -40,7 +40,7 @@ record SaleReferences(CustomerLookupClient customers, CatalogProductClient produ
         return customer.filter(InvoiceCustomer::active);
     }
 
-    /** Solo los artículos que se pueden vender. */
+    /** Only the items that can be sold. */
     Map<UUID, CatalogItem> items(long companyId, List<InvoiceLineCommand> lines, String authorization,
             ValidationErrors errors) {
         var lineIndexes = new LinkedHashMap<UUID, List<Integer>>();
@@ -63,7 +63,7 @@ record SaleReferences(CustomerLookupClient customers, CatalogProductClient produ
         return items;
     }
 
-    /** Precio de venta de cada artículo, sin ITBIS. */
+    /** Sale price of each item, without ITBIS. */
     static Map<UUID, BigDecimal> prices(Map<UUID, CatalogItem> items) {
         var prices = new LinkedHashMap<UUID, BigDecimal>();
         items.forEach((id, item) -> {

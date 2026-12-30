@@ -1,13 +1,13 @@
 package com.sanigest.company.enums;
 
-/** Suscripciones que conviene revisar en el panel de plataforma. */
+/** Subscriptions worth reviewing in the platform panel. */
 public enum PlatformSituation {
-    /** La prueba termina en los próximos días. */
+    /** The trial ends in the coming days. */
     TRIAL_ENDING,
-    /** La tarjeta fue rechazada al renovar y sigue sin pagar. */
+    /** The card was declined on renewal and it is still unpaid. */
     RENEWAL_FAILED,
-    /** Desactivó la renovación, aunque el periodo pagado no haya terminado. */
+    /** It turned off renewal, even if the paid period has not ended. */
     CANCELLATION,
-    /** Usa Pro sin costo, dado por SaniGest. */
+    /** It uses Pro at no cost, granted by SaniGest. */
     COMPLIMENTARY
 }

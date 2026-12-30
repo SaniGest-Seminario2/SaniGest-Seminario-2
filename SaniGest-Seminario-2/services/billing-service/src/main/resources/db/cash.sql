@@ -1,7 +1,8 @@
--- Caja (turnos y cobros en caja): restricciones que Hibernate no expresa. Idempotente (se ejecuta en cada arranque,
--- despues de la DDL de Hibernate, db/invoices.sql y db/receivables.sql). Spring separa por ';' (sin bloques DO).
+-- Cash register (shifts and register collections): constraints Hibernate does not express. Idempotent (it runs on
+-- each startup, after Hibernate's DDL, db/invoices.sql and db/receivables.sql). Spring splits by ';' (no DO
+-- blocks).
 
--- Correlativos por empresa: turnos (CAJ-) y cobros en caja (RCJ-) (CashNumberSequence).
+-- Sequences per company: shifts (CAJ-) and register collections (RCJ-) (CashNumberSequence).
 CREATE TABLE IF NOT EXISTS cash_sequences (
     company_id BIGINT NOT NULL,
     kind VARCHAR(20) NOT NULL CHECK (kind IN ('SESSION', 'COLLECTION')),
@@ -12,17 +13,17 @@ CREATE TABLE IF NOT EXISTS cash_sequences (
 CREATE UNIQUE INDEX IF NOT EXISTS uk_cash_sessions_company_number ON cash_sessions (company_id, number);
 CREATE UNIQUE INDEX IF NOT EXISTS uk_cash_collections_company_number ON cash_collections (company_id, number);
 
--- Un solo turno abierto por usuario y empresa (tambien ante dos aperturas simultaneas).
+-- A single open shift per user and company (also with two simultaneous openings).
 CREATE UNIQUE INDEX IF NOT EXISTS uk_cash_sessions_one_open
     ON cash_sessions (company_id, cashier_id) WHERE status = 'OPEN';
 
--- Idempotencia de apertura, cierre y cobro.
+-- Idempotency of opening, close and collection.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_cash_sessions_open_key ON cash_sessions (company_id, open_idempotency_key);
 CREATE UNIQUE INDEX IF NOT EXISTS uk_cash_sessions_close_key
     ON cash_sessions (company_id, close_idempotency_key) WHERE close_idempotency_key IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_cash_collections_company_key ON cash_collections (company_id, idempotency_key);
 
--- Historial de turnos y cobros de un turno.
+-- Shift history and collections of a shift.
 CREATE INDEX IF NOT EXISTS ix_cash_sessions_opened ON cash_sessions (company_id, opened_at DESC);
 CREATE INDEX IF NOT EXISTS ix_cash_collections_session ON cash_collections (company_id, session_id, created_at);
 CREATE INDEX IF NOT EXISTS ix_invoices_cash_session ON invoices (cash_session_id) WHERE cash_session_id IS NOT NULL;

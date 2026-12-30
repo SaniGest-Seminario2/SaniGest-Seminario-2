@@ -6,7 +6,7 @@ import jakarta.persistence.Embeddable;
 import java.math.BigDecimal;
 import java.util.Objects;
 
-/** Línea tal como la envió el proveedor. */
+/** Line exactly as the supplier sent it. */
 @Embeddable
 public class ReceivedInvoiceLine {
 
@@ -25,7 +25,7 @@ public class ReceivedInvoiceLine {
     @Column(name = "itbis_rate", nullable = false, precision = 5, scale = 2)
     private BigDecimal itbisRate;
 
-    /** Con descuento e ITBIS. */
+    /** With discount and ITBIS. */
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal total;
 

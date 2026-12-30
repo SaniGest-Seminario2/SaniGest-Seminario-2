@@ -23,7 +23,7 @@ describe('formatTaxId', () => {
   })
 })
 
-/** Mismos casos que `DominicanTaxIdTest.java`. */
+/** Same cases as `DominicanTaxIdTest.java`. */
 describe('validación de RNC y cédula', () => {
   it('RNC', () => {
     expect(isValidRnc('401007551')).toBe(true)

@@ -12,7 +12,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
-/** Las categorías se guardan como texto: si una etiqueta cambia o se agrega otra, esto obliga a clasificarla. */
+/** Categories are stored as text: if a label changes or another is added, this forces classifying it. */
 class CashFlowCategoriesTest {
 
     private static List<String> of(CashFlowActivity activity, Stream<String> categories) {

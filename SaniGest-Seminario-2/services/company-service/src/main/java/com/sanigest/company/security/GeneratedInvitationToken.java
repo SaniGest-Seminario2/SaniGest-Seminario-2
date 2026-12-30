@@ -3,14 +3,15 @@ package com.sanigest.company.security;
 import java.util.Objects;
 
 /**
- * Token de invitación recién generado: el secreto ({@code rawToken}) y su hash SHA-256 ({@code tokenHash}).
+ * Freshly generated invitation token: the secret ({@code rawToken}) and its SHA-256 hash
+ * ({@code tokenHash}).
  * <p>
- * Solo {@code tokenHash} se persiste. {@code rawToken} vive en memoria el tiempo necesario para construir el
- * enlace de invitación y no puede reconstruirse a partir del hash.
+ * Only {@code tokenHash} is persisted. {@code rawToken} lives in memory for as long as needed to build the
+ * invitation link and cannot be rebuilt from the hash.
  * <p>
- * Es una clase (no un record) a propósito: no es {@link java.io.Serializable}, no expone getters de
- * JavaBean ni componentes de record que un serializador JSON pueda recorrer, y {@link #toString()} no
- * revela ninguno de los dos valores. No es una entidad JPA.
+ * It is a class (not a record) on purpose: it is not {@link java.io.Serializable}, it exposes no JavaBean
+ * getters or record components that a JSON serializer could traverse, and {@link #toString()} reveals
+ * neither of the two values. It is not a JPA entity.
  */
 public final class GeneratedInvitationToken {
 
@@ -22,10 +23,10 @@ public final class GeneratedInvitationToken {
         this.tokenHash = Objects.requireNonNull(tokenHash, "tokenHash");
     }
 
-    /** Secreto que viaja en el enlace de invitación. No registrar ni persistir. */
+    /** Secret that travels in the invitation link. Do not log or persist it. */
     public String rawToken() { return rawToken; }
 
-    /** SHA-256 en hexadecimal (64 caracteres, minúsculas): único valor que se persiste. */
+    /** SHA-256 in hexadecimal (64 characters, lowercase): the only value that is persisted. */
     public String tokenHash() { return tokenHash; }
 
     @Override

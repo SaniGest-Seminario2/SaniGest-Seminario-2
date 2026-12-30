@@ -12,7 +12,7 @@ const t = translator('receivables')
 const SEND_REMINDER = t('sendReminder')
 const SENT_TODAY = t('sentToday')
 
-/** Correo al cliente que le recuerda el pago. Uno al día por cuenta: lo garantiza el servidor. */
+/** Email to the customer reminding them of the payment. One a day per receivable: the server guarantees it. */
 export function SendReminder({ receivable: r, companyId, onSent }: {
   receivable: ReceivableDetail
   companyId: number

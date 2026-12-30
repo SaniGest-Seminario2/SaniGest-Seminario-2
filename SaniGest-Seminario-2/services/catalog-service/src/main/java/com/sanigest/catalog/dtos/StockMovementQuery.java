@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Positive;
 
 import java.util.UUID;
 
-/** Página del historial de existencias de un artículo. */
+/** Page of an item's stock history. */
 public record StockMovementQuery(
     @Positive(message = "Debe ser un identificador positivo")
     long companyId,

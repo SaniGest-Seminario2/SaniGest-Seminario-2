@@ -44,13 +44,13 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
- * Factura de venta de una empresa. Pertenece siempre a un único {@code companyId}: toda consulta debe filtrar por él.
- * Un borrador ({@code DRAFT}) se edita; una emitida ({@code ISSUED}) es inmutable y tiene NCF.
+ * A company's sales invoice. It always belongs to a single {@code companyId}: every query must filter by it.
+ * A draft ({@code DRAFT}) can be edited; an issued one ({@code ISSUED}) is immutable and has an NCF.
  * <p>
- * Los importes los calcula {@link InvoiceCalculator} al asignar los valores, y el total les suma {@link SaleTaxes}. El nombre y el documento del cliente, y el
- * nombre y tipo de cada producto, se guardan al escribir. {@code searchText} es derivado para el listado.
- * {@code paymentStatus} y {@code balance} los mueven los cobros ({@link #applyPayment}) y las notas de crédito
- * ({@link #applyCredit}).
+ * {@link InvoiceCalculator} calculates the amounts when the values are assigned, and the total adds {@link SaleTaxes} to them. The customer's name and
+ * document, and each product's name and type, are stored when writing. {@code searchText} is derived for the list.
+ * Collections ({@link #applyPayment}) and credit notes ({@link #applyCredit}) move
+ * {@code paymentStatus} and {@code balance}.
  */
 @Entity
 @Table(name = "invoices")
@@ -62,7 +62,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(name = "company_id", nullable = false, updatable = false)
     private long companyId;
 
-    /** Correlativo por empresa ({@code FAC-000123}); se asigna en el alta (también a borradores) y no cambia. */
+    /** Sequential per company ({@code FAC-000123}); assigned on creation (to drafts too) and never changes. */
     @Column(nullable = false, updatable = false, length = 20)
     private String number;
 
@@ -74,7 +74,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(name = "receipt_type", nullable = false, length = 30)
     private InvoiceReceiptType receiptType;
 
-    /** Se asigna al emitir ({@code B01}/{@code B02} + 8 dígitos; electrónica, {@code E31}/{@code E32} + 10); {@code null} en borradores. */
+    /** Assigned when issuing ({@code B01}/{@code B02} + 8 digits; electronic, {@code E31}/{@code E32} + 10); {@code null} in drafts. */
     @Column(length = 13)
     private String ncf;
 
@@ -87,18 +87,18 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(name = "customer_tax_id", length = 11)
     private String customerTaxId;
 
-    /** Nombre y RNC de la empresa al emitir; {@code null} en borradores y en las emitidas antes de guardarlos. */
+    /** The company's name and RNC when issuing; {@code null} in drafts and in those issued before they were stored. */
     @Column(name = "issuer_name", length = 255)
     private String issuerName;
 
     @Column(name = "issuer_tax_id", length = 11)
     private String issuerTaxId;
 
-    /** Como el nombre; {@code null} también en las anteriores a guardarlos. */
+    /** Like the name; {@code null} also in those from before they were stored. */
     @Embedded
     private IssuerDetails issuerDetails;
 
-    /** Vencimiento de la secuencia del NCF, que la factura impresa debe mostrar; {@code null} si no vence. */
+    /** Expiry of the NCF sequence, which the printed invoice must show; {@code null} if it does not expire. */
     @Column(name = "ncf_expires_on")
     private LocalDate ncfExpiresOn;
 
@@ -115,30 +115,30 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(length = 1000)
     private String notes;
 
-    /** Cómo se cobró de contado; {@code null} a crédito y en las emitidas antes de pedirlo. */
+    /** How a cash sale was collected; {@code null} on credit and in those issued before it was requested. */
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_method", length = 20)
     private PaymentMethod paymentMethod;
 
-    /** Cuenta de dinero que recibió la venta de contado; {@code null} como {@code paymentMethod}. */
+    /** Money account that received the cash sale; {@code null} like {@code paymentMethod}. */
     @Column(name = "payment_account_id")
     private UUID paymentAccountId;
 
     @Column(name = "payment_reference", length = 50)
     private String paymentReference;
 
-    /** Turno de caja que recibió el efectivo de una venta de contado; {@code null} si no entró en ninguno. */
+    /** Cash register shift that received the cash of a cash sale; {@code null} if it did not go into any. */
     @Column(name = "cash_session_id")
     private UUID cashSessionId;
 
-    /** Cotización de la que salió; {@code null} si se facturó directamente. */
+    /** Quote it came from; {@code null} if it was invoiced directly. */
     @Column(name = "quote_id")
     private UUID quoteId;
 
     @Column(name = "quote_number", length = 30)
     private String quoteNumber;
 
-    /** Factura recurrente que creó el borrador; {@code null} en las demás. */
+    /** Recurring invoice that created the draft; {@code null} in the others. */
     @Column(name = "recurring_invoice_id")
     private UUID recurringInvoiceId;
 
@@ -159,11 +159,11 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal total;
 
-    /** Sumados en {@code total}. */
+    /** Added into {@code total}. */
     @Embedded
     private SaleTaxes taxes;
 
-    /** {@code null} en las anteriores a pedirlo: por operaciones. */
+    /** {@code null} in those from before it was requested: from operations. */
     @Enumerated(EnumType.STRING)
     @Column(name = "income_type", length = 20)
     private IncomeType incomeType;
@@ -171,11 +171,11 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal balance;
 
-    /** Suma de sus notas de crédito; {@code null} si no tiene. */
+    /** Sum of its credit notes; {@code null} if it has none. */
     @Column(precision = 18, scale = 2)
     private BigDecimal credited;
 
-    /** Suma de lo que retuvo el cliente en sus cobros; {@code null} si no retuvo. */
+    /** Sum of what the customer withheld in their payments; {@code null} if they withheld nothing. */
     @Column(name = "isr_withheld", precision = 18, scale = 2)
     private BigDecimal isrWithheld;
 
@@ -186,11 +186,11 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(name = "payment_status", length = 20)
     private PaymentStatus paymentStatus;
 
-    /** Número, NCF y cliente sin acentos ni mayúsculas ({@link SearchText}). */
+    /** Number, NCF and customer without accents or uppercase ({@link SearchText}). */
     @Column(name = "search_text", nullable = false, columnDefinition = "text")
     private String searchText;
 
-    /** Clave del alta; única por empresa (índice parcial en db/invoices.sql). */
+    /** Creation key; unique per company (partial index in db/invoices.sql). */
     @Column(name = "idempotency_key", updatable = false)
     private UUID idempotencyKey;
 
@@ -209,8 +209,8 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     protected Invoice() {}
 
     /**
-     * El id viene asignado, así que sin esto Spring Data haría {@code merge} y un alta repetida podría sobrescribir la
-     * factura existente. Con esto siempre es un INSERT y la clave primaria la rechaza.
+     * The id comes assigned, so without this Spring Data would do a {@code merge} and a repeated creation could
+     * overwrite the existing invoice. With this it is always an INSERT and the primary key rejects it.
      */
     @Override
     public boolean isNew() {
@@ -218,10 +218,10 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     }
 
     /**
-     * Crea un borrador o una factura emitida a partir de un comando ya validado por {@code InvoicePolicy}.
+     * Creates a draft or an issued invoice from a command already validated by {@code InvoicePolicy}.
      *
-     * @param ncf      NCF asignado si se emite; {@code null} para un borrador
-     * @param products artículo del catálogo de cada producto de las líneas, ya comprobados
+     * @param ncf      NCF assigned if it is issued; {@code null} for a draft
+     * @param products catalog item of each product on the lines, already checked
      */
     public static Invoice create(UUID id, InvoiceCommand command, String number, String ncf, InvoiceCustomer customer,
             Map<UUID, CatalogItem> products, UUID idempotencyKey, UUID createdBy) {
@@ -237,8 +237,8 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     }
 
     /**
-     * Reemplaza todo lo editable de un borrador (también para emitirlo). La empresa, el número, el autor y la fecha de
-     * alta no cambian. Hibernate sube la versión solo si algún valor es distinto.
+     * Replaces everything editable in a draft (also to issue it). The company, the number, the author and the creation
+     * date do not change. Hibernate raises the version only if some value is different.
      */
     public void update(InvoiceCommand values, String ncf, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
         if (values.companyId() != companyId) {
@@ -251,8 +251,9 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     }
 
     /**
-     * Lo que un cliente ya debía ({@link InvoiceStatus#OPENING_BALANCE}), ya validado por {@code OpeningReceivablePolicy}.
-     * {@code number} es el que tenía la factura; {@code receiptType} no significa nada: la columna es obligatoria.
+     * What a customer already owed ({@link InvoiceStatus#OPENING_BALANCE}), already validated by
+     * {@code OpeningReceivablePolicy}. {@code number} is the one the invoice had; {@code receiptType} means nothing: the
+     * column is required.
      */
     public static Invoice openingBalance(long companyId, OpeningReceivable values, InvoiceCustomer customer, UUID createdBy) {
         var invoice = new Invoice();
@@ -297,7 +298,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         paymentReference = c.cashPayment().reference();
 
         var newLines = c.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId()))).toList();
-        // Reemplazar el contenido (no la lista) para que Hibernate siga la colección.
+        // Replace the content (not the list) so that Hibernate tracks the collection.
         lines.clear();
         lines.addAll(newLines);
 
@@ -309,7 +310,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         incomeType = c.incomeType();
         total = amounts.total().add(taxes.added());
 
-        // Saldo inicial; lo mueven los cobros (applyPayment). Un borrador no genera cuenta por cobrar.
+        // Initial balance; collections move it (applyPayment). A draft does not generate a receivable.
         if (status == InvoiceStatus.DRAFT) {
             paymentStatus = null;
             balance = InvoiceCalculator.ZERO;
@@ -328,18 +329,18 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         cashSessionId = session.getId();
     }
 
-    /** Fija la cotización de la que sale: sus precios se respetan al editarla y emitirla. */
+    /** Sets the quote it comes from: its prices are honored when editing and issuing it. */
     public void fromQuote(Quote quote) {
         quoteId = quote.getId();
         quoteNumber = quote.getNumber();
     }
 
-    /** Fija la factura recurrente que la creó: sus precios se respetan al editarla y emitirla. */
+    /** Sets the recurring invoice that created it: its prices are honored when editing and issuing it. */
     public void fromRecurring(RecurringInvoice recurring) {
         recurringInvoiceId = recurring.getId();
     }
 
-    /** Fija quién la emite. Llamar en la transacción que la emite, antes de guardarla. */
+    /** Sets who issues it. Call it in the transaction that issues it, before saving it. */
     public void issuedBy(InvoiceIssuer issuer) {
         if (status != InvoiceStatus.ISSUED) {
             throw new IllegalStateException("Un borrador no tiene emisor");
@@ -354,8 +355,8 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     }
 
     /**
-     * Otro e-NCF para una factura electrónica que la DGII rechazó, con los datos actuales del cliente (la causa habitual del
-     * rechazo). Es lo único que cambia en una emitida: la rechazada nunca tuvo validez fiscal.
+     * Another e-NCF for an electronic invoice the DGII rejected, with the customer's current data (the usual cause of the
+     * rejection). It is the only thing that changes in an issued one: the rejected one never had fiscal validity.
      */
     public void replaceRejectedNcf(String ncf, InvoiceCustomer customer) {
         if (status != InvoiceStatus.ISSUED || !customer.id().equals(customerId)) {
@@ -368,8 +369,8 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     }
 
     /**
-     * Cuenta por cobrar: factura emitida a crédito o saldo inicial. Las de contado nacen pagadas y los borradores no
-     * generan cuenta.
+     * Receivable: invoice issued on credit or opening balance. Cash ones are born paid and drafts do not generate a
+     * receivable.
      */
     public boolean isReceivable() {
         return isOpeningBalance() || status == InvoiceStatus.ISSUED && paymentCondition == PaymentCondition.CREDIT;
@@ -380,8 +381,9 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     }
 
     /**
-     * Baja el saldo con un cobro ya validado ({@code 0 < amount <= balance}) y actualiza el estado de pago: PARTIAL si
-     * queda saldo, PAID si llega a cero. Hibernate sube la versión: una lectura previa queda desactualizada.
+     * Lowers the balance with an already validated collection ({@code 0 < amount <= balance}) and updates the payment
+     * status: PARTIAL if there is a balance left, PAID if it reaches zero. Hibernate raises the version: an earlier
+     * read becomes outdated.
      */
     public void applyPayment(BigDecimal amount) {
         if (!isReceivable()) {
@@ -394,7 +396,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
     }
 
-    /** Un cobro con lo que retuvo el cliente, que salda la factura aunque ese dinero no entre. */
+    /** A collection with what the customer withheld, which settles the invoice even though that money does not come in. */
     public void applyPayment(Payment payment) {
         applyPayment(payment.getAmount());
         isrWithheld = getIsrWithheld().add(payment.getIsrWithheld());
@@ -402,9 +404,10 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     }
 
     /**
-     * Aplica una nota de crédito: primero baja el saldo pendiente; lo que lo supera ya estaba cobrado.
+     * Applies a credit note: it first lowers the outstanding balance; what exceeds it was already
+     * collected.
      *
-     * @return lo que hay que devolver al cliente
+     * @return what has to be refunded to the customer
      */
     public BigDecimal applyCredit(BigDecimal amount) {
         if (status != InvoiceStatus.ISSUED) {
@@ -420,11 +423,11 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         balance = InvoiceCalculator.round2(balance.subtract(applied));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID
             : balance.compareTo(getNetTotal()) == 0 ? PaymentStatus.PENDING : PaymentStatus.PARTIAL;
-        // Lo que retuvo el cliente nunca entró: no se le devuelve.
+        // What the customer withheld never came in: it is not refunded to them.
         return InvoiceCalculator.round2(amount.subtract(applied).min(received));
     }
 
-    /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
+    /** PostgreSQL stores microseconds: truncating prevents a write's response from differing from the GET's. */
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
@@ -470,7 +473,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public BigDecimal getItbis() { return itbis; }
     public SaleTaxes getTaxes() { return taxes == null ? SaleTaxes.NONE : taxes; }
     public IncomeType getIncomeType() { return incomeType == null ? IncomeType.OPERATIONS : incomeType; }
-    /** Importe sin ITBIS, propina ni otros impuestos. */
+    /** Amount without ITBIS, tip or other taxes. */
     public BigDecimal getNet() { return subtotal.subtract(discount); }
     public BigDecimal getTotal() { return total; }
     public BigDecimal getBalance() { return balance; }
@@ -478,9 +481,9 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public BigDecimal getCredited() { return credited == null ? InvoiceCalculator.ZERO : credited; }
     public BigDecimal getIsrWithheld() { return isrWithheld == null ? InvoiceCalculator.ZERO : isrWithheld; }
     public BigDecimal getItbisWithheld() { return itbisWithheld == null ? InvoiceCalculator.ZERO : itbisWithheld; }
-    /** Total menos sus notas de crédito. */
+    /** Total minus its credit notes. */
     public BigDecimal getNetTotal() { return total.subtract(getCredited()); }
-    /** Lo cobrado que se conserva: sin lo devuelto por notas de crédito. */
+    /** What was collected and kept: without what credit notes refunded. */
     public BigDecimal getCollected() {
         return status == InvoiceStatus.DRAFT ? InvoiceCalculator.ZERO : getNetTotal().subtract(balance);
     }
@@ -491,7 +494,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public Instant getUpdatedAt() { return updatedAt; }
     public long getVersion() { return version; }
 
-    /** Sin NCF, cliente, notas ni importes: un log accidental no debe registrar datos fiscales. */
+    /** Without NCF, customer, notes or amounts: an accidental log must not record fiscal data. */
     @Override
     public String toString() {
         return "Invoice[id=" + id + ", companyId=" + companyId + ", status=" + status + "]";

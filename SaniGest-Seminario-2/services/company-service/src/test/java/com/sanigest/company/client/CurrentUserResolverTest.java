@@ -54,7 +54,7 @@ class CurrentUserResolverTest {
 
     @Test
     void defaultConstructorReadsGrpcSecurityContext() {
-        // Fuera de una llamada gRPC autenticada no hay JWT en el contexto.
+        // Outside an authenticated gRPC call there is no JWT in the context.
         assertCode(ErrorCode.UNAUTHENTICATED, new CurrentUserResolver(client)::resolve);
         verifyNoInteractions(client);
     }

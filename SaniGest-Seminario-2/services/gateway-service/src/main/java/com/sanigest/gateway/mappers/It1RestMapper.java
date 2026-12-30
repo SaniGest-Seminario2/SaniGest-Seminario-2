@@ -7,7 +7,7 @@ import com.sanigest.contract.purchasing.v1.ItbisSplit;
 import com.sanigest.contract.purchasing.v1.PurchasesIt1Response;
 import com.sanigest.gateway.dtos.It1Body;
 
-/** Traduce los datos del IT-1 de Billing y Purchasing Service. */
+/** Translates the IT-1 data from Billing and Purchasing Service. */
 public final class It1RestMapper {
 
     private It1RestMapper() {}

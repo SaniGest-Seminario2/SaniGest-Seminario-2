@@ -91,7 +91,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* La tabla común reserva 640px: aquí tiene pocas columnas y «Quitar» debe verse siempre. */
+/* The common table reserves 640px: here it has few columns and «Quitar» must always be visible. */
 .cart table {
   min-width: 0;
 }

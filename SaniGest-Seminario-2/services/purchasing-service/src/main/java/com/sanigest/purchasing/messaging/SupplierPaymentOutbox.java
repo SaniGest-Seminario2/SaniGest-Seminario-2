@@ -17,8 +17,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Registra en el outbox, dentro de la transacción que guarda el pago o la compra de contado, el egreso para "Ingresos y egresos"
- * ({@link SupplierPaymentRegisteredEvent}), sin lo retenido: ese dinero no salió. Billing Service lo consume de forma asíncrona: el pago no depende de él.
+ * Records in the outbox, within the transaction that saves the payment or the cash purchase, the money out for "Ingresos y egresos"
+ * ({@link SupplierPaymentRegisteredEvent}), without what was withheld: that money did not go out. Billing Service consumes it asynchronously: the payment
+ * does not depend on it.
  */
 @Component
 public class SupplierPaymentOutbox {
@@ -35,7 +36,7 @@ public class SupplierPaymentOutbox {
         this.topic = topic;
     }
 
-    /** Llamar dentro de la transacción que registra {@code payment}, después del flush. */
+    /** Call within the transaction that records {@code payment}, after the flush. */
     public void registered(SupplierPayment payment, Purchase purchase) {
         if (!payment.getPurchaseId().equals(purchase.getId())) {
             throw new IllegalArgumentException("El pago no es de ese registro");
@@ -49,12 +50,12 @@ public class SupplierPaymentOutbox {
             payment.getAccountId(), null));
     }
 
-    /** Igual, para un registro de contado ({@link Purchase#isPaidInCash()}): su fecha es la del documento. */
+    /** The same, for a cash document ({@link Purchase#isPaidInCash()}): its date is the document's. */
     public void paidInCash(Purchase purchase) {
         if (!purchase.isPaidInCash()) {
             throw new IllegalArgumentException("El registro no es de contado");
         }
-        // Las notas de una compra admiten más texto que las de un pago: se consultan en la compra.
+        // A purchase's notes accept more text than a payment's: they are read in the purchase.
         append(new SupplierPaymentRegisteredEvent.Data(purchase.getId(), purchase.getCompanyId(),
             purchase.getNumber(), purchase.getId(), purchase.getNumber(),
             PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), purchase.getConcept(),
@@ -64,7 +65,7 @@ public class SupplierPaymentOutbox {
             purchase.getPaymentReference(), null, null, purchase.getCreatedAt(), purchase.getPaymentAccountId(), null));
     }
 
-    /** Dinero que movió una nota de proveedor. Llamar dentro de la transacción que la registra. */
+    /** Money a supplier note moved. Call within the transaction that records it. */
     public void settled(SupplierNote note, Purchase purchase) {
         append(new SupplierPaymentRegisteredEvent.Data(note.getId(), note.getCompanyId(), note.getNumber(),
             purchase.getId(), purchase.getNumber(), PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()),

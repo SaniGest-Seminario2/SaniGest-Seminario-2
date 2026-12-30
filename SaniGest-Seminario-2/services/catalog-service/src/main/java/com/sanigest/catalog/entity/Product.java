@@ -24,12 +24,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Artículo (producto o servicio) de una empresa. Pertenece siempre a un único {@code companyId}: toda consulta debe
- * filtrar por él.
+ * A company's item (product or service). It always belongs to a single {@code companyId}: every query must filter by it.
  * <p>
- * {@code currentStock} es {@code null} si no controla existencias. Solo se fija en el alta: después cambiará con los
- * movimientos de inventario, no con la edición. {@code mainSupplierId} es un proveedor de Purchasing Service (otra base:
- * no hay clave foránea). {@code createdBy} es el UUID interno de User Service, nunca el {@code sub} de Keycloak.
+ * {@code currentStock} is {@code null} if it does not track stock. It is only set on creation: later it changes with the
+ * inventory movements, not by editing. {@code mainSupplierId} is a Purchasing Service supplier (another database: there
+ * is no foreign key). {@code createdBy} is User Service's internal UUID, never Keycloak's {@code sub}.
  */
 @Entity
 @Table(name = "products")
@@ -74,7 +73,7 @@ public class Product {
     @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
     private BigDecimal taxRate;
 
-    /** Admite nulos solo para añadir la columna a una tabla con filas: db/products.sql las completa. */
+    /** It accepts nulls only to add the column to a table with rows: db/products.sql fills them in. */
     @Column(name = "tax_exempt")
     private Boolean taxExempt;
 
@@ -120,7 +119,7 @@ public class Product {
 
     protected Product() {}
 
-    /** Crea un artículo a partir de un comando ya validado por {@code ProductPolicy}. {@code sku}: informado o generado. */
+    /** Creates an item from a command already validated by {@code ProductPolicy}. {@code sku}: provided or generated. */
     public static Product create(CreateProductCommand command, String sku, UUID createdBy) {
         Objects.requireNonNull(command, "command");
         var product = new Product();
@@ -134,8 +133,8 @@ public class Product {
     }
 
     /**
-     * Reemplaza todos los campos editables con valores ya validados por {@code ProductPolicy}. La empresa, el tipo, el
-     * autor y la fecha de alta no cambian. Hibernate sube la versión solo si algún valor es distinto.
+     * Replaces all the editable fields with values already validated by {@code ProductPolicy}. The company, the type,
+     * the author and the creation date do not change. Hibernate raises the version only if some value is different.
      */
     public void update(CreateProductCommand values, String newSku) {
         if (values.companyId() != companyId || values.type() != type) {
@@ -156,7 +155,7 @@ public class Product {
         taxRate = Objects.requireNonNull(values.taxRate(), "taxRate");
         taxExempt = values.taxExempt();
         trackInventory = values.trackInventory();
-        // Al activar el control parte de 0; al desactivarlo (solo sin existencias) deja de haberlas.
+        // Turning tracking on starts at 0; turning it off (only without stock) leaves it with none.
         if (!trackInventory) currentStock = null;
         else if (currentStock == null) currentStock = BigDecimal.ZERO;
         minStock = values.minStock();
@@ -168,7 +167,7 @@ public class Product {
         availableForPurchase = values.availableForPurchase();
     }
 
-    /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
+    /** PostgreSQL stores microseconds: truncating prevents a write's response from differing from the GET's. */
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
@@ -185,7 +184,7 @@ public class Product {
         updatedAt = now();
     }
 
-    /** {@code null} si no controla existencias. */
+    /** {@code null} if it does not track stock. */
     public StockStatus getStockStatus() {
         return currentStock == null ? null : StockStatus.of(currentStock, minStock);
     }
@@ -217,7 +216,7 @@ public class Product {
     public Instant getUpdatedAt() { return updatedAt; }
     public long getVersion() { return version; }
 
-    /** Sin precios ni costos: un log accidental no debe revelarlos. */
+    /** No prices or costs: an accidental log must not reveal them. */
     @Override
     public String toString() {
         return "Product[id=" + id + ", companyId=" + companyId + "]";

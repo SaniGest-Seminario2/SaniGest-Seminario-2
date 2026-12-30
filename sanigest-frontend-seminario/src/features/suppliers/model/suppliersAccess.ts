@@ -2,20 +2,20 @@ import { useActivePermissions, usePermission } from '@/features/company/usePermi
 import { featureFlags } from '@/shared/config/env'
 
 export type SuppliersAccess = {
-  /** El flag está activo y la membresía tiene `SUPPLIERS_READ`. */
+  /** The flag is active and the membership has `SUPPLIERS_READ`. */
   canRead: boolean
-  /** El flag está activo y la membresía tiene `SUPPLIERS_CREATE`. */
+  /** The flag is active and the membership has `SUPPLIERS_CREATE`. */
   canCreate: boolean
-  /** El flag está activo y la membresía tiene `SUPPLIERS_UPDATE`. */
+  /** The flag is active and the membership has `SUPPLIERS_UPDATE`. */
   canUpdate: boolean
-  /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
+  /** Permissions still loading: do not show "Sin acceso" yet. */
   isLoading: boolean
 }
 
 /**
- * Único lugar que decide el acceso a proveedores (Company Service: `SUPPLIERS_READ` lo tienen OWNER, ADMIN,
- * PURCHASING_MANAGER, ACCOUNTANT y VIEWER; `SUPPLIERS_CREATE` y `SUPPLIERS_UPDATE`, los tres primeros). Solo oculta:
- * purchasing-service vuelve a autorizar cada operación.
+ * Only place that decides the access to suppliers (Company Service: OWNER, ADMIN, PURCHASING_MANAGER, ACCOUNTANT and
+ * VIEWER have `SUPPLIERS_READ`; the first three, `SUPPLIERS_CREATE` and `SUPPLIERS_UPDATE`). It only hides:
+ * purchasing-service authorizes each operation again.
  */
 export function useSuppliersAccess(): SuppliersAccess {
   const canReadSuppliers = usePermission('SUPPLIERS_READ')

@@ -13,9 +13,9 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * SOLO DESARROLLO: no cobra nada. El "resultado" es la tarjeta ficticia elegida en la página simulada. No existe con el
- * perfil {@code prod}, y solo la activan {@code compose.override.yml} (local) y
- * {@code compose.dev.yml} (dev).
+ * DEVELOPMENT ONLY: it charges nothing. The "result" is the dummy card chosen on the simulated page. It does not exist
+ * with the {@code prod} profile, and only {@code compose.override.yml} (local) and
+ * {@code compose.dev.yml} (dev) turn it on.
  */
 @Component
 @Profile("!prod")

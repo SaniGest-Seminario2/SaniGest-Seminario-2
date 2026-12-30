@@ -3,7 +3,7 @@ import { EMAIL_MESSAGE, maxLengthMessage as max, REQUIRED, RNC_MESSAGE, TAX_ID_M
 import { isValidRnc, isValidTaxId } from '@/shared/lib/dominicanTaxId'
 import type { CompanyType, EconomicActivity } from '@/shared/types/company'
 
-/** Mismos límites y textos que `CompanyRequest` del backend, para que el usuario vea el error antes de enviar. */
+/** Same limits and texts as the backend's `CompanyRequest`, so that the user sees the error before submitting. */
 const requiredText = (limit: number) => z.string().trim().min(1, REQUIRED).max(limit, max(limit))
 
 export const COMPANY_TYPES = ['PERSONA_JURIDICA', 'PERSONA_FISICA'] as const satisfies readonly CompanyType[]
@@ -12,7 +12,7 @@ export const ECONOMIC_ACTIVITIES = ['COMERCIO', 'SERVICIOS', 'MANUFACTURA', 'OTR
 export const companySchema = z.object({
   name: requiredText(150),
   legalName: z.string().trim().max(150, max(150)),
-  // El usuario puede escribir guiones o espacios; se envían solo los dígitos.
+  // The user can type hyphens or spaces; only the digits are sent.
   taxId: z
     .string()
     .transform((value) => value.replace(/[\s-]/g, ''))
@@ -24,7 +24,7 @@ export const companySchema = z.object({
   municipality: requiredText(100),
   address: z.string().trim().max(255, max(255)),
 }).superRefine((values, ctx) => {
-  // Regla de `CompanyTaxIdPolicy`: una persona jurídica se identifica con RNC, no con cédula.
+  // Rule of `CompanyTaxIdPolicy`: a legal person is identified with an RNC, not with a national ID.
   if (values.companyType === 'PERSONA_JURIDICA' && isValidTaxId(values.taxId) && !isValidRnc(values.taxId)) {
     ctx.addIssue({ code: 'custom', path: ['taxId'], message: RNC_MESSAGE })
   }

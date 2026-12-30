@@ -4,10 +4,10 @@ import java.math.BigDecimal;
 import java.time.YearMonth;
 
 /**
- * Lo que el IT-1 de un mes toma de las compras y los pagos.
+ * What a month's IT-1 takes from the purchases and the payments.
  *
- * @param toCost  ITBIS llevado al costo; {@code deductible} no incluye {@code proportional}
- * @param leftOut ITBIS por adelantar de las filas del 606 que la DGII rechazaría
+ * @param toCost  ITBIS taken to cost; {@code deductible} does not include {@code proportional}
+ * @param leftOut ITBIS creditable in advance from the 606 rows the DGII would reject
  */
 public record PurchasesIt1(YearMonth month, Split toCost, Split deductible, Split proportional, BigDecimal leftOut, int drafts,
     Withheld withheld) {
@@ -23,11 +23,11 @@ public record PurchasesIt1(YearMonth month, Split toCost, Split deductible, Spli
         }
     }
 
-    /** ITBIS retenido a proveedores, por casilla ({@code WithheldIt1} en tax_report.proto). */
+    /** ITBIS withheld from suppliers, by box ({@code WithheldIt1} in tax_report.proto). */
     public record Withheld(BigDecimal individuals, BigDecimal companiesFull, BigDecimal companiesPartial, BigDecimal simplified18,
         BigDecimal simplified16, BigDecimal informal18, BigDecimal informal16) {}
 
-    /** Sin importes. */
+    /** No amounts. */
     @Override
     public String toString() {
         return "PurchasesIt1[month=" + month + "]";

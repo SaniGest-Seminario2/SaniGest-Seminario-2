@@ -19,7 +19,7 @@ function Usage({ label, used, max }: { label: string; used: number; max: number 
   )
 }
 
-/** Cuánto se ha usado de lo que incluye el plan. */
+/** How much has been used of what the plan includes. */
 export function PlanUsage({ subscription }: { subscription: SubscriptionBody }) {
   const canReadSales = usePermission('SALES_READ')
   const { currentData: invoices } = useGetInvoiceUsageQuery(canReadSales ? subscription.companyId : skipToken,

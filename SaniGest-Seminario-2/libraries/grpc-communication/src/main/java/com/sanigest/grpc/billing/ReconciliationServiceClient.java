@@ -24,8 +24,8 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente reutilizable del contrato gRPC de la conciliación bancaria (billing-service), con las mismas reglas que
- * {@link MovementServiceClient}. No reintenta; repetir una importación no duplica.
+ * Reusable client of the bank reconciliation gRPC contract (billing-service), with the same rules as
+ * {@link MovementServiceClient}. It does not retry; repeating an import does not duplicate.
  */
 public class ReconciliationServiceClient {
 

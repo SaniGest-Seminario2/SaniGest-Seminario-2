@@ -18,8 +18,8 @@ import { routes } from './router'
 import { makeStore } from './store'
 
 /**
- * Ficha y edición de clientes y proveedores sobre las rutas reales de la aplicación, con su menú y el selector de
- * empresa (todo menos SessionGate). Lo común a ambos módulos se prueba dos veces con los mismos casos.
+ * Record and edit of customers and suppliers on the application's real routes, with their menu and the company
+ * selector (everything but SessionGate). What both modules have in common is tested twice with the same cases.
  */
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -78,7 +78,7 @@ function setup(entry: InitialEntry, { permissions = ALL, latencyMs = 0 } = {}) {
   return { router, store, puts }
 }
 
-/** Otro usuario guarda el registro mientras el formulario está abierto. */
+/** Another user saves the record while the form is open. */
 async function editElsewhere(path: string, changes: Record<string, unknown>) {
   const headers = { Authorization: 'Bearer otro', 'Content-Type': 'application/json' }
   const { data } = await (await fetch(apiUrl(path), { headers })).json() as { data: Record<string, unknown> }
@@ -187,7 +187,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(field(m.nameField).value).toBe(m.name)
     expect(field(m.taxIdField).value).toMatch(/^\d{3}-\d{5}-\d$/)
     expect(button('Guardar cambios').disabled).toBe(true)
-    // Pasar por el documento lo reformatea: no cuenta como cambio.
+    // Going through the document reformats it: it does not count as a change.
     await userEvent.click(field(m.taxIdField))
     await userEvent.tab()
     expect(button('Guardar cambios').disabled).toBe(true)
@@ -211,9 +211,9 @@ describe.each(MODULES)('$resource: edición', (m) => {
     expect(screen.getByText('Nombre Nuevo')).toBeTruthy()
     const phone = screen.getByText('Teléfono').parentElement as HTMLElement
     expect(within(phone).getByText(m.empty)).toBeTruthy()
-    // El aviso no queda en el historial: no reaparece al recargar.
+    // The notice does not stay in the history: it does not reappear on reload.
     await waitFor(() => expect(router.state.location.state).toEqual({ from: `/${m.resource}` }))
-    // El listado también se refresca.
+    // The list is also refreshed.
     await userEvent.click(screen.getByRole('link', { name: 'Volver al listado' }))
     await userEvent.type(await screen.findByRole('searchbox'), 'Nombre Nuevo')
     expect(await screen.findByRole('cell', { name: 'Nombre Nuevo' })).toBeTruthy()
@@ -263,7 +263,7 @@ describe.each(MODULES)('$resource: edición', (m) => {
 
   it('409 por documento: error en el campo, sin aviso de conflicto', async () => {
     await openForm()
-    // Documento del segundo registro de ejemplo.
+    // Document of the second sample record.
     const otherId = m.resource === 'customers' ? CUSTOMER_ID(1) : SUPPLIER_ID(1)
     const response = await fetch(apiUrl(`/companies/1/${m.resource}/${otherId}`), { headers: { Authorization: 'Bearer t' } })
     const { data } = await response.json() as { data: { taxId: string } }
@@ -383,7 +383,7 @@ describe('customers: pestañas de la ficha', () => {
     expect(labels).toEqual(['Teléfono', 'Correo', 'Condición de pago', 'Balance pendiente', 'Cédula o RNC', 'Teléfono alternativo',
       'Dirección', 'Provincia', 'Municipio', 'País', 'Comprobante habitual', 'Categoría', 'Observaciones'])
     const balance = screen.getByText('Balance pendiente').parentElement as HTMLElement
-    // 18,500.00 + 3,835.00 + 14,553.34 (21,830.00 menos un tercio); la pagada no suma.
+    // 18,500.00 + 3,835.00 + 14,553.34 (21,830.00 minus a third); the paid one does not add up.
     expect(await within(balance).findByText('RD$ 36,888.34')).toBeTruthy()
     expect(screen.queryByText(/Límite de crédito|Crédito disponible/)).toBeNull()
   })
@@ -434,7 +434,7 @@ describe('customers: pestañas de la ficha', () => {
   it('listado: el saldo de cada cliente, "RD$ 0.00" si no debe', async () => {
     setup('/customers?q=Manuel', { permissions: FINANCE })
     const cellsOf = async (name: string) => within((await screen.findByRole('cell', { name })).closest('tr') as HTMLElement).getAllByRole('cell')
-    // Balance pendiente es la quinta columna.
+    // Balance pendiente is the fifth column.
     await waitFor(async () => expect((await cellsOf('Ángel Manuel Francis Santana'))[4].textContent).toBe('RD$ 1,475.00'))
     cleanup()
     setup('/customers?q=Carmen', { permissions: FINANCE })

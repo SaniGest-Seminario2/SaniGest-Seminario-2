@@ -45,7 +45,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-/** Traduce entre el contrato gRPC de la conciliación bancaria y el dominio, con las reglas de forma de {@link InvoiceGrpcMapper}. */
+/** Translates between the bank reconciliation gRPC contract and the domain, with the form rules of {@link InvoiceGrpcMapper}. */
 @Component
 public class ReconciliationGrpcMapper {
 
@@ -53,7 +53,7 @@ public class ReconciliationGrpcMapper {
     static final int MAX_MOVEMENTS = 100;
     private static final String ORIGIN = "MOVEMENT_ORIGIN_";
 
-    /** Página pedida, ya validada. */
+    /** Requested page, already validated. */
     public record Paging(int page, int size) {}
 
     public ReconciliationPeriod toPeriod(GetReconciliationRequest r) {
@@ -100,7 +100,7 @@ public class ReconciliationGrpcMapper {
         return text;
     }
 
-    /** {@code null} = todas. */
+    /** {@code null} = all. */
     public Boolean toOnlyReconciled(StatementLineStatus status) {
         return switch (status) {
             case STATEMENT_LINE_STATUS_UNSPECIFIED -> null;
@@ -110,7 +110,7 @@ public class ReconciliationGrpcMapper {
         };
     }
 
-    /** Un id que no es un UUID canónico no identifica a ninguna cuenta: NOT_FOUND. */
+    /** An id that is not a canonical UUID does not identify any receivable: NOT_FOUND. */
     public UUID toAccountId(long companyId, String value) {
         if (companyId <= 0) throw CommonErrors.invalidCompanyId();
         UUID id = canonicalUuid(value);
@@ -181,7 +181,7 @@ public class ReconciliationGrpcMapper {
         return builder.build();
     }
 
-    /** Lo que sale de la cuenta viene en negativo. */
+    /** What goes out of the account comes as negative. */
     private static BigDecimal signed(String value, ValidationErrors errors) {
         boolean negative = value.length() > 1 && value.startsWith("-");
         BigDecimal amount = decimal(negative ? value.substring(1) : value, "amount", errors);

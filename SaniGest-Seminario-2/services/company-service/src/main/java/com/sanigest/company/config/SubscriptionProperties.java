@@ -16,11 +16,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.boot.convert.DurationStyle;
 
 /**
- * Suscripciones ({@code company.subscription.*}).
+ * Subscriptions ({@code company.subscription.*}).
  *
- * @param period   mes calendario ({@code P1M}) o una duración corta ({@code 10m}) para probar renovaciones
- * @param reminder cuánto antes se avisa que termina la prueba o un plan que no se renovará
- * @param supportEmail correo de SaniGest que recibe los mensajes de las empresas
+ * @param period   calendar month ({@code P1M}) or a short duration ({@code 10m}) to test renewals
+ * @param reminder how long before to warn that the trial, or a plan that will not renew, is ending
+ * @param supportEmail SaniGest email address that receives the companies' messages
  */
 @ConfigurationProperties("company.subscription")
 public record SubscriptionProperties(
@@ -34,7 +34,7 @@ public record SubscriptionProperties(
         @DefaultValue("soporte@sanigest.local") String supportEmail) {
 
     public static final String CURRENCY = "DOP";
-    /** Los meses se cuentan en hora local: renovar "el día 15" es el 15 en República Dominicana. */
+    /** Months are counted in local time: renewing "on the 15th" is the 15th in the Dominican Republic. */
     private static final ZoneId ZONE = ZoneId.of("America/Santo_Domingo");
 
     public SubscriptionProperties {
@@ -69,8 +69,8 @@ public record SubscriptionProperties(
     }
 
     /**
-     * Lo que cuesta pasar ahora de Básico a Pro: la diferencia de precio por la parte del mes que queda. Si quedan más de
-     * un mes (días de prueba conservados), se cobra como máximo uno.
+     * What it costs to move now from Básico to Pro: the price difference for the part of the month that is left. If more
+     * than a month is left (trial days kept), at most one is charged.
      */
     public BigDecimal upgradePrice(Instant now, Instant periodEnd) {
         Instant start = periodEnd.atZone(ZONE).minus(parse(period)).toInstant();
@@ -79,12 +79,12 @@ public record SubscriptionProperties(
         return proPrice.subtract(basicPrice).multiply(left).divide(total, 2, RoundingMode.CEILING);
     }
 
-    /** Primer día del mes calendario local: los límites mensuales se renuevan con él. */
+    /** First day of the local calendar month: the monthly limits renew with it. */
     public static LocalDate today(Instant now) {
         return LocalDate.ofInstant(now, ZONE);
     }
 
-    /** Último segundo de ese día. */
+    /** Last second of that day. */
     public static Instant endOf(LocalDate day) {
         return day.plusDays(1).atStartOfDay(ZONE).toInstant().minusSeconds(1);
     }

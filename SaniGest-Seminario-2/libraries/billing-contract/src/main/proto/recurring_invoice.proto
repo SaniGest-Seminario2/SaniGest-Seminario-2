@@ -6,34 +6,35 @@ option java_multiple_files = true;
 import "google/protobuf/timestamp.proto";
 import "invoice.proto";
 
-// Facturas recurrentes de una empresa: plantillas que crean un borrador de factura en cada fecha. Operaciones delegadas,
-// con los permisos de facturas: INVOICES_READ (lectura) e INVOICES_CREATE (escritura). Ver docs/recurring-invoice-api.md.
-// Importes y fechas viajan como en invoice.proto.
+// A company's recurring invoices: templates that create an invoice draft on each date. Delegated operations, with the
+// invoice permissions: INVOICES_READ (reading) and INVOICES_CREATE (writing). See docs/recurring-invoice-api.md.
+// Amounts and dates travel as in invoice.proto.
 service RecurringInvoiceService {
-  // Listado paginado. Solo lectura.
+  // Paginated list. Read-only.
   rpc ListRecurringInvoices(ListRecurringInvoicesRequest) returns (ListRecurringInvoicesResponse);
-  // Ficha. NOT_FOUND si no existe en la empresa o si el id no es un UUID.
+  // Record. NOT_FOUND if it does not exist in the company or the id is not a UUID.
   rpc GetRecurringInvoice(GetRecurringInvoiceRequest) returns (RecurringInvoiceResponse);
-  // Alta. Idempotente por idempotency_key.
+  // Creation. Idempotent by idempotency_key.
   rpc CreateRecurringInvoice(CreateRecurringInvoiceRequest) returns (RecurringInvoiceResponse);
-  // Edición: vuelve a tomar los precios del catálogo; no cambia los borradores ya creados. Una terminada se reactiva.
-  // ALREADY_EXISTS si version no es la vigente.
+  // Edit: it takes the catalog prices again; it does not change the drafts already created. A finished one is
+  // reactivated.
+  // ALREADY_EXISTS if version is not the current one.
   rpc UpdateRecurringInvoice(UpdateRecurringInvoiceRequest) returns (RecurringInvoiceResponse);
-  // Pausa (PAUSED) o reanuda (ACTIVE). Al reanudar se saltan las fechas que pasaron.
+  // Pauses (PAUSED) or resumes (ACTIVE). On resuming, the dates that went by are skipped.
   rpc ChangeRecurringInvoiceStatus(ChangeRecurringInvoiceStatusRequest) returns (RecurringInvoiceResponse);
 }
 
 enum RecurringInvoiceStatus {
-  RECURRING_INVOICE_STATUS_UNSPECIFIED = 0;   // "Todas" en el listado
+  RECURRING_INVOICE_STATUS_UNSPECIFIED = 0;   // "All" in the list
   RECURRING_INVOICE_STATUS_ACTIVE = 1;
   RECURRING_INVOICE_STATUS_PAUSED = 2;
-  RECURRING_INVOICE_STATUS_FINISHED = 3;      // Pasó su fecha de fin
+  RECURRING_INVOICE_STATUS_FINISHED = 3;      // Its end date has passed
 }
 
 enum RecurrenceFrequency {
   RECURRENCE_FREQUENCY_UNSPECIFIED = 0;
   RECURRENCE_FREQUENCY_MONTHLY = 1;
-  RECURRENCE_FREQUENCY_BIMONTHLY = 2;         // Cada 2 meses
+  RECURRENCE_FREQUENCY_BIMONTHLY = 2;         // Every 2 months
   RECURRENCE_FREQUENCY_QUARTERLY = 3;
   RECURRENCE_FREQUENCY_SEMIANNUAL = 4;
   RECURRENCE_FREQUENCY_ANNUAL = 5;
@@ -41,19 +42,19 @@ enum RecurrenceFrequency {
 
 message RecurringInvoiceInput {
   int64 company_id = 1;
-  string customer_id = 2;                     // UUID de un cliente ACTIVE
+  string customer_id = 2;                     // UUID of an ACTIVE customer
   RecurrenceFrequency frequency = 3;
-  string next_date = 4;                       // AAAA-MM-DD de la próxima factura; hoy o después
-  string end_date = 5;                        // Opcional: última fecha posible; no anterior a next_date
-  int32 credit_days = 6;                      // 0 = contado; hasta 365
-  string notes = 7;                           // Opcional (máx. 1000)
-  repeated InvoiceLineInput lines = 8;        // 1..200; el precio es siempre el del catálogo
-  IncomeType income_type = 9;                 // El de sus facturas
+  string next_date = 4;                       // YYYY-MM-DD of the next invoice; today or later
+  string end_date = 5;                        // Optional: last possible date; not before next_date
+  int32 credit_days = 6;                      // 0 = cash; up to 365
+  string notes = 7;                           // Optional (max. 1000)
+  repeated InvoiceLineInput lines = 8;        // 1..200; the price is always the catalog's
+  IncomeType income_type = 9;                 // That of its invoices
 }
 
 message CreateRecurringInvoiceRequest {
   RecurringInvoiceInput recurring_invoice = 1;
-  string idempotency_key = 2;                 // UUID obligatorio, uno por intento de formulario
+  string idempotency_key = 2;                 // Required UUID, one per form attempt
 }
 
 message UpdateRecurringInvoiceRequest {
@@ -71,28 +72,28 @@ message ChangeRecurringInvoiceStatusRequest {
   int64 company_id = 1;
   string recurring_invoice_id = 2;
   int64 version = 3;
-  RecurringInvoiceStatus status = 4;          // ACTIVE o PAUSED
+  RecurringInvoiceStatus status = 4;          // ACTIVE or PAUSED
 }
 
 message ListRecurringInvoicesRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  string query = 4;                           // Opcional (máx. 100): cliente; sin acentos
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Optional (max. 100): customer; accent-insensitive
   RecurringInvoiceStatus status = 5;
 }
 
-// SENSIBLE: datos del cliente e importes.
+// SENSITIVE: customer data and amounts.
 message RecurringInvoiceResponse {
   string id = 1;
   int64 company_id = 2;
   RecurringInvoiceStatus status = 3;
   string customer_id = 4;
-  string customer_name = 5;                   // Los del cliente al guardar
-  string customer_tax_id = 6;                 // Vacío si no tiene
+  string customer_name = 5;                   // Those of the customer when saved
+  string customer_tax_id = 6;                 // Empty if they have none
   RecurrenceFrequency frequency = 7;
-  string next_date = 8;                       // Vacío si terminó
-  string end_date = 9;                        // Vacío si no tiene fin
+  string next_date = 8;                       // Empty if it finished
+  string end_date = 9;                        // Empty if it has no end
   int32 credit_days = 10;
   string notes = 11;
   repeated InvoiceLine lines = 12;
@@ -100,7 +101,7 @@ message RecurringInvoiceResponse {
   string discount = 14;
   string itbis = 15;
   string total = 16;
-  string last_invoice_id = 17;                // Último borrador creado; vacío si aún no hay
+  string last_invoice_id = 17;                // Last draft created; empty if there is none yet
   string last_invoice_number = 18;
   int64 version = 19;
   google.protobuf.Timestamp created_at = 20;

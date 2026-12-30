@@ -7,9 +7,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Correlativo de recepciones por empresa ({@code RCP-000001}) en {@code purchase_reception_sequences}
- * (db/purchases.sql). Mismo mecanismo atómico que {@link PurchaseNumberSequence}. El índice único
- * {@code uk_purchase_receptions_company_number} es la garantía final.
+ * Sequence of receipts of goods per company ({@code RCP-000001}) in
+ * {@code purchase_reception_sequences} (db/purchases.sql). Same atomic mechanism as
+ * {@link PurchaseNumberSequence}. The unique index {@code uk_purchase_receptions_company_number} is
+ * the final guarantee.
  */
 @Repository
 public class ReceptionNumberSequence {
@@ -22,7 +23,7 @@ public class ReceptionNumberSequence {
         this.entityManager = entityManager;
     }
 
-    /** Debe ejecutarse en la transacción de la recepción. */
+    /** It must run in the receipt's transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public String next(long companyId) {
         Number value = (Number) entityManager.createNativeQuery("""

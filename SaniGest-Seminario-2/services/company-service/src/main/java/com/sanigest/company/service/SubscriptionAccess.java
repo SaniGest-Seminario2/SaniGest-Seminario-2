@@ -22,8 +22,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Lo que la suscripción permite a la empresa. Sin pasarela configurada no se aplica nada: no se bloquea a quien no tiene
- * cómo pagar; solo una suspensión de SaniGest vale siempre. Una empresa sin fila (anterior a las suscripciones y aún sin su prueba inicial) tampoco tiene límites.
+ * What the subscription allows the company. Without a configured gateway nothing is applied: whoever has no
+ * way to pay is not blocked; only a SaniGest suspension always holds. A company without a row (from before subscriptions and still without its initial trial) has
+ * no limits either.
  */
 @Component
 public class SubscriptionAccess {
@@ -53,7 +54,7 @@ public class SubscriptionAccess {
             .map(s -> s.status(clock.instant()).blocksWrites()).orElse(false);
     }
 
-    /** Plan cuyos límites se aplican; {@code null} = sin límites. */
+    /** Plan whose limits apply; {@code null} = no limits. */
     public SubscriptionPlan planOf(Long companyId) {
         return enforcedOn(companyId).map(CompanySubscription::getPlan).orElse(null);
     }
@@ -62,12 +63,12 @@ public class SubscriptionAccess {
         return enforced;
     }
 
-    /** Miembros activos que ocupan plaza, incluido el propietario. No cuentan los suspendidos ni un contador. */
+    /** Active members who take up a seat, including the owner. Suspended ones and one accountant do not count. */
     public long activeUsers(Long companyId) {
         return seats(companyId, false).taken();
     }
 
-    /** El primer contador de la empresa no ocupa plaza: suele ser externo y llevar varias empresas. */
+    /** The company's first accountant does not take up a seat: they are usually external and work for several companies. */
     private record Seats(long users, long accountants) {
 
         long taken() {
@@ -80,8 +81,8 @@ public class SubscriptionAccess {
     }
 
     /**
-     * Exige una plaza libre antes de invitar: las invitaciones vigentes también cuentan, para no prometer un acceso que
-     * después no cabría. Quien ya está dentro nunca se expulsa, aunque la empresa baje de plan.
+     * Requires a free seat before inviting: valid invitations also count, so as not to promise an access that would not
+     * fit later. Whoever is already in is never expelled, even if the company downgrades.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireSeatToInvite(Long companyId, CompanyRole role) {
@@ -89,13 +90,13 @@ public class SubscriptionAccess {
             + "Amplíe el plan, suspenda a alguien o revoque una invitación");
     }
 
-    /** Exige una plaza libre para activar a un miembro que ya se invitó o que estaba suspendido. */
+    /** Requires a free seat to activate a member who was already invited or who was suspended. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireSeatToActivate(Long companyId, CompanyRole role) {
         requireSeat(companyId, role, false, FULL);
     }
 
-    /** Un contador que pasa a otro rol empieza a ocupar plaza si era el que no contaba. */
+    /** An accountant who moves to another role starts taking up a seat if they were the one who did not count. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireSeatToChangeRole(Long companyId, CompanyRole from, CompanyRole to) {
         if (from != CompanyRole.ACCOUNTANT || to == CompanyRole.ACCOUNTANT) return;
@@ -111,7 +112,7 @@ public class SubscriptionAccess {
         if (plan == null) {
             return;
         }
-        // Dos altas simultáneas no pueden ocupar la misma plaza.
+        // Two simultaneous additions cannot take up the same seat.
         companies.findByIdForUpdate(companyId);
         var now = seats(companyId, countInvitations);
         requireFits(now, now.with(role), plan, message);
@@ -130,7 +131,7 @@ public class SubscriptionAccess {
         return new Seats(users, accountants);
     }
 
-    /** Lo que no ocupa una plaza más se permite aunque la empresa ya supere su plan (bajó de Pro a Básico). */
+    /** What does not take up one more seat is allowed even if the company already exceeds its plan (it went down from Pro to Básico). */
     private static void requireFits(Seats before, Seats after, SubscriptionPlan plan, String message) {
         if (after.taken() > before.taken() && after.taken() > plan.maxUsers()) {
             throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, message.formatted(plan.maxUsers()));

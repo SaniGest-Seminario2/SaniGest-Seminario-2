@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
-/** Crea los borradores de las facturas recurrentes cuya fecha llegó. */
+/** Creates the drafts of the recurring invoices whose date has come. */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @ConditionalOnProperty(prefix = "billing.recurring", name = "enabled", havingValue = "true", matchIfMissing = true)
@@ -34,7 +34,7 @@ public class RecurringInvoiceScheduler {
         service.dueIds(calendar.today(), BATCH).forEach(this::createDrafts);
     }
 
-    /** Una que falla no detiene a las demás: se reintenta en la siguiente vuelta. */
+    /** One that fails does not stop the others: it is retried in the next round. */
     private void createDrafts(UUID id) {
         try {
             while (service.createDueDraft(id, calendar.today())) {

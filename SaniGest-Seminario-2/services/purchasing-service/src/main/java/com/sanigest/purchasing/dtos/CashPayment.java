@@ -5,14 +5,14 @@ import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 import java.util.UUID;
 
 /**
- * Cómo se pagó un registro de contado. Los tres valores son {@code null} a crédito; en un borrador, los que aún no se
- * hayan elegido. {@code accountId} es una cuenta de dinero de Billing Service: aquí no se comprueba.
+ * How a cash record was paid. The three values are {@code null} on credit; in a draft, the ones not chosen yet.
+ * {@code accountId} is a Billing Service money account: it is not checked here.
  */
 public record CashPayment(SupplierPaymentMethod method, UUID accountId, String reference) {
 
     public static final CashPayment NONE = new CashPayment(null, null, null);
 
-    /** Sin la referencia. */
+    /** Without the reference. */
     @Override
     public String toString() {
         return "CashPayment[method=" + method + "]";

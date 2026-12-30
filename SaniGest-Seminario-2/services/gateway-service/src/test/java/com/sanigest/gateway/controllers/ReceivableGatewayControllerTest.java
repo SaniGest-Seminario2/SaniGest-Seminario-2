@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Cuentas por cobrar y cobros contra un Billing Service gRPC simulado: filtros, forma del cobro y errores. */
+/** Accounts receivable and collections against a simulated gRPC Billing Service: filters, form of the collection and errors. */
 class ReceivableGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";

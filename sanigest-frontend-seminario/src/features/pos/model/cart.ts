@@ -7,10 +7,10 @@ import { calculateLineAmounts, fromCents, sumAmounts, toCents, type Amounts } fr
 import { addQuantities, normalizeQuantity } from '@/shared/lib/quantity'
 
 export type SaleProduct = Pick<ProductDetail, 'id' | 'name' | 'sku' | 'type' | 'price' | 'finalPrice' | 'taxRate' | 'taxExempt' | 'currentStock'>
-/** `serverError`: lo que rechazó el servidor en esta línea; se quita al cambiarla. */
+/** `serverError`: what the server rejected on this line; it is removed when the line changes. */
 export type CartLine = { product: SaleProduct; quantity: string; serverError?: string }
 
-/** Pasar otra vez el mismo artículo suma uno. Los datos nuevos del catálogo reemplazan a los anteriores. */
+/** Scanning the same item again adds one. The catalog's new data replaces the previous data. */
 export function addToCart(cart: readonly CartLine[], product: SaleProduct): CartLine[] {
   if (!cart.some((l) => l.product.id === product.id)) return [...cart, { product, quantity: '1' }]
   return cart.map((l) => (l.product.id === product.id ? { product, quantity: addQuantities(normalizeQuantity(l.quantity) ?? '0', '1') } : l))
@@ -27,7 +27,7 @@ export const lineAmounts = (line: CartLine): Amounts => {
 export const cartTotals = (cart: readonly CartLine[]) => sumAmounts(cart.map(lineAmounts))
 export const toLines = (cart: readonly CartLine[]): InvoiceLineInput[] => cart.map((l) => toLineInput(toFormLine(l)))
 
-/** Problema de cada línea, en su orden; `null` si se puede vender. Las mismas reglas que la factura. */
+/** Problem of each line, in order; `null` if it can be sold. The same rules as the invoice. */
 export function lineProblems(cart: readonly CartLine[], quantityDecimals: number): (string | null)[] {
   const schema = saleLinesField(quantityDecimals)
   const stocks = Object.fromEntries(cart.map(({ product }) => [product.id, product.type === 'PRODUCT' ? product.currentStock : null]))
@@ -39,7 +39,7 @@ export function lineProblems(cart: readonly CartLine[], quantityDecimals: number
   })
 }
 
-/** Cambio que se devuelve; `null` si lo recibido no alcanza. Sin escribir lo recibido, es el importe exacto. */
+/** Change to give back; `null` if what was received is not enough. Without typing what was received, it is the exact amount. */
 export function changeOf(received: string, total: string): string | null {
   if (received === '') return '0.00'
   const cents = toCents(received) - toCents(total)

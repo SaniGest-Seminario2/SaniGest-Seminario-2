@@ -17,8 +17,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Matriz de administración de miembros: nadie se administra a sí mismo, el OWNER está protegido y solo se administra
- * a quien se podría haber asignado ese rol (sin escalada).
+ * Member administration matrix: nobody manages themselves, the OWNER is protected and one only manages whoever they
+ * could have assigned that role to (no escalation).
  */
 class MembershipManagementPolicyTest {
 
@@ -67,11 +67,11 @@ class MembershipManagementPolicyTest {
         policy.requireRoleChange(access(OWNER), TARGET, VIEWER, ADMIN);
         policy.requireRoleChange(access(ADMIN), TARGET, VIEWER, CASHIER);
 
-        // Sin escalada: un ADMIN no asciende a ADMIN ni degrada a otro ADMIN.
+        // No escalation: an ADMIN neither promotes to ADMIN nor demotes another ADMIN.
         assertDenied(() -> policy.requireRoleChange(access(ADMIN), TARGET, VIEWER, ADMIN), null);
         assertDenied(() -> policy.requireRoleChange(access(ADMIN), TARGET, ADMIN, VIEWER),
             MembershipManagementPolicy.NOT_MANAGEABLE);
-        // OWNER nunca se asigna por cambio de rol: es una transferencia.
+        // OWNER is never assigned through a role change: it is a transfer.
         var e = assertThrows(ServiceException.class, () -> policy.requireRoleChange(access(OWNER), TARGET, ADMIN, OWNER));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
         assertDenied(() -> policy.requireRoleChange(access(OWNER), TARGET, OWNER, ADMIN),

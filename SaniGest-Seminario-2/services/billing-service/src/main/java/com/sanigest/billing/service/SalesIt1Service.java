@@ -20,7 +20,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Lee las ventas del IT-1 de un mes y guarda su borrador; las reglas están en {@link SalesIt1Policy}. */
+/** Reads a month's IT-1 sales and saves its draft; the rules are in {@link SalesIt1Policy}. */
 @Service
 public class SalesIt1Service {
 
@@ -58,7 +58,7 @@ public class SalesIt1Service {
             draft(companyId, month), previousCredit(companyId, month));
     }
 
-    /** @param entries ya validadas; sustituyen a las anteriores */
+    /** @param entries already validated; they replace the previous ones */
     @Transactional
     public It1Draft save(long companyId, YearMonth month, It1Entries entries, UUID actorId) {
         var draft = drafts.findByCompanyIdAndMonth(companyId, month.toString()).orElseGet(() -> new It1Draft(companyId, month));

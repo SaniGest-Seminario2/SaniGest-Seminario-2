@@ -19,23 +19,26 @@ import com.sanigest.notification.enums.MailDeliveryFailure;
 import com.sanigest.notification.exceptions.MailDeliveryException;
 
 /**
- * Clasifica un fallo de {@code JavaMailSender.send} en un {@link MailDeliveryFailure}.
+ * Classifies a failure of {@code JavaMailSender.send} into a {@link MailDeliveryFailure}.
  * <p>
- * Se apoya en cómo {@code JavaMailSenderImpl} (Spring Framework 7) informa cada fase, verificado con servidores
- * SMTP reales en las pruebas:
+ * It relies on how {@code JavaMailSenderImpl} (Spring Framework 7) reports each phase, verified with real SMTP
+ * servers in the tests:
  * <ul>
- *   <li><b>Conexión</b> (TCP, saludo, EHLO): {@code MailSendException(msg, causa, mensajes)} donde todos los mensajes
- *       fallidos apuntan a la <b>misma</b> causa. Nada se transmitió: {@code TIMEOUT} si hubo
- *       {@link SocketTimeoutException}; si no, {@code CONNECTION_FAILED}.</li>
- *   <li><b>Transacción</b> (MAIL FROM, RCPT TO, DATA): {@code MailSendException(mensajes)} con la excepción de cada
- *       mensaje. Con código de respuesta SMTP: 4xx temporal, 5xx permanente. Dirección rechazada sin código:
- *       permanente. Cualquier otro fallo (timeout o corte leyendo la respuesta final) es <b>desconocido</b>: el
- *       servidor pudo aceptar el mensaje antes de perderse la respuesta.</li>
- *   <li><b>Cierre tras enviar</b> (QUIT): {@code MailSendException(msg, causa)} sin mensajes fallidos. Se trata como
- *       desconocido: no se informa éxito si {@code send} lanzó una excepción.</li>
+ *   <li><b>Connection</b> (TCP, greeting, EHLO): {@code MailSendException(msg, cause, messages)} where all the failed
+ *       messages point to the <b>same</b> cause. Nothing was transmitted: {@code TIMEOUT} if there was a
+ *       {@link SocketTimeoutException}; otherwise, {@code CONNECTION_FAILED}.</li>
+ *   <li><b>Transaction</b> (MAIL FROM, RCPT TO, DATA): {@code MailSendException(messages)} with each
+ *       message's exception. With an SMTP response code: 4xx temporary, 5xx permanent. Address rejected without a
+ *       code:
+ *       permanent. Any other failure (timeout or dropped connection while reading the final response) is
+ *       <b>unknown</b>: the
+ *       server may have accepted the message before the response was lost.</li>
+ *   <li><b>Close after sending</b> (QUIT): {@code MailSendException(msg, cause)} without failed messages. It is
+ *   treated as
+ *       unknown: success is not reported if {@code send} threw an exception.</li>
  * </ul>
- * El código SMTP se lee con el accesor público {@code getReturnCode()} de las excepciones de la implementación
- * (Angus Mail), sin depender de sus clases en compilación: el servicio solo usa la API de Jakarta Mail.
+ * The SMTP code is read with the public accessor {@code getReturnCode()} of the implementation's exceptions (Angus
+ * Mail), without depending on its classes at compile time: the service only uses the Jakarta Mail API.
  */
 final class SmtpFailureClassifier {
 
@@ -96,7 +99,7 @@ final class SmtpFailureClassifier {
         return new Classification(failure, code, rootCause(cause).getClass().getSimpleName());
     }
 
-    /** Primer código de respuesta SMTP válido (100–599) en la cadena de causas. */
+    /** First valid SMTP response code (100–599) in the chain of causes. */
     static Integer replyCode(Throwable error) {
         for (Throwable t : chain(error)) {
             try {
@@ -108,7 +111,7 @@ final class SmtpFailureClassifier {
                     }
                 }
             } catch (ReflectiveOperationException | RuntimeException e) {
-                // sin código en esta excepción
+                // no code in this exception
             }
         }
         return null;
@@ -123,7 +126,7 @@ final class SmtpFailureClassifier {
         return all.isEmpty() ? error : all.get(all.size() - 1);
     }
 
-    /** Cadena de causas (incluye {@code MessagingException.getNextException}), sin ciclos ni profundidad excesiva. */
+    /** Chain of causes (it includes {@code MessagingException.getNextException}), without cycles or excessive depth. */
     private static List<Throwable> chain(Throwable error) {
         var result = new ArrayList<Throwable>();
         Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());

@@ -57,14 +57,14 @@ import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Consumo real (§39, TC-01…TC-07): Kafka y PostgreSQL en Testcontainers. Cada prueba usa su propio topic y
- * consumer group. Los consumidores se construyen con los mismos beans y la misma configuración de cliente que
- * {@code KafkaConsumerConfiguration} (el bean de contexto está deshabilitado para poder detener, reiniciar y
- * duplicar instancias). Los offsets se verifican en el broker con {@link Admin}.
+ * Real consumption (§39, TC-01…TC-07): Kafka and PostgreSQL in Testcontainers. Each test uses its own topic
+ * and consumer group. The consumers are built with the same beans and the same client configuration as
+ * {@code KafkaConsumerConfiguration} (the context bean is disabled so that instances can be stopped,
+ * restarted and duplicated). The offsets are verified in the broker with {@link Admin}.
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK, properties = {
-    // Con la base pausada (TC-03) las operaciones deben fallar en segundos, no quedarse colgadas.
+    // With the database paused (TC-03) the operations must fail in seconds, not hang.
     "spring.datasource.hikari.connection-timeout=2000",
     "spring.datasource.hikari.validation-timeout=1000",
     "spring.datasource.hikari.data-source-properties.socketTimeout=3",
@@ -130,9 +130,9 @@ class InboxKafkaIntegrationTest {
         for (var r : resources.reversed()) r.close();
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
-    /** MessagingService como el de producción: forConsumers + propiedades de cliente de NotificationKafkaProperties. */
+    /** MessagingService like the production one: forConsumers + client properties from NotificationKafkaProperties. */
     private MessagingService messaging() {
         var m = KafkaMessagingService.forConsumers(KAFKA.getBootstrapServers(), group, kafkaProperties.clientProperties());
         resources.add(m);
@@ -237,7 +237,7 @@ class InboxKafkaIntegrationTest {
         startConsumer();
         var f = fresh();
         send(0, f);
-        send(1, f); // otra partición: llega como otro registro Kafka con el mismo eventId
+        send(1, f); // another partition: it arrives as another Kafka record with the same eventId
         send(0, f);
 
         await("tres offsets confirmados", () -> committed(0) == 2 && committed(1) == 1);
@@ -280,7 +280,7 @@ class InboxKafkaIntegrationTest {
 
     @Test
     void tc04CrashAfterDatabaseCommitBeforeOffsetCommitIsDeduplicatedOnRedelivery() throws Exception {
-        // Instancia A: procesa y confirma en PostgreSQL, pero "cae" antes de confirmar el offset.
+        // Instance A: it processes and commits in PostgreSQL, but "crashes" before committing the offset.
         var a = consumer(messaging());
         var crashed = new AtomicInteger();
         RecordHandler crashAfterCommit = record -> {
@@ -300,7 +300,7 @@ class InboxKafkaIntegrationTest {
         assertEquals(-1, committed(0), "el offset no se confirmó");
         double duplicatesBefore = counter("sanigest.inbox.events.duplicate");
 
-        // Instancia B del mismo grupo: recibe de nuevo el registro.
+        // Instance B of the same group: it receives the record again.
         startConsumer();
         await("B confirma el offset", () -> committed(0) == 1);
         assertEquals(1, count("notifications"), "Inbox evita la segunda notificación");
@@ -339,7 +339,7 @@ class InboxKafkaIntegrationTest {
         var sub1 = m1.subscribeRecords(topic, OPTIONS, record -> {
             first.onRecord(record);
             processed.incrementAndGet();
-            Thread.sleep(150); // procesamiento lento: el reinicio ocurre a mitad del lote
+            Thread.sleep(150); // slow processing: the restart happens in the middle of the batch
         });
         List<UUID> ids = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
@@ -348,7 +348,7 @@ class InboxKafkaIntegrationTest {
             send(i % 2, f);
         }
         await("procesamiento en curso", () -> processed.get() >= 2);
-        sub1.close(); // parada ordenada: el registro en curso termina; lo pendiente queda sin confirmar
+        sub1.close(); // orderly stop: the record in progress finishes; what is pending stays uncommitted
         m1.close();
         assertTrue(processed.get() < 8, "el reinicio ocurrió durante el procesamiento");
 
@@ -379,7 +379,7 @@ class InboxKafkaIntegrationTest {
                 && description.members().stream().allMatch(mm -> mm.assignment().topicPartitions().size() == 1);
         });
 
-        // Cada evento se publica en las dos particiones: lo reciben instancias distintas a la vez.
+        // Each event is published to both partitions: different instances receive it at the same time.
         for (int i = 0; i < 10; i++) {
             var f = fresh();
             send(0, f);

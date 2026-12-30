@@ -11,8 +11,9 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 /**
- * Hibernate no actualiza notifications_type_check en una base existente: db/notifications.sql lo redefine y debe
- * listar todos los tipos, o las filas de un tipo nuevo se rechazan (PERSISTENCE_REJECTED) en bases ya creadas.
+ * Hibernate does not update notifications_type_check in an existing database: db/notifications.sql redefines it
+ * and must list all the types, or the rows of a new type are rejected (PERSISTENCE_REJECTED) in already created
+ * databases.
  */
 class NotificationTypeConstraintTest {
 

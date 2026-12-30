@@ -1,7 +1,7 @@
-"""Temas del asistente: de qué se puede hablar, qué permisos exige cada uno y qué preguntas sugerir.
+"""Assistant topics: what can be talked about, which permissions each one requires and which questions to suggest.
 
-Las sugerencias salen de aquí y de los permisos vigentes, nunca del modelo: así no se ofrece algo que después se va a
-negar, y un cambio de rol o una herramienta nueva las actualiza solas.
+The suggestions come from here and from the current permissions, never from the model: that way nothing is offered
+that will later be denied, and a role change or a new tool updates them on its own.
 """
 
 from dataclasses import dataclass
@@ -16,8 +16,8 @@ MAX_ALTERNATIVES = 3
 @dataclass(frozen=True)
 class Suggestion:
     label: str
-    prompt: str = ""        # vacío: el mismo texto del botón
-    complete: bool = True   # False: falta un dato y el usuario lo escribe
+    prompt: str = ""        # empty: the same as the button's text
+    complete: bool = True   # False: something is missing and the user types it
 
     @property
     def text(self) -> str:
@@ -30,7 +30,7 @@ class Topic:
     name: str
     permissions: frozenset[str]
     suggestions: tuple[Suggestion, ...]
-    related: tuple[str, ...] = ()   # qué ofrecer si se niega este tema, en orden
+    related: tuple[str, ...] = ()   # what to offer if this topic is denied, in order
 
 
 def _topic(id: str, name: str, permissions: set[str], suggestions: list[Suggestion], related: list[str]) -> Topic:
@@ -83,12 +83,12 @@ HELP_NAME = "Cómo usar SaniGest"
 BY_ID = {t.id: t for t in TOPICS}
 TOPIC_IDS = (*BY_ID, HELP)
 
-# Permisos que se consultan en cada pregunta: los de los temas y los de la guía de uso.
+# Permissions checked on every question: those of the topics and those of the user guide.
 PERMISSIONS = frozenset().union(*(t.permissions for t in TOPICS), *(a.permissions for a in help_guide.ARTICLES))
 
 
 def allowed_topics(access: Access) -> list[Topic]:
-    """Temas permitidos, con la guía de uso al final."""
+    """Allowed topics, with the user guide at the end."""
     topics = [t for t in TOPICS if access.allows(t.permissions)]
     articles = help_guide.allowed(access)
     if articles:
@@ -101,17 +101,17 @@ def denied_topics(access: Access) -> list[Topic]:
 
 
 def needs_plan(access: Access, topic: Topic) -> bool:
-    """El rol lo incluye (los mismos que ``REPORTS_READ``), pero el plan de la empresa no."""
+    """The role includes it (the same ones as ``REPORTS_READ``), but the company's plan does not."""
     return topic.id == INSIGHTS and not access.allows(topic.permissions) and access.allows({"REPORTS_READ"})
 
 
 def starters(access: Access) -> list[Suggestion]:
-    """Primera pregunta de los primeros temas; si son pocos, se completa con la guía de uso."""
+    """First question of the first topics; if there are few, it is completed with the user guide."""
     return [t.suggestions[0] for t in allowed_topics(access)][:MAX_STARTERS]
 
 
 def alternatives(access: Access, topic_id: str | None) -> list[Suggestion]:
-    """Qué ofrecer en lugar de ``topic_id``: primero los temas relacionados, luego los demás permitidos."""
+    """What to offer instead of ``topic_id``: first the related topics, then the other allowed ones."""
     allowed = {t.id: t for t in allowed_topics(access) if t.id != topic_id}
     related = BY_ID[topic_id].related if topic_id in BY_ID else ()
     order = [*(r for r in related if r in allowed), *(i for i in allowed if i not in related)]

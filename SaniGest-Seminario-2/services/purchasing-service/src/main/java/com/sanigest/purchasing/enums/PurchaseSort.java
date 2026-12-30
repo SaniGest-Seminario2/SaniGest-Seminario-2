@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Orden del listado; ambos desempatan por número en el mismo sentido. */
+/** Order of the list; both break ties by number in the same direction. */
 public enum PurchaseSort {
     DOCUMENT_DATE_DESC, DOCUMENT_DATE_ASC
 }

@@ -19,7 +19,7 @@ import { NOTHING_TO_CREDIT, onlyLeft, type CreditNote } from './model/creditNote
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   vi.stubEnv('VITE_FEATURE_INVOICES', 'true')
-  // A 27 días de FAC-000003: dentro del plazo en que la nota devuelve el ITBIS.
+  // 27 days after FAC-000003: within the period in which the note returns the ITBIS.
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T15:00:00Z') })
 })
 afterEach(() => {
@@ -33,9 +33,9 @@ afterAll(() => server.close())
 
 const OWNER = ['INVOICES_READ', 'INVOICES_CANCEL', 'INVOICES_RESEND', 'CUSTOMERS_READ', 'SALES_READ', 'COMPANY_READ']
 const idOf = (index: number) => `00000000-0000-4000-c000-0001${String(index).padStart(8, '0')}`
-/** FAC-000002: a crédito y sin cobrar; 10 × Papel bond A4 y 2 × Cartucho de tinta con 5 % de descuento. */
+/** FAC-000002: on credit and not collected; 10 × Papel bond A4 and 2 × Cartucho de tinta with a 5 % discount. */
 const UNPAID = `/invoices/${idOf(1)}`
-/** FAC-000003: de contado; 2 × Papel bond A4 (RD$ 826.00). */
+/** FAC-000003: cash; 2 × Papel bond A4 (RD$ 826.00). */
 const PAID = `/invoices/${idOf(2)}`
 
 function setup(path: string, permissions = OWNER) {
@@ -99,7 +99,7 @@ it('una parcial sobre una factura sin cobrar baja el saldo y no pide devolver di
   expect(router.state.location.pathname).toBe(UNPAID)
   await waitFor(() => expect(indicator('Acreditado')).toBe('RD$ 1,652.00'))
   expect(indicator('Cobrado')).toBe('RD$ 0.00')
-  // La siguiente nota solo ofrece lo que queda.
+  // The next note only offers what is left.
   expect((await open()).getByText(/^Quedan 6 de 10/)).toBeTruthy()
 })
 
@@ -213,7 +213,7 @@ it('una electrónica rechazada se reenvía desde su ficha', async () => {
   } satisfies CreditNote
   let current: CreditNote = note
   const { router } = setup(`${PAID}/credit-notes/n1`)
-  // Van antes que los del mock porque se registran después.
+  // They go before the mock's because they are registered later.
   server.use(
     http.get(apiUrl(`/companies/1/invoices/${idOf(2)}/credit-notes`), () => ok([current])),
     http.post(apiUrl('/companies/1/invoices/credit-notes/n1/electronic/resend'), () => {

@@ -35,14 +35,14 @@ const TEXTS = {
 type SupplierFormProps = {
   mode: 'create' | 'edit'
   defaultValues: SupplierFormInput
-  /** Guarda y resuelve sus errores: los de campo con `setError` y los generales en `notice`. */
+  /** Saves and resolves its errors: the field ones with `setError` and the general ones in `notice`. */
   onSubmit: (values: SupplierFormOutput, setError: UseFormSetError<SupplierFormInput>) => Promise<void>
-  /** Sale del formulario; si hay cambios, `UnsavedChangesDialog` intercepta la navegación y pide confirmación. */
+  /** Leaves the form; if there are changes, `UnsavedChangesDialog` intercepts the navigation and asks for confirmation. */
   onCancel: () => void
   notice?: ReactNode
 }
 
-/** `#editor-proveedor` de la maqueta: los mismos campos y reglas para el alta y la edición. */
+/** `#editor-proveedor` of the mockup: the same fields and rules for creation and edit. */
 export function SupplierForm({ mode, defaultValues, onSubmit, onCancel, notice }: SupplierFormProps) {
   const texts = TEXTS[mode]
   const {
@@ -54,12 +54,12 @@ export function SupplierForm({ mode, defaultValues, onSubmit, onCancel, notice }
   const paymentTerm = useWatch({ control, name: 'paymentTerm' })
   const onCredit = paymentTerm !== 'CASH'
 
-  /** El teléfono puede dar error por el correo o la condición de pago: al cambiarlos se revalida si ya lo tenía. */
+  /** The phone number may show an error because of the email or the payment condition: when they change it is revalidated if it already had one. */
   function revalidateContact() {
     if (getFieldState('phone').error) void trigger('phone')
   }
 
-  // Regla de proveedores.js: con Contado el plazo se deshabilita y vuelve a "No aplica".
+  // Rule of proveedores.js: with Contado the term is disabled and goes back to "No aplica".
   const paymentTermField = register('paymentTerm', {
     onChange: (event: { target: { value: string } }) => {
       if (event.target.value === 'CASH') {

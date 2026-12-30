@@ -16,11 +16,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Perfiles de usuarios por ID para otros servicios (hoy, el listado de miembros de Company Service).
+ * User profiles by ID for other services (today, Company Service's member list).
  * <p>
- * User Service no sabe a qué empresa pertenece cada usuario: la autorización la hace el servicio llamador antes de
- * pedir los IDs, y la matriz {@code service-auth} limita quién puede invocar la operación. Por eso solo se aceptan
- * IDs (nunca se lista ni se busca sobre toda la tabla) y se acota su cantidad.
+ * User Service does not know which company each user belongs to: the calling service authorizes before requesting
+ * the IDs, and the {@code service-auth} matrix limits who can invoke the operation. That is why only IDs are
+ * accepted (the whole table is never listed or searched) and their number is bounded.
  */
 @Service
 public class UserProfileService {
@@ -35,9 +35,9 @@ public class UserProfileService {
     }
 
     /**
-     * @param userIds IDs internos, entre 1 y {@link #MAX_IDS}; los repetidos se ignoran
-     * @param query   texto opcional; coincide sin distinguir mayúsculas con "nombre apellido" o con el correo
-     * @return los perfiles existentes que coinciden; los IDs inexistentes se omiten sin error
+     * @param userIds internal IDs, between 1 and {@link #MAX_IDS}; repeated ones are ignored
+     * @param query   optional text; it matches "first name last name" or the email, case-insensitively
+     * @return the existing profiles that match; nonexistent IDs are omitted without an error
      */
     @Transactional(readOnly = true)
     public List<UserProfile> getProfiles(Collection<UUID> userIds, String query) {
@@ -58,7 +58,7 @@ public class UserProfileService {
             .toList();
     }
 
-    /** Patrón {@code LIKE} "contiene", con los comodines del usuario escapados (se buscan literalmente). */
+    /** "Contains" {@code LIKE} pattern, with the user's wildcards escaped (they are searched literally). */
     static String likePattern(String text) {
         String escaped = text.toLowerCase(Locale.ROOT)
             .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");

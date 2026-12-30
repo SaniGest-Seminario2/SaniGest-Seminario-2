@@ -7,7 +7,7 @@ import { calculateLineAmounts, sumAmounts, type Amounts } from '@/shared/lib/dec
 import { emptyInvoiceLine, EXEMPT, rateOf, type InvoiceFormOutput, type InvoiceFormValues, type InvoiceLineFormValues } from './schemas'
 import type { CreateInvoiceRequest, InvoiceDetail, InvoiceLine, InvoiceLineInput, InvoiceStatus } from './types'
 
-/** Formulario ya validado → cuerpo del `POST`/`PUT`. Nunca lleva `ncf`; no envía lo vacío ni lo que no aplica. */
+/** Already validated form → body of the `POST`/`PUT`. It never carries `ncf`; it does not send what is empty or what does not apply. */
 export function toInvoiceRequest(values: InvoiceFormOutput, status: InvoiceStatus): CreateInvoiceRequest {
   const taxes = addedTaxesOf(values.taxes)
   return {
@@ -25,7 +25,7 @@ export function toInvoiceRequest(values: InvoiceFormOutput, status: InvoiceStatu
   }
 }
 
-/** Línea del formulario de una factura o cotización → línea del cuerpo. */
+/** Form line of an invoice or quote → body line. */
 export const toLineInput = (line: InvoiceLineFormValues): InvoiceLineInput => ({
   productId: line.productId,
   quantity: quantityText(line.quantity),
@@ -35,13 +35,13 @@ export const toLineInput = (line: InvoiceLineFormValues): InvoiceLineInput => ({
   ...(line.itbis === EXEMPT ? { itbisExempt: true as const } : {}),
 })
 
-/** Línea guardada → valores del formulario. */
+/** Stored line → form values. */
 export const toLineFormValues = (line: InvoiceLine): InvoiceLineFormValues => ({
   productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice,
   discountPercent: trimPercent(line.discountPercent), itbis: line.itbisExempt ? EXEMPT : line.itbisRate,
 })
 
-/** Borrador guardado → valores del formulario. */
+/** Stored draft → form values. */
 export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): InvoiceFormValues {
   return {
     customerId: detail.customerId,
@@ -58,7 +58,7 @@ export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): I
   }
 }
 
-/** Vista previa de una línea del formulario, con la misma regla que el servidor. */
+/** Preview of a form line, with the same rule as the server. */
 export const previewLine = (line: InvoiceLineFormValues): Amounts =>
   calculateLineAmounts({
     quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent.trim() || '0', itbisRate: rateOf(line.itbis),
@@ -67,11 +67,11 @@ export const previewLine = (line: InvoiceLineFormValues): Amounts =>
 export const previewTotals = (lines: readonly InvoiceLineFormValues[]) => sumAmounts(lines.map(previewLine))
 
 /**
- * Vencimiento propuesto al elegir crédito: la emisión más `defaultCreditTermDays` de la configuración de la empresa.
- * Los clientes aún no tienen plazo propio (`creditTermDays`, pendiente en customer-service).
+ * Due date proposed when choosing credit: the issue date plus `defaultCreditTermDays` from the company settings.
+ * Customers do not have their own term yet (`creditTermDays`, pending in customer-service).
  */
 export const proposeDueDate = (issueDate: string, defaultTermDays: number) => addDays(issueDate, defaultTermDays)
 
-/** ITBIS del artículo del catálogo → opción del desplegable. */
+/** ITBIS of the catalog item → dropdown option. */
 export const itbisOfProduct = (product: Partial<Pick<ProductDetail, 'taxRate' | 'taxExempt'>>, fallback: string): string =>
   (product.taxRate ? taxOptionOf({ taxRate: product.taxRate, taxExempt: product.taxExempt === true }) : fallback)

@@ -4,6 +4,6 @@ import com.sanigest.billing.enums.MoneyAccountType;
 
 import java.util.UUID;
 
-/** Alta ({@code accountId} {@code null}, siempre activa) o edición de una cuenta de dinero. */
+/** Creation ({@code accountId} {@code null}, always active) or edit of a money account. */
 public record SaveMoneyAccountCommand(long companyId, UUID accountId, String name, MoneyAccountType type,
         boolean active) {}

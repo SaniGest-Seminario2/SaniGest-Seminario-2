@@ -9,11 +9,11 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Categoría del artículo. Lista fija por ahora: cuando exista la administración de categorías por empresa pasará a ser
- * una referencia a esa categoría.
+ * Item category. A fixed list for now: once categories can be managed per company it will become a reference to that
+ * category.
  * <p>
- * {@code label} es el nombre que ve el usuario (es-DO); la búsqueda del listado lo usa para que "consultoria"
- * encuentre {@link #CONSULTING}.
+ * {@code label} is the name the user sees (es-DO); the list's search uses it so that "consultoria" finds
+ * {@link #CONSULTING}.
  */
 public enum ProductCategory {
     OFFICE_SUPPLIES("Materiales de oficina", PRODUCT),
@@ -37,7 +37,7 @@ public enum ProductCategory {
         return types.contains(type);
     }
 
-    /** Categorías cuyo nombre contiene el texto, sin distinguir mayúsculas ni tildes. Texto vacío ⇒ ninguna. */
+    /** Categories whose name contains the text, ignoring case and accents. Empty text ⇒ none. */
     public static Set<ProductCategory> matching(String text) {
         String needle = Texts.fold(text);
         var result = EnumSet.noneOf(ProductCategory.class);

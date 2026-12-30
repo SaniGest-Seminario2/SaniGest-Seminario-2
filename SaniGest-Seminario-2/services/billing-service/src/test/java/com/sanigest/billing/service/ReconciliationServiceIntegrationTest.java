@@ -41,7 +41,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Conciliación bancaria en PostgreSQL real, con db/reconciliation.sql. */
+/** Bank reconciliation on a real PostgreSQL, with db/reconciliation.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -71,7 +71,7 @@ class ReconciliationServiceIntegrationTest {
 
     @AfterEach
     void clean() {
-        // Otras pruebas dejan cobros y facturas que apuntan a cuentas.
+        // Other tests leave collections and invoices that point to accounts.
         payments.deleteAll();
         invoices.deleteAll();
         for (String table : List.of("reconciled_movements", "bank_statement_lines", "manual_movements", "supplier_payment_movements",
@@ -138,7 +138,7 @@ class ReconciliationServiceIntegrationTest {
         assertEquals(new ImportResult(2, List.of(0)), load(fee, secondFee, row("2027-01-11", "Depósito", "100.00", 1)));
         assertEquals(3, get(null).summary().lines());
         assertEquals(new BigDecimal("50.00"), get(null).summary().statementNet());
-        // Otra cuenta es otro estado de cuenta.
+        // Another account is another bank statement.
         assertEquals(1, service.importAll(10, otherBank, List.of(fee), ACTOR, false).newCount());
     }
 
@@ -212,7 +212,7 @@ class ReconciliationServiceIntegrationTest {
         fails(ErrorCode.INVALID_ARGUMENT, MovementService.RECONCILED, voiding);
         service.undo(10, bank, line);
         assertTrue(movements.voidMovement(new VoidMovementCommand(10, income.getId(), "Duplicado"), ACTOR, "Ana").isVoided());
-        // Anulado: ni se propone ni se acepta.
+        // Voided: neither proposed nor accepted.
         assertEquals(0, get(null).summary().suggestedLines());
         assertEquals(0, service.pendingMovements(january(bank), "", 0, 20).totalElements());
         fails(ErrorCode.INVALID_ARGUMENT, ReconciliationService.UNKNOWN_MOVEMENT, () -> reconcile("Depósito", income));

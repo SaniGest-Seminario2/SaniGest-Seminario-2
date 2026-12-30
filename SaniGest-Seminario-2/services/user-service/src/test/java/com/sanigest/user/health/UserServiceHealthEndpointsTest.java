@@ -16,14 +16,14 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /**
- * Arranque completo de User Service con PostgreSQL real (Testcontainers) y la política HTTP compartida de
- * libraries/security. Keycloak no está disponible (JWKS inaccesible): la salud no depende de él.
+ * Full startup of User Service with a real PostgreSQL (Testcontainers) and the shared HTTP policy of
+ * libraries/security. Keycloak is not available (JWKS unreachable): health does not depend on it.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     UserServiceHealthEndpointsTest.GRPC_PORT,
     UserServiceHealthEndpointsTest.ISSUER_URI,
     UserServiceHealthEndpointsTest.JWK_SET_URI,
-    // Igual que config-data/user-service.yml (el Config Server no se usa en las pruebas).
+    // Same as config-data/user-service.yml (Config Server is not used in the tests).
     "management.endpoints.web.exposure.include=health,info",
     "management.endpoint.health.probes.enabled=true",
     "management.endpoint.health.group.readiness.include=readinessState,db",

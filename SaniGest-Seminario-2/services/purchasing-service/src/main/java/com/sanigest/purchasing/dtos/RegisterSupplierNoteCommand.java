@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Nota de crédito o débito de un proveedor, ya validada en su forma ({@code SupplierNotePolicy}). Los importes son los que
- * trae el documento. {@code returned}: mercancía que se le devolvió. {@code settlement}: cómo se movió el dinero, solo si la
- * nota mueve dinero. Lo que depende de la compra lo comprueba {@code SupplierNoteService}.
+ * A supplier's credit or debit note, already validated in its form ({@code SupplierNotePolicy}). The amounts are the ones
+ * the document carries. {@code returned}: goods that were returned to them. {@code settlement}: how the money moved, only if
+ * the note moves money. {@code SupplierNoteService} checks what depends on the purchase.
  */
 public record RegisterSupplierNoteCommand(
     long companyId,
@@ -42,7 +42,7 @@ public record RegisterSupplierNoteCommand(
         return net().add(itbis).add(taxes.total());
     }
 
-    /** Sin NCF ni motivo. */
+    /** Without NCF or reason. */
     @Override
     public String toString() {
         return "RegisterSupplierNoteCommand[companyId=" + companyId + ", purchaseId=" + purchaseId + ", kind=" + kind + "]";

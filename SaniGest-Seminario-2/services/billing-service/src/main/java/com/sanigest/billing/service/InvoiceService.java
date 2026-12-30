@@ -53,20 +53,20 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Persistencia de facturas. No hace llamadas remotas: la identidad, la autorización, el cliente y los productos los
- * resuelve {@link InvoiceFacade} antes de abrir la transacción. El número interno y el NCF se asignan aquí, en la
- * misma transacción que la escritura: si se revierte, no se consumen.
+ * Invoice persistence. It makes no remote calls: {@link InvoiceFacade} resolves identity, authorization, customer
+ * and products before opening the transaction. The internal number and the NCF are assigned here, in the same
+ * transaction as the write: if it is rolled back, they are not consumed.
  * <p>
- * Las entidades devueltas llevan las líneas ya cargadas: se convierten fuera de la transacción.
+ * The returned entities have their lines already loaded: they are converted outside the transaction.
  * <p>
- * Emitir una factura (al crearla o desde un borrador) registra en el outbox, en la misma transacción, la salida de
- * existencias de sus productos ({@link InvoiceStockOutbox}), la venta para analítica ({@link SaleRecordedOutbox}) y,
- * si se pidió, el correo al cliente ({@link InvoiceMailOutbox}).
+ * Issuing an invoice (when creating it or from a draft) records in the outbox, in the same transaction, the stock
+ * going out for its products ({@link InvoiceStockOutbox}), the sale for analytics ({@link SaleRecordedOutbox}) and,
+ * if requested, the email to the customer ({@link InvoiceMailOutbox}).
  */
 @Service
 public class InvoiceService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
     public static final String NOT_FOUND = "La factura no existe en la empresa";
     static final String VERSION_CONFLICT = "La factura fue modificada por otro usuario; recárgala antes de guardar";
     static final String ALREADY_ISSUED = "La factura ya fue emitida y no se puede editar";
@@ -107,14 +107,14 @@ public class InvoiceService {
         this.cash = cash;
     }
 
-    /** Sin correo al cliente. Transaccional también: la llamada interna no pasa por el proxy. */
+    /** Without an email to the customer. Transactional too: the internal call does not go through the proxy. */
     @Transactional
     public Invoice create(CreateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products,
             UUID actorId) {
         return create(command, customer, products, actorId, null);
     }
 
-    /** Sin correo al cliente. */
+    /** Without an email to the customer. */
     @Transactional
     public Invoice update(UpdateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products,
             UUID actorId) {
@@ -122,10 +122,11 @@ public class InvoiceService {
     }
 
     /**
-     * Alta idempotente. La comprobación previa de la clave cubre el reintento habitual; el índice único parcial
-     * {@code uk_invoices_company_idempotency_key} cubre dos envíos simultáneos ({@link DuplicateIdempotencyKeyException}).
+     * Idempotent creation. The prior check of the key covers the usual retry; the partial unique index
+     * {@code uk_invoices_company_idempotency_key} covers two simultaneous submissions
+     * ({@link DuplicateIdempotencyKeyException}).
      */
-    /** @param mailing correo al cliente si la factura se emite; {@code null} para no enviarlo */
+    /** @param mailing email to the customer if the invoice is issued; {@code null} to not send it */
     @Transactional
     public Invoice create(CreateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products,
             UUID actorId, InvoiceMailing mailing) {
@@ -156,8 +157,8 @@ public class InvoiceService {
     }
 
     /**
-     * Borrador con las líneas y precios de una cotización, en la transacción que la convierte. De contado: quien factura
-     * lo ajusta antes de emitir.
+     * Draft with a quote's lines and prices, in the transaction that converts it. Cash: whoever invoices adjusts it
+     * before issuing.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Invoice createDraft(Quote quote, LocalDate today, UUID actorId) {
@@ -168,7 +169,7 @@ public class InvoiceService {
         return repository.saveAndFlush(invoice);
     }
 
-    /** Borrador de la próxima fecha de una factura recurrente, en la transacción que la avanza. */
+    /** Draft for a recurring invoice's next date, in the transaction that moves it forward. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Invoice createDraft(RecurringInvoice recurring) {
         var customer = new InvoiceCustomer(recurring.getCustomerId(), recurring.getCustomerName(),
@@ -179,7 +180,7 @@ public class InvoiceService {
         return repository.saveAndFlush(invoice);
     }
 
-    /** Sin guardar. Comprobante según el documento del cliente; {@code creditDays} 0 es de contado. */
+    /** Not saved. Receipt type according to the customer's document; {@code creditDays} 0 is cash. */
     private Invoice draft(long companyId, InvoiceCustomer customer, LocalDate issueDate, int creditDays, String notes,
             List<InvoiceLine> source, IncomeType incomeType, UUID actorId) {
         var items = new HashMap<UUID, CatalogItem>();
@@ -212,8 +213,8 @@ public class InvoiceService {
     }
 
     /**
-     * Bloquea la fila y aplica concurrencia optimista con la versión que leyó el cliente. Solo se editan borradores:
-     * una factura emitida es inmutable. Emitir el borrador consume el siguiente NCF de la serie.
+     * Locks the row and applies optimistic concurrency with the version the client read. Only drafts are edited: an
+     * issued invoice is immutable. Issuing the draft consumes the next NCF in the series.
      */
     @Transactional
     public Invoice update(UpdateInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products,
@@ -242,8 +243,8 @@ public class InvoiceService {
     }
 
     /**
-     * Vuelve a enviar a la DGII una factura rechazada, con otro e-NCF y los datos actuales del cliente. No cuenta otra vez
-     * para el plan ni mueve existencias.
+     * Resends a rejected invoice to the DGII, with another e-NCF and the customer's current data. It does not count again
+     * for the plan or move stock.
      */
     @Transactional
     public Invoice resend(long companyId, UUID invoiceId, InvoiceCustomer customer) {
@@ -261,8 +262,8 @@ public class InvoiceService {
     }
 
     /**
-     * Página del listado, ya convertida con {@code mapper} dentro de la transacción, más los totales del filtro
-     * completo ({@code null} sin {@code withTotals}). El orden desempata por número y por {@code id} para que la paginación sea estable.
+     * Page of the list, already converted with {@code mapper} within the transaction, plus the totals of the full filter ({@code null}
+     * without {@code withTotals}). The order breaks ties by number and by {@code id} so that pagination is stable.
      */
     @Transactional(readOnly = true)
     public <T> InvoicePage<T> list(InvoiceQuery query, boolean withTotals, Function<Invoice, T> mapper) {
@@ -281,7 +282,7 @@ public class InvoiceService {
         stockOutbox.issued(saved);
         saleOutbox.issued(saved);
         if (electronicIssuer != null) {
-            // El correo sale cuando la DGII la acepta.
+            // The email goes out when the DGII accepts it.
             electronicInvoices.issued(saved, electronicIssuer, mailing);
         } else if (mailing != null) {
             mailOutbox.issued(saved, mailing, null);
@@ -292,13 +293,13 @@ public class InvoiceService {
         return new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ISSUED);
     }
 
-    /** También en un borrador: la cuenta elegida debe existir en la empresa. */
+    /** In a draft too: the chosen account must exist in the company. */
     private void requireActiveAccount(InvoiceCommand values) {
         var accountId = values.cashPayment().accountId();
         if (accountId != null) accounts.requireActive(values.companyId(), accountId, "paymentAccount");
     }
 
-    /** El turno abierto de quien emite, si la venta es de contado y en efectivo. Sin turno, solo entra a la cuenta. */
+    /** The issuer's open shift, if the sale is for cash and paid in cash. Without a shift, it only goes into the account. */
     private Optional<CashSession> sessionForCash(InvoiceCommand values, UUID actorId) {
         return values.status() == InvoiceStatus.ISSUED
             ? cash.openForCash(values.companyId(), actorId, values.cashPayment().method()) : Optional.empty();
@@ -310,7 +311,7 @@ public class InvoiceService {
         }
     }
 
-    /** Sin valor en un borrador. */
+    /** No value in a draft. */
     private AssignedNcf ncfIfIssued(InvoiceCommand values, String electronicIssuer) {
         return values.status() == InvoiceStatus.ISSUED
             ? ncfs.next(values.companyId(), values.receiptType(), electronicIssuer != null, values.issueDate())
@@ -321,7 +322,7 @@ public class InvoiceService {
         if (issuer != null && invoice.getStatus() == InvoiceStatus.ISSUED) invoice.issuedBy(issuer);
     }
 
-    /** Regla de la DGII: desde este monto la factura de consumo identifica al comprador, en el e-CF o en el 607. */
+    /** DGII rule: from this amount on, the consumer invoice identifies the buyer, in the e-CF or in the 607. */
     private static void requireBuyerIfLarge(Invoice invoice) {
         if (invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getCustomerTaxId() == null
                 && invoice.getTotal().compareTo(BUYER_REQUIRED_FROM) >= 0) {
@@ -329,7 +330,7 @@ public class InvoiceService {
         }
     }
 
-    /** Las líneas son perezosas: se cargan antes de salir de la transacción ({@code open-in-view} está apagado). */
+    /** The lines are lazy: they are loaded before leaving the transaction ({@code open-in-view} is off). */
     private static Invoice loaded(Invoice invoice) {
         invoice.getLines().size();
         return invoice;

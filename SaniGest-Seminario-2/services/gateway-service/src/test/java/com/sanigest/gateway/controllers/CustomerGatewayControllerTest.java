@@ -26,8 +26,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * {@code POST /companies/{companyId}/customers} contra un Customer Service gRPC simulado: forma de la solicitud,
- * valores por defecto, reenvío del header Authorization, mapeo de la respuesta y de los errores.
+ * {@code POST /companies/{companyId}/customers} against a simulated gRPC Customer Service: form of the request,
+ * default values, forwarding of the Authorization header, mapping of the response and of the errors.
  */
 class CustomerGatewayControllerTest {
 

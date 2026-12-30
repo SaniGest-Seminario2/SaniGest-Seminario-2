@@ -25,9 +25,9 @@ public interface UserRepository
     );
 
     /**
-     * Igual que {@link #findByIdentityIssuerAndIdentitySubject} pero con {@code SELECT ... FOR UPDATE}: serializa las
-     * sincronizaciones concurrentes de la misma identidad, de modo que la comprobación de obsolescencia ({@code iat})
-     * y la escritura ocurren sobre el último estado confirmado.
+     * Same as {@link #findByIdentityIssuerAndIdentitySubject} but with {@code SELECT ... FOR UPDATE}: it serializes
+     * the concurrent synchronizations of the same identity, so that the staleness check ({@code iat}) and the write
+     * happen on the last committed state.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.identityIssuer = :issuer and u.identitySubject = :subject")
@@ -44,8 +44,9 @@ public interface UserRepository
     boolean existsByEmail(String email);
 
     /**
-     * Usuarios de {@code ids} cuyo "nombre apellido" o correo contienen el patrón (ya en minúsculas y con los
-     * comodines escapados con {@code \}). Siempre acotado a los IDs: nunca recorre usuarios ajenos al llamador.
+     * Users in {@code ids} whose "first name last name" or email contain the pattern (already in lowercase and
+     * with the wildcards escaped with {@code \}). Always bounded to the IDs: it never goes through users
+     * unrelated to the caller.
      */
     @Query("select u from User u where u.id in :ids and ("
         + "lower(concat(u.firstName, ' ', u.lastName)) like :pattern escape '\\' "
@@ -53,8 +54,9 @@ public interface UserRepository
     List<User> searchByIds(@Param("ids") Collection<UUID> ids, @Param("pattern") String pattern);
 
     /**
-     * {@code true} si otra cuenta usa ya el correo (comparación canónica, incluida cualquier fila heredada guardada
-     * con mayúsculas). Solo produce un error claro: la garantía real es la restricción única de {@code users.email}.
+     * {@code true} if another account already uses the email (canonical comparison, including any legacy row stored
+     * with uppercase letters). It only produces a clear error: the real guarantee is the unique constraint of
+     * {@code users.email}.
      */
     @Query("select count(u) > 0 from User u where lower(trim(u.email)) = :email and u.id <> :id")
     boolean existsOtherWithEmail(@Param("email") String canonicalEmail, @Param("id") UUID id);

@@ -1,4 +1,4 @@
-"""Salud del servicio (equivalente a ``/actuator/health`` de los servicios Spring)."""
+"""Health of the service (equivalent to the Spring services' ``/actuator/health``)."""
 
 from fastapi import APIRouter, Request
 
@@ -10,7 +10,7 @@ async def liveness():
     return {"status": "UP"}
 
 
-# El proveedor de IA no cuenta: sin clave o sin internet el servicio sigue diciendo qué puede preguntar cada usuario.
+# The AI provider does not count: without a key or internet the service still says what each user can ask.
 @router.get("/readiness")
 async def readiness(request: Request):
     return {"status": "UP", "model": "UP" if request.app.state.agent.available else "NOT_CONFIGURED"}

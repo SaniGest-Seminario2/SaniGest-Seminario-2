@@ -27,7 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/** Permisos y comprobaciones remotas de una cotización, antes de escribir. */
+/** Permissions and remote checks of a quote, before writing. */
 class QuoteFacadeTest {
 
     private static final String TOKEN = "Bearer t";

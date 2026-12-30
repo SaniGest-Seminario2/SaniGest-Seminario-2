@@ -1,6 +1,6 @@
--- Conciliacion bancaria (docs/bank-reconciliation.md). Idempotente; despues de db/movements.sql.
+-- Bank reconciliation (docs/bank-reconciliation.md). Idempotent; after db/movements.sql.
 
--- Volver a importar el mismo estado de cuenta, o uno que se solapa, no duplica. occurrence distingue las lineas identicas.
+-- Importing the same bank statement again, or one that overlaps, does not duplicate. occurrence tells the identical lines apart.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_bank_statement_lines
     ON bank_statement_lines (account_id, line_date, amount, description, reference, occurrence);
 
@@ -13,7 +13,7 @@ ALTER TABLE bank_statement_lines ADD CONSTRAINT ck_bank_statement_lines_values
     CHECK (company_id > 0 AND amount <> 0 AND occurrence > 0
         AND (reconciled_at IS NULL) = (reconciled_by_name IS NULL));
 
--- Un movimiento se concilia una sola vez en cada cuenta.
+-- A movement is reconciled only once in each account.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_reconciled_movements ON reconciled_movements (movement_id, account_id);
 CREATE INDEX IF NOT EXISTS ix_reconciled_movements_line ON reconciled_movements (line_id);
 

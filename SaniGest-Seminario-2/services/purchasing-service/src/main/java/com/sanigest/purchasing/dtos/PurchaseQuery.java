@@ -9,8 +9,9 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Filtros del listado. {@code visibleTypes} son los tipos que el usuario puede leer (lo decide la fachada según sus
- * permisos); {@code type}, el filtro que eligió. {@code text} ya viene sin espacios en los extremos.
+ * Filters of the list. {@code visibleTypes} are the types the user can read (the facade decides it according to
+ * their permissions); {@code type}, the filter they chose. {@code text} already comes without leading or trailing
+ * spaces.
  */
 public record PurchaseQuery(
     long companyId,

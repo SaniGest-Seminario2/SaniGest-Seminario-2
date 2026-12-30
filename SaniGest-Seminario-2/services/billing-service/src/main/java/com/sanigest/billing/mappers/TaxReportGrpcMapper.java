@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
 
-/** Traduce el 607, el 608 y el IT-1 entre el contrato gRPC y el dominio. Un dato ausente es una cadena vacía. */
+/** Translates the 607, the 608 and the IT-1 between the gRPC contract and the domain. Absent data is an empty string. */
 @Component
 public class TaxReportGrpcMapper {
 
@@ -61,7 +61,7 @@ public class TaxReportGrpcMapper {
         return YearMonth.parse(month);
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public It1Entries toEntries(com.sanigest.contract.billing.v1.It1Draft d) {
         var errors = new ValidationErrors();
         var entries = new It1Entries(decimal(d.getImportItbis(), "importItbis", errors),

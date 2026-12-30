@@ -38,7 +38,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Persistencia real en PostgreSQL con el esquema de Hibernate más db/recurring-invoices.sql. */
+/** Real persistence in PostgreSQL with Hibernate's schema plus db/recurring-invoices.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -58,7 +58,7 @@ class RecurringInvoiceServiceIntegrationTest {
     @BeforeEach
     @AfterEach
     void clean() {
-        // Cada tabla apunta a la otra.
+        // Each table points to the other.
         jdbc.update("UPDATE recurring_invoices SET last_invoice_id = NULL, last_invoice_number = NULL");
         jdbc.update("DELETE FROM invoice_payments");
         invoiceRepository.deleteAll();
@@ -75,7 +75,7 @@ class RecurringInvoiceServiceIntegrationTest {
         return service.create(values(next, end, creditDays), customer, ITEMS, UUID.randomUUID(), ACTOR);
     }
 
-    /** Como la tarea automática: todas las fechas que ya llegaron. */
+    /** Like the automatic task: all the dates that have already come. */
     private int createDrafts(UUID id, LocalDate today) {
         int created = 0;
         while (service.createDueDraft(id, today)) created++;

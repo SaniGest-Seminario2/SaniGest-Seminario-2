@@ -18,14 +18,14 @@ import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { BOM, tooManyRows } from './model/csv'
 import type { Sale, SalesPage } from './model/types'
 
-/** Pantalla de ventas sobre las rutas reales, con el menú y los mocks de clientes y ventas. Hoy: miércoles 23/12/2026. */
+/** Sales screen on the real routes, with the menu and the customer and sales mocks. Today: Wednesday 23/12/2026. */
 
 const NOW = new Date('2026-12-23T15:00:00Z')
 const LIST_URL = apiUrl('/companies/1/sales')
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
-  // Solo `Date`: los temporizadores (debounce, MSW) siguen siendo reales.
+  // Only `Date`: the timers (debounce, MSW) are still real.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   vi.stubEnv('VITE_FEATURE_SALES', 'true')
@@ -65,7 +65,7 @@ function setup(entry: string, { permissions = VIEWER, extra = 0 } = {}) {
   return { router, user: userEvent.setup() }
 }
 
-/** Registra las URL pedidas a `/sales` sin responder: el mock de `setup` sigue respondiendo. */
+/** Records the URLs requested from `/sales` without answering: `setup`'s mock still answers. */
 function captureRequests(): URL[] {
   const urls: URL[] = []
   server.use(http.get(LIST_URL, ({ request }) => { urls.push(new URL(request.url)) }))
@@ -102,7 +102,7 @@ describe('listado de ventas', () => {
     expect(input('Desde').value).toBe('2026-12-01')
     expect(input('Hasta').value).toBe('2026-12-31')
     expect(select('Período').value).toBe('month')
-    // Primera fila: la más reciente (hoy), con el NCF bajo el número.
+    // First row: the most recent one (today), with the NCF under the number.
     await waitFor(() => expect(rows().length).toBe(8))
     expect(within(rows()[0]).getByText('FAC-950001')).toBeTruthy()
     expect(within(rows()[0]).getByText('B0200095001')).toBeTruthy()
@@ -225,7 +225,7 @@ describe('detalle', () => {
   it('sin INVOICES_READ, "Ver detalle" abre la ficha de la venta: cabecera e importes, sin líneas ni "Ver factura"', async () => {
     const { router, user } = setup('/sales?paymentCondition=CREDIT', { permissions: NO_INVOICES })
     await waitFor(() => expect(rows().length).toBeGreaterThan(0))
-    // FAC-950002: Carmen Báez 3, crédito cobrado a la mitad.
+    // FAC-950002: Carmen Báez 3, credit half collected.
     const link = within(rows()[0]).getByRole('link', { name: 'Ver detalle' })
     expect(link.getAttribute('href')).toBe(`/sales/${saleIdOf(1, 1)}`)
     await user.click(link)
@@ -285,7 +285,7 @@ describe('exportar CSV', () => {
     const bytes = new Uint8Array(await blobs[0].arrayBuffer())
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
     const text = new TextDecoder().decode(bytes)
-    expect(text.startsWith(BOM)).toBe(false) // TextDecoder quita el BOM al decodificar.
+    expect(text.startsWith(BOM)).toBe(false) // TextDecoder removes the BOM when decoding.
     const lines = text.split('\r\n')
     expect(lines.length).toBe(21)
     expect(lines[0]).toBe('"Factura";"NCF";"Cliente";"Fecha";"Condición";"Total";"Acreditado";"Cobrado";"Saldo";"Estado de pago"')

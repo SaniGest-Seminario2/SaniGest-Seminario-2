@@ -21,14 +21,14 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Anulación de números sin usar. Cada método es una transacción corta; la DGII se llama fuera, en {@link VoidedRangeSender}. */
+/** Voiding of unused numbers. Each method is a short transaction; the DGII is called outside, in {@link VoidedRangeSender}. */
 @Service
 public class VoidedRangeService {
 
     public static final String NOT_FOUND = "La anulación no existe en la empresa";
     static final String NOT_REJECTED = "Solo se reenvía una anulación rechazada por la DGII";
     private static final Limit LISTED = Limit.of(100);
-    /** Más que el tiempo máximo de una llamada al proveedor. */
+    /** Longer than the maximum time of a call to the provider. */
     private static final Duration LEASE = Duration.ofMinutes(2);
     private static final Duration CHECK = Duration.ofSeconds(10);
     private static final Duration RETRY = Duration.ofMinutes(1);
@@ -43,7 +43,7 @@ public class VoidedRangeService {
         this.clock = clock;
     }
 
-    /** @param type {@code null} en una serie electrónica, e {@code issuerTaxId} en una tradicional */
+    /** @param type {@code null} in an electronic series, and {@code issuerTaxId} in a traditional one */
     @Transactional
     public VoidedRange create(long companyId, String series, long from, long to, String reason, VoidType type,
             String issuerTaxId, UUID actorId, String actorName) {
@@ -72,7 +72,7 @@ public class VoidedRangeService {
         return repository.findDue(now(), Limit.of(limit));
     }
 
-    /** Toma el envío si sigue pendiente; vacío si otro proceso se adelantó. */
+    /** Takes the submission if it is still pending; empty if another process got there first. */
     @Transactional
     public Optional<VoidedRange> claim(UUID id) {
         var row = repository.findForUpdate(id)
@@ -87,7 +87,7 @@ public class VoidedRangeService {
         if (!row.getStatus().isFinal()) row.record(result.status(), result.message(), now().plus(CHECK));
     }
 
-    /** Sin respuesta: se reintenta al minuto. */
+    /** No answer: it is retried a minute later. */
     @Transactional
     public void postpone(UUID id) {
         var row = repository.findForUpdate(id).orElseThrow();

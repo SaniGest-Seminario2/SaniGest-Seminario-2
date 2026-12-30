@@ -6,7 +6,7 @@ import styles from './subscription.module.css'
 
 const t = translator('subscription')
 
-/** Qué implica elegir un plan menor, antes de pagarlo. */
+/** What choosing a lower plan implies, before paying for it. */
 function caution(plan: PlanBody, subscription: SubscriptionBody) {
   if (plan.code !== 'BASIC' || subscription.plan !== 'PRO') return null
   const overUsers = subscription.activeUsers > plan.maxUsers
@@ -19,7 +19,7 @@ function caution(plan: PlanBody, subscription: SubscriptionBody) {
   )
 }
 
-/** Precio y contenido de cada plan, con lo que se puede hacer en `action`. */
+/** Price and contents of each plan, with what can be done in `action`. */
 export function PlanCards({ subscription, action }: { subscription: SubscriptionBody; action: (plan: PlanBody) => ReactNode }) {
   return (
     <>

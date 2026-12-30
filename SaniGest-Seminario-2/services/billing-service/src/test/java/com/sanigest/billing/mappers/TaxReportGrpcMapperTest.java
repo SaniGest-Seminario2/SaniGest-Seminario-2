@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 
 import org.junit.jupiter.api.Test;
 
-/** Lo escrito a mano en el borrador del IT-1: lo ausente es cero y lo inválido se rechaza por campo. */
+/** What was entered by hand in the IT-1 draft: what is absent is zero and what is invalid is rejected per field. */
 class TaxReportGrpcMapperTest {
 
     private final TaxReportGrpcMapper mapper = new TaxReportGrpcMapper();

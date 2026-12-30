@@ -31,7 +31,7 @@ const COLUMNS: readonly Column<SupplierNote>[] = [
   { key: 'settled', header: t('moneyMoved'), render: (n) => (toCents(n.settled) === 0n ? '—' : t(n.kind === 'CREDIT' ? 'moneyReceived' : 'moneyPaid', { amount: formatMoney(n.settled) })) },
 ]
 
-/** Notas de crédito y débito del proveedor sobre una operación registrada. */
+/** The supplier's credit and debit notes on a registered operation. */
 export function PurchaseNotes({ purchase }: { purchase: PurchaseDetail }) {
   if (purchase.status === 'DRAFT') return <p>{DRAFT_NOTES}</p>
   if (purchase.ncf === null) return <p>{NOTES_WITHOUT_NCF}</p>

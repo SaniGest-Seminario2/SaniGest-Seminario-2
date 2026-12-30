@@ -1,11 +1,12 @@
 import { cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
-// Sin `globals: true`, Testing Library no registra su limpieza automática entre tests.
+// Without `globals: true`, Testing Library does not register its automatic cleanup between tests.
 afterEach(() => cleanup())
 
-// jsdom tiene HTMLDialogElement pero no implementa showModal()/close(). Versión mínima: abre y cierra con el
-// atributo `open` y emite `close`, que es lo que usa Modal. El foco y Escape los gestiona el propio Modal.
+// jsdom has HTMLDialogElement but does not implement showModal()/close(). Minimal version: it opens and
+// closes with the `open` attribute and emits `close`, which is what Modal uses. Modal itself manages the
+// focus and Escape.
 if (typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototype.showModal !== 'function') {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '')

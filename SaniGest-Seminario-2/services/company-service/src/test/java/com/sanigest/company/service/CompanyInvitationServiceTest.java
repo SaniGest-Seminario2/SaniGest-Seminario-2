@@ -73,7 +73,7 @@ class CompanyInvitationServiceTest {
     private final AuditTrail audit = mock(AuditTrail.class);
     private final CompanySettingsRepository settings = mock(CompanySettingsRepository.class);
 
-    /** Clave SOLO DE PRUEBA (bytes 0..31). */
+    /** TEST ONLY key (bytes 0..31). */
     static final String TEST_KEY_BASE64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     private final ConfiguredInvitationEncryptionKeyProvider keys = new ConfiguredInvitationEncryptionKeyProvider(
         new InvitationEncryptionProperties("test-key-v1", TEST_KEY_BASE64));
@@ -101,7 +101,7 @@ class CompanyInvitationServiceTest {
         });
     }
 
-    // --- Casos válidos ---
+    // --- Valid cases ---
 
     @Test
     void ownerCreatesValidInvitation() {
@@ -140,7 +140,7 @@ class CompanyInvitationServiceTest {
         assertEquals(CompanyRole.ADMIN, result.role());
     }
 
-    // --- Autorización y delegación ---
+    // --- Authorization and delegation ---
 
     @Test
     void adminCannotInviteAdmin() {
@@ -206,7 +206,7 @@ class CompanyInvitationServiceTest {
         verifyNoInteractions(memberships);
     }
 
-    // --- Validación de la solicitud ---
+    // --- Request validation ---
 
     @ParameterizedTest
     @ValueSource(strings = {"no-es-correo", "a@b", "@example.com", "dos@@example.com"})
@@ -266,7 +266,7 @@ class CompanyInvitationServiceTest {
         verify(tokens, never()).generate();
     }
 
-    // --- Invitaciones pendientes ---
+    // --- Pending invitations ---
 
     @Test
     void rejectsWhenCurrentPendingInvitationExists() {
@@ -302,7 +302,7 @@ class CompanyInvitationServiceTest {
 
     @Test
     void createsNewInvitationWhenOnlyTerminalHistoryExists() {
-        // REVOKED, EXPIRED y ACCEPTED no aparecen en la búsqueda de PENDING: no bloquean.
+        // REVOKED, EXPIRED and ACCEPTED do not appear in the PENDING search: they do not block.
         givenMembership(COMPANY_ID, CompanyRole.OWNER, MembershipStatus.ACTIVE);
         when(invitations.findByCompanyIdAndEmailAndStatus(any(), any(), any())).thenReturn(Optional.empty());
 
@@ -362,7 +362,7 @@ class CompanyInvitationServiceTest {
         assertFalse(command("privado@example.com", CompanyRole.VIEWER).toString().contains("privado@example.com"));
     }
 
-    // --- Errores de persistencia ---
+    // --- Persistence errors ---
 
     @Test
     void mapsOnlyThePendingInvitationConflictToAlreadyExists() {
@@ -407,7 +407,7 @@ class CompanyInvitationServiceTest {
         verify(tokens, never()).generate();
     }
 
-    // --- Lo que el servicio no hace ---
+    // --- What the service does not do ---
 
     @Test
     void createsNoMembershipsUsersOrEvents() {
@@ -415,12 +415,13 @@ class CompanyInvitationServiceTest {
 
         service.createInvitation(command("x@example.com", CompanyRole.VIEWER), IDENTITY);
 
-        // Solo lectura de la membresía del actor.
+        // Only a read of the actor's membership.
         verify(memberships).findActiveByCompanyIdAndUserId(COMPANY_ID, ACTOR);
         verifyNoMoreInteractions(memberships);
 
-        // Sus únicas dependencias: ni User Service, ni repositorio de membresías, ni publicadores de eventos.
-        // El evento sale por InvitationDeliveryOutbox (solo outbox transaccional) y la auditoría por AuditTrail.
+        // Its only dependencies: no User Service, membership repository or event publishers.
+        // The event goes out through InvitationDeliveryOutbox (transactional outbox only) and the audit through
+        // AuditTrail.
         var dependencies = Arrays.stream(CompanyInvitationService.class.getConstructors()[0].getParameterTypes())
             .map(Class::getSimpleName).sorted().toList();
         assertEquals(List.of("AuditTrail", "Clock", "CompanyAuthorizationService", "CompanyInvitationRepository",
@@ -521,7 +522,7 @@ class CompanyInvitationServiceTest {
             () -> service.createInvitation(command("x@example.com", CompanyRole.VIEWER), IDENTITY)));
     }
 
-    // --- Utilidades ---
+    // --- Utilities ---
 
     private OutboxMessage appendedMessage() {
         var captor = ArgumentCaptor.forClass(OutboxMessage.class);
@@ -529,7 +530,7 @@ class CompanyInvitationServiceTest {
         return captor.getValue();
     }
 
-    /** Lo que haría el consumidor autorizado: reconstruir el contexto desde el evento y descifrar. */
+    /** What the authorized consumer would do: rebuild the context from the event and decrypt. */
     private String decryptAppendedToken() {
         var event = (CompanyInvitationCreatedEvent) appendedMessage().payload();
         return InvitationTokenCipher.decrypt(keys.activeKey().key(), event.protectedToken(), InvitationEncryptionContext.of(event));
@@ -576,7 +577,7 @@ class CompanyInvitationServiceTest {
         return e;
     }
 
-    /** Sin consultas de invitaciones, sin token, sin cifrado y sin escrituras (ni invitación ni outbox). */
+    /** No invitation queries, no token, no encryption and no writes (neither invitation nor outbox). */
     private void assertNothingQueriedOrGenerated() {
         verifyNoInteractions(invitations, outbox, encryption);
         verify(tokens, never()).generate();

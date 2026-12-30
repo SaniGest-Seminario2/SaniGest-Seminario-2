@@ -19,7 +19,7 @@ import { monthlyBalance, monthsRange } from './model/months'
 import { bucketize, changeOf, granularityOf, niceMax } from './model/days'
 import { dashboardRange, previousRange, rangeError } from './model/period'
 
-/** Dashboard sobre las rutas reales, con el mock de analítica. Hoy: miércoles 23/12/2026. */
+/** Dashboard on the real routes, with the analytics mock. Today: Wednesday 23/12/2026. */
 
 const NOW = new Date('2026-12-23T15:00:00Z')
 

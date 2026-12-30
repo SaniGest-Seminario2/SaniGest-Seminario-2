@@ -3,9 +3,9 @@ package com.sanigest.purchasing.repository;
 import com.sanigest.purchasing.dtos.PurchaseQuery;
 import com.sanigest.purchasing.dtos.PurchaseTotals;
 
-/** Fragmento con la agregación de los totales del listado (una sola consulta agrupada por tipo). */
+/** Fragment with the aggregation of the list's totals (a single query grouped by type). */
 public interface PurchaseTotalsRepository {
 
-    /** Totales de los <b>registros</b> que cumplen {@code query}; los borradores nunca cuentan. */
+    /** Totals of the <b>registered documents</b> that match {@code query}; drafts never count. */
     PurchaseTotals totals(PurchaseQuery query);
 }

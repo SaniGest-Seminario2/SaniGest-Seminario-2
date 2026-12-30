@@ -20,14 +20,15 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Registra en el outbox los correos sobre la suscripción, en la misma transacción que el cambio que avisan. Van al correo
- * de la empresa y en el idioma de su configuración (salvo {@link #supportRequest}, que va a SaniGest y siempre en español):
- * los vencimientos ocurren sin ningún usuario conectado y Company Service no guarda el correo ni el idioma del propietario.
+ * Records in the outbox the emails about the subscription, in the same transaction as the change they announce. They go to
+ * the company's email and in the language of its settings (except {@link #supportRequest}, which goes to SaniGest and
+ * always in Spanish): expiries happen without any user connected and Company Service stores neither the owner's email nor
+ * their language.
  */
 @Component
 public class SubscriptionNotices {
 
-    /** Los motivos de la pasarela llegan en español. Uno que no esté aquí se envía tal cual. */
+    /** The gateway's reasons arrive in Spanish. One that is not here is sent as is. */
     private static final Map<String, String> ENGLISH_REASONS = Map.of("Fondos insuficientes", "Insufficient funds");
 
     private final CompanyRepository companies;
@@ -63,7 +64,7 @@ public class SubscriptionNotices {
         append(s, Kind.RENEWAL_DECLINED, plan, s.getGraceUntil(), amount, reason, now);
     }
 
-    /** Mensaje de la empresa para SaniGest, que responde a {@code replyTo}. */
+    /** Message from the company to SaniGest, which replies to {@code replyTo}. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void supportRequest(CompanySubscription s, String supportEmail, String message, String replyTo, Instant now) {
         var company = companies.findById(s.getCompanyId()).orElseThrow();
@@ -74,13 +75,13 @@ public class SubscriptionNotices {
     private void append(CompanySubscription s, Kind kind, SubscriptionPlan plan, Instant date, BigDecimal amount,
             String reason, Instant now) {
         var company = companies.findById(s.getCompanyId()).orElseThrow();
-        // Sin correo no hay a quién avisar, y eso no puede deshacer un cobro.
+        // Without an email there is nobody to notify, and that cannot undo a charge.
         if (company.getEmail() == null || company.getEmail().isBlank()) {
             return;
         }
         String language = settings.languageOf(company.getId());
         boolean english = CompanySettingsValues.ENGLISH.equals(language);
-        // La tarjeta acompaña al importe: en los vencimientos no hay ninguno de los dos.
+        // The card goes along with the amount: in expiries there is neither.
         append(new SubscriptionNoticeEvent.Data(company.getId(), kind, company.getName(), company.getEmail(), plan.name(),
             date, amount == null ? null : amount.toPlainString(), amount == null ? null : card(s, english),
             english && reason != null ? ENGLISH_REASONS.getOrDefault(reason, reason) : reason, null, null, language), now);

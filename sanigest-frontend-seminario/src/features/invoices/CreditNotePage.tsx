@@ -32,14 +32,14 @@ export function CreditNoteRoute() {
   return <InvoicesGuard need="read"><CreditNotePage key={noteId} invoiceId={invoiceId} noteId={noteId} /></InvoicesGuard>
 }
 
-/** Ficha imprimible de una nota de crédito. */
+/** Printable record of a credit note. */
 function CreditNotePage({ invoiceId, noteId }: { invoiceId: string; noteId: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const key = { companyId, id: invoiceId }
   const saved = useSavedNotice()
   const { data, error, isFetching, refetch } = useGetCreditNotesQuery(key, { refetchOnMountOrArgChange: true })
   const note = data?.find((n) => n.id === noteId)
-  // La respuesta de la DGII llega en segundo plano.
+  // The DGII's response arrives in the background.
   useGetCreditNotesQuery(key, { pollingInterval: note?.electronic && isWaiting(note.electronic) ? POLL_MS : 0 })
   const listPath = `/invoices/${invoiceId}`
   return (

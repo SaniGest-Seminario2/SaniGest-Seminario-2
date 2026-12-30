@@ -1,7 +1,7 @@
-/* Cuentas por cobrar y por pagar: `#cobrar` y `#pagar` de la maqueta (`.table-panel`, `.filters`) y, para la ficha y el cobro, las mismas
-   piezas que Facturación y Compras (`.cliente-indicadores`, `.factura-panel`, `.modal-acciones`). */
+/* Accounts receivable and payable: `#cobrar` and `#pagar` of the mockup (`.table-panel`, `.filters`) and, for the record and the
+   collection, the same pieces as invoicing and purchases (`.cliente-indicadores`, `.factura-panel`, `.modal-acciones`). */
 
-/* Indicadores: 8 tarjetas en dos filas de `.cliente-indicadores`. Los tramos de antigüedad son botones (filtran). */
+/* Indicators: 8 cards in two rows of `.cliente-indicadores`. The aging buckets are buttons (they filter). */
 .summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -55,7 +55,7 @@
   }
 }
 
-/* Filtros extra dentro de `.filters`. */
+/* Extra filters inside `.filters`. */
 .customerFilter {
   min-width: 220px;
 }
@@ -74,7 +74,7 @@
   color: var(--color-text-soft);
 }
 
-/* Celdas del listado. */
+/* Cells of the list. */
 .sub {
   display: block;
   color: var(--color-text-muted);
@@ -92,7 +92,7 @@
   cursor: not-allowed;
 }
 
-/* Ficha (`.factura-panel`). */
+/* Record (`.factura-panel`). */
 .panel {
   padding: 24px 28px 28px;
 }
@@ -136,7 +136,7 @@
   }
 }
 
-/* Modal de cobro. */
+/* Collection modal. */
 .paymentForm {
   display: grid;
   gap: 16px;
@@ -165,7 +165,7 @@
   color: var(--color-error-text);
 }
 
-/* Retenciones: dentro del modal de pago y del formulario de compra. */
+/* Withholdings: inside the payment modal and the purchase form. */
 .withholding {
   display: grid;
   gap: 8px;
@@ -187,7 +187,7 @@
     grid-template-columns: 1fr;
   }
 }
-/* Mientras carga, el guion se ve solo si la espera pasa de 200 ms: antes parecía un parpadeo. */
+/* While it loads, the dash is seen only if the wait goes over 200 ms: before, it looked like a flicker. */
 .pending {
   animation: reveal 0.01s 0.2s backwards;
 }

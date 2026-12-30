@@ -18,7 +18,7 @@ export const PAST_DATE = doc('pastDate')
 
 export type QuoteFormValues = { customerId: string; validUntil: string; notes: string; lines: InvoiceLineFormValues[] }
 
-/** Reglas del contrato, compartidas por el formulario y el mock. */
+/** Contract rules, shared by the form and the mock. */
 export const quoteSchema = (quantityDecimals: number) => z.object({
   customerId: z.string().min(1, CUSTOMER_REQUIRED),
   validUntil: z.string().refine(isIsoDate, DATE_MESSAGE).refine((v) => !isIsoDate(v) || v >= todayIso(), PAST_DATE),
@@ -29,7 +29,7 @@ export type QuoteFormOutput = z.output<ReturnType<typeof quoteSchema>>
 
 export const QUOTE_FORM_FIELDS = ['customerId', 'validUntil', 'notes', ...LINE_FORM_FIELDS] as Path<QuoteFormValues>[]
 
-/** Al editar una vencida se propone otra validez; el resto conserva lo guardado. */
+/** When editing an expired one another validity is proposed; the rest keeps what was stored. */
 export function toQuoteFormValues(quote: QuoteDetail | undefined, itbisRate: string): QuoteFormValues {
   const proposed = addDays(todayIso(), DEFAULT_VALIDITY_DAYS)
   if (!quote) return { customerId: '', validUntil: proposed, notes: '', lines: [emptyInvoiceLine(itbisRate)] }

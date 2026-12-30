@@ -14,13 +14,13 @@ def test_valid_user_and_service_tokens():
 
 
 @pytest.mark.parametrize("token", [
-    user_token(aud=["account"]),                     # sin la audiencia pública
+    user_token(aud=["account"]),                     # without the public audience
     user_token(typ="ID"),                            # ID token
-    user_token(sub=""),                              # sin sujeto
-    user_token(iss="http://otro/realms/sanigest"),   # otro emisor
-    user_token(exp=int(time.time()) - 120),          # vencido (más allá del margen)
-    foreign_token(),                                 # firma de otra clave
-    service_token(),                                 # un token de servicio no es de usuario
+    user_token(sub=""),                              # no subject
+    user_token(iss="http://otro/realms/sanigest"),   # another issuer
+    user_token(exp=int(time.time()) - 120),          # expired (beyond the margin)
+    foreign_token(),                                 # signature from another key
+    service_token(),                                 # a service token is not a user one
     "no-es-un-jwt",
 ])
 def test_invalid_user_tokens(token):

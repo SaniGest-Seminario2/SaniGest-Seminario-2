@@ -9,11 +9,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Nota de crédito emitida sobre una venta: lo que hay que restarle. Va por el mismo topic que
- * {@link SaleRecordedEvent}, con la misma clave de partición. El consumidor deduplica por {@code eventId} y no debe
- * suponer que la venta ya llegó.
+ * Credit note issued on a sale: what has to be subtracted from it. It goes through the same topic as
+ * {@link SaleRecordedEvent}, with the same partition key. The consumer deduplicates by {@code eventId} and must not
+ * assume that the sale has already arrived.
  *
- * <p>Sin datos personales. Importes positivos, como texto decimal con dos decimales; las cantidades, sin redondear.
+ * <p>No personal data. Positive amounts, as decimal text with two decimals; quantities, unrounded.
  */
 public record SaleCreditedEvent(
     UUID eventId,
@@ -29,7 +29,7 @@ public record SaleCreditedEvent(
     public static final int EVENT_VERSION = 1;
     public static final String LOGICAL_NAME = EVENT_TYPE + ".v" + EVENT_VERSION;
 
-    /** @param saleId la factura acreditada */
+    /** @param saleId the credited invoice */
     public record Data(
         UUID creditNoteId,
         UUID saleId,
@@ -61,7 +61,7 @@ public record SaleCreditedEvent(
         }
     }
 
-    /** @param saleLine posición de la línea en la venta, desde 1 */
+    /** @param saleLine position of the line in the sale, from 1 */
     public record Line(int saleLine, String quantity, String subtotal, String discount, String itbis, String total) {
         public Line {
             Objects.requireNonNull(quantity, "quantity");
@@ -87,7 +87,7 @@ public record SaleCreditedEvent(
             EVENT_VERSION, occurredAt, SaleRecordedEvent.AGGREGATE_TYPE, data.saleId().toString(), data);
     }
 
-    /** Clave de partición: la empresa, como sus ventas. */
+    /** Partition key: the company, like its sales. */
     public String partitionKey() {
         return Long.toString(data.companyId());
     }

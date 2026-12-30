@@ -13,13 +13,13 @@ import { itbisLabel, taxBreakdown } from './model/taxBreakdown'
 import type { InvoiceDetail } from './model/types'
 import styles from './Receipt.module.css'
 
-/** Comprobante fiscal: siempre en español, también en la vista previa. */
+/** Tax receipt: always in Spanish, in the preview too. */
 const doc = spanishTranslator('documents')
 
-/** Lo que entregó el cliente y su cambio. SaniGest no lo guarda: solo sale en el recibo impreso al vender. */
+/** What the customer handed over and their change. SaniGest does not store it: it only comes out on the receipt printed when selling. */
 export type CashGiven = { received: string; change: string }
 
-/** Recibo de una factura emitida, con lo que la DGII exige en el documento impreso, para papel térmico. */
+/** Receipt of an issued invoice, with what the DGII requires on the printed document, for thermal paper. */
 export function PrintedReceipt({ invoice: i, cash, width, ref }: { invoice: InvoiceDetail; cash?: CashGiven; width: PaperWidth; ref: React.Ref<HTMLElement> }) {
   const address = [i.issuer?.address, i.issuer?.municipality, i.issuer?.province].filter(Boolean).join(', ')
   const rows = [

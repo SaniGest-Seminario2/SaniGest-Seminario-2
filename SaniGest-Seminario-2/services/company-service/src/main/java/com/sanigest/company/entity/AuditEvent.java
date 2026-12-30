@@ -10,13 +10,13 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Registro de auditoría de negocio, <b>append-only</b>: la aplicación solo inserta y un trigger de PostgreSQL
- * ({@code db/audit-events.sql}) rechaza cualquier UPDATE o DELETE.
+ * Business audit record, <b>append-only</b>: the application only inserts and a PostgreSQL trigger
+ * ({@code db/audit-events.sql}) rejects any UPDATE or DELETE.
  * <p>
- * Se escribe en la misma transacción que el cambio auditado: si el cambio se revierte, el registro también, y no
- * existe un cambio confirmado sin su registro. Solo IDs, códigos y la correlación; nunca tokens, hashes, correos,
- * nombres ni cuerpos de solicitud. {@code details} admite pares {@code clave=valor} de baja sensibilidad
- * (p. ej. {@code fromRole=CASHIER,toRole=BILLER}).
+ * It is written in the same transaction as the audited change: if the change is rolled back, so is the record,
+ * and no committed change exists without its record. Only IDs, codes and the correlation; never tokens, hashes,
+ * emails, names or request bodies. {@code details} accepts {@code key=value} pairs of low sensitivity (e.g.
+ * {@code fromRole=CASHIER,toRole=BILLER}).
  */
 @Entity
 @Table(name = "audit_events", indexes = {
@@ -43,7 +43,7 @@ public class AuditEvent {
     @Column(name = "actor_user_id", updatable = false)
     private UUID actorUserId;
 
-    /** Servicio que originó la operación (hoy siempre el propio company-service atendiendo a un usuario). */
+    /** Service that originated the operation (today always company-service itself serving a user). */
     @Column(name = "actor_service", nullable = false, updatable = false, length = 60)
     private String actorService;
 

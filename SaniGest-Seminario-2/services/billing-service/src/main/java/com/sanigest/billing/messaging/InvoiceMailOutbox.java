@@ -17,8 +17,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Registra en el outbox, dentro de la transacción que emite la factura, el correo de la factura al cliente
- * ({@link InvoiceIssuedEvent}). Notification Service lo envía de forma asíncrona: la emisión no depende del correo.
+ * Records in the outbox, within the transaction that issues the invoice, the invoice's email to the customer
+ * ({@link InvoiceIssuedEvent}). Notification Service sends it asynchronously: issuing does not depend on the email.
  */
 @Component
 public class InvoiceMailOutbox {
@@ -35,10 +35,10 @@ public class InvoiceMailOutbox {
     }
 
     /**
-     * Llamar dentro de la transacción en la que {@code invoice} pasa a emitida, después del flush, o en la que la DGII la
-     * acepta.
+     * Call it within the transaction in which {@code invoice} becomes issued, after the flush, or in which the DGII
+     * accepts it.
      *
-     * @param electronic su envío a la DGII; {@code null} si no es electrónica
+     * @param electronic its submission to the DGII; {@code null} if it is not electronic
      */
     public void issued(Invoice invoice, InvoiceMailing mailing, ElectronicInvoice electronic) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
@@ -59,7 +59,7 @@ public class InvoiceMailOutbox {
             InvoiceIssuedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
     }
 
-    /** El pie puede tener saltos de línea; el correo lo muestra en una línea (sin caracteres de control). */
+    /** The footer may have line breaks; the email shows it on one line (without control characters). */
     private static String oneLine(String text) {
         if (text == null) {
             return null;

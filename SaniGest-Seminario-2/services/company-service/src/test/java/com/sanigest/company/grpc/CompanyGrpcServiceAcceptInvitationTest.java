@@ -45,9 +45,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.QueryTimeoutException;
 
 /**
- * AcceptInvitation en la capa gRPC: fachada real (identidad fuera de la transacción, métricas) con el resolver y
- * AcceptInvitationService simulados. Las reglas de negocio se prueban contra PostgreSQL en
- * {@code AcceptInvitationGrpcIntegrationTest}; aquí, traducción, códigos y terminación única.
+ * AcceptInvitation in the gRPC layer: real facade (identity outside the transaction, metrics) with the resolver
+ * and AcceptInvitationService simulated. The business rules are tested against PostgreSQL in
+ * {@code AcceptInvitationGrpcIntegrationTest}; here, translation, codes and single termination.
  */
 class CompanyGrpcServiceAcceptInvitationTest {
 
@@ -151,7 +151,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
 
     @ParameterizedTest
     @CsvSource({
-        // Inexistente, token incorrecto y destinatario distinto: el mismo error.
+        // Nonexistent, wrong token and different recipient: the same error.
         "PERMISSION_DENIED, PERMISSION_DENIED, La invitación no es válida o no corresponde a tu cuenta",
         "ALREADY_EXISTS,    ALREADY_EXISTS,    Ya es miembro de esta empresa",
         "ALREADY_EXISTS,    ALREADY_EXISTS,    La invitación ya fue aceptada",
@@ -216,13 +216,14 @@ class CompanyGrpcServiceAcceptInvitationTest {
 
     @Test
     void doesNotPublishEventsOrSendEmails() {
-        // El servicio gRPC no tiene dependencias de outbox, Kafka ni correo: solo la fachada y el mapper.
+        // The gRPC service has no outbox, Kafka or email dependencies: only the facade and the mapper.
         for (var field : CompanyGrpcService.class.getDeclaredFields()) {
             String type = field.getType().getName().toLowerCase();
             assertFalse(type.contains("outbox") || type.contains("kafka") || type.contains("mail"), type);
         }
-        // La aceptación solo registra el cierre de la invitación en el outbox (misma transacción, sin token): nunca
-        // publica en Kafka, envía correo ni cifra. El único colaborador de outbox admitido es InvitationDeliveryOutbox.
+        // The acceptance only records the invitation's closing in the outbox (same transaction, without the token): it
+        // never publishes to Kafka, sends email or encrypts. The only outbox collaborator allowed is
+        // InvitationDeliveryOutbox.
         for (var field : AcceptInvitationService.class.getDeclaredFields()) {
             if (field.getType() == com.sanigest.company.service.InvitationDeliveryOutbox.class) {
                 continue;
@@ -247,7 +248,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         return observer;
     }
 
-    /** Registra el orden de las señales para verificar que hay exactamente una terminación. */
+    /** Records the order of the signals to verify there is exactly one termination. */
     private static final class RecordingObserver implements StreamObserver<AcceptInvitationResponse> {
         final List<String> events = new ArrayList<>();
         AcceptInvitationResponse value;

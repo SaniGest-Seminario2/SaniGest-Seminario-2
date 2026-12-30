@@ -15,10 +15,9 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
- * Datos de la empresa para emitir facturas y enviarlas por correo ({@code GetInvoiceSender}). Con el JWT del usuario: Company
- * Service exige su {@code COMPANY_READ}, que tiene cualquier miembro. Llamada remota con deadline: invocarla fuera de
- * la transacción. Fail-closed: si Company Service no responde, la emisión falla en lugar de omitir el correo en
- * silencio.
+ * Company data to issue invoices and send them by email ({@code GetInvoiceSender}). With the user's JWT: Company Service
+ * requires their {@code COMPANY_READ}, which any member has. Remote call with a deadline: call it outside the transaction.
+ * Fail-closed: if Company Service does not answer, the issue fails instead of silently skipping the email.
  */
 @Component
 public class InvoiceSenderClient {
@@ -29,34 +28,35 @@ public class InvoiceSenderClient {
         this.client = Objects.requireNonNull(client, "client");
     }
 
-    /** Prefijo del número de las cotizaciones, de la configuración de la empresa. */
+    /** Prefix of the quotes' number, from the company's settings. */
     public String quotePrefix(long companyId, String authorization) {
         String prefix = blankToNull(response(companyId, authorization).getQuotePrefix());
         return prefix == null ? "COT-" : prefix;
     }
 
-    /** Prefijo del número de los recibos de cobro, de la configuración de la empresa. */
+    /** Prefix of the collection receipts' number, from the company's settings. */
     public String receiptPrefix(long companyId, String authorization) {
         String prefix = blankToNull(response(companyId, authorization).getReceiptPrefix());
         return prefix == null ? "REC-" : prefix;
     }
 
-    /** @throws com.sanigest.errors.ServiceException si Company Service deniega, no responde o falla */
+    /** @throws com.sanigest.errors.ServiceException if Company Service denies, does not answer or fails */
     public InvoiceSender get(long companyId, String authorization) {
         return sender(response(companyId, authorization));
     }
 
     /**
-     * Quién firma los recordatorios de cobro; vacío si el plan de la empresa no los incluye.
+     * Who signs the payment reminders; empty if the company's plan does not include them.
      *
-     * @throws com.sanigest.errors.ServiceException si Company Service deniega, no responde o falla
+     * @throws com.sanigest.errors.ServiceException if Company Service denies, does not answer or
+     * fails
      */
     public Optional<InvoiceSender> forReminders(long companyId, String authorization) {
         return Optional.of(response(companyId, authorization)).filter(InvoiceSenderResponse::getCollectionReminders)
             .map(InvoiceSenderClient::sender);
     }
 
-    /** Si el plan de la empresa incluye la conciliación bancaria. */
+    /** Whether the company's plan includes bank reconciliation. */
     public boolean includesBankReconciliation(long companyId, String authorization) {
         return response(companyId, authorization).getBankReconciliation();
     }

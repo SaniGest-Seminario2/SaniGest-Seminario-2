@@ -7,15 +7,15 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Cobro en caja ya validado en su forma ({@code CashPolicy}). Saldo, excedente frente al efectivo y versiones los
- * comprueba el servicio con el turno y la factura bloqueados.
+ * Register collection with its form already validated ({@code CashPolicy}). The service checks the balance, the
+ * excess over the cash and the versions with the shift and the invoice locked.
  */
 public record RegisterCollectionCommand(long companyId, UUID sessionId, UUID invoiceId, long invoiceVersion,
         List<Tender> tenders, String notes, long sessionVersion, UUID idempotencyKey) {
 
     public record Tender(PaymentMethod method, UUID accountId, BigDecimal amount, String reference) {}
 
-    /** Sin importes, referencias ni notas. */
+    /** No amounts, references or notes. */
     @Override
     public String toString() {
         return "RegisterCollectionCommand[companyId=" + companyId + ", sessionId=" + sessionId + ", invoiceId="

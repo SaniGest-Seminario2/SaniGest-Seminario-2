@@ -10,7 +10,7 @@ function isEmpty(value: ReactNode): boolean {
   return value === null || value === undefined || (typeof value === 'string' && value.trim() === '')
 }
 
-/** Cuadrícula de pares etiqueta/valor (`.sg-details` de la maqueta). Un valor vacío se muestra como `empty`, "Sin datos". */
+/** Grid of label/value pairs (`.sg-details` of the mockup). An empty value is shown as `empty`, "Sin datos". */
 export function DetailList({ items, empty = t('noData') }: { items: readonly DetailItem[]; empty?: string }) {
   return (
     <dl className={styles.details}>

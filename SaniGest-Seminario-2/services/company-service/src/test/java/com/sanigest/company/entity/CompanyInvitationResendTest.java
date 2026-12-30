@@ -14,7 +14,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
-/** Rotación del token al reenviar y estado efectivo de consulta. */
+/** Token rotation when resending and effective query status. */
 class CompanyInvitationResendTest {
 
     private static final Instant CREATED = Instant.parse("2026-01-10T12:00:00Z");

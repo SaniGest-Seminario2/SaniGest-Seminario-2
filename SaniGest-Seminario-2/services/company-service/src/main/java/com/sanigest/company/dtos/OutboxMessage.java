@@ -6,10 +6,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Evento a registrar en el outbox con sus metadatos de enrutamiento.
+ * Event to record in the outbox with its routing metadata.
  *
- * @param partitionKey clave de partición de Kafka (p. ej. el id de la invitación); nunca correos ni tokens
- * @param payload      contrato del evento; su {@link DomainEvent#id()} debe ser {@code eventId}
+ * @param partitionKey Kafka partition key (e.g. the invitation's id); never emails or tokens
+ * @param payload      the event's contract; its {@link DomainEvent#id()} must be {@code eventId}
  */
 public record OutboxMessage(
     UUID eventId,
@@ -26,7 +26,7 @@ public record OutboxMessage(
         Objects.requireNonNull(payload, "payload");
     }
 
-    /** Sin payload. */
+    /** No payload. */
     @Override
     public String toString() {
         return "OutboxMessage[eventId=" + eventId + ", eventType=" + eventType + ", eventVersion=" + eventVersion

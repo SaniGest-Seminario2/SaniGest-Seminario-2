@@ -5,14 +5,14 @@ const doc = translator('documents')
 const t = translator('payables')
 
 export const NO_PAYMENTS = t('noPayments')
-/** Toast tras registrar un pago. */
+/** Toast after recording a payment. */
 export const registeredToast = (number: string) => t('paymentRecorded', { number })
-/** "Compra de insumos +2": el concepto y cuántas líneas más tiene. */
+/** "Compra de insumos +2": the concept and how many more lines it has. */
 export const conceptText = (concept: string, lineCount: number) => (lineCount > 1 ? `${concept} +${lineCount - 1}` : concept)
 
-/** 404 del backend: no existe, es borrador, de contado o de otra empresa. */
+/** 404 from the backend: it does not exist, is a draft, is in cash or belongs to another company. */
 export const NOT_A_PAYABLE = t('notAPayable')
-/** 403 del backend: el usuario no puede leer el tipo (p. ej. un gasto sin EXPENSES_READ). */
+/** 403 from the backend: the user cannot read the type (e.g. an expense without EXPENSES_READ). */
 export const NO_TYPE_ACCESS = t('noTypeAccess')
 export const HAS_PAYMENTS = t('hasPayments')
 export const AGING_TITLE = t('agingBySupplier')

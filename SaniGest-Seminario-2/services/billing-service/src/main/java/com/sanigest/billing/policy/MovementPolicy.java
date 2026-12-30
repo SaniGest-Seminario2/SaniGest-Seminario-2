@@ -11,9 +11,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reglas de un movimiento manual, sin estado ni dependencias. El mapper gRPC ya registró los valores que no pudo
- * interpretar (llegan como {@code null}). Que la fecha no sea futura lo comprueba {@code MovementService}, que conoce
- * "hoy". Los textos y las categorías coinciden con los del frontend.
+ * Rules of a manual movement, without state or dependencies. The gRPC mapper already recorded the values it could not
+ * interpret (they arrive as {@code null}). {@code MovementService}, which knows "today", checks that the date is not
+ * in the future. The texts and the categories match the frontend's.
  */
 public final class MovementPolicy {
 
@@ -23,7 +23,7 @@ public final class MovementPolicy {
     public static final int MAX_ACCOUNT_NAME = 60;
     public static final int MAX_VOID_REASON = 500;
 
-    /** Categorías de un movimiento manual por tipo. Una transferencia interna no lleva. */
+    /** Categories of a manual movement by type. An internal transfer has none. */
     public static final Map<MovementType, List<String>> CATEGORIES = Map.of(
         MovementType.INCOME,
         List.of("Aportación de socios", "Préstamo recibido", "Intereses bancarios", "Otros ingresos"),
@@ -69,7 +69,7 @@ public final class MovementPolicy {
         if (c.type() == null) errors.reject("type", REQUIRED);
     }
 
-    /** Que la fecha no sea futura lo comprueba {@code MoneyAccountService}, que conoce "hoy". */
+    /** {@code MoneyAccountService}, which knows "today", checks that the date is not in the future. */
     public static void validate(StartingBalanceCommand c, ValidationErrors errors) {
         if (c.amount() == null) errors.reject("amount", REQUIRED);
         else if (c.amount().stripTrailingZeros().scale() > 2) errors.reject("amount", PaymentPolicy.AMOUNT_DECIMALS);

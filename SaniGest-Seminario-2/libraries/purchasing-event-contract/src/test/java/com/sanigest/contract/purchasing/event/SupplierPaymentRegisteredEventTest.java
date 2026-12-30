@@ -52,7 +52,7 @@ class SupplierPaymentRegisteredEventTest {
         assertThrows(NullPointerException.class, () -> withoutMethod(id, UUID.randomUUID()));
     }
 
-    /** Con otro tipo de evento: un consumidor que no conoce las notas no cuenta la devolución como un pago. */
+    /** With another event type: a consumer that does not know about notes does not count the refund as a payment. */
     @Test
     void theMoneyOfASupplierNoteTravelsWithItsOwnType() {
         UUID note = UUID.randomUUID();

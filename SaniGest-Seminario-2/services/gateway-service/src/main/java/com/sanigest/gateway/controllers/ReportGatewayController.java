@@ -26,9 +26,9 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Reportes financieros. No autentica ni autoriza: reenvía el header {@code Authorization} a Analytics Service
- * ({@code REPORTS_READ}) y a Billing Service ({@code FINANCE_READ}). {@code from} y {@code to} son obligatorias; las
- * fechas y el rango los validan los servicios. Solo lecturas. Ver docs/report-api.md.
+ * Financial reports. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to
+ * Analytics Service ({@code REPORTS_READ}) and to Billing Service ({@code FINANCE_READ}). {@code from} and
+ * {@code to} are required; the services validate the dates and the range. Reads only. See docs/report-api.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/reports")
@@ -45,7 +45,7 @@ public class ReportGatewayController {
         this.movements = movements;
     }
 
-    /** Ventas, costo y gastos de Analytics, más los otros ingresos y egresos de Billing en ese mismo rango. */
+    /** Sales, cost and expenses from Analytics, plus the other income and expenses from Billing in that same range. */
     @GetMapping("/income-statement")
     public Mono<ResponseEntity<ApiResponse<?>>> incomeStatement(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

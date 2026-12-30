@@ -20,9 +20,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Arranque completo de Company Service con PostgreSQL real y la política HTTP compartida de libraries/security.
- * Kafka, Keycloak y User Service NO están disponibles (direcciones inaccesibles): la readiness sigue UP porque el
- * Transactional Outbox permite aceptar operaciones y publicar después.
+ * Full startup of Company Service with a real PostgreSQL and the shared HTTP policy of libraries/security.
+ * Kafka, Keycloak and User Service are NOT available (unreachable addresses): readiness is still UP because the
+ * Transactional Outbox allows accepting operations and publishing later.
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -34,19 +34,20 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs",
     InvitationOutboxTestSupport.TEST_KEY_PROPERTY,
     InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY,
-    // Igual que config-data/company-service.yml (el Config Server no se usa en las pruebas).
+    // Same as config-data/company-service.yml (Config Server is not used in the tests).
     "management.endpoints.web.exposure.include=health",
     "management.endpoint.health.probes.enabled=true",
     "management.endpoint.health.group.readiness.include=readinessState,db",
     "management.endpoint.health.show-details=never",
     "management.endpoint.health.show-components=never",
-    // Redis es solo caché (fail-open): no participa en el health.
+    // Redis is only a cache (fail-open): it does not take part in health.
     "management.health.redis.enabled=false"
 })
-// El contenedor es de clase (@Container estático): Testcontainers lo detiene al terminar la clase. Sin @DirtiesContext
-// el contexto quedaba en la caché y se cerraba en el hook de salida de la JVM; con create-drop, Hibernate intentaba
-// borrar el esquema contra un PostgreSQL ya detenido y Hikari esperaba su connectionTimeout (30 s), de modo que
-// Surefire mataba el fork (BUG-TEST-004). Cerrar el contexto al final de la clase lo hace con la base aún viva.
+// The container is class-level (static @Container): Testcontainers stops it when the class ends. Without
+// @DirtiesContext the context stayed in the cache and was closed in the JVM's shutdown hook; with create-drop,
+// Hibernate tried to drop the schema against an already stopped PostgreSQL and Hikari waited for its connectionTimeout
+// (30 s), so Surefire killed the fork (BUG-TEST-004). Closing the context at the end of the class does it with the
+// database still alive.
 @DirtiesContext
 class CompanyServiceHealthEndpointsTest {
 

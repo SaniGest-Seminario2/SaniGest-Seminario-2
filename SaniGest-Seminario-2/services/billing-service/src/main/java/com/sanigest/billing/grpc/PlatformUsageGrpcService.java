@@ -18,8 +18,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Consumo de facturas para el panel de plataforma. No consulta permisos de empresa: exige {@link PlatformAccess} y una
- * cuenta activa. El acceso lo registra company-service, que atiende cada pantalla del panel.
+ * Invoice usage for the platform panel. It does not check company permissions: it requires {@link PlatformAccess} and
+ * an active account. company-service, which serves each screen of the panel, records the access.
  */
 @Component
 public class PlatformUsageGrpcService extends PlatformUsageServiceGrpc.PlatformUsageServiceImplBase {

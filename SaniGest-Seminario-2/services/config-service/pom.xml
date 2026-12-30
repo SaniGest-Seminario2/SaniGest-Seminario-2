@@ -35,8 +35,8 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
-        <!-- Health/liveness/readiness. Sin Actuator, /actuator/health lo atendia el controlador de Config Server
-             como la aplicacion "actuator" con perfil "health" (HTTP 200 falso). -->
+        <!-- Health/liveness/readiness. Without Actuator, Config Server's controller answered /actuator/health as
+             the application "actuator" with the "health" profile (false HTTP 200). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>

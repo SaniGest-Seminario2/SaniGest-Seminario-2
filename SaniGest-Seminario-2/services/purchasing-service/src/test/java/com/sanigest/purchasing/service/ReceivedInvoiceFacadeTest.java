@@ -22,7 +22,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
-/** Permisos, simulación y forma de la respuesta. */
+/** Permissions, simulation and form of the response. */
 class ReceivedInvoiceFacadeTest {
 
     private static final String TOKEN = "Bearer t";

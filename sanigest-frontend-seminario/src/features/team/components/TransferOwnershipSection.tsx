@@ -9,7 +9,7 @@ import styles from '../team.module.css'
 
 const t = translator('team')
 
-/** Máximo que admite el backend por página; una empresa pyme no debería tener más miembros activos que esto. */
+/** Maximum the backend accepts per page; a small company should not have more active members than this. */
 const MAX_PAGE_SIZE = 100
 
 export function TransferOwnershipSection({ companyId, companyName }: { companyId: number; companyName: string }) {

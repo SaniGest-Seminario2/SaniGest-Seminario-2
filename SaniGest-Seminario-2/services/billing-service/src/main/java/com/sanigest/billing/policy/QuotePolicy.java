@@ -3,7 +3,7 @@ package com.sanigest.billing.policy;
 import com.sanigest.billing.dtos.QuoteCommand;
 import com.sanigest.validation.ValidationErrors;
 
-/** Reglas de una cotización; las líneas siguen las mismas que una factura ({@link InvoicePolicy}). */
+/** Rules of a quote; the lines follow the same ones as an invoice ({@link InvoicePolicy}). */
 public final class QuotePolicy {
 
     private QuotePolicy() {}

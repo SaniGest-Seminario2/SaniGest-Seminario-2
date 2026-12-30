@@ -20,7 +20,7 @@ const PLATFORM_MODULES: readonly AppModule[] = [
   { to: '/platform/accesses', label: layout('platformAccesses'), icon: faClipboardList },
 ]
 
-/** Panel de los dueños de SaniGest. Sin el rol responde como una dirección que no existe. */
+/** SaniGest owners' panel. Without the role it answers like an address that does not exist. */
 export function PlatformArea() {
   const access = usePlatformAccess()
   useEffect(() => {

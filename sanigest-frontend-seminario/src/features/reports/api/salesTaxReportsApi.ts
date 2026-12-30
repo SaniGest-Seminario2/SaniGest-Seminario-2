@@ -14,7 +14,7 @@ export const salesTaxReportsApi = baseApi.injectEndpoints({
       query: get('/reports/608'),
       providesTags: ['FiscalSequence'],
     }),
-    /** Los TXT los escribe el servidor con lo que hay en ese momento: no se guardan en caché. */
+    /** The server writes the TXT files with what there is at that moment: they are not cached. */
     getFile607: build.query<TaxReportFile, TaxReportParams>({ query: get('/reports/607/file'), keepUnusedDataFor: 0 }),
     getFile608: build.query<TaxReportFile, TaxReportParams>({ query: get('/reports/608/file'), keepUnusedDataFor: 0 }),
   }),

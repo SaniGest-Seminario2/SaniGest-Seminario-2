@@ -50,15 +50,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Punto de entrada de aplicación de las operaciones de gestión. Igual que {@link CompanyInvitationFacade}:
+ * Application entry point of the management operations. Same as {@link CompanyInvitationFacade}:
  * <ol>
- *   <li>resuelve la identidad del actor con {@link CurrentUserResolver} (gRPC a User Service) <b>sin</b> transacción
- *       abierta: un usuario no ACTIVE o sin correo verificado se rechaza aquí;</li>
- *   <li>delega en el servicio transaccional (otro bean, para que su {@code @Transactional} aplique).</li>
+ *   <li>it resolves the actor's identity with {@link CurrentUserResolver} (gRPC to User Service) <b>without</b> an
+ *   open
+ *       transaction: a user who is not ACTIVE or without a verified email is rejected here;</li>
+ *   <li>it delegates to the transactional service (another bean, so that its {@code @Transactional} applies).</li>
  * </ol>
- * Un interbloqueo o tiempo de espera de bloqueo detectado por PostgreSQL se traduce a un conflicto reintentable por
- * el usuario (nunca se reintenta solo: las escrituras no se reintentan automáticamente). Registra métricas por
- * operación sin datos de alta cardinalidad.
+ * A deadlock or lock timeout detected by PostgreSQL is translated into a conflict the user can retry (it is never
+ * retried on its own: writes are not retried automatically). It records metrics per operation without
+ * high-cardinality data.
  */
 @Component
 public class CompanyManagementFacade {
@@ -139,25 +140,25 @@ public class CompanyManagementFacade {
         return run("resend_invitation", actor -> invitations.resend(companyId, actor.userId(), invitationId));
     }
 
-    /** El correo del JWT debe coincidir con el del perfil: la bandeja depende de ese correo. */
+    /** The JWT's email must match the profile's: the inbox depends on that email. */
     public List<MyInvitationView> listMyInvitations() {
         return run("list_my_invitations", true, invitations::listForRecipient);
     }
 
-    /** El destinatario rechaza su invitación; exige que el correo del JWT coincida con el del perfil. */
+    /** The recipient declines their invitation; it requires the JWT's email to match the profile's. */
     public DeclinedInvitation declineInvitation(UUID invitationId) {
         return run("decline_invitation", true, actor -> invitations.decline(invitationId, actor));
     }
 
     /**
-     * Miembros con nombre y correo (User Service). Cada lectura en Company Service autoriza {@code MEMBERS_READ} en
-     * su propia transacción; las llamadas a User Service van entre ellas, sin transacción abierta, y solo con IDs de
-     * esta empresa ya autorizados.
+     * Members with name and email (User Service). Each read in Company Service authorizes {@code MEMBERS_READ} in its
+     * own transaction; the calls to User Service go between them, without an open transaction, and only with already
+     * authorized IDs of this company.
      * <ul>
-     *   <li>Sin texto: página de membresías y luego sus perfiles. Si User Service no está disponible, se devuelve la
-     *       página sin perfiles (degradación): el rol y el estado siguen siendo útiles.</li>
-     *   <li>Con texto: candidatos por estado y rol → coincidencias en User Service → página restringida a ellas. Aquí
-     *       un fallo de User Service sí se propaga: sin él no se puede filtrar.</li>
+     *   <li>Without text: page of memberships and then their profiles. If User Service is not available, the
+     *       page is returned without profiles (degradation): the role and the status are still useful.</li>
+     *   <li>With text: candidates by status and role → matches in User Service → page restricted to them. Here
+     *       a User Service failure is propagated: without it there is no filtering.</li>
      * </ul>
      */
     public PageResult<MemberView> listMembers(Long companyId, MemberQuery query) {
@@ -171,7 +172,7 @@ public class CompanyManagementFacade {
         return withProfiles(page, optionalProfiles(page.items().stream().map(MembershipView::userId).toList()));
     }
 
-    /** Vacío si User Service no está disponible: los nombres acompañan al dato, no lo condicionan. */
+    /** Empty if User Service is not available: the names go along with the data, they do not condition it. */
     private Map<UUID, MemberProfile> optionalProfiles(List<UUID> userIds) {
         try {
             return profiles.find(userIds, null);
@@ -243,7 +244,7 @@ public class CompanyManagementFacade {
             actor -> withActorNames(monthClosing.reopen(companyId, actor.userId(), month, reason)));
     }
 
-    /** Fuera de la transacción del cierre, que ya se confirmó. */
+    /** Outside the close's transaction, which was already committed. */
     private MonthClosing withActorNames(MonthClosing closing) {
         var found = optionalProfiles(closing.events().stream().map(MonthClosing.Event::actorId).distinct().toList());
         return closing.withEvents(closing.events().stream().map(e -> {
@@ -265,7 +266,7 @@ public class CompanyManagementFacade {
         return run("undo_tax_filing", actor -> withActorNames(taxFilings.undo(companyId, actor.userId(), month, form)));
     }
 
-    /** {@code filings} son también eventos del mes: basta con los nombres de ambos. */
+    /** {@code filings} are also events of the month: the names of both are enough. */
     private TaxFilings withActorNames(TaxFilings filings) {
         var found = optionalProfiles(Stream.concat(filings.filings().stream(), filings.events().stream())
             .map(TaxFilings.Event::actorId).distinct().toList());
@@ -332,7 +333,7 @@ public class CompanyManagementFacade {
             metrics.failed(operation, e.getCode(), Duration.ofNanos(System.nanoTime() - started));
             throw e;
         } catch (PessimisticLockingFailureException e) {
-            // Incluye CannotAcquireLockException (interbloqueo o lock_timeout de PostgreSQL).
+            // It includes CannotAcquireLockException (PostgreSQL deadlock or lock_timeout).
             metrics.failed(operation, ErrorCode.ALREADY_EXISTS, Duration.ofNanos(System.nanoTime() - started));
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
         } catch (RuntimeException e) {

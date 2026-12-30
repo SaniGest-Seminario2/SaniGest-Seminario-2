@@ -65,7 +65,7 @@ import esSuppliers from './es/suppliers'
 import esTeam from './es/team'
 import { language } from './language'
 
-/** El español es la referencia: `en/*` declara `Translation<typeof es>`, así que una clave que falte no compila. */
+/** Spanish is the reference: `en/*` declares `Translation<typeof es>`, so a missing key does not compile. */
 export const resources = {
   es: {
     common: esCommon, assistant: esAssistant, cash: esCash, clients: esClients, company: esCompany, customers: esCustomers,
@@ -92,19 +92,19 @@ void i18n.init({
   resources,
   ns: Object.keys(resources.es),
   defaultNS: 'common',
-  // Síncrono: los textos se usan al cargar los módulos.
+  // Synchronous: the texts are used while the modules load.
   initAsync: false,
-  // React ya escapa lo que pinta.
+  // React already escapes what it paints.
   interpolation: { escapeValue: false },
 })
 
 export type Namespace = keyof typeof resources.es
 
-/** `t` de un módulo: `const t = translator('cash')`. Se puede llamar al cargar el archivo, sin hooks. */
+/** `t` of a module: `const t = translator('cash')`. It can be called while the file loads, without hooks. */
 export const translator = <N extends Namespace>(namespace: N) => i18n.getFixedT(null, namespace)
-/** Siempre en español: lo que se imprime para un cliente (ver `usePrintTranslator`). */
+/** Always in Spanish: what is printed for a customer (see `usePrintTranslator`). */
 export const spanishTranslator = <N extends Namespace>(namespace: N) => i18n.getFixedT('es', namespace)
-/** `t` de un módulo como parámetro: el de la pantalla o el del papel. */
+/** `t` of a module as a parameter: the screen's or the paper's. */
 export type Translator<N extends Namespace> = ReturnType<typeof translator<N>>
 export type DocumentTranslator = Translator<'documents'>
 

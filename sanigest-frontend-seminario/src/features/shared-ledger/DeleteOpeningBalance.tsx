@@ -8,11 +8,11 @@ import { DELETE_OPENING } from './model/texts'
 const t = translator('ledger')
 const common = translator('common')
 
-/** Para corregir una importación. El servidor solo lo admite mientras no tenga cobros ni pagos. */
+/** To correct an import. The server only allows it while it has no collections or payments. */
 export function DeleteOpeningBalance({ number, party, conflict, listPath, onDelete }: {
   number: string
   party: string
-  /** Mensaje del 409. */
+  /** Message of the 409. */
   conflict: string
   listPath: string
   onDelete: () => Promise<unknown>

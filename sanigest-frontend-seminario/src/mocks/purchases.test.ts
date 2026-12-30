@@ -44,7 +44,7 @@ describe('mock de compras y gastos', () => {
     expect(all.items.some((i) => i.paymentStatus === 'PARTIAL')).toBe(true)
     expect(all.items.map((i) => i.supplierName)).toContain('OfiCentro Dominicana')
     expect(all.items.map((i) => i.concept)).toContain('Papel bond A4')
-    // Ordenado por fecha descendente.
+    // Sorted by date descending.
     const dates = all.items.map((i) => i.documentDate as string)
     expect(dates).toEqual([...dates].sort().reverse())
     const drafts = await list('?status=DRAFT')

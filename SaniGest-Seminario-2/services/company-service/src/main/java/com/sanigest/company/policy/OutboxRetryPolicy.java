@@ -21,18 +21,19 @@ import org.springframework.stereotype.Component;
 import com.sanigest.company.config.OutboxPublisherProperties;
 
 /**
- * Clasifica errores de publicación y decide entre reintentar o pasar a FAILED.
+ * Classifies publication errors and decides between retrying or moving to FAILED.
  * <p>
- * Espera exponencial acotada: {@code base = min(maxBackoff, initialBackoff · 2^(attempts-1))}, con
- * <em>equal jitter</em>: el retardo final es uniforme en {@code [base/2, base]}, siempre positivo y nunca
- * mayor que {@code maxBackoff}. {@code attempts} es el número de reclamaciones del evento (incluida la actual).
+ * Bounded exponential backoff: {@code base = min(maxBackoff, initialBackoff · 2^(attempts-1))}, with <em>equal
+ * jitter</em>: the final delay is uniform in {@code [base/2, base]}, always positive and never greater than
+ * {@code maxBackoff}. {@code attempts} is the event's number of claims (including the current one).
  * <ul>
- *   <li>{@link Kind#RETRYABLE}: fallos transitorios (timeout, red, broker no disponible).</li>
- *   <li>{@link Kind#OPERATIONAL}: autenticación/autorización u otros errores de Kafka no transitorios.
- *       Requieren alerta; se reintentan con la espera máxima y siguen limitados por {@code max-attempts},
- *       para no gastar intentos rápidamente ni reintentar sin fin.</li>
- *   <li>{@link Kind#PERMANENT}: payload inválido, topic inválido, registro demasiado grande o serialización.
- *       Reintentar no cambia el resultado: FAILED inmediato.</li>
+ *   <li>{@link Kind#RETRYABLE}: transient failures (timeout, network, broker unavailable).</li>
+ *   <li>{@link Kind#OPERATIONAL}: authentication/authorization or other non-transient Kafka errors.
+ *       They require an alert; they are retried with the maximum backoff and are still limited by
+ *       {@code max-attempts},
+ *       so as neither to spend attempts quickly nor to retry endlessly.</li>
+ *   <li>{@link Kind#PERMANENT}: invalid payload, invalid topic, record too large or serialization.
+ *       Retrying does not change the result: immediate FAILED.</li>
  * </ul>
  */
 @Component
@@ -40,7 +41,7 @@ public class OutboxRetryPolicy {
 
     public enum Kind { RETRYABLE, OPERATIONAL, PERMANENT }
 
-    /** Error clasificado; {@code code} está saneado (sin mensajes de excepción). */
+    /** Classified error; {@code code} is sanitized (without exception messages). */
     public record Classification(Kind kind, String code) {}
 
     public sealed interface Decision permits Retry, Fail {}
@@ -62,7 +63,7 @@ public class OutboxRetryPolicy {
         this(properties, () -> ThreadLocalRandom.current().nextDouble());
     }
 
-    /** @param random valores en {@code [0, 1)}; las pruebas lo fijan para obtener resultados deterministas */
+    /** @param random values in {@code [0, 1)}; the tests fix it to get deterministic results */
     public OutboxRetryPolicy(OutboxPublisherProperties properties, DoubleSupplier random) {
         this.initialBackoff = properties.initialBackoff();
         this.maxBackoff = properties.maxBackoff();
@@ -74,7 +75,7 @@ public class OutboxRetryPolicy {
         return attempts < maxAttempts;
     }
 
-    /** Decide qué hacer tras un fallo del intento número {@code attempts}. */
+    /** Decides what to do after attempt number {@code attempts} fails. */
     public Decision decide(int attempts, Classification error, Instant now) {
         Objects.requireNonNull(error, "error");
         Objects.requireNonNull(now, "now");
@@ -89,13 +90,13 @@ public class OutboxRetryPolicy {
         return new Retry(now.plus(delay), delay, error.code());
     }
 
-    /** Espera exponencial sin jitter, acotada y sin desbordamiento. */
+    /** Exponential backoff without jitter, bounded and without overflow. */
     public Duration backoff(int attempts) {
         if (attempts < 1) {
             throw new IllegalArgumentException("attempts debe ser al menos 1");
         }
         int exponent = attempts - 1;
-        // 2^62 ya excede cualquier Duration razonable: se corta antes de desplazar.
+        // 2^62 already exceeds any reasonable Duration: it is cut off before shifting.
         if (exponent >= 62) {
             return maxBackoff;
         }
@@ -108,7 +109,7 @@ public class OutboxRetryPolicy {
         return Duration.ofMillis(Math.min(maxMillis, initialMillis * factor));
     }
 
-    /** Uniforme en {@code [base/2, base]}, mínimo 1 ms. */
+    /** Uniform in {@code [base/2, base]}, at least 1 ms. */
     Duration jitter(Duration base) {
         long baseMillis = Math.max(1, base.toMillis());
         long half = baseMillis / 2;
@@ -117,11 +118,11 @@ public class OutboxRetryPolicy {
         return Duration.ofMillis(Math.clamp(delay, 1, baseMillis));
     }
 
-    /** Clasifica la causa real (desenvuelve {@code ExecutionException}/{@code CompletionException}). */
+    /** Classifies the real cause (it unwraps {@code ExecutionException}/{@code CompletionException}). */
     public Classification classify(Throwable error) {
         Throwable cause = unwrap(error);
         if (cause instanceof java.util.concurrent.TimeoutException) {
-            // Ambiguo: Kafka pudo recibir el registro igualmente. Reintentar puede duplicar (mismo eventId).
+            // Ambiguous: Kafka may have received the record anyway. Retrying may duplicate (same eventId).
             return new Classification(Kind.RETRYABLE, PUBLISH_TIMEOUT);
         }
         if (cause instanceof AuthenticationException) {
@@ -143,7 +144,7 @@ public class OutboxRetryPolicy {
             return new Classification(Kind.PERMANENT, "INVALID_PAYLOAD");
         }
         if (cause instanceof RetriableException) {
-            // Incluye el TimeoutException de Kafka (sin metadatos, delivery.timeout agotado) y errores de red.
+            // It includes Kafka's TimeoutException (no metadata, delivery.timeout exhausted) and network errors.
             return new Classification(Kind.RETRYABLE, "KAFKA_RETRIABLE:" + name(cause));
         }
         if (cause instanceof KafkaException) {
@@ -161,7 +162,7 @@ public class OutboxRetryPolicy {
         return current;
     }
 
-    /** Nombre simple de la clase: nunca el mensaje, que puede incluir datos del registro o de configuración. */
+    /** Simple name of the class: never the message, which may include data from the record or the configuration. */
     private static String name(Throwable error) {
         String simple = error.getClass().getSimpleName();
         return simple.isEmpty() ? "Anonymous" : simple;

@@ -33,7 +33,7 @@ export function ReceivedInvoicesRoute() {
   return <ReceivedGuard><ReceivedInvoicesListPage /></ReceivedGuard>
 }
 
-/** Facturas electrónicas que los proveedores enviaron a la empresa. */
+/** Electronic invoices the suppliers sent to the company. */
 function ReceivedInvoicesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const canRespond = usePermission('PURCHASES_CREATE')

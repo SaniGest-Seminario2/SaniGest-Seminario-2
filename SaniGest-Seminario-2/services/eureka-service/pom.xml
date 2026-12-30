@@ -24,7 +24,7 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- Versiones con parches de seguridad de librerías indirectas; se quitan cuando Spring traiga una igual o posterior. -->
+            <!-- Versions with security patches of transitive libraries; they are removed when Spring brings an equal or later one. -->
             <dependency>
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
@@ -42,7 +42,7 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-server</artifactId>
         </dependency>
-        <!-- Explicita: health/liveness/readiness no deben depender de una dependencia transitiva del starter. -->
+        <!-- Explicit: health/liveness/readiness must not depend on a transitive dependency of the starter. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>

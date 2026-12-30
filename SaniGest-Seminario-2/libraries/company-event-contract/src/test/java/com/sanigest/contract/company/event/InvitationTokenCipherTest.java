@@ -19,12 +19,12 @@ import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pruebas funcionales del formato. No demuestran por sí solas la seguridad: esta se apoya en AES-GCM del JDK,
- * en nonces aleatorios únicos y en la gestión de claves.
+ * Functional tests of the format. On their own they do not prove security: that relies on the JDK's AES-GCM,
+ * on unique random nonces and on key management.
  */
 class InvitationTokenCipherTest {
 
-    /** Claves SOLO DE PRUEBA: patrones evidentes, nunca usar fuera de los tests. */
+    /** TEST-ONLY keys: obvious patterns, never use outside the tests. */
     private static final SecretKey TEST_KEY = key(0);
     private static final SecretKey OTHER_TEST_KEY = key(100);
     private static final String TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCd";
@@ -124,7 +124,7 @@ class InvitationTokenCipherTest {
 
     @Test
     void aadEncodingIsLengthPrefixedAndUnambiguous() throws Exception {
-        // Implementación independiente del formato documentado.
+        // Independent implementation of the documented format.
         var expected = new ByteArrayOutputStream();
         var out = new DataOutputStream(expected);
         for (String field : new String[] {"sanigest:company.invitation.token:aad:v1",
@@ -136,7 +136,7 @@ class InvitationTokenCipherTest {
         }
         assertArrayEquals(expected.toByteArray(), CONTEXT.toAad());
 
-        // Sin prefijo de longitud, ("ab","c") y ("a","bc") serían iguales; con él no.
+        // Without a length prefix, ("ab","c") and ("a","bc") would be equal; with it they are not.
         var a = new InvitationEncryptionContext(c().eventId(), c().invitationId(), 1L, "ab", "c", 1, "R", c().expiresAt());
         var b = new InvitationEncryptionContext(c().eventId(), c().invitationId(), 1L, "a", "bc", 1, "R", c().expiresAt());
         assertFalse(java.util.Arrays.equals(a.toAad(), b.toAad()));
@@ -146,7 +146,7 @@ class InvitationTokenCipherTest {
     void documentedFormatCanBeDecryptedWithPlainJdkPrimitives() throws Exception {
         var encrypted = InvitationTokenCipher.encrypt("test-key", TEST_KEY, TOKEN, CONTEXT, random);
 
-        // Lo que haría un consumidor siguiendo solo la documentación.
+        // What a consumer following only the documentation would do.
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE, TEST_KEY, new GCMParameterSpec(128, Base64.getDecoder().decode(encrypted.nonce())));
         cipher.updateAAD(CONTEXT.toAad());
@@ -156,7 +156,7 @@ class InvitationTokenCipherTest {
 
     @Test
     void fixedNonceVectorIsStable() {
-        // Vector de regresión (solo pruebas): con clave y nonce fijos, el resultado es determinista.
+        // Regression vector (tests only): with a fixed key and nonce, the result is deterministic.
         byte[] nonce = new byte[12];
         var first = InvitationTokenCipher.encrypt("test-key", TEST_KEY, TOKEN, CONTEXT, nonce);
         var second = InvitationTokenCipher.encrypt("test-key", TEST_KEY, TOKEN, CONTEXT, nonce.clone());

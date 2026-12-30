@@ -11,7 +11,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Todas las consultas reciben {@code companyId}: autorizar no sustituye el filtro por empresa. */
+/** Every query takes {@code companyId}: authorizing does not replace the company filter. */
 public interface SupplierPaymentRepository extends JpaRepository<SupplierPayment, UUID> {
 
     Optional<SupplierPayment> findByCompanyIdAndIdempotencyKey(long companyId, UUID idempotencyKey);
@@ -20,7 +20,7 @@ public interface SupplierPaymentRepository extends JpaRepository<SupplierPayment
 
     List<SupplierPayment> findByCompanyIdAndPaymentDateBetween(long companyId, LocalDate from, LocalDate to);
 
-    /** Pagos de cualquier empresa sin evento en el outbox, del más antiguo al más reciente. Solo para la carga inicial. */
+    /** Payments of any company without an event in the outbox, from oldest to most recent. Only for the initial load. */
     @Query(nativeQuery = true, value = """
         SELECT p.* FROM purchase_payments p
         WHERE NOT EXISTS (SELECT 1 FROM outbox_events e

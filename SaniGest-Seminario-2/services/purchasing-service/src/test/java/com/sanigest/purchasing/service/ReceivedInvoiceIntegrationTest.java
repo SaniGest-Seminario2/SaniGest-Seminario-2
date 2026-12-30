@@ -36,7 +36,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Facturas recibidas sobre PostgreSQL real: llegada, respuesta, envío y relación con proveedor y compra. */
+/** Received invoices on a real PostgreSQL: arrival, response, sending and relation to supplier and purchase. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -88,20 +88,20 @@ class ReceivedInvoiceIntegrationTest {
 
         var stored = service.get(10, first.invoice().getId());
         assertEquals(ReceivedInvoiceStatus.PENDING, stored.invoice().getStatus());
-        // 5 x 285.00 + 3450.00 - 5 %, con 18 % de ITBIS.
+        // 5 x 285.00 + 3450.00 - 5 %, with 18 % ITBIS.
         assertEquals(new BigDecimal("5548.95"), stored.invoice().getTotal());
         assertEquals(2, stored.invoice().getLines().size());
         assertEquals("Resma de papel bond 8 1/2 x 11", stored.invoice().getLines().getFirst().getDescription());
         assertNull(stored.supplierId());
         assertNull(stored.purchase());
-        // El emisor inventado tiene un RNC válido: se puede registrar.
+        // The made-up issuer has a valid RNC: it can be registered.
         assertDoesNotThrow(() -> suppliers.create(cash(10, document.issuerTaxId()), ACTOR));
         assertNotNull(service.get(10, first.invoice().getId()).supplierId());
     }
 
     @Test
     void theTaxesOfTheDocumentAreStoredByColumnOfThe606() {
-        // 6 x 850.00 con ITBIS y 10 % de propina; 7,350.00 con ITBIS, 10 % de selectivo y 2 % de CDT.
+        // 6 x 850.00 with ITBIS and a 10 % tip; 7,350.00 with ITBIS, 10 % selective tax and 2 % CDT.
         assertTaxes(SimulatedInvoiceKind.RESTAURANT, "0.00", "0.00", "510.00", "6528.00");
         assertTaxes(SimulatedInvoiceKind.TELECOM, "735.00", "147.00", "0.00", "9555.00");
         var id = received(10).invoice().getId();
@@ -122,7 +122,7 @@ class ReceivedInvoiceIntegrationTest {
         var supplier = suppliers.create(cash(10, RNC), ACTOR).getId();
         var other = suppliers.create(cash(10, CEDULA), ACTOR).getId();
         var invoice = received(10).invoice();
-        // El mismo número, de otro proveedor, no es esta factura.
+        // The same number, from another supplier, is not this invoice.
         register(other, invoice.getNcf(), PurchaseStatus.REGISTERED);
         assertEquals(supplier, list("", null).getFirst().supplierId());
         assertNull(list("", null).getFirst().purchase());
@@ -150,7 +150,7 @@ class ReceivedInvoiceIntegrationTest {
         assertEquals(ErrorCode.ALREADY_EXISTS,
             assertThrows(ServiceException.class, () -> service.respond(10, id, null, ACTOR, "Ana")).getCode());
 
-        // El proveedor de facturación no responde: se reintenta más tarde.
+        // The invoicing provider does not respond: it is retried later.
         var down = new ReceivedInvoiceProvider() {
             @Override
             public void respond(ReceivedInvoice invoice) {

@@ -15,10 +15,10 @@ import java.util.ArrayList;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Filtros del listado. Siempre por {@code companyId}: autorizar no sustituye el filtro por empresa.
+ * List filters. Always by {@code companyId}: authorizing does not replace the company filter.
  * <p>
- * El texto busca, sin acentos ni mayúsculas, en {@code search_text} (número, NCF y cliente). Los comodines {@code %} y
- * {@code _} del usuario se escapan: buscan el carácter literal.
+ * The text searches {@code search_text} (number, NCF and customer), ignoring accents and case. The user's {@code %}
+ * and {@code _} wildcards are escaped: they search for the literal character.
  */
 public final class InvoiceSpecifications {
 

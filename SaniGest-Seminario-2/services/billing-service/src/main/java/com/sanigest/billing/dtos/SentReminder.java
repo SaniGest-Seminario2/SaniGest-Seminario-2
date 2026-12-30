@@ -3,7 +3,7 @@ package com.sanigest.billing.dtos;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Recordatorio de cobro enviado: a qué correo, cuántas cuentas lleva y cuánto suman. SENSIBLE: no se registra. */
+/** Payment reminder sent: to which email, how many receivables it covers and their sum. SENSITIVE: it is not logged. */
 public record SentReminder(String recipientEmail, int documents, BigDecimal total, LocalDate sentOn) {
 
     @Override

@@ -13,7 +13,7 @@ const t = translator('dashboard')
 const ROWS = 5
 const DUE_SOON_DAYS = 7
 
-/** Lo que deben los clientes: vencido, por vencer esta semana y las facturas que vencen (o vencieron) primero. */
+/** What customers owe: overdue, due this week and the invoices that are due (or were due) first. */
 export function ReceivablesCard({ companyId }: { companyId: number }) {
   const today = todayIso()
   const options = { skip: !companyId, refetchOnMountOrArgChange: true }

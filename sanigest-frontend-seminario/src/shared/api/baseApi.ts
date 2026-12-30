@@ -2,8 +2,8 @@ import { createApi } from '@reduxjs/toolkit/query/react'
 import { baseQuery } from './baseQuery'
 
 /**
- * API única de la aplicación; cada feature agrega sus endpoints con `injectEndpoints`. Sin `retry`: solo el 401 se
- * repite (en `baseQuery`), porque repetir una escritura tras un 504 podría duplicarla.
+ * The application's single API; each feature adds its endpoints with `injectEndpoints`. Without `retry`: only the
+ * 401 is repeated (in `baseQuery`), because repeating a write after a 504 could duplicate it.
  */
 export const baseApi = createApi({
   reducerPath: 'api',
@@ -14,12 +14,12 @@ export const baseApi = createApi({
 })
 
 /**
- * Ruta de negocio bajo la empresa. Un id inválido es un error de programación (una ruta `/companies/0/...` solo
- * produciría un 400 confuso), por eso lanza en vez de devolver un error de API.
+ * Business route under the company. An invalid id is a programming error (a `/companies/0/...` route would only
+ * produce a confusing 400), which is why it throws instead of returning an API error.
  */
 export function companyPath(companyId: number, path: string): string {
   if (!Number.isInteger(companyId) || companyId <= 0) {
-    // eslint-disable-next-line no-restricted-syntax -- para quien programa, no se muestra
+    // eslint-disable-next-line no-restricted-syntax -- for the programmer, it is not shown
     throw new Error('companyPath: el id de empresa debe ser un entero positivo')
   }
   const suffix = path === '' ? '' : path.startsWith('/') ? path : `/${path}`

@@ -5,24 +5,26 @@ import java.util.Collection;
 import java.util.UUID;
 
 /**
- * Eliminación controlada del material cifrado ({@code protected_data}) de {@code notification_payloads}. Solo anula esa
- * columna: la fila, {@code template_data}, la notificación y el {@code InboxEvent} (deduplicación) se conservan.
- * Deben ejecutarse dentro de una transacción.
+ * Controlled deletion of the encrypted material ({@code protected_data}) of {@code notification_payloads}. It only
+ * nulls that
+ * column: the row, {@code template_data}, the notification and the {@code InboxEvent} (deduplication) are kept.
+ * They must run within a transaction.
  */
 public interface NotificationPayloadRepositoryCustom {
 
-    /** @return {@code true} si había material y se eliminó; idempotente */
+    /** @return {@code true} if there was material and it was deleted; idempotent */
     boolean clearProtectedData(UUID notificationId, Instant now);
 
-    /** @return payloads cuyo material se eliminó */
+    /** @return payloads whose material was deleted */
     int clearProtectedDataOf(Collection<UUID> notificationIds, Instant now);
 
     /**
-     * Elimina, en un lote acotado ({@code FOR UPDATE SKIP LOCKED}), el material de las notificaciones que ya no pueden
-     * necesitarlo: SENT, EXPIRED y CANCELLED; y cualquier otra (FAILED, DELIVERY_UNKNOWN, PENDING o PROCESSING
-     * abandonada) cuya invitación ya venció. FAILED y DELIVERY_UNKNOWN de tipos sin expiración no conservan material.
+     * Deletes, in a bounded batch ({@code FOR UPDATE SKIP LOCKED}), the material of the notifications that can no
+     * longer
+     * need it: SENT, EXPIRED and CANCELLED; and any other (FAILED, DELIVERY_UNKNOWN, PENDING or abandoned PROCESSING)
+     * whose invitation already expired. FAILED and DELIVERY_UNKNOWN of types without an expiration keep no material.
      *
-     * @return payloads limpiados
+     * @return payloads cleaned
      */
     int clearRetiredProtectedData(Instant now, int limit);
 }

@@ -24,7 +24,7 @@ import com.sanigest.billing.client.CurrentUserResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** El tipo de anulación de la DGII: obligatorio en las series tradicionales y solo en ellas. */
+/** The DGII's voiding type: required in traditional series and only in them. */
 class FiscalSequenceFacadeTest {
 
     private static final String TOKEN = "Bearer t";
@@ -47,7 +47,7 @@ class FiscalSequenceFacadeTest {
     @Test
     void theTypeIsRequiredOnlyInATraditionalSeries() {
         assertEquals("dgiiType: Es obligatorio", rejected("B01", ""));
-        // 05: cambio de productos. Es de una factura ya emitida.
+        // 05: product change. It belongs to an already issued invoice.
         assertEquals("dgiiType: Valor no permitido. Valores: 01, 02, 03, 08, 09, 10", rejected("B01", "05"));
         assertEquals("dgiiType: Solo se indica en una serie tradicional", rejected("E31", "01"));
         verifyNoInteractions(voids);

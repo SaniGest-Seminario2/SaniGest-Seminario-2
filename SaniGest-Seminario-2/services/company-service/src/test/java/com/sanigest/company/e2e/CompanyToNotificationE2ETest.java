@@ -81,12 +81,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * TC-08 (§39): Company Service → Outbox → Kafka → Notification Service, de extremo a extremo y sin endpoints
- * de prueba. Company corre en esta JVM con su caso de uso interno y su Outbox Publisher reales; Notification
- * Service corre desde su imagen Docker real, con {@code config-data/notification-service.yml}, contra su propia
- * base de datos. Las verificaciones de Notification se hacen por JDBC sobre su base.
+ * TC-08 (§39): Company Service → Outbox → Kafka → Notification Service, end to end and without test endpoints.
+ * Company runs in this JVM with its real internal use case and Outbox Publisher; Notification Service runs from
+ * its real Docker image, with {@code config-data/notification-service.yml}, against its own database.
+ * Notification's checks are done through JDBC on its database.
  * <p>
- * Requiere la imagen construida: {@code docker compose build notification-service} y ejecutar con
+ * It requires the built image: {@code docker compose build notification-service} and running with
  * {@code -Dsanigest.e2e.notification-image=sanigest-seminario-2-notification-service:latest}.
  */
 @Testcontainers
@@ -115,7 +115,7 @@ class CompanyToNotificationE2ETest {
         InvitationOutboxTestSupport.TEST_KEY_PROPERTY.indexOf('=') + 1);
     static final String TEST_KEY_ID = InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY.substring(
         InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY.indexOf('=') + 1);
-    /** Generada en cada ejecución: no hay credenciales versionadas. */
+    /** Generated on each run: there are no versioned credentials. */
     static final String NOTIFICATION_DB_PASSWORD = UUID.randomUUID().toString();
 
     static final Network NETWORK = Network.newNetwork();
@@ -143,7 +143,7 @@ class CompanyToNotificationE2ETest {
 
     @BeforeAll
     static void startNotificationService() throws Exception {
-        // Igual que kafka-init: el topic existe antes de que el consumidor se suscriba.
+        // Same as kafka-init: the topic exists before the consumer subscribes.
         try (var admin = AdminClient.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers()))) {
             admin.createTopics(List.of(new NewTopic(TOPIC, 3, (short) 1))).all().get(30, TimeUnit.SECONDS);
         }
@@ -152,8 +152,8 @@ class CompanyToNotificationE2ETest {
             .withNetwork(NETWORK)
             .withExposedPorts(8085)
             .withCopyFileToContainer(MountableFile.forHostPath(config), "/config/notification-service.yml")
-            // Sin Config Server ni Eureka: la misma configuración versionada, cargada como fichero en lugar de
-            // application.yml (que solo importa Config Server y fija nombre y puerto).
+            // Without Config Server or Eureka: the same versioned configuration, loaded as a file instead of
+            // application.yml (which only imports Config Server and sets name and port).
             .withEnv("SPRING_CONFIG_LOCATION", "file:/config/notification-service.yml")
             .withEnv("SPRING_APPLICATION_NAME", "notification-service")
             .withEnv("SERVER_PORT", "8085")
@@ -164,11 +164,11 @@ class CompanyToNotificationE2ETest {
             .withEnv("NOTIFICATION_DB_PASSWORD", NOTIFICATION_DB_PASSWORD)
             .withEnv("KAFKA_BOOTSTRAP_SERVERS", "kafka:19092")
             .withEnv("COMPANY_INVITATION_DELIVERY_TOPIC", TOPIC)
-            // Correo y worker deshabilitados (valores por defecto): no se envía nada. El host debe estar igualmente en
-            // allowed-smtp-hosts (validación CAPTURE al arrancar); en esta red no existe ningún "mailpit".
+            // Email and worker disabled (default values): nothing is sent. The host must still be in
+            // allowed-smtp-hosts (CAPTURE validation on startup); on this network there is no "mailpit".
             .withEnv("NOTIFICATION_SMTP_HOST", "mailpit")
-            // Descifrado habilitado con la misma clave SOLO DE PRUEBA con la que cifra Company Service: la readiness
-            // (que incluye invitationDecryption) solo es 200 si Notification Service carga esa clave correctamente.
+            // Decryption enabled with the same TEST ONLY key that Company Service encrypts with: readiness (which
+            // includes invitationDecryption) is only 200 if Notification Service loads that key correctly.
             .withEnv("NOTIFICATION_INVITATION_DECRYPTION_ENABLED", "true")
             .withEnv("INVITATION_ENCRYPTION_KEY_ID", TEST_KEY_ID)
             .withEnv("INVITATION_ENCRYPTION_KEY", TEST_KEY)
@@ -216,19 +216,19 @@ class CompanyToNotificationE2ETest {
             "Santo Domingo Este", "DOP", "Calle principal 1", UUID.randomUUID()));
         memberships.saveAndFlush(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
 
-        // 1. Caso de uso interno de Company Service (mismo que usa el endpoint/gRPC real).
+        // 1. Company Service's internal use case (the same one the real endpoint/gRPC uses).
         CreatedCompanyInvitation invitation = invitations.createInvitation(
             new CreateCompanyInvitationCommand(company.getId(), RECIPIENT, CompanyRole.CASHIER), owner);
         UUID eventId = jdbc.queryForObject("SELECT id FROM outbox_events WHERE aggregate_id = ?", UUID.class,
             invitation.invitationId().toString());
 
-        // 2. Outbox Publisher real.
+        // 2. Real Outbox Publisher.
         publisher.publishAvailableEvents();
         await("OutboxEvent PUBLISHED", () -> "PUBLISHED".equals(
             jdbc.queryForObject("SELECT status FROM outbox_events WHERE id = ?", String.class, eventId))
             && publisher.inFlight() == 0);
 
-        // 3. Notification Service consume y persiste.
+        // 3. Notification Service consumes and persists.
         await("InboxEvent PROCESSED", () -> "PROCESSED".equals(notificationQuery(
             "SELECT status FROM inbox_events WHERE event_id = '" + eventId + "'")));
 
@@ -241,9 +241,9 @@ class CompanyToNotificationE2ETest {
             "no se envió ningún correo");
         assertEquals("0", notificationQuery("SELECT attempts FROM notifications"));
 
-        // 4. El payload conserva el material protegido tal cual: con la clave SOLO DE PRUEBA y el mismo contrato que
-        //    usa el descifrado de Notification Service (decryptToBytes + formato) se recupera un token cuyo hash
-        //    coincide con el guardado por Company Service. El contenedor no expone endpoints de descifrado.
+        // 4. The payload keeps the protected material as is: with the TEST ONLY key and the same contract that
+        //    Notification Service's decryption uses (decryptToBytes + format) a token is recovered whose hash
+        //    matches the one stored by Company Service. The container exposes no decryption endpoints.
         JsonNode protectedData = JSON.readTree(notificationQuery(
             "SELECT p.protected_data::text FROM notification_payloads p JOIN notifications n ON n.id = p.notification_id"));
         JsonNode t = protectedData.get("token");
@@ -264,7 +264,7 @@ class CompanyToNotificationE2ETest {
             invitation.invitationId());
         assertTrue(tokens.matches(rawToken, storedHash), "el token protegido corresponde a la invitación");
 
-        // 5. Sin efectos laterales: ninguna membresía nueva; el token no aparece en claro en Notification DB.
+        // 5. No side effects: no new membership; the token does not appear in clear text in the Notification DB.
         assertEquals(1, memberships.count(), "solo la membresía OWNER previa");
         assertEquals("0", notificationQuery("""
             SELECT (SELECT count(*) FROM inbox_events t WHERE t::text LIKE '%%%1$s%%')
@@ -273,7 +273,7 @@ class CompanyToNotificationE2ETest {
                  + (SELECT count(*) FROM rejected_kafka_messages t WHERE t::text LIKE '%%%1$s%%')
             """.formatted(rawToken)));
 
-        // 6. Logs de Notification Service sin correo, token, hash, clave ni material cifrado.
+        // 6. Notification Service logs without email, token, hash, key or encrypted material.
         String logs = notification.getLogs();
         assertTrue(logs.contains(eventId.toString()), "el procesamiento quedó registrado por eventId");
         assertTrue(logs.contains("Descifrado de invitaciones disponible"), "clave de descifrado cargada");

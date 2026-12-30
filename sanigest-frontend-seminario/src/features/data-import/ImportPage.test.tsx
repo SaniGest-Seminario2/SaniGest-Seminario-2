@@ -72,7 +72,7 @@ const choose = async (file: File) => {
   await screen.findByRole('heading', { name: /^Importar/ })
   await userEvent.upload(screen.getByLabelText(FILE_LABEL), file)
 }
-/** `[fila, …, resultado]` de la tabla de revisión. */
+/** `[row, …, result]` of the review table. */
 const reviewed = async () => (await within(await screen.findByRole('table', { name: 'Contenido del archivo' })).findAllByRole('row'))
   .slice(1).map((row) => within(row).getAllByRole('cell')).map((cells) => [cells[0].textContent, cells.at(-1)?.textContent])
 

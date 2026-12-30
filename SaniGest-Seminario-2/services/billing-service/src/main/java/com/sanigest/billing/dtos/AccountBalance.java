@@ -8,13 +8,13 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * Saldo de una cuenta al empezar y al terminar un período. Ambos son {@code null} si no tiene saldo de partida o si este
- * es posterior al período. Si es posterior solo al primer día, {@code opening} es el de partida: así
- * {@code closing - opening} son siempre los movimientos contados.
+ * Balance of an account at the start and the end of a period. Both are {@code null} if it has no opening balance or if
+ * that balance is later than the period. If it is only later than the first day, {@code opening} is the opening balance:
+ * that way {@code closing - opening} is always the counted movements.
  */
 public record AccountBalance(MoneyAccount account, BigDecimal opening, BigDecimal closing) {
 
-    /** Suma de las cuentas con saldo; {@code null} si ninguna lo tiene. */
+    /** Sum of the accounts with a balance; {@code null} if none has one. */
     public static BigDecimal total(List<AccountBalance> balances, Function<AccountBalance, BigDecimal> value) {
         return balances.stream().map(value).filter(Objects::nonNull).reduce(BigDecimal::add).orElse(null);
     }

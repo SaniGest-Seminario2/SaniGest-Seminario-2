@@ -37,11 +37,11 @@ export function NewPurchaseRoute() {
   )
 }
 
-/** Alta a partir de una factura recibida (`?received=`): espera a tenerla para rellenar el formulario. */
+/** Creation from a received invoice (`?received=`): it waits to have it so as to fill in the form. */
 function FromReceived({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { data, error, isFetching, refetch } = useGetReceivedInvoiceQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
-  // Se fija al abrir: al registrar la compra se vuelve a leer y ya no estaría "sin registrar".
+  // It is set on opening: when the purchase is registered it is read again and would no longer be "sin registrar".
   const [invoice, setInvoice] = useState<ReceivedInvoice | null>(null)
   if (!invoice && data && !isFetching && data.supplierId !== null && data.purchase === null && data.status !== 'REJECTED') setInvoice(data)
   if (invoice) return <NewPurchasePage received={invoice} />
@@ -78,10 +78,10 @@ function NewPurchasePage({ received }: { received?: ReceivedInvoice }) {
     const body = toPurchaseRequest(input.values, input.status)
     try {
       const created = await createPurchase({ companyId, body, idempotencyKey: idempotency.keyFor(body) }).unwrap()
-      // Reemplaza el alta: "atrás" desde la ficha no vuelve a un formulario ya guardado.
+      // Replaces the creation: "back" from the record does not return to an already saved form.
       void navigate(`/purchases/${created.id}`, { replace: true, state: { from: listPath, ...LEAVE_CONFIRMED, saved: true } })
     } catch (error) {
-      // Sin reintentos automáticos: tras un 504 pudo haberse guardado.
+      // Without automatic retries: after a 504 it may have been saved.
       if (isUncertainWrite(error)) {
         setNotice(
           <Alert variant="error">

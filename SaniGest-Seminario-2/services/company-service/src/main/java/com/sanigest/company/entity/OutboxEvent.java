@@ -11,21 +11,23 @@ import org.hibernate.annotations.ColumnTransformer;
 import com.sanigest.company.enums.OutboxStatus;
 
 /**
- * Evento de dominio pendiente de publicar, guardado en la misma transacción que el cambio de negocio
- * (Transactional Outbox).
+ * Domain event pending publication, stored in the same transaction as the business change (Transactional
+ * Outbox).
  * <ul>
- *   <li>{@code id} es el identificador estable del evento: es el mismo en todos los intentos de publicación
- *       y en el payload. No es el id del agregado.</li>
- *   <li>{@code aggregateType}/{@code aggregateId} identifican el agregado sin relación JPA, para admitir
- *       eventos de otros agregados.</li>
- *   <li>{@code payload} es un objeto JSON en una columna {@code jsonb}.</li>
- *   <li>{@code attempts}, {@code nextAttemptAt}, {@code lockedBy}/{@code lockedUntil}/{@code claimId} y
- *       {@code version} los gestiona el publicador ({@link OutboxClaimService}, {@link OutboxStateService})
- *       mediante SQL condicional; la entidad no expone transiciones para no competir con él.</li>
- *   <li>{@code claimId} cambia en cada reclamación y actúa como fencing token: solo quien posee la
- *       reclamación vigente puede cerrarla.</li>
+ *   <li>{@code id} is the event's stable identifier: it is the same on every publication attempt
+ *       and in the payload. It is not the aggregate's id.</li>
+ *   <li>{@code aggregateType}/{@code aggregateId} identify the aggregate without a JPA relationship, to
+ *   allow
+ *       events from other aggregates.</li>
+ *   <li>{@code payload} is a JSON object in a {@code jsonb} column.</li>
+ *   <li>{@code attempts}, {@code nextAttemptAt}, {@code lockedBy}/{@code lockedUntil}/{@code claimId} and
+ *       {@code version} are managed by the publisher ({@link OutboxClaimService},
+ *       {@link OutboxStateService})
+ *       through conditional SQL; the entity exposes no transitions so as not to compete with it.</li>
+ *   <li>{@code claimId} changes on each claim and acts as a fencing token: only the holder of the
+ *       current claim can close it.</li>
  * </ul>
- * Restricciones adicionales e índices parciales: {@code db/outbox-events.sql}.
+ * Additional constraints and partial indexes: {@code db/outbox-events.sql}.
  */
 @Entity
 @Table(
@@ -63,8 +65,8 @@ public class OutboxEvent {
     @Column(name = "partition_key", nullable = false, updatable = false, length = PARTITION_KEY_MAX)
     private String partitionKey;
 
-    // El texto JSON se convierte a jsonb en PostgreSQL; no pasa por ningún serializador de Hibernate,
-    // así que no puede quedar codificado dos veces como cadena.
+    // The JSON text is converted to jsonb in PostgreSQL; it does not go through any Hibernate
+    // serializer, so it cannot end up encoded twice as a string.
     @Column(nullable = false, updatable = false, columnDefinition = "jsonb")
     @ColumnTransformer(write = "?::jsonb")
     private String payload;
@@ -106,7 +108,7 @@ public class OutboxEvent {
 
     protected OutboxEvent() {}
 
-    /** Evento PENDING, publicable desde {@code now}, sin intentos ni lease. */
+    /** PENDING event, publishable from {@code now}, without attempts or lease. */
     public OutboxEvent(
         UUID id,
         String aggregateType,
@@ -170,7 +172,7 @@ public class OutboxEvent {
     public UUID getClaimId() { return claimId; }
     public Long getVersion() { return version; }
 
-    /** Sin payload: puede contener datos personales y material cifrado. */
+    /** Without payload: it may contain personal data and encrypted material. */
     @Override
     public String toString() {
         return "OutboxEvent[id=" + id + ", eventType=" + eventType + ", eventVersion=" + eventVersion

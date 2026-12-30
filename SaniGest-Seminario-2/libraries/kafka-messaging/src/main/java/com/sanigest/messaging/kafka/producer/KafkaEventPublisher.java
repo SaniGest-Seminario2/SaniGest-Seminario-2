@@ -15,8 +15,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
 /**
- * Serializa y publica eventos con un único productor reutilizado. El resultado se completa en el callback de
- * Kafka, es decir, después de la confirmación del broker, y propaga los errores de entrega a quien llama.
+ * Serializes and publishes events with a single reused producer. The result completes in Kafka's callback,
+ * that is, after the broker's confirmation, and propagates delivery errors to the caller.
  */
 public final class KafkaEventPublisher implements AutoCloseable {
     private final Producer<String, String> producer;
@@ -28,14 +28,14 @@ public final class KafkaEventPublisher implements AutoCloseable {
     }
 
     /**
-     * @param closeTimeout espera máxima de {@link #close()} para enviar registros pendientes; {@code null}
-     *                     mantiene el comportamiento por defecto del cliente Kafka
+     * @param closeTimeout maximum wait of {@link #close()} to send pending records; {@code null} keeps the
+     * Kafka client's default behavior
      */
     public KafkaEventPublisher(Properties properties, ObjectMapper mapper, Duration closeTimeout) {
         this(new KafkaProducer<>(properties), mapper, closeTimeout);
     }
 
-    /** Para pruebas: permite inyectar un productor (por ejemplo, {@code MockProducer}). */
+    /** For tests: allows injecting a producer (for example, {@code MockProducer}). */
     public KafkaEventPublisher(Producer<String, String> producer, ObjectMapper mapper, Duration closeTimeout) {
         this.producer = Objects.requireNonNull(producer, "producer");
         this.mapper = Objects.requireNonNull(mapper, "mapper");
@@ -50,7 +50,7 @@ public final class KafkaEventPublisher implements AutoCloseable {
         return publish(topic, event.id(), event);
     }
 
-    /** Los argumentos nulos son errores de programación y se lanzan de inmediato, como antes. */
+    /** Null arguments are programming errors and are thrown immediately, as before. */
     public CompletionStage<Void> publish(String topic, String partitionKey, DomainEvent event) {
         Objects.requireNonNull(topic, "topic");
         Objects.requireNonNull(partitionKey, "partitionKey");
@@ -73,7 +73,7 @@ public final class KafkaEventPublisher implements AutoCloseable {
             try {
                 node = mapper.readTree(jsonPayload);
             } catch (Exception invalid) {
-                // Sin el mensaje original: podría citar parte del payload.
+                // Without the original message: it could quote part of the payload.
                 return CompletableFuture.failedFuture(new IllegalArgumentException("El payload no es JSON válido"));
             }
             if (node == null || !node.isObject()) {
@@ -95,7 +95,7 @@ public final class KafkaEventPublisher implements AutoCloseable {
                 else result.completeExceptionally(error);
             });
         } catch (Exception error) {
-            // send() puede fallar de forma síncrona (p. ej. max.block.ms agotado esperando metadatos).
+            // send() can fail synchronously (e.g. max.block.ms exhausted waiting for metadata).
             result.completeExceptionally(error);
         }
         return result;

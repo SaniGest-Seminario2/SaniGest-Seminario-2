@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
-        /** Idiomas de la interfaz: los mismos que {@code LOCALES} del frontend. */
+        /** Interface languages: the same as the frontend's {@code LOCALES}. */
         private static final List<String> LOCALES = List.of("es-DO", "en-US");
 
         private final UserRepository repository;
@@ -84,8 +84,8 @@ public class UserService {
         }
 
         /**
-         * Cambia el teléfono (en blanco lo quita) y el idioma del usuario autenticado; un valor nulo no se toca. La
-         * fila se bloquea para no pisar una sincronización simultánea de los campos de Keycloak.
+         * Changes the authenticated user's phone number (blank removes it) and language; a null value is not
+         * touched. The row is locked so as not to overwrite a simultaneous synchronization of Keycloak's fields.
          */
         @Transactional
         public UserResponse updateCurrentUser(AuthenticatedIdentity identity, String phone, String locale) {
@@ -104,7 +104,7 @@ public class UserService {
                 validateStatus(user.getStatus());
                 if (phone != null) user.changePhone(newPhone);
                 if (locale != null) user.changeLocale(locale);
-                // El flush fija updatedAt antes de armar la respuesta.
+                // The flush sets updatedAt before building the response.
                 return UserMapper.toResponse(repository.saveAndFlush(user));
         }
 

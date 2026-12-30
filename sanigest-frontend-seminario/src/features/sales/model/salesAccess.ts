@@ -3,22 +3,23 @@ import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { featureFlags } from '@/shared/config/env'
 
 export type SalesAccess = {
-  /** El flag está activo y la membresía tiene `SALES_READ`. */
+  /** The flag is active and the membership has `SALES_READ`. */
   canRead: boolean
   /**
-   * "Ver detalle" abre la ficha de la factura: `INVOICES_READ` (con Facturación activa) y sin el mock, cuyas facturas
-   * `FAC-9xxxxx` no existen en billing-service. Si no, el detalle es el panel en línea.
+   * "Ver detalle" opens the invoice's record: `INVOICES_READ` (with invoicing active) and without the mock, whose
+   * `FAC-9xxxxx` invoices do not exist in billing-service. If not, the detail is the inline panel.
    */
   canOpenInvoice: boolean
-  /** "Exportar CSV": `REPORTS_EXPORT` (OWNER, ADMIN y ACCOUNTANT). VIEWER y BILLER consultan, pero no descargan. */
+  /** "Exportar CSV": `REPORTS_EXPORT` (OWNER, ADMIN and ACCOUNTANT). VIEWER and BILLER query, but do not download. */
   canExport: boolean
-  /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
+  /** Permissions still loading: do not show "Sin acceso" yet. */
   isLoading: boolean
 }
 
 /**
- * Único lugar que decide el acceso a ventas (`CompanyRolePermissions` de company-service): `SALES_READ` lo tienen
- * OWNER, ADMIN, BILLER, ACCOUNTANT y VIEWER; CASHIER y PURCHASING_MANAGER no. Solo oculta: el servidor autoriza.
+ * Only place that decides the access to sales (company-service's `CompanyRolePermissions`): OWNER, ADMIN, BILLER,
+ * ACCOUNTANT and VIEWER have `SALES_READ`; CASHIER and PURCHASING_MANAGER do not. It only hides: the server
+ * authorizes.
  */
 export function useSalesAccess(): SalesAccess {
   const read = usePermission('SALES_READ')

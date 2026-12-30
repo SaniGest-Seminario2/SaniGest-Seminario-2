@@ -25,16 +25,16 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Catálogo de cuentas de dinero por empresa. La autorización la resuelve antes {@link MovementFacade}. */
+/** Catalog of money accounts per company. {@link MovementFacade} resolves the authorization first. */
 @Service
 public class MoneyAccountService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
     public static final String NOT_FOUND = "La cuenta no existe en la empresa";
     static final String DUPLICATE_NAME = "Ya existe una cuenta con ese nombre";
     static final String UNKNOWN = "La cuenta no existe";
     static final String INACTIVE = "La cuenta está inactiva";
-    /** Límites que admite PostgreSQL y que ningún movimiento alcanza. */
+    /** Limits that PostgreSQL accepts and no movement reaches. */
     private static final LocalDate FIRST_DAY = LocalDate.of(1, 1, 1);
     private static final LocalDate LAST_DAY = LocalDate.of(9999, 12, 31);
 
@@ -44,7 +44,7 @@ public class MoneyAccountService {
         this.accounts = accounts;
     }
 
-    /** Activas e inactivas, por nombre. Una empresa sin cuentas recibe las iniciales. */
+    /** Active and inactive, by name. A company without accounts gets the initial ones. */
     @Transactional
     public List<MoneyAccount> list(long companyId) {
         ensureDefaults(companyId);
@@ -67,8 +67,8 @@ public class MoneyAccountService {
         return save(account);
     }
 
-    /** Fija o corrige el saldo de partida y devuelve la cuenta con su saldo actual. */
-    /** Vacío si la cuenta no tiene saldo de partida o no existe. */
+    /** Sets or corrects the opening balance and returns the account with its current balance. */
+    /** Empty if the account has no opening balance or does not exist. */
     @Transactional(readOnly = true)
     public Optional<LocalDate> startingDate(long companyId, UUID accountId) {
         return accounts.findByCompanyIdAndId(companyId, accountId).map(MoneyAccount::getStartingDate);
@@ -84,13 +84,13 @@ public class MoneyAccountService {
         return compute(List.of(account), command.companyId(), null, null).getFirst();
     }
 
-    /** Todas las cuentas, por nombre, con sus saldos en el período. {@code null} = sin límite. */
+    /** All the accounts, by name, with their balances in the period. {@code null} = no limit. */
     @Transactional
     public List<AccountBalance> balances(long companyId, LocalDate from, LocalDate to) {
         return compute(list(companyId), companyId, from, to);
     }
 
-    /** Como {@link #balances}, sin crear las cuentas iniciales ni ordenar: para los totales del listado. */
+    /** Like {@link #balances}, without creating the initial accounts or sorting: for the list's totals. */
     @Transactional(readOnly = true)
     public List<AccountBalance> balancesForTotals(long companyId, LocalDate from, LocalDate to) {
         return compute(accounts.findByCompanyId(companyId), companyId, from, to);
@@ -112,7 +112,7 @@ public class MoneyAccountService {
         }).toList();
     }
 
-    /** Comprueba que la cuenta de un movimiento nuevo es de la empresa y está activa. */
+    /** Checks that a new movement's account belongs to the company and is active. */
     @Transactional(readOnly = true)
     public void requireActive(long companyId, UUID accountId, String field) {
         var account = accounts.findByCompanyIdAndId(companyId, accountId).orElseThrow(() -> invalid(field, UNKNOWN));

@@ -57,7 +57,7 @@ class StockReservationServiceIntegrationTest {
         assertEquals(3, count());
     }
 
-    /** Dos facturas con los mismos productos en orden inverso no se bloquean entre sí. */
+    /** Two invoices with the same products in reverse order do not deadlock each other. */
     @Test
     void oppositeProductOrderDoesNotDeadlock() throws Exception {
         UUID paper = products.create(tracked(10, "Papel", "PAP-1", "3", "1"), ACTOR).getId();
@@ -101,7 +101,7 @@ class StockReservationServiceIntegrationTest {
     void theMovementConsumesItsReservationAndALateRetryDoesNotReserveAgain() {
         var event = sale("2");
         reserve(event.eventId(), "2");
-        assertEquals(0, stock().compareTo(new BigDecimal("3"))); // reservar no cambia las existencias
+        assertEquals(0, stock().compareTo(new BigDecimal("3"))); // reserving does not change the stock
 
         movements.apply(event);
         assertEquals(0, stock().compareTo(BigDecimal.ONE));
@@ -116,7 +116,7 @@ class StockReservationServiceIntegrationTest {
     void releasedOrExpiredReservationsStopCounting() {
         UUID id = UUID.randomUUID();
         reserve(id, "3");
-        reservations.release(20, id); // otra empresa no puede liberarla
+        reservations.release(20, id); // another company cannot release it
         assertFalse(reserve(UUID.randomUUID(), "1").isEmpty());
         reservations.release(10, id);
         assertTrue(reserve(UUID.randomUUID(), "3").isEmpty());
@@ -143,7 +143,7 @@ class StockReservationServiceIntegrationTest {
             Direction.OUT, List.of(new Line(ink, new BigDecimal(quantity))));
     }
 
-    /** @return cuántas de {@code n} ejecuciones simultáneas devolvieron {@code true} */
+    /** @return how many of {@code n} simultaneous runs returned {@code true} */
     private static long simultaneously(int n, Callable<Boolean> action) throws Exception {
         var start = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(n)) {

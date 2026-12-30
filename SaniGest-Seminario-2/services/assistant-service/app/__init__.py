@@ -1,1 +1,1 @@
-"""Assistant Service: asistente del negocio de SaniGest."""
+"""Assistant Service: SaniGest's business assistant."""

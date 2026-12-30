@@ -25,7 +25,7 @@ const doc = translator('documents')
 const NO_ITBIS = '0.00'
 const CATALOG_PRICE_HINT = t('catalogPrice')
 
-/** Lee las existencias y el precio de un producto de las líneas (ficha en caché de RTK Query) y los comunica. */
+/** Reads the stock and the price of a product in the lines (record cached by RTK Query) and communicates them. */
 function StockReader({ companyId, id, onStock }: {
   companyId: number; id: string; onStock: (id: string, stock: string | null, price: string) => void
 }) {
@@ -39,22 +39,22 @@ function StockReader({ companyId, id, onStock }: {
 
 type Props = {
   companyId: number
-  /** Tasa de ITBIS de la configuración, para las líneas nuevas. */
+  /** ITBIS rate from the settings, for the new lines. */
   itbisRate: string
-  /** Comprobante de regímenes especiales: lo gravado se vende al 0 %. */
+  /** Special regimes receipt: what is taxed is sold at 0 %. */
   withoutItbis?: boolean
-  /** Líneas guardadas del documento que se edita. */
+  /** Stored lines of the document being edited. */
   savedLines?: readonly InvoiceLine[]
-  /** Importes de cada línea. */
+  /** Amounts of each line. */
   amounts: readonly (Amounts | undefined)[]
   stocks: StockByProduct
   onStocks: Dispatch<SetStateAction<StockByProduct>>
-  /** Precio de los productos que no usan el del catálogo, y por qué. */
+  /** Price of the products that do not use the catalog's, and why. */
   fixedPrices?: Readonly<Record<string, string>>
   fixedPriceHint?: string
 }
 
-/** Artículos de una factura o cotización. Va dentro de un `FormProvider` cuyo formulario tiene `lines`. */
+/** Items of an invoice or quote. It goes inside a `FormProvider` whose form has `lines`. */
 export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, savedLines, amounts, stocks, onStocks, fixedPrices, fixedPriceHint }: Props) {
   const { control, register, setValue, getValues, formState: { errors } } = useFormContext<{ lines: InvoiceLineFormValues[] }>()
   const lines = useFieldArray({ control, name: 'lines' })
@@ -65,7 +65,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
 
   const onStock = useCallback((id: string, stock: string | null, catalogPrice: string) => {
     onStocks((current) => (current[id] === stock ? current : { ...current, [id]: stock }))
-    // El precio no lo decide el formulario (Billing lo vuelve a tomar al guardar): un documento antiguo se actualiza.
+    // The form does not decide the price (Billing takes it again when saving): an old document is updated.
     const price = fixedPrices?.[id] ?? catalogPrice
     getValues('lines').forEach((line, index) => {
       if (line.productId === id && line.unitPrice !== price) {
@@ -76,7 +76,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
   const productIds = [...new Set(watchedLines.map((l) => l.productId).filter(Boolean))]
   const overStock = new Map(linesOverStock(watchedLines, stocks).map((o) => [o.index, o.available]))
 
-  // Tasas de la maqueta y, si el documento guardó otra, también esa.
+  // The mockup's rates and, if the document stored another one, that one too.
   const allItbisOptions = [...ITBIS_OPTIONS, ...[...new Set((savedLines ?? []).filter((l) => !l.itbisExempt).map((l) => l.itbisRate))]
     .filter((rate) => !ITBIS_OPTIONS.some((o) => o.value === rate))
     .map((rate) => ({ value: rate, label: `${trimPercent(rate)}%` }))]
@@ -89,7 +89,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
     if (id) await loadItbis(index, id)
   }
 
-  /** La fila del listado no trae el ITBIS: se lee de la ficha del artículo. Sin ella, queda el que tenía la línea. */
+  /** The list's row does not carry the ITBIS: it is read from the item's record. Without it, the one the line had stays. */
   async function loadItbis(index: number, id: string) {
     try {
       const product = await fetchProduct({ companyId, id }, true).unwrap()
@@ -97,11 +97,11 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
       const itbis = itbisOfProduct(product, itbisRate)
       setValue(`lines.${index}.itbis`, taxFree.current && itbis !== EXEMPT ? NO_ITBIS : itbis, { shouldDirty: true })
     } catch {
-      // Se mantiene la tasa.
+      // The rate is kept.
     }
   }
 
-  // Al cambiar el comprobante, las líneas gravadas pasan al 0 % o recuperan la tasa de su artículo.
+  // When the receipt changes, the taxed lines move to 0 % or recover their item's rate.
   const taxFree = useRef(withoutItbis)
   useEffect(() => {
     if (taxFree.current === withoutItbis) return
@@ -113,7 +113,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
     })
   })
 
-  /** Existencias del producto de la línea; si lo pedido no alcanza, el aviso (que bloqueará la emisión). */
+  /** Stock of the line's product; if it does not cover what was requested, the notice (which will block issuing). */
   function stockHint(index: number) {
     const available = stocks[watchedLines[index]?.productId ?? '']
     if (available == null) return undefined
@@ -154,7 +154,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
                 error={lineErrors?.productId?.message}
                 onChange={(id, product) => {
                   field.onChange(id)
-                  // Precio de venta (no editable) y su ITBIS.
+                  // Sale price (not editable) and its ITBIS.
                   if (product) void pickProduct(index, id, product.price)
                 }} />
             )} />

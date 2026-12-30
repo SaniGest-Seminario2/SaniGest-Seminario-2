@@ -35,8 +35,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code billing.invoice.issued} v1 por el mismo camino que el consumidor (validador → Inbox) y luego el correo
- * renderizado desde lo guardado, contra PostgreSQL real.
+ * {@code billing.invoice.issued} v1 through the same path as the consumer (validator → Inbox) and then the
+ * email rendered from what was stored, against a real PostgreSQL.
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)

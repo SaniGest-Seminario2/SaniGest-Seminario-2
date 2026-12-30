@@ -4,7 +4,7 @@ import type { PaymentStatus, PurchaseStatus } from './model/types'
 
 const TONES = { PAID: 'success', PENDING: 'warning', PARTIAL: 'info' } as const satisfies Record<PaymentStatus, string>
 
-/** Estado de una operación: "Borrador" o su estado de pago. */
+/** An operation's status: "Borrador" or its payment status. */
 export function PurchaseStatusBadge({ status, paymentStatus, t = translator('purchases') }: {
   status: PurchaseStatus
   paymentStatus: PaymentStatus | null

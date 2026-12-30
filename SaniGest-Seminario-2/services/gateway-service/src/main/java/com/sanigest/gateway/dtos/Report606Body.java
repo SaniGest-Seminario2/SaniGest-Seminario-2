@@ -3,13 +3,13 @@ package com.sanigest.gateway.dtos;
 import java.util.List;
 
 /**
- * El 606 de un mes ({@code /companies/{companyId}/reports/606}). Dinero como texto decimal; lo que falta es {@code null}.
- * {@code taxId} es el de la empresa.
+ * A month's 606 ({@code /companies/{companyId}/reports/606}). Money as decimal text; what is missing is {@code null}.
+ * {@code taxId} is the company's.
  */
 public record Report606Body(String month, String taxId, List<Row> rows, Totals totals, List<Excluded> excluded, int drafts,
     List<Withheld> withheld) {
 
-    /** Los códigos ({@code costType}, {@code isrType}, {@code paymentForm}) son los de la DGII. */
+    /** The codes ({@code costType}, {@code isrType}, {@code paymentForm}) are the DGII's. */
     public record Row(String kind, String purchaseId, String number, String supplierId, String supplierName, String taxId,
         String costType, String ncf, String modifiedNcf, String documentDate, String paidOn, String services, String goods,
         String itbis, String itbisWithheld, String isrType, String isrWithheld, String paymentForm,
@@ -25,7 +25,7 @@ public record Report606Body(String month, String taxId, List<Row> rows, Totals t
 
     public record File(String fileName, String content, int records) {}
 
-    /** Sin documentos fiscales ni importes. */
+    /** No fiscal documents or amounts. */
     @Override
     public String toString() {
         return "Report606Body[month=" + month + ", rows=" + rows.size() + "]";

@@ -9,7 +9,7 @@ export const WALK_IN_INACTIVE = t('walkInInactive', { name: WALK_IN_NAME })
 
 export const isWalkIn = (name: string) => name.trim().toLowerCase() === WALK_IN_NAME.toLowerCase()
 
-/** Cliente activo con ese nombre exacto, o `null`. */
+/** Active customer with that exact name, or `null`. */
 function useFindByName(companyId: number) {
   const [search] = useLazyGetCustomersQuery()
   return async (name: string) => {
@@ -19,14 +19,15 @@ function useFindByName(companyId: number) {
 }
 
 /**
- * Una factura siempre lleva un cliente: para quien no se identifica, la ficha «Consumidor final» de la empresa. Se crea
- * en la primera venta con la importación, que omite el nombre que ya existe: dos cajas a la vez no la duplican.
+ * An invoice always has a customer: for whoever does not identify themselves, the company's «Consumidor final» record.
+ * It is created on the first sale with the import, which skips the name that already exists: two registers at once do
+ * not duplicate it.
  */
 export function useWalkInCustomer(companyId: number): () => Promise<string | null> {
   const findByName = useFindByName(companyId)
   const [importCustomers] = useImportCustomersMutation()
   const find = () => findByName(WALK_IN_NAME)
-  /** `null` si existe pero está inactivo. */
+  /** `null` if it exists but is inactive. */
   return async () => {
     const existing = await find()
     if (existing) return existing
@@ -36,8 +37,9 @@ export function useWalkInCustomer(companyId: number): () => Promise<string | nul
 }
 
 /**
- * Alta rápida de quien se lleva algo fiado: nombre y, si se quiere, teléfono. También con la importación: no crea otro
- * con el mismo nombre, y dos fichas de la misma persona repartirían su deuda. `null` si ese nombre ya existe.
+ * Quick creation of whoever takes something on credit: name and, if wanted, phone number. Also with the import: it
+ * does not create another one with the same name, and two records of the same person would split their debt. `null` if
+ * that name already exists.
  */
 export function useNewDebtor(companyId: number): (name: string, phone: string) => Promise<string | null> {
   const findByName = useFindByName(companyId)

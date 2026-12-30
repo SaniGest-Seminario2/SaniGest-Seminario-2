@@ -58,7 +58,7 @@ class UserServiceClientTest {
         var service = new UserServiceGrpc.UserServiceImplBase() {
             @Override
             public void getCurrentUser(GetCurrentUserRequest request, StreamObserver<UserResponse> observer) {
-                // Nunca responde: la llamada debe terminar por deadline.
+                // It never answers: the call must end by deadline.
             }
         };
 

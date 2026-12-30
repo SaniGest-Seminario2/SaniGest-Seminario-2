@@ -1,6 +1,6 @@
 FROM maven:3.9.11-eclipse-temurin-21 AS build
 WORKDIR /workspace
-# Librerias internas que consume Notification Service, en orden de dependencias.
+# Internal libraries that Notification Service consumes, in dependency order.
 COPY libraries/validation ./libraries/validation
 RUN mvn -B -ntp -f libraries/validation/pom.xml install -DskipTests
 COPY libraries/kafka-messaging ./libraries/kafka-messaging
@@ -20,6 +20,6 @@ RUN addgroup -S sanigest && adduser -S -G sanigest -u 10001 sanigest
 WORKDIR /app
 COPY --from=build --chown=sanigest:sanigest /workspace/services/notification-service/target/notification-service-0.1.0-SNAPSHOT.jar application.jar
 USER 10001:10001
-# Solo HTTP interno (Actuator). No se publica hacia el host en compose.yml.
+# Internal HTTP only (Actuator). It is not published to the host in compose.yml.
 EXPOSE 8085
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/application.jar"]

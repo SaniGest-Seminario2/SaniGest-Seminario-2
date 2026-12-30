@@ -2,28 +2,28 @@ import { useActivePermissions, usePermission } from '@/features/company/usePermi
 import { featureFlags } from '@/shared/config/env'
 
 export type ReceivablesAccess = {
-  /** El flag está activo y la membresía tiene `RECEIVABLES_READ`. */
+  /** The flag is active and the membership has `RECEIVABLES_READ`. */
   canRead: boolean
-  /** Puede ver el historial de cobros (`PAYMENTS_READ`). */
+  /** Can see the collection history (`PAYMENTS_READ`). */
   canReadPayments: boolean
-  /** Puede registrar cobros (`PAYMENTS_CREATE`: OWNER, ADMIN, CASHIER y SELLER). */
+  /** Can record collections (`PAYMENTS_CREATE`: OWNER, ADMIN, CASHIER and SELLER). */
   canCollect: boolean
-  /** Puede eliminar saldos iniciales (`RECEIVABLES_MANAGE`: OWNER, ADMIN y ACCOUNTANT). */
+  /** Can delete opening balances (`RECEIVABLES_MANAGE`: OWNER, ADMIN and ACCOUNTANT). */
   canManage: boolean
-  /** Puede importarlos: además hay que leer los clientes (`CUSTOMERS_READ`). */
+  /** Can import them: reading the customers is also needed (`CUSTOMERS_READ`). */
   canImport: boolean
-  /** Puede enviar recordatorios de cobro: el correo está en la ficha del cliente (`CUSTOMERS_READ`). El plan lo comprueba el servidor. */
+  /** Can send payment reminders: the email is in the customer's record (`CUSTOMERS_READ`). The server checks the plan. */
   canRemind: boolean
-  /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
+  /** Permissions still loading: do not show "Sin acceso" yet. */
   isLoading: boolean
 }
 
 /**
- * Único lugar que decide el acceso a cuentas por cobrar (`CompanyRolePermissions` de company-service):
- * `RECEIVABLES_READ` (todos los roles con acceso a ventas), `PAYMENTS_READ` y `PAYMENTS_CREATE` (OWNER, ADMIN,
- * CASHIER y SELLER; BILLER y ACCOUNTANT ven pero no cobran) y `RECEIVABLES_MANAGE` (saldos iniciales y
- * recordatorios). Solo oculta: el servidor
- * autoriza cada operación.
+ * Only place that decides the access to accounts receivable (company-service's `CompanyRolePermissions`):
+ * `RECEIVABLES_READ` (all the roles with access to sales), `PAYMENTS_READ` and `PAYMENTS_CREATE` (OWNER,
+ * ADMIN, CASHIER and SELLER; BILLER and ACCOUNTANT see but do not collect) and `RECEIVABLES_MANAGE` (opening
+ * balances and reminders). It only hides: the server
+ * authorizes each operation.
  */
 export function useReceivablesAccess(): ReceivablesAccess {
   const read = usePermission('RECEIVABLES_READ')

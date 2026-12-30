@@ -16,8 +16,8 @@ import com.sanigest.notification.enums.RenderingFailure;
 import com.sanigest.notification.exceptions.NotificationRenderingException;
 
 /**
- * Selecciona el {@link NotificationRenderer} por tipo y canal. Los renderers son beans explícitos (sin plugins ni
- * reflexión); dos para el mismo par impiden arrancar.
+ * Selects the {@link NotificationRenderer} by type and channel. The renderers are explicit beans (without plugins
+ * or reflection); two for the same pair prevent startup.
  */
 @Component
 public class NotificationRendererRegistry {
@@ -39,8 +39,8 @@ public class NotificationRendererRegistry {
     }
 
     /**
-     * @throws NotificationRenderingException UNSUPPORTED_NOTIFICATION_TYPE si no hay renderer para el tipo, o
-     *                                        UNSUPPORTED_NOTIFICATION_CHANNEL si lo hay para otro canal
+     * @throws NotificationRenderingException UNSUPPORTED_NOTIFICATION_TYPE if there is no renderer for the
+     * type, or UNSUPPORTED_NOTIFICATION_CHANNEL if there is one for another channel
      */
     public RenderedEmail render(NotificationDeliveryData notification, UUID claimId) {
         Objects.requireNonNull(notification, "notification");

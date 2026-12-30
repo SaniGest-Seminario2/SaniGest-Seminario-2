@@ -3,8 +3,9 @@ package com.sanigest.user.dtos;
 import java.time.Instant;
 
 /**
- * Identidad del access token ya validado (firma, emisor, audiencia y tipo). {@code issuedAt} es el claim {@code iat}:
- * ordena las sincronizaciones del perfil para que un token antiguo no revierta un cambio más reciente.
+ * Identity of the already validated access token (signature, issuer, audience and type). {@code issuedAt} is the
+ * {@code iat} claim: it orders the profile's synchronizations so that an old token does not revert a more recent
+ * change.
  */
 public record AuthenticatedIdentity(
     String issuer,
@@ -16,13 +17,13 @@ public record AuthenticatedIdentity(
     Instant issuedAt
 ) {
 
-    /** Sin {@code iat}: solo para consultas; el aprovisionamiento rechaza una identidad sin {@code iat}. */
+    /** Without {@code iat}: only for queries; provisioning rejects an identity without {@code iat}. */
     public AuthenticatedIdentity(String issuer, String subject, String firstName, String lastName, String email,
             boolean emailVerified) {
         this(issuer, subject, firstName, lastName, email, emailVerified, null);
     }
 
-    /** Sin nombre ni correo (datos personales). */
+    /** Without name or email (personal data). */
     @Override
     public String toString() {
         return "AuthenticatedIdentity[issuer=" + issuer + ", emailVerified=" + emailVerified + ", issuedAt=" + issuedAt + "]";

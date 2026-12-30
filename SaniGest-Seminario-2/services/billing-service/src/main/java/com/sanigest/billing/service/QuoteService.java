@@ -27,13 +27,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Persistencia de cotizaciones; sin llamadas remotas (las hace {@link QuoteFacade} antes). Las entidades devueltas llevan
- * las líneas ya cargadas.
+ * Quote persistence; no remote calls ({@link QuoteFacade} makes them first). The returned entities have their lines
+ * already loaded.
  */
 @Service
 public class QuoteService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
     public static final String NOT_FOUND = "La cotización no existe en la empresa";
     static final String VERSION_CONFLICT = "La cotización fue modificada por otro usuario; recárgala antes de continuar";
     static final String REJECTED = "La cotización está rechazada; reábrala antes de continuar";
@@ -51,7 +51,7 @@ public class QuoteService {
         this.invoices = invoices;
     }
 
-    /** @throws DuplicateIdempotencyKeyException si otro envío simultáneo con la misma clave ganó */
+    /** @throws DuplicateIdempotencyKeyException if another simultaneous submission with the same key won */
     @Transactional
     public Quote create(QuoteCommand values, String prefix, LocalDate today, InvoiceCustomer customer,
             Map<UUID, CatalogItem> products, UUID idempotencyKey, UUID actorId) {
@@ -74,13 +74,13 @@ public class QuoteService {
         return loaded(repository.findByCompanyIdAndId(companyId, quoteId).orElseThrow(QuoteService::notFound));
     }
 
-    /** Lo que se cotizó por cada producto: lo respeta la factura que sale de la cotización. */
+    /** What was quoted for each product: the invoice that comes out of the quote honors it. */
     @Transactional(readOnly = true)
     public Map<UUID, BigDecimal> prices(long companyId, UUID quoteId) {
         return InvoiceLine.prices(get(companyId, quoteId).getLines());
     }
 
-    /** De la más reciente a la más antigua; {@code mapper} se aplica dentro de la transacción. */
+    /** From most recent to oldest; {@code mapper} is applied within the transaction. */
     @Transactional(readOnly = true)
     public <T> PageResult<T> list(QuoteQuery query, Function<Quote, T> mapper) {
         var sort = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"));
@@ -88,7 +88,7 @@ public class QuoteService {
             PageRequest.of(query.page(), query.size(), sort)), mapper);
     }
 
-    /** También una vencida: guardar con otra validez la vuelve a abrir, con los precios de hoy. */
+    /** An expired one too: saving with another validity reopens it, with today's prices. */
     @Transactional
     public Quote update(UUID quoteId, long expectedVersion, QuoteCommand values, LocalDate today, InvoiceCustomer customer,
             Map<UUID, CatalogItem> products) {
@@ -98,7 +98,7 @@ public class QuoteService {
         return loaded(repository.saveAndFlush(quote));
     }
 
-    /** @param rejected {@code true} si el cliente la rechazó; {@code false} para reabrirla */
+    /** @param rejected {@code true} if the customer rejected it; {@code false} to reopen it */
     @Transactional
     public Quote changeStatus(long companyId, UUID quoteId, long expectedVersion, boolean rejected) {
         var quote = locked(companyId, quoteId, expectedVersion);
@@ -115,8 +115,8 @@ public class QuoteService {
     }
 
     /**
-     * Crea el borrador de factura y marca la cotización en la misma transacción. Ya convertida devuelve la misma: repetir
-     * tras un 504 no crea otra factura.
+     * Creates the invoice draft and marks the quote in the same transaction. If it was already converted it returns the
+     * same one: repeating after a 504 does not create another invoice.
      */
     @Transactional
     public Quote convert(long companyId, UUID quoteId, long expectedVersion, LocalDate today, UUID actorId) {

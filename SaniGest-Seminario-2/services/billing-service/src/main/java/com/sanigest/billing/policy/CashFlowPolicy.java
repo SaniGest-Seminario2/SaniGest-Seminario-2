@@ -5,15 +5,15 @@ import com.sanigest.billing.enums.CashFlowActivity;
 import java.util.Set;
 
 /**
- * Sección del flujo de efectivo de cada categoría de movimiento. Lo que no es la compra de un activo ni de los socios o
- * de un préstamo es operación, también una categoría desconocida.
+ * Cash flow section of each movement category. What is not the purchase of an asset, nor from the partners or a loan,
+ * is operating, an unknown category included.
  */
 public final class CashFlowPolicy {
 
-    /** Las de {@code SupplierPaymentMovementService} para las compras de activos y sus devoluciones. */
+    /** Those of {@code SupplierPaymentMovementService} for asset purchases and their refunds. */
     static final Set<String> INVESTING = Set.of("Equipos informáticos", "Mobiliario", "Maquinaria", "Vehículos",
         "Otros activos", "Devoluciones de activos");
-    /** Las de {@link MovementPolicy#CATEGORIES} que cambian la deuda o el capital. */
+    /** Those of {@link MovementPolicy#CATEGORIES} that change the debt or the capital. */
     static final Set<String> FINANCING = Set.of("Aportación de socios", "Préstamo recibido", "Retiro de socios",
         "Amortización de préstamo");
 

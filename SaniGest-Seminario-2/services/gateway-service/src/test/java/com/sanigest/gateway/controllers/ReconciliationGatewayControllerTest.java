@@ -27,7 +27,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Conciliación bancaria contra un Billing Service gRPC simulado: forma de las peticiones, respuestas y errores. */
+/** Bank reconciliation against a simulated gRPC Billing Service: form of the requests, responses and errors. */
 class ReconciliationGatewayControllerTest {
 
     private static final String ACCOUNT = "00000000-0000-4000-b000-000000000001";

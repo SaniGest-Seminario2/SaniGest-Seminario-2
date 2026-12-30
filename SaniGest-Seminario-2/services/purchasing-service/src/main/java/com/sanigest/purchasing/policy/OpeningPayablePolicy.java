@@ -11,7 +11,7 @@ import com.sanigest.validation.ValidationErrors;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Reglas de un saldo inicial. Los textos coinciden con los del frontend. */
+/** Rules of an opening balance. The texts match the frontend's. */
 public final class OpeningPayablePolicy {
 
     public static final int MAX_NUMBER = 20;
@@ -28,9 +28,10 @@ public final class OpeningPayablePolicy {
     private OpeningPayablePolicy() {}
 
     /**
-     * Normaliza y valida. Sin vencimiento, vence el día de la factura; sin tipo, es una compra.
+     * Normalizes and validates. Without a due date, it is due on the invoice's date; without a
+     * type, it is a purchase.
      *
-     * @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}
+     * @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...}
      */
     public static OpeningPayable apply(OpeningPayable row, LocalDate today) {
         var errors = new ValidationErrors();

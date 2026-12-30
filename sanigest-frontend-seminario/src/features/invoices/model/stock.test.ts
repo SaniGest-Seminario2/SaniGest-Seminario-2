@@ -10,7 +10,7 @@ describe('linesOverStock', () => {
   ]
 
   it('suma las líneas del producto y marca todas; sin control o sin datos no se limita', () => {
-    // a: 3.5 > 3; b: sin control (null); c: existencias desconocidas.
+    // a: 3.5 > 3; b: without tracking (null); c: unknown stock.
     expect(linesOverStock(lines, { a: '3', b: null })).toEqual([
       { index: 0, available: '3' }, { index: 2, available: '3' },
     ])

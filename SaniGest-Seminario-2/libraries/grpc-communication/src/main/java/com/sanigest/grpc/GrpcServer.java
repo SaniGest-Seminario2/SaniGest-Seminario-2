@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Owns the server and its lifecycle; port 0 selects an available port. */
 public final class GrpcServer implements AutoCloseable {
-    /** El de gRPC. */
+    /** gRPC's own. */
     private static final int DEFAULT_MAX_MESSAGE_BYTES = 4 * 1024 * 1024;
 
     private final Server server;
@@ -27,7 +27,7 @@ public final class GrpcServer implements AutoCloseable {
         this(port, credentials, DEFAULT_MAX_MESSAGE_BYTES, services);
     }
 
-    /** @param maxMessageBytes tamaño máximo de cada mensaje recibido, para los servicios que admiten archivos */
+    /** @param maxMessageBytes maximum size of each received message, for the services that accept files */
     public GrpcServer(int port, ServerCredentials credentials, int maxMessageBytes, ServerServiceDefinition... services) {
         if (port < 0 || port > 65535) throw new IllegalArgumentException("invalid port");
         var builder = Grpc.newServerBuilderForPort(port, Objects.requireNonNull(credentials, "credentials"))

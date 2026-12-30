@@ -24,7 +24,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Permiso, plan y correo del cliente, antes de anotar el recordatorio. */
+/** Permission, plan and the customer's email, before recording the reminder. */
 class CollectionReminderFacadeTest {
 
     private static final String TOKEN = "Bearer t";

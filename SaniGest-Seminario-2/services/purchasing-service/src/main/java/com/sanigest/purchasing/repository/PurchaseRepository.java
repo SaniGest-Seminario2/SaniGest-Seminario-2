@@ -20,8 +20,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Todas las consultas reciben {@code companyId}: autorizar no sustituye el filtro por empresa. Las búsquedas con
- * {@link JpaSpecificationExecutor} parten de {@link PurchaseSpecifications}, que siempre lo incluye.
+ * All queries receive {@code companyId}: authorizing does not replace the filter by company. The searches with
+ * {@link JpaSpecificationExecutor} start from {@link PurchaseSpecifications}, which always includes it.
  */
 public interface PurchaseRepository extends JpaRepository<Purchase, UUID>, JpaSpecificationExecutor<Purchase>,
         PurchaseTotalsRepository {
@@ -41,8 +41,8 @@ public interface PurchaseRepository extends JpaRepository<Purchase, UUID>, JpaSp
     int countByCompanyIdAndStatusAndDocumentDateBetween(long companyId, PurchaseStatus status, LocalDate from, LocalDate to);
 
     /**
-     * Saldo por proveedor de sus cuentas por pagar (registradas a crédito y saldos iniciales) de los tipos visibles, con el mismo alcance
-     * que {@link PayableSpecifications}. Un proveedor sin saldo no aparece.
+     * Balance per supplier of their payables (registered on credit and opening balances) of the visible types, with the same scope as
+     * {@link PayableSpecifications}. A supplier without a balance does not appear.
      */
     @Query("""
         SELECT new com.sanigest.purchasing.dtos.SupplierBalance(p.supplierId, SUM(p.balance)) FROM Purchase p
@@ -55,23 +55,23 @@ public interface PurchaseRepository extends JpaRepository<Purchase, UUID>, JpaSp
     List<SupplierBalance> outstandingBySupplier(@Param("companyId") long companyId,
         @Param("supplierIds") Collection<UUID> supplierIds, @Param("types") Collection<PurchaseType> types);
 
-    /** @param numbers en minúsculas */
+    /** @param numbers in lowercase */
     @Query("SELECT p FROM Purchase p WHERE p.companyId = :companyId AND p.status = :status AND LOWER(p.number) IN :numbers")
     List<Purchase> findByStatusAndNumbers(@Param("companyId") long companyId, @Param("status") PurchaseStatus status,
         @Param("numbers") Collection<String> numbers);
 
-    /** Hasta el final de la transacción: dos importaciones con la misma clave se ejecutan una detrás de otra. */
+    /** Until the end of the transaction: two imports with the same key run one after the other. */
     @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtextextended(:key, 0)) AS text)", nativeQuery = true)
     String lock(@Param("key") String key);
 
-    /** {@code FOR UPDATE}: dos ediciones simultáneas se serializan y la segunda ve la versión nueva (409). */
+    /** {@code FOR UPDATE}: two simultaneous edits are serialized and the second one sees the new version (409). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Purchase p WHERE p.companyId = :companyId AND p.id = :id")
     Optional<Purchase> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);
 
     /**
-     * Registros de contado con importe ({@link Purchase#isPaidInCash()}) de cualquier empresa sin evento de egreso en el
-     * outbox, del más antiguo al más reciente. Solo para la carga inicial.
+     * Cash documents with an amount ({@link Purchase#isPaidInCash()}) of any company without a money-out event in the
+     * outbox, from oldest to most recent. Only for the initial load.
      */
     @Query(nativeQuery = true, value = """
         SELECT p.* FROM purchases p

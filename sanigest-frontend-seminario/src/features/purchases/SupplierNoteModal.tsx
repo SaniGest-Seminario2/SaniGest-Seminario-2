@@ -42,7 +42,7 @@ const AMOUNTS = [
 
 type Props = { purchase: PurchaseDetail; data: SupplierNotes; onClose: () => void; onRegistered: (number: string) => void }
 
-/** Registra la nota de crédito o débito que envió el proveedor, con sus importes tal como vienen en el documento. */
+/** Records the credit or debit note the supplier sent, with its amounts exactly as they come in the document. */
 export function SupplierNoteModal({ open, ...props }: Props & { open: boolean }) {
   const [busy, setBusy] = useState(false)
   return (
@@ -73,7 +73,7 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
     control, name: ['kind', 'goodsAmount', 'servicesAmount', 'itbis', 'taxes', 'paymentMethod'],
   })
   const [rate, setRate] = useState<NoteItbisRate>(() => itbisRateOf(p))
-  /** Con «Otro monto» se conserva lo escrito. */
+  /** With «Otro monto» what was typed is kept. */
   const updateItbis = (goods: string, services: string, next: NoteItbisRate) => {
     if (next !== 'OTHER') setValue('itbis', noteItbis(goods, services, next), { shouldDirty: true, shouldValidate: errors.itbis !== undefined })
   }
@@ -94,13 +94,13 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
       if (isUncertainWrite(failure)) setNotice({ text: NOTE_UNCERTAIN, retry: body })
       else if (isApiError(failure) && failure.status === 409) {
         idempotency.renew()
-        // Lo escrito se conserva: es el documento del proveedor. Cambian el saldo y lo que queda por acreditar.
+        // What was typed is kept: it is the supplier's document. The balance and what is left to credit change.
         const [purchase, notes] = await Promise.all([refetchPurchase(), refetchNotes()])
         const reread = purchase.data && notes.data && Math.min(purchase.data.version, notes.data.purchaseVersion)
         setNotice({ text: NOTE_CHANGED, version: reread })
       } else {
         if (isApiError(failure) && failure.status === 400) idempotency.rejected()
-        // El servidor numera los productos enviados; el formulario los guarda por id.
+        // The server numbers the products sent; the form stores them by id.
         const mapped = isApiError(failure) ? {
           ...failure,
           fieldErrors: Object.fromEntries(Object.entries(failure.fieldErrors).map(([field, message]) => [
@@ -114,9 +114,9 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
     }
   }
   const [submit, saving] = useSingleSubmit(send)
-  // La más antigua de las dos lecturas: si una quedó atrás, el servidor responde 409 en vez de aceptar datos viejos.
+  // The older of the two reads: if one fell behind, the server answers 409 instead of accepting old data.
   const version = Math.min(p.version, data.purchaseVersion)
-  // Lo releído llega a la pantalla un instante después que la respuesta: hasta entonces no se puede reintentar.
+  // What was read again reaches the screen an instant after the response: until then it cannot be retried.
   const updating = notice?.version !== undefined && version < notice.version
   const onSubmit = handleSubmit((values) => {
     setNotice(null)

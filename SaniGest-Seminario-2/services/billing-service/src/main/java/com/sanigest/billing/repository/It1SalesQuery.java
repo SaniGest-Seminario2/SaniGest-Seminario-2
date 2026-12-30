@@ -15,15 +15,15 @@ import java.util.List;
 
 import org.springframework.stereotype.Repository;
 
-/** Ventas y notas de crédito de un rango de fechas, sumadas en la base de datos para el IT-1. Los importes van sin impuestos. */
+/** Sales and credit notes of a date range, added up in the database for the IT-1. The amounts are without taxes. */
 @Repository
 public class It1SalesQuery {
 
-    /** {@code total} lleva los impuestos. {@code method} y {@code incomeType} son {@code null} en las anteriores a pedirlos. */
+    /** {@code total} includes the taxes. {@code method} and {@code incomeType} are {@code null} in those from before they were requested. */
     public record Sales(InvoiceReceiptType type, PaymentCondition condition, PaymentMethod method, IncomeType incomeType,
         long count, BigDecimal net, BigDecimal total) {}
 
-    /** @param late de más de 30 días; {@code null}, que no, en las anteriores a la regla */
+    /** @param late more than 30 days old; {@code null}, meaning no, in those from before the rule */
     public record Notes(Boolean late, IncomeType incomeType, long count, BigDecimal net) {}
 
     public record Lines(InvoiceReceiptType receiptType, BigDecimal rate, boolean itbisExempt, ProductType productType,
@@ -63,7 +63,7 @@ public class It1SalesQuery {
             .setParameter("from", from).setParameter("to", to).getResultList();
     }
 
-    /** Sin las notas de más de 30 días. */
+    /** Without the notes more than 30 days old. */
     public List<Lines> creditedLines(long companyId, LocalDate from, LocalDate to) {
         return entityManager.createQuery("""
                 SELECT i.receiptType, l.credited.itbisRate, l.credited.itbisExempt, l.credited.productType, n.incomeType,

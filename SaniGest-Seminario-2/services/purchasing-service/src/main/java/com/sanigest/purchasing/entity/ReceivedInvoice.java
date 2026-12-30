@@ -29,9 +29,9 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
- * Factura electrónica que un proveedor emitió a la empresa. El documento no cambia; sí la respuesta de la empresa, una
- * sola vez, que se comunica al emisor y a la DGII en segundo plano. No genera deuda ni existencias: eso lo hace la compra
- * que se registre con su e-NCF.
+ * Electronic invoice a supplier issued to the company. The document does not change; the company's response does, only
+ * once, and it is communicated to the issuer and to the DGII in the background. It creates no debt or stock: that is done
+ * by the purchase registered with its e-NCF.
  */
 @Entity
 @Table(name = "received_invoices")
@@ -73,7 +73,7 @@ public class ReceivedInvoice {
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal itbis;
 
-    /** {@code null}: una factura anterior a leerlos. */
+    /** {@code null}: an invoice from before they were read. */
     @Embedded
     private AddedTaxes taxes;
 
@@ -95,7 +95,7 @@ public class ReceivedInvoice {
     @Column(nullable = false, length = 20)
     private ReceivedInvoiceStatus status;
 
-    /** Solo al rechazar. */
+    /** Only when rejecting. */
     @Column(length = MAX_REASON)
     private String reason;
 
@@ -108,7 +108,7 @@ public class ReceivedInvoice {
     @Column(name = "responded_at")
     private Instant respondedAt;
 
-    /** Cuándo se comunicó la respuesta; {@code null} si aún no la hay o no se ha podido enviar. */
+    /** When the response was communicated; {@code null} if there is none yet or it could not be sent. */
     @Column(name = "response_sent_at")
     private Instant responseSentAt;
 
@@ -140,7 +140,7 @@ public class ReceivedInvoice {
         status = ReceivedInvoiceStatus.PENDING;
     }
 
-    /** @param rejection motivo del rechazo; {@code null} si se aprueba */
+    /** @param rejection reason for the rejection; {@code null} if it is approved */
     public void respond(String rejection, UUID actorId, String actorName, Instant now) {
         if (status != ReceivedInvoiceStatus.PENDING) throw new IllegalStateException("Ya respondida");
         status = rejection == null ? ReceivedInvoiceStatus.APPROVED : ReceivedInvoiceStatus.REJECTED;
@@ -151,7 +151,7 @@ public class ReceivedInvoice {
         nextAttemptAt = now;
     }
 
-    /** El próximo intento de envío: tras un fallo, o por si el proceso muere mientras envía. */
+    /** The next sending attempt: after a failure, or in case the process dies while sending. */
     public void retryAt(Instant at) {
         nextAttemptAt = at;
     }
@@ -183,7 +183,7 @@ public class ReceivedInvoice {
     public Instant getResponseSentAt() { return responseSentAt; }
     public Instant getNextAttemptAt() { return nextAttemptAt; }
 
-    /** Sin datos fiscales. */
+    /** No fiscal data. */
     @Override
     public String toString() {
         return "ReceivedInvoice[id=" + id + ", companyId=" + companyId + ", status=" + status + "]";

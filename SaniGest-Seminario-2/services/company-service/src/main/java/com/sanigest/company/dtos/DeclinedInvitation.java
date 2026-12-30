@@ -7,9 +7,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Resultado de rechazar una invitación: solo metadatos, sin token, hash ni correo.
+ * Result of declining an invitation: metadata only, without token, hash or email.
  *
- * @param replayed {@code true} si ya estaba rechazada por este mismo destinatario y no hubo efectos nuevos
+ * @param replayed {@code true} if this same recipient had already declined it and there were no new
+ * effects
  */
 public record DeclinedInvitation(UUID invitationId, Long companyId, InvitationStatus status, Instant declinedAt,
                                  boolean replayed) {

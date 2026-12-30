@@ -41,7 +41,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Saldos iniciales en PostgreSQL real: se cobran como una factura a crédito, pero no son ventas. */
+/** Opening balances on a real PostgreSQL: they are collected like a credit invoice, but they are not sales. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -107,7 +107,7 @@ class OpeningReceivableIntegrationTest {
         assertEquals(1, load(10, false, row("A-1", "100", "0")).newCount());
         assertEquals(new ImportResult(1, List.of(0)), load(10, false, row("a-1", "999", "0"), row("A-2", "50", "0")));
         assertEquals(2, repository.count());
-        // Otro cliente puede tener el mismo número; otra empresa, también.
+        // Another customer can have the same number; another company, too.
         var other = new com.sanigest.billing.dtos.InvoiceCustomer(UUID.randomUUID(), "Otro", null, true);
         assertEquals(1, service.importAll(10, List.of(row("A-1", "5", "0")), List.of(other), ACTOR, false).newCount());
         assertEquals(1, load(11, false, row("A-1", "100", "0")).newCount());
@@ -123,7 +123,7 @@ class OpeningReceivableIntegrationTest {
         assertEquals(2, repository.count());
     }
 
-    /** El número del sistema anterior puede coincidir con el que SaniGest dará a su primera factura. */
+    /** The previous system's number may match the one SaniGest will give its first invoice. */
     @Test
     void itsNumberDoesNotCollideWithTheOwnNumbering() {
         opening("FAC-000001");
@@ -153,7 +153,8 @@ class OpeningReceivableIntegrationTest {
     @Test
     void isNeitherAnInvoiceNorASale() {
         var opening = opening("A-1");
-        // El cliente retiene el ITBIS al pagar: no hay factura que reenviar en el 607, pero sí es crédito de la empresa.
+        // The customer withholds the ITBIS when paying: there is no invoice to resend in the 607, but it is a credit for the
+        // company.
         receivables.register(pay(opening, "1180.00", "0", "54.00"), ACTOR, "Ana", TODAY, "REC-");
 
         assertEquals(0, invoices.list(new InvoiceQuery(10, 0, 20, "", null, null, null, null, null), true, i -> i).page().totalElements());

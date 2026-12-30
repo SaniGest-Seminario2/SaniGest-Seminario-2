@@ -37,7 +37,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Registros Kafka (sin broker) aplicados a productos reales en PostgreSQL. */
+/** Kafka records (without a broker) applied to real products in PostgreSQL. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -69,7 +69,7 @@ class StockMovementConsumerIntegrationTest {
 
         var purchase = movement(10, SourceType.PURCHASE, Direction.IN, new Line(ink, new BigDecimal("3")));
         consumer.onRecord(record(purchase));
-        consumer.onRecord(record(purchase)); // reentrega: no vuelve a sumar
+        consumer.onRecord(record(purchase)); // redelivery: it does not add again
         assertEquals(0, stock(ink).compareTo(new BigDecimal("8")));
 
         consumer.onRecord(record(movement(10, SourceType.SALES_INVOICE, Direction.OUT,
@@ -78,7 +78,7 @@ class StockMovementConsumerIntegrationTest {
         assertEquals(2, count("processed_stock_movements"));
     }
 
-    /** Pestaña "Historial": alta, compra recibida y factura, de lo más reciente a lo más antiguo. */
+    /** "Historial" tab: creation, received purchase and invoice, from most recent to oldest. */
     @Test
     void theHistoryRecordsEveryChangeOnceWithTheResultingStock() {
         UUID ink = products.create(tracked(10, "Tinta", "TIN-1", "5", "1"), ACTOR).getId();
@@ -93,7 +93,7 @@ class StockMovementConsumerIntegrationTest {
         var sale = page.items().getFirst();
         assertEquals(StockMovementKind.SALES_INVOICE, sale.kind());
         assertEquals(0, sale.quantity().compareTo(new BigDecimal("-10")));
-        assertEquals(0, sale.stockAfter().signum()); // había 8: no queda en negativo
+        assertEquals(0, sale.stockAfter().signum()); // there were 8: it does not go negative
         var received = page.items().get(1);
         assertEquals(StockMovementKind.PURCHASE, received.kind());
         assertEquals(purchase.source().documentId(), received.documentId());
@@ -107,7 +107,7 @@ class StockMovementConsumerIntegrationTest {
         assertThrows(ServiceException.class, () -> products.movements(new StockMovementQuery(20, ink, 0, 20)));
     }
 
-    /** Los productos anteriores al historial parten de sus existencias, una sola vez aunque el servicio reinicie. */
+    /** Products from before the history start from their stock, only once even if the service restarts. */
     @Test
     void productsOlderThanTheHistoryGetOneOpeningMovement() throws Exception {
         UUID ink = products.create(tracked(10, "Tinta", "TIN-1", "5", "1"), ACTOR).getId();

@@ -51,8 +51,8 @@ import com.sanigest.notification.security.NotificationSecretResolver;
 import com.sanigest.notification.security.SecurityTestAccess;
 
 /**
- * §34. Flujo completo sin base de datos: el evento recorre el consumidor real (validador + handler), el token se
- * descifra con el cifrado compartido y una clave SOLO DE PRUEBA, y se renderizan las plantillas reales. Tiempo con
+ * §34. Full flow without a database: the event goes through the real consumer (validator + handler), the token is
+ * decrypted with the shared encryption and a TEST ONLY key, and the real templates are rendered. Time with
  * {@code Clock.fixed}.
  */
 class CompanyInvitationEmailRendererTest {
@@ -100,7 +100,7 @@ class CompanyInvitationEmailRendererTest {
         }
     }
 
-    // ---------- 1-13: renderizado correcto ----------
+    // ---------- 1-13: correct rendering ----------
 
     @Test
     void tc01To09RendersSubjectRecipientCompanyRoleExpirationHtmlAndText() {
@@ -139,7 +139,7 @@ class CompanyInvitationEmailRendererTest {
         RenderedEmail email = renderer(NOW).render(data(), null);
         assertEquals(new TemplateIdentifier("company-invitation", 1, TemplateTestSupport.ES_DO), email.template());
 
-        // Locale sin plantillas propias: respaldo documentado a es, misma versión.
+        // Locale without its own templates: documented fallback to es, same version.
         var fr = renderer(NOW, new NotificationTemplateProperties("fr-FR", "America/Santo_Domingo", false), links, templates);
         RenderedEmail fallback = fr.render(data(), null);
         assertEquals(new TemplateIdentifier("company-invitation", 1, java.util.Locale.forLanguageTag("es")), fallback.template());
@@ -170,13 +170,13 @@ class CompanyInvitationEmailRendererTest {
 
     @Test
     void theExpirationIsTheOriginalOneEvenIfDeliveryIsLate() {
-        // Una hora antes de vencer: la fecha mostrada sigue siendo expiresAt (no "48 horas desde ahora").
+        // One hour before expiring: the date shown is still expiresAt (not "48 hours from now").
         RenderedEmail email = renderer(EXPIRES.minusSeconds(3600)).render(data(), null);
         assertTrue(email.textBody().contains(EXPECTED_EXPIRATION));
         assertEquals(EXPIRES, consumed.notification().getExpiresAt());
     }
 
-    // ---------- 14-20: elegibilidad (sin descifrar) ----------
+    // ---------- 14-20: eligibility (without decrypting) ----------
 
     @Test
     void tc14Tc15ExpiredNotificationsAreNeverDecryptedOrRendered() {
@@ -197,7 +197,7 @@ class CompanyInvitationEmailRendererTest {
             var d = data(n -> ReflectionTestUtils.setField(n, "status", status));
             assertFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE, () -> renderer(NOW, spy).render(d, null));
         }
-        // PROCESSING exige el claimId del lease.
+        // PROCESSING requires the lease's claimId.
         UUID claim = UUID.randomUUID();
         var processing = data(n -> {
             ReflectionTestUtils.setField(n, "status", NotificationStatus.PROCESSING);
@@ -225,7 +225,7 @@ class CompanyInvitationEmailRendererTest {
         var noChannel = copy(base, base.type(), null, base.templateKey(), base.templateVersion(), base.templateData());
         assertFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_TYPE, () -> renderer(NOW, spy).render(noType, null));
         assertFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_CHANNEL, () -> renderer(NOW, spy).render(noChannel, null));
-        // Registro por tipo/canal: sin renderer → tipo o canal no soportado; duplicados impiden arrancar.
+        // Registry by type/channel: without a renderer → unsupported type or channel; duplicates prevent startup.
         var registry = new NotificationRendererRegistry(List.of(renderer(NOW, spy)));
         assertFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_TYPE, () -> registry.render(noType, null));
         assertFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_CHANNEL, () -> registry.render(noChannel, null));
@@ -261,24 +261,24 @@ class CompanyInvitationEmailRendererTest {
             json.replace("Comercial del Caribe SRL", "Empresa\\r\\nBcc: x@example.com"),
             json.replace("Comercial del Caribe SRL", "A".repeat(151)),
             "{\"invitationId\":1}", "no-json", "[]",
-            json.substring(0, json.length() - 1) + ",\"role\":\"ADMIN\"}"}) { // clave duplicada
+            json.substring(0, json.length() - 1) + ",\"role\":\"ADMIN\"}"}) { // duplicate key
             var d = copy(base, base.type(), base.channel(), base.templateKey(), base.templateVersion(), tampered);
             assertFailure(RenderingFailure.INVALID_TEMPLATE_DATA, () -> renderer(NOW, spy).render(d, null));
         }
         verifyNoInteractions(spy);
     }
 
-    // ---------- 21-24: fallos de descifrado, enlace y plantillas ----------
+    // ---------- 21-24: decryption, link and template failures ----------
 
     @Test
     void tc21DecryptionFailuresAreClassified() {
-        // Clave no provisionada: reintentable.
+        // Key not provisioned: retryable.
         stack(consumed, "other-key", InvitationEventFixtures.base64(InvitationEventFixtures.testKey(100)));
         var e = assertFailure(RenderingFailure.INVITATION_DECRYPTION_FAILED, () -> renderer(NOW).render(data(), null));
         assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, e.decryptionFailure());
         assertTrue(e.retryable());
 
-        // Misma keyId con otra clave: el tag GCM no verifica; no reintentable.
+        // Same keyId with another key: the GCM tag does not verify; not retryable.
         stack(consumed, InvitationEventFixtures.TEST_KEY_ID, InvitationEventFixtures.base64(InvitationEventFixtures.testKey(7)));
         e = assertFailure(RenderingFailure.INVITATION_DECRYPTION_FAILED, () -> renderer(NOW).render(data(), null));
         assertEquals(DecryptionFailure.INVALID_AUTHENTICATION_TAG, e.decryptionFailure());
@@ -343,7 +343,7 @@ class CompanyInvitationEmailRendererTest {
         assertTrue(CompanyInvitationLocalization.roleDisplayName("OWNER", "es").isEmpty());
     }
 
-    // ---------- 26-30: ausencia de efectos y liberación de recursos ----------
+    // ---------- 26-30: absence of effects and release of resources ----------
 
     @Test
     void tc26To29RenderingHasNoSideEffects() {
@@ -351,12 +351,12 @@ class CompanyInvitationEmailRendererTest {
         renderer(NOW).render(data(), null);
         verify(notifications).findById(n.getId());
         verify(payloads).findById(n.getId());
-        verifyNoMoreInteractions(notifications, payloads); // nada se guarda: ni estado, ni intentos, ni el correo
+        verifyNoMoreInteractions(notifications, payloads); // nothing is stored: neither status, nor attempts, nor the email
         assertEquals(NotificationStatus.PENDING, n.getStatus());
         assertEquals(0, n.getAttempts());
         assertNull(n.getSentAt());
         assertTrue(consumed.payload().hasProtectedData(), "el material cifrado no se toca");
-        // Sin dependencias de SMTP, Kafka, Company/User Service ni membresías en el renderer.
+        // Without dependencies on SMTP, Kafka, Company/User Service or memberships in the renderer.
         for (var field : CompanyInvitationEmailRenderer.class.getDeclaredFields()) {
             String type = field.getType().getName();
             assertFalse(type.contains("mail") || type.contains("kafka") || type.contains("grpc")
@@ -409,7 +409,7 @@ class CompanyInvitationEmailRendererTest {
         assertTrue(email.textBody().contains(name));
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     private void stack(Consumed c, String keyId, String keyBase64) {
         var repos = ConsumedInvitations.repositories(c.notification(), c.payload());
@@ -445,7 +445,7 @@ class CompanyInvitationEmailRendererTest {
             Clock.fixed(now, ZoneOffset.UTC));
     }
 
-    /** Resolver real envuelto para registrar los tokens que entrega (y comprobar que no se llama). */
+    /** Real resolver wrapped to record the tokens it hands over (and to check that it is not called). */
     private NotificationSecretResolver spyResolver() {
         var spy = spy(resolver);
         doAnswer(inv -> {

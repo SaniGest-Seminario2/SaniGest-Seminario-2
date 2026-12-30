@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-/** Totales de los registros que cumplen el filtro (no solo la página; sin borradores). */
+/** Totals of the records that match the filter (not only the page; without drafts). */
 public record PurchaseTotalsBody(
     String purchases,
     String expenses,

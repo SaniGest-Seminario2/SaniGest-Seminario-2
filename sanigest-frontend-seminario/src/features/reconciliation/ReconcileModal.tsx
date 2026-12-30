@@ -15,7 +15,7 @@ import { CHOOSE_TITLE, REGISTER_LABEL, NO_MOVEMENTS, MORE_MOVEMENTS } from './mo
 
 const t = translator('reconciliation')
 const common = translator('common')
-/** Alrededor de la fecha del banco. */
+/** Around the bank's date. */
 const DAYS_BEFORE = 60
 const DAYS_AFTER = 15
 const SHOWN = 100
@@ -25,15 +25,15 @@ const SEARCH_DELAY_MS = 400
 type Props = {
   companyId: number
   accountId: string
-  /** `null` = cerrado. */
+  /** `null` = closed. */
   line: StatementLine | null
   onClose: () => void
   onReconciled: () => void
-  /** El movimiento aún no está registrado. */
+  /** The movement is not recorded yet. */
   onRegister: (line: StatementLine) => void
 }
 
-/** Elige uno o varios movimientos que sumen el importe de la línea: un depósito puede agrupar varios cobros. */
+/** Choose one or several movements that add up to the line's amount: a deposit may group several collections. */
 export function ReconcileModal({ line, onClose, ...rest }: Props) {
   const [busy, setBusy] = useState(false)
   return (
@@ -62,7 +62,7 @@ function Choose({ companyId, accountId, line, onClose, onReconciled, onRegister,
   const target = signedCents(line.amount)
   const total = chosen.reduce((sum, m) => sum + signedCents(m.amount), 0n)
   const isChosen = (id: string) => chosen.some((m) => m.id === id)
-  // Lo elegido sigue a la vista aunque la búsqueda ya no lo incluya. Primero, los del mismo importe.
+  // What was chosen stays in view even if the search no longer includes it. First, the ones with the same amount.
   const shown = [...chosen.filter((m) => !data?.items.some((i) => i.id === m.id)), ...data?.items ?? []]
     .sort((a, b) => Number(signedCents(b.amount) === target) - Number(signedCents(a.amount) === target))
 

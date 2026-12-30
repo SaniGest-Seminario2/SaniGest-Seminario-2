@@ -8,9 +8,9 @@ import java.time.temporal.ChronoUnit;
 import org.springframework.stereotype.Component;
 
 /**
- * "Hoy" de negocio: la fecha en la zona horaria de la empresa. Company Service solo admite {@value #ZONE} en la
- * configuración ({@code general.timezone}), así que no se consulta por empresa; si eso cambia, este es el único lugar
- * que la resuelve. Usa el {@link Clock} del servicio: las pruebas lo fijan.
+ * Business "today": the date in the company's time zone. Company Service only accepts {@value #ZONE} in the settings
+ * ({@code general.timezone}), so it is not looked up per company; if that changes, this is the only place that
+ * resolves it. It uses the service's {@link Clock}: the tests fix it.
  */
 @Component
 public class BusinessCalendar {
@@ -28,7 +28,7 @@ public class BusinessCalendar {
         return LocalDate.now(clock.withZone(ZONE_ID));
     }
 
-    /** Días de atraso con saldo pendiente: 0 si vence hoy o después. */
+    /** Days overdue with an outstanding balance: 0 if it is due today or later. */
     public static int daysOverdue(LocalDate dueDate, LocalDate today) {
         return (int) Math.max(0, ChronoUnit.DAYS.between(dueDate, today));
     }

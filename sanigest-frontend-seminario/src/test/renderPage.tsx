@@ -6,8 +6,8 @@ import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 
 /**
- * Monta una página con sesión iniciada y un router de memoria. `/` y las demás rutas son marcadores, para poder
- * comprobar a dónde navega la página sin montar el arranque completo.
+ * Mounts a page with a logged-in session and a memory router. `/` and the other routes are markers, to be able
+ * to check where the page navigates to without mounting the whole startup.
  */
 export function renderPage(path: string, element: ReactElement) {
   const store = makeStore()

@@ -3,32 +3,32 @@ import { NavLink, useLocation } from 'react-router'
 import styles from './Tabs.module.css'
 
 export type TabItem = {
-  /** Ruta (`/team/company`) o solo query (`?section=fiscal`, relativa a la ruta actual). */
+  /** Route (`/team/company`) or only query (`?section=fiscal`, relative to the current route). */
   to: string
   label: string
-  /** Fuerza el estado activo; por defecto se deduce de la ruta. Necesario cuando la pestaña es un query param. */
+  /** Forces the active state; by default it is deduced from the route. Necessary when the tab is a query param. */
   active?: boolean
-  /** Nombre accesible cuando el marcador agrega información (p. ej. "Fiscal (con errores)"). */
+  /** Accessible name when the marker adds information (e.g. "Fiscal (con errores)"). */
   ariaLabel?: string
-  /** Indicador visual a la derecha del texto (decorativo: describirlo en `ariaLabel`). */
+  /** Visual indicator to the right of the text (decorative: describe it in `ariaLabel`). */
   marker?: ReactNode
-  /** Reemplaza la entrada del historial en vez de agregar una. */
+  /** Replaces the history entry instead of adding one. */
   replace?: boolean
-  /** Estado de navegación que conserva la pestaña (p. ej. la URL del listado de origen). */
+  /** Navigation state the tab keeps (e.g. the URL of the list it came from). */
   state?: unknown
 }
 
 type TabsProps = {
   label: string
   items: readonly TabItem[]
-  /** Botones sueltos en forma de píldora (`.cliente-pestanas` de la maqueta) en vez de una barra. */
+  /** Loose pill-shaped buttons (`.cliente-pestanas` of the mockup) instead of a bar. */
   variant?: 'bar' | 'pills'
   children: ReactNode
 }
 
 /**
- * Pestañas enlazadas a rutas (cada una tiene URL propia y sobrevive al recargar) con el patrón ARIA de pestañas:
- * `tablist`/`tab`/`tabpanel`, foco itinerante y flechas para moverse entre pestañas.
+ * Tabs linked to routes (each one has its own URL and survives reloading) with the ARIA tabs pattern:
+ * `tablist`/`tab`/`tabpanel`, roving focus and arrows to move among tabs.
  */
 export function Tabs({ label, items, variant = 'bar', children }: TabsProps) {
   const { pathname } = useLocation()

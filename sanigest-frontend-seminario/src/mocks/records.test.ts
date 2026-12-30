@@ -42,7 +42,7 @@ describe.each([
     const updated = await call('PUT', path, { ...body, version: 0 })
     expect(updated.status).toBe(200)
     expect(updated.data).toMatchObject({ [nameKey]: 'Nuevo', version: 1, id: row.id, outstandingBalance: row.outstandingBalance })
-    // Los opcionales que no se enviaron quedan vacíos.
+    // The optional ones that were not sent stay empty.
     expect(updated.data[phoneKey] ?? null).toBeNull()
     expect(updated.data.taxId ?? null).toBe((body as Json).taxId ?? null)
     expect((await call('GET', path)).data).toEqual(updated.data)

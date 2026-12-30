@@ -33,19 +33,19 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Prepara los correos sobre la suscripción (SUBSCRIPTION_NOTICE por EMAIL). Una sola plantilla: lo que cambia entre avisos
- * es el texto, que se decide aquí. No envía ni cambia estados, y los logs no llevan datos de la empresa.
+ * Prepares the emails about the subscription (SUBSCRIPTION_NOTICE by EMAIL). A single template: what changes between
+ * notices is the text, which is decided here. It neither sends nor changes statuses, and the logs carry no company data.
  */
 @Component
 public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
 
-    /** Pantalla de la suscripción en el frontend. */
+    /** Subscription screen in the frontend. */
     static final String SUBSCRIPTION_PATH = "/team/subscription";
-    /** Ficha de la empresa en el panel de los dueños de SaniGest (docs/platform-panel.md). */
+    /** The company's record in the SaniGest owners' panel (docs/platform-panel.md). */
     static final String PLATFORM_COMPANY_PATH = "/platform/companies/";
     private static final Logger log = LoggerFactory.getLogger(SubscriptionNoticeEmailRenderer.class);
 
-    /** Asunto y título del aviso, texto, botón y nombre de la fecha en el detalle ({@code null} = no se muestra). */
+    /** The notice's subject and title, text, button and name of the date in the detail ({@code null} = not shown). */
     private record Copy(String subject, String heading, String message, String action, String dateLabel) {}
 
     private final NotificationTemplateEngine templates;
@@ -93,7 +93,7 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
     private RenderedEmail doRender(NotificationDeliveryData n, UUID claimId) {
         requireEligible(n, claimId);
         JsonNode t = read(n, SubscriptionNoticeEventValidator.SOURCE_SERVICE);
-        // Los avisos anteriores a data.language y los mensajes para SaniGest no lo traen: el predeterminado.
+        // The notices from before data.language and the messages for SaniGest do not carry it: the default one.
         String language = optional(t, "language");
         TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(),
             language == null ? properties.locale() : Locale.forLanguageTag(language));
@@ -141,7 +141,7 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
             templates.renderHtml(template, v), templates.renderText(template, v), null, replyTo);
     }
 
-    /** La fecha acaba en "a. m." o "p. m.": no puede cerrar una frase, o quedarían dos puntos seguidos. */
+    /** The date ends in "a. m." or "p. m.": it cannot close a sentence, or there would be two periods in a row. */
     private static Copy spanishCopy(Kind kind, String company, String date) {
         return switch (kind) {
             case TRIAL_ENDING -> new Copy("La prueba gratis de " + company + " termina pronto", "Tu prueba gratis termina pronto",
@@ -190,7 +190,7 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
         };
     }
 
-    /** El único que recibe SaniGest y no la empresa. */
+    /** The only one that SaniGest receives and not the company. */
     private static Copy supportRequest(String company, String replyTo) {
         return new Copy("Mensaje de " + company, "Mensaje de " + company,
             replyTo + " escribió desde SaniGest. Responde a este correo para contestarle.", "Abrir la ficha", "Enviado");

@@ -32,14 +32,14 @@ const STOCK_OPTIONS = [
   { value: '', label: t('allStock') }, ...STOCK_STATUSES.map((value) => ({ value, label: STOCK_STATUS_LABELS[value] })),
 ]
 
-/** Lo escrito para un producto. `expected`: las existencias que se veían al empezar a escribir. */
+/** What was typed for a product. `expected`: the stock that was visible when typing started. */
 type Entry = { id: string; sku: string; name: string; expected: string; text: string; serverError?: string }
 
 export function StockCountRoute() {
   return <ProductsGuard need="adjust"><StockCountPage /></ProductsGuard>
 }
 
-/** Conteo físico: se escribe lo contado de cada producto y se registra todo junto. Lo que no se cuenta no cambia. */
+/** Physical count: what was counted of each product is typed and everything is recorded together. What is not counted does not change. */
 function StockCountPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const decimals = useQuantityDecimals(companyId)
@@ -61,7 +61,7 @@ function StockCountPage() {
     if (text.trim() === '') return remove(product.id)
     setEntries((all) => {
       const current = all.find((e) => e.id === product.id)
-      // Tras un rechazo se cuenta de nuevo, contra las existencias que se ven ahora.
+      // After a rejection it is counted again, against the stock that is visible now.
       const expected = current && !current.serverError ? current.expected : product.currentStock as string
       const entry: Entry = { id: product.id, sku: product.sku, name: product.name, expected, text }
       return current ? all.map((e) => (e === current ? entry : e)) : [...all, entry]

@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Lee lo que afecta al 607 y al 608 de un mes; las reglas del 607 están en {@link Report607Policy}. */
+/** Reads what affects a month's 607 and 608; the 607's rules are in {@link Report607Policy}. */
 @Service
 public class SalesTaxReportService {
 
@@ -48,11 +48,11 @@ public class SalesTaxReportService {
         var found = invoices.findByCompanyIdAndStatusAndNcfStartingWithAndIssueDateBetween(companyId, InvoiceStatus.ISSUED,
             TRADITIONAL, from, to).stream().collect(Collectors.toMap(Invoice::getId, Function.identity()));
         var withheld = payments.findWithheld(companyId, from, to);
-        // Facturas de otro mes, o electrónicas, en que se retuvo en este.
+        // Invoices from another month, or electronic ones, with withholdings in this one.
         var others = withheld.stream().map(Payment::getInvoiceId).collect(Collectors.toSet());
         others.removeAll(found.keySet());
         if (!others.isEmpty()) {
-            // La factura de un saldo inicial la declaró otro sistema: aquí faltan los datos para reenviarla.
+            // Another system declared an opening balance's invoice: the data to resend it are missing here.
             for (var invoice : invoices.findByCompanyIdAndIdIn(companyId, others)) {
                 if (!invoice.isOpeningBalance()) found.put(invoice.getId(), invoice);
             }
@@ -65,7 +65,7 @@ public class SalesTaxReportService {
             invoices.countByCompanyIdAndStatusAndIssueDateBetween(companyId, InvoiceStatus.DRAFT, from, to)));
     }
 
-    /** Por el día en que se anularon, en la zona horaria de la empresa. */
+    /** By the day they were voided, in the company's time zone. */
     @Transactional(readOnly = true)
     public Report608 voided(long companyId, YearMonth month, String companyTaxId) {
         var ranges = voids.findByCompanyIdAndSeriesStartingWithAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAt(

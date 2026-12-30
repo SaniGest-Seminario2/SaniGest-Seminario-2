@@ -10,8 +10,8 @@ const LINK_EXAMPLE = 'http://localhost:3000/invitations/accept#…'
 const INVALID_LINK = t('pastedInvalid')
 
 /**
- * Alternativa a abrir el enlace del correo: se pega aquí. La invitación viaja a `/invitations/accept` en el state de
- * React Router, nunca en la URL (el token quedaría en el historial, en logs y en el `Referer`).
+ * Alternative to opening the email's link: it is pasted here. The invitation travels to `/invitations/accept` in
+ * React Router's state, never in the URL (the token would stay in the history, in logs and in the `Referer`).
  */
 export function InvitationLinkInput() {
   const navigate = useNavigate()

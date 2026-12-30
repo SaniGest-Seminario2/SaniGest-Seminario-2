@@ -3,5 +3,5 @@ package com.sanigest.purchasing.dtos;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.SupplierPayment;
 
-/** El pago, el registro después de aplicarlo (saldo, estado de pago y versión nuevos) y lo que falta por retener. */
+/** The payment, the record after applying it (new balance, payment status and version) and what is left to withhold. */
 public record SupplierPaymentResult(SupplierPayment payment, Purchase purchase, Withholdable withholdable) {}

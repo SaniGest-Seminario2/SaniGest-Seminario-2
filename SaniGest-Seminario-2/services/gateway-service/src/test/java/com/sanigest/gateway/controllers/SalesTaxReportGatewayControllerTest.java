@@ -37,10 +37,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** El 607 y el 608 contra un Billing gRPC simulado: forma, traducción y errores. */
+/** The 607 and the 608 against a simulated gRPC Billing: form, translation and errors. */
 class SalesTaxReportGatewayControllerTest {
 
-    /** Más de los 4 MiB que gRPC recibe por defecto. */
+    /** More than the 4 MiB that gRPC receives by default. */
     private static final String LARGE = "x".repeat(5 * 1024 * 1024);
 
     private final List<SalesTaxReportRequest> requests = Collections.synchronizedList(new ArrayList<>());

@@ -4,14 +4,14 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 /**
- * Paginación validada: página base 0 y tamaño entre 1 y {@link #MAX_SIZE}; 0 significa {@link #DEFAULT_SIZE}. El
- * límite superior protege a la base de datos de páginas arbitrariamente grandes.
+ * Validated pagination: 0-based page and size between 1 and {@link #MAX_SIZE}; 0 means {@link #DEFAULT_SIZE}.
+ * The upper limit protects the database from arbitrarily large pages.
  */
 public record PageQuery(int page, int size) {
 
     public static final int DEFAULT_SIZE = 20;
     public static final int MAX_SIZE = 100;
-    /** Evita OFFSET enormes (coste lineal en PostgreSQL). */
+    /** Avoids huge OFFSETs (linear cost in PostgreSQL). */
     public static final int MAX_PAGE = 10_000;
 
     public static PageQuery of(int page, int size) {

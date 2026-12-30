@@ -13,8 +13,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Entrega un evento JSON por el mismo camino que el consumidor Kafka ({@link EventValidator} → {@link InboxEventService}),
- * sin broker ni endpoints de prueba.
+ * Delivers a JSON event through the same path as the Kafka consumer ({@link EventValidator} → {@link InboxEventService}),
+ * without a broker or test endpoints.
  */
 public final class InboxDeliveries {
 

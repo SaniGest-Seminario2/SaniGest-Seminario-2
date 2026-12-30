@@ -2,7 +2,7 @@ import { normalizeQuantity } from '@/shared/lib/quantity'
 import { INVENTORY_DEFAULTS, type ProductFormInput, type ProductFormOutput } from './schemas'
 import { EXEMPT, taxOptionOf, taxRateOf, type CreateProductRequest, type ProductDetail, type ProductInput } from './types'
 
-/** Formulario → campos comunes del alta y la edición. No se envía lo vacío ni lo que no aplica al tipo. */
+/** Form → fields common to creation and edit. What is empty or does not apply to the type is not sent. */
 export function toProductInput(values: ProductFormOutput): ProductInput {
   const isProduct = values.type === 'PRODUCT'
   const input: ProductInput = {
@@ -33,7 +33,7 @@ export function toProductInput(values: ProductFormOutput): ProductInput {
   return input
 }
 
-/** Cuerpo del `POST`: el único que lleva la existencia inicial. */
+/** Body of the `POST`: the only one that carries the initial stock. */
 export function toCreateProductRequest(values: ProductFormOutput): CreateProductRequest {
   const input = toProductInput(values)
   const initialStock = input.trackInventory ? normalizeQuantity(values.initialStock) : null
@@ -42,7 +42,7 @@ export function toCreateProductRequest(values: ProductFormOutput): CreateProduct
 
 const quantityText = (value: string | null) => (value === null ? '' : normalizeQuantity(value) ?? value)
 
-/** Detalle → valores del formulario. Si no controla existencias, queda el mínimo por defecto por si se activa. */
+/** Detail → form values. If it does not track stock, the default minimum stays in case it is activated. */
 export function toProductFormValues(product: ProductDetail): ProductFormInput {
   return {
     type: product.type,
@@ -52,12 +52,12 @@ export function toProductFormValues(product: ProductDetail): ProductFormInput {
     barcode: product.barcode ?? '',
     unit: product.unit,
     description: product.description ?? '',
-    // Vacío no pasa la validación: sin ver el costo no se puede guardar uno en 0 por accidente.
+    // Empty does not pass the validation: without seeing the cost, one of 0 cannot be saved by accident.
     cost: product.cost ?? '',
     price: product.price,
     taxRate: taxOptionOf(product),
     trackInventory: product.trackInventory,
-    // No se edita ni se envía: ver `toCreateProductRequest`.
+    // It is neither edited nor sent: see `toCreateProductRequest`.
     initialStock: '',
     minStock: product.trackInventory ? quantityText(product.minStock) : INVENTORY_DEFAULTS.minStock,
     maxStock: quantityText(product.maxStock),

@@ -46,8 +46,9 @@ export function SalesListRoute() {
 }
 
 /**
- * `#ventas` de la maqueta (pages/ventas.html): facturas emitidas, cobradas o no. Solo lectura. Filtros en la URL; sin
- * `from` ni `to` el período es el mes en curso. Los indicadores son el `summary` del servidor, nunca un cálculo local.
+ * `#ventas` of the mockup (pages/ventas.html): issued invoices, collected or not. Read-only. Filters in the URL;
+ * without `from` or `to` the period is the current month. The indicators are the server's `summary`, never a local
+ * calculation.
  */
 function SalesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
@@ -77,7 +78,7 @@ function SalesListPage() {
   const shown = rangeError ? undefined : data
   const fromList: FromList = { from: location.pathname + location.search }
 
-  /** Ambos límites a la vez (dos `setDate` seguidos se pisarían). */
+  /** Both limits at once (two `setDate` in a row would overwrite each other). */
   const setRange = (range: { from?: string; to?: string }) => setParams((current) => {
     const next = new URLSearchParams(current)
     for (const key of DATES) {
@@ -88,7 +89,7 @@ function SalesListPage() {
     next.delete('page')
     return next
   })
-  // Al cambiar un límite se conserva el otro, aunque fuera el del período por defecto.
+  // When one limit changes the other is kept, even if it was the default period's.
   const setBound = (name: 'from' | 'to', value: string) => setRange({ from, to, [name]: value || undefined })
 
   async function exportCsv() {
@@ -169,7 +170,7 @@ function SalesListPage() {
         rowKey={(s) => s.invoiceId}
         actions={(s) => (
           <ListRowActions>
-            {/* Con la ficha de la factura disponible no se duplica: se abre esa; si no, la ficha propia de la venta. */}
+            {/* With the invoice's record available it is not duplicated: that one is opened; if not, the sale's own record. */}
             <LinkButton to={canOpenInvoice ? `/invoices/${s.invoiceId}` : `/sales/${s.invoiceId}`} state={fromList}>{common('viewDetail')}</LinkButton>
           </ListRowActions>
         )}

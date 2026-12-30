@@ -12,8 +12,8 @@ import org.springframework.stereotype.Component;
 import com.sanigest.notification.enums.MailDeliveryFailure;
 
 /**
- * Métricas de entrega SMTP. Etiquetas acotadas: {@code mode}, {@code errorCategory} ({@link MailDeliveryFailure}),
- * {@code disposition} y {@code result}. Nunca correo, token, invitationId, notificationId, Message-ID ni empresa.
+ * SMTP delivery metrics. Bounded labels: {@code mode}, {@code errorCategory} ({@link MailDeliveryFailure}),
+ * {@code disposition} and {@code result}. Never email, token, invitationId, notificationId, Message-ID or company.
  * <ul>
  *   <li>{@code sanigest.notification.email.accepted{mode}}</li>
  *   <li>{@code sanigest.notification.email.failure{errorCategory,disposition}}</li>

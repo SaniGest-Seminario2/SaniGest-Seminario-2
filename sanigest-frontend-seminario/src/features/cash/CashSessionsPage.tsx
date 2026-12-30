@@ -26,7 +26,7 @@ const t = translator('cash')
 const RANGE_ERROR = common('rangeError')
 const STATUS_OPTIONS = [{ value: '', label: common('all') }, ...SESSION_STATUSES.map((value) => ({ value, label: SESSION_STATUS_LABELS[value] }))]
 const DATES = ['from', 'to'] as const
-/** El servidor admite hasta 100 por página. */
+/** The server accepts up to 100 per page. */
 const CASHIERS_SIZE = 100
 
 export function CashSessionsRoute() {
@@ -36,9 +36,9 @@ export function CashSessionsRoute() {
 const money = (v: string | null) => (v === null ? '—' : formatMoney(v))
 
 /**
- * `/cash/sessions`: historial de turnos, del más reciente al más antiguo (el servidor no admite otro orden). Sin
- * `CASH_SESSIONS_READ` el servidor solo devuelve los propios e ignora `cashierId`, así que el filtro "Cajero" no se
- * muestra.
+ * `/cash/sessions`: shift history, from most recent to oldest (the server accepts no other order). Without
+ * `CASH_SESSIONS_READ` the server only returns one's own and ignores `cashierId`, so the "Cajero" filter is not
+ * shown.
  */
 function CashSessionsPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
@@ -50,7 +50,7 @@ function CashSessionsPage() {
   const { data, error, isFetching, refetch } = useGetSessionsQuery(rangeError ? skipToken : {
     companyId, status: list.status, from, to, cashierId: canReadAll && cashierId ? cashierId : undefined, page: list.page, size: 20,
   })
-  // No hay listado de cajeros que ACCOUNTANT pueda leer: las opciones salen de los turnos más recientes.
+  // There is no list of cashiers that ACCOUNTANT can read: the options come from the most recent shifts.
   const { data: recent } = useGetSessionsQuery(canReadAll ? { companyId, size: CASHIERS_SIZE } : skipToken)
   const cashiers = new Map((recent?.items ?? []).map((s) => [s.cashierId, s.openedBy]))
   for (const s of data?.items ?? []) cashiers.set(s.cashierId, s.openedBy)

@@ -9,13 +9,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-/** Cambio de contraseña del propio usuario. SaniGest no la guarda: la comprueba y la cambia Keycloak. */
+/** Change of the user's own password. SaniGest does not store it: Keycloak checks it and changes it. */
 @Service
 public class PasswordService {
 
     private static final Logger log = LoggerFactory.getLogger(PasswordService.class);
 
-    /** Igual que {@code passwordPolicy} del realm, que es quien decide; aquí solo da un mensaje claro. */
+    /** Same as the realm's {@code passwordPolicy}, which is the one that decides; here it only gives a clear message. */
     static final int MIN_LENGTH = 12;
     static final int MAX_LENGTH = 128;
 
@@ -27,7 +27,7 @@ public class PasswordService {
         this.keycloak = keycloak;
     }
 
-    /** Sin transacción: las llamadas a Keycloak no deben retener una conexión de base de datos. */
+    /** Without a transaction: the calls to Keycloak must not hold a database connection. */
     public void change(AuthenticatedIdentity identity, String currentPassword, String newPassword) {
         var user = users.getCurrentUser(identity);
         if (currentPassword.isEmpty() || currentPassword.length() > MAX_LENGTH) {

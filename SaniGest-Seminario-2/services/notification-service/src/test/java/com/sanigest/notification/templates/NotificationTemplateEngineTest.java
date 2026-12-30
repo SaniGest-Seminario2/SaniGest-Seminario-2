@@ -23,7 +23,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.sanigest.notification.dtos.TemplateIdentifier;
 
-/** §32. Plantillas reales del classpath; sin servicios externos ni esperas. */
+/** §32. Real templates from the classpath; without external services or waits. */
 class NotificationTemplateEngineTest {
 
     SimpleMeterRegistry registry;
@@ -37,7 +37,7 @@ class NotificationTemplateEngineTest {
         engine = TemplateTestSupport.engine(catalog, registry);
     }
 
-    // ---------- 1-2: HTML y texto ----------
+    // ---------- 1-2: HTML and text ----------
 
     @Test
     void tc01RendersTheHtmlTemplate() {
@@ -69,7 +69,7 @@ class NotificationTemplateEngineTest {
         assertFalse(text.contains("&amp;"), "sin escapado HTML en texto plano");
     }
 
-    // ---------- 3-5: versión e idioma ----------
+    // ---------- 3-5: version and language ----------
 
     @Test
     void tc03Tc04SelectsVersionAndLanguageFromTheCatalog() {
@@ -89,12 +89,12 @@ class NotificationTemplateEngineTest {
         assertEquals(1, french.version());
         assertEquals(Locale.US, catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.US).locale());
         assertEquals(Locale.US, catalog.identify(NotificationType.SUBSCRIPTION_NOTICE, "subscription-notice", 1, Locale.US).locale());
-        // Lo que recibe el cliente de una empresa sale siempre en español.
+        // What a company's customer receives always goes out in Spanish.
         assertEquals("es", catalog.identify(NotificationType.INVOICE_ISSUED, "invoice-issued", 1, Locale.US).language());
         assertEquals("es", catalog.identify(NotificationType.COLLECTION_REMINDER, "collection-reminder", 1, Locale.US).language());
     }
 
-    // ---------- 6-8: plantilla, versión o clave inexistentes ----------
+    // ---------- 6-8: nonexistent template, version or key ----------
 
     @Test
     void tc06MissingTemplateResourceFailsAndNeverYieldsAnEmptyEmail() {
@@ -105,7 +105,7 @@ class NotificationTemplateEngineTest {
         assertFailure(RenderingFailure.TEMPLATE_NOT_FOUND, () -> e2.renderText(v2, variables("X")));
         assertEquals(2.0, registry.get("sanigest.notification.template.not_found").tag("templateKey", "company-invitation")
             .counter().count());
-        // El arranque detecta el recurso ausente.
+        // Startup detects the missing resource.
         var startup = assertThrows(IllegalStateException.class, () -> catalogV2.verifyResources(getClass().getClassLoader()));
         assertTrue(startup.getMessage().contains("company-invitation/v2/es/email."));
         assertDoesNotThrow(() -> catalog.verifyResources(getClass().getClassLoader()));
@@ -158,7 +158,7 @@ class NotificationTemplateEngineTest {
         assertFailure(RenderingFailure.INVALID_TEMPLATE_DATA, () -> engine.renderHtml(COMPANY_INVITATION_V1, null));
     }
 
-    // ---------- 10-12: Unicode, acentos y escapado ----------
+    // ---------- 10-12: Unicode, accents and escaping ----------
 
     @Test
     void tc10Tc11UnicodeAndAccentsArePreserved() {
@@ -177,7 +177,7 @@ class NotificationTemplateEngineTest {
         assertFalse(html.contains("<b>A</b>"));
     }
 
-    // ---------- 13-15: rutas arbitrarias, traversal y URLs ----------
+    // ---------- 13-15: arbitrary paths, traversal and URLs ----------
 
     @ParameterizedTest
     @ValueSource(strings = {"../company-invitation", "../../application", "company-invitation/../../x", "/etc/passwd",
@@ -195,14 +195,15 @@ class NotificationTemplateEngineTest {
         var html = com.sanigest.notification.config.NotificationTemplateConfiguration.engine(
             org.thymeleaf.templatemode.TemplateMode.HTML, "*.html", false, cl);
         var ctx = new org.thymeleaf.context.Context(ES_DO);
-        // Plantilla de texto pedida al motor HTML, recursos fuera de la raíz y configuración del servicio: nada se resuelve.
+        // Text template requested from the HTML engine, resources outside the root and the service's configuration: nothing
+        // resolves.
         for (String name : new String[] {"company-invitation/v1/es/email.txt", "../application.yml",
             "../../application.yml", "../../db/notifications.sql"}) {
             assertThrows(org.thymeleaf.exceptions.TemplateInputException.class, () -> html.process(name, ctx), name);
         }
     }
 
-    // ---------- 16-17: determinismo y ausencia de efectos ----------
+    // ---------- 16-17: determinism and absence of effects ----------
 
     @Test
     void tc16RenderingIsDeterministic() {

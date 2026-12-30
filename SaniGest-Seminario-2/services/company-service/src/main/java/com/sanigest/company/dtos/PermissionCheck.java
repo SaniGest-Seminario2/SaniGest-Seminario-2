@@ -7,9 +7,10 @@ import java.time.LocalDate;
 import java.util.Map;
 
 /**
- * Resultado de una comprobación de autorización distribuida. {@code role} es nulo si no hay membresía ACTIVE (y
- * entonces todas las decisiones son {@code false}). {@code invoicesPerMonth}: facturas que incluye el plan; 0 = sin límite.
- * {@code closedThrough}: último día de los meses cerrados; nulo si no hay o sin membresía. El orden de {@code decisions} sigue al de la solicitud.
+ * Result of a distributed authorization check. {@code role} is null if there is no ACTIVE membership (and then every decision is {@code false}).
+ * {@code invoicesPerMonth}: invoices the plan includes; 0 = no limit.
+ * {@code closedThrough}: last day of the closed months; null if there are none or without a membership. The order of {@code decisions} follows the
+ * request's.
  */
 public record PermissionCheck(CompanyRole role, Map<CompanyPermission, Boolean> decisions, int invoicesPerMonth,
         LocalDate closedThrough) {

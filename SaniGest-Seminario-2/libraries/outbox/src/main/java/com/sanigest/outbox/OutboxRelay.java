@@ -23,16 +23,16 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Publica en Kafka los eventos del outbox con entrega <b>at-least-once</b>. En cada ronda:
+ * Publishes the outbox events to Kafka with <b>at-least-once</b> delivery. In each round:
  * <ol>
- *   <li>Reclama un lote en una transacción corta ({@code FOR UPDATE SKIP LOCKED}, lease y {@code claim_id} nuevo).</li>
- *   <li>Fuera de toda transacción envía el JSON almacenado tal cual, con su clave de partición y el {@code eventId}
- *       como cabecera, y espera las confirmaciones con {@code publish-timeout}.</li>
- *   <li>Registra cada resultado en su propia transacción, condicionada al {@code claim_id}.</li>
+ *   <li>It claims a batch in a short transaction ({@code FOR UPDATE SKIP LOCKED}, lease and new {@code claim_id}).</li>
+ *   <li>Outside any transaction it sends the stored JSON as is, with its partition key and the {@code eventId}
+ *       as a header, and waits for the confirmations with {@code publish-timeout}.</li>
+ *   <li>It records each result in its own transaction, conditional on the {@code claim_id}.</li>
  * </ol>
- * Si el proceso cae entre la confirmación de Kafka y la de PostgreSQL, el lease vence y el evento se publica otra vez
- * con el mismo {@code eventId}: los consumidores deduplican. Sin broker, los eventos esperan en PENDING sin consumir
- * intentos y el servicio sigue operando.
+ * If the process dies between Kafka's confirmation and PostgreSQL's, the lease expires and the event is published again
+ * with the same {@code eventId}: consumers deduplicate. Without a broker, the events wait in PENDING without consuming
+ * attempts and the service keeps operating.
  */
 public class OutboxRelay implements SmartLifecycle {
 
@@ -62,10 +62,9 @@ public class OutboxRelay implements SmartLifecycle {
     }
 
     /**
-     * Una ronda completa: reclama, publica y registra resultados. La invoca el scheduler; las pruebas la llaman
-     * directamente.
+     * A full round: claims, publishes and records results. The scheduler calls it; the tests call it directly.
      *
-     * @return eventos reclamados
+     * @return events claimed
      */
     public int publishAvailableEvents() {
         MessagingService service = obtainMessaging();
@@ -95,7 +94,7 @@ public class OutboxRelay implements SmartLifecycle {
                 sends.get(i).get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
                 record(message, null);
             } catch (InterruptedException interrupted) {
-                // Apagado forzado: el lease vencerá y los eventos pendientes se recuperarán.
+                // Forced shutdown: the lease will expire and the pending events will be recovered.
                 Thread.currentThread().interrupt();
                 return claimed.size();
             } catch (ExecutionException | TimeoutException | RuntimeException error) {
@@ -146,7 +145,7 @@ public class OutboxRelay implements SmartLifecycle {
         };
     }
 
-    /** Crea el productor en la primera ronda que lo necesita; si falla (broker sin DNS), la siguiente lo reintenta. */
+    /** Creates the producer in the first round that needs it; if it fails (broker without DNS), the next one retries. */
     private synchronized MessagingService obtainMessaging() {
         if (messaging == null) {
             try {
@@ -163,7 +162,7 @@ public class OutboxRelay implements SmartLifecycle {
         try {
             publishAvailableEvents();
         } catch (RuntimeException error) {
-            // PostgreSQL caído u otro fallo transitorio: la siguiente ronda lo reintenta.
+            // PostgreSQL down or another transient failure: the next round retries.
             log.warn("Outbox: ronda fallida ({}); se reintentará", error.getClass().getSimpleName());
         }
     }
@@ -182,7 +181,7 @@ public class OutboxRelay implements SmartLifecycle {
         log.info("Outbox: publicador iniciado ({})", workerId);
     }
 
-    /** Espera (acotado) la ronda en curso y cierra el productor. Lo pendiente se recupera por lease. */
+    /** Waits (bounded) for the round in progress and closes the producer. What is pending is recovered by lease. */
     @Override
     public synchronized void stop() {
         if (!running) return;
@@ -212,7 +211,7 @@ public class OutboxRelay implements SmartLifecycle {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
-    /** Único por ejecución: host (o contenedor), PID y un sufijo aleatorio. */
+    /** Unique per run: host (or container), PID and a random suffix. */
     static String newWorkerId() {
         String host = System.getenv().getOrDefault("HOSTNAME", "local").replaceAll("[^A-Za-z0-9._-]", "");
         if (host.isEmpty()) host = "local";

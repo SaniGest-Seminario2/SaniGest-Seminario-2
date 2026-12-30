@@ -53,24 +53,24 @@ export type PurchaseSubmit = { values: PurchaseFormOutput; status: PurchaseStatu
 
 type PurchaseFormProps = {
   companyId: number
-  /** Borrador que se edita; sin él, es un alta. */
+  /** Draft being edited; without it, it is a creation. */
   draft?: PurchaseDetail
-  /** Factura electrónica recibida de la que sale el alta. */
+  /** Received electronic invoice the creation comes from. */
   received?: ReceivedInvoice
-  /** Guarda y resuelve sus errores: los de campo con `setError` y los generales en `notice`. */
+  /** Saves and resolves its errors: the field ones with `setError` and the general ones in `notice`. */
   onSubmit: (submit: PurchaseSubmit, setError: UseFormSetError<PurchaseFormValues>) => Promise<void>
-  /** Sale del formulario; si hay cambios, `UnsavedChangesDialog` pide confirmación. */
+  /** Leaves the form; if there are changes, `UnsavedChangesDialog` asks for confirmation. */
   onCancel: () => void
   notice?: ReactNode
-  /** Tipos que el usuario puede guardar (permisos por tipo); el resto no se ofrece. */
+  /** Types the user can save (permissions per type); the rest is not offered. */
   allowedTypes: readonly PurchaseType[]
 }
 
-/** `#editor-compra` de la maqueta, sin el adjunto (ver api/contract.md): alta y edición de borradores. */
+/** `#editor-compra` of the mockup, without the attachment (see api/contract.md): creation and edit of drafts. */
 export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, notice, allowedTypes }: PurchaseFormProps) {
   const defaults = useDocumentDefaults(companyId)
   const { itbisRate, creditTermDays, quantityDecimals } = defaults
-  // Se fijan al abrir: una configuración que llega después no cambia lo que ya se ve.
+  // They are set on opening: settings that arrive later do not change what is already on screen.
   const [initialValues] = useState(() => (draft
     ? toPurchaseFormValues(draft, itbisRate)
     : received ? receivedToForm(received, allowedTypes[0], itbisRate)
@@ -103,13 +103,13 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
   const taxes = taxesOf(taxesValues, amounts.itbis)
   const totals = withTaxes(amounts, taxes)
 
-  // Las tasas de retención las lee quien puede ver Cuentas por pagar.
+  // The withholding rates are read by whoever can see Cuentas por pagar.
   const { canRead: canWithhold } = usePayablesAccess()
   const { canRead: canReadSuppliers } = useSuppliersAccess()
   const bases = withholdableOf({ type, nature, servicesAmount, lines: watchedLines, expense })
   const supplier = useGetSupplierQuery({ companyId, id: supplierId }, { skip: !withholds || isCredit || !canReadSuppliers || supplierId === '' }).currentData
 
-  // Tasas: la general de la configuración, 16% y exento; y la de un borrador guardado con otra configuración.
+  // Rates: the general one from the settings, 16% and exempt; and the one of a draft saved with other settings.
   const rates = [...new Set([itbisRate, '16.00', '0.00', ...initialValues.lines.map((l) => l.itbisRate), initialValues.expense.itbisRate])]
   const rateOptions = rates.map((rate) => ({ value: rate, label: /^0+(?:\.0+)?$/.test(rate) ? t('noItbis') : `${trimPercent(rate)}%` }))
 
@@ -123,17 +123,17 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
     clearErrors(TYPE_FIELDS)
   }
 
-  /** El tipo de gasto sigue a la categoría mientras sea uno de los que se proponen; uno elegido a mano no se toca. */
+  /** The expense type follows the category as long as it is one of the suggested ones; one chosen by hand is not touched. */
   function changeExpenseCategory(next: ExpenseCategory) {
     const proposed = EXPENSE_CATEGORIES.map((category) => defaultCostType('EXPENSE', category))
     if (proposed.includes(getValues('costType'))) setValue('costType', defaultCostType('EXPENSE', next), { shouldDirty: true })
   }
 
-  /** Cambiar de tipo descarta lo del tipo anterior; si ya había artículos, se pide confirmación. */
+  /** Changing the type discards what belonged to the previous one; if there were already items, confirmation is requested. */
   function changeType(next: PurchaseType) {
     if (next === type) return
     const current = getValues()
-    // Lo que trae la factura recibida se vuelve a cargar: solo se pierden los productos elegidos.
+    // What the received invoice carries is loaded again: only the chosen products are lost.
     const hasData = received ? current.lines.some((line) => line.productId !== '') : current.type === 'EXPENSE'
       ? current.expense.concept.trim() !== '' || current.expense.amount !== '0.00'
       : current.lines.some(lineHasData)
@@ -141,7 +141,7 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
     else applyType(next)
   }
 
-  /** Con crédito se propone el vencimiento: fecha del documento + plazo de la configuración. */
+  /** With credit the due date is proposed: document date + the term from the settings. */
   function changePaymentCondition(next: string) {
     if (next !== 'CREDIT' || getValues('dueDate') !== '') return
     const documentDate = getValues('documentDate')
@@ -157,14 +157,14 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
     }
   }
 
-  /** Un borrador puede quedar incompleto; un registro no. */
+  /** A draft can be left incomplete; a registered document cannot. */
   function review(values: PurchaseFormOutput) {
     const issues = registrationIssues(values, todayIso())
     issues.forEach(({ path, message }, i) => setError(path, { message }, { shouldFocus: i === 0 }))
     if (issues.length === 0) setToRegister(values)
   }
 
-  // Un gasto o un activo puede llevar bienes, servicios o ambos: el 606 los pide por separado.
+  // An expense or an asset may have goods, services or both: the 606 asks for them separately.
   const natureFields = (
     <>
       <SelectField label={t('natureLabel')} required options={options(NATURES, NATURE_LABELS)} {...register('nature')} error={errors.nature?.message} />
@@ -180,7 +180,7 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
   return (
     <Panel className={styles.panel}>
       <FormNotice>{notice}</FormNotice>
-      {/* Enter o "Registrar operación" piden confirmación; "Guardar borrador" guarda directamente. */}
+      {/* Enter or "Registrar operación" ask for confirmation; "Guardar borrador" saves directly. */}
       <form onSubmit={(event) => void handleSubmit(review)(event)} noValidate>
         <h2>{draft ? t('editDraft', { number: draft.number }) : t('newOperation')}</h2>
 
@@ -258,7 +258,8 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
                             error={lineErrors?.productId?.message}
                             onChange={(id, product) => {
                               field.onChange(id)
-                              // Se propone su costo si el catálogo lo trae; si no, 0. Una factura recibida ya trae el suyo.
+                              // Its cost is proposed if the catalog carries it; if not, 0. A received invoice already carries its
+                              // own.
                               if (product && !received) setValue(`lines.${index}.unitCost`, product.cost ?? '0.00', { shouldDirty: true })
                             }} />
                         )} />}

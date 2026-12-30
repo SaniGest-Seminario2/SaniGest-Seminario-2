@@ -22,7 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Capa de entrada gRPC de las facturas electrónicas recibidas. Los datos fiscales y la búsqueda nunca se registran. */
+/** gRPC entry layer of the received electronic invoices. The fiscal data and the search are never logged. */
 @Component
 public class ReceivedInvoiceGrpcService extends ReceivedInvoiceServiceGrpc.ReceivedInvoiceServiceImplBase {
 

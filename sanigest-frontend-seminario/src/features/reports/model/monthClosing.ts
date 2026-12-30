@@ -5,9 +5,9 @@ const t = translator('reports')
 
 export type MonthClosingEvent = {
   action: 'CLOSED' | 'REOPENED'
-  /** AAAA-MM */
+  /** YYYY-MM */
   month: string
-  /** Solo en una reapertura. */
+  /** Only in a reopening. */
   reason: string | null
   actorName: string | null
   occurredAt: string
@@ -15,16 +15,16 @@ export type MonthClosingEvent = {
 
 export type MonthClosing = {
   companyId: number
-  /** Último día cerrado (AAAA-MM-DD); `null` si nada está cerrado. */
+  /** Last closed day (YYYY-MM-DD); `null` if nothing is closed. */
   closedThrough: string | null
-  /** El último mes terminado (AAAA-MM). */
+  /** The last finished month (YYYY-MM). */
   lastClosableMonth: string
-  /** Los más recientes primero. */
+  /** The most recent first. */
   events: MonthClosingEvent[]
 }
 
 export const REASON_MAX = 300
-/** Cuántos meses se ofrecen al cerrar por primera vez o al reabrir. */
+/** How many months are offered when closing for the first time or when reopening. */
 const OFFERED = 24
 
 const monthName = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -37,7 +37,7 @@ export function addMonths(month: string, count: number): string {
   return new Date(Date.UTC(year, number - 1 + count, 1)).toISOString().slice(0, 7)
 }
 
-/** Último día del mes, AAAA-MM-DD. */
+/** Last day of the month, YYYY-MM-DD. */
 export function endOfMonth(month: string): string {
   const [year, number] = month.split('-').map(Number)
   return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10)
@@ -45,13 +45,13 @@ export function endOfMonth(month: string): string {
 
 const monthsBack = (from: string, count: number) => Array.from({ length: count }, (_, i) => addMonths(from, -i))
 
-/** Meses terminados que siguen abiertos, del más reciente al más antiguo. */
+/** Finished months that are still open, from most recent to oldest. */
 export function closableMonths({ closedThrough, lastClosableMonth }: MonthClosing): string[] {
   const closed = closedThrough?.slice(0, 7) ?? ''
   return monthsBack(lastClosableMonth, OFFERED).filter((m) => m > closed)
 }
 
-/** Meses cerrados, del más reciente al más antiguo. */
+/** Closed months, from most recent to oldest. */
 export const reopenableMonths = ({ closedThrough }: MonthClosing): string[] =>
   closedThrough === null ? [] : monthsBack(closedThrough.slice(0, 7), OFFERED)
 

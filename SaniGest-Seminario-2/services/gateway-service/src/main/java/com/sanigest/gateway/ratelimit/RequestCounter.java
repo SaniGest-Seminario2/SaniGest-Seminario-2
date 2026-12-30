@@ -4,9 +4,9 @@ import java.time.Duration;
 
 import reactor.core.publisher.Mono;
 
-/** Contador de ventana fija: suma una solicitud a {@code key} y devuelve el total de la ventana actual. */
+/** Fixed window counter: it adds a request to {@code key} and returns the current window's total. */
 public interface RequestCounter {
 
-    /** La clave ya identifica la ventana; {@code ttl} solo garantiza que el contador expire. */
+    /** The key already identifies the window; {@code ttl} only guarantees that the counter expires. */
     Mono<Long> increment(String key, Duration ttl);
 }

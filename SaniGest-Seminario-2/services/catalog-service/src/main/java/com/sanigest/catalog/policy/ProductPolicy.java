@@ -12,24 +12,26 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Reglas de negocio del alta y la edición que combinan varios campos. Sin Spring ni base de datos: es código puro y
- * probado.
+ * Business rules of creation and editing that combine several fields. No Spring or database: it is pure, tested
+ * code.
  * <ul>
- *   <li>La categoría es obligatoria y el precio, mayor que 0: con precio 0 el artículo se facturaría gratis.</li>
- *   <li>SKU y código de barras solo admiten los caracteres de un código (sin espacios).</li>
- *   <li>La categoría y la unidad deben corresponder al tipo.</li>
- *   <li>Un servicio no tiene código de barras ni inventario.</li>
- *   <li>Existencia inicial, mínimo, máximo y ubicación solo con control de inventario; el máximo no es menor que el
- *       mínimo.</li>
- *   <li>Con control de inventario, el stock mínimo es obligatorio: sin él no hay aviso de existencias bajas.</li>
- *   <li>En la edición, el tipo no cambia y el control de inventario no se desactiva mientras haya existencias.</li>
+ *   <li>The category is required and the price, greater than 0: with a price of 0 the item would be invoiced for
+ *   free.</li>
+ *   <li>SKU and barcode only accept the characters of a code (no spaces).</li>
+ *   <li>The category and the unit must correspond to the type.</li>
+ *   <li>A service has no barcode or inventory.</li>
+ *   <li>Initial stock, minimum, maximum and location only with inventory tracking; the maximum is not lower than
+ *   the
+ *       minimum.</li>
+ *   <li>With inventory tracking, the minimum stock is required: without it there is no low stock alert.</li>
+ *   <li>When editing, the type does not change and inventory tracking is not turned off while there is stock.</li>
  * </ul>
- * Lo que no aplica se rechaza en vez de descartarlo en silencio. Acumula los errores en el formato
- * {@code campo: mensaje; ...} de las respuestas de validación.
+ * What does not apply is rejected instead of silently discarded. It accumulates the errors in the
+ * {@code campo: mensaje; ...} format of the validation responses.
  */
 public final class ProductPolicy {
 
-    /** Tasas de ITBIS admitidas, en %. Un exento lleva 0.00 y {@code taxExempt}. */
+    /** Accepted ITBIS rates, in %. An exempt one carries 0.00 and {@code taxExempt}. */
     public static final List<String> TAX_RATES = List.of("18.00", "16.00", "0.00");
 
     private static final Pattern SKU = Pattern.compile("[A-Za-z0-9._/-]+");
@@ -49,7 +51,7 @@ public final class ProductPolicy {
 
     private ProductPolicy() {}
 
-    /** @throws ServiceException INVALID_ARGUMENT si incumple alguna regla */
+    /** @throws ServiceException INVALID_ARGUMENT if it breaks any rule */
     public static void check(CreateProductCommand command) {
         var errors = new ValidationErrors();
         if (command.category() == null) {
@@ -91,9 +93,9 @@ public final class ProductPolicy {
     }
 
     /**
-     * Reglas que dependen del artículo guardado; invocarla con la fila bloqueada.
+     * Rules that depend on the stored item; call it with the row locked.
      *
-     * @throws ServiceException INVALID_ARGUMENT si incumple alguna regla
+     * @throws ServiceException INVALID_ARGUMENT if it breaks any rule
      */
     public static void checkChange(Product current, CreateProductCommand values) {
         var errors = new ValidationErrors();

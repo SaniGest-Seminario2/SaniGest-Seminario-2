@@ -1,12 +1,12 @@
 /**
- * Puente entre el formulario con cambios sin guardar (`UnsavedChangesDialog`) y las acciones que abandonan la pantalla
- * sin ser solo una navegación, como cambiar de empresa.
+ * Bridge between the form with unsaved changes (`UnsavedChangesDialog`) and the actions that leave the screen without
+ * being just a navigation, such as changing company.
  */
 type Guard = (action: () => void) => void
 
 let guard: Guard | null = null
 
-/** Registra el aviso mientras haya cambios; devuelve la función que lo retira. */
+/** Registers the notice while there are changes; it returns the function that removes it. */
 export function registerUnsavedGuard(next: Guard): () => void {
   guard = next
   return () => {
@@ -14,13 +14,13 @@ export function registerUnsavedGuard(next: Guard): () => void {
   }
 }
 
-/** Ejecuta `action` ya, o tras confirmar que se descartan los cambios si hay alguno sin guardar. */
+/** Runs `action` right away, or after confirming that the changes are discarded if there are any unsaved. */
 export function runAfterUnsavedCheck(action: () => void): void {
   if (guard) guard(action)
   else action()
 }
 
-/** Estado de una navegación que no debe volver a preguntar: ya se confirmó, o los cambios se acaban de guardar. */
+/** State of a navigation that must not ask again: it was already confirmed, or the changes were just saved. */
 export const LEAVE_CONFIRMED = { leaveConfirmed: true } as const
 
 export function isLeaveConfirmed(state: unknown): boolean {

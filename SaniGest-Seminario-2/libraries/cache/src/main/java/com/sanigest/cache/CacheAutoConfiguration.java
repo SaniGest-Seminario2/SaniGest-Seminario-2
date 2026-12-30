@@ -14,8 +14,9 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Registra el {@link CacheService} del servicio: Redis con {@code sanigest.cache.enabled=true}; si no, no-op.
- * Un servicio que incluya la librería no necesita configurar nada más que {@code spring.data.redis.*}.
+ * Registers the service's {@link CacheService}: Redis with {@code sanigest.cache.enabled=true}; otherwise,
+ * no-op.
+ * A service that includes the library only needs to configure {@code spring.data.redis.*}.
  */
 @AutoConfiguration(afterName = {
     "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",

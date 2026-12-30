@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
 
-/** @param quantities cantidad positiva que se aparta de cada producto */
+/** @param quantities positive quantity set aside of each product */
 public record StockReservation(long companyId, UUID id, Map<UUID, BigDecimal> quantities) {
 
     public static final int MAX_LINES = 200;

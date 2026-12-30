@@ -1,6 +1,6 @@
-/* `#editor-factura` de la maqueta (styles/main.css): `.factura-panel`, `.modal-encabezado`, `.factura-general`,
+/* `#editor-factura` of the mockup (styles/main.css): `.factura-panel`, `.modal-encabezado`, `.factura-general`,
    `.factura-seccion`, `.factura-articulo`, `.factura-campos`, `.factura-notas`, `.factura-totales`, `.factura-total`,
-   `.filter-note` y `.modal-acciones`. */
+   `.filter-note` and `.modal-acciones`. */
 .panel {
   --panel-padding: 28px;
   padding: var(--panel-padding);
@@ -27,7 +27,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
-/* Tipo de ingreso, propina y otros impuestos. */
+/* Income type, tip and other taxes. */
 .taxes {
   display: grid;
   gap: 16px;
@@ -83,7 +83,7 @@
 .notes textarea {
   resize: vertical;
 }
-/* `.factura-totales` y `.factura-total`. */
+/* `.factura-totales` and `.factura-total`. */
 .totals {
   max-width: 420px;
   margin: 16px 0 0 auto;
@@ -114,7 +114,7 @@
 .total dt {
   font-weight: 700;
 }
-/* `.filter-note` (incluido `#catalogo-aviso`). */
+/* `.filter-note` (including `#catalogo-aviso`). */
 .note {
   margin: 12px 0 0;
   font-size: var(--font-size-sm);

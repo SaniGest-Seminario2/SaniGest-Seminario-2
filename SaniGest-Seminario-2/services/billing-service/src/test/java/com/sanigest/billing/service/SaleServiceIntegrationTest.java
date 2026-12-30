@@ -33,7 +33,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Ventas (facturas emitidas) en PostgreSQL real: alcance, filtros, orden y totales del filtro completo. */
+/** Sales (issued invoices) on a real PostgreSQL: scope, filters, order and totals of the full filter. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -82,7 +82,7 @@ class SaleServiceIntegrationTest {
         return new SaleQuery(10, 0, 20, null, null, null, null, null, null, null);
     }
 
-    /** Contado (2624.00 cobrada), crédito parcial (1000 de 2624) y crédito pendiente; más un borrador y otra empresa. */
+    /** Cash (2624.00 collected), partial credit (1000 of 2624) and outstanding credit; plus a draft and another company. */
     private Invoice[] seed() {
         var cash = create(cash(10, InvoiceStatus.ISSUED));
         var partial = credit(10);
@@ -118,7 +118,7 @@ class SaleServiceIntegrationTest {
         assertEquals(new SaleTotals(new BigDecimal("7872.00"), new BigDecimal("2624.00"), new BigDecimal("5248.00"), 3,
             new BigDecimal("2624.00"), new BigDecimal("4248.00")), result.totals());
 
-        // La página es de 1 fila; el summary sigue siendo de las 3.
+        // The page has 1 row; the summary still covers all 3.
         var small = service.list(new SaleQuery(10, 0, 1, null, null, null, null, null, null, null), i -> i);
         assertEquals(1, small.page().items().size());
         assertEquals(3, small.totals().count());
@@ -158,7 +158,7 @@ class SaleServiceIntegrationTest {
     void sortsByIssueDateNumberAndTotal() {
         var created = seed();
         var byDate = service.list(query(), Invoice::getNumber).page().items();
-        // Misma fecha: número descendente.
+        // Same date: descending number.
         assertEquals(java.util.List.of(created[2].getNumber(), created[1].getNumber(), created[0].getNumber()), byDate);
         var ascending = service.list(new SaleQuery(10, 0, 20, null, null, null, null, null, null, SaleSort.ISSUE_DATE_ASC),
             Invoice::getNumber).page().items();

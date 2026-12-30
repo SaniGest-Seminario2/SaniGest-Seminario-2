@@ -2,7 +2,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('common')
 
-/** Tipos del contrato REST del gateway (ver docs/api-reference.md del backend). */
+/** Types of the gateway's REST contract (see the backend's docs/api-reference.md). */
 
 export type Role = 'OWNER' | 'ADMIN' | 'BILLER' | 'CASHIER' | 'SELLER' | 'PURCHASING_MANAGER' | 'ACCOUNTANT' | 'VIEWER'
 
@@ -16,7 +16,7 @@ export type UserBody = {
   phone: string | null
   avatarUrl: string | null
   emailVerified: boolean
-  /** `es-DO` o `en-US`; vacío si aún no eligió idioma. */
+  /** `es-DO` or `en-US`; empty if they have not chosen a language yet. */
   locale: string
   timezone: string
   status: 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
@@ -42,13 +42,13 @@ export type MyInvitationBody = {
   expiresAt: string | null
 }
 
-/** Orientativos para la UI: el backend sigue siendo la autoridad. */
+/** Indicative for the UI: the backend is still the authority. */
 export type EffectivePermissionsBody = {
   companyId: number
   membershipId: string
   role: Role
   permissions: string[]
-  /** La suscripción venció: `permissions` ya no incluye las escrituras. */
+  /** The subscription expired: `permissions` no longer includes the writes. */
   readOnly?: boolean
 }
 

@@ -14,9 +14,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Servidor SMTP mínimo y guionizado SOLO para pruebas, en loopback: reproduce respuestas que Mailpit no emite
- * (4xx/5xx, saludo ausente, respuesta perdida tras DATA) para verificar la clasificación con excepciones reales de
- * Jakarta Mail. No reenvía nada.
+ * Minimal, scripted SMTP server ONLY for tests, on loopback: it reproduces responses Mailpit does not emit
+ * (4xx/5xx, missing greeting, response lost after DATA) to verify the classification with real Jakarta Mail
+ * exceptions. It forwards nothing.
  */
 final class ScriptedSmtpServer implements AutoCloseable {
 
@@ -41,7 +41,7 @@ final class ScriptedSmtpServer implements AutoCloseable {
         return server.getLocalPort();
     }
 
-    /** Puerto local sin servidor escuchando (conexión rechazada). */
+    /** Local port without a listening server (connection refused). */
     static int closedPort() throws IOException {
         try (var s = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             return s.getLocalPort();
@@ -55,7 +55,7 @@ final class ScriptedSmtpServer implements AutoCloseable {
                 socket.setSoTimeout(15_000);
                 handle(socket);
             } catch (IOException e) {
-                // cierre del servidor o del cliente
+                // the server or the client closed
             }
         }
     }
@@ -110,14 +110,14 @@ final class ScriptedSmtpServer implements AutoCloseable {
         }
     }
 
-    /** No responde: espera a que el cliente cierre por timeout. */
+    /** It does not respond: it waits for the client to close by timeout. */
     private static void hold(BufferedReader in) {
         try {
             while (in.read() >= 0) {
-                // descartar
+                // discard
             }
         } catch (IOException e) {
-            // el cliente cerró
+            // the client closed
         }
     }
 

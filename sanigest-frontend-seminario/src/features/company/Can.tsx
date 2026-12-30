@@ -8,7 +8,7 @@ type CanProps = {
   fallback?: ReactNode
 }
 
-/** Muestra `children` solo con todos los permisos. Solo oculta: el backend sigue siendo la autoridad. */
+/** Shows `children` only with all the permissions. It only hides: the backend is still the authority. */
 export function Can({ permission, children, fallback = null }: CanProps) {
   return usePermission(permission) ? children : fallback
 }

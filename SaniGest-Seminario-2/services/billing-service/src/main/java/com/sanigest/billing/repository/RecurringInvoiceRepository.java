@@ -21,7 +21,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Las consultas de usuario reciben {@code companyId}; las de la tarea automática recorren todas las empresas. */
+/** User queries take {@code companyId}; those of the automatic task go through every company. */
 public interface RecurringInvoiceRepository extends JpaRepository<RecurringInvoice, UUID>,
         JpaSpecificationExecutor<RecurringInvoice> {
 
@@ -33,7 +33,7 @@ public interface RecurringInvoiceRepository extends JpaRepository<RecurringInvoi
     @Query("SELECT r FROM RecurringInvoice r WHERE r.companyId = :companyId AND r.id = :id")
     Optional<RecurringInvoice> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);
 
-    /** {@code FOR UPDATE}: dos instancias del servicio no crean dos borradores de la misma fecha. */
+    /** {@code FOR UPDATE}: two instances of the service do not create two drafts for the same date. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM RecurringInvoice r WHERE r.id = :id")
     Optional<RecurringInvoice> findByIdForUpdate(@Param("id") UUID id);

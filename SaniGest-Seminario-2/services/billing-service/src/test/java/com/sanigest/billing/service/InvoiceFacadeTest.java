@@ -32,7 +32,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Permisos (INVOICES_*) y comprobaciones remotas del cliente y los productos, antes de escribir. */
+/** Permissions (INVOICES_*) and remote checks of the customer and the products, before writing. */
 class InvoiceFacadeTest {
 
     private static final String TOKEN = "Bearer t";
@@ -192,7 +192,7 @@ class InvoiceFacadeTest {
             new com.sanigest.billing.config.ElectronicInvoicing(mock(com.sanigest.billing.client.ElectronicInvoiceProvider.class)))
             .create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
 
-        // Con o sin facturación electrónica, la factura guarda quién la emite.
+        // With or without electronic invoicing, the invoice stores who issues it.
         verify(service, org.mockito.Mockito.times(2)).create(captor.capture(), any(), any(), any(), any());
         assertEquals(java.util.Arrays.asList(null, "131000009"),
             captor.getAllValues().stream().map(CreateInvoiceCommand::electronicIssuer).toList());
@@ -216,7 +216,7 @@ class InvoiceFacadeTest {
         var lines = captor.getValue().values().lines();
         assertEquals(0, lines.get(0).unitPrice().compareTo(new java.math.BigDecimal("1250.00")));
         assertEquals(0, lines.get(1).unitPrice().compareTo(new java.math.BigDecimal("500")));
-        // El resto de la línea (descuento incluido) es el del usuario.
+        // The rest of the line (discount included) is the user's.
         assertEquals(0, lines.get(0).discountPercent().compareTo(new java.math.BigDecimal("10")));
     }
 
@@ -305,11 +305,11 @@ class InvoiceFacadeTest {
         assertTrue(e.getMessage().contains("lines[1].productId: " + SaleReferences.PRODUCT_INACTIVE), e.getMessage());
     }
 
-    // === Existencias al emitir ===
+    // === Stock when issuing ===
 
     @Test
     void issuingRejectsAProductWithoutEnoughStock() {
-        // La línea pide 2 unidades.
+        // The line asks for 2 units.
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("1.5")));
 
         var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
@@ -329,7 +329,7 @@ class InvoiceFacadeTest {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("2.0000")));
         facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN);
 
-        // Sin control de existencias (stock null): no se limita.
+        // Without stock tracking (stock null): it is not limited.
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(ITEMS.get(PRODUCT)));
         facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN);
 
@@ -350,7 +350,7 @@ class InvoiceFacadeTest {
         assertTrue(e.getMessage().contains("lines[2].quantity"), e.getMessage());
     }
 
-    // === Reserva de existencias al emitir ===
+    // === Stock reservation when issuing ===
 
     private static final UUID RESERVATION = com.sanigest.billing.messaging.InvoiceStockOutbox.reservationId(
         create(InvoiceReceiptType.CONSUMIDOR_FINAL).invoiceId());

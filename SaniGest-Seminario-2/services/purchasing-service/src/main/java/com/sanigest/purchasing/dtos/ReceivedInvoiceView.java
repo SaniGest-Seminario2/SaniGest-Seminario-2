@@ -5,10 +5,11 @@ import com.sanigest.purchasing.entity.ReceivedInvoice;
 import java.util.UUID;
 
 /**
- * Factura recibida con lo que ya hay de ella en la empresa.
+ * Received invoice with what the company already has of it.
  *
- * @param supplierId proveedor con el RNC del emisor; {@code null} si no está registrado
- * @param purchase compra, gasto o activo de ese proveedor con el mismo e-NCF; {@code null} si aún no se registra
+ * @param supplierId supplier with the issuer's RNC; {@code null} if it is not registered
+ * @param purchase that supplier's purchase, expense or asset with the same e-NCF; {@code null} if it is not
+ * registered yet
  */
 public record ReceivedInvoiceView(ReceivedInvoice invoice, UUID supplierId, PurchaseLink purchase) {
 

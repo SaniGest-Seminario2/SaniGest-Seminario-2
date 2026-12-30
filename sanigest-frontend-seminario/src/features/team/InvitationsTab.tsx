@@ -30,7 +30,7 @@ const MAX_PAGE = 10_000
 const EMAIL_MAX = 254
 const SKELETON_CARDS = 3
 
-/** "ALL" en la URL = Todas (sin filtro); sin parámetro = Pendientes. */
+/** "ALL" in the URL = all (without a filter); without the parameter = pending. */
 const STATUS_OPTIONS: readonly { value: InvitationStatus | 'ALL'; label: string }[] = [
   { value: 'PENDING', label: t('pendingOnes') },
   { value: 'ACCEPTED', label: t('acceptedOnes') },
@@ -51,7 +51,7 @@ type Dialog =
   | { kind: 'detail' | 'resend' | 'revoke'; invitation: InvitationDetailBody }
   | { kind: 'invite'; defaults?: { email: string; role: Role } }
 
-/** Filtros en la URL (como en Usuarios): sobreviven al recargar y se pueden compartir. */
+/** Filters in the URL (as in Usuarios): they survive reloading and can be shared. */
 function useInvitationFilters() {
   const [params, setParams] = useSearchParams()
   const rawStatus = params.get('status')
@@ -73,7 +73,7 @@ function useInvitationFilters() {
         if (isDefault) next.delete(key)
         else next.set(key, String(value))
       }
-      // Cambiar un filtro vuelve a la primera página.
+      // Changing a filter returns to the first page.
       if (!('page' in changes)) next.delete('page')
       return next
     })
@@ -208,7 +208,7 @@ export function InvitationsTab() {
           onClose={() => setDialog(null)}
           onSent={(sentTo) => {
             done({ variant: 'success', text: t('inviteSent', { email: sentTo }) })
-            // Para que se vea la invitación nueva.
+            // So that the new invitation is seen.
             if (!isPendingFilter) update({ status: 'PENDING' })
           }} />
       )}

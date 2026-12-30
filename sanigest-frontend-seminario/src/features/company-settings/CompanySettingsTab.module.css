@@ -1,6 +1,6 @@
 /*
- * Pestaña Configuración, calcada de la maqueta (pages/empresas.html, data-panel="configuracion"; styles/auth.css y
- * styles/main.css). Las subpestañas usan el componente `Tabs` de las pestañas principales (`.sg-equipo .sg-tabs`).
+ * Settings tab, traced from the mockup (pages/empresas.html, data-panel="configuracion"; styles/auth.css and
+ * styles/main.css). The subtabs use the `Tabs` component of the main tabs (`.sg-equipo .sg-tabs`).
  */
 
 /* `.sg-equipo > .sg-panel` */
@@ -8,18 +8,18 @@
   margin: 16px 0;
   padding: 26px;
 }
-/* `.sg-muted`: el `nav` va pegado al subtítulo. */
+/* `.sg-muted`: the `nav` goes right below the subtitle. */
 .panel > p.muted {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
   margin: 0 0 4px;
 }
 
-/* `.sg-form`: sin margen arriba para dejar 24px (los del `h3`) entre el `nav` y el título de la sección. */
+/* `.sg-form`: without a top margin so as to leave 24px (the `h3`'s) between the `nav` and the section's title. */
 .form {
   display: grid;
   gap: 16px;
-  /* Campos cortos: a todo el ancho del panel costaría leerlos. */
+  /* Short fields: at the panel's full width they would be hard to read. */
   max-width: 640px;
   margin: 0;
 }
@@ -34,18 +34,18 @@
   font-size: 17px;
   margin: 24px 0 16px;
 }
-/* `.form-grid`: una sola columna, etiqueta arriba y control abajo a todo el ancho. */
+/* `.form-grid`: a single column, label above and control below at full width. */
 .grid {
   display: grid;
   gap: 16px;
 }
-/* `.sg-form label` con una casilla: el texto arriba y la casilla debajo, centrada (como en la maqueta). */
+/* `.sg-form label` with a checkbox: the text above and the checkbox below, centered (as in the mockup). */
 .checkLabel {
   display: grid;
   gap: 7px;
   font-weight: 500;
 }
-/* Varias casillas de una misma lista, con el texto al lado. */
+/* Several checkboxes of the same list, with the text next to them. */
 .choices {
   border: 0;
   display: grid;
@@ -63,13 +63,13 @@
   font-size: var(--font-size-sm);
   margin: 0;
 }
-/* `.sg-muted` bajo Finanzas. */
+/* `.sg-muted` under Finanzas. */
 .note {
   color: var(--color-text-muted);
   margin: 16px 0 24px;
 }
 
-/* Indicador discreto en la píldora: rojo = errores, azul = cambios sin guardar. */
+/* Discreet indicator on the pill: red = errors, blue = unsaved changes. */
 .dot {
   display: inline-block;
   width: 6px;
@@ -84,7 +84,7 @@
 .dotDirty {
   background: var(--color-focus);
 }
-/* Sobre la píldora activa (fondo azul oscuro) el punto azul no se vería. */
+/* On the active pill (dark blue background) the blue dot would not be visible. */
 [aria-selected='true'] > .dotDirty {
   background: var(--color-white);
 }

@@ -5,7 +5,7 @@ import { apiUrl, server } from '@/test/server'
 import { createPayablesHandlers, PAYABLES_SEED, payableIdOf, resetPayablesMock } from './payables'
 import { resetSuppliersMock } from './suppliers'
 
-/** Fecha fija: el mock fecha sus datos y calcula la antigüedad respecto de ella. */
+/** Fixed date: the mock dates its data and calculates the aging relative to it. */
 const NOW = new Date('2026-12-23T15:00:00Z')
 const TODAY = '2026-12-23'
 

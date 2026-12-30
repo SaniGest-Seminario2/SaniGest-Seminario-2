@@ -34,12 +34,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC de compras, gastos y activos. El JWT ya fue validado por {@code GrpcAuthenticationInterceptor}
- * y el servicio llamante por {@code ServiceAuthenticationInterceptor}; aquí se reenvía ese mismo JWT a User, Company y
- * Catalog Service.
+ * gRPC entry layer of purchases, expenses and assets. The JWT was already validated by
+ * {@code GrpcAuthenticationInterceptor} and the calling service by {@code ServiceAuthenticationInterceptor}; here that
+ * same JWT is forwarded to User, Company and Catalog Service.
  * <p>
- * La solicitud contiene datos fiscales (NCF, importes, notas): nunca se registra ni su {@code toString()}. Solo IDs,
- * códigos y duración.
+ * The request contains fiscal data (NCF, amounts, notes): neither it nor its {@code toString()} is ever logged. Only
+ * IDs, codes and duration.
  */
 @Component
 public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImplBase {
@@ -70,7 +70,7 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
         this.metrics = metrics;
     }
 
-    /** La respuesta se emite después del commit (o es el registro ya creado con la misma clave). */
+    /** The response is emitted after the commit (or it is the document already created with the same key). */
     @Override
     public void createPurchase(CreatePurchaseRequest request, StreamObserver<PurchaseResponse> observer) {
         GrpcUnaryHandler.unary(log, CREATE, observer, () -> {
@@ -79,7 +79,7 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
         }, listener(CREATE, true));
     }
 
-    /** El texto de búsqueda no se registra. */
+    /** The search text is not logged. */
     @Override
     public void listPurchases(ListPurchasesRequest request, StreamObserver<ListPurchasesResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> {
@@ -88,7 +88,7 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
         }, listener(LIST, false));
     }
 
-    /** Ficha completa, con la versión que exige la edición. */
+    /** Full record, with the version that editing requires. */
     @Override
     public void getPurchase(GetPurchaseRequest request, StreamObserver<PurchaseResponse> observer) {
         GrpcUnaryHandler.unary(log, GET, observer, () -> {
@@ -101,7 +101,7 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
         }, listener(GET, false));
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
     @Override
     public void updatePurchase(UpdatePurchaseRequest request, StreamObserver<PurchaseResponse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE, observer, () -> {
@@ -121,7 +121,7 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
         }, listener(LIST_RECEPTIONS, false));
     }
 
-    /** La respuesta se emite después del commit (o es la recepción ya registrada con la misma clave). */
+    /** The response is emitted after the commit (or it is the receipt of goods already recorded with the same key). */
     @Override
     public void registerReception(RegisterReceptionRequest request, StreamObserver<RegisterReceptionResponse> observer) {
         GrpcUnaryHandler.unary(log, REGISTER_RECEPTION, observer, () -> {
@@ -141,7 +141,7 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
         }, listener(LIST_NOTES, false));
     }
 
-    /** La respuesta se emite después del commit (o es la nota ya registrada con la misma clave). */
+    /** The response is emitted after the commit (or it is the note already recorded with the same key). */
     @Override
     public void registerSupplierNote(RegisterSupplierNoteRequest request, StreamObserver<SupplierNote> observer) {
         GrpcUnaryHandler.unary(log, REGISTER_NOTE, observer, () -> {

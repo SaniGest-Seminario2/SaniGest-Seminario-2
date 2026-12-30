@@ -17,7 +17,7 @@ const UNCERTAIN = t('passwordUncertain')
 const MIN_LENGTH = 12
 const MAX_LENGTH = 128
 
-/** Mismos límites que la política del realm de Keycloak, que es quien decide. Los espacios cuentan: no se recortan. */
+/** Same limits as the policy of Keycloak's realm, which is the one that decides. Spaces count: they are not trimmed. */
 const schema = z.object({
   currentPassword: z.string().min(1, common('required')),
   newPassword: z.string().min(MIN_LENGTH, t('passwordMin', { min: MIN_LENGTH })).max(MAX_LENGTH, common('maxLength', { max: MAX_LENGTH })),
@@ -30,13 +30,13 @@ const schema = z.object({
 type Form = z.infer<typeof schema>
 
 type Props = {
-  /** Para que el gestor de contraseñas del navegador sepa qué cuenta actualizar. */
+  /** So that the browser's password manager knows which account to update. */
   email: string
   onClose: () => void
   onChanged: () => void
 }
 
-/** Montar solo mientras está abierto: así las contraseñas no quedan en memoria al cerrarlo. */
+/** Mount only while it is open: that way the passwords do not stay in memory when it is closed. */
 export function ChangePasswordDialog({ email, onClose, onChanged }: Props) {
   const [changePassword, { reset: forget }] = useChangePasswordMutation()
   const [notice, setNotice] = useState<string | null>(null)

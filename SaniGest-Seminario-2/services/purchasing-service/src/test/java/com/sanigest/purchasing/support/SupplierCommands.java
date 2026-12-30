@@ -6,7 +6,7 @@ import com.sanigest.purchasing.enums.SupplierPaymentTerm;
 import com.sanigest.purchasing.enums.SupplierStatus;
 import com.sanigest.purchasing.enums.SupplyType;
 
-/** Comandos de alta válidos para las pruebas. */
+/** Valid creation commands for the tests. */
 public final class SupplierCommands {
 
     public static final String CEDULA = "00113918205";

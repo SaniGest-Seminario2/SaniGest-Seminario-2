@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Adaptador gRPC de la conciliación bancaria. No registra descripciones, referencias ni importes. */
+/** gRPC adapter of the bank reconciliation. It does not log descriptions, references or amounts. */
 @Component
 public class ReconciliationGrpcService extends ReconciliationServiceGrpc.ReconciliationServiceImplBase {
 

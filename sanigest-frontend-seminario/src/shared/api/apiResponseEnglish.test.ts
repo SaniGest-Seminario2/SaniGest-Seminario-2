@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { getErrorMessage, parseFieldErrors, toApiError } from './apiResponse'
 
-// El idioma se fija al cargar los módulos: se elige antes de los `import`.
+// The language is set when the modules load: it is chosen before the `import`s.
 vi.hoisted(() => {
   vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
   vi.stubGlobal('localStorage', { getItem: () => 'en-US', setItem: () => {} })
@@ -18,7 +18,7 @@ describe('errores del servidor en inglés', () => {
     expect(error.fieldErrors).toEqual({ 'rows[3].taxId': 'Required', name: 'Must be 150 characters or fewer' })
     expect(parseFieldErrors(error.detail)).toEqual(error.fieldErrors)
     expect(error.codes).toEqual(['required', 'maxCharacters'])
-    // «Required» no dice nada sin su campo.
+    // «Required» says nothing without its field.
     expect(getErrorMessage(error)).toBe('Must be 150 characters or fewer')
   })
 

@@ -7,7 +7,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('common')
 
-/** Regreso al listado de origen, encima del título de una ficha. No se imprime. */
+/** Return to the list it came from, above a record's title. It is not printed. */
 export function BackLink({ to, children = t('backToList') }: { to: string; children?: ReactNode }) {
   return <Link to={to} className={styles.back}><Icon icon={faArrowLeft} />{children}</Link>
 }

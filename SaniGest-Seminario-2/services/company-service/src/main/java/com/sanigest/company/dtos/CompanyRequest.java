@@ -7,8 +7,8 @@ import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.validation.ValidCurrency;
 
 /**
- * El documento llega normalizado (solo dígitos); su validez depende del tipo de empresa y la comprueba
- * {@code CompanyTaxIdPolicy}.
+ * The document arrives normalized (digits only); its validity depends on the company type and
+ * {@code CompanyTaxIdPolicy} checks it.
  */
 public record CompanyRequest(
     @NotBlank(message = "Es obligatorio") @Size(max = 150, message = "Debe tener como máximo 150 caracteres") String name,

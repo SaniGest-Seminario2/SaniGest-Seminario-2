@@ -7,13 +7,13 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Evento a registrar en el outbox con sus metadatos de enrutamiento.
+ * Event to record in the outbox with its routing metadata.
  *
- * @param eventId       identificador del evento; debe coincidir con {@link DomainEvent#id()} del payload
- * @param aggregateType tipo del agregado que lo origina (p. ej. {@code SALES_INVOICE})
- * @param aggregateId   id del agregado
- * @param partitionKey  clave de partición de Kafka; nunca datos personales
- * @param payload       contrato del evento, que se serializa a JSON
+ * @param eventId       event identifier; must match the payload's {@link DomainEvent#id()}
+ * @param aggregateType type of the aggregate that originates it (e.g. {@code SALES_INVOICE})
+ * @param aggregateId   id of the aggregate
+ * @param partitionKey  Kafka partition key; never personal data
+ * @param payload       the event's contract, which is serialized to JSON
  */
 public record OutboxMessage(
     UUID eventId,
@@ -51,7 +51,7 @@ public record OutboxMessage(
         }
     }
 
-    /** Sin payload. */
+    /** No payload. */
     @Override
     public String toString() {
         return "OutboxMessage[eventId=" + eventId + ", eventType=" + eventType + ", eventVersion=" + eventVersion

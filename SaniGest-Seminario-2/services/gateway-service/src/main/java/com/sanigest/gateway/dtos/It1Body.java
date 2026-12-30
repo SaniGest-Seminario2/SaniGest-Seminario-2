@@ -3,8 +3,8 @@ package com.sanigest.gateway.dtos;
 import java.util.List;
 
 /**
- * Lo que el borrador del IT-1 toma de cada servicio ({@code /companies/{companyId}/reports/it1}). Dinero como texto decimal; lo que
- * falta es {@code null}. Las casillas las calcula el frontend (docs/tax-report-it1.md).
+ * What the IT-1 draft takes from each service ({@code /companies/{companyId}/reports/it1}). Money as decimal text; what is missing
+ * is {@code null}. The frontend calculates the boxes (docs/tax-report-it1.md).
  */
 public final class It1Body {
 
@@ -20,7 +20,7 @@ public final class It1Body {
         String exempt, String exemptByDestination, boolean mostlyServices, String itbis, String itbisWithheld, int drafts, Draft draft,
         String carriedCredit) {
 
-        /** Sin importes. */
+        /** No amounts. */
         @Override
         public String toString() {
             return "Sales[month=" + month + "]";
@@ -35,19 +35,19 @@ public final class It1Body {
     public record Purchases(String month, Split toCost, Split deductible, Split proportional, String leftOut, int drafts,
         Withheld withheld) {
 
-        /** Sin importes. */
+        /** No amounts. */
         @Override
         public String toString() {
             return "Purchases[month=" + month + "]";
         }
     }
 
-    /** Lo escrito a mano. Al guardar, lo ausente es cero y {@code savedAt} se ignora. */
+    /** What was entered by hand. When saving, what is absent is zero and {@code savedAt} is ignored. */
     public record Draft(String importItbis, String importItbisProportional, Integer adjustmentCount, String adjustmentAmount,
         String cardWithheld, String stateWithheld, String compensable, String previousCredit, String paymentsOnAccount,
         String compensations, String withholdingPaymentsOnAccount, String newCredit, String savedAt) {
 
-        /** Sin importes. */
+        /** No amounts. */
         @Override
         public String toString() {
             return "Draft[savedAt=" + savedAt + "]";

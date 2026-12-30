@@ -1,7 +1,8 @@
--- Panel de plataforma (docs/platform-panel.md). Idempotente; se ejecuta en cada arranque despues de la DDL de Hibernate.
+-- Platform panel (docs/platform-panel.md). Idempotent; it runs on each startup after Hibernate's DDL.
 
--- Quien de SaniGest consulto que, cuando y por que. Solo insercion, como audit_events Sin FK: el
--- registro sobrevive a la empresa, y por eso guarda tambien el correo y el nombre de ese momento.
+-- Who from SaniGest looked at what, when and why. Insert only, like audit_events. Without an FK:
+-- the record outlives the company, which is why it also stores the email and the name of that
+-- moment.
 CREATE TABLE IF NOT EXISTS platform_accesses (
     id             uuid         PRIMARY KEY,
     occurred_at    timestamptz  NOT NULL,
@@ -44,7 +45,7 @@ CREATE TRIGGER trg_platform_accesses_no_truncate
     BEFORE TRUNCATE ON platform_accesses
     FOR EACH STATEMENT EXECUTE FUNCTION platform_accesses_reject_change();
 
--- Ultima vez que alguien uso cada empresa (CompanyActivity). Aproximada: se actualiza cada pocos minutos.
+-- Last time someone used each company (CompanyActivity). Approximate: it is updated every few minutes.
 CREATE TABLE IF NOT EXISTS company_activity (
     company_id   bigint      PRIMARY KEY REFERENCES companies (id) ON DELETE CASCADE,
     last_used_at timestamptz NOT NULL

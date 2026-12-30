@@ -7,26 +7,26 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Delivery Worker ({@code notification.delivery.*}). Se valida al arrancar: una configuración incoherente impide iniciar
- * el servicio en lugar de entregar con garantías degradadas. La compatibilidad del lease con los timeouts SMTP
- * ({@code spring.mail.properties.mail.smtp.*}) la comprueba {@code NotificationDeliveryConfiguration}.
+ * Delivery Worker ({@code notification.delivery.*}). It is validated on startup: an inconsistent configuration prevents
+ * starting the service instead of delivering with degraded guarantees. {@code NotificationDeliveryConfiguration} checks
+ * the lease's compatibility with the SMTP timeouts ({@code spring.mail.properties.mail.smtp.*}).
  *
- * @param enabled                {@code false} por defecto: sin worker ni scheduler hasta habilitarlo explícitamente
- *                               (compose.yml lo habilita en desarrollo). Kafka e Inbox funcionan igual.
- * @param pollInterval           espera entre el final de una ronda y el inicio de la siguiente (fixed delay)
- * @param batchSize              máximo de notificaciones reclamadas por ronda; nunca supera la capacidad libre
- * @param maxConcurrency         entregas simultáneas por instancia (hilos del executor y conexiones SMTP)
- * @param leaseDuration          validez de una reclamación; al vencer se recupera según haya empezado o no el envío
- * @param maxAttempts            reclamaciones máximas por notificación antes de FAILED
- * @param initialBackoff         espera base del primer reintento
- * @param maxBackoff             espera máxima entre reintentos
- * @param retryAmbiguousDelivery {@code false}: un resultado SMTP ambiguo queda DELIVERY_UNKNOWN (prioriza no duplicar,
- *                               a costa de que el correo pueda no haber llegado). {@code true} lo reintenta (puede
- *                               duplicar el correo de invitación).
- * @param shutdownTimeout        espera máxima, al apagar, de las entregas en curso
- * @param cleanupEnabled         limpieza periódica del material cifrado retirado (independiente del worker)
- * @param cleanupInterval        espera entre rondas de limpieza
- * @param cleanupBatchSize       payloads limpiados como máximo por ronda
+ * @param enabled                {@code false} by default: no worker or scheduler until it is explicitly enabled
+ *                               (compose.yml enables it in development). Kafka and Inbox work the same.
+ * @param pollInterval           wait between the end of one round and the start of the next (fixed delay)
+ * @param batchSize              maximum notifications claimed per round; it never exceeds the free capacity
+ * @param maxConcurrency         simultaneous deliveries per instance (executor threads and SMTP connections)
+ * @param leaseDuration validity of a claim; once it expires it is recovered depending on whether sending had started
+ * @param maxAttempts            maximum claims per notification before FAILED
+ * @param initialBackoff         base wait of the first retry
+ * @param maxBackoff             maximum wait between retries
+ * @param retryAmbiguousDelivery {@code false}: an ambiguous SMTP result ends as DELIVERY_UNKNOWN (it prioritizes not
+ * duplicating, at the cost that the email may not have arrived). {@code true} retries it (it may
+ *                               duplicate the invitation email).
+ * @param shutdownTimeout        maximum wait, on shutdown, for the deliveries in progress
+ * @param cleanupEnabled         periodic cleanup of the withdrawn encrypted material (independent of the worker)
+ * @param cleanupInterval        wait between cleanup rounds
+ * @param cleanupBatchSize       maximum payloads cleaned per round
  */
 @ConfigurationProperties("notification.delivery")
 public record NotificationDeliveryProperties(
@@ -46,11 +46,11 @@ public record NotificationDeliveryProperties(
 ) {
 
     public static final int MAX_BATCH_SIZE = 200;
-    /** Conexiones SMTP y transacciones simultáneas por instancia: también acota el pool de PostgreSQL usado. */
+    /** Simultaneous SMTP connections and transactions per instance: it also bounds the PostgreSQL pool used. */
     public static final int MAX_CONCURRENCY = 16;
     public static final int MAX_ATTEMPTS = 20;
     public static final int MAX_CLEANUP_BATCH_SIZE = 1000;
-    /** Margen mínimo del lease: el envío SMTP más lento posible cabe dos veces. */
+    /** Minimum margin of the lease: the slowest possible SMTP send fits twice. */
     public static final int LEASE_SAFETY_FACTOR = 2;
 
     public NotificationDeliveryProperties {
@@ -67,23 +67,23 @@ public record NotificationDeliveryProperties(
         if (maxBackoff.compareTo(initialBackoff) < 0) {
             throw invalid("max-backoff debe ser mayor o igual que initial-backoff");
         }
-        // Al apagar, las entregas en curso deben poder terminar antes de que venza su lease.
+        // On shutdown, the deliveries in progress must be able to finish before their lease expires.
         if (shutdownTimeout.compareTo(leaseDuration) >= 0) {
             throw invalid("shutdown-timeout debe ser menor que lease-duration");
         }
     }
 
     /**
-     * Notificaciones que pueden reclamarse ahora: nunca más que los huecos libres del executor, para que cada una empiece
-     * a procesarse de inmediato y no venza su lease esperando turno.
+     * Notifications that can be claimed now: never more than the executor's free slots, so that each one starts being
+     * processed immediately and its lease does not expire while waiting its turn.
      */
     public int claimLimit(int freeSlots) {
         return Math.max(0, Math.min(batchSize, freeSlots));
     }
 
     /**
-     * Comprueba que el lease cubre {@value #LEASE_SAFETY_FACTOR} veces el peor caso de un envío SMTP (conexión + lectura
-     * + escritura). El lease no sustituye a esos timeouts: solo debe ser mayor que ellos.
+     * Checks that the lease covers {@value #LEASE_SAFETY_FACTOR} times the worst case of an SMTP send (connection + read
+     * + write). The lease does not replace those timeouts: it only has to be longer than them.
      */
     public void requireLeaseCovers(Duration smtpWorstCase) {
         Objects.requireNonNull(smtpWorstCase, "smtpWorstCase");

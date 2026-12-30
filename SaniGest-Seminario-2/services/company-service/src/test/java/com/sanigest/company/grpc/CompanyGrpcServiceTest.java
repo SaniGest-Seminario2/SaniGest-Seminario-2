@@ -28,7 +28,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.security.oauth2.jwt.Jwt;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 
-/** Errores de CreateCompany: códigos preservados y ninguna persistencia si falla la identidad. */
+/** CreateCompany errors: codes preserved and no persistence if the identity fails. */
 class CompanyGrpcServiceTest {
 
     private final CompanyService service = mock(CompanyService.class);

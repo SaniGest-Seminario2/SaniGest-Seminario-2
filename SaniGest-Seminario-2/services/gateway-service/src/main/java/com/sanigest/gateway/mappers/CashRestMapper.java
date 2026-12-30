@@ -25,8 +25,9 @@ import java.time.Instant;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de caja. En REST los enums van sin prefijo ({@code OPEN}); en el contrato, con él. Un valor
- * desconocido en la respuesta indica contratos desalineados (INTERNAL). Los campos vacíos del contrato van {@code null}.
+ * REST ↔ gRPC translation of the cash register. In REST enums have no prefix ({@code OPEN}); in the contract, they do.
+ * An unknown value in the response means misaligned contracts (INTERNAL). The contract's empty fields go as
+ * {@code null}.
  */
 public final class CashRestMapper {
 

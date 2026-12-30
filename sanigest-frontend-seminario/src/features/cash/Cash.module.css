@@ -1,6 +1,6 @@
-/* `#caja` de la maqueta (pages/caja.html y styles/main.css): `#estado-caja`, `.cliente-indicadores` (Indicators),
-   `.factura-panel` (#panel-turno, #editor-cobro, #recibo-caja), `.factura-seccion`, `.factura-articulo.form-grid
-   .factura-general`, `.factura-notas`, `.factura-totales` y `.modal-acciones`. */
+/* `#caja` of the mockup (pages/caja.html and styles/main.css): `#estado-caja`, `.cliente-indicadores`
+   (Indicators), `.factura-panel` (#panel-turno, #editor-cobro, #recibo-caja), `.factura-seccion`,
+   `.factura-articulo.form-grid .factura-general`, `.factura-notas`, `.factura-totales` and `.modal-acciones`. */
 
 /* `#estado-caja`. */
 .status {
@@ -35,7 +35,7 @@
   margin-top: 16px;
 }
 
-/* `.factura-articulo.form-grid.factura-general`: dos columnas. */
+/* `.factura-articulo.form-grid.factura-general`: two columns. */
 .tender {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -58,7 +58,7 @@
   resize: vertical;
 }
 
-/* `.factura-totales` y `#totales-cobro > div`. */
+/* `.factura-totales` and `#totales-cobro > div`. */
 .totals {
   max-width: 420px;
   margin: 0 0 0 auto;
@@ -83,7 +83,7 @@
   font-size: var(--font-size-sm);
 }
 
-/* Diferencia del arqueo: verde si cuadra, rojo si falta y ámbar si sobra. */
+/* Difference of the count: green if it balances, red if it is short and amber if it is over. */
 .even {
   color: var(--color-success-text, #18734a);
 }
@@ -98,7 +98,7 @@
   margin: 12px 0 0;
 }
 
-/* Duración del turno: control deslizante y casilla. */
+/* Duration of the shift: slider and input box. */
 .duration {
   display: flex;
   align-items: center;
@@ -126,7 +126,7 @@
   flex-wrap: wrap;
 }
 
-/* Recibo y cierre: lista de pares. */
+/* Receipt and closing: list of pairs. */
 .receipt {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -141,7 +141,7 @@
   font-weight: 500;
 }
 
-/* Historial del turno. */
+/* History of the shift. */
 .history {
   list-style: none;
   margin: 0;
@@ -174,7 +174,7 @@
   }
 }
 
-/* Medios del recibo: uno por línea, con su cobro de factura `REC-…` como dato secundario. */
+/* Payment methods of the receipt: one per line, with its invoice payment `REC-…` as secondary data. */
 .tenders {
   margin: 0;
   padding: 0;

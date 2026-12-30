@@ -6,11 +6,11 @@ import java.util.Objects;
 import com.sanigest.notification.enums.RenderingFailure;
 
 /**
- * No se pudo preparar el contenido de una notificación. Uso interno: nunca se expone por HTTP ni gRPC.
+ * A notification's content could not be prepared. Internal use: it is never exposed over HTTP or gRPC.
  * <p>
- * El mensaje es fijo por {@link RenderingFailure}: no incluye tokens, enlaces, HTML, texto renderizado, correos ni
- * nombres de empresa. No se encadena la causa (excepciones de Thymeleaf, SpEL o Jackson pueden citar fragmentos del
- * contenido) y no se captura la traza de pila de los llamadores para no inflar logs.
+ * The message is fixed per {@link RenderingFailure}: it does not include tokens, links, HTML, rendered text, emails
+ * or company names. The cause is not chained (Thymeleaf, SpEL or Jackson exceptions may quote fragments of the
+ * content) and the callers' stack trace is not captured so as not to bloat the logs.
  */
 public class NotificationRenderingException extends RuntimeException {
 
@@ -34,12 +34,12 @@ public class NotificationRenderingException extends RuntimeException {
         return failure;
     }
 
-    /** {@code true} solo si el motivo puede corregirse sin tocar la notificación (p. ej. clave no provisionada). */
+    /** {@code true} only if the reason can be fixed without touching the notification (e.g. key not provisioned). */
     public boolean retryable() {
         return retryable;
     }
 
-    /** Motivo del descifrado cuando {@link #failure()} es {@link RenderingFailure#INVITATION_DECRYPTION_FAILED}. */
+    /** Reason of the decryption when {@link #failure()} is {@link RenderingFailure#INVITATION_DECRYPTION_FAILED}. */
     public DecryptionFailure decryptionFailure() {
         return decryptionFailure;
     }

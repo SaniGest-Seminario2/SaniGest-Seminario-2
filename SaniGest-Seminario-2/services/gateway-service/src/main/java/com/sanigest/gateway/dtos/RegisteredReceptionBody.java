@@ -1,4 +1,4 @@
 package com.sanigest.gateway.dtos;
 
-/** La recepción registrada y cómo queda la compra. */
+/** The recorded receipt of goods and how the purchase stands. */
 public record RegisteredReceptionBody(ReceptionBody reception, PurchaseReceptionsBody purchase) {}

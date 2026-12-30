@@ -10,13 +10,13 @@ const doc = translator('documents')
 type Props = {
   control: Control<{ taxes: AddedTaxesFormValues }>
   label: string
-  /** Importe sin ITBIS, para sugerir la propina. */
+  /** Amount without ITBIS, to suggest the tip. */
   net: string
-  /** Rejilla del formulario. */
+  /** The form's grid. */
   className: string
 }
 
-/** Propina legal, selectivo y otros impuestos. Casi ningún documento los trae: quedan plegados. */
+/** Legal tip, selective tax and other taxes. Almost no document carries them: they stay collapsed. */
 export function AddedTaxesFields({ control, label, net, className }: Props) {
   const added = useWatch({ control, name: 'taxes.added' })
   const tipHint = toCents(net) > 0n ? doc('tipHint', { amount: formatMoney(fromCents(percentOf(toCents(net), '10'))) }) : undefined

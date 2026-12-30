@@ -20,7 +20,7 @@ import { balancesMatch, cashFlowRows, incomeRows, statementCsv, type StatementRo
 import type { CashFlow, IncomeStatement } from './model/types'
 import { BALANCES_DIFFER, NO_BALANCES } from './model/texts'
 
-/** Reportes financieros sobre las rutas reales, con su mock. Hoy: miércoles 23/12/2026 (23 días de mes). */
+/** Financial reports on the real routes, with their mock. Today: Wednesday 23/12/2026 (23 days of the month). */
 
 const NOW = new Date('2026-12-23T15:00:00Z')
 const READ = ['REPORTS_READ', 'FINANCE_READ']
@@ -180,7 +180,7 @@ describe('filas de los reportes', () => {
   it('detecta cuándo los saldos no explican la variación', () => {
     expect(balancesMatch(flow())).toBe(true)
     expect(balancesMatch(flow({ closingBalance: '90.00' }))).toBe(false)
-    // En descubierto: de -30 a -80 son -50.
+    // Overdrawn: from -30 to -80 is -50.
     expect(balancesMatch(flow({ net: '-50.00', openingBalance: '-30.00', closingBalance: '-80.00' }))).toBe(true)
     expect(balancesMatch(flow({ openingBalance: null, closingBalance: null }))).toBe(true)
   })

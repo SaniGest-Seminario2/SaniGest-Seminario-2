@@ -3,7 +3,7 @@ import { CASH_SALES_TITLE, CASH_REFUNDS_TITLE } from './model/texts'
 import type { CashDocument, CashSessionDetail } from './model/types'
 import styles from './Cash.module.css'
 
-/** Lo que cambió el efectivo del turno sin ser un cobro. No muestra nada si no hay. */
+/** What changed the shift's cash without being a collection. It shows nothing if there is none. */
 export function CashDocuments({ session }: { session: CashSessionDetail }) {
   return (
     <>

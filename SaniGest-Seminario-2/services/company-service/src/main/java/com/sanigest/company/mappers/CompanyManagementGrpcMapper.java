@@ -43,14 +43,15 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * Traducción de las operaciones de gestión entre Protobuf y el modelo interno. Solo valida la forma (ids positivos,
- * UUID canónicos, enums reconocidos, paginación acotada) y acumula todos los problemas como {@code campo: mensaje}.
- * Nunca incluye en los mensajes los valores recibidos ni autoriza nada.
+ * Translation of the management operations between Protobuf and the internal model. It only validates the form
+ * (positive ids, canonical UUIDs, recognized enums, bounded pagination) and accumulates all the problems as
+ * {@code campo: mensaje}.
+ * It never includes the received values in the messages or authorizes anything.
  */
 @Component
 public class CompanyManagementGrpcMapper {
 
-    // ---------------------------------------------------------------- solicitudes
+    // ---------------------------------------------------------------- requests
 
     public Long companyId(long companyId) {
         var errors = new Errors();
@@ -64,7 +65,7 @@ public class CompanyManagementGrpcMapper {
         return errors.uuid("invitationId", invitationId);
     }
 
-    /** Invitación sin empresa en la ruta (operaciones del destinatario, como rechazarla). */
+    /** Invitation without a company in the route (the recipient's operations, such as declining it). */
     public UUID invitationId(String invitationId) {
         var errors = new Errors();
         UUID id = errors.uuid("invitationId", invitationId);
@@ -255,7 +256,7 @@ public class CompanyManagementGrpcMapper {
         return new MemberQuery(page, status, role, request.getQuery());
     }
 
-    // ---------------------------------------------------------------- respuestas
+    // ---------------------------------------------------------------- responses
 
     public CompanyResponse toResponse(Company company) {
         return CompanyResponse.newBuilder().setId(company.getId()).setName(company.getName())
@@ -283,7 +284,7 @@ public class CompanyManagementGrpcMapper {
             .setJoinedAt(toTimestamp(m.joinedAt())).setUpdatedAt(toTimestamp(m.updatedAt())).build();
     }
 
-    /** Membresía más perfil; sin perfil (User Service no respondió o el usuario no existe) los campos quedan ausentes. */
+    /** Membership plus profile; without a profile (User Service did not respond or the user does not exist) the fields are absent. */
     public MembershipResponse toResponse(MemberView member) {
         MembershipResponse base = toResponse(member.membership());
         MemberProfile profile = member.profile();
@@ -366,7 +367,7 @@ public class CompanyManagementGrpcMapper {
             .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()).build();
     }
 
-    // ---------------------------------------------------------------- tipos auxiliares
+    // ---------------------------------------------------------------- auxiliary types
 
     public record Target(Long companyId, UUID id) {}
 
@@ -374,13 +375,13 @@ public class CompanyManagementGrpcMapper {
 
     public record PermissionsQuery(Long companyId, List<CompanyPermission> permissions) {}
 
-    /** {@code reason}: solo al reabrir. */
+    /** {@code reason}: only when reopening. */
     public record MonthRequest(Long companyId, YearMonth month, String reason) {}
 
-    /** {@code form} y {@code filedOn}: solo los que pide la operación. */
+    /** {@code form} and {@code filedOn}: only the ones the operation asks for. */
     public record FilingRequest(Long companyId, YearMonth month, TaxForm form, LocalDate filedOn) {}
 
-    /** Acumula errores de forma, ordenados por campo, y los lanza juntos como INVALID_ARGUMENT. */
+    /** Accumulates form errors, sorted by field, and throws them together as INVALID_ARGUMENT. */
     public static final class Errors {
         private static final Pattern MONTH = Pattern.compile("20\\d{2}-(0[1-9]|1[0-2])");
 

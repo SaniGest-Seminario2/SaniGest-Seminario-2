@@ -6,11 +6,11 @@ import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { inactiveCustomerNote, inactiveProductNote } from './model/schemas'
 import styles from './InvoiceForm.module.css'
 
-/** 404 (ya no existe) o `INACTIVE`: el servidor rechazará el documento con ese cliente o producto. */
+/** 404 (it no longer exists) or `INACTIVE`: the server will reject the document with that customer or product. */
 const isGone = (status: string | undefined, error: unknown) =>
   status === 'INACTIVE' || (typeof error === 'object' && error !== null && 'status' in error && error.status === 404)
 
-/** El documento guardó un cliente que ya no está activo: se muestra su nombre guardado y se pide cambiarlo. */
+/** The document stored a customer that is no longer active: its stored name is shown and changing it is requested. */
 export function InactiveCustomerNote({ companyId, id, name }: { companyId: number; id: string; name: string }) {
   const canRead = usePermission('CUSTOMERS_READ')
   const { data, error } = useGetCustomerQuery(canRead ? { companyId, id } : skipToken)

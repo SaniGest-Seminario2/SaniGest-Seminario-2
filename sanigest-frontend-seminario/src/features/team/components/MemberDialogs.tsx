@@ -26,7 +26,7 @@ type BaseProps = {
   onClose: () => void
 }
 
-/** Tras un 404/409/504 la lista quedó desactualizada: se vuelve a pedir (sin repetir la acción). */
+/** After a 404/409/504 the list became outdated: it is requested again (without repeating the action). */
 function useActionError() {
   const dispatch = useAppDispatch()
   const [error, setError] = useState<string | null>(null)
@@ -41,7 +41,7 @@ function useActionError() {
   }
 }
 
-/** Textos de las acciones en el detalle (los de la maqueta: la baja se llama "Retirar acceso"). */
+/** Texts of the actions in the detail (the mockup's: removal is called "Retirar acceso"). */
 const MEMBER_ACTION_LABELS: Record<MemberAction, string> = {
   changeRole: t('changeRole'),
   suspend: t('suspend'),
@@ -50,7 +50,7 @@ const MEMBER_ACTION_LABELS: Record<MemberAction, string> = {
   transferOwnership: t('transferOwnership'),
 }
 
-/** `<dialog id="detalle">` de la maqueta: datos del miembro y, debajo, sus acciones según la política. */
+/** `<dialog id="detalle">` of the mockup: the member's data and, below, their actions according to the policy. */
 export function MemberDetailModal({ companyId, member, display, actions, onAction, onClose }: BaseProps & {
   actions: readonly MemberAction[]
   onAction: (action: MemberAction) => void

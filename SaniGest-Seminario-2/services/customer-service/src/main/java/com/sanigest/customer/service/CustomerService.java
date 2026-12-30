@@ -27,13 +27,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Persistencia de clientes. No hace llamadas remotas: la identidad y la autorización las resuelve {@link CustomerFacade}
- * antes de abrir la transacción.
+ * Customer persistence. It makes no remote calls: {@link CustomerFacade} resolves identity and authorization before
+ * opening the transaction.
  */
 @Service
 public class CustomerService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
     public static final String NOT_FOUND = "El cliente no existe en la empresa";
     static final String DUPLICATE_TAX_ID = "Ya existe un cliente con ese documento en la empresa";
 
@@ -46,8 +46,9 @@ public class CustomerService {
     }
 
     /**
-     * La comprobación previa da un mensaje claro en el caso habitual; el índice único parcial
-     * {@code uk_customers_company_tax_id} es la garantía ante dos altas concurrentes con el mismo documento.
+     * The prior check gives a clear message in the usual case; the partial unique index
+     * {@code uk_customers_company_tax_id} is the guarantee against two concurrent creations with the same
+     * document.
      */
     @Transactional
     public Customer create(CreateCustomerCommand command, UUID actorId) {
@@ -62,11 +63,12 @@ public class CustomerService {
     }
 
     /**
-     * Alta de varios clientes en una transacción, omitiendo los que ya existen: el mismo documento o, sin documento, el
-     * mismo nombre. Un cliente repetido dentro de {@code rows} se registra una vez. Las importaciones de una empresa se
-     * serializan: repetir una que aún no terminó tampoco duplica.
+     * Creation of several customers in one transaction, skipping those that already exist: the same document or,
+     * without a document, the same name. A customer repeated within {@code rows} is recorded once. A company's imports
+     * are
+     * serialized: repeating one that has not finished yet does not duplicate either.
      *
-     * @param validateOnly comprueba sin registrar nada
+     * @param validateOnly checks without recording anything
      */
     @Transactional
     public ImportResult importAll(long companyId, List<CreateCustomerCommand> rows, UUID actorId,
@@ -90,7 +92,7 @@ public class CustomerService {
         return new ImportResult(rows.size() - existing.size(), existing);
     }
 
-    /** Los que tienen alguno de los documentos (solo dígitos) o de los nombres (sin distinguir mayúsculas). */
+    /** The ones that have any of the documents (digits only) or of the names (ignoring case). */
     @Transactional(readOnly = true)
     public List<Customer> find(long companyId, List<String> taxIds, List<String> names) {
         return repository.findMatching(companyId, taxIds, names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList());
@@ -100,7 +102,7 @@ public class CustomerService {
         return row.fullName().toLowerCase(Locale.ROOT);
     }
 
-    /** Las facturas ya emitidas conservan los datos con los que se emitieron. */
+    /** Already issued invoices keep the data they were issued with. */
     @Transactional
     public Customer update(UpdateCustomerCommand command) {
         var values = command.values();
@@ -131,7 +133,7 @@ public class CustomerService {
         return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 
-    /** Página ya convertida con {@code mapper} dentro de la transacción. Desempata por {@code id}. */
+    /** Page already converted with {@code mapper} within the transaction. It breaks ties by {@code id}. */
     @Transactional(readOnly = true)
     public <T> CustomerPage<T> list(CustomerQuery query, Function<Customer, T> mapper) {
         Sort sort = query.sort() == CustomerSort.CREATED_AT_DESC

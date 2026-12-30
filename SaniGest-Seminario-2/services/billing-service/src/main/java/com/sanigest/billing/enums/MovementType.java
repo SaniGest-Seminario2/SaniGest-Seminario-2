@@ -1,6 +1,6 @@
 package com.sanigest.billing.enums;
 
-/** Una transferencia interna mueve dinero entre cuentas propias: se lista, pero no es ingreso ni egreso. */
+/** An internal transfer moves money between the company's own accounts: it is listed, but it is neither income nor expense. */
 public enum MovementType {
     INCOME, EXPENSE, INTERNAL_TRANSFER
 }

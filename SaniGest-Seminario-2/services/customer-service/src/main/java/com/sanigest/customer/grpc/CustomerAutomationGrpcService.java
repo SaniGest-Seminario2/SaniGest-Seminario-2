@@ -19,9 +19,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Datos de un cliente para las tareas programadas de otros servicios. La respuesta es SENSIBLE: no se registra.
- * <b>Sin usuario</b>: la única autorización es la matriz {@code service-auth}, que solo admite a Billing Service. No añadir aquí
- * nada que un usuario pueda pedir.
+ * A customer's data for other services' scheduled tasks. The response is SENSITIVE: it is not logged. <b>No user</b>: the only
+ * authorization is the {@code service-auth} matrix, which only allows Billing Service. Do not add here anything a user could
+ * request.
  */
 @Component
 public class CustomerAutomationGrpcService extends CustomerAutomationServiceGrpc.CustomerAutomationServiceImplBase {

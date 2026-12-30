@@ -3,8 +3,8 @@ package com.sanigest.gateway.dtos;
 import java.util.List;
 
 /**
- * Página del listado ({@code page} en base 0) más {@code summary}, calculado sobre el filtro completo; {@code null} si el
- * usuario no tiene {@code SALES_READ}.
+ * Page of the list ({@code page} 0-based) plus {@code summary}, calculated over the full filter; {@code null} if the user
+ * does not have {@code SALES_READ}.
  */
 public record InvoicePageBody(
     List<InvoiceListItemBody> items,

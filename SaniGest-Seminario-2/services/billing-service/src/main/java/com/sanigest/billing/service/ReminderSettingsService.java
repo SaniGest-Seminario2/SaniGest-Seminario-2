@@ -12,7 +12,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Días en que cada empresa envía sus recordatorios automáticos, y hasta qué día se procesaron. */
+/** Days on which each company sends its automatic reminders, and up to which day they were processed. */
 @Service
 public class ReminderSettingsService {
 
@@ -29,7 +29,7 @@ public class ReminderSettingsService {
         return repository.findById(companyId).map(ReminderSettings::getDays).orElse(List.of());
     }
 
-    /** @param days ya validados; vacío los desactiva */
+    /** @param days already validated; empty turns them off */
     @Transactional
     public List<Integer> update(long companyId, List<Integer> days, UUID actorId, LocalDate today) {
         var settings = repository.findById(companyId).orElseGet(() -> new ReminderSettings(companyId));
@@ -42,7 +42,7 @@ public class ReminderSettingsService {
         return repository.findPending(today);
     }
 
-    /** Días elegidos y último día procesado; vacío si se desactivaron. */
+    /** Chosen days and last processed day; empty if they were turned off. */
     public record Schedule(List<Integer> days, LocalDate checkedOn) {}
 
     @Transactional(readOnly = true)

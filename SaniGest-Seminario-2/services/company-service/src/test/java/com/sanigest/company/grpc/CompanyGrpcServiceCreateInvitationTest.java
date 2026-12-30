@@ -38,8 +38,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 
 /**
- * CreateInvitation en la capa gRPC: delega en la fachada existente (identidad fuera de la transacción) y en
- * CompanyInvitationService (reglas de negocio, aquí simulado). Comprueba traducción, códigos y terminación.
+ * CreateInvitation in the gRPC layer: it delegates to the existing facade (identity outside the
+ * transaction) and to CompanyInvitationService (business rules, simulated here). It checks translation,
+ * codes and termination.
  */
 class CompanyGrpcServiceCreateInvitationTest {
 
@@ -203,7 +204,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         return observer;
     }
 
-    /** Registra el orden de las señales para verificar que hay exactamente una terminación. */
+    /** Records the order of the signals to verify there is exactly one termination. */
     private static final class RecordingObserver implements StreamObserver<CompanyInvitationResponse> {
         final List<String> events = new ArrayList<>();
         CompanyInvitationResponse value;

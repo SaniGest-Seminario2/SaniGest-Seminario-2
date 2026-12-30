@@ -18,9 +18,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 /**
- * Canal gRPC hacia Company Service. Cada llamada lleva la credencial client credentials del Gateway
- * ({@code x-service-authorization}) y el header {@code authorization} original del usuario, sin modificar.
- * Transporte según {@code sanigest.grpc.tls}.
+ * gRPC channel to Company Service. Each call carries the Gateway's client credentials
+ * ({@code x-service-authorization}) and the user's original {@code authorization} header, unmodified.
+ * Transport according to {@code sanigest.grpc.tls}.
  */
 @Configuration
 @Import(ServiceClientCredentialsConfig.class)

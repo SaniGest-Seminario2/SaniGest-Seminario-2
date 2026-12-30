@@ -19,8 +19,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
- * Coordina la pasarela con {@link SubscriptionService}: leer → cobrar <b>sin</b> transacción → aplicar. Si el proceso
- * cae después de cobrar, repetir la operación usa la misma clave y no cobra dos veces.
+ * Coordinates the gateway with {@link SubscriptionService}: read → charge <b>without</b> a transaction → apply. If
+ * the process crashes after charging, repeating the operation uses the same key and does not charge twice.
  */
 @Component
 public class SubscriptionBilling {
@@ -72,7 +72,7 @@ public class SubscriptionBilling {
         service.returnAssistantQuestion(companyId, actorId);
     }
 
-    /** Un fallo en una empresa no detiene a las demás; se reintenta en la siguiente ronda con la misma clave. */
+    /** A failure in one company does not stop the others; it is retried in the next round with the same key. */
     public void renewDue() {
         if (gateway == null) {
             return;
@@ -87,7 +87,7 @@ public class SubscriptionBilling {
         }
     }
 
-    /** Avisos de vencimiento. Sin pasarela no hay: nada se bloquea y nadie podría pagar. */
+    /** Expiry notices. Without a gateway there are none: nothing is blocked and nobody could pay. */
     public void notifyDue() {
         if (gateway == null) {
             return;

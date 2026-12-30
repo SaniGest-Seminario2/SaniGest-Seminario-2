@@ -17,13 +17,14 @@ import {
 } from './support'
 
 /**
- * Backend simulado de productos y servicios, fiel al contrato de docs/api/products.md: para los tests (MSW en
- * Node) y, con VITE_MOCK_PRODUCTS, en el navegador. Guarda lo editable y las existencias de cada artículo; el listado,
- * el resumen y los valores calculados se derivan de ahí. Cada empresa arranca con los 6 artículos de la maqueta y
- * {@link PRODUCTS_SEED_EXTRA} más, siempre los mismos.
+ * Simulated products and services backend, faithful to the contract of docs/api/products.md: for the tests (MSW in
+ * Node) and, with VITE_MOCK_PRODUCTS, in the browser. It stores what is editable and the stock of each item; the list,
+ * the summary and the calculated values are derived from there. Each company starts with the mockup's 6 items and
+ * {@link PRODUCTS_SEED_EXTRA} more, always the same.
  *
- * No conoce los proveedores (son de la API real): `mainSupplierName` es siempre `null`. Tampoco la configuración de la
- * empresa: admite en las cantidades el máximo de decimales configurable.
+ * It does not know the suppliers (they belong to the real API): `mainSupplierName` is always `null`. Nor the company's
+ * settings:
+ * in the quantities it accepts the maximum configurable number of decimals.
  */
 
 const MOCK_CREATED_BY = '00000000-0000-4000-8000-00000000700a'
@@ -49,7 +50,7 @@ type StoredProduct = Omit<CreateProductRequest, 'initialStock' | 'sku'> & {
 }
 
 const store = new Map<number, StoredProduct[]>()
-/** Ajustes por empresa: el resultado por clave de idempotencia y sus movimientos, del más antiguo al más reciente. */
+/** Adjustments per company: the result by idempotency key and its movements, from oldest to most recent. */
 type Adjustments = { byKey: Map<string, StockAdjustment>; movements: (StockMovement & { productId: string; before: string })[] }
 const adjustments = new Map<number, Adjustments>()
 
@@ -59,7 +60,7 @@ function adjustmentsOf(companyId: number): Adjustments {
   return current
 }
 
-/** Aplica un ajuste con las reglas del servidor; los errores usan las rutas del contrato. */
+/** Applies an adjustment with the server's rules; the errors use the contract's paths. */
 function adjustStock(companyId: number, key: string, body: AdjustStockRequest): { errors: string[] } | { result: StockAdjustment } {
   const current = adjustmentsOf(companyId)
   const repeated = current.byKey.get(key)
@@ -101,7 +102,7 @@ export function stockStatusOf(currentStock: string, minStock: string | null | un
   return difference < 0 ? 'LOW' : difference === 0 ? 'AT_MINIMUM' : 'AVAILABLE'
 }
 
-// === Datos de ejemplo ===
+// === Sample data ===
 
 export const PRODUCTS_SEED_EXTRA = 25
 const SEED_BASE_TIME = Date.UTC(2026, 0, 5, 14)
@@ -109,7 +110,7 @@ const DAY_MS = 86_400_000
 
 type SeedRow = Pick<StoredProduct, 'type' | 'name' | 'cost' | 'price'> & Partial<StoredProduct>
 
-/** Filas de `data/ejemplos.js` con los costos y existencias de `pages/productos.js`. */
+/** Rows of `data/ejemplos.js` with the costs and stock of `pages/productos.js`. */
 const MOCKUP_ROWS: readonly SeedRow[] = [
   { type: 'SERVICE', name: 'Consultoría administrativa', category: 'CONSULTING', cost: '8000.00', price: '18500.00' },
   { type: 'SERVICE', name: 'Implementación de procesos', category: 'CONSULTING', unit: 'PROJECT', cost: '16000.00', price: '32000.00' },
@@ -125,7 +126,7 @@ const VARIANTS = ['esencial', 'estándar', 'profesional', 'premium', 'integral']
 function extraRow(n: number): SeedRow {
   const common: Pick<StoredProduct, 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'status'> = {
     cost: `${(n + 1) * 135}.${String((n * 25) % 100).padStart(2, '0')}`,
-    // Uno de cada nueve se vende por debajo del costo.
+    // One out of every nine is sold below cost.
     price: `${(n + 1) * (n % 9 === 8 ? 120 : 210)}.00`,
     taxRate: TAX_RATES[n % TAX_RATES.length], taxExempt: n % TAX_RATES.length === 2,
     status: n % 7 === 6 ? 'INACTIVE' : 'ACTIVE',
@@ -143,7 +144,7 @@ function extraRow(n: number): SeedRow {
     category: n % 10 === 9 ? undefined : categoriesOf('PRODUCT')[n % 5], unit: unitsOf('PRODUCT')[n % 7],
     barcode: n % 2 === 0 ? `746000000${1000 + n}` : undefined,
   }
-  // Disponible, en el mínimo, bajo, agotado y sin control, por turnos.
+  // Available, at the minimum, low, out of stock and untracked, in turns.
   const currentStock = [String(40 + n), '10', '4.5', '0', undefined][n % 5]
   if (currentStock === undefined) return product
   const limits = n % 2 === 0 ? { maxStock: '200', location: `Pasillo ${1 + (n % 4)}` } : {}
@@ -175,7 +176,7 @@ function productsOf(companyId: number): StoredProduct[] {
   return rows
 }
 
-/** Para otros mocks (compras, facturas): el artículo de los datos simulados con ese id, si existe. */
+/** For other mocks (purchases, invoices): the item of the simulated data with that id, if it exists. */
 export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'unit' | 'currentStock'> | null {
   const product = productsOf(companyId).find((p) => p.id === id)
   return product
@@ -185,13 +186,13 @@ export function findMockProduct(companyId: number, id: string): Pick<StoredProdu
     : null
 }
 
-/** Vacía la memoria (entre tests). */
+/** Empties the memory (between tests). */
 export function resetProductsMock(): void {
   store.clear()
   adjustments.clear()
 }
 
-// === Respuestas derivadas ===
+// === Derived responses ===
 
 function toDetail(companyId: number, p: StoredProduct): ProductDetail {
   return {
@@ -215,7 +216,7 @@ const toListItem = (p: ProductDetail): ProductListItem => ({
 
 function summaryOf(rows: readonly ProductDetail[]): ProductSummary {
   const products = rows.filter((p) => p.type === 'PRODUCT').length
-  // Como el indicador de la maqueta (`stock <= minimo`): en el mínimo también cuenta.
+  // Like the mockup's indicator (`stock <= minimo`): being at the minimum also counts.
   const lowOrOutOfStock = rows.filter((p) => p.stockStatus !== null && p.stockStatus !== 'AVAILABLE').length
   return { total: rows.length, products, services: rows.length - products, lowOrOutOfStock }
 }
@@ -225,9 +226,9 @@ function matches(p: ProductDetail, q: string): boolean {
   return [p.name, p.sku, p.barcode, p.category && PRODUCT_CATEGORY_LABELS[p.category]].some((v) => v != null && fold(v).includes(text))
 }
 
-// === Validación ===
+// === Validation ===
 
-/** Errores `campo: mensaje` (uno por campo) o el cuerpo normalizado. `current` es el artículo que se edita. */
+/** Errors `field: message` (one per field) or the normalized body. `current` is the item being edited. */
 export function validateProduct(
   raw: unknown, current?: { type: ProductType; currentStock: string | null },
 ): { errors: string[] } | { request: CreateProductRequest } {
@@ -237,7 +238,7 @@ export function validateProduct(
   const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
 
   const allowed = new Set<string>([...TEXT, ...BOOLEANS, OPTIONAL_BOOLEAN])
-  // La existencia solo se fija en el alta.
+  // The stock is only set on creation.
   if (current) allowed.delete('initialStock')
   for (const key of Object.keys(body)) if (!allowed.has(key)) add(key, 'campo no permitido')
   for (const key of REQUIRED_FIELDS) if (body[key] === undefined || body[key] === null) add(key, 'Es obligatorio')
@@ -255,7 +256,7 @@ export function validateProduct(
   const parsed = productSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
   for (const issue of parsed.error?.issues ?? []) add(String(issue.path[0]), issue.message)
 
-  // Lo que el formulario omite en silencio, el servidor lo rechaza.
+  // What the form silently omits, the server rejects.
   if (input.type === 'SERVICE') {
     if (body.barcode !== undefined) add('barcode', ONLY_PRODUCT)
     if (input.trackInventory) add('trackInventory', ONLY_PRODUCT)
@@ -270,7 +271,7 @@ export function validateProduct(
   return { request: toCreateProductRequest(parsed.data) }
 }
 
-/** SKU único por empresa, sin distinguir mayúsculas. */
+/** SKU unique per company, ignoring case. */
 const isTaken = (rows: readonly StoredProduct[], sku: string) => rows.some((p) => p.sku.toLowerCase() === sku.toLowerCase())
 
 function nextSku(rows: readonly StoredProduct[], type: ProductType): string {
@@ -308,7 +309,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
         && (!code || [p.barcode, p.sku].some((v) => v?.toLowerCase() === code)))
       return respond(200, true, 'Artículos obtenidos', pageOf(matching, query, (p) => p.name, toListItem))
     }),
-    // Antes que `/:id`: "summary" no es un id.
+    // Before `/:id`: "summary" is not an id.
     http.get(`${collection}/summary`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
@@ -376,7 +377,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const outcome = adjustStock(companyId, key, await request.json() as AdjustStockRequest)
       return 'errors' in outcome ? invalid(outcome.errors) : respond(201, true, 'Existencias ajustadas', outcome.result)
     }),
-    // Sin compras ni facturas reales detrás: el movimiento con el que nació el producto y sus ajustes.
+    // Without real purchases or invoices behind it: the movement the product was born with and its adjustments.
     http.get(`${collection}/:id/stock-movements`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
@@ -409,7 +410,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const input = result.request
       const duplicated = input.sku !== undefined && isTaken(products.filter((p) => p !== current), input.sku)
       if (version !== current.version || duplicated) return maskedConflict()
-      // Reemplazo completo: de lo anterior solo queda lo que no es editable.
+      // Full replacement: of what was there before only what is not editable stays.
       const updated: StoredProduct = {
         ...input, sku: input.sku ?? nextSku(products, input.type), id: current.id,
         currentStock: input.trackInventory ? current.currentStock ?? '0' : null,

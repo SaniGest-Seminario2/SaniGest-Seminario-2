@@ -50,7 +50,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Notas de crédito con PostgreSQL real: importes, saldo, devolución, existencias, venta y envío a la DGII. */
+/** Credit notes with a real PostgreSQL: amounts, balance, refund, stock, sale and submission to the DGII. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -90,7 +90,7 @@ class CreditNoteServiceIntegrationTest {
         NcfRanges.load(jdbc);
     }
 
-    /** Las demás clases borran las facturas: una nota las retendría. */
+    /** The other classes delete the invoices: a note would hold them back. */
     @AfterEach
     void removeNotes() {
         clean();
@@ -156,7 +156,7 @@ class CreditNoteServiceIntegrationTest {
     @Test
     void aLateNoteForTheWholeInvoiceLeavesOnlyTheItbis() {
         var late = Invoices.ISSUE_DATE.plusDays(31);
-        // 2624.00: 2300.00 de precio y 324.00 de ITBIS.
+        // 2624.00: 2300.00 of price and 324.00 of ITBIS.
         var owed = issue(PaymentCondition.CREDIT, TRADITIONAL);
         creditOn(late, owed, ALL, CashPayment.NONE);
         assertMoney("324.00", reload(owed).getBalance());
@@ -234,7 +234,7 @@ class CreditNoteServiceIntegrationTest {
             PaymentMethod.CASH, account(10), null, null, invoice.getVersion(), UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-");
         invoice = reload(invoice);
 
-        // 500 cabe en el saldo de 624: sigue debiendo 124.
+        // 500 fits in the balance of 624: 124 is still owed.
         credit(invoice, List.of(new Line(1, BigDecimal.ONE)), CashPayment.NONE);
         invoice = reload(invoice);
         assertMoney("124.00", invoice.getBalance());
@@ -279,7 +279,7 @@ class CreditNoteServiceIntegrationTest {
             UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
         assertMoney("2877.00", invoice.getTotal());
 
-        // 900.00 de los 2300.00, y a más de 30 días solo se pierde el ITBIS.
+        // 900.00 of the 2300.00, and after more than 30 days only the ITBIS is lost.
         var note = creditOn(invoice.getIssueDate().plusDays(31), invoice, List.of(new Line(0, BigDecimal.ONE)), CashPayment.NONE);
         assertEquals(IncomeType.OTHER, note.getIncomeType());
         assertEquals(taxes("9.00", "0.00", "90.00"), note.getTaxes());
@@ -319,7 +319,7 @@ class CreditNoteServiceIntegrationTest {
         sender.sendDue();
         assertTrue(rejected(invoice, ALL, CashPayment.NONE).startsWith("receiptType: Carga el rango"));
 
-        // Aunque la empresa haya vuelto a la modalidad tradicional, la nota de una electrónica también lo es.
+        // Even if the company went back to the traditional mode, an electronic one's note is electronic too.
         sequences.setRange(10, "E34", 7, 50, null);
         simulation.set(10, SimulatedResult.REJECTED);
         var note = credit(invoice, ALL, CashPayment.NONE);

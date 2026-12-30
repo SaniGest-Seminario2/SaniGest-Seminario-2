@@ -7,9 +7,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Correlativos de caja por empresa en {@code cash_sequences} (db/cash.sql): turnos ({@code CAJ-000001}) y cobros en caja
- * ({@code RCJ-000001}). Mismo mecanismo atómico que {@link PaymentNumberSequence}: si la transacción se revierte, el
- * número no se consume. Los índices únicos por empresa son la garantía final.
+ * Cash register sequences per company in {@code cash_sequences} (db/cash.sql): shifts ({@code CAJ-000001}) and register
+ * collections ({@code RCJ-000001}). Same atomic mechanism as {@link PaymentNumberSequence}: if the transaction is rolled
+ * back, the number is not consumed. The unique indexes per company are the final guarantee.
  */
 @Repository
 public class CashNumberSequence {

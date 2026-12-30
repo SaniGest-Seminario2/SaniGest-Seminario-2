@@ -5,23 +5,24 @@ import com.sanigest.gateway.dtos.SubscriptionBodies.Payment;
 import java.util.List;
 import java.util.Map;
 
-/** Cuerpos REST del panel de plataforma. El dinero viaja como texto decimal y las fechas en ISO-8601 UTC. */
+/** REST bodies of the platform panel. Money travels as decimal text and dates in ISO-8601 UTC. */
 public final class PlatformBodies {
 
     private PlatformBodies() {}
 
-    /** {@code month}: AAAA-MM. */
+    /** {@code month}: YYYY-MM. */
     public record Month(String month, int newCompanies, int cancellations, String collected) {}
 
-    /** {@code statuses}: empresas por estado de la suscripción. */
+    /** {@code statuses}: companies by subscription status. */
     public record Summary(String currency, Map<String, Integer> statuses, String expectedMonthly, List<Month> months,
                           int finishedTrials, int convertedTrials, int endingTrials, int failedRenewals) {}
 
     public record Usage(Integer used, int max) {}
 
     /**
-     * {@code blockedAt}: desde cuándo queda en solo lectura si no paga. {@code lastActivity} es {@code null} si no hay;
-     * {@code invoices.used}, si billing-service no respondió. {@code paid}: tiene o tuvo un plan pagado.
+     * {@code blockedAt}: from when it becomes read-only if it does not pay. {@code lastActivity} is {@code null} if
+     * there is none; {@code invoices.used}, if billing-service did not respond. {@code paid}: it has or had a paid
+     * plan.
      */
     public record Company(long companyId, String name, String taxId, String plan, String status, String periodEnd,
                           String blockedAt, boolean autoRenew, int failedRenewals, Usage users, Usage invoices,
@@ -32,7 +33,7 @@ public final class PlatformBodies {
 
     public record CompanyPayment(long companyId, String companyName, Payment payment) {}
 
-    /** {@code companyId}, {@code companyName} y {@code reason} son {@code null} en las pantallas generales. */
+    /** {@code companyId}, {@code companyName} and {@code reason} are {@code null} on the general screens. */
     public record Access(String id, String occurredAt, String actorEmail, String action, Long companyId, String companyName,
                          String reason) {}
 }

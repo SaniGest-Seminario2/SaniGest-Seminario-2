@@ -4,32 +4,32 @@
     <groupId>com.sanigest</groupId><artifactId>notification-service</artifactId><version>0.1.0-SNAPSHOT</version>
     <properties><java.version>21</java.version><spring-cloud.version>2025.1.4</spring-cloud.version></properties>
     <dependencyManagement><dependencies><dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-dependencies</artifactId><version>${spring-cloud.version}</version><type>pom</type><scope>import</scope></dependency>
-        <!-- Versiones con parches de seguridad de librerías indirectas; se quitan cuando Spring traiga una igual o posterior. -->
+        <!-- Versions with security patches of transitive libraries; they are removed when Spring brings an equal or later one. -->
         <dependency><groupId>org.apache.httpcomponents</groupId><artifactId>httpclient</artifactId><version>4.5.14</version></dependency>
         <dependency><groupId>at.yawk.lz4</groupId><artifactId>lz4-java</artifactId><version>1.11.4</version></dependency>
         <dependency><groupId>org.xerial.snappy</groupId><artifactId>snappy-java</artifactId><version>1.1.10.9</version></dependency>
     </dependencies></dependencyManagement>
     <dependencies>
-        <!-- @ValidEmail: misma regla de formato de correo que el resto de SaniGest. -->
+        <!-- @ValidEmail: same email format rule as the rest of SaniGest. -->
         <dependency><groupId>com.sanigest</groupId><artifactId>validation</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
-        <!-- Contrato CompanyInvitationCreatedEvent; trae kafka-messaging (consumidor compartido) y kafka-clients. -->
+        <!-- CompanyInvitationCreatedEvent contract; it brings kafka-messaging (shared consumer) and kafka-clients. -->
         <dependency><groupId>com.sanigest</groupId><artifactId>company-event-contract</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
-        <!-- Contrato InvoiceIssuedEvent (correo de factura emitida). -->
+        <!-- InvoiceIssuedEvent contract (issued invoice email). -->
         <dependency><groupId>com.sanigest</groupId><artifactId>billing-event-contract</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
         <dependency><groupId>com.sanigest</groupId><artifactId>kafka-messaging</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
-        <!-- Solo para Actuator (health/info); el servicio no publica endpoints de negocio. -->
+        <!-- Only for Actuator (health/info); the service publishes no business endpoints. -->
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-jpa</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
-        <!-- Configuración SMTP preparada (JavaMailSender). En esta etapa no se envía ningún correo. -->
+        <!-- SMTP configuration prepared (JavaMailSender). No email is sent at this stage. -->
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-mail</artifactId></dependency>
-        <!-- Renderizado de correos (HTML y texto) con SpEL. Sin spring-boot-starter-thymeleaf: no se registran vistas
-             MVC ni se autoconfigura un TemplateEngine; solo el motor propio de NotificationTemplateConfiguration.
-             Versión administrada por Spring Boot. -->
+        <!-- Email rendering (HTML and text) with SpEL. Without spring-boot-starter-thymeleaf: no MVC views are
+             registered nor is a TemplateEngine autoconfigured; only NotificationTemplateConfiguration's own engine.
+             Version managed by Spring Boot. -->
         <dependency><groupId>org.thymeleaf</groupId><artifactId>thymeleaf-spring6</artifactId></dependency>
-        <!-- Código QR de la factura electrónica (PNG). -->
+        <!-- QR code of the electronic invoice (PNG). -->
         <dependency><groupId>com.google.zxing</groupId><artifactId>core</artifactId><version>3.5.4</version></dependency>
         <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-config</artifactId></dependency>
         <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-netflix-eureka-client</artifactId></dependency>

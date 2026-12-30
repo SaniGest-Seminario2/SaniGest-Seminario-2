@@ -17,8 +17,8 @@ import java.util.UUID;
 import org.hibernate.annotations.Immutable;
 
 /**
- * Auditoría de cambios de identidad, solo inserción (triggers en {@code db/identity-audit-events.sql}). Guarda qué
- * campos cambiaron, nunca sus valores (ni correos ni nombres).
+ * Audit of identity changes, insert-only (triggers in {@code db/identity-audit-events.sql}). It stores which
+ * fields changed, never their values (neither emails nor names).
  */
 @Entity
 @Immutable
@@ -40,11 +40,11 @@ public class IdentityAuditEvent {
     @Column(name = "user_id", nullable = false, updatable = false)
     private UUID userId;
 
-    /** Nombres de campo separados por comas (p. ej. {@code email,emailVerified}). */
+    /** Field names separated by commas (e.g. {@code email,emailVerified}). */
     @Column(name = "changed_fields", updatable = false, length = 200)
     private String changedFields;
 
-    /** {@code iat} del token que originó el cambio. */
+    /** {@code iat} of the token that caused the change. */
     @Column(name = "token_issued_at", updatable = false)
     private Instant tokenIssuedAt;
 

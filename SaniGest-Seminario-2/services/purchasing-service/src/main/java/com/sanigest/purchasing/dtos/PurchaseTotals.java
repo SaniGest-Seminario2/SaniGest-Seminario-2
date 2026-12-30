@@ -3,8 +3,8 @@ package com.sanigest.purchasing.dtos;
 import java.math.BigDecimal;
 
 /**
- * Sumas de los <b>registros</b> que cumplen el filtro (no solo la página; nunca borradores): total por tipo, saldo
- * pendiente, pagado ({@code total − saldo}) y total general.
+ * Sums of the <b>registered documents</b> that match the filter (not only the page; never drafts): total by type,
+ * outstanding balance, paid ({@code total − balance}) and grand total.
  */
 public record PurchaseTotals(
     BigDecimal purchases,

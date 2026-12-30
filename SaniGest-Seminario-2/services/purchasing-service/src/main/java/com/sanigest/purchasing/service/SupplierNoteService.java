@@ -38,9 +38,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Notas de crédito y débito de proveedores. No autoriza: lo hace {@link SupplierNoteFacade}. La nota, el saldo de la compra,
- * el dinero que se mueve, la mercancía devuelta y lo que cambia en los reportes (outbox) se guardan juntos o no se guarda
- * nada.
+ * Suppliers' credit and debit notes. It does not authorize: {@link SupplierNoteFacade} does. The note, the purchase's
+ * balance, the money that moves, the returned goods and what changes in the reports (outbox) are saved together or nothing
+ * is saved.
  */
 @Service
 public class SupplierNoteService {
@@ -91,8 +91,8 @@ public class SupplierNoteService {
     }
 
     /**
-     * Registra la nota con la compra bloqueada ({@code FOR UPDATE}): dos notas, o una nota y un pago, simultáneos se
-     * serializan y el segundo ve el saldo y la versión nuevos.
+     * Records the note with the purchase locked ({@code FOR UPDATE}): two simultaneous notes, or a note and a
+     * payment, are serialized and the second one sees the new balance and version.
      */
     @Transactional
     public SupplierNote register(RegisterSupplierNoteCommand command, UUID actorId, String actorName, LocalDate today) {
@@ -163,7 +163,7 @@ public class SupplierNoteService {
         if (amount.compareTo(left) > 0) errors.reject("taxes." + field, OVER_TAX + left.toPlainString());
     }
 
-    /** Con dinero de por medio hay que decir cómo se movió; sin él, no se admite. */
+    /** With money involved it must be said how it moved; without it, it is not accepted. */
     private static void checkSettlement(RegisterSupplierNoteCommand command, BigDecimal settled, ValidationErrors errors) {
         var payment = command.settlement();
         if (settled.signum() > 0) {
@@ -195,7 +195,7 @@ public class SupplierNoteService {
         return lines;
     }
 
-    /** Lo recibido de cada producto menos lo ya devuelto. Un gasto o un activo no tiene productos. */
+    /** What was received of each product minus what was already returned. An expense or an asset has no products. */
     private List<Returnable> returnable(Purchase purchase, List<SupplierNote> notes) {
         if (!purchase.isReceivable()) return List.of();
         Map<UUID, BigDecimal> returned = new HashMap<>();

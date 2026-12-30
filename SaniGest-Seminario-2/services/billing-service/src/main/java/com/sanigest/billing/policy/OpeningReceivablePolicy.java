@@ -10,7 +10,7 @@ import com.sanigest.validation.ValidationErrors;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Reglas de un saldo inicial. Los textos coinciden con los del frontend. */
+/** Rules of an opening balance. The texts match the frontend's. */
 public final class OpeningReceivablePolicy {
 
     public static final int MAX_NUMBER = 20;
@@ -27,9 +27,9 @@ public final class OpeningReceivablePolicy {
     private OpeningReceivablePolicy() {}
 
     /**
-     * Normaliza y valida. Sin vencimiento, vence el día de la factura.
+     * Normalizes and validates. Without a due date, it is due on the invoice's day.
      *
-     * @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}
+     * @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...}
      */
     public static OpeningReceivable apply(OpeningReceivable row, LocalDate today) {
         var errors = new ValidationErrors();

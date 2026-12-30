@@ -12,19 +12,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Configuración del outbox ({@code sanigest.outbox.*}). Se valida al arrancar: una configuración incoherente impide
- * iniciar el servicio en lugar de publicar con garantías degradadas.
+ * Outbox configuration ({@code sanigest.outbox.*}). Validated at startup: an inconsistent configuration prevents
+ * the service from starting instead of publishing with degraded guarantees.
  *
- * @param enabled         activa el publicador; con {@code false} los eventos se registran y quedan en PENDING
- * @param pollInterval    espera entre rondas
- * @param batchSize       máximo de eventos reclamados por ronda
- * @param leaseDuration   validez de una reclamación; al vencer, otra instancia puede recuperar el evento
- * @param publishTimeout  espera máxima de la confirmación de Kafka de una ronda
- * @param maxAttempts     intentos por evento antes de pasar a FAILED
- * @param initialBackoff  espera del primer reintento
- * @param maxBackoff      espera máxima entre reintentos
- * @param shutdownTimeout espera máxima de la ronda en curso al apagar
- * @param kafka           productor Kafka
+ * @param enabled         turns on the publisher; with {@code false} the events are recorded and stay PENDING
+ * @param pollInterval    wait between rounds
+ * @param batchSize       maximum events claimed per round
+ * @param leaseDuration   validity of a claim; once it expires, another instance can recover the event
+ * @param publishTimeout  maximum wait for Kafka's confirmation of a round
+ * @param maxAttempts     attempts per event before moving to FAILED
+ * @param initialBackoff  wait before the first retry
+ * @param maxBackoff      maximum wait between retries
+ * @param shutdownTimeout maximum wait for the round in progress when shutting down
+ * @param kafka           Kafka producer
  */
 @ConfigurationProperties("sanigest.outbox")
 public record OutboxProperties(
@@ -51,21 +51,21 @@ public record OutboxProperties(
         if (batchSize < 1 || batchSize > 500) throw invalid("batch-size debe estar entre 1 y 500");
         if (maxAttempts < 1 || maxAttempts > 100) throw invalid("max-attempts debe estar entre 1 y 100");
         if (maxBackoff.compareTo(initialBackoff) < 0) throw invalid("max-backoff debe ser >= initial-backoff");
-        // La ronda publica su lote en paralelo y espera publish-timeout: el lease cubre la ronda con margen.
+        // The round publishes its batch in parallel and waits publish-timeout: the lease covers the round with margin.
         if (leaseDuration.compareTo(publishTimeout.multipliedBy(2)) < 0) {
             throw invalid("lease-duration debe ser al menos el doble de publish-timeout");
         }
-        // Si no, casi todos los fallos serían timeouts ambiguos en lugar de errores concretos del cliente Kafka.
+        // Otherwise, almost all failures would be ambiguous timeouts instead of specific Kafka client errors.
         if (publishTimeout.compareTo(kafka.maxBlock().plus(kafka.deliveryTimeout())) <= 0) {
             throw invalid("publish-timeout debe superar kafka.max-block + kafka.delivery-timeout");
         }
     }
 
     /**
-     * Productor Kafka. {@code acks=all} e idempotencia son fijos; {@code properties} sirve para TLS/SASL y no puede
-     * cambiar las claves protegidas. Los valores sensibles llegan por variables de entorno o secretos.
+     * Kafka producer. {@code acks=all} and idempotence are fixed; {@code properties} is for TLS/SASL and cannot
+     * change the protected keys. Sensitive values come from environment variables or secrets.
      *
-     * @param clientId vacío = {@code spring.application.name}
+     * @param clientId empty = {@code spring.application.name}
      */
     public record Kafka(
         @DefaultValue("localhost:9092") String bootstrapServers,
@@ -108,7 +108,7 @@ public record OutboxProperties(
             }
         }
 
-        /** Propiedades del cliente: primero las adicionales y después las fijas, que siempre prevalecen. */
+        /** Client properties: first the additional ones and then the fixed ones, which always prevail. */
         Properties clientProperties(String effectiveClientId) {
             Properties result = new Properties();
             result.putAll(properties);
@@ -123,7 +123,7 @@ public record OutboxProperties(
             return result;
         }
 
-        /** Sin valores de {@code properties}: pueden contener credenciales. */
+        /** Without the values of {@code properties}: they may contain credentials. */
         @Override
         public String toString() {
             return "Kafka[bootstrapServers=" + bootstrapServers + ", clientId=" + clientId + ", properties="

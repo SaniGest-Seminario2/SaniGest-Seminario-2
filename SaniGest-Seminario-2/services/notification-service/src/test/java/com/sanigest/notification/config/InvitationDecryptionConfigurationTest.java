@@ -15,8 +15,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /**
- * §23: habilitado con configuración inválida → el contexto arranca (el Inbox no se ve afectado), el motivo se
- * registra una vez sin valores y la readiness queda DOWN; nunca se comporta como disponible.
+ * §23: enabled with an invalid configuration → the context starts (the Inbox is not affected), the reason is
+ * logged once without values and readiness stays DOWN; it never behaves as if it were available.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class InvitationDecryptionConfigurationTest {

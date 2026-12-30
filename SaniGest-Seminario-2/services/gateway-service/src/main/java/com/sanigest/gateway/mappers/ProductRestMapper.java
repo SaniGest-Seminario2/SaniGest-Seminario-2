@@ -29,8 +29,8 @@ import java.time.Instant;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de productos y servicios. En REST los enums van sin prefijo ({@code SERVICE}); en el contrato,
- * con él ({@code PRODUCT_TYPE_SERVICE}). Un valor desconocido en la respuesta indica contratos desalineados (INTERNAL).
+ * REST ↔ gRPC translation of products and services. In REST enums have no prefix ({@code SERVICE}); in the contract,
+ * they do ({@code PRODUCT_TYPE_SERVICE}). An unknown value in the response means misaligned contracts (INTERNAL).
  */
 public final class ProductRestMapper {
 
@@ -84,7 +84,7 @@ public final class ProductRestMapper {
             instant(r.getCreatedAt()));
     }
 
-    /** Orden REST ({@code campo,dirección}) → contrato. */
+    /** REST order ({@code field,direction}) → contract. */
     public static ProductSort parseSort(String value) {
         return switch (value) {
             case "name,asc" -> ProductSort.PRODUCT_SORT_NAME_ASC;
@@ -178,7 +178,7 @@ public final class ProductRestMapper {
         }
     }
 
-    /** En un campo opcional, UNSPECIFIED significa "sin valor", no un contrato desalineado. */
+    /** In an optional field, UNSPECIFIED means "no value", not a misaligned contract. */
     private static String optionalName(Enum<?> value, String prefix) {
         return value.name().equals(prefix + UNSPECIFIED) ? null : domainName(value, prefix);
     }

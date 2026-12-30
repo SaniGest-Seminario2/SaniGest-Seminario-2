@@ -31,7 +31,7 @@ const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_M
 
 type Props = { invoice: InvoiceDetail; onIssued: (note: CreditNote) => void }
 
-/** Emite una nota de crédito, total o parcial, por cantidades de cada línea. Se monta en cada apertura. */
+/** Issues a credit note, full or partial, by quantities of each line. It is mounted on each opening. */
 export function CreditNoteModal({ open, onClose, ...props }: Props & { open: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
@@ -45,7 +45,7 @@ type BodyProps = Props & { onClose: () => void; onBusy: (busy: boolean) => void 
 
 function Body(props: BodyProps) {
   const { companyId, id, credited } = props.invoice
-  // Sin nada acreditado no hay notas que leer.
+  // With nothing credited there are no notes to read.
   const { data, error, refetch } = useGetCreditNotesQuery({ companyId, id }, { skip: toCents(credited) === 0n })
   if (toCents(credited) === 0n) return <Form {...props} notes={NO_NOTES} />
   if (data) return <Form {...props} notes={data} />
@@ -98,7 +98,7 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
         void refetch()
       } else {
         if (isApiError(failure) && failure.status === 400) idempotency.rejected()
-        // El servidor numera las líneas enviadas; el formulario, las de la factura.
+        // The server numbers the lines sent; the form, those of the invoice.
         const mapped = isApiError(failure) ? {
           ...failure,
           fieldErrors: Object.fromEntries(Object.entries(failure.fieldErrors).map(([field, message]) => [
@@ -124,7 +124,7 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
     return submit(body)
   })
 
-  // Una nota tardía no devuelve el ITBIS: la factura puede quedar con total y sin nada que acreditar.
+  // A late note does not return the ITBIS: the invoice may be left with a total and with nothing to credit.
   if (left.every((quantity) => quantity === '0')) {
     return <><Alert variant="info">{NOTHING_LEFT}</Alert><Actions><Button variant="secondary" onClick={onClose}>{common('close')}</Button></Actions></>
   }

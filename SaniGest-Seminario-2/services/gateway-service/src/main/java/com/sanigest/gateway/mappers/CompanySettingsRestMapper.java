@@ -17,11 +17,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Configuración de empresa entre JSON y Protobuf. Solo valida la <b>forma</b> del cuerpo (secciones presentes, tipos
- * JSON, propiedades permitidas): rangos, catálogos y formatos los valida Company Service y responde 400 con las rutas
- * anidadas ({@code finance.defaultCreditTermDays: ...}). Los problemas de forma usan las mismas rutas.
+ * Company settings between JSON and Protobuf. It only validates the <b>form</b> of the body (sections present, JSON
+ * types, allowed properties): Company Service validates ranges, catalogs and formats and answers 400 with the nested
+ * paths ({@code finance.defaultCreditTermDays: ...}). The form problems use the same paths.
  * <p>
- * La tasa de ITBIS debe llegar como texto: un número JSON se rechaza, porque pasarlo a {@code double} podría alterarla.
+ * The ITBIS rate must arrive as text: a JSON number is rejected, because converting it to {@code double} could alter
+ * it.
  */
 public final class CompanySettingsRestMapper {
 
@@ -76,7 +77,7 @@ public final class CompanySettingsRestMapper {
                 .setInvoiceFooter(s.optionalText(d, "invoiceFooter"))
                 .setQuotePrefix(s.text(d, "quotePrefix")).setReceiptPrefix(s.text(d, "receiptPrefix"))
                 .setShowContact(s.bool(d, "showContact"))
-                // Opcional: un cliente anterior a este campo no lo envía y el envío queda desactivado.
+                // Optional: a client from before this field does not send it and sending stays turned off.
                 .setEmailInvoiceOnIssue(s.optionalBool(d, "emailInvoiceOnIssue")));
         }
         return builder.build();
@@ -106,7 +107,7 @@ public final class CompanySettingsRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    /** Lectura tipada de un objeto JSON con el prefijo de su sección en los mensajes. */
+    /** Typed read of a JSON object with its section's prefix in the messages. */
     private record Json(RequestShape shape, String prefix) {
 
         Map<String, Object> section(Map<String, Object> json, String field, Set<String> allowed) {
@@ -127,7 +128,7 @@ public final class CompanySettingsRestMapper {
                     + ": campo no permitido"));
         }
 
-        /** Texto obligatorio; puede ser vacío (las reglas de contenido son del servicio). */
+        /** Required text; it may be empty (the content rules belong to the service). */
         String text(Map<String, Object> json, String field) {
             Object value = json.get(field);
             if (value instanceof String text) return text;
@@ -135,7 +136,7 @@ public final class CompanySettingsRestMapper {
             return "";
         }
 
-        /** Texto opcional: ausente o {@code null} ⇒ vacío. */
+        /** Optional text: absent or {@code null} ⇒ empty. */
         String optionalText(Map<String, Object> json, String field) {
             Object value = json.get(field);
             if (value == null) return "";
@@ -153,7 +154,7 @@ public final class CompanySettingsRestMapper {
             return 0;
         }
 
-        /** Ausente = {@code false}; presente, debe ser booleano. */
+        /** Absent = {@code false}; if present, it must be a boolean. */
         boolean optionalBool(Map<String, Object> json, String field) {
             return json.get(field) == null ? false : bool(json, field);
         }
@@ -165,7 +166,7 @@ public final class CompanySettingsRestMapper {
             return false;
         }
 
-        /** Lista de textos, posiblemente vacía. */
+        /** List of texts, possibly empty. */
         List<String> textList(Map<String, Object> json, String field, int max) {
             Object value = json.get(field);
             if (!(value instanceof List<?> list) || list.size() > max) {

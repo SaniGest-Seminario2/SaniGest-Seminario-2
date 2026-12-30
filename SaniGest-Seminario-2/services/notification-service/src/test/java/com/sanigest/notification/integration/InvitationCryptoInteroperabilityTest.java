@@ -34,16 +34,16 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * §34: Company Service cifra, Notification Service descifra.
+ * §34: Company Service encrypts, Notification Service decrypts.
  * <p>
- * Sin dependencia Maven hacia Company Service: el productor se reproduce con sus mismas piezas compartidas
- * ({@code InvitationTokenCipher.encrypt}, que es lo único que hace {@code InvitationTokenEncryptionService} además de
- * elegir la clave activa; {@code InvitationEncryptionContext.forCreatedEvent}; y el {@code JsonMapper} por defecto de
- * Jackson 3, igual que {@code OutboxPayloadSerializer}). Los tokens tienen el formato de {@code InvitationTokenGenerator}.
- * Del lado consumidor todo es código real: {@code EventValidator}, {@code CompanyInvitationEventHandler},
- * {@code NotificationSecretResolver} e {@code InvitationTokenDecryptionService}. Company Service tiene la prueba
- * simétrica ({@code InvitationTokenEncryptionServiceTest}) con su servicio real de cifrado.
- * TC-03 (PostgreSQL) está en {@link InvitationDecryptionKafkaIntegrationTest}.
+ * Without a Maven dependency on Company Service: the producer is reproduced with its same shared pieces
+ * ({@code InvitationTokenCipher.encrypt}, which is all that {@code InvitationTokenEncryptionService} does besides choosing
+ * the active key; {@code InvitationEncryptionContext.forCreatedEvent}; and Jackson 3's default {@code JsonMapper}, like
+ * {@code OutboxPayloadSerializer}). The tokens have the format of {@code InvitationTokenGenerator}.
+ * On the consumer side everything is real code: {@code EventValidator}, {@code CompanyInvitationEventHandler},
+ * {@code NotificationSecretResolver} and {@code InvitationTokenDecryptionService}. Company Service has the symmetric test
+ * ({@code InvitationTokenEncryptionServiceTest}) with its real encryption service.
+ * TC-03 (PostgreSQL) is in {@link InvitationDecryptionKafkaIntegrationTest}.
  */
 class InvitationCryptoInteroperabilityTest {
 
@@ -62,9 +62,9 @@ class InvitationCryptoInteroperabilityTest {
         String producerHash = InvitationEventFixtures.sha256Hex(f.rawToken());
         assertTrue(InvitationTokenFormat.isWellFormed(f.rawToken()));
 
-        // El JSON del productor es el que recorre Kafka; el consumidor lo vuelve a interpretar desde cero.
+        // The producer's JSON is the one that travels through Kafka; the consumer parses it again from scratch.
         Consumed consumed = ConsumedInvitations.consume(f.json(), NOW);
-        // AAD compatible: los valores persistidos para reconstruirlo son exactamente los del productor.
+        // Compatible AAD: the values persisted to rebuild it are exactly the producer's.
         var aad = JSON.readTree(consumed.payload().getProtectedData()).get("aad");
         var produced = InvitationEncryptionContext.forCreatedEvent(f.eventId(), f.event().data());
         assertEquals(produced.eventId().toString(), aad.get("eventId").stringValue());
@@ -87,9 +87,9 @@ class InvitationCryptoInteroperabilityTest {
 
     @Test
     void tc04RotationKeepsOldEventsDecryptableWhileTheOldKeyIsAuthorized() {
-        // Company cifraba con v1 …
+        // Company was encrypting with v1 …
         Fixture before = event("invitation-key-v1", V1, 42L, "ana@example.com", "CASHIER", NOW.plus(Duration.ofHours(48)));
-        // … y su clave activa pasa a v2: los eventos nuevos llevan keyId v2.
+        // … and its active key moves to v2: new events carry keyId v2.
         Fixture after = event("invitation-key-v2", V2, 42L, "luis@example.com", "VIEWER", NOW.plus(Duration.ofHours(48)));
         assertEquals("invitation-key-v1", before.event().protectedToken().keyId());
         assertEquals("invitation-key-v2", after.event().protectedToken().keyId());
@@ -110,11 +110,11 @@ class InvitationCryptoInteroperabilityTest {
         var e = assertThrows(InvitationDecryptionException.class, () -> resolve(consumed, keys("invitation-key-v2", V2, "")));
         assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, e.failure());
 
-        // Aunque otra clave autorizada tuviera exactamente el material correcto, no se usa: solo cuenta el keyId.
+        // Even if another authorized key had exactly the right material, it is not used: only the keyId counts.
         var e2 = assertThrows(InvitationDecryptionException.class, () -> resolve(consumed, keys("invitation-key-v2", V1, "")));
         assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, e2.failure());
 
-        // Misma clave bajo el keyId correcto pero material distinto: el tag lo rechaza.
+        // Same key under the right keyId but different material: the tag rejects it.
         var e3 = assertThrows(InvitationDecryptionException.class, () -> resolve(consumed, keys("invitation-key-v1", V2, "")));
         assertEquals(DecryptionFailure.INVALID_AUTHENTICATION_TAG, e3.failure());
     }
@@ -129,19 +129,19 @@ class InvitationCryptoInteroperabilityTest {
         var cb = ConsumedInvitations.consume(b.json(), NOW);
         var keys = keys("invitation-key-v1", V1, "");
 
-        // 1. protected_data completo de B en la notificación de A: los metadatos no coinciden.
+        // 1. B's complete protected_data in A's notification: the metadata does not match.
         var whole = NotificationPayload.create(ca.notification().getId(), ca.payload().getTemplateData(),
             cb.payload().getProtectedData(), NOW);
         assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT,
             () -> resolve(new Consumed(ca.notification(), whole), keys));
 
-        // 2. Solo el bloque token de B con el AAD de A: consistente con A, pero el tag no verifica.
+        // 2. Only B's token block with A's AAD: consistent with A, but the tag does not verify.
         String mixed = withToken(ca.payload().getProtectedData(), cb.payload().getProtectedData());
         var onlyToken = NotificationPayload.create(ca.notification().getId(), ca.payload().getTemplateData(), mixed, NOW);
         assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG,
             () -> resolve(new Consumed(ca.notification(), onlyToken), keys));
 
-        // 3. El evento de B reescrito con la empresa y el destinatario de A antes de consumirlo.
+        // 3. B's event rewritten with A's company and recipient before consuming it.
         String forged = InvitationEventFixtures.mutate(b.json(), root -> {
             InvitationEventFixtures.data(root).put("companyId", 10L);
             InvitationEventFixtures.data(root).put("recipientEmail", "ana@example.com");
@@ -160,7 +160,7 @@ class InvitationCryptoInteroperabilityTest {
             Instant expires = Instant.parse(expiresAt);
             Fixture f = event("invitation-key-v1", V1, 42L, "ana@example.com", "CASHIER", expires);
             var consumed = ConsumedInvitations.consume(f.json(), NOW);
-            // Notification trunca a µs (precisión de PostgreSQL); el AAD conserva el instante original.
+            // Notification truncates to µs (PostgreSQL's precision); the AAD keeps the original instant.
             assertEquals(expires.truncatedTo(ChronoUnit.MICROS), consumed.notification().getExpiresAt());
             assertEquals(expiresAt, JSON.readTree(consumed.payload().getProtectedData()).get("aad").get("expiresAt").stringValue());
             try (var token = resolve(consumed, keys)) {
@@ -180,7 +180,7 @@ class InvitationCryptoInteroperabilityTest {
         for (String role : CompanyInvitationCreatedEvent.INVITABLE_ROLES) {
             String email = emails[i++ % emails.length];
             Fixture f = event("invitation-key-v1", V1, Long.MAX_VALUE - i, email, role, NOW.plus(Duration.ofHours(1)));
-            // Nombre de empresa con caracteres no ASCII: viaja en el JSON (no forma parte del AAD).
+            // Company name with non-ASCII characters: it travels in the JSON (it is not part of the AAD).
             String json = InvitationEventFixtures.mutate(f.json(),
                 root -> InvitationEventFixtures.data(root).put("companyName", "Panadería Ñandú & Cía. — 🍞"));
             try (var token = resolve(ConsumedInvitations.consume(json, NOW), keys)) {
@@ -189,7 +189,7 @@ class InvitationCryptoInteroperabilityTest {
         }
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     private Fixture event(String keyId, SecretKey key, long companyId, String email, String role, Instant expiresAt) {
         return InvitationEventFixtures.valid(UUID.randomUUID(), UUID.randomUUID(), companyId, email, role,

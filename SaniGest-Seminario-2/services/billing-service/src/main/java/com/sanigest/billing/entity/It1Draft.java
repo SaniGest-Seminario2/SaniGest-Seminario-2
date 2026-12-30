@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.util.UUID;
 
-/** Borrador del IT-1 de una empresa y un mes: solo lo escrito a mano. El resto se calcula al consultarlo. */
+/** A company's IT-1 draft for a month: only what was entered by hand. The rest is calculated when it is queried. */
 @Entity
 @Table(name = "it1_drafts", uniqueConstraints = @UniqueConstraint(name = "uk_it1_drafts", columnNames = {"company_id", "month"}))
 public class It1Draft {
@@ -22,7 +22,7 @@ public class It1Draft {
     @Column(name = "company_id", nullable = false, updatable = false)
     private long companyId;
 
-    /** {@code AAAA-MM}. */
+    /** {@code YYYY-MM}. */
     @Column(nullable = false, updatable = false, length = 7)
     private String month;
 

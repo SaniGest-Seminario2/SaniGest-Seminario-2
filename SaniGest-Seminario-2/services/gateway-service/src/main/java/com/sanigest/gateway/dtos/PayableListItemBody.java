@@ -1,9 +1,9 @@
 package com.sanigest.gateway.dtos;
 
 /**
- * Fila del listado de cuentas por pagar (una compra, un gasto o un activo registrado a crédito o, con
- * {@code openingBalance}, un saldo inicial, sin compra que abrir). Dinero como string con 2 decimales; {@code supplierInvoiceNumber} y {@code ncf} son {@code null} si no tienen. {@code paid} es
- * {@code total + debited - credited - balance}: las notas del proveedor cambian la deuda, no son pagos.
+ * Row of the accounts payable list (a purchase, an expense or an asset registered on credit or, with
+ * {@code openingBalance}, an opening balance, without a purchase to open). Money as a string with 2 decimals; {@code supplierInvoiceNumber} and {@code ncf} are {@code null} if they have none.
+ * {@code paid} is {@code total + debited - credited - balance}: the supplier's notes change the debt, they are not payments.
  */
 public record PayableListItemBody(
     String purchaseId,

@@ -13,8 +13,8 @@ const quantity = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 })
 const TONES = { OUT_OF_STOCK: 'danger', LOW: 'warning', AT_MINIMUM: 'info', AVAILABLE: 'neutral' } as const satisfies Record<StockStatus, string>
 
 /**
- * Productos activos por reponer: agotados, bajo el mínimo y en el mínimo, en ese orden. El listado filtra por un solo
- * estado, así que son tres consultas. Las existencias cambian de forma asíncrona: se piden siempre al abrir.
+ * Active products to restock: out of stock, below the minimum and at the minimum, in that order. The list filters by
+ * a single status, so they are three queries. The stock changes asynchronously: it is always requested on opening.
  */
 export function LowStockCard({ companyId }: { companyId: number }) {
   const options = { skip: !companyId, refetchOnMountOrArgChange: true }

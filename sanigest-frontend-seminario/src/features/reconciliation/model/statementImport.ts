@@ -20,9 +20,9 @@ const MAX_REFERENCE = 50
 
 export type StatementField = 'date' | 'description' | 'reference' | 'debit' | 'credit' | 'amount'
 
-/** `05/12/2026 10:33`: algunos bancos añaden la hora. */
+/** `05/12/2026 10:33`: some banks add the time. */
 const day = (text: string) => dateOf(text.split(' ')[0])
-/** Los mismos espacios que quita el servidor: de eso depende reconocer dos líneas iguales. */
+/** The same spaces the server removes: recognizing two equal lines depends on it. */
 const collapse = (text: string, max: number) => text.replace(/\s+/g, ' ').trim().slice(0, max).trim()
 
 export const STATEMENT_COLUMNS: readonly ImportColumn<StatementField>[] = [
@@ -37,7 +37,7 @@ export const STATEMENT_COLUMNS: readonly ImportColumn<StatementField>[] = [
   { field: 'amount', ...columnTexts('statementAmount'), width: 16, example: '' },
 ]
 
-/** `-475.25`, `(475.25)` y `475.25-` son una salida. */
+/** `-475.25`, `(475.25)` and `475.25-` are money out. */
 function signedAmount(text: string): { negative: boolean; amount: string } {
   const match = /^(?:RD\$\s*)?(?:-\s*(.+)|\((.+)\)|(.+?)\s*-)$/i.exec(text)
   return { negative: match !== null, amount: amountOf((match?.[1] ?? match?.[2] ?? match?.[3] ?? text).trim()) }
@@ -57,7 +57,7 @@ export function parseStatement(values: Record<StatementField, string>, today = t
     if (hasDecimalComma(values[field])) errors[field] = AMBIGUOUS_AMOUNT
     else if (read[field].amount !== '' && !NORMALIZED_MONEY.test(read[field].amount)) errors[field] = NOT_AN_AMOUNT
   }
-  // Hay bancos que rellenan con 0 la columna que no aplica.
+  // Some banks fill the column that does not apply with 0.
   const has = (field: 'debit' | 'credit' | 'amount') => toCents(read[field].amount) !== 0n
   let amount = ''
   if (!errors.debit && !errors.credit && !errors.amount) {
@@ -75,6 +75,6 @@ export const statementImport: ImportSpec<StatementField, StatementRow> = {
   columns: STATEMENT_COLUMNS,
   parse: (values) => parseStatement(values),
   identity: ({ date, description, reference, amount }) => ({ key: [date, amount, reference ?? '', description].join('|'), field: 'description' }),
-  // Dos comisiones iguales del mismo día son dos líneas, no un error.
+  // Two equal fees on the same day are two lines, not an error.
   repeated: (row, occurrence) => ({ ...row, occurrence }),
 }

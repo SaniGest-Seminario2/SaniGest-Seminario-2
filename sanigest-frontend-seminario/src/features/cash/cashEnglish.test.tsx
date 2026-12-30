@@ -13,7 +13,7 @@ import { createCashHandlers, resetCashMock } from '@/mocks/cash'
 import { createReceivablesHandlers } from '@/mocks/receivables'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 
-// El idioma se fija al cargar los módulos: se elige antes de los `import`.
+// The language is set when the modules load: it is chosen before the `import`s.
 vi.hoisted(() => {
   vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
   localStorage.setItem('sanigest.language', 'en-US')
@@ -40,7 +40,7 @@ it('abre la caja en inglés, sin textos de Caja en español', async () => {
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Cash register' })).toBeTruthy()
   await screen.findByText('FAC-900001')
-  // El menú y la cabecera también.
+  // The menu and the header too.
   const menu = screen.getByRole('complementary', { name: 'Main menu' })
   expect(within(menu).getByRole('link', { name: 'Cash register' })).toBeTruthy()
   expect(within(menu).getByText('Collect')).toBeTruthy()

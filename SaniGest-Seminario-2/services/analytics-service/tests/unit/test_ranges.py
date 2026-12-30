@@ -25,11 +25,11 @@ def test_explicit_range_and_single_day():
 
 
 @pytest.mark.parametrize("start, end", [
-    ("2026-12-31", "2026-12-01"),   # al revés
-    ("2025-01-01", "2026-12-31"),   # más de 366 días
-    ("2026-13-01", ""),             # fecha imposible
-    ("24/12/2026", ""),             # otro formato
-    ("2026-12-1", ""),              # sin cero
+    ("2026-12-31", "2026-12-01"),   # reversed
+    ("2025-01-01", "2026-12-31"),   # more than 366 days
+    ("2026-13-01", ""),             # impossible date
+    ("24/12/2026", ""),             # another format
+    ("2026-12-1", ""),              # no zero
 ])
 def test_invalid_ranges(start, end):
     with pytest.raises(InvalidRange):

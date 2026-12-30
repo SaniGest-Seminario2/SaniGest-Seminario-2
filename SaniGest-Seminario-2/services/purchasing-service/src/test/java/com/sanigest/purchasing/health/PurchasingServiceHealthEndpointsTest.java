@@ -16,20 +16,20 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /**
- * Arranque completo de Purchasing Service con PostgreSQL real (Testcontainers) y la política HTTP compartida de
- * libraries/security. Keycloak no está disponible (JWKS inaccesible): la salud no depende de él.
+ * Full startup of Purchasing Service with a real PostgreSQL (Testcontainers) and the shared HTTP policy of
+ * libraries/security. Keycloak is not available (JWKS unreachable): health does not depend on it.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     PurchasingServiceHealthEndpointsTest.GRPC_PORT,
     PurchasingServiceHealthEndpointsTest.ISSUER_URI,
     PurchasingServiceHealthEndpointsTest.JWK_SET_URI,
-    // Igual que config-data/purchasing-service.yml (el Config Server no se usa en las pruebas).
+    // Same as config-data/purchasing-service.yml (Config Server is not used in the tests).
     "management.endpoints.web.exposure.include=health",
     "management.endpoint.health.probes.enabled=true",
     "management.endpoint.health.group.readiness.include=readinessState,db",
     "management.endpoint.health.show-details=never",
     "management.endpoint.health.show-components=never",
-    // Redis es solo caché (fail-open): no participa en el health.
+    // Redis is only a cache (fail-open): it does not take part in health.
     "management.health.redis.enabled=false"
 })
 @Import(PostgreSqlTestConfig.class)

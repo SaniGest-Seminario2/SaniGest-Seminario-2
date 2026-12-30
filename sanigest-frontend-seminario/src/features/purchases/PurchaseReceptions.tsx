@@ -30,7 +30,7 @@ const RECEPTION_COLUMNS: readonly Column<Reception>[] = [
   { key: 'createdBy', header: doc('recordedBy'), render: (r) => r.createdBy },
 ]
 
-/** Lo recibido y lo pendiente de una compra. Cada recepción suma existencias (docs/stock-movements.md del backend). */
+/** What was received and what is pending of a purchase. Each receipt of goods adds stock (the backend's docs/stock-movements.md). */
 export function Receptions({ purchase }: { purchase: PurchaseDetail }) {
   if (purchase.status === 'DRAFT') return <p>{DRAFT_RECEPTION}</p>
   return <RegisteredReceptions purchase={purchase} />

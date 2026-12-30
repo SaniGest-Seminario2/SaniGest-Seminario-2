@@ -4,8 +4,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Edición de un artículo: reemplaza todos los campos editables. {@code values} son los mismos campos del alta (incluida
- * la empresa) salvo {@code initialStock}, siempre {@code null}; {@code expectedVersion} es la versión que leyó el cliente.
+ * Edit of an item: it replaces all the editable fields. {@code values} are the same fields as in the creation (including
+ * the company) except {@code initialStock}, always {@code null}; {@code expectedVersion} is the version the client read.
  */
 public record UpdateProductCommand(UUID productId, long expectedVersion, CreateProductCommand values) {
 

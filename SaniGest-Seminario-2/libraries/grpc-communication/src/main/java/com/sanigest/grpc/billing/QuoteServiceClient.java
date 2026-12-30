@@ -21,9 +21,8 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente reutilizable del contrato gRPC de cotizaciones (billing-service). El canal pertenece al llamador; cada llamada
- * lleva el deadline configurado, el header {@code authorization} del usuario y el identificador de correlación. No
- * reintenta.
+ * Reusable client of the quotes gRPC contract (billing-service). The channel belongs to the caller; each call carries
+ * the configured deadline, the user's {@code authorization} header and the correlation identifier. It does not retry.
  */
 public class QuoteServiceClient {
 
@@ -41,7 +40,7 @@ public class QuoteServiceClient {
         }
     }
 
-    /** Las solicitudes pueden llevar datos del cliente o texto de búsqueda: no se registran aquí. */
+    /** Requests may carry customer data or search text: they are not logged here. */
     public void listQuotes(ListQuotesRequest request, String authorization, StreamObserver<ListQuotesResponse> observer) {
         authenticatedStub(authorization).listQuotes(request, observer);
     }

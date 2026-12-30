@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Busca vulnerabilidades conocidas:  audit.sh <título> osv|pip <carpeta>
-#   osv: la carpeta contiene package-lock.json o SBOM *.cdx.json (OSV-Scanner)
-#   pip: la carpeta contiene un pyproject.toml (pip-audit)
-# En un pull request avisa sin fallar; en cualquier otro evento falla si encuentra alguna.
+# Looks for known vulnerabilities:  audit.sh <title> osv|pip <folder>
+#   osv: the folder contains package-lock.json or SBOM *.cdx.json (OSV-Scanner)
+#   pip: the folder contains a pyproject.toml (pip-audit)
+# On a pull request it warns without failing; on any other event it fails if it finds any.
 set -euo pipefail
 # shellcheck source=.github/scripts/log.sh
 source "$(dirname "${BASH_SOURCE[0]}")/log.sh"
@@ -23,7 +23,7 @@ case "$tool" in
 esac
 cat "$report"
 
-# Ambas herramientas usan 1 para "hay vulnerabilidades". pip-audit también lo usa si falla, pero entonces no hay tabla.
+# Both tools use 1 for "there are vulnerabilities". pip-audit also uses it when it fails, but then there is no table.
 if [ "$code" -eq 0 ]; then
   log_ok "Sin vulnerabilidades conocidas"
   summary "### ✅ $title: sin vulnerabilidades conocidas"

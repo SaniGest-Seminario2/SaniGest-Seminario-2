@@ -12,12 +12,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reglas de negocio de una factura, iguales para borradores y emitidas. Sin estado ni dependencias: acumula los errores
- * en {@link ValidationErrors} con rutas como {@code lines[0].quantity}. El mapper gRPC ya registró los valores que no
- * pudo interpretar (llegan como {@code null}); aquí solo se informa la ausencia de los que no tienen error previo
- * ({@code reject} no reemplaza uno existente).
+ * Business rules of an invoice, the same for drafts and issued ones. Without state or dependencies: it accumulates the
+ * errors in {@link ValidationErrors} with paths like {@code lines[0].quantity}. The gRPC mapper already recorded the
+ * values it could not interpret (they arrive as {@code null}); here only the absence of those without an earlier error
+ * is reported ({@code reject} does not replace an existing one).
  * <p>
- * Las reglas que dependen de otros servicios (cliente activo y con documento, productos activos) las comprueba
+ * The rules that depend on other services (active customer with a document, active products) are checked by
  * {@code InvoiceFacade}.
  */
 public final class InvoicePolicy {
@@ -25,7 +25,7 @@ public final class InvoicePolicy {
     public static final int MAX_LINES = 200;
     public static final int MAX_QUANTITY_DECIMALS = 4;
     public static final int MAX_NOTES = 1000;
-    /** Límite de las columnas {@code numeric(18,2)}: 16 dígitos enteros. */
+    /** Limit of the {@code numeric(18,2)} columns: 16 integer digits. */
     public static final BigDecimal MAX_AMOUNT = new BigDecimal("1000000000000000");
     static final BigDecimal HUNDRED = new BigDecimal("100");
 
@@ -69,7 +69,7 @@ public final class InvoicePolicy {
         }
     }
 
-    /** Los escribe quien factura: SaniGest no calcula a qué artículos se aplican. */
+    /** Whoever invoices enters them: SaniGest does not calculate which items they apply to. */
     private static void taxes(InvoiceCommand c, InvoiceCalculator.Amounts amounts, ValidationErrors errors) {
         var t = c.taxes();
         boolean ok = money(t.selectiveTax(), "taxes.selectiveTax", errors)
@@ -77,7 +77,7 @@ public final class InvoicePolicy {
             & money(t.legalTip(), "taxes.legalTip", errors);
         if (!ok || t.added().signum() == 0) return;
         if (amounts.subtotal().compareTo(amounts.discount()) == 0) {
-            // Una nota de crédito los reparte según el importe: sin él no se podrían acreditar.
+            // A credit note splits them according to the amount: without it they could not be credited.
             errors.reject("taxes", TAXES_WITHOUT_NET);
         } else if (amounts.total().add(t.added()).compareTo(MAX_AMOUNT) >= 0) {
             errors.reject("taxes", TOTAL_TOO_LARGE);
@@ -90,7 +90,7 @@ public final class InvoicePolicy {
         }
     }
 
-    /** Una emitida de contado dice cómo y dónde se cobró; un borrador puede dejarlo para después. */
+    /** An issued cash one says how and where it was collected; a draft can leave it for later. */
     private static void cashPayment(InvoiceCommand c, ValidationErrors errors) {
         var payment = c.cashPayment();
         if (c.paymentCondition() == PaymentCondition.CREDIT) {
@@ -111,7 +111,7 @@ public final class InvoicePolicy {
         }
     }
 
-    /** @return la suma de las líneas; {@code null} si alguna no es válida */
+    /** @return the sum of the lines; {@code null} if any is not valid */
     static InvoiceCalculator.Amounts lines(List<InvoiceLineCommand> lines, ValidationErrors errors) {
         if (lines.isEmpty() || lines.size() > MAX_LINES) {
             errors.reject("lines", "Debe tener entre 1 y " + MAX_LINES + " líneas");

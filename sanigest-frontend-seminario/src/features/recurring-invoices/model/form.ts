@@ -31,7 +31,7 @@ export type RecurringFormValues = {
   lines: InvoiceLineFormValues[]
 }
 
-/** Reglas del contrato, compartidas por el formulario y el mock. */
+/** Contract rules, shared by the form and the mock. */
 export const recurringSchema = (quantityDecimals: number) => z.object({
   customerId: z.string().min(1, CUSTOMER_REQUIRED),
   frequency: z.enum(FREQUENCIES),
@@ -57,7 +57,7 @@ export const RECURRING_FORM_FIELDS = [
   'customerId', 'frequency', 'nextDate', 'endDate', 'paymentCondition', 'creditDays', 'notes', 'incomeType', ...LINE_FORM_FIELDS,
 ] as Path<RecurringFormValues>[]
 
-/** Al editar una terminada, o una en pausa con la fecha pasada, la próxima factura queda por elegir. */
+/** When editing a finished one, or a paused one with a past date, the next invoice is left to be chosen. */
 export function toRecurringFormValues(recurring: RecurringDetail | undefined, itbisRate: string, creditTermDays: number): RecurringFormValues {
   if (!recurring) {
     return {

@@ -11,7 +11,7 @@ import { ADDED_TAXES_LABEL, ITBIS_USE_HINT } from './model/texts'
 const t = translator('purchases')
 const doc = translator('documents')
 
-/** Lo que el 606 pide aparte del ITBIS facturado. Casi ninguna factura lo trae: queda plegado. `net`: importe sin ITBIS. */
+/** What the 606 asks for apart from the ITBIS invoiced. Almost no invoice carries it: it stays collapsed. `net`: amount without ITBIS. */
 export function TaxesFields({ control, net }: { control: Control<PurchaseFormValues>; net: string }) {
   const itbisUse = useWatch({ control, name: 'taxes.itbisUse' })
   return (

@@ -6,15 +6,15 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 
 /**
- * Plantilla de las llamadas unarias gRPC de todos los servicios, para que las reglas de error se apliquen en
- * un solo lugar:
+ * Template for the unary gRPC calls of all the services, so that the error rules are applied in one place:
  * <ul>
- *   <li>{@link ServiceException} conserva su código y su mensaje (apto para el cliente).</li>
- *   <li>Cualquier otra excepción se responde como {@code INTERNAL} enmascarado. En el log de error va solo su
- *       tipo: el mensaje de una excepción de persistencia puede contener datos personales. El stack, en DEBUG.</li>
- *   <li>La respuesta se emite fuera del {@code try}: un fallo al serializarla no se confunde con un error del
- *       caso de uso ni provoca un segundo {@code onError}.</li>
- *   <li>Los logs llevan solo la operación, el código y la duración; nunca la solicitud ni su {@code toString()}.</li>
+ *   <li>{@link ServiceException} keeps its code and its message (suitable for the client).</li>
+ *   <li>Any other exception is answered as a masked {@code INTERNAL}. Only its type goes in the error
+ *       log: a persistence exception's message may contain personal data. The stack, at DEBUG.</li>
+ *   <li>The response is emitted outside the {@code try}: a failure to serialize it is not mistaken for a use
+ *       case error and does not cause a second {@code onError}.</li>
+ *   <li>The logs carry only the operation, the code and the duration; never the request or its
+ *   {@code toString()}.</li>
  * </ul>
  */
 public final class GrpcUnaryHandler {
@@ -22,8 +22,8 @@ public final class GrpcUnaryHandler {
     private GrpcUnaryHandler() {}
 
     /**
-     * Ganchos opcionales para métricas o logs con IDs de la respuesta. Se invocan antes de emitirla; no deben
-     * lanzar excepciones.
+     * Optional hooks for metrics or logs with IDs from the response. They are called before emitting it; they
+     * must not throw exceptions.
      */
     public interface Listener<T> {
         default void succeeded(T response, Duration elapsed) {}

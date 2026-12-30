@@ -21,7 +21,7 @@ import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Datos de prueba de facturas. */
+/** Invoice test data. */
 public final class Invoices {
 
     public static final UUID CUSTOMER = UUID.fromString("3f2504e0-4f89-41d3-9a0c-0305e82c3301");
@@ -38,7 +38,7 @@ public final class Invoices {
 
     private Invoices() {}
 
-    /** 2 × 1000.00 con 10 % de descuento y 18 % de ITBIS, más un servicio exento de 500.00. */
+    /** 2 × 1000.00 with a 10% discount and 18% ITBIS, plus an exempt service of 500.00. */
     public static List<InvoiceLineCommand> lines() {
         return List.of(
             new InvoiceLineCommand(PRODUCT, new BigDecimal("2"), new BigDecimal("1000.00"), new BigDecimal("10"),
@@ -54,7 +54,7 @@ public final class Invoices {
             lines(), condition == PaymentCondition.CASH ? paid(companyId) : null, null, null);
     }
 
-    /** La misma factura con otro tipo de ingreso y lo que cobra además del importe. */
+    /** The same invoice with another income type and what it charges besides the amount. */
     public static InvoiceCommand taxed(InvoiceCommand c, IncomeType incomeType, SaleTaxes taxes) {
         return new InvoiceCommand(c.companyId(), c.customerId(), c.receiptType(), c.paymentCondition(), c.issueDate(),
             c.dueDate(), c.notes(), c.status(), c.lines(), c.cashPayment(), incomeType, taxes);
@@ -64,17 +64,17 @@ public final class Invoices {
         return new SaleTaxes(new BigDecimal(selectiveTax), new BigDecimal(otherTaxes), new BigDecimal(legalTip));
     }
 
-    /** Cobrada en efectivo en {@link #account}. */
+    /** Collected in cash into {@link #account}. */
     public static CashPayment paid(long companyId) {
         return new CashPayment(PaymentMethod.CASH, account(companyId), null);
     }
 
-    /** Cuenta de dinero de pruebas de cada empresa; existe después de {@link #insertAccounts}. */
+    /** Test money account of each company; it exists after {@link #insertAccounts}. */
     public static UUID account(long companyId) {
         return new UUID(0, companyId);
     }
 
-    /** Las cuentas de las empresas 10 y 11. Repetirlo no hace nada. */
+    /** The accounts of companies 10 and 11. Repeating it does nothing. */
     public static void insertAccounts(JdbcTemplate jdbc) {
         for (long companyId : new long[] {10, 11}) {
             jdbc.update("""

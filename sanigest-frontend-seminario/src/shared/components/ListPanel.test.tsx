@@ -75,7 +75,7 @@ describe('ListPanel', () => {
     expect(screen.getByRole('alert').textContent).toContain('Falló.')
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(handlers.retry).toHaveBeenCalledOnce()
-    // Los filtros siguen disponibles.
+    // The filters are still available.
     expect(screen.getByRole('searchbox', { name: 'Buscar registros' })).toBeTruthy()
   })
 

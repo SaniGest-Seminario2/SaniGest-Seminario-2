@@ -1,4 +1,4 @@
-"""Servicios y modelo de IA simulados. Los permisos por rol salen de la matriz documentada (docs/company-rbac.md)."""
+"""Simulated services and AI model. The permissions per role come from the documented matrix (docs/company-rbac.md)."""
 
 import json
 import re
@@ -24,7 +24,7 @@ CUSTOMER = "11111111-1111-4111-8111-111111111111"
 OTHER_CUSTOMER = "22222222-2222-4222-8222-222222222222"
 INVOICE = "33333333-3333-4333-8333-333333333333"
 PRODUCT = "44444444-4444-4444-8444-444444444444"
-# Datos personales que devuelven los servicios y que no deben llegar al modelo.
+# Personal data the services return and that must not reach the model.
 SECRETS = ("131246789", "8095551234", "ana@correo.test", "Calle Secreta 5", "REF-BANCO-99", "nota privada",
            "Pago a Juan, cuenta 123456")
 
@@ -48,7 +48,7 @@ def access(role: str) -> Access:
     return Access(role, MATRIX[role])
 
 
-# Permiso que exige de verdad cada RPC en su servicio (docs/*-api.md).
+# Permission each RPC really requires in its service (docs/*-api.md).
 RPC_PERMISSION = {
     "get_customer": "CUSTOMERS_READ", "list_customers": "CUSTOMERS_READ", "get_product": "PRODUCTS_READ",
     "list_products": "PRODUCTS_READ", "list_invoices": "INVOICES_READ", "list_receivables": "RECEIVABLES_READ",
@@ -59,7 +59,7 @@ RPC_PERMISSION = {
 
 
 class FakeBackends:
-    """Responde como los servicios reales: niega sin el permiso del RPC."""
+    """Answers like the real services: denies without the RPC's permission."""
 
     def __init__(self, role: str):
         self.permissions = MATRIX[role]
@@ -185,7 +185,7 @@ def reply(*content, stop: str | None = None):
 
 
 class FakeModel:
-    """Cliente de Claude con respuestas preparadas; guarda lo que se le envía."""
+    """Claude client with prepared answers; it stores what is sent to it."""
 
     def __init__(self, *replies):
         self.replies = list(replies)
@@ -203,7 +203,7 @@ class FakeModel:
         return {t["name"] for t in self.sent[0]["tools"]}
 
     def results(self) -> list[dict]:
-        """Resultados de herramientas que recibió el modelo, en orden."""
+        """Tool results the model received, in order."""
         return [{"error": r["is_error"], **json.loads(r["content"])}
                 for m in self.sent[-1]["messages"] if isinstance(m["content"], list)
                 for r in m["content"] if isinstance(r, dict) and r.get("type") == "tool_result"]

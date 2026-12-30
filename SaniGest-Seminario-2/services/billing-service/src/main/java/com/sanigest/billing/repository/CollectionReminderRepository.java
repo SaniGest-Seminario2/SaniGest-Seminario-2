@@ -15,14 +15,14 @@ import org.springframework.data.repository.query.Param;
 
 public interface CollectionReminderRepository extends JpaRepository<CollectionReminder, UUID> {
 
-    /** De esas cuentas, las que ya se recordaron ese día. */
+    /** Of those receivables, the ones already reminded that day. */
     @Query("""
         SELECT r.invoiceId FROM CollectionReminder r
         WHERE r.companyId = :companyId AND r.sentOn = :day AND r.invoiceId IN :invoiceIds""")
     Set<UUID> findReminded(@Param("companyId") long companyId, @Param("day") LocalDate day,
         @Param("invoiceIds") Collection<UUID> invoiceIds);
 
-    /** Los de esas cuentas desde un día. */
+    /** Those of these receivables from a given day on. */
     List<CollectionReminder> findByCompanyIdAndInvoiceIdInAndSentOnGreaterThanEqual(long companyId, Collection<UUID> invoiceIds,
         LocalDate from);
 

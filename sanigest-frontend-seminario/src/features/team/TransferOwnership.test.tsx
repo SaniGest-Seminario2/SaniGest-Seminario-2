@@ -8,7 +8,7 @@ import { useActivePermissions } from '@/features/company/usePermission'
 import { TransferOwnershipSection } from './components/TransferOwnershipSection'
 import { ANA, LUIS, ME, member, page, renderAt, mockActorBackend } from './support/renderTeam'
 
-/** Suscribe los permisos como lo hace el AppLayout, para observar su invalidación. */
+/** Subscribes to the permissions as AppLayout does, to observe their invalidation. */
 function PermissionsProbe() {
   useActivePermissions()
   return null

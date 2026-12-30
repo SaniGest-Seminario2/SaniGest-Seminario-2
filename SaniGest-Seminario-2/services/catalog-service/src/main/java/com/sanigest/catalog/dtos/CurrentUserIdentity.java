@@ -3,7 +3,7 @@ package com.sanigest.catalog.dtos;
 import java.util.Objects;
 import java.util.UUID;
 
-/** UUID interno (User Service) del usuario autenticado. No es el {@code sub} de Keycloak. No se persiste como tal. */
+/** Internal UUID (User Service) of the authenticated user. It is not Keycloak's {@code sub}. It is not persisted as such. */
 public record CurrentUserIdentity(UUID userId) {
 
     public CurrentUserIdentity {

@@ -27,9 +27,10 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Cierre de mes (docs/month-close.md). No autentica ni autoriza: reenvía el header {@code Authorization} a Company
- * Service, que exige {@code FINANCE_READ} para verlo, {@code MONTHS_CLOSE} para cerrar y {@code MONTHS_REOPEN} para
- * reabrir. Aquí solo se valida la forma. Las escrituras no se reintentan: repetir una ya aplicada es 409.
+ * Month close (docs/month-close.md). It neither authenticates nor authorizes: it forwards the {@code Authorization}
+ * header to Company Service, which requires {@code FINANCE_READ} to see it, {@code MONTHS_CLOSE} to close and
+ * {@code MONTHS_REOPEN} to reopen. Only the form is validated here. Writes are not retried: repeating an already
+ * applied one is 409.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/month-closing")
@@ -53,7 +54,7 @@ public class MonthClosingGatewayController {
             HttpStatus.OK, "Cierre de mes obtenido", MonthClosingRestMapper::closing);
     }
 
-    /** Cuerpo: {@code {month}}, AAAA-MM. */
+    /** Body: {@code {month}}, YYYY-MM. */
     @PostMapping("/close")
     public Mono<ResponseEntity<ApiResponse<?>>> close(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -71,7 +72,7 @@ public class MonthClosingGatewayController {
         });
     }
 
-    /** Cuerpo: {@code {month, reason}}. */
+    /** Body: {@code {month, reason}}. */
     @PostMapping("/reopen")
     public Mono<ResponseEntity<ApiResponse<?>>> reopen(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

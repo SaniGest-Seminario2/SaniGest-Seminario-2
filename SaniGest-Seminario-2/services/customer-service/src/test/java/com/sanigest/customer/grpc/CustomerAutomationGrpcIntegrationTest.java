@@ -29,7 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
-/** Correo de un cliente para los recordatorios automáticos: sin usuario, así que solo entra el servicio autorizado. */
+/** A customer's email for the automatic reminders: no user, so only the authorized service gets in. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -81,7 +81,7 @@ class CustomerAutomationGrpcIntegrationTest {
         }
     }
 
-    /** El gateway tiene {@code CustomerService/*}: no debe alcanzar este servicio, o cualquiera leería correos sin permiso. */
+    /** The gateway has {@code CustomerService/*}: it must not reach this service, or anyone would read emails without permission. */
     @Test
     void theGatewayIsNotAllowed() {
         assertFalse(matrix.allows("sanigest-gateway-service",

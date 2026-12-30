@@ -1,4 +1,4 @@
-"""Proyección de compras: ver ``app.projections.common``."""
+"""Purchase projection: see ``app.projections.common``."""
 
 from decimal import Decimal
 
@@ -9,7 +9,7 @@ from app.projections.common import claim
 
 
 async def apply_purchase(conn: AsyncConnection, event: PurchaseRecordedEvent) -> bool:
-    """Devuelve ``False`` si el evento ya se había aplicado."""
+    """Returns ``False`` if the event had already been applied."""
     d = event.data
     extra = d.extra_cost or Decimal(0)
     net = d.subtotal - d.discount
@@ -39,7 +39,7 @@ async def apply_purchase(conn: AsyncConnection, event: PurchaseRecordedEvent) ->
                     """,
                     [(d.purchase_id, i, d.company_id, d.document_date, ln.product_id, ln.product_name,
                       ln.description, ln.quantity, ln.unit_cost, ln.subtotal, ln.discount, ln.itbis, ln.total,
-                      # La factura los trae en total: se reparten según el importe de cada línea.
+                      # The invoice carries them as a total: they are split according to each line's amount.
                       extra * (ln.subtotal - ln.discount) / net if net else Decimal(0))
                      for i, ln in enumerate(d.lines, start=1)],
                 )

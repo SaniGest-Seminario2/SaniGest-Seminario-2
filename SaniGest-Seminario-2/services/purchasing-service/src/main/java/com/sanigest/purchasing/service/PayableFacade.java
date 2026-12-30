@@ -26,14 +26,15 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta cuentas por pagar: identidad del actor (User Service) y autorización (Company Service) <b>fuera</b> de la
- * transacción; después delega en {@link PayableService}. Espejo de {@code ReceivableFacade} de billing-service.
+ * Orchestrates accounts payable: the actor's identity (User Service) and authorization (Company Service)
+ * <b>outside</b> the transaction; then it delegates to {@link PayableService}. Mirror of billing-service's
+ * {@code ReceivableFacade}.
  * <p>
- * <b>Permisos</b>: listado, ficha e historial {@code PAYABLES_READ} (OWNER, ADMIN, PURCHASING_MANAGER, ACCOUNTANT y
- * VIEWER); registrar un pago {@code PAYABLES_MANAGE} (OWNER, ADMIN y ACCOUNTANT). Además, como el listado de compras,
- * cada registro exige el permiso de lectura de su tipo: {@code PURCHASES_READ} para compras y activos,
- * {@code EXPENSES_READ} para gastos. Una sola llamada a Company Service por operación. La autorización remota no es
- * atómica con la escritura (igual que en compras).
+ * <b>Permissions</b>: list, record and history {@code PAYABLES_READ} (OWNER, ADMIN, PURCHASING_MANAGER, ACCOUNTANT
+ * and VIEWER); recording a payment {@code PAYABLES_MANAGE} (OWNER, ADMIN and ACCOUNTANT). In addition, like the
+ * purchase list, each document requires the read permission of its type: {@code PURCHASES_READ} for purchases and
+ * assets, {@code EXPENSES_READ} for expenses. A single call to Company Service per operation. The remote
+ * authorization is not atomic with the write (same as in purchases).
  */
 @Component
 public class PayableFacade {
@@ -61,7 +62,7 @@ public class PayableFacade {
         this.withholdings = withholdings;
     }
 
-    /** Listado de los tipos que puede leer. Filtrar por un tipo que no puede leer es PERMISSION_DENIED. */
+    /** List of the types they can read. Filtering by a type they cannot read is PERMISSION_DENIED. */
     public <T> PayablePage<T> list(PayableQuery query, String authorization, Function<Purchase, T> mapper) {
         var visible = readableTypes(query.companyId(), READ, authorization);
         if (query.type() != null && !visible.contains(query.type())) {
@@ -70,18 +71,18 @@ public class PayableFacade {
         return service.list(query.withVisibleTypes(visible), mapper);
     }
 
-    /** Antigüedad de saldos por proveedor, solo con los tipos que puede leer. */
+    /** Aging of balances per supplier, only with the types they can read. */
     public SupplierAgingPage bySupplier(PayableQuery query, String authorization) {
         return service.bySupplier(query.withVisibleTypes(readableTypes(query.companyId(), READ, authorization)));
     }
 
-    /** Tasas de retención, iguales para todas las empresas: las ve quien ve sus cuentas por pagar. */
+    /** Withholding rates, the same for all companies: whoever sees their accounts payable sees them. */
     public List<WithholdingRate> withholdingRates(long companyId, String authorization) {
         grant(companyId, READ, authorization);
         return withholdings.rates();
     }
 
-    /** Ficha con su historial: exige además el permiso de lectura de su tipo. */
+    /** Record with its history: it also requires the read permission of its type. */
     public PayableDetail get(long companyId, UUID purchaseId, String authorization) {
         var visible = readableTypes(companyId, READ, authorization);
         var detail = service.get(companyId, purchaseId, calendar.today());
@@ -92,8 +93,8 @@ public class PayableFacade {
     }
 
     /**
-     * Registra un pago. Una clave ya usada devuelve el pago existente (y el estado actual del registro) sin volver a
-     * validar. Si dos envíos con la misma clave compiten, el segundo devuelve el del primero.
+     * Records a payment. An already used key returns the existing payment (and the document's current status)
+     * without validating again. If two submissions with the same key compete, the second returns the first one's.
      */
     public SupplierPaymentResult register(RegisterSupplierPaymentCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
@@ -114,8 +115,8 @@ public class PayableFacade {
     }
 
     /**
-     * Exige {@code required} y devuelve los tipos que puede leer, en una sola consulta de permisos. Sin ningún tipo
-     * legible no hay nada que mostrar ni pagar: PERMISSION_DENIED.
+     * Requires {@code required} and returns the types they can read, in a single permission query. Without any
+     * readable type there is nothing to show or pay: PERMISSION_DENIED.
      */
     private Set<PurchaseType> readableTypes(long companyId, String required, String authorization) {
         return readableTypes(grant(companyId, required, authorization));

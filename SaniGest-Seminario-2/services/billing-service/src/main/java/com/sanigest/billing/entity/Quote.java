@@ -35,8 +35,8 @@ import java.util.stream.Stream;
 import org.springframework.data.domain.Persistable;
 
 /**
- * Cotización: precios ofrecidos a un cliente hasta {@code validUntil}. Pertenece a un único {@code companyId}. No es un
- * documento fiscal. Una vez convertida en factura es inmutable y conserva cuál.
+ * Quote: prices offered to a customer until {@code validUntil}. It belongs to a single {@code companyId}. It is not a
+ * fiscal document. Once converted into an invoice it is immutable and keeps which one.
  */
 @Entity
 @Table(name = "quotes")
@@ -48,7 +48,7 @@ public class Quote implements Persistable<UUID> {
     @Column(name = "company_id", nullable = false, updatable = false)
     private long companyId;
 
-    /** Prefijo de la configuración al crearla más el correlativo de la empresa; no cambia. */
+    /** Prefix from the settings when created plus the company's sequence number; it does not change. */
     @Column(nullable = false, updatable = false, length = 30)
     private String number;
 
@@ -65,7 +65,7 @@ public class Quote implements Persistable<UUID> {
     @Column(name = "customer_tax_id", length = 11)
     private String customerTaxId;
 
-    /** Día en que se guardó por última vez: el de sus precios. */
+    /** Day it was last saved: that of its prices. */
     @Column(name = "issue_date", nullable = false)
     private LocalDate issueDate;
 
@@ -98,7 +98,7 @@ public class Quote implements Persistable<UUID> {
     @Column(name = "invoice_number", length = 20)
     private String invoiceNumber;
 
-    /** Número y cliente sin acentos ni mayúsculas ({@link SearchText}). */
+    /** Number and customer without accents or uppercase ({@link SearchText}). */
     @Column(name = "search_text", nullable = false, columnDefinition = "text")
     private String searchText;
 
@@ -119,7 +119,7 @@ public class Quote implements Persistable<UUID> {
 
     protected Quote() {}
 
-    /** @param products artículo del catálogo de cada producto de las líneas, ya comprobados */
+    /** @param products catalog item of each product on the lines, already checked */
     public static Quote create(QuoteCommand command, String number, LocalDate today, InvoiceCustomer customer,
             Map<UUID, CatalogItem> products, UUID idempotencyKey, UUID createdBy) {
         var quote = new Quote();
@@ -147,7 +147,7 @@ public class Quote implements Persistable<UUID> {
         notes = c.notes();
 
         var newLines = c.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId()))).toList();
-        // Reemplazar el contenido (no la lista) para que Hibernate siga la colección.
+        // Replace the content (not the list) so that Hibernate tracks the collection.
         lines.clear();
         lines.addAll(newLines);
         var amounts = InvoiceLine.sum(newLines);
@@ -179,18 +179,18 @@ public class Quote implements Persistable<UUID> {
         if (status != expected) throw new IllegalStateException("La cotización está " + status);
     }
 
-    /** El estado que ve el usuario: una abierta cuya validez terminó está vencida. */
+    /** The status the user sees: an open one whose validity ended is expired. */
     public QuoteStatus statusOn(LocalDate today) {
         return status == QuoteStatus.OPEN && validUntil.isBefore(today) ? QuoteStatus.EXPIRED : status;
     }
 
-    /** El id viene asignado: sin esto Spring Data haría {@code merge} en el alta. */
+    /** The id comes assigned: without this Spring Data would do a {@code merge} on creation. */
     @Override
     public boolean isNew() {
         return createdAt == null;
     }
 
-    /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
+    /** PostgreSQL stores microseconds: truncating prevents a write's response from differing from the GET's. */
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
@@ -209,7 +209,7 @@ public class Quote implements Persistable<UUID> {
     public UUID getId() { return id; }
     public long getCompanyId() { return companyId; }
     public String getNumber() { return number; }
-    /** El guardado: nunca {@code EXPIRED} ({@link #statusOn}). */
+    /** The stored one: never {@code EXPIRED} ({@link #statusOn}). */
     public QuoteStatus getStatus() { return status; }
     public UUID getCustomerId() { return customerId; }
     public String getCustomerName() { return customerName; }

@@ -6,7 +6,7 @@ import { companyOf, maskedConflict, NOT_FOUND, respond } from './support'
 type Party = { id: string; name: string; taxId: string | null }
 type Row = { number: string; dueDate: string | null; balance: string; itbis: string | null }
 
-/** Quita el saldo de la lista: `false` si ya tiene pagos, `null` si no es un saldo inicial. */
+/** Removes the balance from the list: `false` if it already has payments, `null` if it is not an opening balance. */
 export function removeOpening<S extends { openingBalance?: boolean; payments: readonly unknown[] }>(rows: S[], is: (row: S) => boolean): boolean | null {
   const index = rows.findIndex((row) => row.openingBalance && is(row))
   if (index < 0) return null
@@ -16,15 +16,16 @@ export function removeOpening<S extends { openingBalance?: boolean; payments: re
 }
 
 /**
- * Importar y eliminar saldos iniciales, igual en cuentas por cobrar y por pagar. Las reglas de cada campo ya las aplica
- * el formulario; aquí se simula lo que solo sabe el servidor: si la persona existe y si el saldo ya estaba.
+ * Importing and deleting opening balances, the same in accounts receivable and payable. The form already applies each
+ * field's rules; here only what the server alone knows is simulated: whether the person exists and whether the balance
+ * was already there.
  */
 export function openingBalanceHandlers<R extends Row>(resource: 'receivables' | 'payables', latencyMs: number, adapter: {
   partyOf: (row: R) => { taxId: string | null; name: string | null; taxIdField: string; nameField: string }
   parties: (companyId: number) => Party[]
   exists: (companyId: number, partyId: string, number: string) => boolean
   add: (companyId: number, party: Party, row: R) => void
-  /** `false` si tiene pagos; `null` si no es un saldo inicial. */
+  /** `false` if it has payments; `null` if it is not an opening balance. */
   remove: (companyId: number, id: string) => boolean | null
 }) {
   const base = `${apiBaseUrl}/companies/:companyId/${resource}/opening-balances`

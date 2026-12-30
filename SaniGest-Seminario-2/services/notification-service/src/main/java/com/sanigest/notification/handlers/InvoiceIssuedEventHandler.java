@@ -18,9 +18,9 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * {@code billing.invoice.issued} v1 → una {@link Notification} EMAIL de tipo INVOICE_ISSUED, PENDING y sin
- * vencimiento, con el snapshot de la factura como datos de plantilla. No consulta Billing ni Company Service: el
- * correo muestra lo que había al emitir.
+ * {@code billing.invoice.issued} v1 → one EMAIL {@link Notification} of type INVOICE_ISSUED, PENDING and without
+ * an expiration, with the invoice's snapshot as template data. It queries neither Billing nor Company Service:
+ * the email shows what there was when issuing.
  */
 @Component
 public class InvoiceIssuedEventHandler implements IncomingEventHandler {
@@ -63,7 +63,7 @@ public class InvoiceIssuedEventHandler implements IncomingEventHandler {
         metrics.notificationCreated();
     }
 
-    /** Snapshot de lo que muestra el correo. Los opcionales ausentes no se escriben. */
+    /** Snapshot of what the email shows. Absent optional values are not written. */
     static String templateData(InvoiceIssuedEvent.Data data) {
         ObjectNode node = JSON.createObjectNode();
         node.put("invoiceId", data.invoiceId().toString());

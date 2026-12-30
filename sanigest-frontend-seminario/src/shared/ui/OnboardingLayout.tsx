@@ -8,8 +8,8 @@ type OnboardingLayoutProps = {
 }
 
 /**
- * Pantallas de onboarding (`.sg-onboard` de la maqueta): marca centrada como texto y una columna de 780 px sobre el
- * fondo gris. El hero azul de {@link AuthLayout} queda solo para sesión expirada y errores del arranque.
+ * Onboarding screens (`.sg-onboard` of the mockup): brand centered as text and a 780 px column over the gray
+ * background. The blue hero of {@link AuthLayout} is left only for the expired session and startup errors.
  */
 export function OnboardingLayout({ title, subtitle, children }: OnboardingLayoutProps) {
   return (

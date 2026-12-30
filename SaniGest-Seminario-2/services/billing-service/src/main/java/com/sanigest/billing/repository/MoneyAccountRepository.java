@@ -12,7 +12,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-/** Todas las consultas reciben {@code companyId}: autorizar no sustituye el filtro por empresa. */
+/** Every query takes {@code companyId}: authorizing does not replace the company filter. */
 public interface MoneyAccountRepository extends JpaRepository<MoneyAccount, UUID> {
 
     List<MoneyAccount> findByCompanyId(long companyId);
@@ -22,9 +22,9 @@ public interface MoneyAccountRepository extends JpaRepository<MoneyAccount, UUID
     boolean existsByCompanyId(long companyId);
 
     /**
-     * Movimientos de cada cuenta desde su fecha de partida hasta {@code to}, con signo: {@code before}, los anteriores a
-     * {@code from}; {@code total}, todos. {@code null} si no hay. Una transferencia resta en el origen y suma en el
-     * destino. Lo anulado no cuenta.
+     * Movements of each account from its starting date to {@code to}, signed: {@code before}, those earlier than
+     * {@code from}; {@code total}, all of them. {@code null} if there are none. A transfer subtracts at the source and
+     * adds at the destination. Voided ones do not count.
      */
     @Query("""
         SELECT a.id AS accountId,
@@ -44,7 +44,7 @@ public interface MoneyAccountRepository extends JpaRepository<MoneyAccount, UUID
         BigDecimal getTotal();
     }
 
-    /** Cuentas iniciales de una empresa. Dos primeras consultas simultáneas no las duplican. */
+    /** Initial accounts of a company. Two simultaneous first queries do not duplicate them. */
     @Modifying
     @Query(nativeQuery = true, value = """
         INSERT INTO money_accounts (id, company_id, code, name, type, active, created_at)

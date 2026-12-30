@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Implementación JDBC de {@link NotificationPayloadRepositoryCustom}; comparte la transacción JPA activa. */
+/** JDBC implementation of {@link NotificationPayloadRepositoryCustom}; it shares the active JPA transaction. */
 @Transactional(propagation = Propagation.MANDATORY)
 public class NotificationPayloadRepositoryCustomImpl implements NotificationPayloadRepositoryCustom {
 

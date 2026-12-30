@@ -1,10 +1,10 @@
 name: E2E
 
-# Pruebas de extremo a extremo con los servicios en sus imágenes Docker reales. CI las omite (necesitan construir las
-# imágenes), así que se ejecutan aquí cada noche, a mano, o en los pull request que las tocan.
+# End-to-end tests with the services in their real Docker images. CI skips them (they need the images built), so they
+# run here every night, by hand, or on the pull requests that touch them.
 on:
   schedule:
-    # De martes a sábado, 06:00 UTC: tras cada día laborable en República Dominicana.
+    # Tuesday to Saturday, 06:00 UTC: after each working day in the Dominican Republic.
     - cron: "0 6 * * 2-6"
   pull_request:
     branches: [main, release-dev]
@@ -68,15 +68,15 @@ jobs:
           bash ../.github/scripts/pull-images.sh testcontainers/ryuk:0.14.0 apache/kafka:4.1.1 \
             maven:3.9.11-eclipse-temurin-21 eclipse-temurin:21-jre-alpine "${images[@]}"
 
-      # Las pruebas esperan los nombres que genera Compose: sanigest-seminario-2-<servicio>:latest. Compose exige las
-      # variables de .env aunque solo construya.
+      # The tests expect the names Compose generates: sanigest-seminario-2-<service>:latest. Compose requires the
+      # .env variables even if it only builds.
       - name: Construir las imágenes de los servicios
         env:
           SERVICES: ${{ matrix.services }}
         run: |
           read -ra services <<< "$SERVICES"
           sed -E 's/^([A-Z0-9_]+)=[[:space:]]*$/\1=ci-placeholder/' .env.example > .env
-          # Sin "--ansi always": exige una consola interactiva, que el runner no tiene.
+          # No "--ansi always": it requires an interactive console, which the runner does not have.
           docker compose --progress plain build "${services[@]}"
           source ../.github/scripts/log.sh
           log_ok "Imágenes construidas: $SERVICES"

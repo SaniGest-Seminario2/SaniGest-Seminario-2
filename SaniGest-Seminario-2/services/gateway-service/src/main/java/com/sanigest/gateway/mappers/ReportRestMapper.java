@@ -15,14 +15,14 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.function.Predicate;
 
-/** Arma los reportes financieros con las cifras de Analytics Service y de Billing Service. */
+/** Builds the financial reports with the figures from Analytics Service and Billing Service. */
 public final class ReportRestMapper {
 
     private ReportRestMapper() {}
 
     /**
-     * Resultado operativo de Analytics más los otros ingresos y egresos: los movimientos manuales de operación. Los de
-     * socios y préstamos no son resultado, y los demás ya están en las ventas, el costo y los gastos.
+     * Operating result from Analytics plus the other income and expenses: the operating manual movements. Those from
+     * partners and loans are not a result, and the others are already in the sales, the cost and the expenses.
      */
     public static ReportBodies.IncomeStatement incomeStatement(IncomeStatementResponse r, CashFlowResponse flow) {
         requireKnown(flow);
@@ -48,7 +48,7 @@ public final class ReportRestMapper {
             emptyToNull(flow.getOpeningBalance()), emptyToNull(flow.getClosingBalance()));
     }
 
-    /** Pagarle a la DGII no es un gasto: el ITBIS y lo retenido son de ella, y el resultado es antes de impuestos. */
+    /** Paying the DGII is not an expense: the ITBIS and what was withheld belong to it, and the result is before taxes. */
     private static final String TAX_PAYMENT = "Pago de impuestos";
 
     private static boolean isOther(CashFlowLine line) {
@@ -69,7 +69,7 @@ public final class ReportRestMapper {
             .map(l -> new CategoryTotal(l.getCategory(), l.getTotal())).toList();
     }
 
-    /** Una línea que no cae en ninguna sección descuadraría el reporte en silencio: contratos desalineados. */
+    /** A line that falls in no section would silently unbalance the report: misaligned contracts. */
     private static void requireKnown(CashFlowResponse flow) {
         for (var line : flow.getLinesList()) {
             boolean known = switch (line.getActivity()) {

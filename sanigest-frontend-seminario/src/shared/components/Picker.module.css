@@ -1,4 +1,4 @@
-/* Selector de un registro con su búsqueda en el servidor (líneas de compras y facturas, cliente de una factura). */
+/* Selector of a record with its search on the server (lines of purchases and invoices, an invoice's customer). */
 .picker {
   display: grid;
   align-content: start;

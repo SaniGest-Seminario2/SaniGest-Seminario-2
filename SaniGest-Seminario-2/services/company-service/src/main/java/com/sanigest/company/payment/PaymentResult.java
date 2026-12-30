@@ -1,15 +1,15 @@
 package com.sanigest.company.payment;
 
 /**
- * Resultado de un cobro.
+ * Result of a charge.
  *
- * @param reference     identificador del cobro en la pasarela; {@code null} si se rechazó
- * @param card          tarjeta guardada; {@code null} si se rechazó
- * @param declineReason motivo apto para mostrar; {@code null} si se aprobó
+ * @param reference     the charge's identifier at the gateway; {@code null} if it was declined
+ * @param card          saved card; {@code null} if it was declined
+ * @param declineReason reason suitable for display; {@code null} if it was approved
  */
 public record PaymentResult(boolean approved, String reference, SavedCard card, String declineReason) {
 
-    /** Referencia a la tarjeta en la pasarela. SaniGest nunca recibe ni guarda el número ni el código de seguridad. */
+    /** Reference to the card at the gateway. SaniGest never receives or stores the number or the security code. */
     public record SavedCard(String token, String brand, String last4) {
         @Override
         public String toString() {

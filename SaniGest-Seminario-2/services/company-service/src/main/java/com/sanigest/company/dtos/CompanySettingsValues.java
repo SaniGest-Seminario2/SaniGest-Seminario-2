@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Configuración de una empresa en sus 5 secciones, ya validada y normalizada: el dinero y la tasa con escala 2, los
- * comprobantes sin repetidos y en el orden del enum. Así dos valores iguales son {@code equals} y un guardado sin
- * cambios se detecta sin comparar campo a campo.
+ * A company's settings in their 5 sections, already validated and normalized: money and the rate with scale 2, the
+ * receipts without repeats and in the enum's order. That way two equal values are {@code equals} and saving without
+ * changes is detected without comparing field by field.
  */
 public record CompanySettingsValues(General general, Fiscal fiscal, Finance finance, Inventory inventory,
         Documents documents) {
@@ -28,10 +28,10 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
         Objects.requireNonNull(documents, "documents");
     }
 
-    /** {@code language}: el de los correos de invitación y de la suscripción; no cambia la interfaz ni las facturas. */
+    /** {@code language}: that of the invitation and subscription emails; it changes neither the interface nor the invoices. */
     public record General(String language, String timezone, int fiscalYearStartMonth, int quantityDecimals) {}
 
-    /** Sin ningún comprobante marcado, la empresa puede emitirlos todos. */
+    /** With no receipt checked, the company can issue all of them. */
     public record Fiscal(BigDecimal itbisRate, InvoicingMode invoicingMode, List<FiscalReceiptType> enabledReceiptTypes) {
         public Fiscal {
             itbisRate = scale2(itbisRate);
@@ -45,16 +45,16 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
     public record Inventory(boolean lowStockAlert) {}
 
     /**
-     * {@code invoiceDisplayName} vacío = se usa el nombre comercial. {@code emailInvoiceOnIssue}: Billing Service envía
-     * la factura por correo al cliente (si tiene correo) al emitirla. {@code showContact}: los documentos impresos llevan
-     * el correo de la empresa.
+     * Empty {@code invoiceDisplayName} = the trade name is used. {@code emailInvoiceOnIssue}: Billing Service emails the
+     * invoice to the customer (if they have an email address) when issuing it. {@code showContact}: printed documents
+     * carry the company's email.
      */
     public record Documents(String invoiceDisplayName, String invoiceFooter, String quotePrefix, String receiptPrefix,
             boolean showContact, boolean emailInvoiceOnIssue) {}
 
     /**
-     * Valores por defecto de una empresa que nunca guardó su configuración (los de la maqueta): ITBIS 18 %, ejercicio
-     * desde enero, 2 decimales, crédito a 30 días, prefijos COT- y REC-.
+     * Default values of a company that never saved its settings (the mockup's): ITBIS 18%, fiscal year from January,
+     * 2 decimals, 30-day credit, prefixes COT- and REC-.
      */
     public static CompanySettingsValues defaults(String companyName) {
         return new CompanySettingsValues(
@@ -65,7 +65,7 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
             new Documents(companyName == null ? "" : companyName, "Gracias por su compra.", "COT-", "REC-", true, false));
     }
 
-    /** Escala 2 sin redondeo implícito: el validador ya rechazó más de 2 decimales. */
+    /** Scale 2 without implicit rounding: the validator already rejected more than 2 decimals. */
     private static BigDecimal scale2(BigDecimal value) {
         return value == null ? null : value.setScale(2, RoundingMode.HALF_UP);
     }

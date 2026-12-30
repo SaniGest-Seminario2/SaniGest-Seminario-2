@@ -1,22 +1,22 @@
-/** Contrato del asistente (docs/assistant-api.md del backend). */
+/** Contract of the assistant (the backend's docs/assistant-api.md). */
 
-/** `complete: false`: al texto le falta un dato (un nombre, un número); se deja escrito para que el usuario lo complete. */
+/** `complete: false`: the text is missing something (a name, a number); it is left typed so that the user completes it. */
 export type Suggestion = { label: string; prompt: string; complete: boolean }
 
 export type Topic = { id: string; name: string; suggestions: Suggestion[] }
 
 export type AssistantCapabilities = {
-  /** `false`: el servidor no tiene configurado el proveedor de IA. */
+  /** `false`: the server does not have the AI provider configured. */
   available: boolean
   starters: Suggestion[]
-  /** Solo los temas que permite el rol en la empresa activa. */
+  /** Only the topics the role allows in the active company. */
   topics: Topic[]
 }
 
 export type AnswerOutcome = 'ANSWERED' | 'NO_PERMISSION' | 'NO_DATA' | 'NOT_SUPPORTED' | 'OFF_TOPIC'
 
 export type AssistantAnswer = {
-  /** Texto plano. */
+  /** Plain text. */
   answer: string
   outcome: AnswerOutcome
   links: { label: string; path: string }[]
@@ -27,14 +27,14 @@ export type HistoryMessage = { author: 'USER' | 'ASSISTANT'; text: string }
 
 export type AskParams = { companyId: number; question: string; history: HistoryMessage[] }
 
-/** Una pregunta con su respuesta o su error; sin ninguno de los dos, está en curso. */
+/** A question with its answer or its error; without either of the two, it is in progress. */
 export type Exchange = { id: number; question: string; answer?: AssistantAnswer; error?: string }
 
 export const MAX_QUESTION = 1000
 const MAX_HISTORY = 10
 const MAX_HISTORY_TEXT = 4000
 
-/** Contexto de la siguiente pregunta: los últimos intercambios respondidos, dentro de los límites del servidor. */
+/** Context of the next question: the last answered exchanges, within the server's limits. */
 export function historyOf(exchanges: readonly Exchange[]): HistoryMessage[] {
   return exchanges
     .flatMap(({ question, answer }): HistoryMessage[] => answer

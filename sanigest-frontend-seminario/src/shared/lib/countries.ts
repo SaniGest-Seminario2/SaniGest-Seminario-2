@@ -1,7 +1,7 @@
 import { language } from '@/shared/i18n'
 import type { SelectOption } from '@/shared/ui'
 
-/** Códigos ISO 3166-1 alfa-2 de países y territorios. Los nombres salen de `Intl.DisplayNames` en español. */
+/** ISO 3166-1 alpha-2 codes of countries and territories. The names come from `Intl.DisplayNames` in Spanish. */
 const REGION_CODES = (
   'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF '
   + 'CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE '
@@ -18,25 +18,25 @@ const names = new Intl.DisplayNames(['es'], { type: 'region' })
 const shownNames = new Intl.DisplayNames([language], { type: 'region' })
 const collator = new Intl.Collator(language)
 
-/** Nombre que se guarda, siempre en español → nombre en el idioma de la pantalla. */
+/** Name that is stored, always in Spanish → name in the screen's language. */
 const SHOWN = new Map(REGION_CODES.map((code) => [names.of(code) ?? code, shownNames.of(code) ?? code]))
 
-/** El nombre de un país guardado, en el idioma de la pantalla; tal cual si se escribió a mano. */
+/** The name of a stored country, in the screen's language; as is if it was typed by hand. */
 export const countryLabel = (saved: string) => SHOWN.get(saved) ?? saved
 
-/** Nombres de países en español (lo que se guarda), ordenados como se ven, con República Dominicana primero. */
+/** Country names in Spanish (what is stored), sorted as they are seen, with the Dominican Republic first. */
 export const COUNTRY_NAMES: readonly string[] = [
   DEFAULT_COUNTRY,
   ...[...SHOWN.keys()].filter((n) => n !== DEFAULT_COUNTRY).sort((a, b) => collator.compare(countryLabel(a), countryLabel(b))),
 ]
 
-/** Lo que se guarda para un país escrito en el idioma de la pantalla: `"Dominican Republic"` → `"República Dominicana"`. */
+/** What is stored for a country written in the screen's language: `"Dominican Republic"` → `"República Dominicana"`. */
 export const savedCountry = (text: string) =>
   COUNTRY_NAMES.find((name) => collator.compare(countryLabel(name), text) === 0 || collator.compare(name, text) === 0) ?? text
 
 /**
- * Opciones del selector de país. El contrato guarda el nombre como texto: un valor ya guardado que no está en la
- * lista (escrito a mano antes del selector) se ofrece también, para no perderlo al editar.
+ * Options of the country selector. The contract stores the name as text: an already stored value that is not in
+ * the list (typed by hand before the selector) is offered too, so as not to lose it when editing.
  */
 export function countryOptions(current: string | null | undefined, emptyLabel?: string): SelectOption[] {
   const options: SelectOption[] = emptyLabel === undefined ? [] : [{ value: '', label: emptyLabel }]

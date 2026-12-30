@@ -4,8 +4,9 @@ import type { AcceptedInvitationBody, DeclinedInvitationBody } from '@/shared/ty
 export const invitationsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     /**
-     * El token va solo en el cuerpo de un POST: nunca en la URL, el query ni headers (quedaría en logs y en el
-     * historial). Sin token ("mis invitaciones") autoriza el correo verificado. Idempotente para el mismo usuario.
+     * The token goes only in the body of a POST: never in the URL, the query or headers (it would stay in logs and
+     * in the history). Without a token ("mis invitaciones") the verified email authorizes. Idempotent for the same
+     * user.
      */
     acceptInvitation: build.mutation<AcceptedInvitationBody, { invitationId: string; token?: string }>({
       query: ({ invitationId, token }) => ({
@@ -15,7 +16,7 @@ export const invitationsApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['MyCompanies', 'MyInvitations'],
     }),
-    /** Sin cuerpo ni token: el backend identifica al destinatario por su correo verificado. Idempotente. */
+    /** Without a body or token: the backend identifies the recipient by their verified email. Idempotent. */
     declineInvitation: build.mutation<DeclinedInvitationBody, string>({
       query: (invitationId) => ({ url: `/invitations/${encodeURIComponent(invitationId)}/decline`, method: 'POST' }),
       invalidatesTags: ['MyInvitations'],

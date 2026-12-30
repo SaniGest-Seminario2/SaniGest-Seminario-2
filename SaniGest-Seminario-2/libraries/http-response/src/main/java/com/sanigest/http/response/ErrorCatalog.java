@@ -15,17 +15,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Código de cada mensaje de error que llega al usuario ({@code error-messages.properties}), para que la aplicación lo
- * muestre en su idioma. Los servicios lanzan el texto en español; aquí se reconoce y se separan sus datos.
+ * Code of each error message that reaches the user ({@code error-messages.properties}), so that the application shows
+ * it in their language. The services throw the text in Spanish; here it is recognized and its data separated.
  */
 public final class ErrorCatalog {
 
-    /** Nombre de campo: {@code taxId}, {@code lines[0].quantity}, {@code Content-Type}. Igual que en la aplicación. */
+    /** Field name: {@code taxId}, {@code lines[0].quantity}, {@code Content-Type}. Same as in the application. */
     private static final Pattern FIELD = Pattern.compile("[A-Za-z_][\\w.\\-\\[\\]]*");
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)(\\*?)}");
 
     private static final Map<String, String> EXACT = new HashMap<>();
-    /** De más a menos texto fijo: así gana {@code Debe estar entre {min} y {max} horas} al mismo sin «horas». */
+    /** From most to least fixed text: that way {@code Debe estar entre {min} y {max} horas} wins over the same one without «horas». */
     private static final List<Template> TEMPLATES = new ArrayList<>();
 
     static {
@@ -56,8 +56,8 @@ public final class ErrorCatalog {
     }
 
     /**
-     * Separa {@code "campo: mensaje; campo2: mensaje"}. Un trozo sin campo delante continúa el mensaje anterior, porque
-     * un mensaje puede llevar «; ». Lo que no está en el catálogo queda sin código, con su texto.
+     * Splits {@code "campo: mensaje; campo2: mensaje"}. A piece without a field in front continues the previous
+     * message, because a message may contain «; ». What is not in the catalog is left without a code, with its text.
      */
     static List<ErrorItem> describe(String details) {
         var items = new ArrayList<ErrorItem>();

@@ -10,18 +10,18 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 /**
- * Solicitud interna para crear una invitación. Solo contiene lo que el actor elige: el invitador, el token,
- * el estado y las fechas los determina el servicio.
+ * Internal request to create an invitation. It only contains what the actor chooses: the service determines
+ * the inviter, the token, the status and the dates.
  * <p>
- * Las anotaciones sirven a una futura capa de transporte; {@code CompanyInvitationService} vuelve a validar
- * todo porque puede invocarse desde otros componentes internos.
+ * The annotations are for a future transport layer; {@code CompanyInvitationService} validates everything
+ * again because it can be invoked from other internal components.
  */
 public record CreateCompanyInvitationCommand(
     @NotNull @Positive Long companyId,
     @NotBlank @Size(max = EmailNormalizer.MAX_LENGTH) @ValidEmail String email,
     @NotNull CompanyRole role
 ) {
-    /** Sin el correo, para que un log accidental no registre datos personales. */
+    /** Without the email, so that an accidental log does not record personal data. */
     @Override
     public String toString() {
         return "CreateCompanyInvitationCommand[companyId=" + companyId + ", role=" + role + "]";

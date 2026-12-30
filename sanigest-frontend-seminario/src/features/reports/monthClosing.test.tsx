@@ -15,7 +15,7 @@ import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { closableMonths, endOfMonth, monthLabel, reopenableMonths, type MonthClosing } from './model/monthClosing'
 import { NOTHING_CLOSED, STATE_CHANGED } from './model/texts'
 
-/** Cierre de mes sobre la ruta real, con su mock. Hoy: 23/12/2026. */
+/** Month close on the real route, with its mock. Today: 23/12/2026. */
 
 const VIEW = ['REPORTS_READ', 'FINANCE_READ']
 const ALL = [...VIEW, 'MONTHS_CLOSE', 'MONTHS_REOPEN']
@@ -65,7 +65,7 @@ describe('cierre de mes', () => {
 
     await closeNovember(user)
     expect(await screen.findByRole('heading', { name: 'Libros cerrados hasta el 30/11/2026' })).toBeTruthy()
-    // Diciembre no ha terminado: no queda nada que cerrar.
+    // December has not finished: there is nothing left to close.
     expect(screen.queryByRole('button', { name: 'Cerrar mes' })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Reabrir mes' }))

@@ -5,17 +5,18 @@ import com.sanigest.purchasing.enums.WithholdingConcept;
 import java.math.BigDecimal;
 
 /**
- * Lo que aún se puede retener de un registro.
+ * What can still be withheld on a record.
  *
- * @param isrBase       servicios sin ITBIS, con sus notas, a los que todavía no se les retuvo ISR
- * @param itbisBase     ITBIS facturado, con sus notas, del que todavía no se retuvo
- * @param isrConcept    el que ya usó un pago anterior ({@code null} si ninguno): el 606 admite uno por comprobante
- * @param supplierTaxId documento del proveedor (9 dígitos, empresa; 11, persona física) o {@code null}
+ * @param isrBase       services without ITBIS, with their notes, on which ISR has not been withheld yet
+ * @param itbisBase     ITBIS invoiced, with its notes, on which nothing has been withheld yet
+ * @param isrConcept the one an earlier payment already used ({@code null} if none): the 606 accepts one per
+ * document
+ * @param supplierTaxId the supplier's document (9 digits, company; 11, natural person) or {@code null}
  */
 public record Withholdable(BigDecimal isrBase, BigDecimal itbisBase, WithholdingConcept isrConcept,
     String supplierTaxId) {
 
-    /** Sin importes ni documento. */
+    /** Without amounts or document. */
     @Override
     public String toString() {
         return "Withholdable[isrConcept=" + isrConcept + "]";

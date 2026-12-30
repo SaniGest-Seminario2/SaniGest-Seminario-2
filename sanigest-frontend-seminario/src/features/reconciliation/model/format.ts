@@ -17,7 +17,7 @@ export const signedMoney = (amount: string) =>
 export const movementText = (m: AccountMovement) =>
   [m.number, conceptLabel(m), m.party, formatBusinessDate(m.date)].filter(Boolean).join(' · ')
 
-/** Un 400 trae el motivo por campo (`movementIds: …`): aquí basta el motivo. */
+/** A 400 carries the reason per field (`movementIds: …`): here the reason is enough. */
 export function reconciliationError(error: unknown): string {
   const [reason] = isApiError(error) && error.status === 400 ? Object.values(error.fieldErrors) : []
   return reason ?? getErrorMessage(error, { 409: CONFLICT })

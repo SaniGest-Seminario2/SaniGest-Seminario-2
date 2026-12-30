@@ -17,7 +17,7 @@ const doc = translator('documents')
 
 const CURRENCY_LABELS: Record<string, string> = { DOP: t('currencyDop') }
 
-/** Solo lectura: el backend aún no tiene un endpoint para editar la empresa. */
+/** Read-only: the backend does not have an endpoint to edit the company yet. */
 export function CompanyTab() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { data: company, error, isLoading, refetch } = useGetCompanyQuery(companyId)
@@ -34,7 +34,8 @@ export function CompanyTab() {
     )
   }
 
-  // Orden de la maqueta (sin "Teléfono": el backend no lo tiene). "Tipo de empresa" sale de "Editar empresa" y va al final.
+  // The mockup's order (without "Teléfono": the backend does not have it). "Tipo de empresa" comes from "Editar empresa" and goes
+  // at the end.
   const details: DetailItem[] = [
     { label: common('legalName'), value: company.legalName },
     { label: taxIdLabel(company.taxId), value: formatTaxId(company.taxId) },
@@ -56,7 +57,7 @@ export function CompanyTab() {
             <h2>{company.name}</h2>
             <StatusBadge>{t('activeCompany')}</StatusBadge>
           </div>
-          {/* Hueco de "Editar empresa": no hay endpoint de edición. */}
+          {/* Gap of "Editar empresa": there is no edit endpoint. */}
           <div />
         </div>
         <h3 className={styles.sectionTitle}>{doc('generalInfo')}</h3>

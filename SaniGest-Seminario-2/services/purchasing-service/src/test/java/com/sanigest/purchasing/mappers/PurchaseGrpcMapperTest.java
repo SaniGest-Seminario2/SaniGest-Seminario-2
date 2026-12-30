@@ -137,7 +137,7 @@ class PurchaseGrpcMapperTest {
         assertTrue(invalid(purchase().setNcf("B01123")).getMessage().contains("ncf: Formato inválido"));
         assertTrue(invalid(purchase().setReceiptType(ReceiptType.RECEIPT_TYPE_OTRO)).getMessage()
             .contains("ncf: No se admite con el comprobante OTRO"));
-        // e-CF: E + 2 + 10 dígitos.
+        // e-CF: E + 2 + 10 digits.
         mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
             .setPurchase(purchase().setNcf("E310000000001")).build());
     }
@@ -151,7 +151,7 @@ class PurchaseGrpcMapperTest {
 
         mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
             .setPurchase(incomplete.setStatus(PurchaseStatus.PURCHASE_STATUS_DRAFT)).build());
-        // Sin comprobante fiscal no hay NCF que pedir.
+        // Without a tax receipt there is no NCF to ask for.
         mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
             .setPurchase(purchase().clearNcf().setReceiptType(ReceiptType.RECEIPT_TYPE_OTRO)).build());
     }
@@ -186,7 +186,7 @@ class PurchaseGrpcMapperTest {
         assertNull(command.values().costType());
         assertNull(command.values().servicesAmount());
 
-        // La tasa efectiva puede ser otra que 18, 16 o 0: construcción lleva el ITBIS sobre el 10 % del importe.
+        // The effective rate may be other than 18, 16 or 0: construction carries the ITBIS on 10 % of the amount.
         ok.getExpenseBuilder().setItbisRate("1.8");
         var services = mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
             .setPurchase(ok.setCostType(CostType.COST_TYPE_INSURANCE).setServicesAmount("25000")).build()).values();
@@ -196,7 +196,7 @@ class PurchaseGrpcMapperTest {
             .contains("servicesAmount: No puede superar el importe sin ITBIS"));
     }
 
-    /** 25,000.00 con 18 % de ITBIS: 4,500.00. */
+    /** 25,000.00 with 18 % ITBIS: 4,500.00. */
     @Test
     void otherTaxesAreOptionalAndFitInTheItbis() {
         var expense = purchase().setType(PurchaseType.PURCHASE_TYPE_EXPENSE).clearReceptionStatus().clearLines()

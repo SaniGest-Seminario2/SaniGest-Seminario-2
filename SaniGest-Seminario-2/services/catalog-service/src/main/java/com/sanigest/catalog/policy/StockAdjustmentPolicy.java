@@ -6,7 +6,7 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
-/** Reglas de un ajuste que no dependen de las existencias guardadas. */
+/** Rules of an adjustment that do not depend on the stored stock. */
 public final class StockAdjustmentPolicy {
 
     static final String NOTES_REQUIRED = "Explica el motivo del ajuste";
@@ -15,7 +15,7 @@ public final class StockAdjustmentPolicy {
 
     private StockAdjustmentPolicy() {}
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public static void check(AdjustStockCommand command) {
         var errors = new ValidationErrors();
         var reason = command.reason();

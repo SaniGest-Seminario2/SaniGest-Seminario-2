@@ -3,7 +3,7 @@ package com.sanigest.gateway.dtos;
 import java.time.Instant;
 import java.util.List;
 
-/** Factura electrónica recibida. {@code lines} viene vacío en el listado. */
+/** Received electronic invoice. {@code lines} comes empty in the list. */
 public record ReceivedInvoiceBody(
     String id,
     String issuerTaxId,
@@ -28,7 +28,7 @@ public record ReceivedInvoiceBody(
     List<Line> lines
 ) {
 
-    /** Lo registrado con el mismo proveedor y e-NCF. */
+    /** What was recorded with the same supplier and e-NCF. */
     public record Purchase(String id, String number) {}
 
     public record Line(String description, String quantity, String unitPrice, String discountPercent, String itbisRate,

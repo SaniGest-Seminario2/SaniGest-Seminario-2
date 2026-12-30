@@ -42,7 +42,7 @@ const EXPIRED = quotePath(mockQuoteId(1, 0))
 const REJECTED = quotePath(mockQuoteId(1, 1))
 const OPEN = quotePath(mockQuoteId(1, 2))
 const PRODUCT_0 = '00000000-0000-4000-a000-000100000000'
-// En la primera página del selector de clientes (orden alfabético).
+// On the first page of the customer selector (alphabetical order).
 const CUSTOMER_2 = '00000000-0000-4000-9000-000100000002'
 
 function setup(entry: string, permissions = BILLER) {
@@ -119,7 +119,7 @@ it('se convierte en un borrador que conserva el precio cotizado aunque suba el d
   expect(await screen.findByRole('heading', { name: 'Editar factura' })).toBeTruthy()
   expect(router.state.location.pathname).toMatch(/^\/invoices\/[^/]+\/edit$/)
   expect(await screen.findByText(/Precio cotizado en COT-000003/)).toBeTruthy()
-  // Con la ficha del producto ya leída (muestra su tasa), el precio sigue siendo el cotizado.
+  // With the product's record already read (it shows its rate), the price is still the quoted one.
   await waitFor(() => expect(field(/^Precio unitario/).value).toContain('18,500.00'))
 
   await user.click(button('Guardar borrador'))

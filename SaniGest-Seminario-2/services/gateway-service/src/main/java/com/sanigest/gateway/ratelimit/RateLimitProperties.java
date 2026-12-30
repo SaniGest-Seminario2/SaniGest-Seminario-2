@@ -9,13 +9,13 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Límite de solicitudes por usuario autenticado ({@code sub} del JWT), en ventanas fijas de {@code window}.
+ * Request limit per authenticated user (the JWT's {@code sub}), in fixed windows of {@code window}.
  *
- * @param enabled  sin {@code true} el filtro no se registra y el gateway no usa Redis
- * @param requests solicitudes de cualquier método por usuario y ventana
- * @param writes   de ellas, cuántas pueden ser escrituras (POST, PUT, PATCH, DELETE)
- * @param window   duración de la ventana
- * @param timeout  espera máxima a Redis; pasado ese tiempo la solicitud sigue (fail-open)
+ * @param enabled  without {@code true} the filter is not registered and the gateway does not use Redis
+ * @param requests requests of any method per user and window
+ * @param writes   how many of them can be writes (POST, PUT, PATCH, DELETE)
+ * @param window   duration of the window
+ * @param timeout  maximum wait for Redis; past that time the request goes on (fail-open)
  */
 @Validated
 @ConfigurationProperties("gateway.rate-limit")

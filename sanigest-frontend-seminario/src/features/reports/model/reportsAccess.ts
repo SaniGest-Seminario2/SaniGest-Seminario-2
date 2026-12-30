@@ -2,23 +2,23 @@ import { useActivePermissions, usePermission } from '@/features/company/usePermi
 import { featureFlags } from '@/shared/config/env'
 
 export type ReportsAccess = {
-  /** El flag está activo y la membresía tiene `REPORTS_READ` y `FINANCE_READ`. */
+  /** The flag is active and the membership has `REPORTS_READ` and `FINANCE_READ`. */
   canRead: boolean
-  /** El 606: también `PURCHASES_READ` y `EXPENSES_READ`. */
+  /** The 606: also `PURCHASES_READ` and `EXPENSES_READ`. */
   canRead606: boolean
-  /** El 607 y el 608: también `INVOICES_READ` y `PAYMENTS_READ`. */
+  /** The 607 and the 608: also `INVOICES_READ` and `PAYMENTS_READ`. */
   canReadSalesFormats: boolean
-  /** El IT-1: los permisos del 606 y del 607. */
+  /** The IT-1: the permissions of the 606 and of the 607. */
   canReadIt1: boolean
-  /** "Exportar CSV", los TXT de la DGII y guardar el borrador del IT-1: `REPORTS_EXPORT`. */
+  /** "Exportar CSV", the DGII's TXT files and saving the IT-1 draft: `REPORTS_EXPORT`. */
   canExport: boolean
-  /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
+  /** Permissions still loading: do not show "Sin acceso" yet. */
   isLoading: boolean
 }
 
 /**
- * Único lugar que decide el acceso a los reportes financieros. Los dos permisos los tienen los mismos roles (OWNER,
- * ADMIN, ACCOUNTANT y VIEWER): el estado de resultados usa datos de ambos módulos. Solo oculta: el servidor autoriza.
+ * Only place that decides the access to the financial reports. The same roles have both permissions (OWNER, ADMIN,
+ * ACCOUNTANT and VIEWER): the income statement uses data from both modules. It only hides: the server authorizes.
  */
 export function useReportsAccess(): ReportsAccess {
   const reports = usePermission('REPORTS_READ')

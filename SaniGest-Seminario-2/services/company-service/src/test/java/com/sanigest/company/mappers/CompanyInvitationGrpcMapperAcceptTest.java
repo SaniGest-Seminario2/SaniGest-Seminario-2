@@ -20,7 +20,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Traducción de AcceptInvitation. Tokens sintéticos: nunca de invitaciones reales. */
+/** Translation of AcceptInvitation. Synthetic tokens: never from real invitations. */
 class CompanyInvitationGrpcMapperAcceptTest {
 
     private static final String TOKEN = "Ab-_0123456789abcdefghijklmnopqrstuvwxyzABC";
@@ -68,11 +68,11 @@ class CompanyInvitationGrpcMapperAcceptTest {
     @ValueSource(strings = {
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",     // 42
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzABCD",   // 44
-        " Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",    // espacio inicial
-        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB ",    // espacio final
-        "Ab+/0123456789abcdefghijklmnopqrstuvwxyzABC",    // Base64 estándar, no URL-safe
-        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB=",    // relleno
-        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAñ",     // no ASCII
+        " Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",    // leading space
+        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB ",    // trailing space
+        "Ab+/0123456789abcdefghijklmnopqrstuvwxyzABC",    // Standard Base64, not URL-safe
+        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB=",    // padding
+        "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAñ",     // not ASCII
         "                                           "})
     void rejectsMalformedTokenWithoutEchoingIt(String token) {
         var e = assertInvalid(request(INVITATION.toString(), token), "token: formato inválido");

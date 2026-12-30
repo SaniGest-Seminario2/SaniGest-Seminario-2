@@ -30,15 +30,15 @@ import { locale, LOCALES, switchLanguage, translator } from '@/shared/i18n'
 const common = translator('common')
 const t = translator('profile')
 
-/** Cada idioma se nombra en su propio idioma: quien lo busca puede no entender el actual. */
-// eslint-disable-next-line no-restricted-syntax -- no se traducen
+/** Each language is named in its own language: whoever looks for it may not understand the current one. */
+// eslint-disable-next-line no-restricted-syntax -- they are not translated
 const LANGUAGE_OPTIONS = [{ value: LOCALES.es, label: 'Español' }, { value: LOCALES.en, label: 'English' }]
 
 const ACTION_DONE: Readonly<Record<AccountAction, string>> = {
   UPDATE_PROFILE: t('nameUpdated'),
 }
 
-/** Datos del usuario. El teléfono se guarda en SaniGest; el nombre se cambia en Keycloak. */
+/** The user's data. The phone number is stored in SaniGest; the name is changed in Keycloak. */
 export function ProfilePage() {
   const { data: me, error, isLoading, refetch } = useGetMeQuery()
   return (
@@ -55,7 +55,7 @@ export function ProfilePage() {
   )
 }
 
-/** Resultado de lo que se acaba de hacer en Keycloak; se muestra una sola vez. Cancelar no necesita aviso. */
+/** Result of what was just done in Keycloak; it is shown only once. Canceling needs no notice. */
 function ActionNotice() {
   const [result] = useState<AccountActionResult | null>(peekAccountAction)
   useEffect(clearAccountAction, [])
@@ -115,7 +115,7 @@ function Profile({ me }: { me: UserBody }) {
   )
 }
 
-/** Se guarda en el usuario, para que valga en todos sus dispositivos, y recarga la página con el idioma nuevo. */
+/** It is saved on the user, so that it applies on all their devices, and reloads the page with the new language. */
 function LanguagePanel() {
   const [updateMe] = useUpdateMeMutation()
   const [notice, setNotice] = useState<string | null>(null)

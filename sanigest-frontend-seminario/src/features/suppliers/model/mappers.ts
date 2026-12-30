@@ -5,8 +5,8 @@ import type { CreateSupplierRequest, CreditTermDays, SupplierDetail } from './ty
 const TEXT_FIELDS = ['contactName', 'phone', 'address', 'notes'] as const
 
 /**
- * Formulario → cuerpo del POST. Un campo opcional vacío no se envía; el documento va solo con dígitos y el correo en
- * minúsculas. Con Contado no se envía el plazo: el contrato lo prohíbe.
+ * Form → body of the POST. An empty optional field is not sent; the document goes with digits only and the email in
+ * lowercase. With Contado the term is not sent: the contract forbids it.
  */
 export function toCreateSupplierRequest(values: SupplierFormOutput): CreateSupplierRequest {
   const request: CreateSupplierRequest = {
@@ -30,7 +30,7 @@ export function toCreateSupplierRequest(values: SupplierFormOutput): CreateSuppl
   return request
 }
 
-/** Detalle → valores del formulario. El documento va ya formateado, para que salir del campo no cuente como cambio. */
+/** Detail → form values. The document goes already formatted, so that leaving the field does not count as a change. */
 export function toSupplierFormValues(supplier: SupplierDetail): SupplierFormInput {
   return {
     name: supplier.name,

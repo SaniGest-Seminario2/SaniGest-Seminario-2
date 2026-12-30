@@ -9,12 +9,12 @@ spring:
 
   jpa:
     open-in-view: false
-    # Los scripts de db/ dependen de las tablas que crea Hibernate.
+    # The db/ scripts depend on the tables Hibernate creates.
     defer-datasource-initialization: true
     hibernate:
       ddl-auto: ${CATALOG_DDL_AUTO:update}
 
-  # Indice unico (company_id, lower(sku)), CHECK que Hibernate no expresa y contador de SKU. Scripts idempotentes.
+  # Unique index (company_id, lower(sku)), CHECKs that Hibernate does not express and the SKU counter. Idempotent scripts.
   sql:
     init:
       mode: always
@@ -26,7 +26,7 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/sanigest}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
-          # Solo RS256 (firma asimetrica de Keycloak). Un token HS256/none se rechaza antes de validar claims.
+          # RS256 only (Keycloak's asymmetric signature). An HS256/none token is rejected before validating claims.
           jws-algorithms: RS256
 
 eureka:
@@ -34,9 +34,9 @@ eureka:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
 
-# Sin JWT solo GET /actuator/health, /health/liveness y /health/readiness (libraries/security).
-# Readiness: PostgreSQL. User/Company/Purchasing Service y Keycloak quedan fuera: su caida deniega las operaciones (fail-closed)
-# pero no debe sacar de servicio a este (fallo en cascada).
+# Without a JWT only GET /actuator/health, /health/liveness and /health/readiness (libraries/security).
+# Readiness: PostgreSQL. User/Company/Purchasing Service and Keycloak are left out: their outage denies the operations
+# (fail-closed) but must not take this one out of service (cascading failure).
 management:
   endpoints:
     web:
@@ -55,19 +55,19 @@ management:
 catalog:
   grpc:
     port: ${CATALOG_GRPC_PORT:50055}
-  # Cuanto dura una reserva si Billing no llego a emitir ni a liberarla. Debe superar el retraso tolerable de Kafka.
+  # How long a reservation lasts if Billing neither issued nor released it. It must exceed the tolerable Kafka delay.
   stock-reservation:
     ttl: ${CATALOG_STOCK_RESERVATION_TTL:24h}
-  # Movimientos de stock de Billing (facturas emitidas) y Purchasing (compras recibidas). Kafka no forma parte de
-  # readiness: el consumidor se reintenta en su propio hilo y el inbox (processed_stock_movements) deduplica.
+  # Stock movements from Billing (issued invoices) and Purchasing (received purchases). Kafka is not part of
+  # readiness: the consumer retries on its own thread and the inbox (processed_stock_movements) deduplicates.
   kafka:
     enabled: ${CATALOG_KAFKA_ENABLED:true}
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     group-id: ${CATALOG_KAFKA_GROUP_ID:sanigest-catalog-service-v1}
     stock-movements-topic: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:inventory.stock-movements.v1}
 
-# Transactional Outbox (libraries/outbox): costo de los productos hacia Analytics Service. Sin broker los eventos esperan en
-# outbox_events y se publican despues (at-least-once).
+# Transactional Outbox (libraries/outbox): product cost to Analytics Service. Without a broker the events wait in
+# outbox_events and are published later (at-least-once).
 sanigest.outbox:
   enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
   poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
@@ -81,10 +81,10 @@ sanigest.outbox:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
 
 catalog.events:
-  # Costo y existencia inicial de cada producto. Clave = companyId.
+  # Cost and initial stock of each product. Key = companyId.
   product-costs-topic: ${CATALOG_PRODUCT_COSTS_TOPIC:catalog.product-costs.v1}
 
-# Dependencias gRPC (fuera de la transaccion): identidad del actor y autorizacion (CheckPermissions).
+# gRPC dependencies (outside the transaction): actor identity and authorization (CheckPermissions).
 user:
   grpc:
     target: ${USER_GRPC_TARGET:localhost:50052}
@@ -95,19 +95,19 @@ company:
     target: ${COMPANY_GRPC_TARGET:localhost:50051}
     timeout: ${COMPANY_GRPC_TIMEOUT:10s}
 
-# Proveedor principal. Deadline corto: en la ficha es un dato complementario y sin respuesta se muestra sin nombre.
+# Main supplier. Short deadline: on the record it is supplementary data, and without an answer it is shown without the name.
 purchasing:
   grpc:
     target: ${PURCHASING_GRPC_TARGET:localhost:50054}
     timeout: ${CATALOG_PURCHASING_GRPC_TIMEOUT:3s}
 
-# Audiencia obligatoria (claim aud) de los access tokens de usuario, en HTTP y en gRPC (libraries/security).
+# Required audience (aud claim) of the user access tokens, over HTTP and gRPC (libraries/security).
 sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Servicios que pueden llamar a este por gRPC y a qué métodos (docs/service-to-service-auth.md). Deniega por
-    # defecto; todas las operaciones son delegadas (exigen además el JWT del usuario).
+    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by
+    # default; every operation is delegated (it also requires the user's JWT).
     service-auth:
       audience: ${CATALOG_SERVICE_AUDIENCE:sanigest-catalog-service}
       required-scope: sanigest.catalog.delegated
@@ -115,30 +115,30 @@ sanigest:
         - client-id: sanigest-gateway-service
           methods:
             - sanigest.catalog.v1.ProductService/*
-        # Productos de las lineas de compra: solo la ficha, con el permiso PRODUCTS_READ del usuario delegado.
+        # Products on the purchase lines: only the record, with the delegated user's PRODUCTS_READ permission.
         - client-id: sanigest-purchasing-service
           methods:
             - sanigest.catalog.v1.ProductService/GetProduct
-        # Lineas de factura: la ficha (PRODUCTS_READ) y la reserva de existencias al emitir (INVOICES_CREATE).
+        # Invoice lines: the record (PRODUCTS_READ) and the stock reservation when issuing (INVOICES_CREATE).
         - client-id: sanigest-billing-service
           methods:
             - sanigest.catalog.v1.ProductService/GetProduct
             - sanigest.catalog.v1.ProductService/ReserveStock
             - sanigest.catalog.v1.ProductService/ReleaseStock
-        # Assistant Service (Python): solo lecturas, con los permisos del usuario que pregunta.
+        # Assistant Service (Python): reads only, with the permissions of the user asking.
         - client-id: sanigest-assistant-service
           methods:
             - sanigest.catalog.v1.ProductService/GetProduct
             - sanigest.catalog.v1.ProductService/ListProducts
-    # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
-    # El secreto no tiene valor por defecto: sin CATALOG_SERVICE_CLIENT_SECRET el servicio no arranca.
+    # This service's own client credentials (confidential Keycloak client, not shared).
+    # The secret has no default value: without CATALOG_SERVICE_CLIENT_SECRET the service does not start.
     service-client:
       client-id: ${CATALOG_SERVICE_CLIENT_ID:sanigest-catalog-service}
       client-secret: ${CATALOG_SERVICE_CLIENT_SECRET}
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
-# Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
-# sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.
+# gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
+# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}
@@ -146,8 +146,8 @@ sanigest:
       private-key: ${GRPC_TLS_PRIVATE_KEY:}
       trust-certificates: ${GRPC_TLS_TRUST_CERTIFICATES:}
 
-# Caché Redis (libraries/cache). Solo optimización y fail-open: si Redis cae, se consulta la fuente real; por eso
-# Redis no forma parte de readiness. Timeout corto para que un Redis lento no frene la solicitud.
+# Redis cache (libraries/cache). Optimization only and fail-open: if Redis goes down, the real source is queried;
+# that is why Redis is not part of readiness. Short timeout so that a slow Redis does not hold up the request.
 sanigest.cache:
   enabled: ${CACHE_ENABLED:false}
   key-prefix: catalog
@@ -159,6 +159,6 @@ spring.data.redis:
 
 management.health.redis.enabled: false
 
-# Identidad del actor (issuer, sub) -> UUID interno. El TTL es lo que tarda una suspension en surtir efecto aqui.
+# Actor identity (issuer, sub) -> internal UUID. The TTL is how long a suspension takes to have effect here.
 catalog.current-user-cache:
   ttl: ${CATALOG_CURRENT_USER_CACHE_TTL:60s}

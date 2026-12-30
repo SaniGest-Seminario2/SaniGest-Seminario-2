@@ -48,21 +48,21 @@ export type InvoiceSubmit = { values: InvoiceFormOutput; status: InvoiceStatus }
 
 type InvoiceFormProps = {
   companyId: number
-  /** Borrador que se edita; sin él, es un alta. */
+  /** Draft being edited; without it, it is a creation. */
   draft?: InvoiceDetail
-  /** Guarda y resuelve sus errores: los de campo con `setError` y los generales en `notice`. */
+  /** Saves and resolves its errors: the field ones with `setError` and the general ones in `notice`. */
   onSubmit: (submit: InvoiceSubmit, setError: UseFormSetError<InvoiceFormValues>) => Promise<void>
-  /** Sale del formulario; si hay cambios, `UnsavedChangesDialog` pide confirmación. */
+  /** Leaves the form; if there are changes, `UnsavedChangesDialog` asks for confirmation. */
   onCancel: () => void
   notice?: ReactNode
-  /** Borrador de una cotización o una factura recurrente: sus precios se respetan aunque el catálogo haya cambiado. */
+  /** Draft of a quote or a recurring invoice: its prices are respected even if the catalog has changed. */
   agreed?: { hint: string; prices: Readonly<Record<string, string>> }
 }
 
-/** `#editor-factura` de la maqueta (pages/facturacion.html): alta y edición de borradores. */
+/** `#editor-factura` of the mockup (pages/facturacion.html): creation and edit of drafts. */
 export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agreed }: InvoiceFormProps) {
   const { itbisRate, creditTermDays, quantityDecimals, receiptTypes } = useDocumentDefaults(companyId)
-  // Se fijan al abrir: una configuración que llega después no cambia lo que ya se ve.
+  // They are set on opening: settings that arrive later do not change what is already on screen.
   const [initialValues] = useState(() => (draft
     ? toInvoiceFormValues(draft, itbisRate)
     : invoiceFormDefaults({ issueDate: todayIso(), itbisRate })))
@@ -85,21 +85,21 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
   const [stocks, setStocks] = useState<StockByProduct>({})
 
   /**
-   * Emitir exige existencias para la suma de las líneas de cada producto. Se avisa en el campo antes de enviar; el
-   * servidor lo comprueba de nuevo (las existencias pueden cambiar mientras se edita). Los borradores no se limitan.
+   * Issuing requires stock for the sum of each product's lines. It is reported on the field before submitting; the
+   * server checks it again (the stock may change while editing). Drafts are not limited.
    */
   function rejectOverStock(values: InvoiceFormOutput) {
     const over = linesOverStock(values.lines, stocks)
     over.forEach(({ index, available }) => setError(`lines.${index}.quantity`, { message: insufficientStock(available) }))
     return over.length > 0
   }
-  /** El NCF se asigna al emitir, con la fecha de emisión: no puede ser futura. */
+  /** The NCF is assigned when issuing, with the issue date: it cannot be in the future. */
   function rejectFutureDate(values: InvoiceFormOutput) {
     const future = values.issueDate > todayIso()
     if (future) setError('issueDate', { message: DATE_IN_FUTURE }, { shouldFocus: true })
     return future
   }
-  /** El medio de pago y la cuenta solo pueden faltar en un borrador. */
+  /** The payment method and the account can only be missing in a draft. */
   function rejectMissingPayment(values: InvoiceFormOutput) {
     const issues = cashPaymentIssues(values)
     issues.forEach(({ path, message }, i) => setError(path, { message }, { shouldFocus: i === 0 }))
@@ -108,18 +108,18 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
   const isCredit = paymentCondition === 'CREDIT'
   const noTaxId = customerId !== '' && customerTaxId.trim() === ''
 
-  // Un borrador sin tocar muestra los importes del servidor; al editarlo, la vista previa.
+  // An untouched draft shows the server's amounts; when it is edited, the preview.
   const showServerTotals = draft !== undefined && !isDirty
   const taxes = showServerTotals ? draft.taxes : addedTaxesOf(watchedTaxes)
   const totals = showServerTotals ? draft.totals : withTaxes(previewTotals(watchedLines), taxes)
   const lineAmounts = watchedLines.map((line, i) => (showServerTotals && draft.lines[i] ? draft.lines[i] : previewLine(line)))
 
-  // El elegido sigue a la vista aunque la empresa ya no lo emita.
+  // The chosen one stays in view even if the company no longer issues it.
   const receiptOptions = RECEIPT_TYPES.filter((value) => receiptTypes.includes(value) || value === receiptType).map((value) => ({
     value, label: RECEIPT_TYPE_LABELS[value], disabled: value !== 'CONSUMIDOR_FINAL' && noTaxId,
   }))
 
-  /** El comprobante habitual de la ficha del cliente. Sin documento, o si no se pudo leer, consumidor final o el que ya estaba. */
+  /** The usual receipt of the customer's record. Without a document, or if it could not be read, final consumer or the one that was already there. */
   async function proposeReceiptType(customer: PickedCustomer) {
     clearErrors('receiptType')
     if (!customer.taxId) {
@@ -131,11 +131,11 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
       const usual = fiscalReceiptType && RECEIPT_TYPE_OF_CUSTOMER[fiscalReceiptType]
       if (usual && getValues('customerId') === customer.id && receiptTypes.includes(usual)) setValue('receiptType', usual, { shouldDirty: true })
     } catch {
-      // Se queda el que estaba.
+      // The one that was there stays.
     }
   }
 
-  /** Con crédito se propone el vencimiento; con contado se vacía (no se admite). */
+  /** With credit the due date is proposed; with cash it is emptied (it is not accepted). */
   function changePaymentCondition(next: PaymentCondition) {
     clearErrors('dueDate')
     if (next === 'CASH') {
@@ -161,9 +161,9 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
     <FormProvider {...form}>
     <Panel className={styles.panel}>
       <FormNotice>{notice}</FormNotice>
-      {/* Enter o "Emitir factura" piden confirmación; "Guardar borrador" guarda directamente. */}
+      {/* Enter or "Emitir factura" ask for confirmation; "Guardar borrador" saves directly. */}
       <form onSubmit={(event) => void handleSubmit((values) => {
-        // Se evalúan todas para mostrar todos los errores a la vez.
+        // All of them are evaluated so as to show all the errors at once.
         const rejected = [rejectFutureDate(values), rejectMissingPayment(values), rejectOverStock(values)].includes(true)
         if (!rejected) setToIssue(values)
       })(event)} noValidate>

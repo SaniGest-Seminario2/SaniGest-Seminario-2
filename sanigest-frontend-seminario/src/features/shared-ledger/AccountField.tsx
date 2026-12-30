@@ -14,17 +14,17 @@ const ACCOUNT_LABEL = t('account')
 const SELECT_ACCOUNT = t('selectAccount')
 const NO_ACCOUNTS = t('noAccounts')
 
-/** El tipo de cuenta donde suele entrar o salir el dinero de cada medio. */
+/** The type of account where each payment method's money usually comes in or goes out. */
 const TYPE_BY_METHOD: Readonly<Record<PaymentMethod, MoneyAccountType>> = { CASH: 'CASH', CARD: 'CARD', TRANSFER: 'BANK', CHECK: 'BANK' }
 
 type Props = {
   method: PaymentMethod
-  /** Id de la cuenta, o vacío. */
+  /** Id of the account, or empty. */
   value: string
   onChange: (accountId: string) => void
-  /** La cuenta propuesta según el medio: no la eligió el usuario. */
+  /** The account proposed according to the payment method: the user did not choose it. */
   onSuggest: (accountId: string) => void
-  /** La última que se usó con este medio: se propone antes que ninguna, si sigue activa. */
+  /** The last one used with this payment method: it is proposed before any other, if it is still active. */
   preferred?: string
   onBlur?: () => void
   name?: string
@@ -34,8 +34,9 @@ type Props = {
 }
 
 /**
- * La cuenta de dinero de un cobro, un pago o una operación de contado. Propone `preferred` o, si no, la única activa del tipo que
- * corresponde al medio: con varias (dos bancos, dos cajas) elige el usuario. Se puede elegir una de otro tipo.
+ * The money account of a collection, a payment or a cash operation. It proposes `preferred` or, if not, the only active one of
+ * the type that corresponds to the payment method: with several (two banks, two cash accounts) the user chooses. One of another
+ * type can be chosen.
  */
 export function AccountField({ method, value, onChange, onSuggest, preferred, ref, error, ...rest }: Props) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
@@ -64,7 +65,7 @@ export function AccountField({ method, value, onChange, onSuggest, preferred, re
       </Alert>
     )
   }
-  // Una cuenta guardada en un borrador pudo desactivarse después: se muestra para que se cambie.
+  // An account saved in a draft may have been deactivated later: it is shown so that it gets changed.
   const options = (data ?? []).filter((a) => a.active || a.id === value)
     .map((a) => ({ value: a.id, label: a.active ? a.name : t('accountInactive', { name: a.name }) }))
   return (

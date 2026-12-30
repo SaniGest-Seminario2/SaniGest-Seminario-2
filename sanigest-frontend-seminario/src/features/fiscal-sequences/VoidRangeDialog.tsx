@@ -15,7 +15,7 @@ const VOID_TYPES = [{ value: '', label: t('chooseType') }, ...Object.entries(VOI
 
 type Props = { companyId: number; sequence: FiscalSequence & { rangeEnd: number }; onSaved: () => void; onClose: () => void }
 
-/** Anula números sin usar del rango. Propone todos los que quedan; el servidor exige que sea por uno de sus extremos. */
+/** Voids unused numbers of the range. It proposes all the ones left; the server requires them to be at one of its ends. */
 export function VoidRangeDialog({ companyId, sequence: s, onSaved, onClose }: Props) {
   const [from, setFrom] = useState(String(s.next))
   const [to, setTo] = useState(String(s.rangeEnd))

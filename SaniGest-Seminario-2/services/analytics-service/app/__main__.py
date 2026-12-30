@@ -1,4 +1,4 @@
-"""``python -m app``: arranca uvicorn en el puerto de ``PORT`` (por defecto 8091)."""
+"""``python -m app``: starts uvicorn on the port in ``PORT`` (8091 by default)."""
 
 import uvicorn
 

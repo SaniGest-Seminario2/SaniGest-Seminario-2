@@ -7,16 +7,16 @@ import { translator } from '@/shared/i18n'
 const t = translator('common')
 
 /**
- * Campos numéricos de los documentos comerciales, con los límites de los contratos (compras, facturas): números como
- * string decimal; cantidad > 0 con los decimales de la configuración (máx. 4); dinero ≥ 0 con 2; porcentajes 0–100
- * con hasta 2.
+ * Numeric fields of the business documents, with the limits of the contracts (purchases, invoices): numbers as a
+ * decimal string; quantity > 0 with the decimals of the settings (max. 4); money ≥ 0 with 2; percentages 0–100 with
+ * up to 2.
  */
 
 export const MONEY_MESSAGE = t('invalidMoney')
 export const PERCENT_MESSAGE = t('invalidPercent')
 export const QUANTITY_MESSAGE = t('invalidQuantity')
 export const DATE_MESSAGE = t('invalidDate')
-/** Mismos textos que el 400 del servidor. */
+/** Same texts as the server's 400. */
 export const AMOUNT_POSITIVE = t('amountPositive')
 export const DATE_IN_FUTURE = t('dateInFuture')
 export const decimalsMessage = (n: number) =>
@@ -34,6 +34,6 @@ export const quantityField = (decimals: number) => z.string().trim().superRefine
   else if (quantityScale(normalized) > decimals) ctx.addIssue({ code: 'custom', message: decimalsMessage(decimals) })
 })
 
-/** `"10"` → `"10.00"`: porcentajes y tasas viajan con 2 decimales. */
+/** `"10"` → `"10.00"`: percentages and rates travel with 2 decimals. */
 export const percentText = (value: string) => normalizeMoney(value) ?? value
 export const quantityText = (value: string) => normalizeQuantity(value) ?? value

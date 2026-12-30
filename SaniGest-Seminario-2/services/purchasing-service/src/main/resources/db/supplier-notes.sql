@@ -1,7 +1,7 @@
--- Notas de credito y debito de proveedores: restricciones que Hibernate no expresa. Idempotente (se ejecuta en cada
--- arranque, despues de la DDL de Hibernate y de db/purchases.sql). Spring separa por ';' (sin bloques DO): DROP + ADD.
+-- Supplier credit and debit notes: constraints Hibernate does not express. Idempotent (it runs on each startup, after
+-- Hibernate's DDL and db/purchases.sql). Spring splits by ';' (no DO blocks): DROP + ADD.
 
--- Correlativo por empresa (SupplierNoteNumberSequence).
+-- Sequence per company (SupplierNoteNumberSequence).
 CREATE TABLE IF NOT EXISTS supplier_note_sequences (
     company_id BIGINT PRIMARY KEY,
     last_value BIGINT NOT NULL CHECK (last_value > 0)
@@ -9,11 +9,11 @@ CREATE TABLE IF NOT EXISTS supplier_note_sequences (
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_supplier_notes_company_number ON supplier_notes (company_id, number);
 
--- Registro idempotente: la misma clave en la empresa es la misma nota (tambien ante dos envios simultaneos).
+-- Idempotent recording: the same key in the company is the same note (also with two simultaneous submissions).
 CREATE UNIQUE INDEX IF NOT EXISTS uk_supplier_notes_company_idempotency_key
     ON supplier_notes (company_id, idempotency_key);
 
--- Un proveedor no repite un NCF: la misma nota no se registra dos veces.
+-- A supplier does not repeat an NCF: the same note is not recorded twice.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_supplier_notes_supplier_ncf ON supplier_notes (company_id, supplier_id, ncf);
 
 CREATE INDEX IF NOT EXISTS ix_supplier_notes_purchase ON supplier_notes (company_id, purchase_id, number);
@@ -33,7 +33,7 @@ ALTER TABLE supplier_notes ADD CONSTRAINT ck_supplier_notes_values
         AND ((kind = 'CREDIT' AND ncf ~ '^(B04[0-9]{8}|E34[0-9]{10})$')
             OR (kind = 'DEBIT' AND ncf ~ '^(B03[0-9]{8}|E33[0-9]{10})$')));
 
--- El dinero que se mueve lleva medio y cuenta; sin dinero, ninguno.
+-- The money that moves carries payment method and account; without money, neither.
 ALTER TABLE supplier_notes DROP CONSTRAINT IF EXISTS ck_supplier_notes_settlement;
 ALTER TABLE supplier_notes ADD CONSTRAINT ck_supplier_notes_settlement
     CHECK ((settled > 0) = (payment_method IS NOT NULL) AND (settled > 0) = (payment_account_id IS NOT NULL)

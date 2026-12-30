@@ -25,14 +25,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Corrige existencias con lo contado (db/stock-adjustments.sql). Todo o nada.
+ * Corrects stock with what was counted (db/stock-adjustments.sql). All or nothing.
  * <ul>
- *   <li>Bloquea los productos en orden de id, igual que {@link StockMovementService} y {@link StockReservationService}.</li>
- *   <li>Si las existencias ya no son las que vio quien contó, rechaza la línea: escribir lo contado borraría la venta o la
- *       compra que ocurrió mientras tanto.</li>
- *   <li>También la rechaza si hay una factura cuyo movimiento aún no llega: esas unidades ya salieron, pero
- *       {@code current_stock} todavía las cuenta, y se descontarían dos veces.</li>
- *   <li>Sube {@code version}: una edición simultánea de la ficha falla en vez de pisar las existencias.</li>
+ *   <li>It locks the products in id order, same as {@link StockMovementService} and {@link StockReservationService}.</li>
+ *   <li>If the stock is no longer what whoever counted saw, it rejects the line: writing what was counted would erase the
+ *   sale or the
+ *       purchase that happened in the meantime.</li>
+ *   <li>It also rejects it if there is an invoice whose movement has not arrived yet: those units are already gone, but
+ *       {@code current_stock} still counts them, and they would be deducted twice.</li>
+ *   <li>It raises {@code version}: a simultaneous edit of the record fails instead of overwriting the stock.</li>
  * </ul>
  */
 @Service
@@ -51,11 +52,11 @@ public class StockAdjustmentService {
         this.history = history;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code lines[i].countedStock: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code lines[i].countedStock: mensaje; ...} */
     @Transactional
     public StockAdjustment adjust(AdjustStockCommand command, UUID actorId) {
         long companyId = command.companyId();
-        // Los ajustes de una empresa van de uno en uno: dos envíos con la misma clave no se cruzan.
+        // A company's adjustments go one at a time: two submissions with the same key do not cross.
         products.lock("stock-adjustment-" + companyId);
         var existing = find(companyId, command.idempotencyKey());
         if (existing.isPresent()) {
@@ -95,7 +96,7 @@ public class StockAdjustmentService {
         return new StockAdjustment(id, number, command.lines().size(), changed, now);
     }
 
-    /** Bloquea los productos y comprueba que lo contado siga siendo comparable. Informa todas las líneas a la vez. */
+    /** Locks the products and checks that what was counted is still comparable. It reports all the lines at once. */
     private void checkStock(AdjustStockCommand command, Instant now) {
         var errors = new ValidationErrors();
         var lines = command.lines();
@@ -141,7 +142,7 @@ public class StockAdjustmentService {
             .optional();
     }
 
-    /** {@code AJU-000001}. Si la transacción se revierte, el número no se consume. */
+    /** {@code AJU-000001}. If the transaction is rolled back, the number is not consumed. */
     private String nextNumber(long companyId) {
         long value = jdbc.sql("""
                 INSERT INTO stock_adjustment_sequences (company_id, last_value) VALUES (:companyId, 1)

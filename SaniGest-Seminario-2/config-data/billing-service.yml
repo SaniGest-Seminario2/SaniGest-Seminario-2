@@ -9,12 +9,13 @@ spring:
 
   jpa:
     open-in-view: false
-    # Los scripts de db/ dependen de las tablas que crea Hibernate.
+    # The db/ scripts depend on the tables Hibernate creates.
     defer-datasource-initialization: true
     hibernate:
       ddl-auto: ${BILLING_DDL_AUTO:update}
 
-  # Indices unicos parciales, CHECK, el correlativo por empresa y las secuencias de NCF que Hibernate no expresa. Scripts idempotentes.
+  # Partial unique indexes, CHECKs, the per-company sequence number and the NCF sequences that Hibernate does not express. Idempotent
+  # scripts.
   sql:
     init:
       mode: always
@@ -26,7 +27,7 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/sanigest}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
-          # Solo RS256 (firma asimetrica de Keycloak). Un token HS256/none se rechaza antes de validar claims.
+          # RS256 only (Keycloak's asymmetric signature). An HS256/none token is rejected before validating claims.
           jws-algorithms: RS256
 
 eureka:
@@ -34,9 +35,9 @@ eureka:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
 
-# Sin JWT solo GET /actuator/health, /health/liveness y /health/readiness (libraries/security).
-# Readiness: PostgreSQL. User/Company Service y Keycloak quedan fuera: su caida deniega las operaciones (fail-closed)
-# pero no debe sacar de servicio a este (fallo en cascada).
+# Without a JWT only GET /actuator/health, /health/liveness and /health/readiness (libraries/security).
+# Readiness: PostgreSQL. User/Company Service and Keycloak are left out: their outage denies the operations
+# (fail-closed) but must not take this one out of service (cascading failure).
 management:
   endpoints:
     web:
@@ -55,33 +56,33 @@ management:
 billing:
   grpc:
     port: ${BILLING_GRPC_PORT:50056}
-  # Borradores de las facturas recurrentes (docs/recurring-invoice-api.md).
+  # Drafts of the recurring invoices (docs/recurring-invoice-api.md).
   recurring:
     enabled: ${RECURRING_INVOICES_ENABLED:true}
     check-interval: ${RECURRING_INVOICES_CHECK_INTERVAL:1m}
-  # Recordatorios de cobro automaticos (docs/collection-reminder-email.md). send-from: hora dominicana.
+  # Automatic payment reminders (docs/collection-reminder-email.md). send-from: Dominican time.
   reminders:
     enabled: ${COLLECTION_REMINDERS_ENABLED:true}
     check-interval: ${COLLECTION_REMINDERS_CHECK_INTERVAL:5m}
     send-from: "${COLLECTION_REMINDERS_SEND_FROM:08:00}"
-  # Facturacion electronica (docs/electronic-invoicing.md). Proveedor: none (todo con NCF tradicional) o simulated (solo
-  # desarrollo, sin validez fiscal). Un valor desconocido impide arrancar.
+  # Electronic invoicing (docs/electronic-invoicing.md). Provider: none (everything with a traditional NCF) or simulated
+  # (development only, no fiscal validity). An unknown value prevents startup.
   electronic:
     provider: ${ECF_PROVIDER:none}
     poll-interval: ${ECF_POLL_INTERVAL:3s}
-    # Consulta de las que la DGII dejo en proceso, y espera (se duplica) cuando no responde.
+    # Query for the ones the DGII left in process, and wait time (it doubles) when it does not answer.
     check-interval: ${ECF_CHECK_INTERVAL:10s}
     initial-backoff: ${ECF_INITIAL_BACKOFF:15s}
     max-backoff: ${ECF_MAX_BACKOFF:30m}
-  # Pagos a proveedores de Purchasing Service, para ingresos y egresos (docs/movement-api.md). Kafka no forma parte de
-  # readiness: el consumidor se reintenta en su propio hilo y supplier_payment_movements deduplica.
+  # Supplier payments from Purchasing Service, for income and expenses (docs/movement-api.md). Kafka is not part of
+  # readiness: the consumer retries on its own thread and supplier_payment_movements deduplicates.
   kafka:
     enabled: ${BILLING_KAFKA_ENABLED:true}
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     group-id: ${BILLING_KAFKA_GROUP_ID:sanigest-billing-service-v1}
     supplier-payments-topic: ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:purchasing.supplier-payments.v1}
 
-# Dependencias gRPC (fuera de la transaccion): identidad del actor y autorizacion (CheckPermissions).
+# gRPC dependencies (outside the transaction): actor identity and authorization (CheckPermissions).
 user:
   grpc:
     target: ${USER_GRPC_TARGET:localhost:50052}
@@ -92,25 +93,25 @@ company:
     target: ${COMPANY_GRPC_TARGET:localhost:50051}
     timeout: ${COMPANY_GRPC_TIMEOUT:10s}
 
-# Productos y servicios de las lineas (GetProduct, delegado con el JWT del usuario: exige su PRODUCTS_READ).
+# Products and services on the lines (GetProduct, delegated with the user's JWT: requires their PRODUCTS_READ).
 catalog:
   grpc:
     target: ${CATALOG_GRPC_TARGET:localhost:50055}
     timeout: ${CATALOG_GRPC_TIMEOUT:3s}
 
-# Cliente de la factura (GetCustomer, delegado con el JWT del usuario: exige su CUSTOMERS_READ).
+# Invoice customer (GetCustomer, delegated with the user's JWT: requires their CUSTOMERS_READ).
 customer:
   grpc:
     target: ${CUSTOMER_GRPC_TARGET:localhost:50053}
     timeout: ${CUSTOMER_GRPC_TIMEOUT:3s}
 
-# Audiencia obligatoria (claim aud) de los access tokens de usuario, en HTTP y en gRPC (libraries/security).
+# Required audience (aud claim) of the user access tokens, over HTTP and gRPC (libraries/security).
 sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Servicios que pueden llamar a este por gRPC y a qué métodos (docs/service-to-service-auth.md). Deniega por
-    # defecto; todas las operaciones son delegadas (exigen además el JWT del usuario).
+    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by
+    # default; every operation is delegated (it also requires the user's JWT).
     service-auth:
       audience: ${BILLING_SERVICE_AUDIENCE:sanigest-billing-service}
       required-scope: sanigest.billing.delegated
@@ -127,7 +128,7 @@ sanigest:
             - sanigest.billing.v1.ReconciliationService/*
             - sanigest.billing.v1.PlatformUsageService/*
             - sanigest.billing.v1.SalesTaxReportService/*
-        # Assistant Service (Python): solo lecturas, con los permisos del usuario que pregunta.
+        # Assistant Service (Python): reads only, with the permissions of the user asking.
         - client-id: sanigest-assistant-service
           methods:
             - sanigest.billing.v1.InvoiceService/ListInvoices
@@ -135,15 +136,15 @@ sanigest:
             - sanigest.billing.v1.ReceivableService/GetReceivable
             - sanigest.billing.v1.SaleService/ListSales
             - sanigest.billing.v1.MovementService/ListMovements
-    # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
-    # El secreto no tiene valor por defecto: sin BILLING_SERVICE_CLIENT_SECRET el servicio no arranca.
+    # This service's own client credentials (confidential Keycloak client, not shared).
+    # The secret has no default value: without BILLING_SERVICE_CLIENT_SECRET the service does not start.
     service-client:
       client-id: ${BILLING_SERVICE_CLIENT_ID:sanigest-billing-service}
       client-secret: ${BILLING_SERVICE_CLIENT_SECRET}
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
-# Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
-# sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.
+# gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
+# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}
@@ -151,8 +152,8 @@ sanigest:
       private-key: ${GRPC_TLS_PRIVATE_KEY:}
       trust-certificates: ${GRPC_TLS_TRUST_CERTIFICATES:}
 
-# Caché Redis (libraries/cache). Solo optimización y fail-open: si Redis cae, se consulta la fuente real; por eso
-# Redis no forma parte de readiness. Timeout corto para que un Redis lento no frene la solicitud.
+# Redis cache (libraries/cache). Optimization only and fail-open: if Redis goes down, the real source is queried;
+# that is why Redis is not part of readiness. Short timeout so that a slow Redis does not hold up the request.
 sanigest.cache:
   enabled: ${CACHE_ENABLED:false}
   key-prefix: billing
@@ -164,13 +165,13 @@ spring.data.redis:
 
 management.health.redis.enabled: false
 
-# Identidad del actor (issuer, sub) -> UUID interno. El TTL es lo que tarda una suspension en surtir efecto aqui.
+# Actor identity (issuer, sub) -> internal UUID. The TTL is how long a suspension takes to have effect here.
 billing.current-user-cache:
   ttl: ${BILLING_CURRENT_USER_CACHE_TTL:60s}
 
-# Transactional Outbox (libraries/outbox): movimientos de stock hacia Catalog Service. Kafka no forma parte de
-# readiness: sin broker los eventos esperan en outbox_events y se publican despues (at-least-once).
-# publish-timeout > kafka.max-block + kafka.delivery-timeout y lease-duration >= 2 x publish-timeout (se valida al arrancar).
+# Transactional Outbox (libraries/outbox): stock movements to Catalog Service. Kafka is not part of
+# readiness: without a broker the events wait in outbox_events and are published later (at-least-once). publish-timeout >
+# kafka.max-block + kafka.delivery-timeout and lease-duration >= 2 x publish-timeout (validated at startup).
 sanigest.outbox:
   enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
   poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
@@ -185,9 +186,9 @@ sanigest.outbox:
 
 billing.events:
   stock-movements-topic: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:inventory.stock-movements.v1}
-  # Correo de factura emitida (Notification Service). Solo si la empresa lo activo y el cliente tiene correo.
+  # Issued invoice email (Notification Service). Only if the company turned it on and the customer has an email address.
   invoice-notifications-topic: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:billing.invoice-notifications.v1}
-  # Recordatorios de cobro por correo (Notification Service).
+  # Payment reminders by email (Notification Service).
   collection-reminders-topic: ${BILLING_COLLECTION_REMINDERS_TOPIC:billing.collection-reminders.v1}
-  # Ventas registradas (facturas emitidas) para analitica. Clave = companyId.
+  # Recorded sales (issued invoices) for analytics. Key = companyId.
   sales-topic: ${BILLING_SALES_TOPIC:billing.sales.v1}

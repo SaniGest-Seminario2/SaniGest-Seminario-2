@@ -34,7 +34,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Cobros y cuentas por cobrar en PostgreSQL real, con db/invoices.sql y db/receivables.sql. */
+/** Collections and accounts receivable on a real PostgreSQL, with db/invoices.sql and db/receivables.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -43,7 +43,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class ReceivableServiceIntegrationTest {
 
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
-    /** Vence el 2027-01-19 (emisión + 30): el 2027-01-25 lleva 6 días vencida. */
+    /** Due on 2027-01-19 (issue + 30): on 2027-01-25 it is 6 days overdue. */
     private static final LocalDate TODAY = LocalDate.parse("2027-01-25");
     private static final BigDecimal TOTAL = new BigDecimal("2624.00");
 
@@ -105,7 +105,7 @@ class ReceivableServiceIntegrationTest {
         assertTrue(service.get(10, invoice.getId(), false, TODAY).payments().isEmpty());
     }
 
-    /** "Balance pendiente" del cliente: solo facturas emitidas a crédito, menos sus cobros. */
+    /** The customer's "Balance pendiente": only invoices issued on credit, minus their collections. */
     @Test
     void customerBalancesFollowCreditInvoicesAndPayments() {
         var invoice = credit(10);
@@ -202,17 +202,17 @@ class ReceivableServiceIntegrationTest {
         assertEquals(0, service.list(query(null, ReceivableAging.CURRENT, false), i -> i).page().totalElements());
     }
 
-    /** Una fila por cliente, cada saldo en su tramo; ni pagadas, ni contado, ni borradores, ni otra empresa. */
+    /** One row per customer, each balance in its bucket; no paid ones, cash ones, drafts or other companies. */
     @Test
     void agingByCustomerGroupsOpenBalances() {
         var partial = credit(10);
         service.register(pay(partial, partial.getVersion(), "1000.00", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-");
-        // Vencida hace 30 y 31 días (límite de tramo), 91 días, y una que vence hoy: el mismo cliente.
+        // Overdue by 30 and 31 days (bucket limit), 91 days, and one due today: the same customer.
         dueOn(credit(10), TODAY.minusDays(30));
         dueOn(credit(10), TODAY.minusDays(31));
         dueOn(credit(10), TODAY.minusDays(91));
         dueOn(credit(10), TODAY);
-        // Otro cliente, con menos saldo y dos nombres distintos en sus facturas.
+        // Another customer, with a lower balance and two different names on their invoices.
         UUID other = UUID.randomUUID();
         for (String name : java.util.List.of("Zeta", "Zeta SRL")) {
             jdbc.update("UPDATE invoices SET customer_id = ?, customer_name = ? WHERE id = ?", other, name,
@@ -241,7 +241,7 @@ class ReceivableServiceIntegrationTest {
         assertEquals(other, second.customerId());
         assertEquals(new BigDecimal("5248.00"), second.balances().d61To90());
 
-        // El total es de todos los clientes, también en la segunda página.
+        // The total is of all the customers, on the second page too.
         var page = service.byCustomer(new ReceivableQuery(10, 1, 1, null, null, null, null, null, null, false, null,
             TODAY));
         assertEquals(java.util.List.of(other), page.page().items().stream().map(c -> c.customerId()).toList());

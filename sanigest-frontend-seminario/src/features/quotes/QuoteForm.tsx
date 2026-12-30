@@ -27,7 +27,7 @@ const VALIDITY_HINT = t('validityHint')
 
 type Props = {
   companyId: number
-  /** Cotización que se edita; sin ella, es un alta. */
+  /** Quote being edited; without it, it is a creation. */
   quote?: QuoteDetail
   onSubmit: (values: QuoteFormOutput, setError: UseFormSetError<QuoteFormValues>) => Promise<void>
   onCancel: () => void

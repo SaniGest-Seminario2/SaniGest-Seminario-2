@@ -12,11 +12,11 @@ import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Filtros del listado. Siempre por {@code companyId}: autorizar no sustituye el filtro por empresa.
+ * Filters of the list. Always by {@code companyId}: authorizing does not replace the filter by company.
  * <p>
- * El texto busca (sin distinguir mayúsculas) en nombre, persona de contacto y teléfono; en el documento, sin guiones
- * ni espacios (se guarda solo con dígitos); y en la categoría por su nombre en español. Los comodines {@code %} y
- * {@code _} del usuario se escapan: buscan el carácter literal.
+ * The text searches (case-insensitively) in name, contact person and phone number; in the document, without hyphens
+ * or spaces (it is stored with digits only); and in the category by its name in Spanish. The user's {@code %} and
+ * {@code _} wildcards are escaped: they look for the literal character.
  */
 public final class SupplierSpecifications {
 

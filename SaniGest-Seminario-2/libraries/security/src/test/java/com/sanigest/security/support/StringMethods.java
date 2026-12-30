@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/** Métodos gRPC unarios de texto para probar interceptores y transporte sin depender de los contratos protobuf. */
+/** Unary text gRPC methods to test interceptors and transport without depending on the protobuf contracts. */
 public final class StringMethods {
 
     private StringMethods() {}

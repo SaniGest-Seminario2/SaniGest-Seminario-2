@@ -10,9 +10,9 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente de {@code CustomerAutomationService} (Customer Service). La respuesta es SENSIBLE.
- * Para tareas programadas: no hay usuario, así que la llamada solo lleva la credencial de servicio que pone el canal.
- * Bloqueante, con el deadline configurado y sin reintentos.
+ * Client of {@code CustomerAutomationService} (Customer Service). The response is SENSITIVE.
+ * For scheduled tasks: there is no user, so the call only carries the service credential set by the channel.
+ * Blocking, with the configured deadline and no retries.
  */
 public class CustomerAutomationClient {
 

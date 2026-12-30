@@ -42,11 +42,11 @@ export const ITBIS_MESSAGE = t('itbisInvalid')
 export const SERVICES_OVER_NET = t('servicesOverNet')
 export const PRODUCT_REQUIRED = t('productRequired')
 
-/** NCF tradicional (`B01` + 8) o electrónico (`E31` + 10). */
+/** Traditional NCF (`B01` + 8) or electronic (`E31` + 10). */
 export const NCF_PATTERN = /^(?:B\d{2}\d{8}|E\d{2}\d{10})$/
 const money = moneyField()
 const percent = percentField()
-/** Ninguna factura cobra más que la tasa general; menos sí, si el ITBIS va sobre una parte del importe. */
+/** No invoice charges more than the general rate; less is possible, if the ITBIS is on a part of the amount. */
 const itbis = percent.refine((v) => !isPercent(v) || toCents(v) <= 1_800n, ITBIS_MESSAGE)
 const quantity = quantityField
 const lineAmounts = (decimals: number) => ({
@@ -68,13 +68,13 @@ const common = {
   costType: z.enum(COST_TYPES, { error: REQUIRED }),
   taxes: taxesShape,
 }
-/** Solo en gastos y activos: una compra es de productos, siempre bienes. */
+/** Only in expenses and assets: a purchase is of products, always goods. */
 const nature = { nature: z.enum(NATURES, { error: REQUIRED }), servicesAmount: money }
 
 /**
- * Reglas del contrato, compartidas por el formulario y el mock. Una variante por tipo (`discriminatedUnion`): el
- * resultado solo trae los campos del tipo elegido, así lo que se escribió en otro tipo nunca se envía.
- * `quantityDecimals` viene de la configuración de la empresa. Registrar exige además {@link registrationIssues}.
+ * Contract rules, shared by the form and the mock. One variant per type (`discriminatedUnion`): the result only
+ * carries the chosen type's fields, so what was typed in another type is never sent. `quantityDecimals` comes
+ * from the company settings. Registering also requires {@link registrationIssues}.
  */
 export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion('type', [
   z.object({
@@ -123,12 +123,12 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
 export type PurchaseFormOutput = z.output<ReturnType<typeof purchaseSchema>>
 
 type ItbisSource = { type: 'EXPENSE'; expense: { amount: string; itbisRate: string } } | { type: 'PURCHASE' | 'ASSET'; lines: LineValues[] }
-/** ITBIS facturado. */
+/** ITBIS invoiced. */
 export const itbisOf = (v: ItbisSource) => (v.type === 'EXPENSE' ? calculateExpense(v.expense) : sumAmounts(v.lines.map(calculateLine))).itbis
 
 type WithAmounts = Pick<PurchaseFormValues, 'type' | 'nature' | 'servicesAmount' | 'lines' | 'expense'>
 
-/** Lo que se puede retener al pagar de contado: ISR sobre los servicios (una compra es de bienes) e ITBIS sobre el facturado. */
+/** What can be withheld when paying in cash: ISR on the services (a purchase is of goods) and ITBIS on the invoiced one. */
 export function withholdableOf({ type, nature, servicesAmount, lines, expense }: WithAmounts): Bases {
   const { itbis } = type === 'EXPENSE' ? calculateExpense(expense) : sumAmounts(lines.map(calculateLine))
   if (type === 'PURCHASE' || nature === 'GOODS') return { isr: '0.00', itbis }
@@ -136,8 +136,9 @@ export function withholdableOf({ type, nature, servicesAmount, lines, expense }:
 }
 
 /**
- * Lo que un borrador puede dejar pendiente y un registro no (`PurchasePolicy` y `PurchaseFacade`): el NCF, los costos, el
- * medio de pago y la cuenta si es de contado, y una fecha que no sea futura. `today`, en `AAAA-MM-DD`.
+ * What a draft can leave pending and a registered document cannot (`PurchasePolicy` and `PurchaseFacade`): the NCF, the
+ * costs, the payment method and the account if it is in cash, and a date that is not in the future. `today`, in
+ * `YYYY-MM-DD`.
  */
 export function registrationIssues(values: PurchaseFormOutput, today: string): { path: Path<PurchaseFormValues>; message: string }[] {
   const issues: { path: Path<PurchaseFormValues>; message: string }[] = []
@@ -158,7 +159,7 @@ export function registrationIssues(values: PurchaseFormOutput, today: string): {
   return issues
 }
 
-/** Una línea del formulario: tiene los campos de compra y de activo, el esquema se queda con los del tipo. */
+/** A form line: it has the purchase and asset fields, the schema keeps those of the type. */
 export type LineFormValues = {
   productId: string
   description: string
@@ -169,8 +170,8 @@ export type LineFormValues = {
 }
 
 /**
- * Valores del formulario: todos los campos de los tres tipos, para que react-hook-form los registre sin cambiar de
- * forma. Al cambiar de tipo se reinician los del tipo anterior (`typeChanges`).
+ * Form values: all the fields of the three types, so that react-hook-form registers them without changing form.
+ * When the type changes the previous type's ones are reset (`typeChanges`).
  */
 export type PurchaseFormValues = CashPaymentValues & WithholdingValues & {
   type: PurchaseType
@@ -189,7 +190,7 @@ export type PurchaseFormValues = CashPaymentValues & WithholdingValues & {
   expense: { category: ExpenseCategory; concept: string; amount: string; itbisRate: string }
   costType: CostType
   nature: Nature
-  /** Solo cuenta con `nature: BOTH`. */
+  /** It only counts with `nature: BOTH`. */
   servicesAmount: string
   taxes: TaxesFormValues
 }
@@ -200,7 +201,7 @@ export const emptyLine = (itbisRate: string): LineFormValues => ({
 
 export const TYPE_FIELDS = ['lines', 'receptionStatus', 'warehouse', 'assetCategory', 'expense', 'costType', 'nature', 'servicesAmount'] as const
 
-/** Lo propio de cada tipo, vacío: lo que queda al elegir otro tipo. */
+/** What is specific to each type, empty: what is left when another type is chosen. */
 export function typeDefaults(itbisRate: string, type: PurchaseType): Pick<PurchaseFormValues, (typeof TYPE_FIELDS)[number]> {
   return {
     lines: [emptyLine(itbisRate)],
@@ -227,13 +228,13 @@ export function purchaseFormDefaults(
   }
 }
 
-/** Una línea tiene datos si se eligió o escribió algo más allá de los valores iniciales. */
+/** A line has data if something beyond the initial values was chosen or typed. */
 export const lineHasData = (line: LineFormValues) =>
   line.productId !== '' || line.description.trim() !== '' || !/^0*(?:\.0*)?$/.test(line.unitCost.replace(/,/g, ''))
 
 const LINE_KEYS = ['productId', 'description', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'] as const
 
-/** Campos que pueden recibir un error del servidor; el resto va al aviso general. */
+/** Fields that can receive a server error; the rest goes to the general notice. */
 export const PURCHASE_FORM_FIELDS = [
   'type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition', 'dueDate', ...CASH_PAYMENT_FIELDS, ...WITHHOLDING_FIELDS, 'notes',
   'lines', 'receptionStatus', 'warehouse', 'assetCategory', 'costType', 'servicesAmount',

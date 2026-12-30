@@ -8,13 +8,13 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Evento {@value #LOGICAL_NAME}: se creó una invitación empresarial que debe entregarse al destinatario.
+ * Event {@value #LOGICAL_NAME}: a company invitation was created and must be delivered to the recipient.
  * <p>
- * {@code eventId} es estable: se conserva en todos los reintentos de publicación y permite consumidores
- * idempotentes. {@code aggregateId} es el id de la invitación. El token viaja solo cifrado
- * ({@code protectedToken}) y vinculado por AAD a los metadatos de este evento.
+ * {@code eventId} is stable: it is kept across all publishing retries and allows idempotent consumers.
+ * {@code aggregateId} is the invitation's id. The token travels only encrypted ({@code protectedToken})
+ * and bound through AAD to this event's metadata.
  * <p>
- * Formato JSON: fechas ISO-8601 en UTC, UUID como texto, {@code role} como nombre del rol.
+ * JSON format: ISO-8601 dates in UTC, UUIDs as text, {@code role} as the role's name.
  */
 public record CompanyInvitationCreatedEvent(
     UUID eventId,
@@ -33,17 +33,17 @@ public record CompanyInvitationCreatedEvent(
     public static final String AGGREGATE_TYPE = "COMPANY_INVITATION";
 
     /**
-     * Roles que puede llevar una invitación ({@code data.role}). OWNER nunca se invita. Company Service
-     * comprueba en sus pruebas que coincide con sus roles delegables; los consumidores rechazan cualquier otro.
+     * Roles an invitation can carry ({@code data.role}). OWNER is never invited. Company Service checks in its
+     * tests that it matches its delegable roles; consumers reject any other.
      */
     public static final Set<String> INVITABLE_ROLES =
         Set.of("ADMIN", "BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER");
 
     /**
-     * Datos de negocio necesarios para la notificación. Sin secretos.
+     * Business data needed for the notification. No secrets.
      *
-     * @param language idioma del correo ({@code es-DO}, {@code en-US}): el de la configuración de la empresa. {@code null}
-     *                 en los eventos anteriores a este campo. No forma parte del AAD del token.
+     * @param language language of the email ({@code es-DO}, {@code en-US}): that of the company's settings. {@code null}
+     * in events from before this field. It is not part of the token's AAD.
      */
     public record Data(
         UUID invitationId,
@@ -64,13 +64,13 @@ public record CompanyInvitationCreatedEvent(
             Objects.requireNonNull(expiresAt, "expiresAt");
         }
 
-        /** Sin idioma: el predeterminado de Notification Service. */
+        /** No language: Notification Service's default. */
         public Data(UUID invitationId, long companyId, String companyName, String recipientEmail, String role,
                     UUID invitedBy, Instant expiresAt) {
             this(invitationId, companyId, companyName, recipientEmail, role, invitedBy, expiresAt, null);
         }
 
-        /** Sin el correo del destinatario. */
+        /** Without the recipient's email. */
         @Override
         public String toString() {
             return "Data[invitationId=" + invitationId + ", companyId=" + companyId + ", role=" + role
@@ -88,7 +88,7 @@ public record CompanyInvitationCreatedEvent(
         Objects.requireNonNull(protectedToken, "protectedToken");
     }
 
-    /** Crea el evento v1 con los metadatos fijos y {@code aggregateId = data.invitationId}. */
+    /** Creates the v1 event with the fixed metadata and {@code aggregateId = data.invitationId}. */
     public static CompanyInvitationCreatedEvent of(UUID eventId, Instant occurredAt, Data data,
                                                    EncryptedInvitationToken protectedToken) {
         return new CompanyInvitationCreatedEvent(eventId, EVENT_TYPE, EVENT_VERSION, occurredAt, AGGREGATE_TYPE,
@@ -100,7 +100,7 @@ public record CompanyInvitationCreatedEvent(
         return eventId.toString();
     }
 
-    /** Sin correo ni material cifrado. */
+    /** No email or encrypted material. */
     @Override
     public String toString() {
         return "CompanyInvitationCreatedEvent[eventId=" + eventId + ", eventType=" + eventType + ", eventVersion="

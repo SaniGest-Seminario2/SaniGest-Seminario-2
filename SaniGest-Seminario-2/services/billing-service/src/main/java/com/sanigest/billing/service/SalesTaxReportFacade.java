@@ -22,7 +22,7 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
-/** Autoriza el 607, el 608 y el IT-1, y hace las llamadas a otros servicios <b>fuera</b> de la transacción. */
+/** Authorizes the 607, the 608 and the IT-1, and makes the calls to other services <b>outside</b> the transaction. */
 @Component
 public class SalesTaxReportFacade {
 
@@ -68,7 +68,7 @@ public class SalesTaxReportFacade {
 
     public TaxReportFile exportVoided(long companyId, YearMonth month, String authorization) {
         var report = service.voided(companyId, month, authorize(companyId, month, EXPORT, authorization));
-        // Antes de escribirlo: un rango anulado puede tener millones de números.
+        // Before writing it: a voided range may have millions of numbers.
         requireRecords(report.taxId(), report.records(), TaxReportFile.MAX_608);
         return TaxReportFile.of(report);
     }
@@ -83,7 +83,7 @@ public class SalesTaxReportFacade {
         return it1.save(companyId, month, entries, currentUser.resolve(authorization).userId());
     }
 
-    /** @return el RNC de la empresa; {@code null} si no tiene */
+    /** @return the company's RNC; {@code null} if it has none */
     private String authorize(long companyId, YearMonth month, Set<String> required, String authorization) {
         require(companyId, month, required, authorization);
         return Report607Policy.taxId(companies.get(companyId, authorization).taxId());

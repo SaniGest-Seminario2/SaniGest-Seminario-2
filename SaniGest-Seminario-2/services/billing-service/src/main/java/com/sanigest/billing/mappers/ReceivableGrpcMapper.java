@@ -65,9 +65,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Traduce entre el contrato gRPC de cuentas por cobrar y el dominio, con las mismas reglas de forma que
- * {@link InvoiceGrpcMapper} (UUID canónico, fechas AAAA-MM-DD, decimales sin signo ni exponente, enums con prefijo) y
- * después {@link PaymentPolicy}. Un único INVALID_ARGUMENT con todos los errores ({@code campo: mensaje; ...}).
+ * Translates between the accounts receivable gRPC contract and the domain, with the same form rules as
+ * {@link InvoiceGrpcMapper} (canonical UUID, dates YYYY-MM-DD, decimals without sign or exponent, prefixed enums) and
+ * then {@link PaymentPolicy}. A single INVALID_ARGUMENT with all the errors ({@code campo: mensaje; ...}).
  */
 @Component
 public class ReceivableGrpcMapper {
@@ -83,7 +83,7 @@ public class ReceivableGrpcMapper {
         this.calendar = calendar;
     }
 
-    /** "Hoy" se fija aquí, una vez por solicitud: el mismo para filtrar, sumar y calcular {@code days_overdue}. */
+    /** "Today" is fixed here, once per request: the same one for filtering, adding up and calculating {@code days_overdue}. */
     public ReceivableQuery toQuery(ListReceivablesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
@@ -108,7 +108,7 @@ public class ReceivableGrpcMapper {
         return query;
     }
 
-    /** Entre 1 y {@code MAX_SIZE} clientes: los de una página del listado. */
+    /** Between 1 and {@code MAX_SIZE} customers: those of one page of the list. */
     public List<UUID> toCustomerIds(GetCustomerBalancesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
@@ -137,7 +137,7 @@ public class ReceivableGrpcMapper {
         return response.build();
     }
 
-    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException NOT_FOUND if the id is not a UUID; INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public RegisterPaymentCommand toCommand(RegisterPaymentRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         UUID invoiceId = toInvoiceId(request.getInvoiceId());
@@ -158,7 +158,7 @@ public class ReceivableGrpcMapper {
         return command;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code rows[i].campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code rows[i].campo: mensaje; ...} */
     public List<OpeningReceivable> toOpeningReceivables(ImportOpeningReceivablesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         return ImportRows.map(request.getRowsList(), row -> {
@@ -176,7 +176,7 @@ public class ReceivableGrpcMapper {
             .addAllExistingRows(result.existing()).build();
     }
 
-    /** Un id que no es un UUID canónico no identifica a ninguna cuenta: NOT_FOUND. */
+    /** An id that is not a canonical UUID does not identify any receivable: NOT_FOUND. */
     public UUID toInvoiceId(String value) {
         var errors = new ValidationErrors();
         UUID id = value == null || value.isBlank() ? null : uuid(value, "invoiceId", errors);
@@ -184,7 +184,7 @@ public class ReceivableGrpcMapper {
         return id;
     }
 
-    /** Mismas reglas de página que el listado; sin más filtros: las cuentas abiertas. */
+    /** Same page rules as the list; without other filters: the open receivables. */
     public ReceivableQuery toQuery(ListReceivablesByCustomerRequest request) {
         return toQuery(ListReceivablesRequest.newBuilder().setCompanyId(request.getCompanyId()).setPage(request.getPage())
             .setSize(request.getSize()).build());

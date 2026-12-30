@@ -12,13 +12,13 @@ import org.springframework.boot.mail.autoconfigure.MailProperties;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Configuración SMTP: registra {@link NotificationMailProperties} y comprueba al arrancar que {@code spring.mail.*} es
- * coherente (host, puerto y timeouts positivos) y que el destino es un servidor de captura local autorizado
- * ({@link SmtpTargetPolicy}, modo {@link MailDeliveryMode#CAPTURE}). No abre conexiones ni envía correos: el
- * {@code JavaMailSender} lo crea la autoconfiguración de Spring Boot y lo usa {@code SmtpEmailSender}.
+ * SMTP configuration: it registers {@link NotificationMailProperties} and checks on startup that {@code spring.mail.*}
+ * is consistent (host, port and positive timeouts) and that the target is an authorized local capture server
+ * ({@link SmtpTargetPolicy}, mode {@link MailDeliveryMode#CAPTURE}). It opens no connections and sends no emails:
+ * Spring Boot's autoconfiguration creates the {@code JavaMailSender} and {@code SmtpEmailSender} uses it.
  * <p>
- * La comprobación se aplica también con el envío deshabilitado: una configuración externa se rechaza siempre.
- * Los mensajes de error nombran la propiedad, nunca su valor.
+ * The check also applies with sending disabled: an external configuration is always rejected.
+ * The error messages name the property, never its value.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({NotificationMailProperties.class, MailProperties.class})
@@ -27,7 +27,7 @@ public class MailConfiguration {
     static final List<String> REQUIRED_TIMEOUTS = List.of(
         "mail.smtp.connectiontimeout", "mail.smtp.timeout", "mail.smtp.writetimeout");
 
-    /** Dominios reservados (RFC 2606/6761) o locales: en CAPTURE el remitente no puede suplantar un dominio real. */
+    /** Reserved (RFC 2606/6761) or local domains: in CAPTURE the sender cannot impersonate a real domain. */
     static final List<String> CAPTURE_SENDER_DOMAINS = List.of(
         ".local", ".localhost", ".test", ".example", ".invalid", "example.com", "example.net", "example.org");
 

@@ -1,8 +1,8 @@
--- Facturas recurrentes (docs/recurring-invoice-api.md): restricciones que Hibernate no expresa. Idempotente, como invoices.sql.
+-- Recurring invoices (docs/recurring-invoice-api.md): constraints Hibernate does not express. Idempotent, like invoices.sql.
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_recurring_invoices_idempotency_key ON recurring_invoices (company_id, idempotency_key);
 CREATE INDEX IF NOT EXISTS ix_recurring_invoices_company_created_at ON recurring_invoices (company_id, created_at DESC);
--- La tarea que crea los borradores.
+-- The task that creates the drafts.
 CREATE INDEX IF NOT EXISTS ix_recurring_invoices_due ON recurring_invoices (next_date) WHERE status = 'ACTIVE';
 
 ALTER TABLE recurring_invoices DROP CONSTRAINT IF EXISTS fk_recurring_invoices_last_invoice;
@@ -18,7 +18,7 @@ ALTER TABLE recurring_invoices ADD CONSTRAINT ck_recurring_invoices_values
         AND subtotal >= 0 AND discount >= 0 AND itbis >= 0 AND total >= 0
         AND (last_invoice_id IS NULL) = (last_invoice_number IS NULL));
 
--- Terminada: la siguiente fecha pasa de la de fin.
+-- Finished: the next date goes past the end date.
 ALTER TABLE recurring_invoices DROP CONSTRAINT IF EXISTS ck_recurring_invoices_status;
 ALTER TABLE recurring_invoices ADD CONSTRAINT ck_recurring_invoices_status
     CHECK (status IN ('ACTIVE', 'PAUSED', 'FINISHED')

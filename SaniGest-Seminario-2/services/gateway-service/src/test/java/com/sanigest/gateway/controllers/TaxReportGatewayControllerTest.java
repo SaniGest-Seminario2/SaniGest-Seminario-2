@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** El 606 contra un Purchasing gRPC simulado: forma, traducción y errores. */
+/** The 606 against a simulated gRPC Purchasing: form, translation and errors. */
 class TaxReportGatewayControllerTest {
 
     private final List<Purchases606Request> requests = Collections.synchronizedList(new ArrayList<>());

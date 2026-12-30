@@ -25,7 +25,7 @@ export function EditPurchaseRoute() {
   return <PurchasesGuard need="update"><EditPurchasePage key={purchaseId} id={purchaseId} /></PurchasesGuard>
 }
 
-/** Solo borradores: un registro es inmutable (el servidor responde 409). */
+/** Drafts only: a registered document is immutable (the server answers 409). */
 function EditPurchasePage({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { state } = useLocation()
@@ -47,7 +47,7 @@ function EditPurchasePage({ id }: { id: string }) {
     save: ({ values, status }, version) =>
       updatePurchase({ companyId, id, body: { ...toPurchaseRequest(values, status), version } }).unwrap(),
     reload: () => fetchPurchase({ companyId, id }).unwrap(),
-    // Otro usuario la registró mientras se editaba.
+    // Another user registered it while it was being edited.
     explainConflict: (current) => (current.status === 'REGISTERED' ? registered : null),
     uncertainNotice: (
       <Alert variant="error">
@@ -65,7 +65,7 @@ function EditPurchasePage({ id }: { id: string }) {
   } else if (editor.record?.status === 'REGISTERED') {
     content = <Panel as="article">{registered}</Panel>
   } else if (editor.record) {
-    // La `key` remonta el formulario al cargar otra versión.
+    // The `key` remounts the form when another version is loaded.
     content = (
       <PurchaseForm key={editor.record.version} companyId={companyId} draft={editor.record}
         onSubmit={(submit, setError) => editor.submit(submit, setError)} onCancel={editor.cancel} notice={editor.notice}

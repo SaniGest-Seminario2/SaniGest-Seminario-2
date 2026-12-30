@@ -25,7 +25,7 @@ vi.mock('@/features/auth/keycloak', () => ({
   login: vi.fn(), logout: vi.fn(), signIn: vi.fn(),
 }))
 
-/** "Mis clientes" sobre las rutas y el arranque reales, con los mocks de reportes. Hoy: 16/12/2026, vencido el 606 y no el IT-1. */
+/** "Mis clientes" on the real routes and startup, with the report mocks. Today: 16/12/2026, with the 606 overdue and the IT-1 not. */
 
 const REPORTS = ['REPORTS_READ', 'FINANCE_READ', 'PURCHASES_READ', 'EXPENSES_READ', 'INVOICES_READ', 'PAYMENTS_READ', 'REPORTS_EXPORT', 'MONTHS_CLOSE']
 

@@ -12,10 +12,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Filtros del listado de cuentas por pagar. {@code from}/{@code to} son sobre el vencimiento. {@code today} es la fecha
- * de negocio con la que se calculan vencidas y antigüedad (la misma para filtrar, sumar y mostrar). {@code visibleTypes}
- * son los tipos que el usuario puede leer (lo decide la fachada); {@code type}, el filtro que eligió. {@code text} no se
- * registra.
+ * Filters of the accounts payable list. {@code from}/{@code to} are on the due date. {@code today} is the business date
+ * used to calculate overdue ones and aging (the same one to filter, add up and show). {@code visibleTypes} are the types
+ * the user can read (the facade decides it); {@code type}, the filter they chose. {@code text} is not logged.
  */
 public record PayableQuery(
     long companyId,

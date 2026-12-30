@@ -3,5 +3,5 @@ package com.sanigest.catalog.dtos;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Ajuste registrado. {@code changed}: productos cuyas existencias cambiaron, de los {@code counted}. */
+/** Recorded adjustment. {@code changed}: products whose stock changed, out of the {@code counted} ones. */
 public record StockAdjustment(UUID id, String number, int counted, int changed, Instant createdAt) {}

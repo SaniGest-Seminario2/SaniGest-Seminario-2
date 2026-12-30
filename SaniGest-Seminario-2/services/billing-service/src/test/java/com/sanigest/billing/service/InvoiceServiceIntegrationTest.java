@@ -32,7 +32,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Persistencia real en PostgreSQL con el esquema de Hibernate más db/invoices.sql. */
+/** Real persistence in PostgreSQL with Hibernate's schema plus db/invoices.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -51,7 +51,7 @@ class InvoiceServiceIntegrationTest {
     @BeforeEach
     void clean() {
         Invoices.insertAccounts(jdbc);
-        // Los cobros referencian facturas (FK): otra clase de prueba puede haberlos dejado.
+        // Collections reference invoices (FK): another test class may have left some.
         jdbc.update("DELETE FROM invoice_payments");
         jdbc.update("DELETE FROM payment_sequences");
         repository.deleteAll();
@@ -127,7 +127,7 @@ class InvoiceServiceIntegrationTest {
         assertEquals(ErrorCode.RESOURCE_EXHAUSTED, error.getCode());
         service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID(), 2), WITH_TAX_ID, ITEMS, ACTOR);
 
-        // Al ampliar el plan, el mismo borrador se emite y sigue la numeración.
+        // After upgrading the plan, the same draft is issued and the numbering continues.
         var issued = service.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(),
             cash(10, InvoiceStatus.ISSUED), 3), WITH_TAX_ID, ITEMS, ACTOR);
         assertEquals("B0200000003", issued.getNcf());
@@ -173,7 +173,7 @@ class InvoiceServiceIntegrationTest {
         assertEquals("B0100000001", invoice.getNcf());
         assertEquals("Comercial Duarte SRL", invoice.getCustomerName());
         assertEquals("131000001", invoice.getCustomerTaxId());
-        // 2 × 1000 = 2000, −10 % = 200, ITBIS 18 % de 1800 = 324; servicio exento 500.
+        // 2 × 1000 = 2000, −10% = 200, 18% ITBIS of 1800 = 324; exempt service 500.
         assertEquals(new BigDecimal("2500.00"), invoice.getSubtotal());
         assertEquals(new BigDecimal("200.00"), invoice.getDiscount());
         assertEquals(new BigDecimal("324.00"), invoice.getItbis());
@@ -205,7 +205,7 @@ class InvoiceServiceIntegrationTest {
         assertEquals("B0200000001", otherCompany.getNcf());
     }
 
-    /** Comparten id: ninguna puede sobrescribir a la que ya se guardó ni gastar otro número. */
+    /** They share an id: none can overwrite the one already saved or spend another number. */
     @Test
     void simultaneousSubmissionsWithTheSameKeyKeepASingleInvoice() throws Exception {
         var command = new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID());
@@ -318,7 +318,7 @@ class InvoiceServiceIntegrationTest {
             .page().totalElements());
         assertEquals(1, service.list(query(InvoiceListStatus.PENDING, null, ""), true, Invoice::getNumber)
             .page().totalElements());
-        // Búsqueda sin acentos ni mayúsculas por NCF y por cliente.
+        // Search ignoring accents and case by NCF and by customer.
         assertEquals(1, service.list(query(null, null, "b0100000001"), true, Invoice::getNumber).page().totalElements());
         assertEquals(3, service.list(query(null, null, "DUARTE"), true, Invoice::getNumber).page().totalElements());
         assertNull(service.list(query(null, null, ""), false, Invoice::getNumber).totals());

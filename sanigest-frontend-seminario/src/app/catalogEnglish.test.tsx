@@ -24,9 +24,9 @@ import { writeXlsx, XLSX_TYPE } from '@/shared/lib/xlsx/writeXlsx'
 import { leftInSpanish } from '@/test/english'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 
-/** Clientes, proveedores y productos en inglés; un archivo de Excel en español se sigue importando. */
+/** Customers, suppliers and products in English; an Excel file in Spanish can still be imported. */
 
-// El idioma se fija al cargar los módulos: se elige antes de los `import`.
+// The language is set when the modules load: it is chosen before the `import`s.
 vi.hoisted(() => {
   for (const flag of ['ENGLISH', 'CUSTOMERS', 'SUPPLIERS', 'PRODUCTS', 'SALES', 'INVOICES', 'RECEIVABLES']) vi.stubEnv(`VITE_FEATURE_${flag}`, 'true')
   localStorage.setItem('sanigest.language', 'en-US')

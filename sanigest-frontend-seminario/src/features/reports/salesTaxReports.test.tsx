@@ -18,7 +18,7 @@ import { ONLY_CONSUMER } from './model/officialTexts'
 
 vi.mock('@/shared/lib/download', () => ({ downloadFile: vi.fn() }))
 
-/** 607 y 608 sobre su ruta real, con su mock. Hoy: 23/12/2026. */
+/** 607 and 608 on their real route, with their mock. Today: 23/12/2026. */
 
 const READ = ['REPORTS_READ', 'FINANCE_READ', 'INVOICES_READ', 'PAYMENTS_READ']
 const ALL = [...READ, 'REPORTS_EXPORT']

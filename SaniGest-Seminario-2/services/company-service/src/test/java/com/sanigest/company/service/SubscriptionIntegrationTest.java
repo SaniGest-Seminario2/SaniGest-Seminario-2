@@ -50,7 +50,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Ciclo completo de la suscripción con PostgreSQL real, la pasarela simulada y un reloj que se adelanta. */
+/** Full subscription cycle with a real PostgreSQL, the simulated gateway and a clock that moves forward. */
 @Testcontainers
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "company.subscription.gateway=simulated"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -120,7 +120,7 @@ class SubscriptionIntegrationTest {
         assertTrue(can(id, CompanyPermission.INVOICES_READ));
         assertTrue(can(id, CompanyPermission.REPORTS_EXPORT));
         assertTrue(can(id, CompanyPermission.SUBSCRIPTION_MANAGE));
-        // Una factura ya emitida que la DGII rechazó se puede corregir y reenviar.
+        // An already issued invoice that the DGII rejected can be corrected and resent.
         assertTrue(can(id, CompanyPermission.INVOICES_RESEND));
         assertTrue(can(id, CompanyPermission.CUSTOMERS_UPDATE));
         var effective = queries.getMyPermissions(id, OWNER);
@@ -328,7 +328,7 @@ class SubscriptionIntegrationTest {
         seat(id);
         memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.CASHIER));
         assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> seat(id));
-        // El segundo contador sí ocupa plaza, y el primero también si cambia de rol.
+        // The second accountant does take up a seat, and so does the first one if they change role.
         assertCode(ErrorCode.RESOURCE_EXHAUSTED,
             () -> transaction.executeWithoutResult(s -> access.requireSeatToInvite(id, CompanyRole.ACCOUNTANT)));
         assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> transaction.executeWithoutResult(
@@ -467,7 +467,7 @@ class SubscriptionIntegrationTest {
             "No soy de esta empresa"));
         assertEquals(List.of(), notices(id));
 
-        clock.advance(Duration.ofDays(40)); // En solo lectura también se puede escribir.
+        clock.advance(Duration.ofDays(40)); // In read-only it is also possible to write.
         billing.contactSupport(id, ana, " Hola:\r\n¿me ayudan?\t");
         clock.advance(Duration.ofMinutes(9));
         assertEquals(ErrorCode.RESOURCE_EXHAUSTED, assertThrows(ServiceException.class,
@@ -558,7 +558,7 @@ class SubscriptionIntegrationTest {
 
         clock.set(end.minus(Duration.ofDays(3)));
         notifyTwice();
-        // Reactivar y volver a cancelar no repite el aviso.
+        // Reactivating and canceling again does not repeat the notice.
         billing.updateRenewal(canceled, OWNER, true, SubscriptionPlan.PRO);
         billing.updateRenewal(canceled, OWNER, false, SubscriptionPlan.PRO);
         notifyTwice();
@@ -607,7 +607,7 @@ class SubscriptionIntegrationTest {
         assertTrue(billing.confirmCheckout(id, OWNER, billing.startCheckout(id, OWNER, plan).getId(), "APPROVED").approved());
     }
 
-    /** Como al reactivar a un miembro: exige una plaza libre dentro de una transacción. */
+    /** As when reactivating a member: it requires a free seat within a transaction. */
     private void seat(long id) {
         transaction.executeWithoutResult(status -> access.requireSeatToActivate(id, CompanyRole.CASHIER));
     }

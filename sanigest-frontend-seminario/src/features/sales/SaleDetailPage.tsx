@@ -29,8 +29,8 @@ export function SaleDetailRoute() {
 }
 
 /**
- * Ficha de una venta (`.factura-panel` de la maqueta) cuando no se puede abrir la de la factura: sin `INVOICES_READ` o
- * con el mock (sus facturas no existen en billing-service). Solo cabecera e importes, sin líneas.
+ * A sale's record (the mockup's `.factura-panel`) when the invoice's cannot be opened: without `INVOICES_READ` or with
+ * the mock (its invoices do not exist in billing-service). Only header and amounts, without lines.
  */
 function SaleDetailPage({ invoiceId }: { invoiceId: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
@@ -72,7 +72,7 @@ function SaleCard({ sale: s, listPath }: { sale: Sale; listPath: string }) {
         { label: doc('customer'), value: s.customerName },
         { label: doc('issueDate'), value: formatBusinessDate(s.issueDate) },
         { label: doc('condition'), value: PAYMENT_CONDITION_LABELS[s.paymentCondition] },
-        // Sin INVOICES_READ no se ofrece; con el mock, deshabilitado (la factura no existe).
+        // Without INVOICES_READ it is not offered; with the mock, disabled (the invoice does not exist).
         ...(featureFlags.mockSales && canReadInvoices
           ? [{ label: doc('invoice'), value: <Button variant="link" disabled title={MOCK_LINK_HINT}>{t('viewInvoice')}</Button> }]
           : []),

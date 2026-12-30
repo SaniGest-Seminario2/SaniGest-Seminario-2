@@ -9,16 +9,16 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Fingerprint semántico de un evento: SHA-256 (hexadecimal en minúsculas) de una codificación canónica.
+ * Semantic fingerprint of an event: SHA-256 (lowercase hexadecimal) of a canonical encoding.
  * <p>
- * <b>Canonicalización v1</b> (misma técnica que el AAD de las invitaciones): una etiqueta que identifica el
- * contrato y su versión de canonicalización, seguida de los campos semánticos en un orden fijo. Cada elemento
- * se codifica como longitud (entero de 4 bytes big-endian) + bytes UTF-8, sin separadores ambiguos.
+ * <b>Canonicalization v1</b> (same technique as the invitations' AAD): a label that identifies the contract and
+ * its canonicalization version, followed by the semantic fields in a fixed order. Each element is encoded as
+ * length (4-byte big-endian integer) + UTF-8 bytes, without ambiguous separators.
  * <p>
- * Los valores se toman <b>después</b> de interpretar el JSON y normalizar sus tipos (UUID en minúsculas,
- * instantes en ISO-8601 UTC, enteros en decimal), así que el orden de las propiedades, los espacios, los escapes
- * Unicode o la precisión con que se escriban las fechas no cambian el resultado. No incluye metadata de
- * transporte (offset, partición, fecha de recepción, worker).
+ * The values are taken <b>after</b> parsing the JSON and normalizing their types (UUIDs in lowercase, instants
+ * in ISO-8601 UTC, integers in decimal), so the order of the properties, the spaces, the Unicode escapes or the
+ * precision the dates are written with do not change the result. It does not include transport metadata (offset,
+ * partition, reception date, worker).
  */
 public final class EventFingerprint {
 
@@ -35,7 +35,7 @@ public final class EventFingerprint {
         return HexFormat.of().formatHex(digest.digest());
     }
 
-    /** SHA-256 hexadecimal de los bytes UTF-8 de un texto (identifica el mensaje original sin guardarlo). */
+    /** Hexadecimal SHA-256 of a text's UTF-8 bytes (it identifies the original message without storing it). */
     public static String sha256Hex(String text) {
         return HexFormat.of().formatHex(sha256().digest(text.getBytes(StandardCharsets.UTF_8)));
     }

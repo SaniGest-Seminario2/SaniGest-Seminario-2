@@ -15,10 +15,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Campos editables de una compra, gasto o activo, comunes al alta y la edición. Lo construye el mapper gRPC y lo
- * valida {@code PurchasePolicy}; los importes no viajan: los calcula el servicio.
- * {@code costType} y {@code servicesAmount} sin valor toman el habitual del tipo. {@code withholding} solo
- * se admite al registrar de contado: a crédito se retiene en cada pago.
+ * Editable fields of a purchase, expense or asset, common to creation and edit. The gRPC mapper builds it and
+ * {@code PurchasePolicy} validates it; the amounts do not travel: the service calculates them.
+ * {@code costType} and {@code servicesAmount} without a value take the type's usual one. {@code withholding} is
+ * only accepted when registering in cash: on credit it is withheld in each payment.
  */
 public record PurchaseCommand(
     long companyId,
@@ -44,7 +44,7 @@ public record PurchaseCommand(
     PurchaseTaxes taxes
 ) {
 
-    /** Sin retenciones ni otros impuestos. */
+    /** Without withholdings or other taxes. */
     public PurchaseCommand(long companyId, PurchaseType type, UUID supplierId, LocalDate documentDate,
             String supplierInvoiceNumber, ReceiptType receiptType, String ncf, PaymentCondition paymentCondition,
             LocalDate dueDate, String notes, PurchaseStatus status, List<PurchaseLineCommand> lines,
@@ -62,7 +62,7 @@ public record PurchaseCommand(
         taxes = taxes == null ? PurchaseTaxes.NONE : taxes;
     }
 
-    /** Sin notas ni NCF: un log accidental no debe registrar datos fiscales. */
+    /** Without notes or NCF: an accidental log must not record fiscal data. */
     @Override
     public String toString() {
         return "PurchaseCommand[companyId=" + companyId + ", type=" + type + ", status=" + status + "]";

@@ -26,7 +26,7 @@ function renderSidebar(permissions: string[], path = '/', modules: readonly AppM
   )
 }
 
-/** Ruta, texto, icono (`data-icon` de Font Awesome) y grupo, en orden. */
+/** Route, text, icon (Font Awesome's `data-icon`) and group, in order. */
 const MENU = [
   ['/dashboard', 'Dashboard', 'table-cells-large', undefined],
   ['/pos', 'Punto de venta', 'cash-register', 'Vender'],
@@ -125,7 +125,7 @@ describe('Sidebar', () => {
   })
 
   it('cada módulo visible muestra su icono, oculto para lectores de pantalla', async () => {
-    // Sin `useVisible` ni permisos: se ven todos.
+    // Without `useVisible` or permissions: all of them are seen.
     renderSidebar([], '/', APP_MODULES.map(({ to, label, icon }) => ({ to, label, icon })).filter((m) => m.to !== '/cash/sessions'))
     for (const [, name, icon] of MENU) {
       const svg = screen.getByRole('link', { name }).querySelector('svg')

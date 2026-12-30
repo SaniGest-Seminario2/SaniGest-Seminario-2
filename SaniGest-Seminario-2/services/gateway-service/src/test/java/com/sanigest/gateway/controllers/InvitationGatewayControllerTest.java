@@ -40,7 +40,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** POST /invitations/{invitationId}/accept contra un Company Service gRPC simulado. Tokens sintéticos. */
+/** POST /invitations/{invitationId}/accept against a simulated gRPC Company Service. Synthetic tokens. */
 class InvitationGatewayControllerTest {
 
     private static final String JWT = "Bearer recipient-token";
@@ -83,7 +83,7 @@ class InvitationGatewayControllerTest {
                 received.add(request);
                 ((ServerCallStreamObserver<AcceptInvitationResponse>) observer).setOnCancelHandler(cancelled::countDown);
                 if (silent) {
-                    return; // deja la llamada abierta sin bloquear el hilo del servidor
+                    return; // leaves the call open without blocking the server's thread
                 }
                 var failure = failWith.get();
                 if (failure != null) {
@@ -232,8 +232,8 @@ class InvitationGatewayControllerTest {
         "corto",
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",     // 42
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzABCD",   // 44
-        " Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",    // no se recorta
-        "Ab+/0123456789abcdefghijklmnopqrstuvwxyzABC",    // Base64 estándar
+        " Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB",    // it is not trimmed
+        "Ab+/0123456789abcdefghijklmnopqrstuvwxyzABC",    // Standard Base64
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB=",
         "                                           "})
     void malformedTokenIs400WithoutEchoingIt(String token) {

@@ -61,7 +61,7 @@ const STOCK_FIELDS = ['initialStock', 'minStock', 'maxStock', 'location'] as con
 const AMOUNT_FIELDS = ['price', 'cost'] as const
 const QUANTITY_FIELDS = ['initialStock', 'minStock', 'maxStock'] as const
 
-/** `quantityDecimals`: los que admite la configuración de la empresa. */
+/** `quantityDecimals`: the ones the company settings accept. */
 export const productImport = (quantityDecimals: number): ImportSpec<Field, CreateProductRequest> => ({
   columns: PRODUCT_COLUMNS,
   parse: (values) => {
@@ -87,6 +87,6 @@ export const productImport = (quantityDecimals: number): ImportSpec<Field, Creat
   identity: ({ sku, name }) => (sku
     ? { key: `sku:${sku.toLowerCase()}`, field: 'sku' }
     : { key: `name:${name.toLowerCase()}`, field: 'name' }),
-  // Un código generado no puede ocupar el que trae otra fila del archivo.
+  // A generated code cannot take the one another row of the file carries.
   first: ({ sku }) => sku !== undefined,
 })

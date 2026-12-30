@@ -19,8 +19,8 @@ type Props = {
 }
 
 /**
- * Transferencia irreversible para quien la hace (deja de ser OWNER): exige escribir el nombre de la empresa. Tras un
- * 504 no se reintenta; se recargan los datos para que el usuario verifique.
+ * Irreversible transfer for whoever makes it (they stop being OWNER): it requires typing the company's name. After a
+ * 504 it is not retried; the data is reloaded so that the user can check.
  */
 export function TransferOwnershipDialog({ open, companyId, companyName, newOwnerUserId, newOwnerLabel, onClose, onTransferred }: Props) {
   const dispatch = useAppDispatch()

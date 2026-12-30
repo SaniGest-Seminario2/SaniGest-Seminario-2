@@ -15,14 +15,14 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
-/** Solo lectura. Todas las consultas reciben {@code companyId}: autorizar no sustituye el filtro por empresa. */
+/** Read-only. Every query takes {@code companyId}: authorizing does not replace the company filter. */
 public interface MovementRepository extends Repository<Movement, UUID>, JpaSpecificationExecutor<Movement> {
 
     Optional<Movement> findByCompanyIdAndId(long companyId, UUID id);
 
     List<Movement> findByCompanyIdAndIdIn(long companyId, Collection<UUID> ids);
 
-    /** Vigentes de una cuenta que no están en ninguna línea de su estado de cuenta. */
+    /** Current ones of an account that are not in any line of its bank statement. */
     @Query("""
         SELECT m FROM Movement m
         WHERE m.companyId = :companyId AND (m.accountId = :accountId OR m.destinationAccountId = :accountId)
@@ -37,7 +37,7 @@ public interface MovementRepository extends Repository<Movement, UUID>, JpaSpeci
           AND NOT EXISTS (SELECT 1 FROM ReconciledMovement r WHERE r.accountId = :accountId AND r.movementId = m.id)""")
     long countUnreconciled(long companyId, UUID accountId, LocalDate from, LocalDate to);
 
-    /** @param pattern para {@code LIKE}, ya escapado */
+    /** @param pattern for {@code LIKE}, already escaped */
     @Query("""
         SELECT m FROM Movement m
         WHERE m.companyId = :companyId AND (m.accountId = :accountId OR m.destinationAccountId = :accountId)
@@ -48,7 +48,7 @@ public interface MovementRepository extends Repository<Movement, UUID>, JpaSpeci
     Page<Movement> searchUnreconciled(long companyId, UUID accountId, LocalDate from, LocalDate to, String pattern,
         Pageable page);
 
-    /** Entradas menos salidas de la cuenta; {@code null} sin movimientos. */
+    /** The account's money in minus money out; {@code null} without movements. */
     @Query("""
         SELECT SUM(CASE WHEN m.type = INCOME OR m.destinationAccountId = :accountId THEN m.amount ELSE -m.amount END)
         FROM Movement m

@@ -33,9 +33,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC de cuentas por pagar y pagos a proveedores. El JWT y el servicio llamante ya fueron validados
- * por los interceptores; aquí se reenvía ese JWT a User y Company Service. Importes, referencias y notas nunca se
- * registran: solo IDs, códigos y duración.
+ * gRPC entry layer of accounts payable and supplier payments. The JWT and the calling service were already validated
+ * by the interceptors; here that JWT is forwarded to User and Company Service. Amounts, references and notes are
+ * never
+ * logged: only IDs, codes and duration.
  */
 @Component
 public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBase {
@@ -62,7 +63,7 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
         this.metrics = metrics;
     }
 
-    /** El texto de búsqueda no se registra. */
+    /** The search text is not logged. */
     @Override
     public void listPayables(ListPayablesRequest request, StreamObserver<ListPayablesResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> {
@@ -95,7 +96,7 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
         }, listener(RATES));
     }
 
-    /** La respuesta se emite después del commit (o es el pago ya registrado con la misma clave). */
+    /** The response is emitted after the commit (or it is the payment already recorded with the same key). */
     @Override
     public void registerSupplierPayment(RegisterSupplierPaymentRequest request,
             StreamObserver<RegisterSupplierPaymentResponse> observer) {
@@ -108,7 +109,7 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
         }, listener(REGISTER));
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
     @Override
     public void importOpeningPayables(ImportOpeningPayablesRequest request,
             StreamObserver<ImportOpeningPayablesResponse> observer) {

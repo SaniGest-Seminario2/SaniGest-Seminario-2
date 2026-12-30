@@ -1,8 +1,9 @@
 package com.sanigest.purchasing.service;
 
 /**
- * Otra transacción registró la misma clave de idempotencia a la vez (índice único). La transacción del alta ya se
- * revirtió; {@link PurchaseFacade} lee el registro ganador en una transacción nueva y lo devuelve.
+ * Another transaction recorded the same idempotency key at the same time (unique index). The creation's
+ * transaction was already rolled back; {@link PurchaseFacade} reads the winning record in a new transaction and
+ * returns it.
  */
 class DuplicateIdempotencyKeyException extends RuntimeException {
 

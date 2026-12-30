@@ -37,8 +37,8 @@ import java.util.stream.Stream;
 import org.springframework.data.domain.Persistable;
 
 /**
- * Factura recurrente: lo que se le factura a un cliente cada cierto tiempo (iguala, alquiler, mensualidad). En cada fecha
- * crea un borrador con estos artículos y precios. Pertenece a un único {@code companyId}.
+ * Recurring invoice: what a customer is invoiced every so often (retainer, rent, monthly fee). On each date it creates a
+ * draft with these items and prices. It belongs to a single {@code companyId}.
  */
 @Entity
 @Table(name = "recurring_invoices")
@@ -67,25 +67,25 @@ public class RecurringInvoice implements Persistable<UUID> {
     @Column(nullable = false, length = 20)
     private RecurrenceFrequency frequency;
 
-    /** Fecha del próximo borrador; en una terminada, la que ya pasa del fin. */
+    /** Date of the next draft; in a finished one, the one that is already past the end. */
     @Column(name = "next_date", nullable = false)
     private LocalDate nextDate;
 
-    /** Día acordado: {@code nextDate} puede ser anterior en un mes más corto. */
+    /** Agreed day: {@code nextDate} may be earlier in a shorter month. */
     @Column(name = "day_of_month", nullable = false)
     private int dayOfMonth;
 
     @Column(name = "end_date")
     private LocalDate endDate;
 
-    /** Días para pagar; 0 si es de contado. */
+    /** Days to pay; 0 if it is cash. */
     @Column(name = "credit_days", nullable = false)
     private int creditDays;
 
     @Column(length = 1000)
     private String notes;
 
-    /** El de sus facturas; {@code null} en las anteriores a pedirlo: por operaciones. */
+    /** That of its invoices; {@code null} in those from before it was requested: from operations. */
     @Enumerated(EnumType.STRING)
     @Column(name = "income_type", length = 20)
     private IncomeType incomeType;
@@ -113,7 +113,7 @@ public class RecurringInvoice implements Persistable<UUID> {
     @Column(name = "last_invoice_number", length = 20)
     private String lastInvoiceNumber;
 
-    /** Cliente sin acentos ni mayúsculas ({@link SearchText}). */
+    /** Customer without accents or uppercase ({@link SearchText}). */
     @Column(name = "search_text", nullable = false, columnDefinition = "text")
     private String searchText;
 
@@ -134,7 +134,7 @@ public class RecurringInvoice implements Persistable<UUID> {
 
     protected RecurringInvoice() {}
 
-    /** @param products artículo del catálogo de cada producto de las líneas, ya comprobados */
+    /** @param products catalog item of each product on the lines, already checked */
     public static RecurringInvoice create(RecurringInvoiceCommand command, InvoiceCustomer customer,
             Map<UUID, CatalogItem> products, UUID idempotencyKey, UUID createdBy) {
         var recurring = new RecurringInvoice();
@@ -147,7 +147,7 @@ public class RecurringInvoice implements Persistable<UUID> {
         return recurring;
     }
 
-    /** Una terminada vuelve a estar activa: sus fechas ya se validaron. Una pausada sigue en pausa. */
+    /** A finished one becomes active again: its dates were already validated. A paused one stays paused. */
     public void update(RecurringInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
         assign(command, customer, products);
         if (status == RecurringInvoiceStatus.FINISHED) status = RecurringInvoiceStatus.ACTIVE;
@@ -158,7 +158,7 @@ public class RecurringInvoice implements Persistable<UUID> {
         customerName = customer.name();
         customerTaxId = customer.taxId();
         frequency = Objects.requireNonNull(c.frequency(), "frequency");
-        // Guardar sin tocar la fecha (28 de febrero de una del día 31) no cambia el día acordado.
+        // Saving without touching the date (February 28 for one on the 31st) does not change the agreed day.
         if (!c.nextDate().equals(nextDate)) {
             nextDate = c.nextDate();
             dayOfMonth = nextDate.getDayOfMonth();
@@ -169,7 +169,7 @@ public class RecurringInvoice implements Persistable<UUID> {
         incomeType = c.incomeType();
 
         var newLines = c.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId()))).toList();
-        // Reemplazar el contenido (no la lista) para que Hibernate siga la colección.
+        // Replace the content (not the list) so that Hibernate tracks the collection.
         lines.clear();
         lines.addAll(newLines);
         var amounts = InvoiceLine.sum(newLines);
@@ -185,7 +185,7 @@ public class RecurringInvoice implements Persistable<UUID> {
         status = RecurringInvoiceStatus.PAUSED;
     }
 
-    /** Las fechas que pasaron en pausa no se facturan. */
+    /** The dates that went by while paused are not invoiced. */
     public void resume(LocalDate today) {
         requireStatus(RecurringInvoiceStatus.PAUSED);
         status = RecurringInvoiceStatus.ACTIVE;
@@ -193,7 +193,7 @@ public class RecurringInvoice implements Persistable<UUID> {
         finishIfEnded();
     }
 
-    /** Anota el borrador de {@code nextDate} y pasa a la fecha siguiente. */
+    /** Records {@code nextDate}'s draft and moves on to the following date. */
     public void invoicedAs(Invoice invoice) {
         requireStatus(RecurringInvoiceStatus.ACTIVE);
         lastInvoiceId = invoice.getId();
@@ -214,13 +214,13 @@ public class RecurringInvoice implements Persistable<UUID> {
         if (status != expected) throw new IllegalStateException("La factura recurrente está " + status);
     }
 
-    /** El id viene asignado: sin esto Spring Data haría {@code merge} en el alta. */
+    /** The id comes assigned: without this Spring Data would do a {@code merge} on creation. */
     @Override
     public boolean isNew() {
         return createdAt == null;
     }
 
-    /** PostgreSQL guarda microsegundos: truncar evita que la respuesta de una escritura difiera de la del GET. */
+    /** PostgreSQL stores microseconds: truncating prevents a write's response from differing from the GET's. */
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }

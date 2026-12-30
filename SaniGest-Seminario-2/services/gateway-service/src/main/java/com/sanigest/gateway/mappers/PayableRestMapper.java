@@ -42,9 +42,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Traducción REST ↔ gRPC de cuentas por pagar y pagos a proveedores. En REST los enums van sin prefijo
- * ({@code OVERDUE}); en el contrato, con él. Un valor desconocido en la respuesta indica contratos desalineados
- * (INTERNAL). Los valores REST son los de cuentas por cobrar ({@link ReceivableRestMapper}).
+ * REST ↔ gRPC translation of accounts payable and supplier payments. In REST enums have no prefix
+ * ({@code OVERDUE}); in the contract, they do. An unknown value in the response means misaligned contracts
+ * (INTERNAL). The REST values are those of accounts receivable ({@link ReceivableRestMapper}).
  */
 public final class PayableRestMapper {
 
@@ -89,7 +89,7 @@ public final class PayableRestMapper {
         return PurchaseRestMapper.parseType(value);
     }
 
-    /** {@code dueDate} (por defecto), {@code -dueDate} o {@code -balance}. */
+    /** {@code dueDate} (default), {@code -dueDate} or {@code -balance}. */
     public static PayableSort parseSort(String value) {
         return switch (value) {
             case "dueDate" -> PayableSort.PAYABLE_SORT_DUE_DATE_ASC;
@@ -143,7 +143,7 @@ public final class PayableRestMapper {
             .toList();
     }
 
-    /** {@code withholding} de un pago o de una compra de contado; {@code null} si no viene. */
+    /** {@code withholding} of a payment or of a cash purchase; {@code null} if it does not come. */
     public static WithholdingInput withholding(RequestShape shape, Map<String, Object> json) {
         var value = shape.optionalObject(json, "withholding");
         if (value == null) {
@@ -210,7 +210,7 @@ public final class PayableRestMapper {
         return value.isEmpty() ? ZERO : value;
     }
 
-    /** Una cuenta por pagar siempre está registrada: tiene estado de pago. */
+    /** A payable is always registered: it has a payment status. */
     private static String paymentStatus(PurchasePaymentStatus value) {
         return domainName(value, PAYMENT_STATUS);
     }

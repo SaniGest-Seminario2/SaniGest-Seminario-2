@@ -1,4 +1,4 @@
-# --- Rol de la instancia: SSM (sesiones y Run Command) y su propio parámetro de secretos. ---
+# --- Instance role: SSM (sessions and Run Command) and its own secrets parameter. ---
 
 data "aws_iam_policy_document" "ec2_assume" {
   statement {
@@ -20,8 +20,8 @@ resource "aws_iam_role_policy_attachment" "ssm_core" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
-# Los secretos se generan en la instancia (nunca pasan por Terraform ni GitHub) y se guardan aquí como copia
-# legible con la CLI: aws ssm get-parameter --name /sanigest/prod/secrets --with-decryption
+# The secrets are generated on the instance (they never go through Terraform or GitHub) and are stored here
+# as a copy readable with the CLI: aws ssm get-parameter --name /sanigest/prod/secrets --with-decryption
 data "aws_iam_policy_document" "app_secrets" {
   statement {
     actions = ["ssm:PutParameter", "ssm:GetParameter"]
@@ -42,7 +42,7 @@ resource "aws_iam_instance_profile" "app" {
   role = aws_iam_role.app.name
 }
 
-# --- GitHub Actions: OIDC, sin access keys guardadas en GitHub. ---
+# --- GitHub Actions: OIDC, with no access keys stored in GitHub. ---
 
 resource "aws_iam_openid_connect_provider" "github" {
   count          = var.github_oidc_provider_exists ? 0 : 1
@@ -71,7 +71,7 @@ data "aws_iam_policy_document" "github_assume" {
       variable = "token.actions.githubusercontent.com:aud"
       values   = ["sts.amazonaws.com"]
     }
-    # Solo workflows de las ramas indicadas de este repositorio (no forks ni pull requests).
+    # Only workflows from the given branches of this repository (no forks or pull requests).
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
@@ -89,7 +89,7 @@ resource "aws_iam_role" "github_deploy" {
   max_session_duration = 3600
 }
 
-# Mínimo para desplegar y encender/apagar: Run Command en esta instancia y nada más.
+# The minimum to deploy and turn on/off: Run Command on this instance and nothing else.
 data "aws_iam_policy_document" "github_deploy" {
   statement {
     sid     = "RunCommandOnInstance"

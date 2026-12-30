@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Lee lo que afecta al 606 y al IT-1 de un mes; las reglas están en {@link Report606Policy} y {@link PurchasesIt1Policy}. */
+/** Reads what affects a month's 606 and IT-1; the rules are in {@link Report606Policy} and {@link PurchasesIt1Policy}. */
 @Service
 public class Report606Service {
 
@@ -43,7 +43,7 @@ public class Report606Service {
         return Report606Policy.build(month, companyTaxId, source(companyId, month));
     }
 
-    /** @param companyTaxId sin él, los gastos menores no van en el 606 ni se deducen */
+    /** @param companyTaxId without it, minor expenses neither go in the 606 nor are deducted */
     @Transactional(readOnly = true)
     public PurchasesIt1 it1(long companyId, YearMonth month, String companyTaxId) {
         var source = source(companyId, month);
@@ -57,7 +57,7 @@ public class Report606Service {
             .stream().collect(Collectors.toMap(Purchase::getId, Function.identity()));
         var paid = payments.findByCompanyIdAndPaymentDateBetween(companyId, from, to);
         var noted = notes.findByCompanyIdAndNoteDateBetween(companyId, from, to);
-        // Pagos y notas de este mes sobre comprobantes de otro.
+        // This month's payments and notes on another month's documents.
         var others = new HashSet<UUID>();
         paid.forEach(p -> others.add(p.getPurchaseId()));
         noted.forEach(n -> others.add(n.getPurchaseId()));

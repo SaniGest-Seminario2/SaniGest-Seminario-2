@@ -29,12 +29,12 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Traducción de la configuración entre Protobuf y el modelo interno. Convierte los textos (catálogos, tasa) y
- * aplica {@link CompanySettingsValidator}; acumula todos los problemas como {@code seccion.campo: mensaje} en un único
- * INVALID_ARGUMENT. Nunca repite en los mensajes los valores recibidos ni autoriza nada.
+ * Translation of the settings between Protobuf and the internal model. It converts the texts (catalogs, rate) and
+ * applies {@link CompanySettingsValidator}; it accumulates all the problems as {@code seccion.campo: mensaje} in a
+ * single INVALID_ARGUMENT. It never repeats the received values in the messages or authorizes anything.
  * <p>
- * La tasa de ITBIS se acepta solo como texto decimal con hasta 2 decimales: más decimales es un error, no se redondea en
- * silencio.
+ * The ITBIS rate is only accepted as decimal text with up to 2 decimals: more decimals is an error, it is not silently
+ * rounded.
  */
 public final class CompanySettingsGrpcMapper {
 
@@ -94,7 +94,7 @@ public final class CompanySettingsGrpcMapper {
         return builder.build();
     }
 
-    // ---------------------------------------------------------------- secciones
+    // ---------------------------------------------------------------- sections
 
     private static CompanySettingsValues.General general(GeneralSettings g) {
         return new CompanySettingsValues.General(g.getLanguage().strip(), g.getTimezone().strip(),
@@ -129,7 +129,7 @@ public final class CompanySettingsGrpcMapper {
             d.getEmailInvoiceOnIssue());
     }
 
-    // ---------------------------------------------------------------- conversiones
+    // ---------------------------------------------------------------- conversions
 
     private static <E extends Enum<E>> E parse(Class<E> type, String raw, String field, Map<String, String> errors) {
         String value = raw.strip();

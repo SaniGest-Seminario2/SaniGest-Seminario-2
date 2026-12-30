@@ -6,7 +6,7 @@ import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
 
-/** Reglas de forma de una retención. Las bases disponibles y las tasas las comprueba {@code WithholdingService}. */
+/** Form rules of a withholding. {@code WithholdingService} checks the available bases and the rates. */
 public final class WithholdingPolicy {
 
     static final String BASE_REQUIRED = "Es obligatoria con un concepto de retención";

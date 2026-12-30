@@ -35,7 +35,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Persistencia real en PostgreSQL con el esquema de Hibernate más db/quotes.sql. */
+/** Real persistence in PostgreSQL with Hibernate's schema plus db/quotes.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -92,7 +92,7 @@ class QuoteServiceIntegrationTest {
     @Test
     void keepsLinesAndTotalsWithTheSameRuleAsAnInvoice() {
         var quote = service.get(10, create(10, WITH_TAX_ID, VALID_UNTIL).getId());
-        // 2000 − 200 + 324 de ITBIS, más 500 exentos.
+        // 2000 − 200 + 324 of ITBIS, plus 500 exempt.
         assertEquals(new BigDecimal("2624.00"), quote.getTotal());
         assertEquals("Resma papel carta", quote.getLines().getFirst().getProductName());
         assertEquals(QuoteStatus.OPEN, quote.statusOn(VALID_UNTIL));
@@ -143,7 +143,7 @@ class QuoteServiceIntegrationTest {
         assertEquals("COT-000001", draft.getQuoteNumber());
         assertEquals(new BigDecimal("1000.00"), service.prices(10, quote.getId()).get(PRODUCT));
 
-        // Repetirla con la versión anterior (tras un 504) devuelve la misma factura.
+        // Repeating it with the previous version (after a 504) returns the same invoice.
         assertEquals(draft.getId(), service.convert(10, quote.getId(), 0, VALID_UNTIL, ACTOR).getInvoiceId());
         assertEquals(1, invoiceRepository.count());
         assertConflict(QuoteService.INVOICED, () -> service.changeStatus(10, quote.getId(), converted.getVersion(), true));

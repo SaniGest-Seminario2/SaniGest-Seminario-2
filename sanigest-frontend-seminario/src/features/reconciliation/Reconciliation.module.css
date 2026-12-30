@@ -1,4 +1,4 @@
-/* Conciliación bancaria. */
+/* Bank reconciliation. */
 .notice {
   margin-bottom: 16px;
 }
@@ -33,7 +33,7 @@
   margin: 0 0 14px;
 }
 
-/* === Elegir movimientos === */
+/* === Choosing movements === */
 .chosenLine {
   margin: 0 0 14px;
   overflow-wrap: anywhere;

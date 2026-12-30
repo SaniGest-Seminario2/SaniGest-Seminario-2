@@ -20,7 +20,7 @@ import { NO_ROWS, DOWNLOAD_TXT } from './model/texts'
 
 vi.mock('@/shared/lib/download', () => ({ downloadFile: vi.fn() }))
 
-/** 606 sobre la ruta real, con su mock. Hoy: 23/12/2026. */
+/** 606 on the real route, with its mock. Today: 23/12/2026. */
 
 const READ = ['REPORTS_READ', 'FINANCE_READ', 'PURCHASES_READ', 'EXPENSES_READ']
 const ALL = [...READ, 'REPORTS_EXPORT']
@@ -68,7 +68,7 @@ describe('606', () => {
     expect(within(screen.getByRole('table', { name: 'Comprobantes del 606' })).getAllByRole('row')).toHaveLength(6)
     expect(screen.getByRole('link', { name: 'Completar proveedor' }).getAttribute('href')).toBe('/suppliers/s-3/edit')
     expect(screen.getByText(/Hay un borrador/)).toBeTruthy()
-    // Lo llevado al costo no se adelanta.
+    // What was taken to cost is not creditable in advance.
     expect(screen.getByText('ITBIS por adelantar').nextElementSibling?.textContent).toBe('RD$ 2,520.00')
     expect(screen.getByText('Propina legal: 150.00')).toBeTruthy()
     expect(screen.getByText('Llevado al costo: 270.00')).toBeTruthy()

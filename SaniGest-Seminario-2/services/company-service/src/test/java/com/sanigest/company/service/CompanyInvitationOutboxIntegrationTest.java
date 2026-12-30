@@ -63,9 +63,9 @@ import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.company.security.InvitationTokenGenerator;
 
 /**
- * Transactional Outbox de invitaciones contra PostgreSQL real: la invitación y su evento se confirman o se
- * revierten juntos. Los fallos de cifrado y serialización se inyectan con beans conmutables (no mocks), para
- * que actúe la transacción real. No hay Kafka en el contexto.
+ * Transactional Outbox of invitations against a real PostgreSQL: the invitation and its event are committed
+ * or rolled back together. The encryption and serialization failures are injected with switchable beans (not
+ * mocks), so that the real transaction acts. There is no Kafka in the context.
  */
 @Testcontainers
 @DataJpaTest(properties = {
@@ -92,7 +92,7 @@ class CompanyInvitationOutboxIntegrationTest {
     @AutoConfigurationPackage(basePackageClasses = CompanyServiceApplication.class)
     static class JpaTestConfiguration {}
 
-    /** Proveedor de claves y serializador que pueden forzarse a fallar. */
+    /** Key provider and serializer that can be forced to fail. */
     @TestConfiguration
     static class FailureInjection {
         static final AtomicBoolean FAIL_ENCRYPTION = new AtomicBoolean();
@@ -159,7 +159,7 @@ class CompanyInvitationOutboxIntegrationTest {
 
         var result = service.createInvitation(command(company, "Destino@Example.com", CompanyRole.CASHIER), actor);
 
-        // Leído con JDBC, fuera de cualquier transacción del servicio.
+        // Read with JDBC, outside any transaction of the service.
         var row = jdbc.queryForMap("SELECT * FROM outbox_events WHERE aggregate_id = ?", result.invitationId().toString());
         assertEquals("PENDING", row.get("status"));
         assertEquals(0, ((Number) row.get("attempts")).intValue());
@@ -317,7 +317,7 @@ class CompanyInvitationOutboxIntegrationTest {
 
     @Test
     void tc08_creationDoesNotNeedKafka() {
-        // No hay broker ni componentes de mensajería en el contexto.
+        // There is no broker or messaging components in the context.
         assertEquals(0, context.getBeanNamesForType(MessagingService.class).length);
         assertTrue(Arrays.stream(context.getBeanDefinitionNames())
             .map(context::getType)
@@ -353,27 +353,27 @@ class CompanyInvitationOutboxIntegrationTest {
         String property = InvitationOutboxTestSupport.TEST_KEY_PROPERTY;
         String keyBase64 = property.substring(property.indexOf('=') + 1);
 
-        // Invitación: solo el hash.
+        // Invitation: only the hash.
         assertTrue(invitationRow.contains(hash));
         assertFalse(invitationRow.contains(raw));
-        // Evento: secreto cifrado; nunca el token, el hash ni la clave.
+        // Event: encrypted secret; never the token, the hash or the key.
         assertEquals("AES-256-GCM", event.protectedToken().algorithm());
         assertEquals("test-key-v1", event.protectedToken().keyId());
         assertFalse(payload.contains(raw));
         assertFalse(payload.contains(hash));
         assertFalse(payload.contains(keyBase64));
-        // Ninguna tabla contiene el token en claro.
+        // No table contains the token in clear text.
         for (String table : new String[] {"companies", "company_memberships", "company_invitations", "outbox_events"}) {
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + table + " t WHERE t::text LIKE ?", Integer.class,
                 "%" + raw + "%"), table);
         }
-        // El resultado no lleva material secreto.
+        // The result carries no secret material.
         assertFalse(result.toString().contains(raw));
         assertTrue(Arrays.stream(CreatedCompanyInvitation.class.getRecordComponents())
             .noneMatch(c -> c.getName().toLowerCase().contains("token") || c.getName().toLowerCase().contains("hash")));
     }
 
-    // --- Utilidades ---
+    // --- Utilities ---
 
     private void rejectInsertsInto(String table) {
         jdbc.execute("""
@@ -427,7 +427,7 @@ class CompanyInvitationOutboxIntegrationTest {
         return jdbc.queryForObject("SELECT count(*) FROM company_invitations WHERE company_id = ?", Integer.class, company.getId());
     }
 
-    /** Eventos de la empresa (según el payload, sin depender de que la invitación exista). */
+    /** The company's events (according to the payload, without depending on the invitation existing). */
     private int eventCount(Company company) {
         return jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE (payload->'data'->>'companyId')::bigint = ?",
             Integer.class, company.getId());

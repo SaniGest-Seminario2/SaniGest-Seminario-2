@@ -1,4 +1,4 @@
-/* Panel de plataforma: indicadores (las mismas tarjetas de Cuentas por cobrar) y ficha de una empresa. */
+/* Platform panel: indicators (the same cards as Cuentas por cobrar) and a company's record. */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

@@ -21,7 +21,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
-/** Rangos de comprobantes autorizados por la DGII y, en desarrollo, la respuesta de la DGII simulada. */
+/** Receipt ranges authorized by the DGII and, in development, the simulated DGII's response. */
 @Service
 public class FiscalSequenceFacade {
 
@@ -52,7 +52,7 @@ public class FiscalSequenceFacade {
         return view(companyId);
     }
 
-    /** @param expiresOn {@code null} si el rango no vence */
+    /** @param expiresOn {@code null} if the range does not expire */
     public FiscalSequences set(long companyId, String series, long from, long to, LocalDate expiresOn,
             String authorization) {
         permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
@@ -75,9 +75,10 @@ public class FiscalSequenceFacade {
     }
 
     /**
-     * Anula números sin usar. No se deshace; los de una serie electrónica se comunican a la DGII en segundo plano.
+     * Voids unused numbers. It cannot be undone; those of an electronic series are reported to the DGII in the
+     * background.
      *
-     * @param type código de {@link VoidType}, solo en una serie tradicional: la empresa los reporta en el 608
+     * @param type code of {@link VoidType}, only in a traditional series: the company reports them in the 608
      */
     public FiscalSequences voidRange(long companyId, String series, long from, long to, String reason,
             String type, String authorization) {
@@ -113,7 +114,7 @@ public class FiscalSequenceFacade {
         return view(companyId);
     }
 
-    /** Vuelve a comunicar a la DGII una anulación rechazada. */
+    /** Reports a rejected voiding to the DGII again. */
     public FiscalSequences resendVoid(long companyId, UUID id, String authorization) {
         permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
         voids.resend(companyId, id);

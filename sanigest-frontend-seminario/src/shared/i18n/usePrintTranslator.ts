@@ -3,8 +3,8 @@ import { flushSync } from 'react-dom'
 import { language, spanishTranslator, translator, type Namespace } from './index'
 
 /**
- * `t` de lo que se ve en pantalla y también se imprime para un cliente: en pantalla, el idioma del usuario; en el papel,
- * siempre español. El navegador avisa justo antes de imprimir (también con Ctrl+P) y hay que pintar en ese instante.
+ * `t` of what is seen on screen and also printed for a customer: on screen, the user's language; on paper, always
+ * Spanish. The browser gives notice right before printing (also with Ctrl+P) and it has to be painted at that instant.
  */
 export function usePrintTranslator<N extends Namespace>(namespace: N) {
   const [printing, setPrinting] = useState(false)

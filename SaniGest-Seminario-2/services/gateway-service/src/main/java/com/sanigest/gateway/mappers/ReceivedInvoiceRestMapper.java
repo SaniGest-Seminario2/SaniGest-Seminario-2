@@ -12,7 +12,7 @@ import io.grpc.Status;
 
 import java.time.Instant;
 
-/** Traducción REST ↔ gRPC de facturas recibidas. En REST los enums van sin prefijo. */
+/** REST ↔ gRPC translation of received invoices. In REST enums have no prefix. */
 public final class ReceivedInvoiceRestMapper {
 
     public static final String STATUSES = "PENDING, APPROVED, REJECTED";

@@ -7,10 +7,10 @@ const doc = translator('documents')
 
 const TONES = { PAID: 'success', PENDING: 'warning', PARTIAL: 'info' } as const satisfies Record<PaymentStatus, string>
 
-/** Estado de pago y, si tiene atraso, la insignia "Vencida". */
+/** Payment status and, if it is late, the "Vencida" badge. */
 export function LedgerStatusBadge({ paymentStatus, daysOverdue, annulled = false }: {
   paymentStatus: PaymentStatus; daysOverdue: number
-  /** Factura acreditada entera. */
+  /** Fully credited invoice. */
   annulled?: boolean
 }) {
   if (annulled) return <Badge tone="neutral">{ANNULLED_LABEL}</Badge>

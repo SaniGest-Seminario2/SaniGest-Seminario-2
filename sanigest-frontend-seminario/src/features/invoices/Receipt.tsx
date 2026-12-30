@@ -19,14 +19,14 @@ function readWidth(): PaperWidth {
   }
 }
 
-/** El recibo a la vista, con el ancho del papel (se recuerda en este navegador) y el botón de imprimir. */
+/** The receipt on screen, with the paper's width (it is remembered in this browser) and the print button. */
 export function ReceiptPrinter({ invoice: initial, cash }: { invoice: InvoiceDetail; cash?: CashGiven }) {
   const [width, setWidth] = useState(readWidth)
   const paper = useRef<HTMLElement>(null)
   const { data } = useGetInvoiceQuery({ companyId: initial.companyId, id: initial.id })
   const invoice = data ?? initial
   const { electronic } = invoice
-  // La firma y la respuesta de la DGII llegan en segundo plano.
+  // The signature and the DGII's response arrive in the background.
   useGetInvoiceQuery({ companyId: initial.companyId, id: initial.id }, { pollingInterval: electronic && isWaiting(electronic) ? POLL_MS : 0 })
   const rejected = electronic?.status === 'REJECTED'
   return (
@@ -41,7 +41,7 @@ export function ReceiptPrinter({ invoice: initial, cash }: { invoice: InvoiceDet
           try {
             localStorage.setItem(WIDTH_KEY, String(next))
           } catch {
-            // Sin almacenamiento, vale para esta vez.
+            // Without storage, it is valid for this time.
           }
         }} />
       <Actions><Button variant="secondary" disabled={rejected} onClick={() => printReceipt(paper.current, width)}>{RECEIPT_TITLE}</Button></Actions>

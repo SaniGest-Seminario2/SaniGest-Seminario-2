@@ -32,8 +32,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Permisos de cuentas por pagar: PAYABLES_READ para leer, PAYABLES_MANAGE para pagar, y además el de lectura del tipo
- * (PURCHASES_READ para compras y activos, EXPENSES_READ para gastos). Una sola consulta a Company Service.
+ * Accounts payable permissions: PAYABLES_READ to read, PAYABLES_MANAGE to pay, and also the read one of the type
+ * (PURCHASES_READ for purchases and assets, EXPENSES_READ for expenses). A single query to Company Service.
  */
 class PayableFacadeTest {
 
@@ -41,7 +41,7 @@ class PayableFacadeTest {
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
     private static final UUID KEY = UUID.fromString("b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d");
     private static final UUID ID = UUID.fromString("a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d");
-    /** 2027-01-25 a las 12:00 en Santo Domingo. */
+    /** 2027-01-25 at 12:00 in Santo Domingo. */
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2027-01-25T16:00:00Z"), ZoneOffset.UTC);
     private static final LocalDate TODAY = LocalDate.parse("2027-01-25");
 
@@ -148,7 +148,7 @@ class PayableFacadeTest {
 
     @Test
     void payingRequiresPayablesManage() {
-        // PURCHASING_MANAGER y VIEWER: leen pero no pagan.
+        // PURCHASING_MANAGER and VIEWER: they read but do not pay.
         grant("PAYABLES_READ", "PURCHASES_READ", "EXPENSES_READ");
 
         assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.register(pay(), TOKEN)));

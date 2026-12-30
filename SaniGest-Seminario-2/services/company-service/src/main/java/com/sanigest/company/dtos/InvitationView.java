@@ -8,8 +8,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Invitación para consultas administrativas. {@code status} es el estado <b>efectivo</b> en {@code now}. Nunca
- * contiene el token, su hash ni material cifrado.
+ * Invitation for administrative queries. {@code status} is the <b>effective</b> status at {@code now}. It
+ * never contains the token, its hash or encrypted material.
  */
 public record InvitationView(UUID invitationId, Long companyId, String email, CompanyRole role, InvitationStatus status,
                              UUID invitedBy, Instant createdAt, Instant expiresAt, Instant updatedAt, int resendCount,
@@ -23,7 +23,7 @@ public record InvitationView(UUID invitationId, Long companyId, String email, Co
             i.getDeclinedAt(), i.getDeclinedBy());
     }
 
-    /** Sin el correo del destinatario. */
+    /** Without the recipient's email. */
     @Override
     public String toString() {
         return "InvitationView[invitationId=" + invitationId + ", companyId=" + companyId + ", role=" + role

@@ -61,7 +61,7 @@ class UserProfileSearchIntegrationTest {
 
         assertThat(service.getProfiles(ids, "ANA mar")).extracting(UserProfile::id).containsExactly(ana.getId());
         assertThat(service.getProfiles(ids, "pyme.do")).hasSize(2);
-        // "ana" también coincide con el usuario ajeno, pero no está entre los IDs pedidos.
+        // "ana" also matches the unrelated user, but they are not among the requested IDs.
         assertThat(service.getProfiles(ids, "ana")).extracting(UserProfile::id).containsExactly(ana.getId());
     }
 

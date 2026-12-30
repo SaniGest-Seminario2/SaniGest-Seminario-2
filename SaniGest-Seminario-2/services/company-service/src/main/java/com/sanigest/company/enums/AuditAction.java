@@ -1,8 +1,8 @@
 package com.sanigest.company.enums;
 
 /**
- * Acciones auditadas por Company Service. Se persisten como texto; nunca por ordinal. Un valor nuevo exige ampliar
- * el CHECK {@code ck_audit_events_action} de {@code db/audit-events.sql}.
+ * Actions audited by Company Service. They are persisted as text; never by ordinal. A new value requires extending
+ * the CHECK {@code ck_audit_events_action} in {@code db/audit-events.sql}.
  */
 public enum AuditAction {
     COMPANY_CREATED,

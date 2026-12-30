@@ -27,8 +27,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
 /**
- * TLS y mTLS reales (Netty) con certificados efímeros: validación de cadena, de hostname y del certificado de cliente.
- * No hay trust-all en ninguna rama.
+ * Real TLS and mTLS (Netty) with ephemeral certificates: validation of the chain, the hostname and the client
+ * certificate.
+ * There is no trust-all in any branch.
  */
 class GrpcTransportCredentialsTest {
 

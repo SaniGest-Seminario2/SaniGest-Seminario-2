@@ -12,11 +12,11 @@ import { itbisLabel, taxBreakdown, type TaxedLine } from './model/taxBreakdown'
 import type { InvoiceLine, IssuerDetails } from './model/types'
 import styles from './InvoiceDetailPage.module.css'
 
-/** Partes que comparten la factura, la nota de crédito y la cotización, según el formato impreso que exige la DGII. */
+/** Parts shared by the invoice, the credit note and the quote, according to the printed format the DGII requires. */
 
 type HeaderProps = { title: string | null; name: string | null | undefined; taxId: string | null | undefined; details: Partial<IssuerDetails> | null | undefined }
 
-/** Tipo de comprobante y empresa que lo emite, solo en el documento impreso. */
+/** Type of receipt and company that issues it, only on the printed document. */
 export function DocumentHeader({ title, name, taxId, details }: HeaderProps) {
   if (!name) return null
   const address = [details?.address, details?.municipality, details?.province].filter(Boolean).join(', ')

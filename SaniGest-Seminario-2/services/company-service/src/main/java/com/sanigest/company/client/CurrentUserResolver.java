@@ -31,17 +31,17 @@ import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.utils.EmailNormalizer;
 
 /**
- * Resuelve la identidad interna (UUID de User Service) del usuario autenticado en la llamada gRPC actual.
+ * Resolves the internal identity (User Service UUID) of the user authenticated in the current gRPC call.
  * <p>
- * Propaga el JWT original, ya validado por Company Service, a {@code GetCurrentUser}; User Service lo valida
- * de nuevo. Nunca usa el {@code sub} de Keycloak como identificador interno ni aprovisiona usuarios.
+ * It propagates the original JWT, already validated by Company Service, to {@code GetCurrentUser}; User Service
+ * validates it again. It never uses Keycloak's {@code sub} as an internal identifier or provisions users.
  * <p>
- * Es una llamada remota bloqueante acotada por deadline: invocarla antes de abrir una transacción de base de datos.
+ * It is a blocking remote call bounded by a deadline: call it before opening a database transaction.
  * <p>
- * {@link #resolve()} cachea la identidad ya validada (activa y con correo verificado) por {@code (issuer, sub)}
- * durante {@code company.current-user-cache.ttl}: el mapeo a UUID no cambia, y una suspensión tarda como máximo ese
- * TTL en surtir efecto aquí. Los errores nunca se cachean. {@link #resolveWithTokenEmail()} no usa la caché: compara
- * correos para autorizar y debe ver el perfil actual.
+ * {@link #resolve()} caches the already validated identity (active and with a verified email) by
+ * {@code (issuer, sub)} for {@code company.current-user-cache.ttl}: the mapping to the UUID does not change, and a
+ * suspension takes at most that TTL to have effect here. Errors are never cached. {@link #resolveWithTokenEmail()}
+ * does not use the cache: it compares emails to authorize and must see the current profile.
  */
 @Component
 public class CurrentUserResolver {
@@ -61,7 +61,7 @@ public class CurrentUserResolver {
         this(client, GrpcSecurityContext::getJwt, cache, cacheProperties.ttl());
     }
 
-    /** Sin caché (pruebas). */
+    /** No cache (tests). */
     public CurrentUserResolver(UserServiceClient client) {
         this(client, GrpcSecurityContext::getJwt);
     }
@@ -89,21 +89,22 @@ public class CurrentUserResolver {
         return identity;
     }
 
-    /** Hash de (issuer, sub): la clave no expone el sujeto de Keycloak. Sin ambos claims no se cachea. */
+    /** Hash of (issuer, sub): the key does not expose Keycloak's subject. Without both claims it is not cached. */
     private static Optional<String> cacheKey(Jwt jwt) {
         if (jwt.getIssuer() == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) return Optional.empty();
         return Optional.of("current-user:" + CacheKeys.hash(jwt.getIssuer().toString(), jwt.getSubject()));
     }
 
     /**
-     * Como {@link #resolve()}, pero además exige que el correo del JWT validado (claims {@code email} y
-     * {@code email_verified}) coincida, normalizado, con el correo de la proyección de User Service. Es para
-     * operaciones cuya autorización depende del correo (aceptar una invitación): si la proyección quedó
-     * desactualizada respecto de la identidad autenticada, se rechaza en lugar de confiar en ella.
+     * Like {@link #resolve()}, but it also requires the validated JWT's email ({@code email} and
+     * {@code email_verified} claims) to match, normalized, the email of User Service's projection. It is for
+     * operations whose authorization depends on the email (accepting an invitation): if the projection is out of date
+     * with respect to the authenticated identity, it is rejected instead of trusting it.
      * <p>
-     * No actualiza User Service. Un JWT sin claim {@code email} se rechaza.
+     * It does not update User Service. A JWT without an {@code email} claim is rejected.
      *
-     * @throws ServiceException PERMISSION_DENIED si los correos no coinciden o el JWT no declara un correo verificado
+     * @throws ServiceException PERMISSION_DENIED if the emails do not match or the JWT does not declare a verified
+     * email
      */
     public CurrentUserIdentity resolveWithTokenEmail() {
         Jwt jwt = authenticatedJwt();
@@ -112,7 +113,7 @@ public class CurrentUserResolver {
         boolean tokenEmailVerified = Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"));
         if (tokenEmail == null || tokenEmail.isBlank() || !tokenEmailVerified
             || !EmailNormalizer.canonical(tokenEmail).equals(EmailNormalizer.canonical(identity.email()))) {
-            // Sin los correos en el log: solo el hecho.
+            // Without the emails in the log: only the fact.
             log.warn("El correo del JWT no coincide con el perfil de User Service: userId={}", identity.userId());
             throw new ServiceException(ErrorCode.PERMISSION_DENIED, EMAIL_MISMATCH);
         }
@@ -163,16 +164,16 @@ public class CurrentUserResolver {
     private static UUID parseUserId(String id) {
         try {
             UUID userId = UUID.fromString(id);
-            // UUID.fromString acepta formas abreviadas; se exige la forma canónica.
+            // UUID.fromString accepts abbreviated forms; the canonical form is required.
             if (userId.toString().equalsIgnoreCase(id)) return userId;
         } catch (IllegalArgumentException ignored) {
-            // Se trata abajo.
+            // Handled below.
         }
         log.warn("User Service devolvió un identificador de usuario inválido");
         throw internal();
     }
 
-    /** Conserva la semántica del error remoto sin exponer detalles de infraestructura. */
+    /** Keeps the remote error's semantics without exposing infrastructure details. */
     private static ServiceException translate(Status status) {
         return switch (status.getCode()) {
             case UNAUTHENTICATED -> unauthenticated();
@@ -191,7 +192,7 @@ public class CurrentUserResolver {
         };
     }
 
-    /** Las descripciones de estos códigos provienen de ServiceException de User Service y son aptas para el cliente. */
+    /** The descriptions of these codes come from User Service's ServiceException and are suitable for the client. */
     private static String safeDescription(Status status, String fallback) {
         String description = status.getDescription();
         return description == null || description.isBlank() ? fallback : description;

@@ -15,7 +15,7 @@ const LABELS: Readonly<Record<ReminderDay, string>> = {
   15: t('daysAfter', { count: 15 }), 30: t('daysAfter', { count: 30 }),
 }
 
-/** Qué días se recuerda el pago por correo sin que nadie lo pida. Es una configuración de toda la empresa. */
+/** On which days payment is reminded by email without anyone asking for it. It is a setting for the whole company. */
 export function AutomaticReminders({ companyId, onSaved }: { companyId: number; onSaved: (message: string) => void }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -73,7 +73,7 @@ function ScheduleForm({ companyId, schedule, onBusy, onClose, onSaved }: Schedul
       <p>{t('remindersIntro')}</p>
       <fieldset style={{ border: 0, margin: '16px 0', padding: 0 }} aria-label={t('remindersWhen')}>
         {REMINDER_DAYS.map((day) => (
-          // Sin el plan solo se pueden quitar.
+          // Without the plan they can only be removed.
           <CheckboxField key={day} label={LABELS[day]} checked={days.includes(day)}
             disabled={isLoading || (!schedule.included && !days.includes(day))}
             onChange={(e) => setDays(e.target.checked ? [...days, day] : days.filter((d) => d !== day))} />

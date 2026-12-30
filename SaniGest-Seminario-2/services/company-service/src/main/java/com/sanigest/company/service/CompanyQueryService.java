@@ -29,16 +29,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Consultas multiempresa del usuario autenticado y autorización distribuida. Solo lectura y sin llamadas remotas:
- * el {@code userId} llega ya resuelto por {@code CurrentUserResolver} (nunca del cliente).
+ * Multi-company queries of the authenticated user and distributed authorization. Read-only and without remote calls:
+ * the {@code userId} arrives already resolved by {@code CurrentUserResolver} (never from the client).
  * <p>
- * Toda consulta se acota a la empresa de la ruta y al actor. Sin membresía se responde con la denegación genérica de
- * {@link CompanyAuthorizationService}: no se revela si la empresa existe.
+ * Every query is scoped to the route's company and to the actor. Without a membership the answer is
+ * {@link CompanyAuthorizationService}'s generic denial: it does not reveal whether the company exists.
  */
 @Service
 public class CompanyQueryService {
 
-    /** Cota defensiva de empresas por usuario en una sola respuesta (sin paginación en el contrato). */
+    /** Defensive bound of companies per user in a single response (no pagination in the contract). */
     static final int MAX_COMPANIES = 500;
     static final int MAX_CHECKED_PERMISSIONS = 50;
 
@@ -55,7 +55,7 @@ public class CompanyQueryService {
         this.closings = closings;
     }
 
-    /** Empresa visible para un miembro ACTIVE con {@code COMPANY_READ}. */
+    /** Company visible to an ACTIVE member with {@code COMPANY_READ}. */
     @Transactional(readOnly = true)
     public Company getCompany(Long companyId, UUID userId) {
         CompanyAccess access = authorization.requirePermission(companyId, userId, CompanyPermission.COMPANY_READ);
@@ -64,8 +64,8 @@ public class CompanyQueryService {
     }
 
     /**
-     * Empresas con membresía ACTIVE o SUSPENDED del usuario (las suspendidas se muestran para que el frontend explique
-     * por qué no puede entrar). Las INACTIVE (bajas) no aparecen. Una consulta con JOIN FETCH, sin N+1.
+     * Companies in which the user has an ACTIVE or SUSPENDED membership (suspended ones are shown so that the frontend
+     * explains why they cannot get in). INACTIVE ones (removed) do not appear. One query with JOIN FETCH, no N+1.
      */
     @Transactional(readOnly = true)
     public List<MyCompanyView> listMyCompanies(UUID userId) {
@@ -78,7 +78,7 @@ public class CompanyQueryService {
             .toList();
     }
 
-    /** Membresía propia ACTIVE o SUSPENDED. Sin membresía (o dada de baja): denegación genérica. */
+    /** One's own ACTIVE or SUSPENDED membership. Without a membership (or removed): generic denial. */
     @Transactional(readOnly = true)
     public MembershipView getMyMembership(Long companyId, UUID userId) {
         requireIds(companyId, userId);
@@ -88,7 +88,7 @@ public class CompanyQueryService {
             .orElseThrow(CompanyAuthorizationService::denied);
     }
 
-    /** Permisos efectivos de la membresía ACTIVE (ordenados por nombre). */
+    /** Effective permissions of the ACTIVE membership (sorted by name). */
     @Transactional(readOnly = true)
     public EffectivePermissions getMyPermissions(Long companyId, UUID userId) {
         CompanyAccess access = authorization.requireActiveMembership(companyId, userId);
@@ -98,9 +98,10 @@ public class CompanyQueryService {
     }
 
     /**
-     * Decide cada permiso solicitado para el actor en la empresa. Sin membresía ACTIVE todas las decisiones son
-     * {@code false} y no se indica el motivo (no revela si la empresa existe o si hay una suspensión). Una sola
-     * consulta y sin caché: una suspensión o un cambio de rol se aplican a la siguiente comprobación.
+     * Decides each requested permission for the actor in the company. Without an ACTIVE membership all the
+     * decisions are {@code false} and the reason is not given (it does not reveal whether the company exists or
+     * there is a suspension). A single query and no cache: a suspension or a role change applies on the next
+     * check.
      */
     @Transactional(readOnly = true)
     public PermissionCheck checkPermissions(Long companyId, UUID userId, List<CompanyPermission> requested) {

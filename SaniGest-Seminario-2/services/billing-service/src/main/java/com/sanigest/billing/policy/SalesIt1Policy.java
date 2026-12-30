@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-/** Cómo se reparten las ventas en las casillas del IT-1 (docs/tax-report-it1.md). Sin acceso a datos. */
+/** How sales are split among the IT-1 boxes (docs/tax-report-it1.md). No data access. */
 public final class SalesIt1Policy {
 
     private static final BigDecimal GENERAL = new BigDecimal("18");
@@ -45,7 +45,7 @@ public final class SalesIt1Policy {
             .reduce(PaymentForms.NONE, PaymentForms::plus);
     }
 
-    /** Ventas menos notas de hasta 30 días: suma lo mismo que el total de operaciones del período. Solo tipos con importe. */
+    /** Sales minus notes up to 30 days old: it adds up to the same as the period's total operations. Only types with an amount. */
     public static Map<IncomeType, BigDecimal> income(List<Sales> sales, List<Notes> notes) {
         var income = new EnumMap<IncomeType, BigDecimal>(IncomeType.class);
         sales.forEach(s -> income.merge(orDefault(s.incomeType()), s.net(), BigDecimal::add));
@@ -86,12 +86,12 @@ public final class SalesIt1Policy {
         return lines.stream().filter(which).map(Lines::net).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /** El formulario grava los activos solo al 18 %; uno al 16 % va con las demás operaciones a esa tasa. */
+    /** The form taxes assets only at 18%; one at 16% goes with the other operations at that rate. */
     private static boolean isAsset(Lines l) {
         return l.incomeType() == IncomeType.ASSET_SALE && is(l, GENERAL);
     }
 
-    /** Un producto exento lo es también para un régimen especial: va con los demás exentos. */
+    /** An exempt product is also exempt for a special regime: it goes with the other exempt ones. */
     private static boolean isByDestination(Lines l) {
         return l.receiptType() == InvoiceReceiptType.REGIMEN_ESPECIAL && !l.itbisExempt();
     }
