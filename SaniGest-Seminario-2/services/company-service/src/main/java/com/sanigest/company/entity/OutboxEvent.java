@@ -27,7 +27,7 @@ import com.sanigest.company.enums.OutboxStatus;
  *   <li>{@code claimId} changes on each claim and acts as a fencing token: only the holder of the
  *       current claim can close it.</li>
  * </ul>
- * Additional constraints and partial indexes: {@code db/outbox-events.sql}.
+ * Additional constraints and partial indexes: in the migrations.
  */
 @Entity
 @Table(

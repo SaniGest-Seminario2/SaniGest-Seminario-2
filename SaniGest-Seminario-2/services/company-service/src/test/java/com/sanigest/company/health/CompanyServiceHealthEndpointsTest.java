@@ -26,7 +26,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "spring.jpa.hibernate.ddl-auto=create-drop",
     "company.grpc.port=0",
     "user.grpc.target=127.0.0.1:1",
     "company.kafka.bootstrap-servers=127.0.0.1:1",
@@ -44,7 +43,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     "management.health.redis.enabled=false"
 })
 // The container is class-level (static @Container): Testcontainers stops it when the class ends. Without
-// @DirtiesContext the context stayed in the cache and was closed in the JVM's shutdown hook; with create-drop,
+// @DirtiesContext the context stayed in the cache and was closed in the JVM's shutdown hook; with the create-drop of then,
 // Hibernate tried to drop the schema against an already stopped PostgreSQL and Hikari waited for its connectionTimeout
 // (30 s), so Surefire killed the fork (BUG-TEST-004). Closing the context at the end of the class does it with the
 // database still alive.

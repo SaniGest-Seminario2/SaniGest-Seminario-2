@@ -51,7 +51,7 @@ import com.sanigest.company.client.CurrentUserResolver;
  * commits or rolls back its own transaction and the results are verified with independent JDBC queries.
  */
 @Testcontainers
-@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
+@DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.service.OutboxEventService.class, com.sanigest.company.mappers.OutboxPayloadSerializer.class, com.sanigest.company.config.SubscriptionConfig.class, com.sanigest.company.service.CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.config.ClockConfig.class, LocalValidatorFactoryBean.class})

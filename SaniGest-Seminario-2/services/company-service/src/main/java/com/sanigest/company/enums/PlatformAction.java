@@ -1,6 +1,6 @@
 package com.sanigest.company.enums;
 
-/** What a SaniGest owner did in the platform panel. When adding one, extend the CHECK in {@code db/platform.sql}. */
+/** What a SaniGest owner did in the platform panel. A new one requires a migration ({@code ck_platform_accesses_action}). */
 public enum PlatformAction {
     SUMMARY_VIEWED,
     COMPANIES_VIEWED,

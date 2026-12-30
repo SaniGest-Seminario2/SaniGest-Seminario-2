@@ -36,9 +36,9 @@ import com.sanigest.company.enums.OutboxStatus;
 import com.sanigest.company.service.OutboxEventService;
 import com.sanigest.company.mappers.OutboxPayloadSerializer;
 
-/** outbox_events against a real PostgreSQL, with the constraints of db/outbox-events.sql (TC-10). */
+/** outbox_events against a real PostgreSQL, with the constraints of the migrations (TC-10). */
 @Testcontainers
-@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
+@DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({OutboxEventService.class, OutboxPayloadSerializer.class, ClockConfig.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -194,7 +194,7 @@ class OutboxEventRepositoryTest {
             VALUES (?, 'TEST', ?, 'test.raw', ?, 'test.topic', ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)""",
             id, id.toString(), version, id.toString(), payload, status, attempts, ts(now), ts(now), ts(now),
             publishedAt == null ? null : ts(publishedAt), lockedBy, lockedUntil == null ? null : ts(lockedUntil),
-            // Every PROCESSING claim carries a claim_id (ck_outbox_events_claim, db/outbox-publisher.sql).
+            // Every PROCESSING claim carries a claim_id (ck_outbox_events_claim).
             "PROCESSING".equals(status) ? UUID.randomUUID() : null);
     }
 

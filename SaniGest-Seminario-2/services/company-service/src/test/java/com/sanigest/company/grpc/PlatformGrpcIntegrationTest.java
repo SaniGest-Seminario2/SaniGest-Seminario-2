@@ -65,7 +65,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Platform panel over gRPC with a real PostgreSQL: who gets in, what they see and what is recorded. */
 @Testcontainers
-@DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "company.subscription.gateway=simulated"})
+@DataJpaTest(properties = "company.subscription.gateway=simulated")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({PlatformPanel.class, PlatformRepository.class, CompanyActivity.class, SubscriptionConfig.class,

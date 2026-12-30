@@ -31,9 +31,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @Testcontainers
-@DataJpaTest(properties = {
-    "spring.jpa.hibernate.ddl-auto=create-drop"
-})
+@DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 // Closes the context (and the connection pool) before Testcontainers stops PostgreSQL.
 @DirtiesContext

@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 
 /**
  * A company's settings (one row per company; the key is the company's id). The range rules live in
- * {@code CompanySettingsValidator} and are reinforced with CHECKs in {@code db/company-settings.sql}.
+ * {@code CompanySettingsValidator} and are reinforced with {@code ck_company_settings_values}.
  * <p>
  * {@code version} is managed by hand (not {@code @Version}): the use case locks the row with {@code FOR UPDATE},
  * compares the version the client read and increments it by 1 on each change. That way the first saved version is 1
@@ -58,7 +58,6 @@ public class CompanySettings {
     @Column(name = "quote_prefix", nullable = false, length = 10) private String quotePrefix;
     @Column(name = "receipt_prefix", nullable = false, length = 10) private String receiptPrefix;
     @Column(name = "show_contact", nullable = false) private boolean showContact;
-    // DEFAULT: ddl-auto=update adds the column to existing rows without breaking the NOT NULL.
     @Column(name = "email_invoice_on_issue", nullable = false, columnDefinition = "boolean default false not null")
     private boolean emailInvoiceOnIssue;
 

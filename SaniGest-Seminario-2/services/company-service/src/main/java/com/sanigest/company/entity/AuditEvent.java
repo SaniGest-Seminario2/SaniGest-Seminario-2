@@ -11,7 +11,7 @@ import java.util.UUID;
 
 /**
  * Business audit record, <b>append-only</b>: the application only inserts and a PostgreSQL trigger
- * ({@code db/audit-events.sql}) rejects any UPDATE or DELETE.
+ * ({@code trg_audit_events_immutable}) rejects any UPDATE or DELETE.
  * <p>
  * It is written in the same transaction as the audited change: if the change is rolled back, so is the record,
  * and no committed change exists without its record. Only IDs, codes and the correlation; never tokens, hashes,

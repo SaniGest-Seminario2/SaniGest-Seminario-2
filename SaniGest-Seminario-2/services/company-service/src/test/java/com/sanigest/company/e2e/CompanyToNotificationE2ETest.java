@@ -92,7 +92,6 @@ import org.testcontainers.utility.MountableFile;
 @Testcontainers
 @EnabledIfSystemProperty(named = "sanigest.e2e.notification-image", matches = ".+")
 @DataJpaTest(properties = {
-    "spring.jpa.hibernate.ddl-auto=create-drop",
     InvitationOutboxTestSupport.TEST_KEY_PROPERTY,
     InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
 })

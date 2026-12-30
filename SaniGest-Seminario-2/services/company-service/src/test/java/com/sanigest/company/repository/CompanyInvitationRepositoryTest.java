@@ -23,7 +23,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,12 +31,10 @@ import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -50,11 +47,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Invitations against a real PostgreSQL: the partial unique index and the CHECK constraints are specific to
- * PostgreSQL and db/company-invitations.sql creates them after Hibernate's DDL (same as in production).
+ * PostgreSQL and the Flyway migrations create them (same as in production).
  * Without @DataJpaTest's test transaction: each operation is really committed.
  */
 @Testcontainers
-@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
+@DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -76,7 +73,6 @@ class CompanyInvitationRepositoryTest {
     @Autowired private CompanyRepository companies;
     @Autowired private CompanyInvitationRepository invitations;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private DataSource dataSource;
     @Autowired private PlatformTransactionManager transactionManager;
 
     // --- TC-01 ---
@@ -359,7 +355,11 @@ class CompanyInvitationRepositoryTest {
             "ck_company_invitations_expiration",
             "ck_company_invitations_token_hash_format",
             "ck_company_invitations_accepted_fields",
-            "ck_company_invitations_revoked_fields")), constraints::toString);
+            "ck_company_invitations_revoked_fields",
+            "ck_company_invitations_declined_fields",
+            "ck_company_invitations_resend",
+            "ck_company_invitations_status",
+            "ck_company_invitations_role")), constraints::toString);
 
         var indexes = Set.copyOf(jdbc.queryForList(
             "SELECT indexname FROM pg_indexes WHERE tablename = 'company_invitations'", String.class));
@@ -389,21 +389,6 @@ class CompanyInvitationRepositoryTest {
                 INVITER, null, null, ts(future), null, null, ts(now), ts(now))), "ck_company_invitations_token_hash_format");
 
         insertRaw(companyId, "PENDING", "VIEWER", future, null, null);
-    }
-
-    @Test
-    void constraintsScriptIsIdempotent() throws Exception {
-        try (var connection = dataSource.getConnection()) {
-            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/company-invitations.sql"));
-            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/company-invitations.sql"));
-        }
-        // 5 original ones + ck_company_invitations_resend + _declined_fields + _status and _role (they replace Hibernate's
-        // CHECKs).
-        assertEquals(9, jdbc.queryForObject(
-            "SELECT count(*) FROM pg_constraint WHERE conrelid = 'company_invitations'::regclass AND conname LIKE 'ck_company_invitations_%'",
-            Integer.class));
-        assertEquals(1, jdbc.queryForObject(
-            "SELECT count(*) FROM pg_indexes WHERE indexname = 'uk_company_invitations_pending_email'", Integer.class));
     }
 
     // --- Utilities ---

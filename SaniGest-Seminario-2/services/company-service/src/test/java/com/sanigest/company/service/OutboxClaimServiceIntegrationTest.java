@@ -40,10 +40,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
@@ -54,7 +52,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import javax.sql.DataSource;
 import com.sanigest.company.config.OutboxPublisherProperties;
 import com.sanigest.company.dtos.OutboxClaimedEvent;
 import com.sanigest.company.entity.OutboxEvent;
@@ -71,7 +68,6 @@ import com.sanigest.company.utils.OutboxLogThrottle;
  */
 @Testcontainers
 @DataJpaTest(properties = {
-    "spring.jpa.hibernate.ddl-auto=create-drop",
     "company.outbox.publisher.max-attempts=3",
     "company.outbox.publisher.lease-duration=2m",
     "company.outbox.publisher.publish-timeout=15s"
@@ -115,7 +111,6 @@ class OutboxClaimServiceIntegrationTest {
     @Autowired private MutableClock clock;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PlatformTransactionManager transactionManager;
-    @Autowired private DataSource dataSource;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
 
@@ -460,29 +455,6 @@ class OutboxClaimServiceIntegrationTest {
         assertEquals(id, recovered.getFirst().eventId(), "recoverable through the lease, with the same eventId");
         assertEquals(2, recovered.getFirst().attempts());
         assertEquals(List.of(id.toString()), sent);
-    }
-
-    // --- Migration -----------------------------------------------------------------------------------------
-
-    @Test
-    void schemaScriptRecoversProcessingRowsFromPreviousVersion() {
-        UUID id = pending(START);
-        // PROCESSING row without claim_id, as an earlier version could leave it (without the new constraint).
-        jdbc.execute("ALTER TABLE outbox_events DROP CONSTRAINT ck_outbox_events_claim");
-        jdbc.update("UPDATE outbox_events SET status = 'PROCESSING', attempts = 1, locked_by = 'old', "
-            + "locked_until = now() + interval '1 hour' WHERE id = ?", id);
-
-        new ResourceDatabasePopulator(new ClassPathResource("db/outbox-publisher.sql")).execute(dataSource);
-
-        Map<String, Object> row = row(id);
-        assertEquals("PENDING", row.get("status"), "goes back to PENDING; it is not discarded");
-        assertNull(row.get("locked_by"));
-        assertEquals(1, row.get("attempts"));
-        assertEquals(1, jdbc.queryForObject(
-            "SELECT count(*) FROM pg_constraint WHERE conname = 'ck_outbox_events_claim'", Integer.class));
-        // Idempotent: a second run changes nothing.
-        new ResourceDatabasePopulator(new ClassPathResource("db/outbox-publisher.sql")).execute(dataSource);
-        assertEquals(row.get("version"), row(id).get("version"));
     }
 
     // --- Utilities ----------------------------------------------------------------------------------------
