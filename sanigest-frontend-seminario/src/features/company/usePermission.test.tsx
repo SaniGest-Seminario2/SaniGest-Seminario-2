@@ -26,34 +26,34 @@ function setup(permission: Permission | Permission[], companyId: number | null =
 }
 
 describe('usePermission', () => {
-  it('es true con todos los permisos', async () => {
+  it('is true with all the permissions', async () => {
     server.use(permissionsHandler({ 1: ['MEMBERS_READ', 'MEMBERS_INVITE'] }))
     const { result } = setup(['MEMBERS_READ', 'MEMBERS_INVITE'])
     await waitFor(() => expect(result.current.allowed).toBe(true))
     expect(result.current.role).toBe('ADMIN')
   })
 
-  it('es false si falta uno', async () => {
+  it('is false if one is missing', async () => {
     server.use(permissionsHandler({ 1: ['MEMBERS_READ'] }))
     const { result } = setup(['MEMBERS_READ', 'MEMBERS_INVITE'])
     await waitFor(() => expect(result.current.role).toBe('ADMIN'))
     expect(result.current.allowed).toBe(false)
   })
 
-  it('es false con una lista vacía (denegación por defecto)', async () => {
+  it('is false with an empty list (deny by default)', async () => {
     server.use(permissionsHandler({ 1: ['MEMBERS_READ'] }))
     const { result } = setup([])
     await waitFor(() => expect(result.current.role).toBe('ADMIN'))
     expect(result.current.allowed).toBe(false)
   })
 
-  it('es false mientras cargan y sin empresa activa', () => {
+  it('is false while loading and without an active company', () => {
     server.use(permissionsHandler({ 1: ['MEMBERS_READ'] }))
     expect(setup('MEMBERS_READ').result.current.allowed).toBe(false)
     expect(setup('MEMBERS_READ', null).result.current).toEqual({ allowed: false, role: null })
   })
 
-  it('un 403 vuelve a pedir los permisos: el cambio de rol se ve sin recargar', async () => {
+  it('a 403 requests the permissions again: the role change shows without reloading', async () => {
     server.use(permissionsHandler({ 1: ['MEMBERS_READ'] }))
     const { result, store } = setup('MEMBERS_READ')
     await waitFor(() => expect(result.current.allowed).toBe(true))
@@ -63,7 +63,7 @@ describe('usePermission', () => {
     expect(result.current.role).toBe('ADMIN')
   })
 
-  it('si la membresía se revoca (403 al pedir permisos) no conserva los anteriores ni entra en bucle', async () => {
+  it('if the membership is revoked (403 on requesting permissions) it neither keeps the previous ones nor loops', async () => {
     server.use(permissionsHandler({ 1: ['MEMBERS_READ'] }))
     const { result, store } = setup('MEMBERS_READ')
     await waitFor(() => expect(result.current.allowed).toBe(true))
@@ -75,7 +75,7 @@ describe('usePermission', () => {
     expect(calls).toBe(1)
   })
 
-  it('un fallo de red al recargar no quita los permisos ya conocidos', async () => {
+  it('a network failure on reload does not remove the permissions already known', async () => {
     server.use(permissionsHandler({ 1: ['MEMBERS_READ'] }))
     const { result, store } = setup('MEMBERS_READ')
     await waitFor(() => expect(result.current.allowed).toBe(true))
@@ -85,7 +85,7 @@ describe('usePermission', () => {
     expect(result.current.allowed).toBe(true)
   })
 
-  it('al cambiar de empresa no conserva el permiso de la anterior', async () => {
+  it("switching company does not keep the previous one's permission", async () => {
     server.use(permissionsHandler({ 1: ['CUSTOMERS_CREATE'], 2: ['MEMBERS_READ'] }))
     const { result, store } = setup('CUSTOMERS_CREATE')
     await waitFor(() => expect(result.current.allowed).toBe(true))

@@ -8,6 +8,7 @@ import { formatDateTime } from '@/shared/lib/formatDate'
 import { Actions, Alert, Button, ConfirmDialog, LinkButton } from '@/shared/ui'
 import { useGetInvoiceQuery, useResendElectronicInvoiceMutation } from './api/invoicesApi'
 import { ElectronicStatusBadge } from './ElectronicStatusBadge'
+import { electronicMessage } from './model/electronicMessage'
 import { isWaiting, POLL_MS, type ElectronicInvoice, type InvoiceDetail } from './model/types'
 import styles from './InvoiceDetailPage.module.css'
 
@@ -56,7 +57,7 @@ export function ElectronicPanel({ electronic, document, error, loading, resendHi
         <ElectronicStatusBadge status={electronic.status} />
         {electronic.message && (
           <Alert variant={rejected ? 'error' : 'info'}>
-            {electronic.message}
+            {electronicMessage(electronic.message)}
             {rejected && `. ${t(isInvoice ? 'rejectedInvoice' : 'rejectedNote')}`}
           </Alert>
         )}

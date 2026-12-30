@@ -26,8 +26,8 @@ const INPUT = {
   status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
 }
 
-describe('mock de productos: listado y resumen', () => {
-  it('arranca con la maqueta y datos deterministas que cubren todos los estados', async () => {
+describe('products mock: list and summary', () => {
+  it('starts with the mockup and deterministic data covering every status', async () => {
     const all = await list()
     expect(all.totalElements).toBe(TOTAL)
     expect(all.items.find((p) => p.sku === 'PRO-005')).toMatchObject({
@@ -40,7 +40,7 @@ describe('mock de productos: listado y resumen', () => {
     expect(await list()).toEqual(all)
   })
 
-  it('el resumen coincide con los filtros y cuenta lo creado', async () => {
+  it('the summary matches the filters and counts what was created', async () => {
     const count = async (query: string) => (await list(query)).totalElements
     const before = await summary()
     expect(before).toEqual({
@@ -54,7 +54,7 @@ describe('mock de productos: listado y resumen', () => {
     expect((await summary(2)).total).toBe(TOTAL)
   })
 
-  it('busca por nombre, SKU y categoría sin acentos, y combina filtros', async () => {
+  it('searches by name, SKU and category without accents, and combines filters', async () => {
     expect((await list('&q=bond')).items.map((p) => p.name)).toEqual(['Papel bond A4'])
     expect((await list('&q=pro-006')).items.map((p) => p.name)).toEqual(['Computadora portátil'])
     const technology = await list('&q=tecnologia')
@@ -65,21 +65,21 @@ describe('mock de productos: listado y resumen', () => {
     expect((await list('&status=INACTIVE')).items.every((p) => p.status === 'INACTIVE')).toBe(true)
   })
 
-  it('400 con filtros inválidos', async () => {
+  it('400 with invalid filters', async () => {
     const bad = await call<string>('GET', '1/products?type=X&stockStatus=Y')
     expect(bad.status).toBe(400)
     expect(bad.data).toBe('type: Valor no permitido. Valores: PRODUCT, SERVICE; '
       + 'stockStatus: Valor no permitido. Valores: AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK')
   })
 
-  it('estado de stock', () => {
+  it('stock status', () => {
     expect([stockStatusOf('0', '0'), stockStatusOf('4.99', '5'), stockStatusOf('5', '5'), stockStatusOf('10', '9'), stockStatusOf('1', null)])
       .toEqual(['OUT_OF_STOCK', 'LOW', 'AT_MINIMUM', 'AVAILABLE', 'AVAILABLE'])
   })
 })
 
-describe('mock de productos: alta y edición', () => {
-  it('201: genera el SKU, calcula los importes y devuelve null en lo vacío', async () => {
+describe('products mock: creation and editing', () => {
+  it('201: generates the SKU, calculates the amounts and returns null where empty', async () => {
     const created = await call('POST', '1/products', { ...INPUT, initialStock: '3' })
     expect(created.status).toBe(201)
     expect(created.data).toMatchObject({
@@ -90,13 +90,13 @@ describe('mock de productos: alta y edición', () => {
     expect((await call('GET', `2/products/${created.data.id}`)).status).toBe(404)
   })
 
-  it('SKU duplicado: 409 sin distinguir mayúsculas, solo en la misma empresa', async () => {
+  it('duplicate SKU: 409 case-insensitively, only within the same company', async () => {
     expect((await call('POST', '1/products', { ...INPUT, sku: 'nuevo-1' })).status).toBe(201)
     expect((await call('POST', '1/products', { ...INPUT, sku: 'NUEVO-1' })).status).toBe(409)
     expect((await call('POST', '2/products', { ...INPUT, sku: 'NUEVO-1' })).status).toBe(201)
   })
 
-  it('400: lo que no aplica al tipo, tipos de dato y máximo menor que el mínimo', async () => {
+  it('400: what does not apply to the type, data types and maximum lower than the minimum', async () => {
     const detail = async (body: object) => (await call<string>('POST', '1/products', { ...INPUT, ...body })).data
     expect(await detail({ type: 'SERVICE', unit: 'HOUR', barcode: '1', minStock: undefined }))
       .toBe('barcode: Solo aplica a productos; trackInventory: Solo aplica a productos')
@@ -107,7 +107,7 @@ describe('mock de productos: alta y edición', () => {
       .toBe('price: Debe ser mayor que 0; category: Es obligatorio; minStock: Es obligatorio')
   })
 
-  it('PUT: incrementa `version`; 409 con la vieja o con el SKU de otro, con el mismo mensaje', async () => {
+  it("PUT: increments `version`; 409 with the old one or with another product's SKU, with the same message", async () => {
     const { id, sku } = (await list('&q=PRO-004')).items[0]
     const path = `1/products/${id}`
     const updated = await call('PUT', path, { ...INPUT, sku, version: 0 })
@@ -118,7 +118,7 @@ describe('mock de productos: alta y edición', () => {
     expect(stale.message).toBe(duplicated.message)
   })
 
-  it('PUT: ni existencia inicial, ni cambio de tipo, ni dejar de controlar con existencias', async () => {
+  it('PUT: no initial stock, no type change and no turning off tracking with stock', async () => {
     const { id } = (await list('&q=PRO-004')).items[0]
     const put = async (body: object) => (await call<string>('PUT', `1/products/${id}`, { ...INPUT, version: 0, ...body })).data
     expect(await put({ initialStock: '5' })).toBe('initialStock: campo no permitido')

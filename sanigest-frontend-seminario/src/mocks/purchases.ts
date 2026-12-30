@@ -121,7 +121,7 @@ function seedRequests(companyId: number): { request: CreatePurchaseRequest; part
     { request: { ...base(5, 2, false), type: 'ASSET', assetCategory: 'FURNITURE', lines: [asset('Escritorio ejecutivo', '3', '9500.00'), asset('Silla ergonómica', '3', '6200.00')] } },
     { request: { ...base(6, 1, false), type: 'EXPENSE', expense: { category: 'MAINTENANCE', concept: 'Mantenimiento de aires acondicionados', amount: '4500.00', itbisRate: '18.00' } } },
     { request: { ...base(7, 0, false), type: 'PURCHASE', receptionStatus: 'COMPLETE', lines: [line(3, '5', '250.00', '10.00')] } },
-    { request: { ...base(8, 2, true), type: 'EXPENSE', expense: { category: 'TELECOM', concept: 'Internet y telefonía', amount: '3200.00', itbisRate: '18.00' } } },
+    { request: { ...base(8, 2, true), type: 'EXPENSE', expense: { category: 'TELECOM', concept: 'Plan de internet de la oficina', amount: '3200.00', itbisRate: '18.00' } } },
     { request: { ...base(9, 0, true), type: 'PURCHASE', receptionStatus: 'PENDING', lines: [line(5, '1', '32000.00')] } },
     { request: { ...base(10, 2, false, 'DRAFT'), type: 'PURCHASE', receptionStatus: 'PENDING', lines: [line(4, '2', '850.00')] } },
     { request: { ...base(11, 1, true, 'DRAFT'), type: 'EXPENSE', expense: { category: 'ADVERTISING', concept: 'Publicidad en redes sociales', amount: '6000.00', itbisRate: '18.00' } } },

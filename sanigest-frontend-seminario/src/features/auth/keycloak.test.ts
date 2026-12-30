@@ -18,14 +18,14 @@ afterEach(() => {
   localStorage.clear()
 })
 
-it.each([['true', 'en'], ['false', 'es']])('con VITE_FEATURE_ENGLISH=%s, Keycloak recibe el idioma %s', async (flag, locale) => {
+it.each([['true', 'en'], ['false', 'es']])('with VITE_FEATURE_ENGLISH=%s, Keycloak receives the language %s', async (flag, locale) => {
   vi.stubEnv('VITE_FEATURE_ENGLISH', flag)
   const { initAuth } = await load()
   await initAuth({ dispatch: vi.fn() })
   expect(kc.init).toHaveBeenCalledWith(expect.objectContaining({ onLoad: 'login-required', locale }))
 })
 
-it('lo recibe en cada entrada: login, registro, código y cambio de datos', async () => {
+it('receives it on every entry: login, sign-up, code and data change', async () => {
   vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
   const auth = await load()
   await auth.signIn('login')

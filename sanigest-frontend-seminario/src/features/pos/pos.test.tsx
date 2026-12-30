@@ -103,16 +103,16 @@ const pickKnownCustomer = async () => {
   return select.value
 }
 
-describe('reglas de la venta', () => {
+describe('sale rules', () => {
   const product: SaleProduct = { id: 'a', name: 'A', sku: 'A-1', type: 'PRODUCT', price: '10.05', finalPrice: '11.86', taxRate: '18.00', taxExempt: false, currentStock: '2' }
 
-  it('repetir un artículo suma uno; el total usa el redondeo de la factura', () => {
+  it("repeating an item adds one; the total uses the invoice's rounding", () => {
     const cart = addToCart(addToCart([], product), product)
     expect(cart).toEqual([{ product, quantity: '2' }])
     expect(cartTotals(cart)).toEqual({ subtotal: '20.10', discount: '0.00', itbis: '3.62', total: '23.72' })
   })
 
-  it('no vende más de lo que hay ni cantidades inválidas', () => {
+  it('does not sell more than there is, nor invalid quantities', () => {
     const problems = (q: string, currentStock: string | null = '2') => lineProblems([{ product: { ...product, currentStock }, quantity: q }], 2)[0]
     expect(problems('2')).toBeNull()
     expect(problems('3')).toBe('Existencias insuficientes: disponibles 2')
@@ -120,13 +120,13 @@ describe('reglas de la venta', () => {
     expect([problems('0'), problems(''), problems('1.234')].every((p) => p !== null)).toBe(true)
   })
 
-  it('cambio: exacto si no se escribe lo recibido, y nada si no alcanza', () => {
+  it('change: exact if the received amount is not typed, and nothing if it is not enough', () => {
     expect([changeOf('', '23.72'), changeOf('50.00', '23.72'), changeOf('23.71', '23.72')]).toEqual(['0.00', '26.28', null])
   })
 })
 
-describe('punto de venta', () => {
-  it('dos lecturas seguidas del mismo código suman dos, y se emite de contado a consumidor final', async () => {
+describe('point of sale', () => {
+  it('two scans in a row of the same code add up to two, and it is issued in cash to final consumer', async () => {
     const { sent } = setup()
     await scan(BINDER)
     await scan(BINDER)
@@ -142,7 +142,7 @@ describe('punto de venta', () => {
     })
   })
 
-  it('crea la ficha «Consumidor final» solo si falta', async () => {
+  it('creates the «Consumidor final» record only if missing', async () => {
     const { sent, state } = setup({ hasWalkIn: false })
     await scan(BINDER)
     await quantity()
@@ -152,7 +152,7 @@ describe('punto de venta', () => {
     expect(sent[0].body.customerId).toBe(WALK_IN)
   })
 
-  it('calcula el cambio, muestra el recibo, lo imprime y empieza otra venta', async () => {
+  it('calculates the change, shows the receipt, prints it and starts another sale', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {
       const copy = document.querySelector('[data-receipt-print]')
       expect(copy?.textContent).toContain('Archivador esencial')
@@ -187,7 +187,7 @@ describe('punto de venta', () => {
     expect(screen.queryByLabelText('Cantidad de Archivador esencial')).toBeNull()
   })
 
-  it('sin código exacto busca por nombre y deja elegir; si no hay nada, lo dice', async () => {
+  it('without an exact code it searches by name and lets you choose; if there is nothing, it says so', async () => {
     setup()
     await scan('Archivador')
     const options = within(await screen.findByRole('list', { name: 'Artículos encontrados' })).getAllByRole('button')
@@ -198,7 +198,7 @@ describe('punto de venta', () => {
     expect(await screen.findByText(notFound('999'))).toBeTruthy()
   })
 
-  it('no deja cobrar más de lo que hay', async () => {
+  it('does not allow charging for more than there is', async () => {
     setup()
     await scan(BINDER)
     const input = await quantity()
@@ -208,7 +208,7 @@ describe('punto de venta', () => {
     expect(charge().disabled).toBe(true)
   })
 
-  it('sin respuesta del servidor bloquea la venta y reintenta con la misma clave', async () => {
+  it('without a response from the server it locks the sale and retries with the same key', async () => {
     const { sent } = setup()
     server.use(http.post(INVOICES, async ({ request }) => {
       sent.push({ key: request.headers.get('Idempotency-Key'), body: await request.clone().json() as Body })
@@ -228,7 +228,7 @@ describe('punto de venta', () => {
     expect(sent.at(-1)?.body).toEqual(sent[0].body)
   })
 
-  it('el rechazo de una línea se ve junto a su artículo', async () => {
+  it("a line's rejection is shown next to its item", async () => {
     setup()
     server.use(http.post(INVOICES, () => HttpResponse.json(
       { success: false, message: 'Error de validación', data: 'lines[0].quantity: Existencias insuficientes: disponibles 0' }, { status: 400 })))
@@ -239,7 +239,7 @@ describe('punto de venta', () => {
     expect(charge().disabled).toBe(true)
   })
 
-  it('recuerda la cuenta de cada medio al volver a entrar, y en efectivo no pide referencia', async () => {
+  it("remembers each payment method's account on coming back, and does not ask for a reference with cash", async () => {
     const { sent } = setup()
     await scan(BINDER)
     await quantity()
@@ -258,7 +258,7 @@ describe('punto de venta', () => {
     expect(sent[0].body).not.toHaveProperty('paymentReference')
   })
 
-  describe('fiar', () => {
+  describe('selling on credit', () => {
     const WITH_DEBTS = [...BILLER, 'RECEIVABLES_READ']
     const balances = (amount: string) => http.get(apiUrl('/companies/1/receivables/customer-balances'), ({ request }) =>
       ok([{ customerId: new URL(request.url).searchParams.get('customerIds'), outstandingBalance: amount }]))
@@ -270,7 +270,7 @@ describe('punto de venta', () => {
       return within(await screen.findByRole('dialog', { name: CREDIT_TITLE }))
     }
 
-    it('a un cliente registrado: muestra lo que debía y emite a crédito, sin medio ni cuenta', async () => {
+    it('to a registered customer: shows what they owed and issues on credit, without payment method or account', async () => {
       const { sent } = setup({ permissions: WITH_DEBTS })
       server.use(balances('100.00'))
       const dialog = await openDialog()
@@ -286,7 +286,7 @@ describe('punto de venta', () => {
       for (const field of ['paymentMethod', 'paymentAccount', 'paymentReference']) expect(sent[0].body).not.toHaveProperty(field)
     })
 
-    it('sin cliente, o a «Consumidor final», no fía', async () => {
+    it('without a customer, or to «Consumidor final», it does not sell on credit', async () => {
       const { sent } = setup()
       const dialog = await openDialog()
       await userEvent.click(dialog.getByRole('button', { name: 'Confirmar fiado' }))
@@ -298,7 +298,7 @@ describe('punto de venta', () => {
       expect(sent).toHaveLength(0)
     })
 
-    it('registra a un cliente nuevo; si el nombre ya existe, no lo repite', async () => {
+    it('registers a new customer; if the name already exists, it does not repeat it', async () => {
       const { sent } = setup()
       const rows: unknown[] = []
       server.use(
@@ -326,7 +326,7 @@ describe('punto de venta', () => {
       expect(sent[0].body).toMatchObject({ customerId: WALK_IN, paymentCondition: 'CREDIT' })
     })
 
-    it('al elegir a quien debe, lo avisa y lleva a cobrarle', async () => {
+    it('on choosing someone who owes, it says so and leads to collecting from them', async () => {
       vi.stubEnv('VITE_FEATURE_CASH', 'true')
       setup({ permissions: [...WITH_DEBTS, 'PAYMENTS_CREATE'] })
       server.use(balances('100.00'), http.get(apiUrl('/companies/1/cash-sessions/current'),
@@ -337,7 +337,7 @@ describe('punto de venta', () => {
     })
   })
 
-  it('el vendedor de mostrador entra, y se le avisa si no abrió su turno', async () => {
+  it('the counter clerk gets in, and is warned if they did not open their shift', async () => {
     vi.stubEnv('VITE_FEATURE_CASH', 'true')
     server.use(http.get(apiUrl('/companies/1/cash-sessions/current'),
       () => HttpResponse.json({ success: false, message: 'No tienes un turno de caja abierto', data: null }, { status: 404 })))
@@ -346,7 +346,7 @@ describe('punto de venta', () => {
     expect(screen.getByRole('link', { name: 'Caja' })).toBeTruthy()
   })
 
-  it('quien no factura no entra', async () => {
+  it('someone who does not invoice does not get in', async () => {
     setup({ permissions: ['INVOICES_READ', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'PAYMENTS_CREATE', 'COMPANY_READ'] })
     expect(await screen.findByText('Sin acceso')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Punto de venta' })).toBeNull()

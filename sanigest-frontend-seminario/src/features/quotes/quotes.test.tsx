@@ -75,7 +75,7 @@ const waitForOption = (element: HTMLElement, value: string) =>
   waitFor(() => expect([...(element as HTMLSelectElement).options].some((o) => o.value === value)).toBe(true))
 const button = (name: string) => screen.getByRole('button', { name })
 
-it('se llega desde Facturación; el listado muestra y filtra por estado', async () => {
+it('reached from Facturación; the list shows and filters by status', async () => {
   const { user } = setup('/invoices')
   await user.click(await screen.findByRole('link', { name: 'Cotizaciones' }))
   const row = (await screen.findByRole('cell', { name: 'COT-000001' })).closest('tr') as HTMLElement
@@ -85,7 +85,7 @@ it('se llega desde Facturación; el listado muestra y filtra por estado', async 
   expect(await screen.findByRole('cell', { name: 'COT-000003' })).toBeTruthy()
 })
 
-it('crea una cotización con el precio del catálogo y una validez propuesta', async () => {
+it('creates a quote with the catalog price and a proposed validity', async () => {
   const { router, bodies, user } = setup('/invoices/quotes/new')
   await waitForOption(await screen.findByLabelText(/^Cliente/), CUSTOMER_2)
   expect(field(/^Válida hasta/).value).toBe(addDays(todayIso(), DEFAULT_VALIDITY_DAYS))
@@ -109,7 +109,7 @@ it('crea una cotización con el precio del catálogo y una validez propuesta', a
   expect(router.state.location.pathname).toMatch(/^\/invoices\/quotes\//)
 })
 
-it('se convierte en un borrador que conserva el precio cotizado aunque suba el del catálogo', async () => {
+it("is converted into a draft that keeps the quoted price even if the catalog's goes up", async () => {
   const { router, user } = setup(OPEN)
   await user.click(await screen.findByRole('button', { name: 'Convertir en factura' }))
   const product = await (await fetch(apiUrl(`/companies/1/products/${PRODUCT_0}`), { headers: { Authorization: 'Bearer t' } })).json() as { data: object }
@@ -129,7 +129,7 @@ it('se convierte en un borrador que conserva el precio cotizado aunque suba el d
   expect(screen.queryByRole('button', { name: 'Convertir en factura' })).toBeNull()
 })
 
-it('una vencida no se factura: al editarla se propone otra validez y vuelve a estar vigente', async () => {
+it('an expired one is not invoiced: on editing it another validity is proposed and it is valid again', async () => {
   const { user } = setup(EXPIRED)
   expect(await screen.findByText(EXPIRED_NOTE)).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Convertir en factura' })).toBeNull()
@@ -140,7 +140,7 @@ it('una vencida no se factura: al editarla se propone otra validez y vuelve a es
   expect(button('Convertir en factura')).toBeTruthy()
 })
 
-it('se rechaza y se reabre; una rechazada no se edita', async () => {
+it('is rejected and reopened; a rejected one is not edited', async () => {
   const { user } = setup(OPEN)
   await user.click(await screen.findByRole('button', { name: 'Marcar como rechazada' }))
   await user.click(await screen.findByRole('button', { name: 'Reabrir' }))
@@ -151,7 +151,7 @@ it('se rechaza y se reabre; una rechazada no se edita', async () => {
   expect(await screen.findByText(NOT_EDITABLE)).toBeTruthy()
 })
 
-it('si otro usuario la cambió, se avisa', async () => {
+it('if another user changed it, it warns', async () => {
   const { user } = setup(OPEN)
   await screen.findByRole('button', { name: 'Convertir en factura' })
   server.use(http.post(apiUrl(`/companies/1/quotes/${mockQuoteId(1, 2)}/invoice`), () => fail(409, 'Conflicto')))
@@ -160,7 +160,7 @@ it('si otro usuario la cambió, se avisa', async () => {
   expect(await screen.findByText(CHANGED)).toBeTruthy()
 })
 
-it('quien solo lee facturas consulta e imprime, pero no escribe', async () => {
+it('someone who only reads invoices views and prints, but does not write', async () => {
   setup(OPEN, ['INVOICES_READ', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'COMPANY_READ'])
   expect(await screen.findByRole('button', { name: 'Imprimir' })).toBeTruthy()
   for (const name of ['Convertir en factura', 'Marcar como rechazada']) expect(screen.queryByRole('button', { name })).toBeNull()

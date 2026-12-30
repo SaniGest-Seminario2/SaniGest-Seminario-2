@@ -90,8 +90,8 @@ function setup(path: string, { invoice = INVOICE, permissions = ALL, simulated =
 }
 const click = async (role: 'button' | 'link', name: string | RegExp) => userEvent.click(await screen.findByRole(role, { name }))
 
-describe('facturas recibidas', () => {
-  it('lista con el emisor y sin compra, y simula la llegada de otra', async () => {
+describe('received invoices', () => {
+  it('lists with the issuer and without a purchase, and simulates the arrival of another', async () => {
     const { sent } = setup('/purchases/received')
     const row = within((await screen.findByText('E310000000042')).closest('tr') as HTMLElement)
     expect(row.getByText('131-00000-2')).toBeTruthy()
@@ -104,19 +104,19 @@ describe('facturas recibidas', () => {
     expect(sent).toEqual([{ kind: 'RESTAURANT' }])
   })
 
-  it('sin simulador ni permiso de crear, solo se consulta', async () => {
+  it('without the simulator or the creation permission, it is view-only', async () => {
     setup('/purchases/received/r1', { permissions: ['PURCHASES_READ'], simulated: false })
     expect(await screen.findByRole('heading', { name: /E310000000042/ })).toBeTruthy()
     for (const name of ['Aprobar', 'Rechazar']) expect(screen.queryByRole('button', { name })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Registrar proveedor' })).toBeNull()
   })
 
-  it('leer gastos no basta', async () => {
+  it('reading expenses is not enough', async () => {
     setup('/purchases/received', { permissions: ['EXPENSES_READ'] })
     expect(await screen.findByText(/no tienes acceso|sin acceso/i)).toBeTruthy()
   })
 
-  it('aprueba una vez confirmado', async () => {
+  it('approves once confirmed', async () => {
     const { sent } = setup('/purchases/received/r1')
     await click('button', 'Aprobar')
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Aprobar' }))
@@ -125,7 +125,7 @@ describe('facturas recibidas', () => {
     expect(screen.queryByRole('button', { name: 'Rechazar' })).toBeNull()
   })
 
-  it('rechaza solo con motivo y ya no deja registrar la compra', async () => {
+  it('rejects only with a reason and no longer allows registering the purchase', async () => {
     const { sent } = setup('/purchases/received/r1', { invoice: { ...INVOICE, supplierId: 's1' } })
     expect(await screen.findByRole('link', { name: 'Registrar compra' })).toBeTruthy()
     await click('button', 'Rechazar')
@@ -138,7 +138,7 @@ describe('facturas recibidas', () => {
     expect(screen.queryByRole('link', { name: 'Registrar compra' })).toBeNull()
   })
 
-  it('un emisor sin registrar lleva al alta de proveedor con sus datos y vuelve', async () => {
+  it('an unregistered issuer leads to the supplier creation form with its data and comes back', async () => {
     const { router } = setup('/purchases/received/r1')
     await click('link', 'Registrar proveedor')
     expect((await screen.findByLabelText(/Nombre comercial/) as HTMLInputElement).value).toBe('Papelera del Sol SRL')
@@ -149,7 +149,7 @@ describe('facturas recibidas', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/purchases/received/r1'))
   })
 
-  it('registra un gasto con los datos de la factura', async () => {
+  it("registers an expense with the invoice's data", async () => {
     setup('/purchases')
     const supplierId = await firstSupplierId()
     document.body.innerHTML = ''
@@ -173,7 +173,7 @@ describe('facturas recibidas', () => {
     })
   })
 
-  it('la propina, el selectivo y los otros impuestos se ven y llegan escritos a la compra', async () => {
+  it('the tip, the excise tax and the other taxes are shown and arrive filled in to the purchase', async () => {
     setup('/purchases')
     const supplierId = await firstSupplierId()
     document.body.innerHTML = ''
@@ -196,20 +196,20 @@ describe('facturas recibidas', () => {
     expect(sent[0]).toMatchObject({ taxes: { selectiveTax: '735.00', otherTaxes: '147.00', legalTip: '10.00', itbisToCost: '0.00' } })
   })
 
-  it('una que ya tiene compra no se registra otra vez', async () => {
+  it('one that already has a purchase is not registered again', async () => {
     setup('/purchases/new?received=r1', { invoice: { ...INVOICE, supplierId: 's1', purchase: { id: 'p1', number: 'CMP-000009' } } })
     expect(await screen.findByText('Esta factura ya está registrada como CMP-000009.')).toBeTruthy()
     expect(screen.queryByLabelText(/NCF o e-NCF/)).toBeNull()
   })
 })
 
-it('con tasas distintas el gasto usa la de la empresa y el usuario ajusta', () => {
+it("with different rates the expense uses the company's one and the user adjusts", () => {
   const mixed = { ...INVOICE, lines: [INVOICE.lines[0], { ...INVOICE.lines[1], itbisRate: '16.00' }] }
   expect(receivedToForm(mixed, 'EXPENSE', '18.00').expense.itbisRate).toBe('18.00')
   expect(receivedToForm(mixed, 'ASSET', '18.00').lines[1]).toMatchObject({ description: 'Tóner negro', itbisRate: '16.00' })
 })
 
-it('al cambiar de empresa, la ficha vuelve a su listado', () => {
+it('on switching company, the detail page goes back to its list', () => {
   expect(recordListPath('/purchases/received/r1')).toBe('/purchases/received')
   expect(recordListPath('/purchases/received')).toBeNull()
   expect(recordListPath('/purchases/p1/edit')).toBe('/purchases')

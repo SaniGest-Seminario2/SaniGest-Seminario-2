@@ -15,8 +15,8 @@ const post = (companyId: number, body: unknown, auth = 'Bearer t') => fetch(apiU
   method: 'POST', headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}) }, body: JSON.stringify(body),
 })
 
-describe('mock de proveedores', () => {
-  it('valida como el contrato: campo: mensaje', () => {
+describe('suppliers mock', () => {
+  it('validates like the contract: field: message', () => {
     const result = validateCreateSupplier({ name: '', taxId: '401007552', category: 'MAINTENANCE', paymentTerm: 'CREDIT', extra: 1 })
     expect('errors' in result && result.errors).toEqual([
       'extra: campo no permitido', 'name: Es obligatorio',
@@ -29,7 +29,7 @@ describe('mock de proveedores', () => {
     expect('errors' in validateCreateSupplier({ ...VALID, taxId: '401-00755-1' })).toBe(true)
   })
 
-  it('201 con valores por defecto, 409 con el documento repetido en la misma empresa, 401 sin token', async () => {
+  it('201 with default values, 409 with the document repeated in the same company, 401 without a token', async () => {
     server.use(...createSuppliersHandlers({ latencyMs: 0 }))
     const created = await post(1, VALID)
     expect(created.status).toBe(201)
@@ -58,8 +58,8 @@ async function list(companyId: number, query = ''): Promise<ListBody['data']> {
 const names = (page: Page<SupplierListItem>) => page.items.map((s) => s.name)
 const TOTAL = 3 + SEED_EXTRA
 
-describe('mock de proveedores: listado', () => {
-  it('arranca con las filas de la maqueta y datos deterministas (inactivos, sin contacto ni saldo)', async () => {
+describe('suppliers mock: list', () => {
+  it('starts with the mockup rows and deterministic data (inactive, without contact or balance)', async () => {
     server.use(...createSuppliersHandlers({ latencyMs: 0 }))
     const all = await list(1, '?size=100')
     expect(all.totalElements).toBe(TOTAL)
@@ -73,7 +73,7 @@ describe('mock de proveedores: listado', () => {
     expect(await list(1, '?size=100')).toEqual(all)
   })
 
-  it('busca por nombre, contacto, teléfono, documento sin guiones y categoría', async () => {
+  it('searches by name, contact, phone, document without dashes and category', async () => {
     server.use(...createSuppliersHandlers({ latencyMs: 0 }))
     expect(names(await list(1, '?q=oficentro'))).toEqual(['OfiCentro Dominicana'])
     expect(names(await list(1, '?q=rafael'))).toEqual(['Servicios Técnicos del Este'])
@@ -89,7 +89,7 @@ describe('mock de proveedores: listado', () => {
     expect((await list(1, '?q=tecnologicos&size=100')).items.every((s) => s.category === 'TECHNOLOGY_EQUIPMENT')).toBe(true)
   })
 
-  it('filtra por estado, ordena y pagina', async () => {
+  it('filters by status, sorts and paginates', async () => {
     server.use(...createSuppliersHandlers({ latencyMs: 0 }))
     const inactive = await list(1, '?status=INACTIVE&size=100')
     expect(inactive.totalElements).toBeGreaterThan(0)
@@ -110,7 +110,7 @@ describe('mock de proveedores: listado', () => {
     expect(byName.slice(20, 30)).toEqual(names(last))
   })
 
-  it('el proveedor creado aparece en el listado de su empresa y no en otra', async () => {
+  it("the created supplier appears in its company's list and not in another's", async () => {
     server.use(...createSuppliersHandlers({ latencyMs: 0 }))
     expect((await post(1, { ...VALID, name: 'Zeta Proveedora' })).status).toBe(201)
     expect((await list(1, '?q=zeta')).items).toEqual([expect.objectContaining({
@@ -120,7 +120,7 @@ describe('mock de proveedores: listado', () => {
     expect((await list(2, '?q=zeta')).totalElements).toBe(0)
   })
 
-  it('400 con parámetros inválidos y 401 sin token', async () => {
+  it('400 with invalid parameters and 401 without a token', async () => {
     server.use(...createSuppliersHandlers({ latencyMs: 0 }))
     const bad = await fetch(apiUrl(`/companies/1/suppliers?size=500&status=active&sort=name,desc&q=${'a'.repeat(101)}`), {
       headers: { Authorization: 'Bearer t' },

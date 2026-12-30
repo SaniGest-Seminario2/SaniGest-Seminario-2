@@ -19,8 +19,8 @@ const product = (cells: Record<string, string>) => {
   return productImport(2).parse(values)
 }
 
-describe('columnas', () => {
-  it('reconoce los encabezados sin tildes, mayúsculas ni aclaraciones, debajo de un título', () => {
+describe('columns', () => {
+  it('recognizes the headers without accents, uppercase or clarifications, below a title', () => {
     expect(fold('  Código (SKU) * ')).toBe('codigo')
     const content = readContent(sheet(['Listado 2026'], ['CEDULA/RNC', 'Zona', 'nombre'], ['1', 'Norte', 'Ana']), CUSTOMER_COLUMNS)
     expect(content.ignored).toEqual(['Zona'])
@@ -28,20 +28,20 @@ describe('columnas', () => {
     expect(content.rows[0]).toMatchObject({ number: 3, values: { fullName: 'Ana', taxId: '1', email: '' } })
   })
 
-  it('explica qué falta', () => {
+  it('explains what is missing', () => {
     expect(() => readContent(sheet(['Nombre'], ['Tinta']), PRODUCT_COLUMNS)).toThrow(missingColumns(['Precio sin ITBIS']))
     expect(() => readContent([], CUSTOMER_COLUMNS)).toThrow(missingColumns(['Nombre o razón social']))
     expect(() => readContent(sheet(['Nombre']), CUSTOMER_COLUMNS)).toThrow(EMPTY_FILE)
   })
 
-  it('avisa de un valor que no está en la lista', () => {
+  it('warns about a value that is not in the list', () => {
     const { rows: [row] } = readContent(sheet(['Nombre', 'Condición de pago'], ['Ana', 'Fiado']), CUSTOMER_COLUMNS)
     expect(row.errors).toEqual({ paymentTerm: '«Fiado» no es válido. Usa: Contado, Crédito, Ambas' })
   })
 
   it.each([
-    ['clientes', CUSTOMER_COLUMNS], ['proveedores', SUPPLIER_COLUMNS], ['artículos', PRODUCT_COLUMNS], ['saldos por cobrar', RECEIVABLE_COLUMNS], ['saldos por pagar', PAYABLE_COLUMNS],
-  ] as const)('la plantilla de %s se puede leer y cabe en las listas de Excel', (_name, columns) => {
+    ['customers', CUSTOMER_COLUMNS], ['suppliers', SUPPLIER_COLUMNS], ['products', PRODUCT_COLUMNS], ['receivable balances', RECEIVABLE_COLUMNS], ['payable balances', PAYABLE_COLUMNS],
+  ] as const)('the %s template can be read back and fits in the Excel lists', (_name, columns) => {
     const [first, help] = templateSheets('Hoja', columns)
     const headers = first.columns.map((c) => c.header)
     const example = help.rows?.map((row) => row[3]) ?? []
@@ -55,46 +55,46 @@ describe('columnas', () => {
   })
 })
 
-describe('clientes', () => {
-  it('el ejemplo de la plantilla es un cliente válido', () => {
+describe('customers', () => {
+  it("the template's example is a valid customer", () => {
     expect(customer(Object.fromEntries(CUSTOMER_COLUMNS.map((c) => [c.header, c.example])))).toMatchObject({
       request: { customerType: 'LEGAL_ENTITY', taxId: '401007551', fiscalReceiptType: 'TAX_CREDIT', paymentTerm: 'CREDIT', category: 'WHOLESALE' },
     })
   })
 
-  it('deduce el tipo y recupera los ceros que Excel quita a la cédula', () => {
+  it('infers the type and restores the zeros Excel strips from the cédula', () => {
     expect(customer({ Nombre: 'Ana', Cédula: '113918205' })).toMatchObject({ request: { customerType: 'INDIVIDUAL', taxId: '00113918205' } })
     expect(customer({ Nombre: 'X SRL', RNC: '401007551' })).toMatchObject({ request: { customerType: 'LEGAL_ENTITY', taxId: '401007551' } })
     expect(customer({ Nombre: 'Ana' })).toMatchObject({ request: { customerType: 'INDIVIDUAL', country: 'República Dominicana', status: 'ACTIVE' } })
   })
 
-  it('aplica las reglas del alta', () => {
+  it('applies the creation rules', () => {
     expect(customer({ Nombre: 'Ana', 'Condición de pago': 'Crédito', Comprobante: 'B01', RNC: '' }))
       .toEqual({ errors: { primaryPhone: expect.any(String), taxId: expect.any(String) } })
     expect(customer({ Nombre: '', RNC: '123' })).toEqual({ errors: { fullName: 'Es obligatorio', taxId: expect.any(String) } })
   })
 })
 
-describe('proveedores', () => {
+describe('suppliers', () => {
   const supplier = (cells: Record<string, string>) => {
     const { rows: [{ values, errors }] } = readContent(sheet(Object.keys(cells), Object.values(cells)), SUPPLIER_COLUMNS)
     expect(errors).toEqual({})
     return supplierImport.parse(values)
   }
 
-  it('el ejemplo de la plantilla es un proveedor válido', () => {
+  it("the template's example is a valid supplier", () => {
     expect(supplier(Object.fromEntries(SUPPLIER_COLUMNS.map((c) => [c.header, c.example])))).toMatchObject({
       request: { taxId: '401007551', supplyType: 'PRODUCTS', category: 'MATERIALS_AND_SUPPLIES', paymentTerm: 'CREDIT', creditTermDays: 30 },
     })
   })
 
-  it('basta el nombre y el documento, con los ceros que Excel quita a la cédula', () => {
+  it('the name and the document are enough, with the zeros Excel strips from the cédula', () => {
     expect(supplier({ Suplidor: 'Ana', Cédula: '113918205' })).toEqual({
       request: { name: 'Ana', taxId: '00113918205', supplyType: 'BOTH', category: 'OTHER', paymentTerm: 'CASH', status: 'ACTIVE' },
     })
   })
 
-  it('aplica las reglas del alta', () => {
+  it('applies the creation rules', () => {
     expect(supplier({ Nombre: 'Ana', RNC: '' })).toEqual({ errors: { taxId: 'Es obligatorio' } })
     expect(supplier({ Nombre: 'Ana', RNC: '401007551', Condición: 'Crédito', Plazo: '' }))
       .toEqual({ errors: { creditTermDays: expect.any(String), phone: expect.any(String) } })
@@ -102,7 +102,7 @@ describe('proveedores', () => {
   })
 })
 
-describe('saldos iniciales', () => {
+describe('opening balances', () => {
   const receivable = (cells: Record<string, string>) => {
     const { rows: [{ values }] } = readContent(sheet(Object.keys(cells), Object.values(cells)), RECEIVABLE_COLUMNS)
     return receivableImport.parse(values)
@@ -117,11 +117,11 @@ describe('saldos iniciales', () => {
     ['45356', '2024-03-05'], ['45356.75', '2024-03-05'], ['5/3/2024', '2024-03-05'], ['05-03-24', '2024-03-05'], ['5.3.2024', '2024-03-05'],
     ['2024-03-05', '2024-03-05'], ['2024-03-05T00:00:00', '2024-03-05'], ['29/02/2024', '2024-02-29'],
     ['29/02/2023', null], ['03/25/2024', null], ['100', null], ['99999', null], ['marzo', null], ['', null],
-  ])('la fecha %j se lee como %s', (text, expected) => {
+  ])('the date %j is read as %s', (text, expected) => {
     expect(dateOf(text)).toBe(expected)
   })
 
-  it('los ejemplos de las plantillas son válidos', () => {
+  it('the examples in the templates are valid', () => {
     vi.useFakeTimers({ now: new Date('2026-12-26T16:00:00Z') })
     expect(receivable(Object.fromEntries(RECEIVABLE_COLUMNS.map((c) => [c.header, c.example])))).toEqual({
       request: {
@@ -135,7 +135,7 @@ describe('saldos iniciales', () => {
     vi.useRealTimers()
   })
 
-  it('basta el nombre o el documento; lo opcional va null', () => {
+  it('the name or the document is enough; optional values go as null', () => {
     expect(receivable(base)).toEqual({
       request: { customerTaxId: null, customerName: 'Ana', number: 'A-1', issueDate: '2024-03-05', dueDate: null, balance: '100.00', itbis: null },
     })
@@ -143,7 +143,7 @@ describe('saldos iniciales', () => {
     expect(payable({ ...base, Cliente: '', Proveedor: 'Edesur' })).toMatchObject({ request: { type: 'PURCHASE', supplierName: 'Edesur' } })
   })
 
-  it('explica cada problema en su columna', () => {
+  it('explains each problem in its column', () => {
     expect(receivable({ Cliente: '', Factura: '', Fecha: '', Vencimiento: 'pronto', Saldo: '' })).toEqual({
       errors: { customerName: CUSTOMER_REQUIRED, number: 'Es obligatorio', issueDate: 'Es obligatorio', dueDate: INVALID_DATE, balance: 'Es obligatorio' },
     })
@@ -155,14 +155,14 @@ describe('saldos iniciales', () => {
   })
 })
 
-describe('productos', () => {
-  it('el ejemplo de la plantilla es un artículo válido', () => {
+describe('products', () => {
+  it("the template's example is a valid item", () => {
     expect(product(Object.fromEntries(PRODUCT_COLUMNS.map((c) => [c.header, c.example])))).toMatchObject({
       request: { sku: 'TIN-001', category: 'TECHNOLOGY', unit: 'BOX', price: '1250.00', initialStock: '24', minStock: '5', maxStock: '100' },
     })
   })
 
-  it('solo controla el inventario si el archivo trae existencias', () => {
+  it('only tracks inventory if the file includes stock', () => {
     expect(product({ Nombre: 'Tinta', Precio: '1250.5' })).toEqual({ request: {
       type: 'PRODUCT', name: 'Tinta', unit: 'UNIT', category: 'OTHER', cost: '0.00', price: '1250.50', taxRate: '18.00', trackInventory: false,
       status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
@@ -170,7 +170,7 @@ describe('productos', () => {
     expect(product({ Nombre: 'Tinta', Precio: '1', Stock: '0' })).toMatchObject({ request: { trackInventory: true, initialStock: '0', minStock: '0' } })
   })
 
-  it('entiende el ITBIS escrito como porcentaje, número o texto', () => {
+  it('understands ITBIS written as a percentage, number or text', () => {
     const rate = (ITBIS: string) => product({ Nombre: 'A', Precio: '1', ITBIS })
     for (const text of ['18%', '18', '0.18', '']) expect(rate(text)).toMatchObject({ request: { taxRate: '18.00' } })
     expect(rate('0.16')).toMatchObject({ request: { taxRate: '16.00' } })
@@ -178,7 +178,7 @@ describe('productos', () => {
     expect(rate('0')).not.toHaveProperty('request.taxExempt')
   })
 
-  it('no adivina importes con coma decimal ni descarta lo que no aplica a un servicio', () => {
+  it('neither guesses amounts with a decimal comma nor discards what does not apply to a service', () => {
     expect(product({ Nombre: 'A', Precio: '1.250,50', Costo: '850,5' })).toMatchObject({ errors: { price: AMBIGUOUS_AMOUNT, cost: AMBIGUOUS_AMOUNT } })
     expect(product({ Nombre: 'A', Precio: '1,250.50' })).toMatchObject({ request: { price: '1250.50' } })
     expect(product({ Nombre: 'A', Precio: '1', Tipo: 'Servicio', Stock: '3' })).toEqual({ errors: { initialStock: ONLY_PRODUCT } })
@@ -186,7 +186,7 @@ describe('productos', () => {
   })
 })
 
-it('envía en lotes de 100, primero los artículos con código', async () => {
+it('sends in batches of 100, items with a code first', async () => {
   const row = (number: number, sku?: string) => ({ number, status: 'new', request: { name: `A${number}`, sku } }) as unknown as CheckedRow<never, never>
   const rows = [row(1), ...Array.from({ length: 120 }, (_, i) => row(i + 2, `S${i}`))]
   const send = vi.fn(async (batch: unknown[], validateOnly: boolean) => ({ newCount: validateOnly ? 0 : batch.length, existingRows: [] }))

@@ -24,7 +24,7 @@ const row = (name: RegExp) => screen.getByRole('row', { name })
 const renderTab = () => renderAt('/team/receipts', '/team/receipts', <FiscalSequencesTab />)
 
 describe('FiscalSequencesTab', () => {
-  it('carga el rango autorizado y muestra el error del campo', async () => {
+  it('loads the authorized range and shows the field error', async () => {
     mockActorBackend('OWNER', ['COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE'])
     let current = EMPTY
     const bodies: unknown[] = []
@@ -55,7 +55,7 @@ describe('FiscalSequencesTab', () => {
     expect(bodies.at(-1)).toEqual({ from: 4, to: 500 })
   })
 
-  it('anula los números sin usar y reenvía la anulación que rechazó la DGII', async () => {
+  it('voids the unused numbers and resends the voiding the DGII rejected', async () => {
     mockActorBackend('OWNER', ['COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE'])
     let current: FiscalSequences = { ...EMPTY, sequences: EMPTY.sequences.map((s) => (s.series === 'E31' ? { ...s, next: 4, rangeEnd: 50 } : s)) }
     const bodies: unknown[] = []
@@ -93,7 +93,7 @@ describe('FiscalSequencesTab', () => {
     expect(screen.queryByRole('button', { name: 'Reenviar' })).toBeNull()
   })
 
-  it('en una serie tradicional pide el tipo de anulación de la DGII', async () => {
+  it('in a traditional series it asks for the DGII voiding type', async () => {
     mockActorBackend('OWNER', ['COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE'])
     const bodies: unknown[] = []
     const sequences = EMPTY.sequences.map((s) => (s.series === 'B01' ? { ...s, next: 4, rangeEnd: 50 } : s))
@@ -114,7 +114,7 @@ describe('FiscalSequencesTab', () => {
     await waitFor(() => expect(bodies).toEqual([{ from: 4, to: 50, reason: 'Robo', dgiiType: '10' }]))
   })
 
-  it('sin proveedor electrónico solo muestra las series tradicionales, y sin permiso no edita', async () => {
+  it('without an electronic provider it only shows the traditional series, and without permission it does not edit', async () => {
     mockActorBackend('ACCOUNTANT', ['COMPANY_SETTINGS_READ'])
     server.use(http.get(URL, () => ok({ ...EMPTY, electronicAvailable: false, simulatedResult: null })))
     renderTab()

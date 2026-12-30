@@ -38,24 +38,24 @@ async function fillAndSave(current: string, next: string, confirmation: string) 
 }
 
 describe('ChangePasswordDialog', () => {
-  it('envía la actual y la nueva sin recortar espacios', async () => {
+  it('sends the current and the new one without trimming spaces', async () => {
     await fillAndSave(CURRENT, NEXT, NEXT)
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
     expect(bodies).toEqual([{ currentPassword: CURRENT, newPassword: NEXT }])
   })
 
   it.each([
-    ['corta', CURRENT, 'corta', 'corta', 'Debe tener al menos 12 caracteres'],
-    ['igual a la actual', CURRENT, CURRENT, CURRENT, 'Debe ser distinta de la actual'],
-    ['sin coincidir', CURRENT, NEXT, 'otra-cosa-distinta', 'Las contraseñas no coinciden'],
-    ['sin la actual', '', NEXT, NEXT, 'Es obligatorio'],
-  ])('no envía una contraseña %s', async (_case, current, next, confirmation, message) => {
+    ['too short', CURRENT, 'corta', 'corta', 'Debe tener al menos 12 caracteres'],
+    ['the same as the current one', CURRENT, CURRENT, CURRENT, 'Debe ser distinta de la actual'],
+    ['not matching its confirmation', CURRENT, NEXT, 'otra-cosa-distinta', 'Las contraseñas no coinciden'],
+    ['missing the current one', '', NEXT, NEXT, 'Es obligatorio'],
+  ])('does not send a password that is %s', async (_case, current, next, confirmation, message) => {
     await fillAndSave(current, next, confirmation)
     expect(await screen.findByText(message)).toBeTruthy()
     expect(bodies).toEqual([])
   })
 
-  it('una contraseña actual incorrecta se muestra en su campo', async () => {
+  it('a wrong current password is shown in its field', async () => {
     server.use(http.post(apiUrl('/users/me/password'),
       () => fail(400, 'Error de validación', 'currentPassword: La contraseña actual no es correcta')))
     await fillAndSave(CURRENT, NEXT, NEXT)
@@ -64,7 +64,7 @@ describe('ChangePasswordDialog', () => {
     expect(onChanged).not.toHaveBeenCalled()
   })
 
-  it('avisa del bloqueo por intentos y del resultado incierto', async () => {
+  it('warns about the lockout by attempts and the uncertain result', async () => {
     server.use(http.post(apiUrl('/users/me/password'), () => fail(429, 'Límite', 'Demasiados intentos fallidos.'), { once: true }))
     await fillAndSave(CURRENT, NEXT, NEXT)
     expect(await screen.findByText('Demasiados intentos fallidos.')).toBeTruthy()

@@ -120,8 +120,8 @@ const ACCOUNT = accountIdOf(1, 'GENERAL_CASH')
 const chooseCash = (user: ReturnType<typeof userEvent.setup>, editor: HTMLElement, index: number) =>
   user.selectOptions(within(editor).getAllByLabelText(/^Cuenta/)[index], ACCOUNT)
 
-describe('pantalla de caja', () => {
-  it('encabezado, estado, indicadores, tabla de la maqueta y "Cobrar" deshabilitado con la caja cerrada', async () => {
+describe('cash register screen', () => {
+  it('header, status, indicators, mockup table and "Cobrar" disabled with the register closed', async () => {
     setup()
     expect(await screen.findByRole('heading', { level: 1, name: 'Caja' })).toBeTruthy()
     expect(screen.getByText('Abre tu turno, cobra en el mostrador y cuadra el efectivo.')).toBeTruthy()
@@ -132,16 +132,16 @@ describe('pantalla de caja', () => {
     expect(screen.getByPlaceholderText('Buscar factura o cliente')).toBeTruthy()
     const r = await row('FAC-900001')
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Factura', 'Cliente', 'Total', 'Saldo pendiente', 'Acción'])
-    const cobrar = within(r).getByRole('button', { name: 'Cobrar' }) as HTMLButtonElement
-    expect(cobrar.disabled).toBe(true)
-    expect(cobrar.title).toBe(OPEN_FIRST)
+    const collectButton = within(r).getByRole('button', { name: 'Cobrar' }) as HTMLButtonElement
+    expect(collectButton.disabled).toBe(true)
+    expect(collectButton.title).toBe(OPEN_FIRST)
     await waitFor(() => expect(indicator('Facturas pendientes')).toBe('13'))
     expect(indicator('Cobros del turno')).toBe('RD$ 0.00')
     for (const demo of [/modo demostración/i, /Simular cobro/, /Recibo de demostración/, /Simulación temporal/]) expect(screen.queryByText(demo)).toBeNull()
     expect(screen.queryByText(MOCK_BADGE)).toBeNull()
   })
 
-  it('búsqueda con debounce', async () => {
+  it('debounced search', async () => {
     const { user, router } = setup()
     await row('FAC-900001')
     await user.type(screen.getByPlaceholderText('Buscar factura o cliente'), 'Báez')
@@ -150,7 +150,7 @@ describe('pantalla de caja', () => {
     expect(screen.getByText('FAC-900012')).toBeTruthy()
   })
 
-  it('flujo completo: abrir → cobrar con varios medios y cambio → recibo → historial → arqueo y cierre', async () => {
+  it('full flow: open → collect with several payment methods and change → receipt → history → cash count and close', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined)
     const { user } = setup()
     await openCash(user)
@@ -222,7 +222,7 @@ describe('pantalla de caja', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('diferencia cero en verde y sin notas obligatorias', async () => {
+  it('zero difference in green and without required notes', async () => {
     const { user } = setup()
     await openCash(user, '500')
     await user.click(screen.getByRole('button', { name: 'Arqueo y cierre' }))
@@ -234,7 +234,7 @@ describe('pantalla de caja', () => {
     expect(await screen.findByRole('article', { name: CLOSING_TITLE })).toBeTruthy()
   })
 
-  it('cobro 409: aviso, relectura y clave nueva; 504: reintento con la misma clave', async () => {
+  it('collection 409: notice, refetch and new key; 504: retry with the same key', async () => {
     const { user } = setup()
     await openCash(user)
     const keys: string[] = []
@@ -259,7 +259,7 @@ describe('pantalla de caja', () => {
     expect(keys[2]).toBe(keys[1])
   })
 
-  it('"Cobrar" abre un modal: foco en el primer campo, Escape lo cierra sin cobrar y el foco vuelve al botón', async () => {
+  it('"Cobrar" opens a modal: focus on the first field, Escape closes it without collecting and the focus returns to the button', async () => {
     const { user } = setup()
     await openCash(user)
     const editor = await startCollection(user)
@@ -277,7 +277,7 @@ describe('pantalla de caja', () => {
     expect(screen.getByText(NO_COLLECTIONS)).toBeTruthy()
   })
 
-  it('cierre 409: aviso y relectura; 504: reintento con la misma clave', async () => {
+  it('close 409: notice and refetch; 504: retry with the same key', async () => {
     const { user } = setup()
     await openCash(user, '0')
     const keys: string[] = []
@@ -304,7 +304,7 @@ describe('pantalla de caja', () => {
     expect(keys[2]).toBe(keys[1])
   })
 
-  it('con el mock activo: "Datos de prueba"; las facturas son las de cuentas por cobrar, con enlace a su ficha', async () => {
+  it('with the mock on: "Datos de prueba"; the invoices are the receivables ones, with a link to their detail page', async () => {
     vi.stubEnv('VITE_MOCK_CASH', 'true')
     vi.stubEnv('VITE_FEATURE_RECEIVABLES', 'true')
     setup()
@@ -320,8 +320,8 @@ function advanceTo(iso: string) {
   act(() => { document.dispatchEvent(new Event('visibilitychange')) })
 }
 
-describe('duración del turno', () => {
-  it('al abrir: control deslizante y casilla sincronizados, hora de vencimiento y rango de 1 a 12', async () => {
+describe('shift duration', () => {
+  it('on opening: slider and input in sync, expiry time and a range from 1 to 12', async () => {
     const { user } = setup()
     await waitFor(() => expect(status().textContent).toBe('Caja cerrada'))
     await user.click(screen.getByRole('button', { name: 'Abrir caja' }))
@@ -344,7 +344,7 @@ describe('duración del turno', () => {
     await waitFor(() => expect(status().textContent).toMatch(/Vence hoy a las 10:03 a\. m\.$/))
   })
 
-  it('avisa 15 minutos antes y permite extender', async () => {
+  it('warns 15 minutes before and allows extending', async () => {
     const { user } = setup()
     await openCash(user)
     advanceTo('2026-12-23T19:40:00Z')
@@ -363,14 +363,14 @@ describe('duración del turno', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('al vencer: no se cobra, y tras el arqueo se puede abrir otro', async () => {
+  it('on expiry: no collecting, and after the cash count another shift can be opened', async () => {
     const { user } = setup()
     await openCash(user)
     advanceTo('2026-12-24T14:00:00Z')
     expect(await screen.findByText(EXPIRED_NOTICE)).toBeTruthy()
     expect(screen.getByText(/^Turno vencido, pendiente de arqueo · CAJ-000003 .* · Venció ayer a las 4:03 p\. m\.$/)).toBeTruthy()
-    const cobrar = within(await row('FAC-900001')).getByRole('button', { name: 'Cobrar' }) as HTMLButtonElement
-    expect([cobrar.disabled, cobrar.title]).toEqual([true, COUNT_FIRST])
+    const collectButton = within(await row('FAC-900001')).getByRole('button', { name: 'Cobrar' }) as HTMLButtonElement
+    expect([collectButton.disabled, collectButton.title]).toEqual([true, COUNT_FIRST])
     await user.click(screen.getByRole('button', { name: COUNT_LABEL }))
     const dialog = screen.getByRole('dialog', { name: CLOSE_TITLE })
     await user.type(within(dialog).getByLabelText(/^Efectivo/), '2000')
@@ -380,7 +380,7 @@ describe('duración del turno', () => {
     await openCash(user)
   })
 
-  it('si vence con el cobro a medias: el servidor lo rechaza y se explica', async () => {
+  it('if it expires halfway through a collection: the server rejects it and it is explained', async () => {
     const { user } = setup()
     await openCash(user)
     const editor = await startCollection(user)
@@ -393,8 +393,8 @@ describe('duración del turno', () => {
   })
 
   it.each([
-    ['vencido', new Date(NOW.getTime() - 60_000), true], ['sin vencimiento', null, true], ['vigente', new Date(NOW.getTime() + 60_000), false],
-  ])('OWNER ante el turno ajeno %s', async (_name, expiresAt, allowed) => {
+    ['expired', new Date(NOW.getTime() - 60_000), true], ['without expiry', null, true], ['still valid', new Date(NOW.getTime() + 60_000), false],
+  ])("OWNER facing someone else's shift %s", async (_name, expiresAt, allowed) => {
     const id = addOtherOpenSession(1, new Date(NOW.getTime() - 9 * 3_600_000), expiresAt)
     const { user } = setup(`/cash/sessions/${id}`, OWNER)
     await screen.findByText(`Cajero: ${OTHER_CASHIER}`)
@@ -412,7 +412,7 @@ describe('duración del turno', () => {
     expect(screen.queryByRole('button', { name: COUNT_LABEL })).toBeNull()
   })
 
-  it('ACCOUNTANT ve "Vencido" en el historial, pero no puede hacer el arqueo', async () => {
+  it('ACCOUNTANT sees "Vencido" in the history, but cannot do the cash count', async () => {
     const id = addOtherOpenSession(1, new Date(NOW.getTime() - 9 * 3_600_000), new Date(NOW.getTime() - 60_000))
     const { router } = setup('/cash/sessions', ACCOUNTANT)
     expect(await screen.findByText('Vencido')).toBeTruthy()
@@ -422,8 +422,8 @@ describe('duración del turno', () => {
   })
 })
 
-describe('historial de turnos y permisos', () => {
-  it('CASHIER: ve sus turnos, con el cerrado previo y su diferencia negativa', async () => {
+describe('shift history and permissions', () => {
+  it('CASHIER: sees their shifts, with the previously closed one and its negative difference', async () => {
     setup('/cash/sessions')
     const r = (await screen.findByText('CAJ-000001')).closest('tr') as HTMLElement
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent))
@@ -434,7 +434,7 @@ describe('historial de turnos y permisos', () => {
     expect(screen.getByLabelText('Estado')).toBeTruthy()
   })
 
-  it('ACCOUNTANT: el menú lleva al historial, que ve; no abre caja', async () => {
+  it('ACCOUNTANT: the menu leads to the history, which they can see; they do not open a register', async () => {
     setup('/cash/sessions', ACCOUNTANT)
     expect(await screen.findByText('CAJ-000001')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Caja' }).getAttribute('href')).toBe('/cash/sessions')
@@ -442,7 +442,7 @@ describe('historial de turnos y permisos', () => {
     expect(screen.queryByRole('button', { name: 'Abrir caja' })).toBeNull()
   })
 
-  it('ACCOUNTANT en /cash: va al historial, sin abrir ni cobrar', async () => {
+  it('ACCOUNTANT at /cash: goes to the history, without opening or collecting', async () => {
     const { router } = setup('/cash', ACCOUNTANT)
     await waitFor(() => expect(router.state.location.pathname).toBe('/cash/sessions'))
     expect(await screen.findByText('CAJ-000001')).toBeTruthy()
@@ -450,14 +450,14 @@ describe('historial de turnos y permisos', () => {
     expect(screen.queryByRole('button', { name: 'Cobrar' })).toBeNull()
   })
 
-  it('CASHIER: sin filtro "Cajero"; solo ve sus turnos', async () => {
+  it('CASHIER: no "Cajero" filter; only sees their own shifts', async () => {
     setup('/cash/sessions')
     expect(await screen.findByText('CAJ-000001')).toBeTruthy()
     expect(screen.queryByLabelText(CASHIER_FILTER)).toBeNull()
     expect(screen.queryByText(OTHER_CASHIER)).toBeNull()
   })
 
-  it('ACCOUNTANT: filtra por cajero y abre el detalle de un turno ajeno sin acciones', async () => {
+  it("ACCOUNTANT: filters by cashier and opens the detail of someone else's shift without actions", async () => {
     const { user } = setup('/cash/sessions', ACCOUNTANT)
     expect(await screen.findByRole('cell', { name: OTHER_CASHIER })).toBeTruthy()
     const filter = await screen.findByLabelText(CASHIER_FILTER)
@@ -471,7 +471,7 @@ describe('historial de turnos y permisos', () => {
     expect(screen.queryByRole('link', { name: GO_TO_CASH })).toBeNull()
   })
 
-  it('OWNER: opera la caja y ve los turnos de todos con el filtro de cajero', async () => {
+  it("OWNER: operates the register and sees everyone's shifts with the cashier filter", async () => {
     const { user } = setup('/cash', OWNER)
     expect((await screen.findByRole('link', { name: 'Caja' })).getAttribute('href')).toBe('/cash')
     await openCash(user)
@@ -483,26 +483,26 @@ describe('historial de turnos y permisos', () => {
     expect(await screen.findByRole('link', { name: GO_TO_CASH })).toBeTruthy()
   })
 
-  it('detalle: un turno ajeno (404) o inexistente es "Turno no encontrado"', async () => {
+  it('detail: someone else\'s shift (404) or a missing one is "Turno no encontrado"', async () => {
     setup(`/cash/sessions/${crypto.randomUUID()}`)
     expect(await screen.findByRole('heading', { level: 1, name: SESSION_NOT_FOUND })).toBeTruthy()
   })
 
-  it('VIEWER: no ve el módulo', async () => {
+  it('VIEWER: does not see the module', async () => {
     setup('/cash/sessions', VIEWER)
     expect(await screen.findByRole('heading', { name: 'Sin acceso' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Caja' })).toBeNull()
   })
 
-  it('con el flag apagado: "Página no encontrada"', async () => {
+  it('with the flag off: "Página no encontrada"', async () => {
     vi.stubEnv('VITE_FEATURE_CASH', 'false')
     setup('/cash')
     expect(await screen.findByText('Página no encontrada')).toBeTruthy()
   })
 })
 
-describe('contrato con el backend', () => {
-  it('GET /current: el 404 es la caja cerrada, sin error ni aviso', async () => {
+describe('contract with the backend', () => {
+  it('GET /current: a 404 is a closed register, without error or notice', async () => {
     setup()
     await waitFor(() => expect(status().textContent).toBe('Caja cerrada'))
     await row('FAC-900001')
@@ -511,13 +511,13 @@ describe('contrato con el backend', () => {
     expect((screen.getByRole('button', { name: 'Abrir caja' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it.each([403, 503])('GET /current: un %i se muestra como error', async (code) => {
+  it.each([403, 503])('GET /current: a %i is shown as an error', async (code) => {
     setup('/cash', CASHIER, [http.get(apiUrl('/companies/1/cash-sessions/current'), () => fail(code))])
     expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Abrir caja' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('cuerpos exactos con null e Idempotency-Key en abrir, cobrar y cerrar', async () => {
+  it('exact bodies with null and Idempotency-Key when opening, collecting and closing', async () => {
     const seen: { path: string; key: string | null; body: unknown }[] = []
     const capture = ({ request }: { request: Request }) => {
       void request.clone().json().then((body) => seen.push({ path: new URL(request.url).pathname, key: request.headers.get('Idempotency-Key'), body }))
@@ -557,7 +557,7 @@ describe('contrato con el backend', () => {
     expect(seen[2].body).toStrictEqual({ countedCash: '1500.00', notes: null, version: 1 })
   })
 
-  it('cobro: actualiza la caché de la factura con la respuesta e invalida facturas y cuentas por cobrar', async () => {
+  it('collection: updates the invoice cache with the response and invalidates invoices and receivables', async () => {
     let invoiceReads = 0
     const { user, store } = setup()
     server.use(http.get(apiUrl('/companies/1/invoices/:id'), () => {
@@ -580,7 +580,7 @@ describe('contrato con el backend', () => {
     sub.unsubscribe()
   })
 
-  it('409 al abrir: ya hay un turno abierto en otra pestaña → se muestra ese turno', async () => {
+  it('409 on opening: there is already a shift open in another tab → that shift is shown', async () => {
     const { user } = setup()
     await waitFor(() => expect(status().textContent).toBe('Caja cerrada'))
     await direct('POST', '/cash-sessions', { openingFloat: '750.00', durationHours: 10 })
@@ -593,7 +593,7 @@ describe('contrato con el backend', () => {
     expect(await screen.findByText(ALREADY_OPEN)).toBeTruthy()
   })
 
-  it('409 al cobrar con el turno cerrado en otra pestaña → "Caja cerrada" con aviso', async () => {
+  it('409 on collecting with the shift closed in another tab → "Caja cerrada" with a notice', async () => {
     const { user } = setup()
     await openCash(user, '0')
     const editor = await startCollection(user)
@@ -606,7 +606,7 @@ describe('contrato con el backend', () => {
     expect(screen.queryByRole('dialog', { name: 'Registrar cobro' })).toBeNull()
   })
 
-  it('409 al cobrar una factura saldada en otra pestaña → se cierra el editor con "Esta factura ya fue saldada"', async () => {
+  it('409 on collecting an invoice settled in another tab → the editor closes with "Esta factura ya fue saldada"', async () => {
     const { user } = setup()
     await openCash(user)
     const editor = await startCollection(user)
@@ -621,7 +621,7 @@ describe('contrato con el backend', () => {
     expect(status().textContent).toMatch(/^Caja abierta/)
   })
 
-  it('409 al cobrar con la factura cambiada → el editor sigue con el saldo y la versión nuevos', async () => {
+  it('409 on collecting with the invoice changed → the editor stays with the new balance and version', async () => {
     const keys: string[] = []
     const bodies: { invoiceVersion: number }[] = []
     const { user } = setup()
@@ -648,8 +648,8 @@ describe('contrato con el backend', () => {
   })
 })
 
-describe('ventas y devoluciones de contado', () => {
-  it('lista las que cambiaron el efectivo del turno y nada si no hay', () => {
+describe('cash sales and refunds', () => {
+  it("lists the ones that changed the shift's cash, and nothing if there are none", () => {
     const session = { sales: [{ number: 'FAC-000009', customerName: 'Ana', amount: '590.00' }], refunds: [] } as unknown as CashSessionDetail
     render(<CashDocuments session={session} />)
     expect(screen.getByRole('list', { name: CASH_SALES_TITLE }).textContent).toBe('FAC-000009AnaRD$ 590.00')
