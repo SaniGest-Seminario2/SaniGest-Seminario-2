@@ -31,7 +31,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 /**
- * Flujo real: cliente → [Company: GrpcAuthenticationInterceptor + CurrentUserResolver] → [User Service falso].
+ * Real flow: client → [Company: GrpcAuthenticationInterceptor + CurrentUserResolver] → [fake User Service].
  */
 class CurrentUserResolverGrpcIntegrationTest {
 
@@ -82,7 +82,7 @@ class CurrentUserResolverGrpcIntegrationTest {
 
     @Test
     void reportsDeadlineExceededWhenUserServiceDoesNotAnswer() throws Exception {
-        var userService = userService(observer -> { /* nunca responde */ });
+        var userService = userService(observer -> { /* never responds */ });
 
         try (var users = start(userService.bindService())) {
             var error = assertThrows(StatusRuntimeException.class,
@@ -91,7 +91,7 @@ class CurrentUserResolverGrpcIntegrationTest {
         }
     }
 
-    /** Llama a un servicio de Company de prueba que solo resuelve la identidad y la devuelve como ownerId. */
+    /** Calls a test Company service that only resolves the identity and returns it as ownerId. */
     private static CompanyResponse callCompany(int userServicePort, Duration timeout) throws Exception {
         try (var userChannel = new GrpcClient("localhost:" + userServicePort, InsecureChannelCredentials.create());
              var company = start(ServerInterceptors.intercept(

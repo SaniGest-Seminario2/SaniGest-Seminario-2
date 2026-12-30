@@ -32,8 +32,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * Endpoints REST de consulta y administración de empresa, miembros e invitaciones contra un Company Service gRPC
- * simulado: forma de la solicitud, reenvío del header Authorization, correlación, mapeo de respuestas y errores.
+ * REST endpoints for querying and administering company, members and invitations against a simulated gRPC
+ * Company
+ * Service: form of the request, forwarding of the Authorization header, correlation, mapping of responses and
+ * errors.
  */
 class CompanyManagementGatewayControllersTest {
 
@@ -81,7 +83,7 @@ class CompanyManagementGatewayControllersTest {
         server.close();
     }
 
-    // --- Autenticación y forma ------------------------------------------------------------------------------------
+    // --- Authentication and form ------------------------------------------------------------------------------------
 
     @ParameterizedTest
     @CsvSource({
@@ -115,7 +117,7 @@ class CompanyManagementGatewayControllersTest {
         assertTrue(received.isEmpty());
     }
 
-    // --- Usuario autenticado ------------------------------------------------------------------------------------
+    // --- Authenticated user ------------------------------------------------------------------------------------
 
     @Test
     void myCompaniesAreMappedAndTheOriginalAuthorizationIsForwarded() {
@@ -140,7 +142,7 @@ class CompanyManagementGatewayControllersTest {
             .jsonPath("$.data[0].token").doesNotExist();
     }
 
-    // --- Empresa activa ---------------------------------------------------------------------------------------
+    // --- Active company ---------------------------------------------------------------------------------------
 
     @Test
     void companyMembershipAndPermissions() {
@@ -209,7 +211,7 @@ class CompanyManagementGatewayControllersTest {
         assertEquals(1, received.size());
     }
 
-    // --- Miembros -------------------------------------------------------------------------------------------
+    // --- Members -------------------------------------------------------------------------------------------
 
     @Test
     void listMembersMapsQueryParametersAndPagination() {
@@ -287,7 +289,7 @@ class CompanyManagementGatewayControllersTest {
         assertEquals(1, received.size());
     }
 
-    // --- Invitaciones ------------------------------------------------------------------------------------------
+    // --- Invitations ------------------------------------------------------------------------------------------
 
     @Test
     void invitationListGetRevokeAndResend() {
@@ -312,7 +314,7 @@ class CompanyManagementGatewayControllersTest {
         assertEquals(4, received.size());
     }
 
-    // --- Errores y correlación ---------------------------------------------------------------------------------
+    // --- Errors and correlation ---------------------------------------------------------------------------------
 
     @ParameterizedTest
     @CsvSource({
@@ -325,7 +327,7 @@ class CompanyManagementGatewayControllersTest {
             .expectBody().jsonPath("$.success").isEqualTo(false);
     }
 
-    // --- Rechazo por el destinatario -----------------------------------------------------------------------------
+    // --- Declined by the recipient -----------------------------------------------------------------------------
 
     @Test
     void recipientDeclinesWithoutBodyAndOnlyMetadataIsReturned() {
@@ -382,7 +384,7 @@ class CompanyManagementGatewayControllersTest {
         assertEquals(unsafe, receivedCorrelation.get(1));
     }
 
-    // --- Utilidades ------------------------------------------------------------------------------------------
+    // --- Utilities ------------------------------------------------------------------------------------------
 
     private final List<String> calls = Collections.synchronizedList(new ArrayList<>());
 
@@ -397,7 +399,7 @@ class CompanyManagementGatewayControllersTest {
     private MembershipResponse membership() {
         var builder = MembershipResponse.newBuilder().setMembershipId(MEMBERSHIP).setCompanyId(10).setUserId(USER)
             .setStatus(MembershipStatus.MEMBERSHIP_STATUS_ACTIVE).setJoinedAt(T0);
-        // Número de enum que este Gateway no conoce (contrato más nuevo en el servicio).
+        // Enum number that this Gateway does not know (a newer contract in the service).
         return (responseRole.get() == CompanyRole.UNRECOGNIZED ? builder.setRoleValue(99) : builder.setRole(responseRole.get()))
             .build();
     }

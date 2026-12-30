@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Facturas recibidas contra un Purchasing Service gRPC simulado: traducción y forma. */
+/** Received invoices against a simulated gRPC Purchasing Service: translation and form. */
 class ReceivedInvoiceGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";

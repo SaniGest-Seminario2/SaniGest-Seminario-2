@@ -24,7 +24,7 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- Versiones con parches de seguridad de librerías indirectas; se quitan cuando Spring traiga una igual o posterior. -->
+            <!-- Versions with security patches of transitive libraries; they are removed when Spring brings an equal or later one. -->
             <dependency>
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
@@ -65,7 +65,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
-        <!-- Health/liveness/readiness para Docker. Exposicion limitada en config-data/billing-service.yml. -->
+        <!-- Health/liveness/readiness for Docker. Limited exposure in config-data/billing-service.yml. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
@@ -132,13 +132,13 @@
             <artifactId>security</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
-        <!-- Caché Redis (fail-open); NoOp si sanigest.cache.enabled=false. -->
+        <!-- Redis cache (fail-open); NoOp if sanigest.cache.enabled=false. -->
         <dependency>
             <groupId>com.sanigest</groupId>
             <artifactId>cache</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
-        <!-- Transactional Outbox: movimientos de stock hacia Catalog Service por Kafka. -->
+        <!-- Transactional Outbox: stock movements to Catalog Service over Kafka. -->
         <dependency>
             <groupId>com.sanigest</groupId>
             <artifactId>outbox</artifactId>
@@ -149,13 +149,13 @@
             <artifactId>inventory-event-contract</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
-        <!-- Factura emitida, para el correo al cliente (Notification Service). -->
+        <!-- Issued invoice, for the email to the customer (Notification Service). -->
         <dependency>
             <groupId>com.sanigest</groupId>
             <artifactId>billing-event-contract</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
-        <!-- Pagos a proveedores (Purchasing Service), para ingresos y egresos. -->
+        <!-- Supplier payments (Purchasing Service), for income and expenses. -->
         <dependency>
             <groupId>com.sanigest</groupId>
             <artifactId>purchasing-event-contract</artifactId>

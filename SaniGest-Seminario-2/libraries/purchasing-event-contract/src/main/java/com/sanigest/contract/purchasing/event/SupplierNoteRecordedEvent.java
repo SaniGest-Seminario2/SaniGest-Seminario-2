@@ -8,11 +8,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Nota de crédito o débito de un proveedor sobre un documento registrado: lo que baja o sube su costo. Va por el mismo topic
- * que {@link PurchaseRecordedEvent}, con la misma clave de partición. Lleva el tipo y la categoría del documento: el
- * consumidor no necesita que la compra haya llegado. Deduplica por {@code eventId}.
+ * A supplier's credit or debit note on a recorded document: what lowers or raises its cost. It goes through the same topic
+ * as {@link PurchaseRecordedEvent}, with the same partition key. It carries the document's type and category: the consumer
+ * does not need the purchase to have arrived. It deduplicates by {@code eventId}.
  *
- * <p>Sin datos del proveedor. Importes positivos, como texto decimal con dos decimales: el sentido lo da {@code kind}.
+ * <p>No supplier data. Positive amounts, as decimal text with two decimals: {@code kind} gives the direction.
  */
 public record SupplierNoteRecordedEvent(
     UUID eventId,
@@ -28,14 +28,14 @@ public record SupplierNoteRecordedEvent(
     public static final int EVENT_VERSION = 1;
     public static final String LOGICAL_NAME = EVENT_TYPE + ".v" + EVENT_VERSION;
 
-    /** {@code CREDIT} baja el costo del documento; {@code DEBIT} lo sube. */
+    /** {@code CREDIT} lowers the document's cost; {@code DEBIT} raises it. */
     public enum Kind { CREDIT, DEBIT }
 
     /**
-     * @param net             importe sin ITBIS
-     * @param expenseCategory categoría del gasto; {@code null} fuera de {@code EXPENSE}
-     * @param extraCost       selectivo, otros impuestos y propina de la nota, y la parte de su ITBIS que la factura había
-     *                        llevado al costo; {@code null} en los eventos anteriores, que equivale a cero
+     * @param net             amount without ITBIS
+     * @param expenseCategory expense category; {@code null} outside {@code EXPENSE}
+     * @param extraCost the note's selective tax, other taxes and tip, and the part of its ITBIS that the invoice had
+     *                        taken to cost; {@code null} in earlier events, which means zero
      */
     public record Data(
         UUID noteId,
@@ -82,7 +82,7 @@ public record SupplierNoteRecordedEvent(
             EVENT_VERSION, occurredAt, PurchaseRecordedEvent.AGGREGATE_TYPE, data.purchaseId().toString(), data);
     }
 
-    /** Clave de partición: la empresa, como sus compras. */
+    /** Partition key: the company, like its purchases. */
     public String partitionKey() {
         return Long.toString(data.companyId());
     }

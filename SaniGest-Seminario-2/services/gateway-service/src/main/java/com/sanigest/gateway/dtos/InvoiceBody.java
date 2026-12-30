@@ -4,11 +4,11 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Ficha de una factura. Dinero, cantidades y tasas son cadenas decimales; los opcionales sin valor son {@code null}.
- * {@code ncf} y {@code paymentStatus} son {@code null} en los borradores; {@code credited} es la suma de sus notas de crédito; {@code electronic}, si no es electrónica. {@code paymentMethod} y
- * {@code paymentAccount} (id) solo están en las de contado que los registraron. {@code isrWithheld} e
- * {@code itbisWithheld} es lo que retuvo el cliente en sus cobros; {@code quote}, la cotización de la que salió, y
- * {@code recurringInvoiceId}, la factura recurrente que la creó. {@code taxes} está dentro del total.
+ * An invoice's record. Money, quantities and rates are decimal strings; optional ones without a value are {@code null}.
+ * {@code ncf} and {@code paymentStatus} are {@code null} in drafts; {@code credited} is the sum of its credit notes; {@code electronic}, if it is not electronic. {@code paymentMethod} and
+ * {@code paymentAccount} (id) are only in cash ones that recorded them. {@code isrWithheld} and
+ * {@code itbisWithheld} is what the customer withheld in their payments; {@code quote}, the quote it came from, and
+ * {@code recurringInvoiceId}, the recurring invoice that created it. {@code taxes} is inside the total.
  */
 public record InvoiceBody(
     String id,
@@ -48,7 +48,7 @@ public record InvoiceBody(
     SaleTaxesBody taxes
 ) {
 
-    /** Sin NCF, documento, notas ni importes: un log accidental no debe registrar datos fiscales. */
+    /** Without NCF, document, notes or amounts: an accidental log must not record fiscal data. */
     @Override
     public String toString() {
         return "InvoiceBody[id=" + id + ", status=" + status + "]";

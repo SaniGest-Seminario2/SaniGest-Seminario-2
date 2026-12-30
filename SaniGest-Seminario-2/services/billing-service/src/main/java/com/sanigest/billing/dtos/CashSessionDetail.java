@@ -7,6 +7,6 @@ import com.sanigest.billing.entity.CashSession;
 
 import java.util.List;
 
-/** Turno con sus cobros, sus ventas de contado y sus devoluciones en efectivo, del más reciente al más antiguo. */
+/** Shift with its collections, its cash sales and its cash refunds, from most recent to oldest. */
 public record CashSessionDetail(CashSession session, List<CashCollection> collections, List<Invoice> sales,
         List<CreditNote> refunds) {}

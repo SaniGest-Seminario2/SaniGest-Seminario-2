@@ -1,4 +1,4 @@
 package com.sanigest.company.dtos;
 
-/** Quién firma los recordatorios de cobro automáticos de una empresa. */
+/** Who signs a company's automatic payment reminders. */
 public record ReminderSenderView(String displayName, String email, String taxId) {}

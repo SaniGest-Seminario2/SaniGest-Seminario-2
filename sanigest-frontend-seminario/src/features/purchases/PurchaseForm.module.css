@@ -1,5 +1,5 @@
 /* `.factura-panel`, `.factura-general`, `.factura-seccion`, `.factura-articulo`, `.factura-notas`, `.factura-totales`,
-   `.factura-total`, `.proveedor-seccion`, `#aviso-compra` y `.modal-acciones` de la maqueta (styles/main.css). */
+   `.factura-total`, `.proveedor-seccion`, `#aviso-compra` and `.modal-acciones` of the mockup (styles/main.css). */
 .panel {
   --panel-padding: 28px;
   padding: var(--panel-padding);
@@ -28,7 +28,7 @@
 .grid > div {
   gap: 8px;
 }
-/* `.factura-seccion` (con `#editor-compra .factura-seccion { margin-top: 24px }`). */
+/* `.factura-seccion` (with `#editor-compra .factura-seccion { margin-top: 24px }`). */
 .sectionHeader {
   display: flex;
   align-items: center;
@@ -69,7 +69,7 @@
 .notes textarea {
   resize: vertical;
 }
-/* `.factura-totales` y `.factura-total`. */
+/* `.factura-totales` and `.factura-total`. */
 .totals {
   max-width: 420px;
   margin: 16px 0 0 auto;

@@ -24,12 +24,13 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta cuentas por cobrar: identidad del actor (User Service) y autorización (Company Service) <b>fuera</b> de la
- * transacción; después delega en {@link ReceivableService}.
+ * Orchestrates accounts receivable: actor identity (User Service) and authorization (Company Service) <b>outside</b>
+ * the transaction; then it delegates to {@link ReceivableService}.
  * <p>
- * <b>Permisos</b>: listado y ficha {@code RECEIVABLES_READ}; el historial de cobros de la ficha, además
- * {@code PAYMENTS_READ} (sin él la ficha llega sin cobros, no se rechaza); registrar un cobro {@code PAYMENTS_CREATE}
- * (OWNER, ADMIN y CASHIER). La autorización remota no es atómica con la escritura (igual que en facturas).
+ * <b>Permissions</b>: list and record {@code RECEIVABLES_READ}; the record's collection history, also
+ * {@code PAYMENTS_READ} (without it the record comes without collections, it is not rejected); recording a collection
+ * {@code PAYMENTS_CREATE} (OWNER, ADMIN and CASHIER). The remote authorization is not atomic with the write (same as
+ * in invoices).
  */
 @Component
 public class ReceivableFacade {
@@ -60,19 +61,19 @@ public class ReceivableFacade {
         return service.list(query, mapper);
     }
 
-    /** Antigüedad de saldos por cliente. */
+    /** Aging of balances per customer. */
     public CustomerAgingPage byCustomer(ReceivableQuery query, String authorization) {
         permissions.requirePermission(query.companyId(), READ, authorization);
         return service.byCustomer(query);
     }
 
-    /** Saldo pendiente de varios clientes (columna del listado de clientes). */
+    /** Outstanding balance of several customers (column of the customer list). */
     public List<CustomerBalance> balances(long companyId, List<UUID> customerIds, String authorization) {
         permissions.requirePermission(companyId, READ, authorization);
         return service.balances(companyId, customerIds);
     }
 
-    /** Una sola llamada a Company Service decide la ficha y el historial. */
+    /** A single call to Company Service decides the record and the history. */
     public ReceivableDetail get(long companyId, UUID invoiceId, String authorization) {
         var granted = permissions.grantedPermissions(companyId, Set.of(READ, PAYMENTS_READ), authorization);
         CompanyPermissionClient.require(granted, READ);
@@ -80,8 +81,8 @@ public class ReceivableFacade {
     }
 
     /**
-     * Registra un cobro. Una clave ya usada devuelve el cobro existente (y el estado actual de la factura) sin volver a
-     * validar. Si dos envíos con la misma clave compiten, el segundo devuelve el del primero.
+     * Records a collection. An already used key returns the existing collection (and the invoice's current status)
+     * without validating again. If two submissions with the same key compete, the second one returns the first one's.
      */
     public PaymentResult register(RegisterPaymentCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);

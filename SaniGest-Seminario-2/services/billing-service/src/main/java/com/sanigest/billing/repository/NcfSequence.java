@@ -18,17 +18,17 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Secuencia de NCF por empresa y serie ({@link #SERIES}) en {@code ncf_sequences} (db/invoices.sql): mismo
- * mecanismo atómico que {@link InvoiceNumberSequence}. Se consume solo al emitir; si la transacción se revierte, el NCF
- * no se gasta. El índice único {@code uk_invoices_company_ncf} es la garantía final.
+ * NCF sequence per company and series ({@link #SERIES}) in {@code ncf_sequences} (db/invoices.sql): same atomic
+ * mechanism as {@link InvoiceNumberSequence}. It is consumed only when issuing; if the transaction is rolled back, the
+ * NCF is not spent. The unique index {@code uk_invoices_company_ncf} is the final guarantee.
  * <p>
- * Rango autorizado y vencimiento (DGII): los carga la empresa ({@link #setRange}). Sin rango, o fuera de él, emitir se
- * rechaza.
+ * Authorized range and expiry (DGII): the company loads them ({@link #setRange}). Without a range, or outside it,
+ * issuing is rejected.
  */
 @Repository
 public class NcfSequence {
 
-    /** Tradicionales ({@code B}, 8 dígitos) y electrónicas ({@code E}, 10 dígitos). */
+    /** Traditional ({@code B}, 8 digits) and electronic ({@code E}, 10 digits). */
     public static final List<String> SERIES = List.of("B01", "B02", "B04", "B14", "B15", "E31", "E32", "E34", "E44",
         "E45");
 
@@ -50,22 +50,23 @@ public class NcfSequence {
         this.entityManager = entityManager;
     }
 
-    /** El siguiente de una factura. */
+    /** The next one for an invoice. */
     @Transactional(propagation = Propagation.MANDATORY)
     public AssignedNcf next(long companyId, InvoiceReceiptType receiptType, boolean electronic, LocalDate issueDate) {
         return next(companyId, receiptType.series(electronic), issueDate);
     }
 
-    /** El siguiente de una nota de crédito. */
+    /** The next one for a credit note. */
     @Transactional(propagation = Propagation.MANDATORY)
     public String nextCreditNote(long companyId, boolean electronic, LocalDate issueDate) {
         return next(companyId, electronic ? "E34" : "B04", issueDate).value();
     }
 
     /**
-     * Debe ejecutarse en la transacción de la emisión.
+     * It must run in the issue's transaction.
      *
-     * @throws ServiceException INVALID_ARGUMENT si la serie no tiene rango, está agotada o vencida para {@code issueDate}
+     * @throws ServiceException INVALID_ARGUMENT if the series has no range, or is exhausted or expired for
+     * {@code issueDate}
      */
     private AssignedNcf next(long companyId, String series, LocalDate issueDate) {
         Object[] row = (Object[]) entityManager.createNativeQuery("""
@@ -78,7 +79,7 @@ public class NcfSequence {
         long value = ((Number) row[0]).longValue();
         Number rangeEnd = (Number) row[1];
         Object expiresOn = row[2];
-        // Un NCF fuera de lo autorizado no es válido ante la DGII.
+        // An NCF outside what was authorized is not valid for the DGII.
         if (rangeEnd == null) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, RANGE_REQUIRED.formatted(series));
         }
@@ -93,10 +94,10 @@ public class NcfSequence {
     }
 
     /**
-     * Carga el rango autorizado. El {@code INSERT} bloquea la fila: una emisión simultánea espera y usa el rango nuevo, y
-     * las ya confirmadas las ve la comprobación. Se puede corregir mientras no se emita dentro de él.
+     * Loads the authorized range. The {@code INSERT} locks the row: a simultaneous issue waits and uses the new range,
+     * and the check sees the already committed ones. It can be corrected as long as nothing is issued within it.
      *
-     * @throws ServiceException INVALID_ARGUMENT si {@code from} ya se emitió: un número nunca se repite
+     * @throws ServiceException INVALID_ARGUMENT if {@code from} was already issued: a number is never repeated
      */
     @Transactional
     public void setRange(long companyId, String series, long from, long to, LocalDate expiresOn) {
@@ -111,7 +112,7 @@ public class NcfSequence {
             .setParameter("end", to)
             .setParameter("expiresOn", expiresOn == null ? null : expiresOn.toString())
             .executeUpdate();
-        // Todos los de una serie tienen el mismo largo: el mayor como texto es el mayor como número.
+        // All those of a series have the same length: the highest as text is the highest as a number.
         var last = (String) entityManager.createNativeQuery(
                 """
                 SELECT max(ncf) FROM (SELECT company_id, ncf FROM invoices
@@ -140,13 +141,14 @@ public class NcfSequence {
     }
 
     /**
-     * Quita del rango números sin usar, por uno de sus dos extremos: así nunca queda un hueco que la emisión deba saltar.
+     * Removes unused numbers from the range, from one of its two ends: that way there is never a gap that issuing would
+     * have to skip.
      *
-     * @throws ServiceException INVALID_ARGUMENT si no están sin usar en el rango cargado
+     * @throws ServiceException INVALID_ARGUMENT if they are not unused in the loaded range
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void removeFromRange(long companyId, String series, long from, long to) {
-        // Bloqueada: una emisión simultánea espera y toma el número siguiente a los anulados.
+        // Locked: a simultaneous issue waits and takes the number that follows the voided ones.
         Stream<?> locked = entityManager.createNativeQuery("""
                 SELECT last_value, range_end FROM ncf_sequences
                 WHERE company_id = :companyId AND series = :series FOR UPDATE""")
@@ -174,7 +176,7 @@ public class NcfSequence {
             .executeUpdate();
     }
 
-    /** Todas las series, también las que aún no se han usado. */
+    /** Every series, including those not used yet. */
     @Transactional(readOnly = true)
     public List<FiscalSequence> list(long companyId) {
         List<?> rows = entityManager.createNativeQuery(

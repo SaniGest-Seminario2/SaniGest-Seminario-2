@@ -25,7 +25,7 @@ const t = translator('customers')
 const common = translator('common')
 const doc = translator('documents')
 
-/** Valores de `?tab=`; el primero es el que se abre por defecto y no aparece en la URL. */
+/** Values of `?tab=`; the first one is the one opened by default and does not appear in the URL. */
 const TABS = [
   { id: 'info', label: t('info') },
   { id: 'invoices', label: t('invoices') },
@@ -39,7 +39,7 @@ export function CustomerDetailRoute() {
   return <CustomersGuard need="read"><CustomerDetailPage key={customerId} id={customerId} /></CustomersGuard>
 }
 
-/** `#ficha-cliente` de la maqueta. */
+/** `#ficha-cliente` of the mockup. */
 function CustomerDetailPage({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { state } = useLocation()

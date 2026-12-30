@@ -20,12 +20,12 @@ import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
 
 /**
- * Contrato de descifrado que comparten Company Service (productor) y Notification Service (consumidor).
+ * Decryption contract shared by Company Service (producer) and Notification Service (consumer).
  * <p>
- * El vector conocido se generó <b>fuera</b> de {@link InvitationTokenCipher}, solo con {@code javax.crypto} y una
- * codificación del AAD escrita de forma independiente con {@code DataOutputStream}: si el formato cambiara
- * (orden de campos, codificación, Base64, tag), esta prueba fallaría aunque cifrar y descifrar con la misma
- * implementación siguiera funcionando. Todo el material es SOLO DE PRUEBA. No es una auditoría criptográfica.
+ * The known vector was generated <b>outside</b> {@link InvitationTokenCipher}, only with {@code javax.crypto} and
+ * an AAD encoding written independently with {@code DataOutputStream}: if the format changed (field order,
+ * encoding, Base64, tag), this test would fail even if encrypting and decrypting with the same implementation
+ * kept working. All the material is FOR TESTS ONLY. It is not a cryptographic audit.
  */
 class InvitationTokenDecryptionContractTest {
 
@@ -97,13 +97,13 @@ class InvitationTokenDecryptionContractTest {
 
     @Test
     void nonCanonicalBase64IsRejectedEvenIfTheJdkWouldDecodeIt() {
-        // Sin relleno: el decodificador del JDK lo acepta, pero no es lo que emite el productor.
+        // Without padding: the JDK decoder accepts it, but it is not what the producer emits.
         String unpadded = KAT_CIPHERTEXT.replace("=", "");
         assertReason(Reason.INVALID_CIPHERTEXT, KEY, with("AES-256-GCM", KAT_NONCE, unpadded), KAT_CONTEXT);
-        // URL-safe en lugar de estándar.
+        // URL-safe instead of standard.
         String urlSafe = KAT_CIPHERTEXT.replace('+', '-').replace('/', '_');
         assertReason(Reason.INVALID_CIPHERTEXT, KEY, with("AES-256-GCM", KAT_NONCE, urlSafe), KAT_CONTEXT);
-        // Con espacios.
+        // With spaces.
         assertReason(Reason.INVALID_NONCE, KEY, with("AES-256-GCM", " " + KAT_NONCE, KAT_CIPHERTEXT), KAT_CONTEXT);
     }
 
@@ -143,7 +143,7 @@ class InvitationTokenDecryptionContractTest {
             random.nextBytes(raw);
             assertTrue(InvitationTokenFormat.isWellFormed(Base64.getUrlEncoder().withoutPadding().encodeToString(raw)));
         }
-        // Último carácter con bits sobrantes distintos de cero: el JDK lo decodifica, pero no es canónico.
+        // Last character with non-zero leftover bits: the JDK decodes it, but it is not canonical.
         assertFalse(InvitationTokenFormat.isWellFormed(KAT_TOKEN.substring(0, 42) + "x"));
         assertFalse(InvitationTokenFormat.isWellFormed((String) null));
         assertFalse(InvitationTokenFormat.isWellFormed(""));

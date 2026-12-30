@@ -1,9 +1,9 @@
 package com.sanigest.purchasing.enums;
 
 /**
- * Estado del documento: un borrador se edita; un registro es inmutable (se corregirá con notas de crédito o anulaciones).
- * {@code OPENING_BALANCE} no es una compra de SaniGest: es lo que la empresa ya debía. Solo es cuenta por pagar; las
- * compras, el 606 y todo lo que lee registros filtran por {@code REGISTERED} y no lo ven.
+ * Status of the document: a draft can be edited; a registered one is immutable (it will be corrected with credit notes or
+ * voids). {@code OPENING_BALANCE} is not a SaniGest purchase: it is what the company already owed. It is only a payable;
+ * the purchases, the 606 and everything that reads registered documents filter by {@code REGISTERED} and do not see it.
  */
 public enum PurchaseStatus {
     DRAFT, REGISTERED, OPENING_BALANCE

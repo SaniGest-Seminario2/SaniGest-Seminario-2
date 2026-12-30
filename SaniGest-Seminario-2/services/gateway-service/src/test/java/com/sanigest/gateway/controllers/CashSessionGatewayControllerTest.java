@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Caja contra un Billing Service gRPC simulado: forma de las peticiones, respuestas y errores. */
+/** Cash register against a simulated gRPC Billing Service: form of the requests, responses and errors. */
 class CashSessionGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";
@@ -255,7 +255,7 @@ class CashSessionGatewayControllerTest {
             reply(observer, CashSessionStatus.CASH_SESSION_STATUS_OPEN);
         }
 
-        /** Devuelve la versión pedida, vencido y sin fecha, para comprobar que se traducen. */
+        /** Returns the requested version, expired and without a date, to check that they are translated. */
         @Override
         public void extendSession(ExtendSessionRequest request, StreamObserver<CashSessionResponse> observer) {
             if (failed(observer)) return;

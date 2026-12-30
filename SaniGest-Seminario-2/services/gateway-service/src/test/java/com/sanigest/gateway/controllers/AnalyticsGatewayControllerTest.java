@@ -22,7 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Analítica contra un Analytics Service gRPC simulado: parámetros, forma de la respuesta y errores. */
+/** Analytics against a simulated gRPC Analytics Service: parameters, response form and errors. */
 class AnalyticsGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";

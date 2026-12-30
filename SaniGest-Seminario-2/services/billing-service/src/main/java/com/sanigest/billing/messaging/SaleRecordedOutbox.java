@@ -19,8 +19,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Registra en el outbox, dentro de la transacción que emite la factura, la venta para analítica
- * ({@link SaleRecordedEvent}). Analytics Service la consume de forma asíncrona: la emisión no depende de él.
+ * Records in the outbox, within the transaction that issues the invoice, the sale for analytics
+ * ({@link SaleRecordedEvent}). Analytics Service consumes it asynchronously: issuing does not depend on it.
  */
 @Component
 public class SaleRecordedOutbox {
@@ -36,7 +36,7 @@ public class SaleRecordedOutbox {
         this.topic = topic;
     }
 
-    /** Llamar dentro de la transacción en la que {@code invoice} pasa a emitida, después del flush. */
+    /** Call it within the transaction in which {@code invoice} becomes issued, after the flush. */
     public void issued(Invoice invoice) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
             throw new IllegalStateException("Solo una factura emitida es una venta");
@@ -53,7 +53,7 @@ public class SaleRecordedOutbox {
             SaleRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
     }
 
-    /** Lo que una nota de crédito resta a la venta, por el mismo topic: llega después de ella. */
+    /** What a credit note subtracts from the sale, through the same topic: it arrives after it. */
     public void credited(CreditNote note) {
         var lines = note.getLines().stream().map(SaleRecordedOutbox::line).toList();
         var event = SaleCreditedEvent.of(clock.instant(), new SaleCreditedEvent.Data(note.getId(), note.getInvoiceId(),

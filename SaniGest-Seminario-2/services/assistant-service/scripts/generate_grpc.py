@@ -1,10 +1,10 @@
-"""Genera el código gRPC de Python desde los ``.proto`` del monorepo (no se versiona: ``app/grpc/generated/``).
+"""Generates the Python gRPC code from the monorepo's ``.proto`` files (not versioned: ``app/grpc/generated/``).
 
-    python scripts/generate_grpc.py [--proto-root RUTA]
+    python scripts/generate_grpc.py [--proto-root PATH]
 
-``--proto-root`` es la carpeta ``libraries`` del backend (por defecto, la del monorepo). Los ``.proto`` se copian a una
-carpeta temporal con la ruta del paquete ``app.grpc.generated`` y sus imports entre sí (``import "invoice.proto"``)
-ajustados a ella, para que los imports generados en Python sean absolutos.
+``--proto-root`` is the backend's ``libraries`` folder (by default, the monorepo's). The ``.proto`` files are copied to
+a temporary folder with the path of the ``app.grpc.generated`` package and their imports of each other (``import
+"invoice.proto"``) adjusted to it, so that the imports generated in Python are absolute.
 """
 
 import argparse
@@ -19,8 +19,8 @@ from grpc_tools import protoc
 SERVICE_DIR = Path(__file__).resolve().parents[1]
 PACKAGE = "app/grpc/generated"
 PROTOS = {
-    "assistant-contract": ["assistant.proto"],  # servidor (gateway -> assistant)
-    # Clientes: las consultas que usan las herramientas del asistente.
+    "assistant-contract": ["assistant.proto"],  # server (gateway -> assistant)
+    # Clients: the queries used by the assistant's tools.
     "company-contract": ["company.proto"],
     "customer-contract": ["customer.proto"],
     "catalog-contract": ["product.proto"],
@@ -34,7 +34,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--proto-root", type=Path, default=None)
     args = parser.parse_args()
-    # Por defecto, SaniGest-Seminario-2/libraries (este script vive en services/assistant-service/scripts).
+    # By default, SaniGest-Seminario-2/libraries (this script lives in services/assistant-service/scripts).
     proto_root = args.proto_root or SERVICE_DIR.parents[1] / "libraries"
 
     out = SERVICE_DIR / PACKAGE

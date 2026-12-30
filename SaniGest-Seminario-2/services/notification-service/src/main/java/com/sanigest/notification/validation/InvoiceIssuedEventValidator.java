@@ -24,23 +24,22 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Interpreta y valida {@code billing.invoice.issued} v1 ({@link InvoiceIssuedEvent}) tal como lo publica Billing
- * Service. Mismas reglas de lectura segura que {@link EventValidator} (árbol JSON, campo a campo, límites), del que
- * reutiliza el parser y los lectores.
+ * Parses and validates {@code billing.invoice.issued} v1 ({@link InvoiceIssuedEvent}) exactly as Billing Service publishes it.
+ * Same safe reading rules as {@link EventValidator} (JSON tree, field by field, limits), whose parser and readers it reuses.
  * <p>
- * Los opcionales ({@code ncf}, {@code dueDate}, {@code companyEmail}, {@code invoiceFooter}) pueden faltar o ser
- * {@code null}; en el fingerprint cuentan como texto vacío. {@code companyTaxId}, {@code electronic} y
- * {@code addedTaxes} se añadieron después: entran en el fingerprint solo si vienen, así el de los eventos anteriores no cambia.
+ * The optional ones ({@code ncf}, {@code dueDate}, {@code companyEmail}, {@code invoiceFooter}) may be missing or {@code null};
+ * in the fingerprint they count as empty text. {@code companyTaxId}, {@code electronic} and {@code addedTaxes} were added
+ * later: they enter the fingerprint only if they come, so that of earlier events does not change.
  */
 @Component
 public class InvoiceIssuedEventValidator implements IncomingEventValidator {
 
-    /** Servicio de origen del contrato (no se toma del mensaje). */
+    /** The contract's source service (it is not taken from the message). */
     public static final String SOURCE_SERVICE = "billing-service";
 
     /**
-     * Canonicalización v1 del fingerprint. Campos, en orden: eventId, eventType, eventVersion, occurredAt,
-     * aggregateType, aggregateId y los de {@code data} en el orden del contrato.
+     * Canonicalization v1 of the fingerprint. Fields, in order: eventId, eventType, eventVersion,
+     * occurredAt, aggregateType, aggregateId and those of {@code data} in the contract's order.
      */
     public static final String FINGERPRINT_LABEL = "sanigest:inbox:billing.invoice.issued.v1:fingerprint:v1";
 

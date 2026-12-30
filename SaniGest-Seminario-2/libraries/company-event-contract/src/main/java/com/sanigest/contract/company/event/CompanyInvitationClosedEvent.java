@@ -6,15 +6,15 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * La invitación llegó a un estado terminal (revocada, aceptada o rechazada): ningún correo pendiente de entrega para
- * ella sigue siendo útil.
+ * The invitation reached a terminal state (revoked, accepted or declined): no email pending delivery for it is still
+ * useful.
  *
- * <p>Se publica por el mismo topic que {@link CompanyInvitationCreatedEvent} y con la misma clave de partición
- * (invitationId). El cierre es definitivo, porque una invitación terminal nunca vuelve a PENDING y reincorporarse exige
- * una invitación nueva con otro id. Por eso el consumidor puede aplicarlo en cualquier orden respecto de los eventos de
- * entrega: uno que llegue después del cierre nace cancelado.
+ * <p>It is published to the same topic as {@link CompanyInvitationCreatedEvent} and with the same partition key
+ * (invitationId). The closing is final, because a terminal invitation never goes back to PENDING and rejoining requires
+ * a new invitation with another id. That is why the consumer can apply it in any order relative to the delivery
+ * events: one that arrives after the closing is born cancelled.
  *
- * <p>No lleva correo, token ni material cifrado.
+ * <p>It carries no email, token or encrypted material.
  */
 public record CompanyInvitationClosedEvent(
     UUID eventId,
@@ -30,7 +30,7 @@ public record CompanyInvitationClosedEvent(
     public static final int EVENT_VERSION = 1;
     public static final String LOGICAL_NAME = EVENT_TYPE + ".v" + EVENT_VERSION;
 
-    /** Motivo del cierre. Un valor desconocido para el consumidor se trata como mensaje inválido (cuarentena). */
+    /** Reason for the closing. A value unknown to the consumer is treated as an invalid message (quarantine). */
     public enum Reason { REVOKED, ACCEPTED, DECLINED }
 
     public record Data(UUID invitationId, long companyId, Reason reason) {

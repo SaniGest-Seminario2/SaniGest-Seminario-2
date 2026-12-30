@@ -21,7 +21,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  /* Por encima de la barra y sus menús (20) y por debajo del menú lateral en móvil (30). */
+  /* Above the bar and its menus (20) and below the side menu on mobile (30). */
   z-index: 24;
   width: min(420px, 100vw);
   display: flex;

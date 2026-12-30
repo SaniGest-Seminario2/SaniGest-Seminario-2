@@ -23,14 +23,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Aprovisiona y sincroniza la identidad local a partir de un access token ya validado (firma, emisor, audiencia,
- * tipo y algoritmo los comprueba {@code libraries/security} antes de llegar aquí).
+ * Provisions and synchronizes the local identity from an already validated access token (signature, issuer, audience,
+ * type and algorithm are checked by {@code libraries/security} before getting here).
  *
- * <p>Reglas, en este orden: la identidad es (issuer, subject), nunca el correo; el correo debe estar verificado; la
- * fila se bloquea ({@code FOR UPDATE}); si no existe se crea con el aprovisionamiento idempotente; si existe, primero
- * se valida el estado interno (una cuenta suspendida o desactivada no se reactiva ni se modifica); después se aplican
- * solo los campos cuya fuente de verdad es Keycloak, y solo si el token es más reciente ({@code iat}) que el último
- * aplicado. El UUID interno no cambia nunca.
+ * <p>Rules, in this order: the identity is (issuer, subject), never the email; the email must be verified; the row is
+ * locked ({@code FOR UPDATE}); if it does not exist it is created with idempotent provisioning; if it exists, the
+ * internal status is validated first (a suspended or deactivated account is neither reactivated nor modified); then
+ * only the fields whose source of truth is Keycloak are applied, and only if the token is more recent ({@code iat})
+ * than the last one applied. The internal UUID never changes.
  */
 @Service
 public class UserProvisioningService {
@@ -70,7 +70,7 @@ public class UserProvisioningService {
                                 identity.subject(), identity.firstName().strip(), identity.lastName().strip(), email,
                                 identity.issuedAt());
 
-                // Si otra transacción ganó la carrera para la misma identidad, aquí se espera a que confirme.
+                // If another transaction won the race for the same identity, here it waits for it to commit.
                 User user = repository.findByIdentityForUpdate(identity.issuer(), identity.subject())
                                 .orElseThrow(() -> {
                                         if (insertedRows == 0 && repository.existsByCanonicalEmail(email)) {
@@ -90,8 +90,8 @@ public class UserProvisioningService {
 
         private void synchronize(User user, AuthenticatedIdentity identity) {
                 if (user.isStaleIdentity(identity.issuedAt())) {
-                        // Un token igual o más antiguo que el último aplicado no revierte nada: se responde con el
-                        // estado almacenado.
+                        // A token equal to or older than the last one applied reverts nothing: the answer is the
+                        // stored state.
                         return;
                 }
                 String email = User.canonicalEmail(identity.email());
@@ -107,8 +107,8 @@ public class UserProvisioningService {
                 try {
                         repository.saveAndFlush(user);
                 } catch (DataIntegrityViolationException e) {
-                        // Carrera con otra cuenta que tomó el mismo correo entre la comprobación y la escritura: la
-                        // restricción única decide; la transacción se revierte completa.
+                        // Race with another account that took the same email between the check and the write: the
+                        // unique constraint decides; the transaction is fully rolled back.
                         throw new ServiceException(ErrorCode.ALREADY_EXISTS, EMAIL_IN_USE);
                 }
                 audit(changed.contains("email") ? IdentityAuditAction.EMAIL_CHANGED
@@ -128,7 +128,7 @@ public class UserProvisioningService {
                         throw CommonErrors.invalidIdentity();
                 }
                 if (identity.issuedAt() == null) {
-                        // Sin iat no se puede ordenar el cambio respecto de los ya aplicados.
+                        // Without iat the change cannot be ordered with respect to those already applied.
                         throw CommonErrors.invalidIdentity();
                 }
                 if (!identity.emailVerified()) {

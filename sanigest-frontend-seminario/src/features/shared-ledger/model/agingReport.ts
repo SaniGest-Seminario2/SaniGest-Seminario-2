@@ -7,19 +7,19 @@ import { AGING_BUCKETS, AGING_LABELS, type AgingTotals } from './types'
 const t = translator('ledger')
 const doc = translator('documents')
 
-/** Lo que debe un cliente, o lo que se debe a un proveedor, por días de atraso. */
+/** What a customer owes, or what is owed to a supplier, by days overdue. */
 export type AgingRow = AgingTotals & { id: string; name: string }
 
-/** Antigüedad de saldos: una fila por cliente o proveedor con saldo. `summary` es de todos, no solo de la página. */
+/** Aging of balances: one row per customer or supplier with a balance. `summary` covers all of them, not only the page. */
 export type AgingReport = Page<AgingRow> & {
   summary: AgingTotals
-  /** "Hoy" con el que el servidor calculó el atraso (`AAAA-MM-DD`). */
+  /** "Today" the server calculated the days overdue with (`YYYY-MM-DD`). */
   asOf: string
 }
 
 export type AgingReportParams = { companyId: number; page?: number; size?: number }
 
-/** `party`: encabezado de la primera columna ("Cliente" o "Proveedor"). */
+/** `party`: header of the first column ("Cliente" or "Proveedor"). */
 export const agingCsv = (party: string, rows: readonly AgingRow[]): string => csvContent(
   [party, ...AGING_BUCKETS.map((b) => AGING_LABELS[b]), t('overdueTotal'), doc('balanceDue')],
   rows.map((r) => [

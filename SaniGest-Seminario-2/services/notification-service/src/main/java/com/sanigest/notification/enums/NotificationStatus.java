@@ -1,23 +1,26 @@
 package com.sanigest.notification.enums;
 
 /**
- * Estado de entrega de una notificación. No es el estado del recurso de negocio: una invitación puede seguir
- * PENDING en Company Service aunque su correo esté SENT.
+ * Delivery status of a notification. It is not the status of the business resource: an invitation can still be PENDING
+ * in Company Service even though its email is SENT.
  * <ul>
- *   <li>{@link #PENDING}: registrada y disponible para procesarse desde {@code nextAttemptAt}.</li>
- *   <li>{@link #PROCESSING}: reclamada temporalmente por un worker (lease + claimId).</li>
- *   <li>{@link #SENT}: el servidor SMTP aceptó el mensaje (en desarrollo: Mailpit lo capturó). No implica entrega a un
- *       buzón real, lectura ni invitación aceptada.</li>
- *   <li>{@link #FAILED}: fallo permanente o reintentos agotados.</li>
- *   <li>{@link #CANCELLED}: cancelada antes de enviarse.</li>
- *   <li>{@link #EXPIRED}: perdió vigencia antes de enviarse (sin entrega externa ambigua).</li>
- *   <li>{@link #DELIVERY_UNKNOWN}: la operación SMTP empezó y no se sabe si el servidor aceptó el mensaje (respuesta
- *       perdida, proceso caído tras iniciar el envío, aceptación no registrada). <b>No</b> significa que el mensaje
- *       fallara. No se reintenta automáticamente con la política predeterminada para no duplicar correos.</li>
+ *   <li>{@link #PENDING}: recorded and available to be processed from {@code nextAttemptAt}.</li>
+ *   <li>{@link #PROCESSING}: temporarily claimed by a worker (lease + claimId).</li>
+ *   <li>{@link #SENT}: the SMTP server accepted the message (in development: Mailpit captured it). It does not imply
+ *   delivery to a
+ *       real mailbox, reading or an accepted invitation.</li>
+ *   <li>{@link #FAILED}: permanent failure or retries exhausted.</li>
+ *   <li>{@link #CANCELLED}: cancelled before being sent.</li>
+ *   <li>{@link #EXPIRED}: it stopped being valid before being sent (without an ambiguous external delivery).</li>
+ *   <li>{@link #DELIVERY_UNKNOWN}: the SMTP operation started and it is not known whether the server accepted the
+ *   message (lost
+ *       response, process crashed after starting to send, acceptance not recorded). It does <b>not</b> mean that the
+ *       message
+ *       failed. It is not retried automatically with the default policy so as not to duplicate emails.</li>
  * </ul>
- * SENT, FAILED, CANCELLED, EXPIRED y DELIVERY_UNKNOWN son terminales para el procesamiento automático; FAILED y
- * DELIVERY_UNKNOWN solo podrán recuperarse con una política futura, explícita y autorizada. DELIVERED, OPENED o BOUNCED
- * no existen porque ningún proveedor integrado permite verificarlos.
+ * SENT, FAILED, CANCELLED, EXPIRED and DELIVERY_UNKNOWN are terminal for automatic processing; FAILED and
+ * DELIVERY_UNKNOWN can only be recovered with a future, explicit and authorized policy. DELIVERED, OPENED or BOUNCED do
+ * not exist because no integrated provider makes it possible to verify them.
  */
 public enum NotificationStatus {
     PENDING,

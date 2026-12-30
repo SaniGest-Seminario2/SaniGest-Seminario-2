@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import com.sanigest.notification.entity.InboxEvent;
 
-/** Implementación JDBC del fragmento {@link InboxEventRepositoryCustom}. Comparte la conexión de la transacción JPA. */
+/** JDBC implementation of the {@link InboxEventRepositoryCustom} fragment. It shares the JPA transaction's connection. */
 public class InboxEventRepositoryCustomImpl implements InboxEventRepositoryCustom {
 
     private static final String INSERT = """

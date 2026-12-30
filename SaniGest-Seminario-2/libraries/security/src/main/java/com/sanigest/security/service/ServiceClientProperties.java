@@ -8,11 +8,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Credenciales client credentials <b>salientes</b> de este servicio: un cliente confidencial propio en Keycloak (nunca
- * compartido con otro servicio). El secreto llega por variable de entorno y no tiene valor por defecto.
+ * <b>Outgoing</b> client credentials of this service: its own confidential client in Keycloak (never shared with
+ * another service). The secret comes from an environment variable and has no default value.
  *
- * @param refreshSkew  margen antes de {@code exp} en el que el token se renueva
- * @param timeout      límite de la solicitud HTTP al endpoint de tokens
+ * @param refreshSkew  margin before {@code exp} in which the token is renewed
+ * @param timeout      limit of the HTTP request to the token endpoint
  */
 @ConfigurationProperties("sanigest.security.service-client")
 public record ServiceClientProperties(String clientId, String clientSecret, URI tokenUri,
@@ -35,7 +35,7 @@ public record ServiceClientProperties(String clientId, String clientSecret, URI 
         }
     }
 
-    /** Sin el secreto. */
+    /** Without the secret. */
     @Override
     public String toString() {
         return "ServiceClientProperties[clientId=" + clientId + ", tokenUri=" + tokenUri + "]";

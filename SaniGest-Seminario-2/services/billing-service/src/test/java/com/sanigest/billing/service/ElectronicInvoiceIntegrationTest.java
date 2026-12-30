@@ -40,7 +40,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Emisión, envío, rechazo y reenvío con el proveedor simulado y PostgreSQL real. */
+/** Issue, submission, rejection and resending with the simulated provider and a real PostgreSQL. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -117,7 +117,7 @@ class ElectronicInvoiceIntegrationTest {
             "SELECT payload::text FROM outbox_events WHERE topic = ?", String.class, InvoiceIssuedEvent.DEFAULT_TOPIC),
             InvoiceIssuedEvent.class).data();
         assertEquals(ISSUER, mail.companyTaxId());
-        // La firma va con los nanosegundos que PostgreSQL redondea: se compara aparte.
+        // The signature carries the nanoseconds that PostgreSQL rounds: it is compared separately.
         assertNotNull(mail.electronic().signedAt());
         assertEquals(new InvoiceIssuedEvent.Electronic(sent.getSecurityCode(), sent.getQrUrl(),
             mail.electronic().signedAt(), true), mail.electronic());

@@ -14,9 +14,9 @@ import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.apache.kafka.common.errors.SerializationException;
 
 /**
- * Decide entre reintentar o pasar a FAILED tras un fallo de publicación. Espera exponencial acotada
- * ({@code min(maxBackoff, initialBackoff · 2^(attempts-1))}) con equal jitter: uniforme en {@code [base/2, base]}.
- * Los errores permanentes (payload o topic inválido, registro demasiado grande) pasan a FAILED de inmediato.
+ * Decides between retrying and moving to FAILED after a publishing failure. Bounded exponential wait
+ * ({@code min(maxBackoff, initialBackoff · 2^(attempts-1))}) with equal jitter: uniform in {@code [base/2, base]}.
+ * Permanent errors (invalid payload or topic, record too large) move to FAILED immediately.
  */
 public class OutboxRetryPolicy {
 
@@ -74,7 +74,7 @@ public class OutboxRetryPolicy {
             || cause instanceof SerializationException;
     }
 
-    /** Solo el nombre de la clase: el mensaje puede incluir datos del registro o de configuración. */
+    /** Only the class name: the message may include record or configuration data. */
     private static String code(Throwable cause) {
         if (cause instanceof java.util.concurrent.TimeoutException) return "PUBLISH_TIMEOUT";
         String name = cause.getClass().getSimpleName();

@@ -11,7 +11,7 @@ const layout = translator('layout')
 
 const MODULES: readonly AppModule[] = [{ to: CLIENTS_PATH, label: layout('myClients'), icon: faBriefcase }]
 
-/** Área del contador de varias empresas: no depende de la empresa activa. Quien no lo es vuelve a la bienvenida. */
+/** Area of the accountant of several companies: it does not depend on the active company. Whoever is not one goes back to the welcome page. */
 export function ClientsArea() {
   const { data, isLoading } = useGetMyCompaniesQuery()
   if (isLoading) return <LoadingScreen message={layout('loadingCompanies')} />

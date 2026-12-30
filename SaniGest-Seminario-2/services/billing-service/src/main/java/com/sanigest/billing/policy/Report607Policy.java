@@ -29,25 +29,26 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/** Qué va en el 607 de un mes y cómo (docs/tax-report-607-608.md). Sin acceso a datos. */
+/** What goes in a month's 607 and how (docs/tax-report-607-608.md). No data access. */
 public final class Report607Policy {
 
-    /** Desde este total una factura de consumo va en el archivo, con el documento del cliente (Norma General 10-18). */
+    /** From this total on, a consumer invoice goes in the file, with the customer's document (Norma General 10-18). */
     static final BigDecimal CONSUMER_FROM = new BigDecimal("250000");
     private static final String CONSUMER_SERIES = "B02";
     private static final String TRADITIONAL = "B";
-    /** RNC o cédula: lo que admite el formato. */
+    /** RNC or national ID: what the format accepts. */
     private static final Pattern TAX_ID = Pattern.compile("\\d{9}|\\d{11}");
 
     private Report607Policy() {}
 
     /**
-     * Lo que afecta al mes.
+     * What affects the month.
      *
-     * @param invoices   tradicionales del mes, y las que retuvieron en él aunque sean de otro o electrónicas
-     * @param notes      tradicionales del mes
-     * @param payments   del mes en que el cliente retuvo algo
-     * @param electronic e-CF del mes
+     * @param invoices the month's traditional ones, and those with withholdings in it even if they are from
+     * another month or electronic
+     * @param notes      the month's traditional ones
+     * @param payments   the month's ones in which the customer withheld something
+     * @param electronic the month's e-CFs
      */
     public record Source(Collection<Invoice> invoices, List<CreditNote> notes, List<Payment> payments, int electronic, int drafts) {}
 
@@ -72,7 +73,7 @@ public final class Report607Policy {
             source.drafts(), sum(source.payments()));
     }
 
-    /** @return {@code null} si no sirve para el formato */
+    /** @return {@code null} if it is not usable in the format */
     public static String taxId(String value) {
         String digits = DominicanTaxId.normalize(value);
         return digits != null && TAX_ID.matcher(digits).matches() ? digits : null;
@@ -94,7 +95,7 @@ public final class Report607Policy {
     private static Row row(CreditNote n) {
         var amount = n.getNet();
         String taxId = taxId(n.getCustomerTaxId());
-        // La herramienta de la DGII compara aquí el monto sin ITBIS de la nota.
+        // The DGII's tool compares the note's amount without ITBIS here.
         boolean needsTaxId = !isSmallConsumer(n.getInvoiceNcf(), amount);
         var refund = n.getRefunded().signum() == 0 ? PaymentForms.NONE : collected(n.getRefundMethod(), n.getRefunded());
         var forms = refund.plus(onCredit(n.getTotal().subtract(n.getRefunded())));
@@ -123,7 +124,7 @@ public final class Report607Policy {
         return new PaymentForms(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, amount);
     }
 
-    /** @param method {@code null} en las de contado anteriores a pedirlo: efectivo */
+    /** @param method {@code null} in cash ones from before it was requested: cash */
     private static PaymentForms collected(PaymentMethod method, BigDecimal amount) {
         var zero = BigDecimal.ZERO;
         return switch (method == null ? PaymentMethod.CASH : method) {
@@ -141,7 +142,7 @@ public final class Report607Policy {
             rows.stream().map(Row::withheld).reduce(Withheld.NONE, Withheld::plus));
     }
 
-    /** Las notas de crédito restan. */
+    /** Credit notes subtract. */
     private static BigDecimal sum(List<Row> rows, Function<Row, BigDecimal> amount) {
         return rows.stream().map(r -> r.kind() == Kind.CREDIT_NOTE ? amount.apply(r).negate() : amount.apply(r))
             .reduce(BigDecimal.ZERO, BigDecimal::add);

@@ -37,16 +37,16 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Qué lleva el 606 de un mes y qué se rechazaría, según el instructivo de la DGII (febrero de 2026) y las validaciones de
- * su herramienta de Excel. Incluye los e-CF recibidos: el instructivo lo pide. Ver docs/tax-report-606.md.
+ * What a month's 606 carries and what would be rejected, according to the DGII's instructions (February 2026) and the
+ * validations of its Excel tool. It includes the received e-CFs: the instructions ask for it. See docs/tax-report-606.md.
  */
 public final class Report606Policy {
 
-    /** Series que admite la herramienta de la DGII. */
+    /** Series the DGII's tool accepts. */
     private static final Pattern NCF = Pattern.compile("B(0[1-4]|1[1-5]|17)\\d{8}|E(3[1-4]|4[1-5]|47)\\d{10}");
     private static final Pattern TAX_ID = Pattern.compile("\\d{9}|\\d{11}");
     private static final Set<String> CONSUMER = Set.of("B02", "E32");
-    /** Los emite la propia empresa: llevan su RNC, no el del proveedor. */
+    /** The company itself issues them: they carry its RNC, not the supplier's. */
     private static final Set<String> PETTY_CASH = Set.of("B13", "E43");
 
     static final String CASH = "01";
@@ -59,11 +59,12 @@ public final class Report606Policy {
     private Report606Policy() {}
 
     /**
-     * Lo registrado que afecta al mes.
+     * The registered data that affects the month.
      *
-     * @param purchases registradas con fecha del mes, y las de otros meses con algún pago o nota en este
-     * @param payments  con fecha del mes
-     * @param notes     con fecha del mes
+     * @param purchases registered ones dated in the month, and those of other months with some payment
+     * or note in this one
+     * @param payments  dated in the month
+     * @param notes     dated in the month
      */
     public record Source(Collection<Purchase> purchases, List<SupplierPayment> payments, List<SupplierNote> notes,
         Map<UUID, Supplier> suppliers, int drafts) {}
@@ -100,7 +101,7 @@ public final class Report606Policy {
         return new Report606(month, own, checked, totals(checked), excluded, source.drafts(), withheld(month, source));
     }
 
-    /** {@code null} si va en el 606. Manda el NCF: es lo que ve la DGII. */
+    /** {@code null} if it goes in the 606. The NCF rules: it is what the DGII sees. */
     private static Reason exclusion(Purchase purchase) {
         if (purchase.isOpeningBalance()) return Reason.OPENING_BALANCE;
         if (purchase.getNcf() == null) return Reason.WITHOUT_NCF;
@@ -126,7 +127,8 @@ public final class Report606Policy {
         boolean cash = p.getPaymentCondition() == PaymentCondition.CASH;
         var withholdings = cash ? Stream.ofNullable(p.getCashWithholding()).toList()
             : payments.stream().map(SupplierPayment::getWithholding).filter(w -> w != null).toList();
-        // Lo retenido exige la fecha de pago. Un abono sin retención no la lleva: el comprobante aún no está pagado.
+        // What was withheld requires the payment date. A partial payment without a withholding does not carry it: the document is
+        // not paid yet.
         boolean paid = cash || !payments.isEmpty()
             && (withholdings.stream().anyMatch(Report606Policy::withheld) || settled(p, payments, notes));
         LocalDate paidOn = !paid ? null : cash ? p.getDocumentDate()
@@ -142,7 +144,7 @@ public final class Report606Policy {
             isr, paid ? form(methods) : ON_CREDIT, List.of());
     }
 
-    /** Pagada entera al terminar el mes. Solo se pregunta por las del mes: todos sus pagos y notas anteriores están en él. */
+    /** Paid in full by the end of the month. It is only asked for the month's ones: all their earlier payments and notes are in it. */
     private static boolean settled(Purchase p, List<SupplierPayment> payments, List<SupplierNote> notes) {
         BigDecimal due = notes.stream()
             .map(n -> n.getKind() == SupplierNoteKind.DEBIT ? n.getTotal() : n.getTotal().negate())
@@ -161,7 +163,7 @@ public final class Report606Policy {
             credit ? CREDIT_NOTE : paid ? form(List.of(n.getPaymentMethod())) : ON_CREDIT, List.of());
     }
 
-    /** Sin medio solo están los registros anteriores a pedirlo: la DGII exige uno y se declara efectivo. */
+    /** Only the records from before it was requested lack a method: the DGII requires one and cash is declared. */
     private static String form(List<SupplierPaymentMethod> methods) {
         var forms = methods.stream().map(m -> switch (m) {
             case CASH -> CASH;
@@ -171,7 +173,7 @@ public final class Report606Policy {
         return forms.isEmpty() ? CASH : forms.size() == 1 ? forms.getFirst() : MIXED;
     }
 
-    /** De dos filas con el mismo NCF del mismo proveedor, la segunda es la duplicada. */
+    /** Of two rows with the same NCF from the same supplier, the second is the duplicate. */
     private static List<Row> checked(List<Row> rows) {
         var seen = new HashSet<String>();
         return rows.stream().map(r -> {
@@ -194,7 +196,7 @@ public final class Report606Policy {
                 .reduce(PurchaseTaxes.NONE, PurchaseTaxes::plus));
     }
 
-    /** Una nota de crédito resta. */
+    /** A credit note subtracts. */
     static BigDecimal signed(Row row, BigDecimal amount) {
         return CREDIT_NOTE.equals(row.paymentForm()) ? amount.negate() : amount;
     }

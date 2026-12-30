@@ -18,7 +18,7 @@ export function ReceivablesAgingRoute() {
   return <ReceivablesGuard><ReceivablesAgingPage /></ReceivablesGuard>
 }
 
-/** Antigüedad de saldos por cliente. */
+/** Aging of balances per customer. */
 function ReceivablesAgingPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const dispatch = useAppDispatch()

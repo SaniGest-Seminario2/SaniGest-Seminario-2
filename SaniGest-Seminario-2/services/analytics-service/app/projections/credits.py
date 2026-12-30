@@ -1,4 +1,4 @@
-"""Proyección de notas de crédito: ver ``app.projections.common``."""
+"""Credit note projection: see ``app.projections.common``."""
 
 from uuid import UUID
 
@@ -9,7 +9,7 @@ from app.projections.common import claim
 
 
 async def apply_credit(conn: AsyncConnection, event: SaleCreditedEvent) -> bool:
-    """Devuelve ``False`` si el evento ya se había aplicado."""
+    """Returns ``False`` if the event had already been applied."""
     d = event.data
     async with conn.transaction():
         if not await claim(conn, event.event_id, event.event_type):
@@ -37,9 +37,10 @@ async def apply_credit(conn: AsyncConnection, event: SaleCreditedEvent) -> bool:
 
 
 async def subtract_credits(conn: AsyncConnection, sale_id: UUID) -> None:
-    """Resta de la venta sus notas pendientes. Si aún no llegó, quedan para cuando llegue.
+    """Subtracts the sale's pending notes from it. If it has not arrived yet, they are left for when it
+    does.
 
-    Una venta acreditada entera se borra: no debe contar en la cantidad ni en el ticket promedio.
+    A fully credited sale is deleted: it must not count in the quantity or the average ticket.
     """
     cur = await conn.execute("SELECT 1 FROM sales WHERE sale_id = %s FOR UPDATE", (sale_id,))
     if await cur.fetchone() is None:
@@ -68,7 +69,7 @@ async def subtract_credits(conn: AsyncConnection, sale_id: UUID) -> None:
         """,
         {"sale": sale_id},
     )
-    # Antes de borrar lo devuelto entero: de aquí sale el mes de la factura en el estado de resultados.
+    # Before deleting what was fully returned: the invoice's month in the income statement comes from here.
     await conn.execute(
         """
         UPDATE sale_credit_lines cl SET product_id = l.product_id, item_type = l.item_type

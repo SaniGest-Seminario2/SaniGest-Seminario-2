@@ -4,8 +4,8 @@ import { translator } from '@/shared/i18n'
 const t = translator('movements')
 
 /**
- * Contrato de ingresos y egresos (docs/movement-api.md del backend; notas en ../api/contract.md). Si cambia algo, se
- * actualizan este archivo, el mock (src/mocks/movements.ts) y esas notas en el mismo PR.
+ * Income and expenses contract (the backend's docs/movement-api.md; notes in ../api/contract.md). If something
+ * changes, this file, the mock (src/mocks/movements.ts) and those notes are updated in the same PR.
  */
 
 export { MANUAL_CATEGORIES } from './serverTexts'
@@ -27,7 +27,7 @@ export const ORIGIN_LABELS: Readonly<Record<MovementOrigin, string>> = {
   CASH_PURCHASE: t('origin_CASH_PURCHASE'), CREDIT_NOTE_REFUND: t('origin_CREDIT_NOTE_REFUND'), SUPPLIER_NOTE: t('origin_SUPPLIER_NOTE'),
   MANUAL: t('origin_MANUAL'),
 }
-/** Como la maqueta: "Transferencia bancaria", para no confundirla con el tipo "Transferencia interna". */
+/** Like the mockup: "Transferencia bancaria", so as not to confuse it with the "Transferencia interna" type. */
 export const METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
   CASH: t('method_CASH'), TRANSFER: t('method_TRANSFER'), CARD: t('method_CARD'), CHECK: t('method_CHECK'),
 }
@@ -35,61 +35,61 @@ export const ACCOUNT_TYPE_LABELS: Readonly<Record<MoneyAccountType, string>> = {
   CASH: t('account_CASH'), BANK: t('account_BANK'), CARD: t('account_CARD'),
 }
 
-/** Cuenta de dinero de la empresa. No se borra: una inactiva no admite movimientos nuevos. */
+/** The company's money account. It is not deleted: an inactive one accepts no new movements. */
 export type MoneyAccount = { id: string; name: string; type: MoneyAccountType; active: boolean }
-/** Lo que había en la cuenta al empezar ese día. */
+/** What the account had at the start of that day. */
 export type StartingBalance = { amount: string; date: string }
-/** Cuenta con sus saldos en el período consultado. Pueden ser negativos. */
+/** Account with its balances in the queried period. They can be negative. */
 export type AccountBalance = MoneyAccount & {
   startingBalance: string | null
   startingDate: string | null
-  /** `null` los dos si no tiene saldo de partida o si es posterior al período. */
+  /** Both `null` if it has no opening balance or if it is later than the period. */
   openingBalance: string | null
   closingBalance: string | null
 }
-/** Cuenta citada por un movimiento, con su nombre actual. */
+/** Account cited by a movement, with its current name. */
 export type MoneyAccountRef = Pick<MoneyAccount, 'id' | 'name'>
 
-/** Una entrada o salida efectiva de dinero. No se edita; una manual se puede anular. Dinero: string con 2 decimales, siempre positivo. */
+/** Money that actually came in or went out. It is not edited; a manual one can be voided. Money: string with 2 decimals, always positive. */
 export type MovementRow = {
   id: string
-  /** `REC-…`, `FAC-…`, `PAG-…`, `CMP-…` o `MOV-…`, según el origen. */
+  /** `REC-…`, `FAC-…`, `PAG-…`, `CMP-…` or `MOV-…`, depending on the source. */
   number: string
   date: string
   concept: string
-  /** `null` en una transferencia interna. */
+  /** `null` in an internal transfer. */
   category: string | null
   type: MovementType
   origin: MovementOrigin
-  /** `null` en una transferencia interna y en las operaciones de contado anteriores a que se pidiera. */
+  /** `null` in an internal transfer and in the cash operations from before it was requested. */
   method: PaymentMethod | null
   amount: string
-  /** Anulado: sigue en el listado, pero no cuenta en totales ni saldos. Solo los manuales. */
+  /** Voided: it stays in the list, but does not count in totals or balances. Only the manual ones. */
   voided: boolean
 }
 
-/** Tipos y tamaño que admite el soporte (`SupportPolicy` de billing-service). */
+/** Types and size the supporting document accepts (billing-service's `SupportPolicy`). */
 export const SUPPORT_TYPES = ['application/pdf', 'image/png', 'image/jpeg'] as const
 export const SUPPORT_MAX_BYTES = 5 * 1024 * 1024
-/** Datos del documento adjunto; el archivo se descarga aparte. `size` en bytes. */
+/** Data of the attached document; the file is downloaded separately. `size` in bytes. */
 export type MovementSupport = { fileName: string; contentType: string; size: number; uploadedBy: string; uploadedAt: string }
 
 export type DayFlow = { day: string; income: string; expense: string }
 export type CategoryTotal = { category: string; total: string }
 
-/** Sobre **todo** el filtro (no solo la página), sin transferencias internas. El cliente no lo recalcula. */
+/** Over the **whole** filter (not only the page), without internal transfers. The client does not recalculate it. */
 export type MovementsSummary = {
   income: string
   expense: string
-  /** `income − expense`; puede ser negativo. */
+  /** `income − expense`; it can be negative. */
   net: string
-  /** Suma de las cuentas con saldo; `null` si ninguna lo tiene. Solo dependen de las fechas del filtro. */
+  /** Sum of the accounts with a balance; `null` if none has one. They only depend on the filter's dates. */
   openingBalance: string | null
   closingBalance: string | null
-  /** Del día más antiguo al más reciente, solo los que tienen entradas o salidas. */
+  /** From the oldest day to the most recent, only the ones with money in or out. */
   byDay: DayFlow[]
   expensesByCategory: CategoryTotal[]
-  /** Opciones del filtro Categoría: las del resto del filtro, sin aplicar `category`. */
+  /** Options of the Category filter: those of the rest of the filter, without applying `category`. */
   categories: string[]
 }
 
@@ -116,19 +116,19 @@ export type MovementListParams = {
 }
 
 export type MovementDetail = MovementRow & {
-  /** `null` en lo registrado antes de que se pidiera la cuenta. */
+  /** `null` in what was recorded before the account was requested. */
   account: MoneyAccountRef | null
-  /** Solo en una transferencia interna. */
+  /** Only in an internal transfer. */
   destinationAccount: MoneyAccountRef | null
   party: string | null
   reference: string | null
   notes: string | null
-  /** `invoiceId` de un cobro o venta, `purchaseId` de un pago o compra; `null` si es manual. */
+  /** `invoiceId` of a collection or sale, `purchaseId` of a payment or purchase; `null` if it is manual. */
   sourceId: string | null
-  /** `null` en las operaciones de contado: la factura y la compra no guardan quién las registró. */
+  /** `null` in the cash operations: the invoice and the purchase do not store who recorded them. */
   createdBy: string | null
   createdAt: string
-  /** Los tres, `null` si está vigente. */
+  /** All three, `null` if it is not voided. */
   voidReason: string | null
   voidedBy: string | null
   voidedAt: string | null
@@ -138,13 +138,13 @@ export type MovementDetail = MovementRow & {
 type CreateCommon = {
   date: string
   concept: string
-  /** Id de la cuenta. */
+  /** Id of the account. */
   account: string
   reference: string | null
   amount: string
   notes: string | null
 }
-/** Solo viajan los campos que muestra el formulario para ese tipo. */
+/** Only the fields the form shows for that type travel. */
 export type CreateMovementRequest =
   | (CreateCommon & { type: 'INCOME' | 'EXPENSE'; category: string; method: PaymentMethod; party: string | null })
   | (CreateCommon & { type: 'INTERNAL_TRANSFER'; destinationAccount: string })

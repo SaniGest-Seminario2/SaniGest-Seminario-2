@@ -172,7 +172,7 @@ describe('SessionGate', () => {
     expect(initAuth).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
     expect(signIn).toHaveBeenCalledWith('register')
-    // Sigue guardada para la vuelta de Keycloak.
+    // It is still stored for the return from Keycloak.
     expect(sessionStorage.getItem('sanigest.pendingInvitation')).not.toBeNull()
   })
 

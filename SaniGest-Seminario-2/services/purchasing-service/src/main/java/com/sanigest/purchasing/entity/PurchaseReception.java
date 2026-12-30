@@ -21,9 +21,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Mercancía recibida de una compra registrada: total o una parte. Inmutable, como {@link SupplierPayment}. Pertenece a
- * un único {@code companyId}: toda consulta filtra por él. El estado de la compra lo mueve
- * {@link Purchase#applyReception} en la misma transacción.
+ * Goods received from a registered purchase: all of it or a part. Immutable, like {@link SupplierPayment}. It belongs
+ * to a single {@code companyId}: every query filters by it. The purchase's status is moved by
+ * {@link Purchase#applyReception} in the same transaction.
  */
 @Entity
 @Table(name = "purchase_receptions")
@@ -38,7 +38,7 @@ public class PurchaseReception {
     @Column(name = "purchase_id", nullable = false, updatable = false)
     private UUID purchaseId;
 
-    /** Correlativo por empresa ({@code RCP-000001}). */
+    /** Sequence per company ({@code RCP-000001}). */
     @Column(nullable = false, updatable = false, length = 20)
     private String number;
 
@@ -53,14 +53,14 @@ public class PurchaseReception {
     @OrderColumn(name = "line_index")
     private List<PurchaseReceptionLine> lines = new ArrayList<>();
 
-    /** Clave del registro; única por empresa (índice en db/purchases.sql). */
+    /** Record key; unique per company (index in db/purchases.sql). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
     @Column(name = "created_by", nullable = false, updatable = false)
     private UUID createdBy;
 
-    /** Nombre visible del autor al registrar. */
+    /** Author's display name when recording. */
     @Column(name = "created_by_name", nullable = false, updatable = false, length = 200)
     private String createdByName;
 
@@ -87,7 +87,7 @@ public class PurchaseReception {
 
     @PrePersist
     void onCreate() {
-        // PostgreSQL guarda microsegundos: así la respuesta del alta coincide con la de una lectura posterior.
+        // PostgreSQL stores microseconds: that way the creation's response matches that of a later read.
         createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
@@ -103,7 +103,7 @@ public class PurchaseReception {
     public String getCreatedByName() { return createdByName; }
     public Instant getCreatedAt() { return createdAt; }
 
-    /** Sin notas. */
+    /** Without notes. */
     @Override
     public String toString() {
         return "PurchaseReception[id=" + id + ", companyId=" + companyId + ", purchaseId=" + purchaseId + "]";

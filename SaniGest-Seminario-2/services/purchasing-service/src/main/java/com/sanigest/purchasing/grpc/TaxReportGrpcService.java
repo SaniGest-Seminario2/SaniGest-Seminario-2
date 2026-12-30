@@ -20,7 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Capa de entrada gRPC de los reportes fiscales de compras. Los documentos y los importes nunca se registran. */
+/** gRPC entry layer of the purchase tax reports. The documents and the amounts are never logged. */
 @Component
 public class TaxReportGrpcService extends PurchaseTaxReportServiceGrpc.PurchaseTaxReportServiceImplBase {
 

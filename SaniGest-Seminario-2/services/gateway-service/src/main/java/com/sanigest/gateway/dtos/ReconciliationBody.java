@@ -4,19 +4,20 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Conciliación de una cuenta en un período. Los importes llevan signo: positivo, entra en la cuenta.
+ * Reconciliation of an account in a period. The amounts are signed: positive, it comes into the
+ * account.
  *
- * @param summary  de todo el período, sin el filtro de estado
- * @param included si el plan permite importar y conciliar
+ * @param summary  of the whole period, without the status filter
+ * @param included whether the plan allows importing and reconciling
  */
 public record ReconciliationBody(List<Line> items, int page, int size, long totalElements, int totalPages, Summary summary,
     boolean included) {
 
     /**
-     * @param reference    {@code null} si el banco no la da
-     * @param movements    con los que está conciliada; vacío si está pendiente
-     * @param suggestion   única coincidencia de una pendiente, o {@code null}
-     * @param reconciledBy {@code null} si está pendiente, igual que {@code reconciledAt}
+     * @param reference    {@code null} if the bank does not provide it
+     * @param movements    the ones it is reconciled with; empty if it is pending
+     * @param suggestion   single match of a pending one, or {@code null}
+     * @param reconciledBy {@code null} if it is pending, same as {@code reconciledAt}
      */
     public record Line(String id, String date, String description, String reference, String amount, List<Movement> movements,
         Movement suggestion, String reconciledBy, Instant reconciledAt) {}
@@ -27,9 +28,9 @@ public record ReconciliationBody(List<Line> items, int page, int size, long tota
     public record Summary(long lines, long pendingLines, long suggestedLines, long pendingMovements, String statementNet,
         String movementsNet, String difference) {}
 
-    /** Movimientos sin conciliar. */
+    /** Unreconciled movements. */
     public record MovementPage(List<Movement> items, int page, int size, long totalElements, int totalPages) {}
 
-    /** Líneas conciliadas o eliminadas de una vez. */
+    /** Lines reconciled or deleted at once. */
     public record Count(int count) {}
 }

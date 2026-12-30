@@ -3,10 +3,10 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('team')
 
-/** `refresh`: la lista quedó desactualizada (o no sabemos si el cambio se aplicó) y hay que volver a pedirla. */
+/** `refresh`: the list became outdated (or we do not know whether the change was applied) and it has to be requested again. */
 export type ActionError = { message: string; refresh: boolean }
 
-/** Errores de cambiar rol, suspender, reactivar y dar de baja. Nunca se reintenta automáticamente. */
+/** Errors of changing role, suspending, reactivating and removing. They are never retried automatically. */
 export function memberActionError(error: unknown): ActionError {
   if (isUncertainWrite(error)) {
     return { message: t('changeUncertain'), refresh: true }
@@ -26,8 +26,8 @@ export function memberActionError(error: unknown): ActionError {
 }
 
 /**
- * Errores de transferir la propiedad. Tras un 504 no se reintenta: si se confirmó, repetirla daría 403 (el actor ya
- * no es OWNER).
+ * Errors of transferring the ownership. After a 504 it is not retried: if it was committed, repeating it would give
+ * 403 (the actor is no longer OWNER).
  */
 export function transferError(error: unknown): ActionError {
   if (isUncertainWrite(error)) {

@@ -7,8 +7,8 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * {@code amount} es lo que baja el saldo; el dinero que sale es ese importe menos lo retenido. Pago ya validado en su forma ({@code SupplierPaymentPolicy}). Saldo, fechas y versión los comprueba
- * el servicio.
+ * {@code amount} is what lowers the balance; the money that goes out is that amount minus what was withheld. Payment already validated in its form ({@code SupplierPaymentPolicy}). The service
+ * checks balance, dates and version.
  */
 public record RegisterSupplierPaymentCommand(
     long companyId,
@@ -24,7 +24,7 @@ public record RegisterSupplierPaymentCommand(
     WithholdingCommand withholding
 ) {
 
-    /** Sin retenciones. */
+    /** Without withholdings. */
     public RegisterSupplierPaymentCommand(long companyId, UUID purchaseId, BigDecimal amount, LocalDate paymentDate,
             SupplierPaymentMethod method, UUID accountId, String reference, String notes, long purchaseVersion,
             UUID idempotencyKey) {
@@ -32,7 +32,7 @@ public record RegisterSupplierPaymentCommand(
             idempotencyKey, WithholdingCommand.NONE);
     }
 
-    /** Sin importe, referencia ni notas. */
+    /** No amount, reference or notes. */
     @Override
     public String toString() {
         return "RegisterSupplierPaymentCommand[companyId=" + companyId + ", purchaseId=" + purchaseId + ", method="

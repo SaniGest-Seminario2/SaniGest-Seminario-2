@@ -46,8 +46,8 @@ import java.time.Instant;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de compras y gastos. En REST los enums van sin prefijo ({@code EXPENSE}); en el contrato, con
- * él ({@code PURCHASE_TYPE_EXPENSE}). Un valor desconocido en la respuesta indica contratos desalineados (INTERNAL).
+ * REST ↔ gRPC translation of purchases and expenses. In REST enums have no prefix ({@code EXPENSE}); in the contract,
+ * they do ({@code PURCHASE_TYPE_EXPENSE}). An unknown value in the response means misaligned contracts (INTERNAL).
  */
 public final class PurchaseRestMapper {
 
@@ -120,7 +120,7 @@ public final class PurchaseRestMapper {
         return parse(value, NOTE_KIND, SupplierNoteKind.class, SupplierNoteKind.SUPPLIER_NOTE_KIND_UNSPECIFIED);
     }
 
-    /** {@code -documentDate} (más recientes primero, por defecto) o {@code documentDate}. */
+    /** {@code -documentDate} (most recent first, default) or {@code documentDate}. */
     public static PurchaseSort parseSort(String value) {
         return switch (value) {
             case "-documentDate" -> PurchaseSort.PURCHASE_SORT_DOCUMENT_DATE_DESC;
@@ -176,7 +176,7 @@ public final class PurchaseRestMapper {
             emptyToNull(r.getPaymentAccountId()),
             emptyToNull(r.getPaymentReference()),
             r.getLinesList().stream().map(PurchaseRestMapper::line).toList(),
-            // Opcionales por tipo: UNSPECIFIED significa "no aplica", no un contrato desalineado.
+            // Optional per type: UNSPECIFIED means "not applicable", not a misaligned contract.
             r.getReceptionStatus() == ReceptionStatus.RECEPTION_STATUS_UNSPECIFIED ? null
                 : domainName(r.getReceptionStatus(), RECEPTION_STATUS),
             emptyToNull(r.getWarehouse()),
@@ -254,7 +254,7 @@ public final class PurchaseRestMapper {
             n.getCreatedBy(), n.hasCreatedAt() ? instant(n.getCreatedAt()) : null);
     }
 
-    /** Sin medio: a crédito, o una nota que no movió dinero. */
+    /** Without a method: on credit, or a note that moved no money. */
     private static String paymentMethod(SupplierPaymentMethod value) {
         return value == SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED ? null
             : domainName(value, PAYMENT_METHOD);
@@ -266,7 +266,7 @@ public final class PurchaseRestMapper {
             l.getItbisRate(), l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal());
     }
 
-    /** Los borradores no tienen estado de pago. */
+    /** Drafts have no payment status. */
     private static String paymentStatus(PurchasePaymentStatus value) {
         return value == PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_UNSPECIFIED ? null
             : domainName(value, PAYMENT_STATUS);

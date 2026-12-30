@@ -14,10 +14,10 @@ import java.util.Map;
 
 import javax.imageio.ImageIO;
 
-/** Código QR como PNG en blanco y negro. */
+/** QR code as a black and white PNG. */
 final class QrCode {
 
-    /** El correo lo muestra a la mitad: nítido en pantallas de alta densidad. */
+    /** The email shows it at half size: sharp on high-density screens. */
     private static final int SIZE = 320;
 
     private QrCode() {}

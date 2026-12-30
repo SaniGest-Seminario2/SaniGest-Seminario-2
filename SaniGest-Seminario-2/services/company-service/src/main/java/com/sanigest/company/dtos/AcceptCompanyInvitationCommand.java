@@ -4,19 +4,19 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Solicitud interna para aceptar una invitación. Solo contiene lo que presenta el destinatario: el id de la
- * invitación y, si llega desde el enlace del correo, su token. El usuario sale de la identidad autenticada; la empresa
- * y el rol, de la invitación almacenada.
+ * Internal request to accept an invitation. It only contains what the recipient presents: the invitation's id and, if
+ * they come from the email's link, its token. The user comes from the authenticated identity; the company and the
+ * role, from the stored invitation.
  * <p>
- * {@code token} es un secreto: no es un record (sin accesores ni {@code equals}/{@code hashCode} automáticos que
- * lo expongan), no es {@code Serializable} y {@link #toString()} lo oculta. Se conserva exactamente como llegó.
+ * {@code token} is a secret: this is not a record (no automatic accessors or {@code equals}/{@code hashCode} to expose
+ * it), it is not {@code Serializable} and {@link #toString()} hides it. It is kept exactly as it arrived.
  */
 public final class AcceptCompanyInvitationCommand {
 
     private final UUID invitationId;
     private final String token;
 
-    /** @param token el del enlace, o {@code null} si acepta desde "mis invitaciones" */
+    /** @param token the link's, or {@code null} if they accept from "mis invitaciones" */
     public AcceptCompanyInvitationCommand(UUID invitationId, String token) {
         this.invitationId = Objects.requireNonNull(invitationId, "invitationId");
         this.token = token;
@@ -26,7 +26,7 @@ public final class AcceptCompanyInvitationCommand {
         return invitationId;
     }
 
-    /** El token original o {@code null} si no se presentó. Uso exclusivo de {@code AcceptInvitationService}; nunca registrarlo. */
+    /** The original token or {@code null} if it was not presented. For {@code AcceptInvitationService} only; never log it. */
     public String token() {
         return token;
     }

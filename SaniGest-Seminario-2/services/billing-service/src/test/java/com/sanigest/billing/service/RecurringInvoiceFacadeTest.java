@@ -29,7 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/** Permisos y comprobaciones remotas antes de escribir, y la tarea que crea los borradores. */
+/** Permissions and remote checks before writing, and the task that creates the drafts. */
 class RecurringInvoiceFacadeTest {
 
     private static final String TOKEN = "Bearer t";

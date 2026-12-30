@@ -15,9 +15,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 /**
- * Canal gRPC hacia Analytics Service (dashboard). Cada llamada lleva la credencial client credentials del Gateway (su
- * token incluye la audiencia {@code sanigest-analytics-service}) y el header {@code authorization} original del
- * usuario. El canal conecta bajo demanda: una caída de Analytics Service no impide arrancar al Gateway.
+ * gRPC channel to Analytics Service (dashboard). Each call carries the Gateway's client credentials (its token
+ * includes the audience {@code sanigest-analytics-service}) and the user's original {@code authorization} header. The
+ * channel connects on demand: Analytics Service being down does not prevent the Gateway from starting.
  */
 @Configuration
 public class AnalyticsGrpcClientConfig {

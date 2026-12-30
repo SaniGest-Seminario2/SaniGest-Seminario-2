@@ -1,6 +1,7 @@
-"""Estado de resultados del rango: ventas netas, costo de lo vendido y gastos (docs/report-api.md).
+"""Income statement of the range: net sales, cost of what was sold and expenses (docs/report-api.md).
 
-Sin ITBIS, salvo el que la empresa lleva al costo: ese, el selectivo, otras tasas y la propina legal son ``extra_cost``.
+Without ITBIS, except the one the company takes to cost: that one, the selective tax, other fees and the legal tip are
+``extra_cost``.
 """
 
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ class IncomeStatement:
     sales: Decimal
     discounts: Decimal
     cost: Decimal
-    expenses: list[tuple[str, Decimal]]  # (ExpenseCategory, total), de mayor a menor
+    expenses: list[tuple[str, Decimal]]  # (ExpenseCategory, total), from highest to lowest
     uncosted_sales: Decimal
     uncosted_products: int
 
@@ -41,8 +42,8 @@ class IncomeStatement:
 
 async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange) -> IncomeStatement:
     params = {"company": company_id, "start": r.start, "end": r.end}
-    # Las ventas se guardan netas de sus notas de crédito. Aquí cada nota vuelve a sumar en la fecha de su factura y
-    # resta en la suya: así una devolución de hoy no cambia un mes que ya se declaró.
+    # Sales are stored net of their credit notes. Here each note is added back on its invoice's date and subtracted
+    # on its own: that way a refund today does not change a month already filed.
     cur = await conn.execute(
         """
         SELECT coalesce(sum(subtotal), 0), coalesce(sum(discount), 0)
@@ -61,11 +62,11 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
     )
     sales, discounts = await cur.fetchone()
 
-    # Costo unitario: promedio ponderado de la existencia inicial y de lo comprado hasta el día de la venta. Así el
-    # costo de un día no depende del rango pedido ni de las compras posteriores. Si se vendió sin existencia inicial y
-    # antes de la primera compra, el de esa primera compra; si nunca se compró, el de su ficha.
-    # Lo devuelto sale con el mismo costo con que se vendió. Las notas de proveedores no cambian el costo unitario:
-    # traen un importe, no los productos a los que corresponde.
+    # Unit cost: weighted average of the initial stock and what was bought up to the day of the sale. That way a day's
+    # cost depends neither on the requested range nor on later purchases. If it was sold without initial stock and
+    # before the first purchase, that first purchase's; if it was never bought, the one in its record.
+    # What was returned goes out at the same cost it was sold at. Supplier notes do not change the unit cost: they
+    # carry an amount, not the products it belongs to.
     cur = await conn.execute(
         """
         WITH credited AS (
@@ -113,7 +114,7 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
     )
     cost, uncosted_sales, uncosted_products = await cur.fetchone()
 
-    # La nota de un proveedor cambia el gasto en su propia fecha, como una nota de crédito a un cliente.
+    # A supplier's note changes the expense on its own date, like a credit note to a customer.
     cur = await conn.execute(
         """
         SELECT category, sum(net) AS total
@@ -129,6 +130,6 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
         """,
         params,
     )
-    # El costo se redondea aquí: las utilidades cuadran con las cifras que se muestran.
+    # The cost is rounded here: the profits match the figures shown.
     return IncomeStatement(sales, discounts, Decimal(cost).quantize(_CENT, rounding=ROUND_HALF_UP),
                            list(await cur.fetchall()), uncosted_sales, uncosted_products)

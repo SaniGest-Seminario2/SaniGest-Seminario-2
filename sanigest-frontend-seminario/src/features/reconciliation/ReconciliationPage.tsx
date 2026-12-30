@@ -39,14 +39,14 @@ const VIEWS = { PENDING: t('view_PENDING'), RECONCILED: t('view_RECONCILED'), AL
 type View = keyof typeof VIEWS
 
 const number = new Intl.NumberFormat(locale)
-/** Para una frase en singular o plural: `count` la elige y `n` es lo que se ve. */
+/** For a singular or plural sentence: `count` chooses it and `n` is what is shown. */
 const counted = (count: number) => ({ count, n: number.format(count) })
 
 export function ReconciliationRoute() {
   return <MovementsGuard><ReconciliationPage /></MovementsGuard>
 }
 
-/** Elige la cuenta; sin ninguna en la URL, el primer banco activo. */
+/** Chooses the account; without any in the URL, the first active bank. */
 function ReconciliationPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const [params, setParams] = useSearchParams()
@@ -95,7 +95,7 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
   const view = list.filters.status ?? 'PENDING'
   const { data, error, isFetching, refetch } = useGetReconciliationQuery(
     rangeError ? skipToken : { ...scope, status: LINE_STATUSES.find((s) => s === view), page: list.page, size: PAGE_SIZE },
-    // Los cobros y pagos se registran en otras pantallas.
+    // Collections and payments are recorded on other screens.
     { refetchOnMountOrArgChange: true })
   const shown = rangeError ? undefined : data
   const summary = shown?.summary
@@ -110,7 +110,7 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
   const [problem, setProblem] = useState<string | null>(null)
   const [toast, showToast] = useToast()
 
-  /** `true` si se aplicó; si no, deja el motivo a la vista. */
+  /** `true` if it was applied; if not, it leaves the reason in view. */
   async function run(action: Promise<unknown>, done: string): Promise<boolean> {
     setProblem(null)
     try {
@@ -131,7 +131,7 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
     reconcile({ companyId, accountId, lineId: line.id, movementIds: [movementId] }).unwrap()
 
   async function onRegistered(line: StatementLine, movementNumber: string, movementId: string) {
-    // Con otro importe o en otra cuenta no concilia: el movimiento queda registrado y la línea, pendiente.
+    // With another amount or in another account it does not reconcile: the movement is recorded and the line stays pending.
     if (!await run(match(line, movementId), t('recordedAndReconciled', { number: movementNumber }))) showToast(registeredToast(movementNumber))
   }
   async function confirmDelete() {
@@ -231,7 +231,7 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
           <Button variant="link" onClick={() => setDialog({ kind: 'delete' })}>{DELETE_LABEL}</Button>
         )}
       />
-      {/* Sin estado de cuenta, todos los movimientos faltarían en el banco: no dice nada. */}
+      {/* Without a bank statement, all the movements would be missing at the bank: it says nothing. */}
       {summary && !noLines && summary.pendingMovements > 0 && <PendingMovements key={`${period.from}-${period.to}`} scope={scope} />}
       <ReconcileModal companyId={companyId} accountId={accountId} line={dialog?.kind === 'choose' ? dialog.line : null} onClose={() => setDialog(null)}
         onReconciled={() => { setDialog(null); setProblem(null); showToast(t('lineReconciled')) }} onRegister={(line) => setDialog({ kind: 'register', line })} />
@@ -248,13 +248,13 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
   )
 }
 
-/** Lo que el banco ya dice; la persona completa la categoría. */
+/** What the bank already says; the person completes the category. */
 function movementFrom(line: StatementLine, accountId: string): Partial<MovementFormValues> {
   const expense = line.amount.startsWith('-')
   return {
     type: expense ? 'EXPENSE' : 'INCOME', category: expense ? BANK_FEES : BANK_INTEREST, date: line.date,
     concept: line.description, account: accountId, amount: line.amount.replace('-', ''), method: 'TRANSFER',
-    // Es obligatoria con una transferencia; no todos los bancos la dan.
+    // It is required with a transfer; not all banks give it.
     reference: line.reference ?? t('statementOf', { date: formatBusinessDate(line.date) }),
   }
 }

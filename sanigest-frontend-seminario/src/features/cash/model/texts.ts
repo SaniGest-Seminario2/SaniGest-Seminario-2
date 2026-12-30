@@ -38,9 +38,9 @@ export const SESSION_CHANGED = t('sessionChanged')
 export const ALREADY_OPEN = t('alreadyOpen')
 export const INVOICE_CHANGED = t('invoiceChanged')
 export const ALREADY_PAID = t('alreadyPaid')
-/** Tras un 409 al cobrar, el turno ya no estaba abierto (se cerró en otra pestaña, por ejemplo). */
+/** After a 409 when collecting, the shift was no longer open (it was closed in another tab, for example). */
 export const SESSION_NOT_OPEN = t('sessionNotOpen')
-/** Tras un 409 al cobrar, el turno sigue abierto pero venció. */
+/** After a 409 when collecting, the shift is still open but expired. */
 export const SESSION_EXPIRED = t('sessionExpired')
 export const EXPIRED_NOTICE = t('expiredNotice')
 export const COUNT_FIRST = t('countFirst')
@@ -50,11 +50,11 @@ export const EXTEND_UNCERTAIN = t('extendUncertain')
 export const SESSION_NOT_FOUND = t('sessionNotFound')
 export const UNCERTAIN = t('uncertain')
 
-/** `"2026-12-23T12:03:00Z"` → `"08:03"` en Santo Domingo. */
+/** `"2026-12-23T12:03:00Z"` → `"08:03"` in Santo Domingo. */
 const time = new Intl.DateTimeFormat(locale, { timeZone: 'America/Santo_Domingo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 export const formatTime = (iso: string) => time.format(new Date(iso))
 
-/** Con la fecha: un turno puede seguir abierto desde otro día. */
+/** With the date: a shift may still be open from another day. */
 export function openStatus(s: CashSession, now: number): string {
   const opened = t('statusOpened', { number: s.number, date: formatDateTime(s.openedAt), float: formatMoney(s.openingFloat) })
   if (!s.expiresAt) return t('statusOpen', { opened })

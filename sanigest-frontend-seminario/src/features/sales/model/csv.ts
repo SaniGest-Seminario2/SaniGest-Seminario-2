@@ -8,7 +8,7 @@ import { PAYMENT_CONDITION_LABELS, PAYMENT_STATUS_LABELS } from './types'
 const t = translator('sales')
 const doc = translator('documents')
 
-/** Exportación CSV de ventas. El formato, el límite y la descarga son los comunes de `shared/lib/csv.ts`. */
+/** CSV export of sales. The format, the limit and the download are the common ones of `shared/lib/csv.ts`. */
 
 export { BOM, CSV_MAX_ROWS, CSV_PAGE_SIZE, downloadCsv, escapeCsv } from '@/shared/lib/csv'
 
@@ -24,5 +24,5 @@ export const salesCsv = (rows: readonly Sale[]): string => csvContent(CSV_HEADER
   csvAmount(s.balance), escapeCsv(isAnnulled(s) ? ANNULLED_LABEL : PAYMENT_STATUS_LABELS[s.paymentStatus]),
 ]))
 
-/** Todas las páginas del filtro. Exportar en el servidor queda como ticket (ver ../api/contract.md). */
+/** All the pages of the filter. Exporting on the server is left as a ticket (see ../api/contract.md). */
 export const collectSales = (fetchPage: (page: number) => Promise<SalesPage>): Promise<CollectResult<Sale>> => collectPages(fetchPage)

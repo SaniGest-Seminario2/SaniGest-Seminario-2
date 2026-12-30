@@ -33,7 +33,7 @@ describe('cálculo: misma regla que compras', () => {
   })
 
   it('precio: HALF_UP por línea, y los totales suman lo ya redondeado', () => {
-    // 2.5 × 0.33 = 0.825 → 0.83; descuento 10% = 0.083 → 0.08; ITBIS 18% de 0.75 = 0.135 → 0.14.
+    // 2.5 × 0.33 = 0.825 → 0.83; discount 10% = 0.083 → 0.08; ITBIS 18% of 0.75 = 0.135 → 0.14.
     expect(previewLine({ productId: 'p', quantity: '2.5', unitPrice: '0.33', discountPercent: '10', itbis: '18.00' }))
       .toEqual({ subtotal: '0.83', discount: '0.08', itbis: '0.14', total: '0.89' })
     const line = { productId: 'p', quantity: '1', unitPrice: '0.05', discountPercent: '0', itbis: '18.00' }
@@ -45,13 +45,13 @@ describe('cálculo: misma regla que compras', () => {
       .toEqual({ subtotal: '3750.00', discount: '3750.00', itbis: '0.00', total: '0.00' })
   })
 
-  // Regla de InvoiceCalculator (billing-service). Su primer vector (3 × 33.335) usa un precio de 3 decimales que el API
-  // rechaza (`unitPrice` ≤ 2): aquí el equivalente con datos válidos.
+  // Rule of InvoiceCalculator (billing-service). Its first vector (3 × 33.335) uses a price with 3 decimals that the
+  // API rejects (`unitPrice` ≤ 2): here the equivalent with valid data.
   it('paridad con InvoiceCalculator: HALF_UP (no HALF_EVEN) por línea', () => {
-    // 0.5 × 0.01 = 0.005 → 0.01; 10% de 0.01 = 0.001 → 0.00; 18% de 0.01 = 0.0018 → 0.00.
+    // 0.5 × 0.01 = 0.005 → 0.01; 10% of 0.01 = 0.001 → 0.00; 18% of 0.01 = 0.0018 → 0.00.
     expect(calculateLineAmounts({ quantity: '0.5', unitPrice: '0.01', discountPercent: '10', itbisRate: '18' }))
       .toEqual({ subtotal: '0.01', discount: '0.00', itbis: '0.00', total: '0.01' })
-    // 3 × 33.34 = 100.02; 10% = 10.002 → 10.00; 18% de 90.02 = 16.2036 → 16.20.
+    // 3 × 33.34 = 100.02; 10% = 10.002 → 10.00; 18% of 90.02 = 16.2036 → 16.20.
     expect(calculateLineAmounts({ quantity: '3', unitPrice: '33.34', discountPercent: '10', itbisRate: '18' }))
       .toEqual({ subtotal: '100.02', discount: '10.00', itbis: '16.20', total: '106.22' })
   })

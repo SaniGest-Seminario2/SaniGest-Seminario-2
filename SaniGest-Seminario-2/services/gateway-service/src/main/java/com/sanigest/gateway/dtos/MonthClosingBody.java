@@ -3,18 +3,18 @@ package com.sanigest.gateway.dtos;
 import java.util.List;
 
 /**
- * Cierre de mes (docs/month-close.md).
+ * Month close (docs/month-close.md).
  *
- * @param closedThrough     último día cerrado; {@code null} si nada está cerrado
- * @param lastClosableMonth AAAA-MM: el último mes terminado
- * @param events            los más recientes primero
+ * @param closedThrough     last closed day; {@code null} if nothing is closed
+ * @param lastClosableMonth YYYY-MM: the last finished month
+ * @param events            the most recent first
  */
 public record MonthClosingBody(long companyId, String closedThrough, String lastClosableMonth, List<Event> events) {
 
     /**
-     * @param action    {@code CLOSED} o {@code REOPENED}
-     * @param reason    {@code null} en un cierre
-     * @param actorName {@code null} si no se pudo obtener
+     * @param action    {@code CLOSED} or {@code REOPENED}
+     * @param reason    {@code null} in a close
+     * @param actorName {@code null} if it could not be obtained
      */
     public record Event(String action, String month, String reason, String actorName, String occurredAt) {}
 }

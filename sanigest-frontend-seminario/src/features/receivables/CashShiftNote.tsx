@@ -11,7 +11,7 @@ import { BEFORE_SHIFT, inShift, NO_SHIFT } from './model/texts'
 
 const t = translator('receivables')
 
-/** Si el efectivo de un cobro contará en el arqueo de quien lo registra (docs/cash-api.md del backend). */
+/** Whether a collection's cash will count in the count of whoever records it (the backend's docs/cash-api.md). */
 export function CashShiftNote({ paymentDate }: { paymentDate: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canOperate } = useCashAccess()

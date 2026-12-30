@@ -15,8 +15,8 @@ import io.grpc.Status;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de analítica. En REST los enums van sin prefijo ({@code PRODUCT}); en el contrato, con él. Un
- * valor desconocido en la respuesta indica contratos desalineados (INTERNAL).
+ * REST ↔ gRPC translation of analytics. In REST enums have no prefix ({@code PRODUCT}); in the contract, they do. An
+ * unknown value in the response means misaligned contracts (INTERNAL).
  */
 public final class AnalyticsRestMapper {
 

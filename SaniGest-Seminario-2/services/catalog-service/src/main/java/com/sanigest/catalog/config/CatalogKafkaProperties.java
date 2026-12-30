@@ -12,13 +12,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Consumidor Kafka de movimientos de existencias ({@code catalog.kafka.*}).
+ * Kafka consumer of stock movements ({@code catalog.kafka.*}).
  *
- * @param enabled             con {@code false} no se crea ningún cliente Kafka (pruebas aisladas)
- * @param groupId             grupo de consumidores; cambiarlo vuelve a leer el topic desde el principio
- *                            (inofensivo: el inbox deduplica, pero no debe cambiarse sin motivo)
- * @param stockMovementsTopic topic de {@link StockMovementEvent}
- * @param properties          seguridad del cliente (TLS/SASL); no puede cambiar las claves protegidas
+ * @param enabled             with {@code false} no Kafka client is created (isolated tests)
+ * @param groupId             consumer group; changing it reads the topic again from the beginning
+ *                            (harmless: the inbox deduplicates, but it must not be changed without a
+ *                            reason)
+ * @param stockMovementsTopic topic of {@link StockMovementEvent}
+ * @param properties          client security (TLS/SASL); it cannot change the protected keys
  */
 @ConfigurationProperties("catalog.kafka")
 public record CatalogKafkaProperties(
@@ -52,7 +53,7 @@ public record CatalogKafkaProperties(
         }
     }
 
-    /** Un grupo nuevo empieza por el principio del topic: ningún movimiento retenido se pierde. */
+    /** A new group starts from the beginning of the topic: no retained movement is lost. */
     public Properties clientProperties() {
         Properties result = new Properties();
         result.putAll(properties);
@@ -61,7 +62,7 @@ public record CatalogKafkaProperties(
         return result;
     }
 
-    /** Sin valores de {@code properties}: pueden contener credenciales. */
+    /** Without the values of {@code properties}: they may contain credentials. */
     @Override
     public String toString() {
         return "CatalogKafkaProperties[enabled=" + enabled + ", bootstrapServers=" + bootstrapServers + ", groupId="

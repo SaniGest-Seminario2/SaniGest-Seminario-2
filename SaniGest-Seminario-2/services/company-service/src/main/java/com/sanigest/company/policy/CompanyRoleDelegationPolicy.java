@@ -13,18 +13,19 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
- * Qué roles puede asignar cada rol empresarial. Es independiente de {@link CompanyRolePermissions}: tener
- * {@code MEMBERS_INVITE} o {@code MEMBERS_UPDATE_ROLE} indica que el actor puede ejecutar la acción, no
- * a qué roles puede llevar a otro usuario.
+ * Which roles each company role can assign. It is independent of {@link CompanyRolePermissions}: having
+ * {@code MEMBERS_INVITE} or {@code MEMBERS_UPDATE_ROLE} means that the actor can run the action, not which
+ * roles they can take another user to.
  * <ul>
- *   <li>OWNER no se asigna nunca por delegación: la propiedad nace con la empresa o con un futuro proceso
- *       explícito de transferencia.</li>
- *   <li>Solo OWNER asigna ADMIN; ADMIN no puede crear pares ni superiores.</li>
- *   <li>Denegación por defecto: un rol ausente de la tabla, o nulo, no delega nada. No se usa
- *       {@code ordinal()} ni el orden de declaración como jerarquía.</li>
+ *   <li>OWNER is never assigned by delegation: ownership is born with the company or with a future
+ *   explicit
+ *       transfer process.</li>
+ *   <li>Only OWNER assigns ADMIN; ADMIN cannot create peers or superiors.</li>
+ *   <li>Denied by default: a role missing from the table, or null, delegates nothing. Neither
+ *       {@code ordinal()} nor the declaration order is used as a hierarchy.</li>
  * </ul>
- * Es reutilizable para otras asignaciones de rol, pero no sustituye las reglas específicas de cada caso de
- * uso (autoelevación, último OWNER, etc.). Sin estado y sin acceso a base de datos.
+ * It is reusable for other role assignments, but it does not replace each use case's specific rules
+ * (self-elevation, last OWNER, etc.). Stateless and without database access.
  */
 @Component
 public class CompanyRoleDelegationPolicy {
@@ -48,7 +49,7 @@ public class CompanyRoleDelegationPolicy {
         return Map.copyOf(policy);
     }
 
-    /** Roles que {@code actorRole} puede asignar. Conjunto inmutable; vacío si el rol es nulo o desconocido. */
+    /** Roles that {@code actorRole} can assign. Immutable set; empty if the role is null or unknown. */
     public Set<CompanyRole> getDelegableRoles(CompanyRole actorRole) {
         return actorRole == null ? Set.of() : DELEGABLE.getOrDefault(actorRole, Set.of());
     }
@@ -58,8 +59,8 @@ public class CompanyRoleDelegationPolicy {
     }
 
     /**
-     * @throws ServiceException INVALID_ARGUMENT si el rol objetivo es nulo u OWNER (no asignable por nadie);
-     *                          PERMISSION_DENIED si el actor no puede delegarlo
+     * @throws ServiceException INVALID_ARGUMENT if the target role is null or OWNER (nobody can assign it);
+     *                          PERMISSION_DENIED if the actor cannot delegate it
      */
     public void requireDelegableRole(CompanyRole actorRole, CompanyRole targetRole) {
         if (targetRole == null) {

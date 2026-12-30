@@ -86,7 +86,7 @@ class SupplierFacadeTest {
 
         facade.list(query, TOKEN, (s, owed) -> s);
 
-        // Sin PAYABLES_READ no hay tipos visibles: el saldo no se consulta.
+        // Without PAYABLES_READ there are no visible types: the balance is not queried.
         verify(service).list(eq(query), eq(Set.of()), any());
         verifyNoInteractions(users);
     }
@@ -137,7 +137,7 @@ class SupplierFacadeTest {
         verifyNoInteractions(service);
     }
 
-    /** El saldo usa la regla de Cuentas por pagar: PAYABLES_READ y, por tipo, su permiso de lectura. */
+    /** The balance uses the rule of Cuentas por pagar: PAYABLES_READ and, per type, its read permission. */
     @Test
     void theBalanceOnlyAddsThePayableTypesTheUserCanRead() {
         UUID id = UUID.randomUUID();

@@ -75,8 +75,8 @@ public class UserGrpcService
     }
 
     /**
-     * Solo servicio a servicio: la matriz {@code service-auth} limita quién la invoca y el llamador ya autorizó al
-     * usuario sobre esos IDs. Exige igualmente un JWT de usuario válido (operación delegada).
+     * Service to service only: the {@code service-auth} matrix limits who invokes it and the caller already
+     * authorized the user over those IDs. It equally requires a valid user JWT (delegated operation).
      */
     @Override
     public void getUserProfiles(GetUserProfilesRequest request, StreamObserver<GetUserProfilesResponse> observer) {
@@ -93,7 +93,7 @@ public class UserGrpcService
         for (String value : values) {
             try {
                 UUID id = UUID.fromString(value);
-                // UUID.fromString acepta formas abreviadas; se exige la forma canónica.
+                // UUID.fromString accepts abbreviated forms; the canonical form is required.
                 if (!id.toString().equalsIgnoreCase(value)) throw new IllegalArgumentException();
                 ids.add(id);
             } catch (IllegalArgumentException e) {

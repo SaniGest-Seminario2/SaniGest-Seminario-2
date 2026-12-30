@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Enciende, apaga o consulta la EC2. Lo ejecutan los workflows Power y Deploy, con la sesión de AWS ya abierta:
+# Turns the EC2 on or off, or queries it. Run by the Power and Deploy workflows, with the AWS session already
+# open:
 #   INSTANCE_ID=i-... [DOMAIN=...] instance-power.sh start|stop|status|ready
-# "ready" la enciende si hace falta y espera a que acepte comandos por SSM.
+# "ready" turns it on if needed and waits until it accepts commands over SSM.
 set -euo pipefail
 # shellcheck source=.github/scripts/log.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../../.github/scripts/log.sh"
@@ -56,7 +57,7 @@ case "${1:-}" in
       start
       log_ok "Encendida"
     fi
-    # El agente de SSM tarda en registrarse tras el arranque (y en el primer arranque, user_data instala Docker).
+    # The SSM agent takes a while to register after startup (and on the first startup, user_data installs Docker).
     for _ in $(seq 1 60); do
       ping=$(aws ssm describe-instance-information \
         --filters "Key=InstanceIds,Values=$INSTANCE_ID" \

@@ -1,6 +1,6 @@
 package com.sanigest.billing.enums;
 
-/** Estado de cobro de una factura emitida. Lo mueven los cobros (Cuentas por cobrar); un borrador no tiene. */
+/** Collection status of an issued invoice. Collections (Accounts receivable) move it; a draft has none. */
 public enum PaymentStatus {
     PAID, PENDING, PARTIAL
 }

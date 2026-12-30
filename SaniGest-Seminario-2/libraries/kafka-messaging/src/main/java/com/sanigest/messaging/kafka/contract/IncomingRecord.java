@@ -5,12 +5,12 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Registro Kafka recibido sin deserializar, con su metadata de transporte. El consumidor decide cómo
- * interpretar {@code value}: la librería no instancia clases a partir del contenido del mensaje.
+ * Kafka record received without deserializing, with its transport metadata. The consumer decides how to
+ * interpret {@code value}: the library does not instantiate classes from the message's content.
  *
- * @param value     valor del registro como texto UTF-8; {@code null} si es un tombstone
- * @param timestamp marca de tiempo del registro según Kafka
- * @param headers   cabeceras como texto UTF-8 (último valor de cada nombre; las cabeceras nulas se omiten)
+ * @param value     the record's value as UTF-8 text; {@code null} if it is a tombstone
+ * @param timestamp the record's timestamp according to Kafka
+ * @param headers   headers as UTF-8 text (last value of each name; null headers are omitted)
  */
 public record IncomingRecord(
     String topic,
@@ -27,12 +27,12 @@ public record IncomingRecord(
         headers = Map.copyOf(Objects.requireNonNull(headers, "headers"));
     }
 
-    /** Valor de la cabecera o {@code null}. */
+    /** Header value or {@code null}. */
     public String header(String name) {
         return headers.get(name);
     }
 
-    /** Sin clave, valor ni cabeceras: pueden contener datos personales o material cifrado. */
+    /** No key, value or headers: they may contain personal data or encrypted material. */
     @Override
     public String toString() {
         return "IncomingRecord[topic=" + topic + ", partition=" + partition + ", offset=" + offset + "]";

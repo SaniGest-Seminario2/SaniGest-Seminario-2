@@ -6,8 +6,8 @@ import { addMoney, fromCents, signedCents, subtractMoney, toCents } from '@/shar
 import { companyOf, dateParam, MOCK_LATENCY_MS, respond } from './support'
 
 /**
- * Backend simulado de los reportes financieros (docs/report-api.md del backend). Datos deterministas: cada cifra es un
- * importe fijo por día del rango. Autónomo: no coincide con los demás mocks.
+ * Simulated financial reports backend (the backend's docs/report-api.md). Deterministic data: each figure is a fixed
+ * amount per day of the range. Standalone: it does not match the other mocks.
  */
 
 const addSigned = (...amounts: string[]) => fromCents(amounts.reduce((n, a) => n + signedCents(a), 0n))

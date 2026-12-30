@@ -57,7 +57,7 @@ export const supplierImport: ImportSpec<Field, CreateSupplierRequest> = {
     const filled = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== '')) as Partial<SupplierFormInput>
     const parsed = supplierSchema.safeParse({ ...SUPPLIER_FORM_DEFAULTS, category: 'OTHER', ...filled, taxId: restoreZeros(values.taxId) })
     if (!parsed.success) return { errors: issuesByField(parsed.error) }
-    // El formulario deshabilita el plazo con Contado; aquí el archivo se contradice y no se adivina cuál vale.
+    // The form disables the term with Contado; here the file contradicts itself and which one is right is not guessed.
     if (parsed.data.paymentTerm === 'CASH' && parsed.data.creditTermDays !== '') return { errors: { creditTermDays: ONLY_CREDIT } }
     return { request: toCreateSupplierRequest(parsed.data) }
   },

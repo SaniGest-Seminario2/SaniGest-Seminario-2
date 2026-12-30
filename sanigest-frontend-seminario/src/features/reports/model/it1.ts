@@ -10,57 +10,57 @@ const t = translator('reports')
 const common = translator('common')
 
 /**
- * Borrador del IT-1 (docs/tax-report-it1.md del backend): los servidores dan las sumas y aquí se calculan las casillas, según el
- * instructivo de la DGII. Los números de casilla son los del formulario de 2020, y sus nombres van siempre en español: hay que
- * encontrarlos en la Oficina Virtual.
+ * Draft of the IT-1 (the backend's docs/tax-report-it1.md): the servers give the sums and the boxes are calculated here,
+ * following the DGII's instructions. The box numbers are those of the 2020 form, and their names always go in Spanish: they have
+ * to be found in the Oficina Virtual.
  */
 
 type Counted = { count: number; amount: string }
 type Split = { goods: string; services: string }
 
-/** Bases sin impuestos, menos las notas de crédito de hasta 30 días: pueden ser negativas. */
+/** Bases without taxes, minus the credit notes of up to 30 days: they can be negative. */
 export type SalesIt1 = {
   month: string
   fiscalCredit: Counted
   consumer: Counted
   specialRegime: Counted
   government: Counted
-  /** Todas las del mes. */
+  /** All of the month's. */
   creditNotes: Counted
-  /** Las de más de 30 días. */
+  /** Those of more than 30 days. */
   lateCreditNotes: Counted
-  /** Ventas con impuestos, sin restar notas. */
+  /** Sales with taxes, without subtracting notes. */
   paymentForms: PaymentForms
   income: { incomeType: IncomeType; amount: string }[]
-  /** Sin `assetSales`. */
+  /** Without `assetSales`. */
   taxed18: string
   taxed16: string
   assetSales: string
   exempt: string
-  /** Lo gravado que se vendió sin ITBIS a un régimen especial; no está en `exempt`. */
+  /** What is taxed and was sold without ITBIS to a special regime; it is not in `exempt`. */
   exemptByDestination: string
   mostlyServices: boolean
-  /** El facturado, menos el de las notas. */
+  /** The invoiced one, minus that of the notes. */
   itbis: string
-  /** Por los clientes. */
+  /** By the customers. */
   itbisWithheld: string
   drafts: number
-  /** `null` si no se ha guardado. */
+  /** `null` if it has not been saved. */
   draft: It1Draft | null
-  /** Saldo a favor del borrador del mes anterior; `null` si no hay. */
+  /** Credit balance of the previous month's draft; `null` if there is none. */
   carriedCredit: string | null
 }
 
 export type PurchasesIt1 = {
   month: string
   toCost: Split
-  /** Sin `proportional`. */
+  /** Without `proportional`. */
   deductible: Split
   proportional: Split
-  /** ITBIS de lo que no va en el archivo del 606. */
+  /** ITBIS of what does not go in the 606 file. */
   leftOut: string
   drafts: number
-  /** ITBIS retenido a proveedores, por casilla. */
+  /** ITBIS withheld from suppliers, per box. */
   withheld: {
     individuals: string; companiesFull: string; companiesPartial: string; simplified18: string; simplified16: string
     informal18: string; informal16: string
@@ -73,7 +73,7 @@ const ENTRY_AMOUNTS = [
 ] as const
 type EntryAmount = (typeof ENTRY_AMOUNTS)[number]
 
-/** Lo que no sale de los documentos registrados y escribe la empresa. */
+/** What does not come out of the registered documents and the company types. */
 export type It1Entries = Record<EntryAmount, string> & { adjustmentCount: number }
 export type It1Draft = It1Entries & { newCredit: string; savedAt: string }
 export type It1FormValues = Record<EntryAmount, string> & { adjustmentCount: string }
@@ -81,7 +81,7 @@ export const IT1_FIELDS = [...ENTRY_AMOUNTS, 'adjustmentCount'] as const
 
 const NO_AMOUNTS = Object.fromEntries(ENTRY_AMOUNTS.map((name) => [name, '0.00'])) as Record<EntryAmount, string>
 
-/** Lo guardado; si no hay, solo el saldo que dejó el mes anterior. */
+/** What was saved; if there is nothing, only the balance the previous month left. */
 export const entriesFormValues = ({ draft, carriedCredit }: SalesIt1): It1FormValues => (draft
   ? { ...Object.fromEntries(ENTRY_AMOUNTS.map((name) => [name, draft[name]])) as Record<EntryAmount, string>, adjustmentCount: String(draft.adjustmentCount) }
   : { ...NO_AMOUNTS, previousCredit: carriedCredit ?? '0.00', adjustmentCount: '0' })
@@ -100,10 +100,10 @@ export function it1Schema(itbisWithheld: string) {
   })
 }
 
-/** El IT-1 vence el 20 del mes siguiente. */
+/** The IT-1 is due on the 20th of the following month. */
 export const it1DueDate = (month: string): string => `${addMonths(month, 1)}-20`
 
-/** Una casilla: `amount`, o las cuatro columnas de "ITBIS pagado". `total` resalta las que suma la Oficina Virtual. */
+/** A box: `amount`, or the four columns of "ITBIS pagado". `total` highlights the ones the Oficina Virtual adds up. */
 export type Box = { box: number; label: string; count?: number; amount: string; total?: boolean }
 export type PaidBox = { box: number; label: string; columns: readonly [string, string, string, string]; total?: boolean }
 export const PAID_COLUMNS = ['Compras locales', 'Servicios', 'Importaciones', 'Total']
@@ -113,17 +113,17 @@ export type Section<T = Box> = { title: string; boxes: T[] }
 export type It1 = {
   annex: Section[]
   paid: Section<PaidBox>
-  /** Con dos decimales, en %. */
+  /** With two decimals, in %. */
   coefficient: string
   form: Section[]
   charged: string
   deductible: string
-  /** Casillas 33 y 34: una de las dos es cero. */
+  /** Boxes 33 and 34: one of the two is zero. */
   due: string
   newCredit: string
   withheld: string
   total: string
-  /** Alguna casilla da negativo y la Oficina Virtual no lo admite. */
+  /** Some box comes out negative and the Oficina Virtual does not accept it. */
   negative: boolean
 }
 
@@ -134,7 +134,7 @@ const INCOME_BOXES: Readonly<Record<IncomeType, string>> = {
 
 const positive = (cents: bigint) => (cents > 0n ? cents : 0n)
 const sum = (values: readonly bigint[]) => values.reduce((a, b) => a + b, 0n)
-/** La base cuyo ITBIS a esa tasa es el dado: así la casilla calculada coincide con lo retenido. */
+/** The base whose ITBIS at that rate is the given one: that way the calculated box matches what was withheld. */
 const baseOf = (itbis: string, rate: bigint) => divideHalfUp(toCents(itbis) * 100n, rate)
 
 type Columns = readonly [goods: bigint, services: bigint, imports: bigint]
@@ -148,7 +148,7 @@ export function calculateIt1(sales: SalesIt1, purchases: PurchasesIt1, e: It1Ent
   const paidRow = (box: number, label: string, c: Columns, total = false): PaidBox => (
     { box, label, columns: [m(c[0]), m(c[1]), m(c[2]), m(sum(c))], total })
 
-  // Anexo A, II y IT-1, II. Lo que se retira o falta se grava al 18 %, y las notas de más de 30 días se suman de vuelta.
+  // Annex A, II and IT-1, II. What is withdrawn or missing is taxed at 18 %, and the notes of more than 30 days are added back.
   const adjustment = toCents(e.adjustmentAmount)
   const late = signedCents(sales.lateCreditNotes.amount)
   const operations = signedCents(sales.fiscalCredit.amount) + signedCents(sales.consumer.amount)
@@ -156,7 +156,7 @@ export function calculateIt1(sales: SalesIt1, purchases: PurchasesIt1, e: It1Ent
   const exempt = signedCents(sales.exempt)
   const byDestination = signedCents(sales.exemptByDestination)
   const taxed = operations - exempt - byDestination
-  // Lo exento por destino cuenta como gravado en la proporcionalidad.
+  // What is exempt by destination counts as taxed in the proportionality.
   const withCredit = taxed + byDestination
   const taxed18 = signedCents(sales.taxed18) + adjustment
   const taxed16 = signedCents(sales.taxed16)
@@ -166,14 +166,14 @@ export function calculateIt1(sales: SalesIt1, purchases: PurchasesIt1, e: It1Ent
   const incomeOf = (type: IncomeType) => signedCents(sales.income.find((i) => i.incomeType === type)?.amount ?? '0.00')
     + (type === 'OPERATIONS' ? adjustment : 0n)
 
-  // V. Lo retenido a la empresa.
+  // V. What was withheld from the company.
   const withheldByCustomers = signedCents(sales.itbisWithheld)
   const byState = toCents(e.stateWithheld) > withheldByCustomers ? positive(withheldByCustomers) : toCents(e.stateWithheld)
   const byOthers = withheldByCustomers - byState
   const byCards = toCents(e.cardWithheld)
   const computable = byCards + byOthers + byState
 
-  // IX. ITBIS pagado. Una empresa que vende bienes y servicios gravados usa la casilla de lo que más vende.
+  // IX. ITBIS paid. A company that sells taxed goods and services uses the box of what it sells the most.
   const toCost = splitCents(purchases.toCost)
   const deductible = splitCents(purchases.deductible, toCents(e.importItbis))
   const [forGoods, forServices] = sales.mostlyServices ? [NO_COLUMNS, deductible] : [deductible, NO_COLUMNS]
@@ -183,14 +183,14 @@ export function calculateIt1(sales: SalesIt1, purchases: PurchasesIt1, e: It1Ent
   const paid = addColumns(deductible, admitted)
   const coefficient = m(share(10_000n))
 
-  // III. Liquidación.
+  // III. Settlement.
   const charged = [percentOf(taxed18, '18'), percentOf(taxed16, '16'), percentOf(assets, '18')]
   const totalCharged = sum(charged)
   const totalPaid = sum(paid)
   const [compensable, previous, onAccount, compensations] = [e.compensable, e.previousCredit, e.paymentsOnAccount, e.compensations].map(toCents)
   const net = totalCharged - totalPaid - compensable - previous - computable - onAccount - compensations
 
-  // A. Retenido a proveedores.
+  // A. Withheld from suppliers.
   const w = purchases.withheld
   const base = {
     individuals: baseOf(w.individuals, 18n), full: baseOf(w.companiesFull, 18n), partial: divideHalfUp(toCents(w.companiesPartial) * 1000n, 54n),

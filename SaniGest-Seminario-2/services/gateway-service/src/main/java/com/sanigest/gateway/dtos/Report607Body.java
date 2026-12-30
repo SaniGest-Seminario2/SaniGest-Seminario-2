@@ -3,8 +3,8 @@ package com.sanigest.gateway.dtos;
 import java.util.List;
 
 /**
- * El 607 de un mes ({@code /companies/{companyId}/reports/607}). Dinero como texto decimal; lo que falta es {@code null}.
- * {@code taxId} es el de la empresa y {@code withheld}, todo lo que retuvieron los clientes, también en e-CF.
+ * A month's 607 ({@code /companies/{companyId}/reports/607}). Money as decimal text; what is missing is {@code null}.
+ * {@code taxId} is the company's and {@code withheld}, everything customers withheld, in e-CFs too.
  */
 public record Report607Body(String month, String taxId, List<Row> rows, Totals totals, Consumer consumer, int electronic,
     int drafts, Withheld withheld) {
@@ -17,12 +17,12 @@ public record Report607Body(String month, String taxId, List<Row> rows, Totals t
 
     public record Totals(String invoiced, String itbis, String itbisWithheld, String isrWithheld, SaleTaxesBody taxes) {}
 
-    /** Facturas de consumo menores de RD$250,000: se declaran como totales. */
+    /** Consumer invoices below RD$250,000: they are reported as totals. */
     public record Consumer(int count, String amount, String itbis, PaymentForms paymentForms, SaleTaxesBody taxes) {}
 
     public record Withheld(String itbis, String isr) {}
 
-    /** Sin documentos fiscales ni importes. */
+    /** No fiscal documents or amounts. */
     @Override
     public String toString() {
         return "Report607Body[month=" + month + ", rows=" + rows.size() + "]";

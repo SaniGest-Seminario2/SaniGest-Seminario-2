@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-/** Línea de una compra ({@code productId}, {@code productName}) o de un activo ({@code description}). */
+/** Line of a purchase ({@code productId}, {@code productName}) or of an asset ({@code description}). */
 public record PurchaseLineBody(
     String productId,
     String productName,

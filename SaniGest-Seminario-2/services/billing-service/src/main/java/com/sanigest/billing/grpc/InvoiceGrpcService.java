@@ -45,12 +45,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC de facturas. El JWT ya fue validado por {@code GrpcAuthenticationInterceptor} y el servicio
- * llamante por {@code ServiceAuthenticationInterceptor}; aquí se reenvía ese mismo JWT a User, Company, Customer y
- * Catalog Service.
+ * gRPC entry layer of invoices. {@code GrpcAuthenticationInterceptor} already validated the JWT and
+ * {@code ServiceAuthenticationInterceptor} the calling service; here that same JWT is forwarded to User, Company,
+ * Customer and Catalog Service.
  * <p>
- * La solicitud contiene datos fiscales (NCF, documento del cliente, importes, notas): nunca se registra ni su
- * {@code toString()}. Solo IDs, códigos y duración.
+ * The request contains fiscal data (NCF, customer's document, amounts, notes): neither it nor its
+ * {@code toString()} is ever logged. Only IDs, codes and duration.
  */
 @Component
 public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBase {
@@ -91,7 +91,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         this.creditNoteMapper = creditNoteMapper;
     }
 
-    /** La respuesta se emite después del commit (o es la factura ya creada con la misma clave). */
+    /** The response is emitted after the commit (or it is the invoice already created with the same key). */
     @Override
     public void createInvoice(CreateInvoiceRequest request, StreamObserver<InvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, CREATE, observer, () -> {
@@ -100,7 +100,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         }, listener(CREATE, true));
     }
 
-    /** El texto de búsqueda no se registra. */
+    /** The search text is not logged. */
     @Override
     public void listInvoices(ListInvoicesRequest request, StreamObserver<ListInvoicesResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> {
@@ -111,7 +111,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         }, listener(LIST, false));
     }
 
-    /** Ficha completa, con la versión que exige la edición. */
+    /** Full record, with the version that editing requires. */
     @Override
     public void getInvoice(GetInvoiceRequest request, StreamObserver<InvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, GET, observer, () -> {
@@ -124,7 +124,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         }, listener(GET, false));
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
     @Override
     public void updateInvoice(UpdateInvoiceRequest request, StreamObserver<InvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE, observer, () -> {
@@ -133,7 +133,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         }, listener(UPDATE, true));
     }
 
-    /** Facturas emitidas este mes y las que incluye el plan. */
+    /** Invoices issued this month and those the plan includes. */
     @Override
     public void getInvoiceUsage(GetInvoiceUsageRequest request, StreamObserver<InvoiceUsageResponse> observer) {
         GrpcUnaryHandler.unary(log, USAGE, observer, () -> {
@@ -145,7 +145,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         }, listener(USAGE, false));
     }
 
-    /** Gasta otro e-NCF: el cliente no la reintenta sola. La respuesta se emite después del commit. */
+    /** It spends another e-NCF: the client does not retry it on its own. The response is emitted after the commit. */
     @Override
     public void resendElectronicInvoice(ResendElectronicInvoiceRequest request, StreamObserver<InvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, RESEND, observer, () -> {
@@ -154,7 +154,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         }, listener(RESEND, true));
     }
 
-    /** Gasta un NCF: el cliente no la reintenta sola. La respuesta se emite después del commit. */
+    /** It spends an NCF: the client does not retry it on its own. The response is emitted after the commit. */
     @Override
     public void createCreditNote(CreateCreditNoteRequest request, StreamObserver<CreditNote> observer) {
         GrpcUnaryHandler.unary(log, CREATE_NOTE, observer,

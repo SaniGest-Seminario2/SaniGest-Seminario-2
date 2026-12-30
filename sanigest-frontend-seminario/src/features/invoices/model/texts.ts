@@ -11,7 +11,7 @@ export const CREDIT_NOTE_UNCERTAIN = t('creditNoteUncertain')
 export const WITHOUT_ITBIS = t('withoutItbis', { days: ITBIS_DAYS })
 export const NOTHING_LEFT = t('nothingLeft')
 export const ALREADY_ISSUED = t('alreadyIssued')
-/** Mismo texto que la ficha de una venta (`features/sales/SaleDetailPage.tsx`). */
+/** Same text as a sale's record (`features/sales/SaleDetailPage.tsx`). */
 export const BACK_TO_SALES = t('backToSales')
 export const PRELIMINARY_NOTE = t('preliminary')
 export const SERVER_TOTALS_NOTE = t('serverTotals')
@@ -24,7 +24,7 @@ export const INVOICES_DESCRIPTION = t('description')
 export const MOCK_BADGE = common('mockBadge')
 export const EMPTY = t('empty')
 export const RANGE_ERROR = common('rangeError')
-/** El servidor busca en el número, el NCF y el nombre del cliente, sin acentos ni mayúsculas. */
+/** The server searches the number, the NCF and the customer's name, ignoring accents and case. */
 export const SEARCH_PLACEHOLDER = t('searchPlaceholder')
 export const DRAFTS_DONT_COUNT = t('draftsDontCount')
 export const UNCERTAIN = t('uncertain')

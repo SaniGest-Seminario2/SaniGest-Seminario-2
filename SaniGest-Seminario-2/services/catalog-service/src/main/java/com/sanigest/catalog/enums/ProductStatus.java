@@ -1,6 +1,6 @@
 package com.sanigest.catalog.enums;
 
-/** Un artículo INACTIVE se conserva (historial) pero no debe ofrecerse en documentos nuevos. */
+/** An INACTIVE item is kept (history) but must not be offered in new documents. */
 public enum ProductStatus {
     ACTIVE, INACTIVE
 }

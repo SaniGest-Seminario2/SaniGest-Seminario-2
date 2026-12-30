@@ -1,9 +1,10 @@
-"""Genera el código gRPC de Python desde los ``.proto`` del monorepo (no se versiona: ``app/grpc/generated/``).
+"""Generates the Python gRPC code from the monorepo's ``.proto`` files (not versioned: ``app/grpc/generated/``).
 
-    python scripts/generate_grpc.py [--proto-root RUTA]
+    python scripts/generate_grpc.py [--proto-root PATH]
 
-``--proto-root`` es la carpeta ``libraries`` del backend (por defecto, la del monorepo). Los ``.proto`` se mapean al
-paquete ``app.grpc.generated`` para que los imports generados sean absolutos (``from app.grpc.generated import ...``).
+``--proto-root`` is the backend's ``libraries`` folder (by default, the monorepo's). The ``.proto`` files are mapped
+to the ``app.grpc.generated`` package so that the generated imports are absolute (``from app.grpc.generated import
+...``).
 """
 
 import argparse
@@ -16,8 +17,8 @@ from grpc_tools import protoc
 SERVICE_DIR = Path(__file__).resolve().parents[1]
 PACKAGE = "app/grpc/generated"
 PROTOS = {
-    "analytics-contract": "analytics.proto",  # servidor (gateway -> analytics)
-    "company-contract": "company.proto",  # cliente (CheckPermissions)
+    "analytics-contract": "analytics.proto",  # server (gateway -> analytics)
+    "company-contract": "company.proto",  # client (CheckPermissions)
 }
 
 
@@ -25,7 +26,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--proto-root", type=Path, default=None)
     args = parser.parse_args()
-    # Por defecto, SaniGest-Seminario-2/libraries (este script vive en services/analytics-service/scripts).
+    # By default, SaniGest-Seminario-2/libraries (this script lives in services/analytics-service/scripts).
     proto_root = args.proto_root or SERVICE_DIR.parents[1] / "libraries"
 
     out = SERVICE_DIR / PACKAGE

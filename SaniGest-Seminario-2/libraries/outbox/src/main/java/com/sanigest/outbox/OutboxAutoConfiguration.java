@@ -21,9 +21,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Registra {@link OutboxWriter} y, con {@code sanigest.outbox.enabled=true} (por defecto), {@link OutboxRelay}. El
- * servicio solo tiene que añadir {@code classpath:db/sanigest-outbox.sql} a {@code spring.sql.init.schema-locations}
- * y llamar a {@link OutboxWriter#append} dentro de su transacción.
+ * Registers {@link OutboxWriter} and, with {@code sanigest.outbox.enabled=true} (the default), {@link OutboxRelay}.
+ * The service only has to add {@code classpath:db/sanigest-outbox.sql} to {@code spring.sql.init.schema-locations}
+ * and call {@link OutboxWriter#append} within its transaction.
  */
 @AutoConfiguration(afterName = {
     "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
@@ -37,7 +37,7 @@ public class OutboxAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     OutboxRepository outboxRepository(DataSource dataSource) {
-        // JdbcClient sobre el DataSource: participa en la transacción activa (JPA o JDBC) del mismo DataSource.
+        // JdbcClient on the DataSource: it takes part in the active transaction (JPA or JDBC) of the same DataSource.
         return new OutboxRepository(JdbcClient.create(dataSource));
     }
 

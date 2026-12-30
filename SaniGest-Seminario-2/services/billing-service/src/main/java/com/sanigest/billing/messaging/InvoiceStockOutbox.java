@@ -21,11 +21,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Registra en el outbox, dentro de la transacción que emite la factura, la salida de existencias de sus productos.
- * Catalog Service la aplica de forma asíncrona: la factura no depende de que Catalog esté disponible.
+ * Records in the outbox, within the transaction that issues the invoice, the stock going out for its products.
+ * Catalog Service applies it asynchronously: the invoice does not depend on Catalog being available.
  * <p>
- * Solo cuentan las líneas de tipo {@link ProductType#PRODUCT}; los servicios no tienen existencias. Una factura sin
- * productos no registra nada. Catalog ignora los productos que no controlan inventario.
+ * Only lines of type {@link ProductType#PRODUCT} count; services have no stock. An invoice without products records
+ * nothing. Catalog ignores the products that do not track inventory.
  */
 @Component
 public class InvoiceStockOutbox {
@@ -43,12 +43,12 @@ public class InvoiceStockOutbox {
         this.topic = topic;
     }
 
-    /** Id de la reserva de existencias de la factura: el de su movimiento, que la consume al aplicarse. */
+    /** Id of the invoice's stock reservation: that of its movement, which consumes it when applied. */
     public static UUID reservationId(UUID invoiceId) {
         return StockMovementEvent.eventIdFor(new Source(SourceType.SALES_INVOICE, invoiceId, null));
     }
 
-    /** Llamar dentro de la transacción en la que {@code invoice} pasa a emitida, después del flush. */
+    /** Call it within the transaction in which {@code invoice} becomes issued, after the flush. */
     public void issued(Invoice invoice) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
             throw new IllegalStateException("Solo una factura emitida mueve existencias");
@@ -66,8 +66,8 @@ public class InvoiceStockOutbox {
     }
 
     /**
-     * Entrada de los productos que devuelve una nota de crédito. El documento es la factura, así el historial del producto
-     * enlaza con ella; el id del evento sale además de la nota: cada una produce su propio movimiento.
+     * Products a credit note returns to stock. The document is the invoice, so the product's history links to it; the
+     * event's id also comes from the note: each one produces its own movement.
      */
     public void returned(CreditNote note) {
         List<Line> lines = note.getLines().stream().map(CreditNoteLine::getCredited)

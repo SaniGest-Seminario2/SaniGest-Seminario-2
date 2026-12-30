@@ -18,8 +18,8 @@ const t = translator('subscription')
 const common = translator('common')
 
 /**
- * Tras registrar la empresa: empezar la prueba o pagar. La prueba ya corre desde el alta, así que salir de aquí (o
- * recargar) equivale a elegirla. Si no hay nada que elegir, sigue de largo.
+ * After registering the company: start the trial or pay. The trial already runs from the creation, so leaving here
+ * (or reloading) is the same as choosing it. If there is nothing to choose, it moves on.
  */
 export function ChoosePlanPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number

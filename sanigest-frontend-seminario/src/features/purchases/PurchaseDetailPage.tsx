@@ -31,7 +31,7 @@ import styles from './PurchaseDetailPage.module.css'
 const common = translator('common')
 const t = translator('purchases')
 
-/** Valores de `?tab=`; el primero es el que se abre por defecto y no aparece en la URL. */
+/** Values of `?tab=`; the first one is the one opened by default and does not appear in the URL. */
 const TABS = [
   { id: 'detail', label: t('detail') },
   { id: 'receptions', label: t('receptions') },
@@ -45,7 +45,7 @@ export function PurchaseDetailRoute() {
   return <PurchasesGuard need="read"><PurchaseDetailPage key={purchaseId} id={purchaseId} /></PurchasesGuard>
 }
 
-/** `#ficha-compra` de la maqueta. Los importes son los que devuelve el servidor. */
+/** `#ficha-compra` of the mockup. The amounts are the ones the server returns. */
 function PurchaseDetailPage({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { state } = useLocation()
@@ -73,7 +73,7 @@ function PurchaseCard({ purchase: p, listPath }: { purchase: PurchaseDetail; lis
   const { pathname, state } = useLocation()
   const [params] = useSearchParams()
   const from: FromList = { from: listPath }
-  // Solo las compras de productos se reciben: un gasto o un activo no mueve existencias.
+  // Only product purchases are received: an expense or an asset does not move stock.
   const tabs = TABS.filter(({ id }) => id !== 'receptions' || p.type === 'PURCHASE')
   const tab = tabs.find(({ id }) => id === params.get('tab'))?.id ?? 'detail'
   const isDraft = p.status === 'DRAFT'
@@ -101,7 +101,7 @@ function PurchaseCard({ purchase: p, listPath }: { purchase: PurchaseDetail; lis
           <div className={styles.content}><TabContent tab={tab} purchase={p} /></div>
         </Tabs>
       </div>
-      {/* Al imprimir siempre sale el detalle, sea cual sea la pestaña abierta. */}
+      {/* When printing the detail always comes out, whichever tab is open. */}
       {tab !== 'detail' && <div className={styles.printOnly}><Detail purchase={p} /></div>}
       <div className={`${styles.actions} ${styles.screenOnly}`}>
         <Button variant="secondary" onClick={() => window.print()}>{common('print')}</Button>
@@ -167,7 +167,7 @@ function Detail({ purchase: p }: { purchase: PurchaseDetail }) {
       <dl className={styles.totals} aria-label={doc('totals')}>
         <div><dt>{doc('subtotal')}</dt><dd>{formatMoney(p.subtotal)}</dd></div>
         <div><dt>{doc('discounts')}</dt><dd>{formatMoney(p.discount)}</dd></div>
-        {/* Una compra de productos son siempre bienes: separarlos no diría nada nuevo. */}
+        {/* A product purchase is always goods: separating them would say nothing new. */}
         {p.type !== 'PURCHASE' && (
           <>
             <div><dt>{t('goodsNet')}</dt><dd>{formatMoney(p.goodsAmount)}</dd></div>

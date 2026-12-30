@@ -21,14 +21,14 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Interpreta y valida {@code billing.collection.reminder} v1 ({@link CollectionReminderEvent}), con las mismas reglas de
- * lectura segura que {@link EventValidator}. Los opcionales ({@code companyEmail}, {@code companyTaxId}) pueden faltar o ser
- * {@code null}; en el fingerprint cuentan como texto vacío.
+ * Parses and validates {@code billing.collection.reminder} v1 ({@link CollectionReminderEvent}), with the same safe reading
+ * rules as {@link EventValidator}. The optional ones ({@code companyEmail}, {@code companyTaxId}) may be missing or
+ * {@code null}; in the fingerprint they count as empty text.
  */
 @Component
 public class CollectionReminderEventValidator implements IncomingEventValidator {
 
-    /** Servicio de origen del contrato (no se toma del mensaje). */
+    /** The contract's source service (it is not taken from the message). */
     public static final String SOURCE_SERVICE = "billing-service";
     public static final String FINGERPRINT_LABEL = "sanigest:inbox:billing.collection.reminder.v1:fingerprint:v1";
 

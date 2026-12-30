@@ -22,7 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Persistencia real en PostgreSQL con el esquema de Hibernate más db/customers.sql. */
+/** Real persistence in PostgreSQL with Hibernate's schema plus db/customers.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -81,7 +81,7 @@ class CustomerServiceIntegrationTest {
         assertEquals(created.getVersion() + 1, updated.getVersion());
         var stale = new UpdateCustomerCommand(created.getId(), created.getVersion(), individual(10, null));
         assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(stale)).getCode());
-        // Guardar otra vez con su propio documento no es un duplicado.
+        // Saving again with its own document is not a duplicate.
         service.update(new UpdateCustomerCommand(created.getId(), updated.getVersion(), individual(10, CEDULA)));
     }
 
@@ -100,7 +100,7 @@ class CustomerServiceIntegrationTest {
     void importSkipsExistingCustomersSoRepeatingItNeverDuplicates() {
         service.create(individual(10, CEDULA), ACTOR);
         service.create(individual(20, RNC), ACTOR);
-        // El RNC solo existe en otra empresa; la cédula ya está; sin documento, coincide el nombre.
+        // The RNC only exists in another company; the national ID is already there; without a document, the name matches.
         var rows = List.of(individual(10, RNC), individual(10, CEDULA), individual(10, null));
 
         var check = service.importAll(10, rows, ACTOR, true);

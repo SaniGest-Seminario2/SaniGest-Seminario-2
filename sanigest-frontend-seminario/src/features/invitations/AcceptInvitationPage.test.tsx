@@ -26,7 +26,7 @@ beforeEach(() => {
   server.use(http.get(apiUrl('/users/me/invitations'), () => ok(myInvitations)))
 })
 
-/** Aceptar exige marcar "Acepto incorporarme a esta empresa". */
+/** Accepting requires checking "Acepto incorporarme a esta empresa". */
 async function acceptWithConsent(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('checkbox', { name: 'Acepto incorporarme a esta empresa' }))
   await user.click(screen.getByRole('button', { name: 'Aceptar invitación' }))
@@ -185,7 +185,7 @@ describe('AcceptInvitationPage', () => {
     await waitFor(() => expect(seen).toHaveLength(1))
     expect(seen[0].url).toBe(apiUrl(`/invitations/${ID}/accept`))
     expect(seen[0].body).toEqual({ token: TOKEN })
-    // La del storage no se consumió: sigue disponible para su propio flujo.
+    // The one in storage was not consumed: it is still available for its own flow.
     expect(sessionStorage.getItem('sanigest.pendingInvitation')).not.toBeNull()
   })
 

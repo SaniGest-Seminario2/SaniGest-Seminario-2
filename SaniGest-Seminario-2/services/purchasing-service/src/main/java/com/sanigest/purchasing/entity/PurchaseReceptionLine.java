@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Cantidad recibida de un producto. El nombre es el que guardó la compra. */
+/** Quantity received of a product. The name is the one the purchase stored. */
 @Embeddable
 public class PurchaseReceptionLine {
 

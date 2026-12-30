@@ -16,7 +16,7 @@ import jakarta.persistence.criteria.Root;
 import java.math.BigDecimal;
 import java.util.EnumMap;
 
-/** Implementación del fragmento: {@code SELECT type, SUM(total neto), SUM(balance) ... GROUP BY type}. */
+/** Implementation of the fragment: {@code SELECT type, SUM(net total), SUM(balance) ... GROUP BY type}. */
 class PurchaseTotalsRepositoryImpl implements PurchaseTotalsRepository {
 
     private final EntityManager entityManager;
@@ -54,7 +54,7 @@ class PurchaseTotalsRepositoryImpl implements PurchaseTotalsRepository {
             money(total));
     }
 
-    /** {@code total + debited − credited}: las notas de proveedores cambian lo que costó el registro. */
+    /** {@code total + debited − credited}: the supplier notes change what the document cost. */
     private static Expression<BigDecimal> netTotal(Root<Purchase> root, CriteriaBuilder cb) {
         var debited = cb.coalesce(root.<BigDecimal>get("debited"), BigDecimal.ZERO);
         var credited = cb.coalesce(root.<BigDecimal>get("credited"), BigDecimal.ZERO);

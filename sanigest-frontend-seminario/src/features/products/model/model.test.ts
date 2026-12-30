@@ -16,7 +16,7 @@ describe('pricing', () => {
   })
 
   it('medio centavo: HALF_UP, también en negativo', () => {
-    // 0.25 × 1.18 = 0.295; 1.25 × 1.18 = 1.475 (en coma flotante daría 1.47).
+    // 0.25 × 1.18 = 0.295; 1.25 × 1.18 = 1.475 (in floating point it would give 1.47).
     expect(pricing('0.25', '0').finalPrice).toBe('0.30')
     expect(pricing('1.25', '0').finalPrice).toBe('1.48')
     // 0.01 / 8.00 = 0.125%.

@@ -7,9 +7,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Correlativo de movimientos manuales por empresa ({@code MOV-000001}) en {@code movement_sequences}
- * (db/movements.sql). Mismo mecanismo atómico que {@link PaymentNumberSequence}: si la transacción se revierte, el
- * número no se consume. El índice único {@code uk_manual_movements_company_number} es la garantía final.
+ * Manual movement sequence per company ({@code MOV-000001}) in {@code movement_sequences} (db/movements.sql). Same
+ * atomic mechanism as {@link PaymentNumberSequence}: if the transaction is rolled back, the number is not
+ * consumed. The unique index {@code uk_manual_movements_company_number} is the final guarantee.
  */
 @Repository
 public class MovementNumberSequence {
@@ -22,7 +22,7 @@ public class MovementNumberSequence {
         this.entityManager = entityManager;
     }
 
-    /** Debe ejecutarse en la transacción del registro. */
+    /** It must run in the record's transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public String next(long companyId) {
         Number value = (Number) entityManager.createNativeQuery("""

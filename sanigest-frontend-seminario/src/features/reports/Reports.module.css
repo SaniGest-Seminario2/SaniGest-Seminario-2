@@ -1,5 +1,5 @@
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
-/* El espacio entre bloques lo da `gap`. */
+/* `gap` gives the space between blocks. */
 .page > :is(header, div) { margin-bottom: 0; }
 .report { padding: 20px 22px; min-width: 0; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
@@ -18,19 +18,19 @@
 .form p { margin: 0; }
 .note { color: var(--color-text-muted); font-size: var(--font-size-xs); margin: 0; }
 .month { max-width: 280px; }
-/* Datos del IT-1 por tema: el primer grupo, de tres campos, a todo el ancho; los demás, de dos en dos. */
+/* The IT-1's data by topic: the first group, with three fields, at full width; the others, two by two. */
 .groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .group { min-width: 0; padding: 16px 18px; border: 1px solid var(--color-border-soft); border-radius: var(--radius); }
 .group h3 { margin: 0 0 var(--space-3); font-size: 15px; color: var(--color-text); }
 .fields { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--space-4); row-gap: var(--space-4); }
 @media (min-width: 640px) {
   .fields { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; grid-template-rows: repeat(4, auto); row-gap: 0; }
-  /* Etiqueta, control, ayuda y error comparten filas: los controles quedan a la misma altura aunque una etiqueta ocupe dos líneas. */
+  /* Label, control, help and error share rows: the controls stay at the same height even if a label takes two lines. */
   .fields > * { grid-row: span 4; grid-template-rows: subgrid; }
   .fields > * > label { align-self: end; }
 }
 @media (min-width: 1200px) {
-  /* Los grupos vecinos también comparten filas. Sin `row-gap`, que se colaría entre la etiqueta y su control. */
+  /* Neighboring groups also share rows. Without `row-gap`, which would slip in between the label and its control. */
   .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0; margin-bottom: calc(-1 * var(--space-4)); }
   .group { display: grid; grid-row: span 5; grid-template-rows: subgrid; margin-bottom: var(--space-4); }
   .group:first-child { grid-column: 1 / -1; }

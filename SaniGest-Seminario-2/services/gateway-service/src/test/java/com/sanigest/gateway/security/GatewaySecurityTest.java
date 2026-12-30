@@ -32,9 +32,9 @@ import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * Política efectiva del gateway sobre la aplicación completa: JWT obligatorio (con las mismas reglas que los
- * servicios), salud pública solo por GET, sin sesión y CORS limitado al frontend. Los destinos gRPC apuntan a un
- * puerto cerrado: una petición autenticada atraviesa la seguridad y falla después (503), nunca con 401.
+ * The gateway's effective policy over the full application: mandatory JWT (with the same rules as the services),
+ * public health only through GET, no session and CORS limited to the frontend. The gRPC targets point to a
+ * closed port: an authenticated request gets through security and fails later (503), never with 401.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "user.grpc.target=127.0.0.1:1", "user.grpc.timeout=2s",
@@ -91,7 +91,7 @@ class GatewaySecurityTest {
 
     @Test
     void validTokenPassesTheGatewayAndIsForwarded() {
-        // 503: el gateway aceptó el token y llamó al servicio (inalcanzable en esta prueba).
+        // 503: the gateway accepted the token and called the service (unreachable in this test).
         web.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token(KEYS, b -> {}))
             .exchange().expectStatus().isEqualTo(503)
             .expectHeader().doesNotExist(HttpHeaders.SET_COOKIE);

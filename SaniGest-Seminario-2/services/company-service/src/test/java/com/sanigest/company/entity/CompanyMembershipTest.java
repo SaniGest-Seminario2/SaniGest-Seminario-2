@@ -13,7 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Máquina de estados de la membresía: transiciones válidas, inválidas y protección del OWNER. */
+/** State machine of the membership: valid and invalid transitions and OWNER protection. */
 class CompanyMembershipTest {
 
     private static final UUID USER = UUID.fromString("0b7ad3f4-2f63-4d6c-9a54-0b5b6f0c1a11");

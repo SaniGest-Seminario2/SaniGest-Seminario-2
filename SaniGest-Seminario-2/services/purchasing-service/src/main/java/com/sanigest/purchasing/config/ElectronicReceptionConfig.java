@@ -6,7 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** {@code purchasing.electronic.provider}: {@code none} o {@code simulated} (desarrollo). Otro valor impide arrancar. */
+/** {@code purchasing.electronic.provider}: {@code none} or {@code simulated} (development). Another value prevents startup. */
 @Configuration(proxyBeanMethods = false)
 public class ElectronicReceptionConfig {
 

@@ -48,12 +48,12 @@ const VOID_COLUMNS: readonly Column<VoidedRange>[] = [
 ]
 const isWaiting = (v: VoidedRange) => v.status === 'PENDING' || v.status === 'IN_PROCESS'
 
-/** Rangos de comprobantes autorizados por la DGII y, en desarrollo, qué responde la DGII simulada. */
+/** Receipt ranges authorized by the DGII and, in development, what the simulated DGII answers. */
 export function FiscalSequencesTab() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const canUpdate = usePermission('COMPANY_SETTINGS_UPDATE')
   const { currentData, error, isFetching, refetch } = useGetFiscalSequencesQuery(companyId, { refetchOnMountOrArgChange: true })
-  // La DGII responde en segundo plano.
+  // The DGII answers in the background.
   useGetFiscalSequencesQuery(companyId, { pollingInterval: currentData?.voids.some(isWaiting) ? POLL_MS : 0 })
   const [resend, resending] = useResendFiscalVoidMutation()
   const [voiding, setVoiding] = useState<(FiscalSequence & { rangeEnd: number }) | null>(null)

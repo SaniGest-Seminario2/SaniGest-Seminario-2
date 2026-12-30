@@ -26,7 +26,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import com.sanigest.notification.enums.MailDeliveryFailure;
 import com.sanigest.notification.exceptions.MailDeliveryException;
 
-/** §34: backoff exponencial con jitter, límites de intentos y decisiones por clasificación. Sin esperas reales. */
+/** §34: exponential backoff with jitter, attempt limits and decisions by classification. Without real waits. */
 class NotificationRetryPolicyTest {
 
     static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-14T15:00:00Z"), ZoneOffset.UTC);
@@ -43,7 +43,7 @@ class NotificationRetryPolicyTest {
         return props(5, Duration.ofSeconds(5), Duration.ofMinutes(5), false);
     }
 
-    /** r = 1.0 → retardo = base (sin reducción por jitter). */
+    /** r = 1.0 → delay = base (without reduction by jitter). */
     static NotificationRetryPolicy policy(double r) {
         return new NotificationRetryPolicy(defaults(), () -> r);
     }

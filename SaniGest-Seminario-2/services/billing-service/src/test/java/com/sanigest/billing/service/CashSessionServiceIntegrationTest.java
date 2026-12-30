@@ -44,7 +44,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Turnos de caja, cobros y arqueo en PostgreSQL real, con db/cash.sql. */
+/** Cash register shifts, collections and count on a real PostgreSQL, with db/cash.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -67,7 +67,7 @@ class CashSessionServiceIntegrationTest {
     @Autowired private CreditNoteRepository creditNoteRepository;
     @Autowired private JdbcTemplate jdbc;
 
-    /** Antes y después: las FK de caja a invoices e invoice_payments bloquearían la limpieza de las otras pruebas. */
+    /** Before and after: the register's FKs to invoices and invoice_payments would block the other tests' cleanup. */
     @BeforeEach
     @AfterEach
     void clean() {
@@ -175,7 +175,7 @@ class CashSessionServiceIntegrationTest {
         assertEquals(ErrorCode.ALREADY_EXISTS, late.getCode());
     }
 
-    /** Como si hubiera pasado el tiempo: el turno venció hace un minuto. */
+    /** As if time had passed: the shift expired a minute ago. */
     private CashSession expire(CashSession session) {
         jdbc.update("UPDATE cash_sessions SET opened_at = now() - interval '9 hours', "
             + "expires_at = now() - interval '1 minute' WHERE id = ?", session.getId());
@@ -203,13 +203,13 @@ class CashSessionServiceIntegrationTest {
 
         var session = expire(fresh);
         assertTrue(session.isExpired(java.time.Instant.now()));
-        // Repetir un cobro ya hecho sigue devolviendo ese cobro; uno nuevo no entra.
+        // Repeating a collection already made still returns that collection; a new one does not go in.
         assertEquals(new BigDecimal("50.00"), service.collect(command, CASHIER, "Ana", TODAY, "REC-").collection().getApplied());
         assertConflict(CashSessionService.SESSION_EXPIRED, () -> service.collect(collect(session, credit(),
             List.of(tender(PaymentMethod.CASH, "1.00"))), CASHIER, "Ana", TODAY, "REC-"));
         assertConflict(CashSessionService.SESSION_EXPIRED,
             () -> service.extend(new ExtendSessionCommand(10, session.getId(), 1, session.getVersion()), CASHIER));
-        // Sigue siendo su turno actual: no puede abrir otro sin el arqueo.
+        // It is still their current shift: they cannot open another one without the count.
         assertEquals(session.getId(), service.current(10, CASHIER).getId());
         assertConflict(CashSessionService.ALREADY_OPEN, () -> open(CASHIER, "0.00"));
 
@@ -272,7 +272,7 @@ class CashSessionServiceIntegrationTest {
         assertTrue(service.findCollectionWith(11, command.idempotencyKey()).isEmpty());
     }
 
-    /** Como si lo hubiera abierto el día de las facturas de prueba. */
+    /** As if they had opened it on the day of the test invoices. */
     private CashSession openOnIssueDate(String openingFloat) {
         var id = open(CASHIER, openingFloat).getId();
         jdbc.update("UPDATE cash_sessions SET opened_at = '2026-12-20T12:00:00Z', expires_at = '2026-12-20T20:00:00Z' WHERE id = ?", id);
@@ -298,7 +298,7 @@ class CashSessionServiceIntegrationTest {
         invoices.update(new UpdateInvoiceCommand(draft.getId(), draft.getVersion(), Invoices.cash(10, InvoiceStatus.ISSUED)),
             WITH_TAX_ID, ITEMS, CASHIER);
 
-        // Ni la de otro usuario sin turno, ni una a crédito, ni una pagada con tarjeta.
+        // Neither another user's without a shift, nor a credit one, nor one paid by card.
         cashSale(OTHER);
         credit();
         invoices.create(new CreateInvoiceCommand(paidWith(PaymentMethod.CARD), UUID.randomUUID()), WITH_TAX_ID, ITEMS, CASHIER);
@@ -321,23 +321,23 @@ class CashSessionServiceIntegrationTest {
             invoice.getVersion(), key, new BigDecimal(isrWithheld), null), actor, "Ana", TODAY, "REC-").payment();
     }
 
-    /** El mismo dinero cuenta igual en el arqueo se cobre desde la caja o desde Cuentas por cobrar. */
+    /** The same money counts the same in the count whether it is collected from the register or from Cuentas por cobrar. */
     @Test
     void cashReceivedFromReceivablesCountsInTheSession() {
         var session = openOnIssueDate("500.00");
         var key = UUID.randomUUID();
         var invoice = credit();
         var payment = receive(invoice, PaymentMethod.CASH, "2027-01-25", "100.00", key, CASHIER);
-        // Repetir la petición no lo suma dos veces.
+        // Repeating the request does not add it twice.
         assertEquals(payment.getId(), receive(invoice, PaymentMethod.CASH, "2027-01-25", "100.00", key, CASHIER).getId());
 
-        // Entraron 900: los otros 100 los retuvo el cliente.
+        // 900 came in: the customer withheld the other 100.
         assertEquals(new BigDecimal("1400.00"), expected(session));
         var collection = service.get(10, session.getId(), CASHIER).collections().getFirst();
         assertEquals(new BigDecimal("900.00"), collection.getApplied());
         assertEquals(payment.getId(), collection.getTenders().getFirst().getPaymentId());
 
-        // Ni por transferencia, ni de quien no tiene turno, ni un cobro anterior a la apertura.
+        // Neither by transfer, nor from someone without a shift, nor a collection from before the opening.
         receive(credit(), PaymentMethod.TRANSFER, "2027-01-25", "0.00", UUID.randomUUID(), CASHIER);
         receive(credit(), PaymentMethod.CASH, "2027-01-25", "0.00", UUID.randomUUID(), OTHER);
         jdbc.update("UPDATE cash_sessions SET opened_at = '2027-01-25T12:00:00Z', expires_at = '2027-01-25T20:00:00Z'");

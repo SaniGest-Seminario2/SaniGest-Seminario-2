@@ -9,15 +9,15 @@ import { Button, onboardingStyles as s, Panel } from '@/shared/ui'
 
 const t = translator('onboarding')
 
-/** Más de este número de empresas muestra un buscador (asesores con muchos clientes). */
+/** More than this number of companies shows a search box (advisors with many clients). */
 const SEARCH_THRESHOLD = 6
 
-/** Empresas a las que puede entrar el usuario (`pages/onboarding/empresas-autorizadas.html`). */
+/** Companies the user can enter (`pages/onboarding/empresas-autorizadas.html`). */
 export function CompanyList({ companies }: { companies: readonly MyCompanyBody[] }) {
   const [query, setQuery] = useState('')
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  // Dos empresas con el mismo nombre son distintas: no se agrupan; la clave es siempre companyId.
+  // Two companies with the same name are different: they are not grouped; the key is always companyId.
   const term = query.trim().toLocaleLowerCase('es-DO')
   const visible = term ? companies.filter((c) => c.companyName.toLocaleLowerCase('es-DO').includes(term)) : companies
   return (

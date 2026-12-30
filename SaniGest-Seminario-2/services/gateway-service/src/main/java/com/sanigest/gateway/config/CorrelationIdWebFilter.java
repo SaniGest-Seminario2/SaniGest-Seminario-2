@@ -12,16 +12,16 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 /**
- * Asigna a cada solicitud un identificador de correlación: reutiliza el header {@code X-Correlation-Id} del cliente
- * solo si tiene un formato seguro (evita inyección en logs) y si no genera uno. Se devuelve en la respuesta, también
- * en los 401/403 (por eso corre antes que la cadena de seguridad), y viaja en el contexto de Reactor hasta
- * {@link com.sanigest.gateway.grpc.GatewayGrpcCalls}, que lo propaga a los servicios como metadata gRPC.
+ * Assigns a correlation identifier to each request: it reuses the client's {@code X-Correlation-Id} header only if
+ * it has a safe format (it avoids log injection) and otherwise generates one. It is returned in the response, on
+ * 401/403 too (that is why it runs before the security chain), and travels in the Reactor context to
+ * {@link com.sanigest.gateway.grpc.GatewayGrpcCalls}, which propagates it to the services as gRPC metadata.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class CorrelationIdWebFilter implements WebFilter {
 
-    /** Clave en el contexto de Reactor y atributo del intercambio. */
+    /** Key in the Reactor context and exchange attribute. */
     public static final String CONTEXT_KEY = "sanigest.correlationId";
 
     @Override

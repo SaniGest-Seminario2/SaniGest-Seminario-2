@@ -7,18 +7,18 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Cierre de mes de la empresa.
+ * The company's month close.
  *
- * @param closedThrough     último día cerrado; {@code null} si no hay ninguno
- * @param lastClosableMonth el último mes terminado
- * @param events            los más recientes primero
+ * @param closedThrough     last closed day; {@code null} if there is none
+ * @param lastClosableMonth the last finished month
+ * @param events            the most recent first
  */
 public record MonthClosing(Long companyId, LocalDate closedThrough, YearMonth lastClosableMonth, List<Event> events) {
 
     /**
-     * @param closed    {@code false} si fue una reapertura
-     * @param reason    solo en una reapertura
-     * @param actorName {@code null} si no se pudo obtener de User Service
+     * @param closed    {@code false} if it was a reopening
+     * @param reason    only in a reopening
+     * @param actorName {@code null} if it could not be obtained from User Service
      */
     public record Event(boolean closed, YearMonth month, String reason, UUID actorId, String actorName,
             Instant occurredAt) {

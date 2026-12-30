@@ -52,9 +52,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Traduce entre el contrato gRPC de caja y el dominio, con las mismas reglas de forma que {@link InvoiceGrpcMapper}
- * (UUID canónico, fechas AAAA-MM-DD, decimales sin signo ni exponente, enums con prefijo) y después {@link CashPolicy}.
- * Un único INVALID_ARGUMENT con todos los errores ({@code campo: mensaje; ...}).
+ * Translates between the cash register gRPC contract and the domain, with the same form rules as
+ * {@link InvoiceGrpcMapper} (canonical UUID, dates YYYY-MM-DD, decimals without sign or exponent, prefixed enums) and
+ * then {@link CashPolicy}.
+ * A single INVALID_ARGUMENT with all the errors ({@code campo: mensaje; ...}).
  */
 @Component
 public class CashGrpcMapper {
@@ -103,7 +104,7 @@ public class CashGrpcMapper {
         return command;
     }
 
-    /** @throws ServiceException NOT_FOUND si el turno o la factura no son UUID; INVALID_ARGUMENT con los errores */
+    /** @throws ServiceException NOT_FOUND if the shift or the invoice are not UUIDs; INVALID_ARGUMENT with the errors */
     public RegisterCollectionCommand toCommand(RegisterCollectionRequest r) {
         company(r.getCompanyId());
         UUID sessionId = toSessionId(r.getSessionId());
@@ -143,7 +144,7 @@ public class CashGrpcMapper {
         return query;
     }
 
-    /** Un id que no es un UUID canónico no identifica a ningún turno: NOT_FOUND. */
+    /** An id that is not a canonical UUID does not identify any shift: NOT_FOUND. */
     public UUID toSessionId(String value) {
         var errors = new ValidationErrors();
         UUID id = value == null || value.isBlank() ? null : uuid(value, "sessionId", errors);

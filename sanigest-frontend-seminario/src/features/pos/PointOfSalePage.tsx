@@ -55,7 +55,7 @@ export function PointOfSaleRoute() {
   return <InvoicesGuard need="create"><PointOfSalePage /></InvoicesGuard>
 }
 
-/** Venta rápida: emite una factura, de contado o fiada, con lo que pasa por el lector. */
+/** Quick sale: it issues an invoice, in cash or on credit, with what goes through the scanner. */
 function PointOfSalePage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const [sale, setSale] = useState<Sale | null>(null)
@@ -113,7 +113,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   const [receiptType, setReceiptType] = useState<PosReceipt>('CONSUMIDOR_FINAL')
   const [received, setReceived] = useState('')
   const [notice, setNotice] = useState<Notice | null>(null)
-  /** Venta enviada sin respuesta: hasta aclararla no se cambia nada, porque pudo registrarse. */
+  /** Sale sent without a response: until it is clarified nothing is changed, because it may have been recorded. */
   const [unconfirmed, setUnconfirmed] = useState<CreateInvoiceRequest | null>(null)
   const scanInput = useRef<HTMLInputElement>(null)
   const [lastAccounts] = useState(() => readLastAccounts(companyId))
@@ -131,7 +131,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     setCart((current) => addToCart(current, product))
   }
 
-  /** Lo que envía el lector, o lo escrito: primero como código exacto y, si no lo es, como búsqueda. */
+  /** What the scanner sends, or what was typed: first as an exact code and, if it is not one, as a search. */
   async function lookUp(value: string) {
     setLookups((n) => n + 1)
     try {
@@ -151,7 +151,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   function scan(event: FormEvent) {
     event.preventDefault()
     const value = text.trim()
-    // Se vacía ya: el lector puede enviar el siguiente antes de que responda el servidor.
+    // It is emptied right away: the scanner may send the next one before the server answers.
     setText('')
     setScanError(null)
     setChoices([])
@@ -194,7 +194,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     const result = await createInvoice({ companyId, body, idempotencyKey: idempotency.keyFor(body) })
     if (result.data) {
       const invoice = result.data
-      // El precio lo pone el servidor: el cambio se calcula con su total.
+      // The server sets the price: the change is calculated with its total.
       const given = body.paymentMethod === 'CASH' && received !== '' ? changeOf(received, invoice.totals.total) : null
       if (body.paymentMethod && body.paymentAccount) saveLastAccount(companyId, body.paymentMethod, body.paymentAccount)
       onSold({
@@ -238,7 +238,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
       ...toCashPayment({ ...values, paymentReference: values.paymentReference.trim(), paymentCondition: 'CASH' }), lines: toLines(cart),
     })
   }
-  /** Fiada: la deuda queda en Cuentas por cobrar y el dinero entra con los cobros. */
+  /** On credit: the debt stays in Cuentas por cobrar and the money comes in with the collections. */
   async function giveCredit(debtor: PickedCustomer, dueDate: string) {
     await send({
       customerId: debtor.id, receiptType: debtor.id === customer?.id ? receiptType : await usualReceipt(debtor),

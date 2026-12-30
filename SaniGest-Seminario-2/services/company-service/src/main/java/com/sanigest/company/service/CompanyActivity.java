@@ -14,9 +14,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Última vez que un miembro usó cada empresa, para el panel de plataforma. Todos los servicios piden aquí los permisos de
- * quien opera, así que basta con anotarlo en esas consultas. Se escribe como máximo una vez cada {@link #INTERVAL} por
- * empresa y nunca hace fallar la operación.
+ * Last time a member used each company, for the platform panel. Every service asks here for the permissions of whoever
+ * operates, so it is enough to record it in those queries. It is written at most once every {@link #INTERVAL} per company
+ * and never makes the operation fail.
  */
 @Component
 public class CompanyActivity {

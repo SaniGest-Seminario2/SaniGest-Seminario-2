@@ -1,7 +1,8 @@
-"""Credencial client credentials propia (``x-service-authorization`` hacia otros servicios).
+"""Its own client credentials (``x-service-authorization`` to other services).
 
-Equivale a ``ServiceTokenProvider`` de Java: pide el token a Keycloak, lo guarda hasta poco antes de que venza y lo
-renueva bajo un candado (una sola petición aunque lleguen varias llamadas a la vez). El secreto nunca se registra.
+Equivalent to Java's ``ServiceTokenProvider``: it requests the token from Keycloak, keeps it until shortly before
+it expires and renews it under a lock (a single request even if several calls arrive at once). The secret is never
+logged.
 """
 
 import asyncio

@@ -1,4 +1,4 @@
-"""Proyección del costo inicial de los productos: ver ``app.projections.common``."""
+"""Projection of the products' initial cost: see ``app.projections.common``."""
 
 from psycopg import AsyncConnection
 
@@ -7,10 +7,10 @@ from app.projections.common import claim
 
 
 async def apply_product_cost(conn: AsyncConnection, event: ProductCostEvent) -> bool:
-    """Devuelve ``False`` si el evento ya se había aplicado.
+    """Returns ``False`` if the event had already been applied.
 
-    Corregir el costo de la ficha solo cuenta hasta la primera venta del producto, o si antes no tenía costo: después
-    cambiaría la utilidad de meses ya cerrados.
+    Correcting the record's cost only counts until the product's first sale, or if it had no cost before: afterwards
+    it would change the profit of months already closed.
     """
     d = event.data
     async with conn.transaction():

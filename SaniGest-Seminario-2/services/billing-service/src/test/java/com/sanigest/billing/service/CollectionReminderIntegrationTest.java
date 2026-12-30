@@ -37,7 +37,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Recordatorios de cobro en PostgreSQL real: qué cuentas lleva el correo y uno al día por cuenta. */
+/** Payment reminders on a real PostgreSQL: which receivables the email covers and one a day per receivable. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -121,7 +121,7 @@ class CollectionReminderIntegrationTest {
         assertEquals(new BigDecimal("60.00"), send(current, true, TODAY).total());
 
         assertEquals(List.of("A-1", "A-2", "A-3"), events().getFirst().data().documents().stream().map(Document::number).toList());
-        // Las incluidas también cuentan como recordadas hoy.
+        // The included ones also count as reminded today.
         assertEquals(TODAY, receivables.get(10, oldest, true, TODAY).lastReminderOn());
         rejected(ErrorCode.INVALID_ARGUMENT, () -> send(oldest, false, TODAY));
         assertEquals(1, events().size());

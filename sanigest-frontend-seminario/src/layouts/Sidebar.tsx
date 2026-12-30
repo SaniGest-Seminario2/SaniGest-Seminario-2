@@ -12,16 +12,16 @@ const t = translator('layout')
 
 type SidebarProps = { id: string; modules: readonly AppModule[]; open: boolean; onNavigate: () => void; home?: string }
 
-/** Solo muestra los módulos permitidos; el backend sigue siendo la autoridad. */
+/** It only shows the allowed modules; the backend is still the authority. */
 export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: SidebarProps) {
   const { pathname } = useLocation()
-  // Sin acceso al Dashboard, `/` lleva a la primera pantalla permitida.
+  // Without access to the Dashboard, `/` leads to the first allowed screen.
   const companyHome = useDashboardAccess().canRead ? '/dashboard' : '/'
   const home = fixedHome ?? companyHome
   return (
     <aside id={id} className={open ? `${styles.sidebar} ${styles.sidebarOpen}` : styles.sidebar} aria-label={t('mainMenu')}>
       <Link to={home} className={styles.brand} onClick={onNavigate}>
-        {/* Rombo: el cuadrado va girado 45° y la letra, −45°, para que se lea derecha. */}
+        {/* Diamond: the square is rotated 45° and the letter, −45°, so that it reads straight. */}
         <span className={styles.brandIcon} aria-hidden="true"><span className={styles.brandLetter}>S</span></span>
         <span><strong>SaniGest</strong><small>{common('bySanisa')}</small></span>
       </Link>
@@ -39,7 +39,7 @@ export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: Side
           }}
         </VisibleModules>
       </nav>
-      {/* Marca del proveedor del sistema (no la empresa activa): texto fijo, como en la maqueta. */}
+      {/* Brand of the system's provider (not the active company): fixed text, as in the mockup. */}
       <div className={styles.sidebarFooter}>
         <span className={styles.avatarSmall} aria-hidden="true">SA</span>
         <span><strong>SANISA</strong><small>{t('providerTagline')}</small></span>
@@ -50,7 +50,7 @@ export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: Side
 
 type Group = { title: string | undefined; items: AppModule[] }
 
-/** Junta los módulos seguidos de un mismo grupo; un grupo sin módulos visibles no aparece. */
+/** Joins the consecutive modules of the same group; a group without visible modules does not appear. */
 function groupsOf(visible: readonly AppModule[]): Group[] {
   const groups: Group[] = []
   for (const module of visible) {
@@ -76,7 +76,7 @@ function matches(to: string, pathname: string): boolean {
   return pathname === to || pathname.startsWith(`${to}/`)
 }
 
-/** Activo por prefijo; si varios coinciden (`/customers` y `/customers/new`), gana el más específico. */
+/** Active by prefix; if several match (`/customers` and `/customers/new`), the most specific one wins. */
 function activeModule(visible: readonly AppModule[], pathname: string): AppModule | undefined {
   return visible
     .filter((m) => matches(m.to, pathname))
@@ -91,8 +91,8 @@ type VisibleModulesProps = {
 }
 
 /**
- * Resuelve qué módulos se ven: un componente por módulo (cada uno con sus hooks), encadenados, y entrega la
- * lista final. Así el resaltado puede comparar entre módulos visibles sin efectos ni estado.
+ * Resolves which modules are seen: one component per module (each with its hooks), chained, and hands over
+ * the final list. That way the highlighting can compare among visible modules without effects or state.
  */
 function VisibleModules({ modules, children, index = 0, acc = [] }: VisibleModulesProps) {
   if (index >= modules.length) return <>{children(acc)}</>

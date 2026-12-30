@@ -28,8 +28,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 
 /**
- * Activación del Delivery Worker y validación de {@code notification.delivery.*} (§8, §19, TC-07, TC-08). Contexto mínimo
- * sin PostgreSQL ni SMTP: los colaboradores con base de datos son simulados.
+ * Activation of the Delivery Worker and validation of {@code notification.delivery.*} (§8, §19, TC-07, TC-08). Minimal
+ * context without PostgreSQL or SMTP: the collaborators with a database are mocks.
  */
 class NotificationDeliveryConfigurationTest {
 

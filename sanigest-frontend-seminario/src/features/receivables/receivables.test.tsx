@@ -18,12 +18,12 @@ import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { inShift, NO_SHIFT, MOCK_LINK_HINT, NO_PAYMENTS, NO_PAYMENTS_ACCESS, NOT_A_RECEIVABLE, INCLUDE_PAID, MOCK_BADGE, ALREADY_PAID, CHANGED, UNCERTAIN } from './model/texts'
 import { AMOUNT_OVER_BALANCE } from './model/schemas'
 
-/** Pantallas de cuentas por cobrar sobre las rutas reales, con el menú y los mocks de clientes y cuentas por cobrar. */
+/** Accounts receivable screens on the real routes, with the menu and the customer and accounts receivable mocks. */
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   vi.stubEnv('VITE_FEATURE_RECEIVABLES', 'true')
-  // Los enlaces a facturas exigen el módulo de facturación activo; no depender de .env.local.
+  // The links to invoices require the invoicing module to be active; do not depend on .env.local.
   vi.stubEnv('VITE_FEATURE_INVOICES', 'true')
   vi.stubEnv('VITE_MOCK_RECEIVABLES', 'false')
 })
@@ -41,9 +41,9 @@ const BILLER = ['RECEIVABLES_READ', 'PAYMENTS_READ', 'INVOICES_READ', 'INVOICES_
 const VIEWER = ['RECEIVABLES_READ', 'PAYMENTS_READ', 'INVOICES_READ', 'CUSTOMERS_READ']
 const ACCOUNTANT = ['RECEIVABLES_READ', 'RECEIVABLES_MANAGE', 'PAYMENTS_READ', 'INVOICES_READ', 'CUSTOMERS_READ']
 const idOf = (i: number) => `00000000-0000-4000-d000-0001${String(i).padStart(8, '0')}`
-/** FAC-900001: Sarai Rodríguez, RD$ 18,500.00 pendientes, vence en 20 días. */
+/** FAC-900001: Sarai Rodríguez, RD$ 18,500.00 outstanding, due in 20 days. */
 const FIRST = idOf(0)
-/** FAC-900003: Ana Pérez 1, parcial, vence hoy. */
+/** FAC-900003: Ana Pérez 1, partial, due today. */
 const PARTIAL = idOf(2)
 const PAYMENTS_URL = apiUrl(`/companies/1/invoices/${FIRST}/payments`)
 
@@ -66,7 +66,7 @@ function setup(entry: string, { permissions = CASHIER } = {}) {
   return { router, store, user: userEvent.setup() }
 }
 
-/** Otra sesión registra un cobro directamente en la API. */
+/** Another session records a collection directly in the API. */
 async function payElsewhere(invoiceId: string, amount: string) {
   const headers = { Authorization: 'Bearer otro', 'Content-Type': 'application/json' }
   const d = await (await fetch(apiUrl(`/companies/1/receivables/${invoiceId}`), { headers })).json() as { data: { invoiceVersion: number } }
@@ -83,7 +83,7 @@ const indicator = (label: string) => screen.getByText(label, { selector: 'small'
 const search = (router: ReturnType<typeof setup>['router']) => new URLSearchParams(router.state.location.search)
 const dialog = () => screen.getByRole('dialog', { name: 'Registrar cobro' })
 const ACCOUNT = accountIdOf(1, 'GENERAL_CASH')
-/** Espera el formulario y elige la cuenta: con dos cajas, no se propone ninguna. */
+/** Waits for the form and chooses the account: with two cash accounts, none is suggested. */
 async function formReady(user: ReturnType<typeof userEvent.setup>) {
   await within(dialog()).findByRole('option', { name: 'Caja general' })
   await user.selectOptions(within(dialog()).getByLabelText(/^Cuenta/), ACCOUNT)
@@ -218,7 +218,7 @@ describe('registrar cobro', () => {
   it('por defecto el saldo completo y hoy; muestra el saldo después y bloquea un monto mayor que el saldo', async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
-    // Con el foco dentro, el monto se ve sin formato.
+    // With the focus inside, the amount is shown without formatting.
     expect(amount().value).toBe('18500.00')
     const date = within(dialog()).getByLabelText(/^Fecha/) as HTMLInputElement
     expect(date.value).toBe(todayIso())
@@ -282,7 +282,7 @@ describe('registrar cobro', () => {
     await user.type(within(dialog()).getByLabelText(/^Referencia/), 'CHK-1')
     await user.click(submit())
     expect(await within(dialog()).findByText('Es obligatorio')).toBeTruthy()
-    // Al pasar de cheque a transferencia, el banco elegido se conserva.
+    // When switching from check to transfer, the chosen bank is kept.
     await user.selectOptions(account(), 'Banreservas')
     await user.selectOptions(within(dialog()).getByLabelText(/^Método/), 'Transferencia')
     expect(account().value).toBe(accountIdOf(1, 'BANRESERVAS'))
@@ -352,7 +352,7 @@ describe('registrar cobro', () => {
     await user.type(amount(), '100')
     await user.click(submit())
     expect(await within(dialog()).findByText(CHANGED)).toBeTruthy()
-    // El saldo nuevo llega con la relectura; con él (y la versión nueva) el cobro ya pasa.
+    // The new balance arrives with the re-read; with it (and the new version) the collection goes through.
     expect(await within(dialog()).findByText('RD$ 10,000.00')).toBeTruthy()
     expect(amount().value).toBe('100.00')
     await user.click(submit())
@@ -401,7 +401,7 @@ describe('registrar cobro', () => {
     const invoice = store.dispatch(invoicesApi.endpoints.getInvoice.initiate({ companyId: 1, id: FIRST }))
     await waitFor(() => expect(invoiceReads).toBe(1))
     await openFromDetail(user)
-    // A partir de aquí la relectura del detalle no llega: lo que se ve sale de la respuesta del POST.
+    // From here on the detail's re-read does not arrive: what is shown comes from the POST's response.
     server.use(http.get(apiUrl(`/companies/1/receivables/${FIRST}`), () => delay('infinite')))
     await user.clear(amount())
     await user.type(amount(), '500')
@@ -617,7 +617,7 @@ describe('contrato del backend', () => {
     server.use(http.get(LIST_URL, () => ok({
       items: [{
         invoiceId: FIRST, invoiceNumber: 'FAC-000777', ncf: 'B0100000777', customerId: 'c1', customerName: 'Cliente Servidor',
-        // Vence en el futuro según el navegador, pero el servidor dice 7 días de atraso: manda el servidor.
+        // It is due in the future according to the browser, but the server says 7 days overdue: the server rules.
         issueDate: '2026-01-01', dueDate: '2099-01-01', total: '777.00', credited: '0.00', collected: zero, balance: '777.00',
         paymentStatus: 'PENDING', daysOverdue: 7,
       }],
@@ -659,7 +659,7 @@ describe('contrato del backend', () => {
   })
 })
 
-/** Vuelve a montar en otra ruta con los mismos permisos (dos pantallas en un mismo test). */
+/** Mounts again on another route with the same permissions (two screens in one test). */
 function cleanupAndOpen(entry: string, permissions: string[]) {
   cleanup()
   setup(entry, { permissions })

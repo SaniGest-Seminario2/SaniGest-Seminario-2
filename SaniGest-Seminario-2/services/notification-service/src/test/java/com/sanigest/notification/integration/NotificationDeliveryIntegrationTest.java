@@ -52,14 +52,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * §37: entrega automática de extremo a extremo dentro de Notification Service, con el contexto Spring completo, el
- * scheduler real, PostgreSQL 17 y Mailpit reales (Testcontainers, efímeros). Las notificaciones llegan por el camino
- * real del Inbox; el token es SINTÉTICO, cifrado con la clave SOLO DE PRUEBA. Solo destinatarios ficticios de
- * example.com. El SMTP es Mailpit a través de {@link SmtpOutageProxy} (127.0.0.1) para simular su caída sin detener el
- * contenedor; ningún correo puede salir a otro destino. Mailpit se inspecciona con su API REST y nunca se vacía.
+ * §37: automatic end-to-end delivery within Notification Service, with the full Spring context, the real scheduler,
+ * and real PostgreSQL 17 and Mailpit (Testcontainers, ephemeral). The notifications arrive through the Inbox's real
+ * path; the token is SYNTHETIC, encrypted with the TEST ONLY key. Only dummy example.com recipients. SMTP is Mailpit
+ * through {@link SmtpOutageProxy} (127.0.0.1) to simulate it being down without stopping the container; no email can
+ * go out to another target. Mailpit is inspected with its REST API and never emptied.
  */
 @Testcontainers
-@DirtiesContext // cierra el worker y el scheduler antes de que se detengan los contenedores de esta clase
+@DirtiesContext // closes the worker and the scheduler before this class's containers stop
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK, properties = {
     "notification.mail.enabled=true",
     "notification.delivery.enabled=true",
@@ -127,7 +127,7 @@ class NotificationDeliveryIntegrationTest {
         proxy().up();
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     String recipient(String role) {
         return role + "." + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
@@ -235,7 +235,7 @@ class NotificationDeliveryIntegrationTest {
     void tc03tc04MailpitOutageSchedulesRetriesAndDeliveryResumesAfterRecovery() throws Exception {
         proxy().down();
         String to = recipient("accountant");
-        UUID id = consume(invitation(to, Duration.ofHours(48))); // el Inbox registra aunque SMTP esté caído
+        UUID id = consume(invitation(to, Duration.ofHours(48))); // the Inbox records even though SMTP is down
 
         await("reintento programado", () -> {
             Map<String, Object> r = row(id);
@@ -264,7 +264,7 @@ class NotificationDeliveryIntegrationTest {
     void tc05InvitationExpiringDuringAnOutageIsNeverSent() throws Exception {
         proxy().down();
         String to = recipient("cashier");
-        UUID id = consume(invitation(to, Duration.ofSeconds(63))); // vence ~3 s después de registrarse
+        UUID id = consume(invitation(to, Duration.ofSeconds(63))); // it expires ~3 s after being recorded
 
         await("EXPIRED", () -> "EXPIRED".equals(status(id)));
         proxy().up();
@@ -289,7 +289,7 @@ class NotificationDeliveryIntegrationTest {
         await("SENT", () -> "SENT".equals(status(id)));
         assertEquals(InboxProcessingResult.DUPLICATE, InboxDeliveries.deliver(validator, inbox, f.json(), clock.instant()));
 
-        TimeUnit.SECONDS.sleep(2); // varias rondas del scheduler
+        TimeUnit.SECONDS.sleep(2); // several scheduler rounds
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM notifications WHERE source_event_id = ?", Integer.class,
             f.eventId()));
         assertEquals(1, messagesTo(to).size(), "un solo correo en condiciones normales (no prueba exactly-once ante fallos)");

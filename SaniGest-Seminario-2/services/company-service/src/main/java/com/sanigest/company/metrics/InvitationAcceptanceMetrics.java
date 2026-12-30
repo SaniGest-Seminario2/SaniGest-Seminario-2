@@ -11,8 +11,8 @@ import java.time.Duration;
 import org.springframework.stereotype.Component;
 
 /**
- * Métricas de AcceptInvitation. Solo etiquetas de baja cardinalidad ({@code replayed}, {@code code},
- * {@code outcome}); nunca token, correo, userId, invitationId, companyId ni membershipId.
+ * AcceptInvitation metrics. Only low-cardinality tags ({@code replayed}, {@code code},
+ * {@code outcome}); never token, email, userId, invitationId, companyId or membershipId.
  */
 @Component
 public class InvitationAcceptanceMetrics {
@@ -34,7 +34,7 @@ public class InvitationAcceptanceMetrics {
         timer("success").record(elapsed);
     }
 
-    /** {@code ALREADY_EXISTS} se cuenta además como conflicto (membresía existente o carrera). */
+    /** {@code ALREADY_EXISTS} is also counted as a conflict (existing membership or race). */
     public void failed(ErrorCode code, Duration elapsed) {
         Counter.builder(FAILURE).description("Aceptaciones rechazadas o fallidas, por código")
             .tag("code", code.name()).register(registry).increment();

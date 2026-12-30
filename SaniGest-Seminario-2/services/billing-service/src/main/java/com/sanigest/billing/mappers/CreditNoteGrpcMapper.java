@@ -21,7 +21,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-/** Traduce las notas de crédito entre el contrato gRPC y el dominio, con las reglas de forma de {@link InvoiceGrpcMapper}. */
+/** Translates credit notes between the gRPC contract and the domain, with the form rules of {@link InvoiceGrpcMapper}. */
 @Component
 public class CreditNoteGrpcMapper {
 
@@ -33,7 +33,7 @@ public class CreditNoteGrpcMapper {
         this.invoices = invoices;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}; NOT_FOUND si la factura no es un UUID */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...}; NOT_FOUND if the invoice is not a UUID */
     public CreateCreditNoteCommand toCommand(CreateCreditNoteRequest r) {
         if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         UUID invoiceId = invoices.toInvoiceId(r.getInvoiceId());
@@ -60,7 +60,7 @@ public class CreditNoteGrpcMapper {
         return id;
     }
 
-    /** @param electronic su envío a la DGII; {@code null} si no es electrónica */
+    /** @param electronic its submission to the DGII; {@code null} if it is not electronic */
     public com.sanigest.contract.billing.v1.CreditNote toResponse(CreditNote n, ElectronicInvoice electronic) {
         var builder = com.sanigest.contract.billing.v1.CreditNote.newBuilder()
             .setId(n.getId().toString())

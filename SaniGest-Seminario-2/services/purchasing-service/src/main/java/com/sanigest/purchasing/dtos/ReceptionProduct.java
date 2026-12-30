@@ -3,7 +3,7 @@ package com.sanigest.purchasing.dtos;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/** Un producto de la compra, sumando todas sus líneas y todo lo recibido. */
+/** A product of the purchase, adding up all its lines and everything received. */
 public record ReceptionProduct(UUID productId, String productName, BigDecimal ordered, BigDecimal received) {
 
     public BigDecimal pending() {

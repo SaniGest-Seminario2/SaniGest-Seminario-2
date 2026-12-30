@@ -23,14 +23,14 @@
   flex-wrap: wrap;
 }
 
-/* === Tabla === */
+/* === Table === */
 .wrapper {
   background: var(--color-white);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
 }
-/* Sin tarjeta: hereda el panel que la contiene. */
+/* Without a card: it inherits the panel that contains it. */
 .bare {
   min-width: 0;
 }
@@ -69,13 +69,13 @@
 .table td a:not([data-variant]):hover {
   text-decoration: underline;
 }
-/* Los botones de una fila son más bajos que los de la página. */
+/* The buttons of a row are shorter than the page's. */
 .table td [data-variant]:not([data-variant='link']) {
   min-height: 34px;
   padding: 5px 12px;
   font-size: 13px;
 }
-/* Importes y cantidades: a la derecha y con cifras del mismo ancho, para compararlos de un vistazo. */
+/* Amounts and quantities: on the right and with digits of the same width, to compare them at a glance. */
 .table .end {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -90,7 +90,7 @@
   text-align: right;
   white-space: nowrap;
 }
-/* Se ve solo si la espera pasa de 200 ms: un esqueleto de un instante parece un parpadeo. */
+/* It is only seen if the wait goes over 200 ms: a skeleton that lasts an instant looks like a flicker. */
 .skeleton {
   display: block;
   height: 12px;
@@ -114,7 +114,7 @@
   padding: var(--space-4);
 }
 
-/* === Paginación === */
+/* === Pagination === */
 .pagination {
   display: flex;
   align-items: center;

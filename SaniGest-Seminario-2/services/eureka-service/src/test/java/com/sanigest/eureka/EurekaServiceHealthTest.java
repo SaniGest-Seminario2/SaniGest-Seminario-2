@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-/** Endpoints de salud de Eureka con la configuración real de src/main/resources/application.yml. */
+/** Eureka's health endpoints with the real configuration of src/main/resources/application.yml. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EurekaServiceHealthTest {
 
@@ -41,7 +41,7 @@ class EurekaServiceHealthTest {
             assertNotEquals(200, response.statusCode(), path);
             assertFalse(contentType(response).startsWith(ACTUATOR_MEDIA_TYPE), path);
         }
-        // show-components=never: los componentes individuales no se pueden consultar.
+        // show-components=never: the individual components cannot be queried.
         assertEquals(404, get("/actuator/health/livenessState").statusCode());
         var post = send(HttpRequest.newBuilder(uri("/actuator/health")).POST(HttpRequest.BodyPublishers.noBody()).build());
         assertTrue(post.statusCode() >= 400, "POST /actuator/health -> " + post.statusCode());

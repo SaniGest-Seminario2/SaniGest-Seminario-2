@@ -8,13 +8,13 @@ import com.sanigest.contract.company.event.InvitationTokenCipher;
 import com.sanigest.company.security.InvitationEncryptionKeyProvider;
 
 /**
- * Utilidades de prueba que reproducen lo que hará el consumidor autorizado: leer el payload con el mismo
- * mapper que usa kafka-messaging (Jackson 2 + JavaTimeModule), reconstruir el AAD a partir del evento y
- * descifrar con la clave indicada por {@code keyId}.
+ * Test utilities that reproduce what the authorized consumer will do: read the payload with the same
+ * mapper kafka-messaging uses (Jackson 2 + JavaTimeModule), rebuild the AAD from the event and decrypt
+ * with the key given by {@code keyId}.
  */
 public final class InvitationOutboxTestSupport {
 
-    /** Clave SOLO DE PRUEBA (bytes 0..31), nunca usar fuera de los tests. */
+    /** TEST ONLY key (bytes 0..31), never use it outside the tests. */
     public static final String TEST_KEY_PROPERTY = "company.invitation.encryption.key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     public static final String TEST_KEY_ID_PROPERTY = "company.invitation.encryption.key-id=test-key-v1";
 

@@ -35,7 +35,7 @@ const STATUS_OPTIONS = [
   { value: 'INACTIVE', label: common('status_INACTIVE') },
 ] as const
 
-/** `balances` ausente: el usuario no puede ver Cuentas por cobrar y la columna no se dibuja. */
+/** `balances` absent: the user cannot see Cuentas por cobrar and the column is not drawn. */
 const columnsOf = (balances?: ReadonlyMap<string, string>): readonly Column<CustomerListItem>[] => [
   { key: 'name', header: t('customer'), render: (c) => <RecordLink to={`/customers/${c.id}`}>{c.fullName}</RecordLink> },
   { key: 'type', header: common('type'), render: (c) => CUSTOMER_TYPE_LABELS[c.customerType] },
@@ -52,7 +52,7 @@ export function CustomersListRoute() {
   return <CustomersGuard need="read"><CustomersListPage /></CustomersGuard>
 }
 
-/** `#listado-clientes` de la maqueta (pages/clientes.html): indicadores y listado con búsqueda y filtro del servidor. */
+/** `#listado-clientes` of the mockup (pages/clientes.html): indicators and list with the server's search and filter. */
 function CustomersListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canCreate, canUpdate, showSummary } = useCustomersAccess()
@@ -61,13 +61,14 @@ function CustomersListPage() {
   const { data, error, isFetching, refetch } = useGetCustomersQuery({
     companyId, page: list.page, size: CUSTOMERS_PAGE_SIZE, q: list.q || undefined, status: list.status,
   })
-  // El saldo lo calcula billing-service con las facturas a crédito: si falla, el listado sigue y la columna queda en "—".
+  // billing-service calculates the balance with the invoices on credit: if it fails, the list goes on and the column stays at
+  // "—".
   const { canRead: canSeeBalances } = useReceivablesAccess()
   const customerIds = data?.items.map((c) => c.id) ?? []
   const { currentData: balances } = useGetCustomerBalancesQuery(
     { companyId, customerIds }, { skip: !canSeeBalances || customerIds.length === 0, refetchOnMountOrArgChange: true })
   const columns = columnsOf(canSeeBalances ? new Map(balances?.map((b) => [b.customerId, b.outstandingBalance])) : undefined)
-  // Lo llevan el alta, la ficha y la edición para volver al listado con los mismos filtros.
+  // Creation, record and edit carry it so as to return to the list with the same filters.
   const from: FromList = { from: location.pathname + location.search }
 
   return (
@@ -79,7 +80,7 @@ function CustomersListPage() {
             <LinkButton variant="primary" to="/customers/new" state={from}>{t('addNew')}</LinkButton>
           </>
         )} />
-      {/* El resumen aún no existe en el backend: solo con datos simulados, para no mezclarlos con los reales. */}
+      {/* The summary does not exist in the backend yet: only with simulated data, so as not to mix it with the real data. */}
       {showSummary && <Summary companyId={companyId} />}
       <ListPanel
         caption={t('title')}
@@ -111,7 +112,7 @@ function CustomersListPage() {
   )
 }
 
-/** Indicadores de toda la empresa, sin filtros. Un fallo no impide usar el listado: quedan en "—". */
+/** Indicators for the whole company, without filters. A failure does not prevent using the list: they stay at "—". */
 function Summary({ companyId }: { companyId: number }) {
   const { data } = useGetCustomersSummaryQuery(companyId)
   return (

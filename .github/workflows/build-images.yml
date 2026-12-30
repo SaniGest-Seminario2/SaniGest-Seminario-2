@@ -1,7 +1,7 @@
 name: Build images
 
-# Reutilizable: construye las imágenes de .github/images.json. Lo llaman deploy.yml (construye y publica en GHCR) e
-# images.yml (solo comprueba que construyen). Los permisos los fija quien lo llama; para publicar: packages: write.
+# Reusable: builds the images in .github/images.json. Called by deploy.yml (builds and publishes to GHCR) and
+# images.yml (only checks that they build). The caller sets the permissions; to publish: packages: write.
 on:
   workflow_call:
     inputs:
@@ -52,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
-      # Al publicar, un fallo cancela el resto; al comprobar interesa ver todos los fallos.
+      # When publishing, one failure cancels the rest; when checking, we want to see every failure.
       fail-fast: ${{ inputs.push }}
       matrix:
         image: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -77,7 +77,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Solo el despliegue escribe en la caché: cabe en el límite de GitHub y las comprobaciones la reutilizan.
+      # Only the deployment writes to the cache: it fits within GitHub's limit and the checks reuse it.
       - name: Construir
         uses: docker/build-push-action@v6
         with:

@@ -7,13 +7,14 @@ import {
 } from './support'
 
 /**
- * Backend simulado de clientes para los tests (MSW en Node) y, con VITE_MOCK_CUSTOMERS o VITE_MOCK_INVOICES, en el
- * navegador. Listado y ficha siguen el contrato oficial (docs/invoice-api.md del backend: `q`, `status`, `sort`,
- * `outstandingBalance: null`); resumen, edición y `version` siguen el propuesto (docs/api/customers-list.md), que el
- * backend aún no tiene. Guarda el detalle completo de cada cliente; el listado y el resumen se derivan de él.
+ * Simulated customer backend for the tests (MSW in Node) and, with VITE_MOCK_CUSTOMERS or VITE_MOCK_INVOICES, in the
+ * browser. List and record follow the official contract (the backend's docs/invoice-api.md: `q`, `status`, `sort`,
+ * `outstandingBalance: null`); summary, edit and `version` follow the proposed one (docs/api/customers-list.md),
+ * which the backend does not have yet. It stores the full detail of each customer; the list and the summary are
+ * derived from it.
  *
- * El alta no se simula: `POST /customers` ya tiene backend y sigue yendo al real. Por eso un cliente creado allí no
- * existe aquí y su ficha simulada responde 404.
+ * The creation is not simulated: `POST /customers` already has a backend and still goes to the real one. That is why
+ * a customer created there does not exist here and their simulated record answers 404.
  */
 
 const MOCK_CREATED_BY = '00000000-0000-4000-8000-00000000500a'
@@ -37,22 +38,22 @@ const EMPTY_CUSTOMER: Editable = {
   paymentTerm: 'CASH', category: 'REGULAR', status: 'ACTIVE', notes: null,
 }
 
-/** Las 3 filas de la maqueta (data/ejemplos.js): las dos primeras a crédito, como en clientes.js. */
+/** The mockup's 3 rows (data/ejemplos.js): the first two on credit, as in clientes.js. */
 const MOCKUP_ROWS: ReadonlyArray<Partial<Editable>> = [
   {
     fullName: 'Sarai Rodríguez', primaryPhone: '(809) 555-0182', email: 'sarai@example.com', paymentTerm: 'CREDIT',
     address: 'Calle El Sol 45, Centro', province: 'Santiago', municipality: 'Santiago de los Caballeros',
   },
   { fullName: 'Joan Manuel Vásquez', primaryPhone: '(829) 555-0147', email: 'joan@example.com', paymentTerm: 'CREDIT' },
-  // Sin cédula: como consumidor final no la necesita (facturación no le permite crédito fiscal).
+  // Without a national ID: as a final consumer they do not need it (invoicing does not allow them tax credit).
   { fullName: 'Ángel Manuel Francis Santana', primaryPhone: '(849) 555-0129', email: 'angel@example.com', taxId: null },
 ]
 const SEED_PEOPLE = ['Ana Pérez', 'José Rodríguez', 'Carmen Báez', 'Luis Peña', 'Rosa Tavárez']
 const SEED_FIRMS = ['Colmado', 'Farmacia', 'Constructora', 'Cafetería', 'Transporte']
 
-/** Datos de ejemplo de una empresa: siempre los mismos, para que los tests y las capturas sean reproducibles. */
+/** Sample data of a company: always the same, so that the tests and the screenshots are reproducible. */
 function seed(companyId: number): CustomerDetail[] {
-  // Saldo `null`: no hay Cuentas por cobrar (tampoco en el backend).
+  // `null` balance: there are no accounts receivable (nor in the backend).
   const make = (i: number, row: Partial<Editable>): CustomerDetail => {
     const at = new Date(SEED_BASE_TIME + i * DAY_MS).toISOString()
     return {
@@ -84,23 +85,23 @@ function customersOf(companyId: number): CustomerDetail[] {
   return rows
 }
 
-/** Para otros mocks (facturas): el cliente de los datos simulados con ese id, si existe. */
+/** For other mocks (invoices): the customer of the simulated data with that id, if it exists. */
 export function findMockCustomer(companyId: number, id: string): Pick<CustomerDetail, 'fullName' | 'taxId' | 'status' | 'email'> | null {
   const customer = customersOf(companyId).find((c) => c.id === id)
   return customer ? { fullName: customer.fullName, taxId: customer.taxId, status: customer.status, email: customer.email } : null
 }
 
-/** Para importar saldos: los clientes con los que se comparan las filas. */
+/** To import balances: the customers the rows are compared with. */
 export const mockCustomers = (companyId: number) => customersOf(companyId).map(({ id, fullName, taxId }) => ({ id, name: fullName, taxId: taxId ?? null }))
 
-/** Vacía la memoria (entre tests). */
+/** Empties the memory (between tests). */
 export function resetCustomersMock(): void {
   store.clear()
 }
 
 /**
- * Como `CustomerSpecifications`: sin mayúsculas pero **con** acentos ("angel" no encuentra "Ángel") en nombre, correo
- * y teléfono; si son solo dígitos (sin guiones ni espacios), también en el documento y en el teléfono.
+ * Like `CustomerSpecifications`: ignoring case but **with** accents ("angel" does not find "Ángel") in name, email
+ * and phone number; if it is only digits (without dashes or spaces), also in the document and in the phone number.
  */
 function matchesCustomer(c: CustomerDetail, q: string): boolean {
   const text = q.toLowerCase()
@@ -109,13 +110,13 @@ function matchesCustomer(c: CustomerDetail, q: string): boolean {
   return /^[0-9]+$/.test(digits) && [c.taxId, c.primaryPhone].some((v) => v != null && v.includes(digits))
 }
 
-/** `outstandingBalance` siempre `null`, como customer-service hasta que exista Cuentas por cobrar. */
+/** `outstandingBalance` always `null`, like customer-service until accounts receivable exists. */
 const toListItem = (c: CustomerDetail): CustomerListItem => ({
   id: c.id, customerType: c.customerType, fullName: c.fullName, taxId: c.taxId, primaryPhone: c.primaryPhone,
   paymentTerm: c.paymentTerm, status: c.status, outstandingBalance: null,
 })
 
-/** Suma en centavos enteros, sin pasar los montos por decimales binarios. */
+/** Sum in whole cents, without passing the amounts through binary decimals. */
 function summaryOf(rows: readonly CustomerDetail[]): CustomersSummary {
   const cents = rows.map((c) => BigInt((c.outstandingBalance ?? '0.00').replace('.', '')))
   const total = cents.reduce((sum, value) => sum + value, 0n).toString().padStart(3, '0')
@@ -128,8 +129,9 @@ function summaryOf(rows: readonly CustomerDetail[]): CustomersSummary {
 }
 
 /**
- * Valida con el mismo esquema que el formulario más las reglas de forma del contrato. Devuelve los errores como
- * `campo: mensaje` (uno por campo) o los campos editables completos, con null en los opcionales que no se enviaron.
+ * Validates with the same schema as the form plus the contract's shape rules. It returns the errors as
+ * `field: message` (one per field) or the complete editable fields, with null in the optional ones that were not
+ * sent.
  */
 export function validateCustomer(raw: unknown): { errors: string[] } | { values: Editable } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
@@ -142,7 +144,7 @@ export function validateCustomer(raw: unknown): { errors: string[] } | { values:
   const text = (key: string, fallback = '') => (typeof body[key] === 'string' ? body[key] : fallback)
   const input = Object.fromEntries([
     ...TEXT.map((key) => [key, text(key)]),
-    // Los enumerados que no se envían toman el valor por defecto del alta; el tipo de cliente es obligatorio.
+    // The enumerated ones that are not sent take the creation's default value; the customer type is required.
     ...ENUMS.map((key) => [key, text(key, key === 'customerType' ? '' : CUSTOMER_FORM_DEFAULTS[key])]),
   ]) as CustomerFormInput
   const parsed = customerSchema.safeParse(input)
@@ -179,7 +181,7 @@ export function createCustomersHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
         .filter((c) => (!query.status || c.status === query.status) && (!query.q || matchesCustomer(c, query.q)))
       return respond(200, true, 'Clientes obtenidos', pageOf(matching, query, (c) => c.fullName, toListItem))
     }),
-    // Antes que `/:id`: gana el primer handler que coincide.
+    // Before `/:id`: the first matching handler wins.
     http.get(`${collection}/summary`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)

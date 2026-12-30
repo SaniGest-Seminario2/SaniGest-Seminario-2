@@ -16,9 +16,9 @@ import java.math.BigDecimal;
 import org.springframework.stereotype.Repository;
 
 /**
- * Totales del listado de ventas en una sola consulta: {@code SUM} del total menos las notas de crédito, contado y crédito con
- * {@code SUM(CASE WHEN ... THEN total ELSE 0 END)}, {@code COUNT} y {@code SUM(balance)}. El ticket promedio se divide
- * en Java con {@code BigDecimal} (HALF_UP), nunca en SQL ni con coma flotante.
+ * Totals of the sales list in a single query: {@code SUM} of the total minus the credit notes, cash and credit with
+ * {@code SUM(CASE WHEN ... THEN total ELSE 0 END)}, {@code COUNT} and {@code SUM(balance)}. The average ticket is divided in
+ * Java with {@code BigDecimal} (HALF_UP), never in SQL or with floating point.
  */
 @Repository
 public class SaleTotalsQuery {
@@ -34,7 +34,7 @@ public class SaleTotalsQuery {
         var criteria = cb.createTupleQuery();
         var root = criteria.from(Invoice.class);
         Expression<BigDecimal> total = InvoiceTotalsRepositoryImpl.net(root, cb);
-        // Una venta anulada (acreditada entera) no cuenta: bajaría el ticket promedio.
+        // A voided sale (credited in full) does not count: it would lower the average ticket.
         var annulled = cb.and(cb.equal(total, BigDecimal.ZERO), cb.gt(root.<BigDecimal>get("credited"), BigDecimal.ZERO));
         Path<PaymentCondition> condition = root.get("paymentCondition");
         criteria.select(cb.tuple(

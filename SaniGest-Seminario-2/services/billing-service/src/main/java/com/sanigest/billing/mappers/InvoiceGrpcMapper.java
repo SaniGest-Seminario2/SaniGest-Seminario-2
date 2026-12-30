@@ -62,15 +62,15 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
- * Traduce entre el contrato gRPC y el dominio. Interpreta la <b>forma</b> (UUID, fechas AAAA-MM-DD, decimales sin
- * signo ni exponente, enums) y después aplica {@link InvoicePolicy}; responde un único INVALID_ARGUMENT con todos los
- * errores ({@code campo: mensaje; ...}, rutas como {@code lines[0].quantity}). Un enum {@code UNSPECIFIED} es "sin
- * valor"; uno desconocido, un error.
+ * Translates between the gRPC contract and the domain. It interprets the <b>form</b> (UUID, dates YYYY-MM-DD,
+ * decimals without sign or exponent, enums) and then applies {@link InvoicePolicy}; it answers a single
+ * INVALID_ARGUMENT with all the errors ({@code campo: mensaje; ...}, paths like {@code lines[0].quantity}). An
+ * {@code UNSPECIFIED} enum is "no value"; an unknown one, an error.
  */
 @Component
 public class InvoiceGrpcMapper {
 
-    /** Sin signo ni exponente; el número de decimales y los rangos los valida {@link InvoicePolicy}. */
+    /** Without sign or exponent; {@link InvoicePolicy} validates the number of decimals and the ranges. */
     private static final Pattern DECIMAL = Pattern.compile("^\\d{1,18}(\\.\\d{1,10})?$");
     static final String INVALID_UUID = "Debe ser un UUID válido";
     static final String INVALID_DATE = "Debe ser una fecha AAAA-MM-DD";
@@ -84,7 +84,7 @@ public class InvoiceGrpcMapper {
     static final String PAYMENT_STATUS = "INVOICE_PAYMENT_STATUS_";
     private static final String PRODUCT_TYPE = "INVOICE_PRODUCT_TYPE_";
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public CreateInvoiceCommand toCommand(CreateInvoiceRequest request) {
         var errors = new ValidationErrors();
         var values = toValues(request.getInvoice(), errors);
@@ -95,9 +95,10 @@ public class InvoiceGrpcMapper {
     }
 
     /**
-     * Mismos campos y reglas que el alta.
+     * Same fields and rules as creation.
      *
-     * @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}; NOT_FOUND si el id no es un UUID
+     * @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...}; NOT_FOUND if the id is not a
+     * UUID
      */
     public UpdateInvoiceCommand toCommand(UpdateInvoiceRequest request) {
         UUID id = toInvoiceId(request.getInvoiceId());
@@ -109,8 +110,8 @@ public class InvoiceGrpcMapper {
     }
 
     /**
-     * Un id que no es un UUID no identifica a ninguna factura: NOT_FOUND, como cualquier otra inexistente. Se exige la
-     * forma canónica de 36 caracteres ({@code UUID.fromString} acepta formas abreviadas).
+     * An id that is not a UUID does not identify any invoice: NOT_FOUND, like any other nonexistent one. The canonical
+     * 36-character form is required ({@code UUID.fromString} accepts abbreviated forms).
      */
     public UUID toInvoiceId(String value) {
         UUID id = canonicalUuid(value);
@@ -118,7 +119,7 @@ public class InvoiceGrpcMapper {
         return id;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public InvoiceQuery toQuery(ListInvoicesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
@@ -172,7 +173,7 @@ public class InvoiceGrpcMapper {
         return values;
     }
 
-    /** Sin valor, {@code null}: por operaciones. */
+    /** Without a value, {@code null}: from operations. */
     static IncomeType incomeType(com.sanigest.contract.billing.v1.IncomeType value, ValidationErrors errors) {
         return toDomain(IncomeType.class, value, INCOME_TYPE, null, "incomeType", errors);
     }
@@ -181,7 +182,7 @@ public class InvoiceGrpcMapper {
         return proto(com.sanigest.contract.billing.v1.IncomeType.class, INCOME_TYPE, value);
     }
 
-    /** Lo ausente es cero. */
+    /** What is absent is zero. */
     private static SaleTaxes taxes(com.sanigest.contract.billing.v1.SaleTaxes t, ValidationErrors errors) {
         return new SaleTaxes(decimal(t.getSelectiveTax(), "taxes.selectiveTax", errors),
             decimal(t.getOtherTaxes(), "taxes.otherTaxes", errors), decimal(t.getLegalTip(), "taxes.legalTip", errors));
@@ -206,13 +207,13 @@ public class InvoiceGrpcMapper {
             uuid(line.getProductId(), path + "productId", errors),
             decimal(line.getQuantity(), path + "quantity", errors),
             decimal(line.getUnitPrice(), path + "unitPrice", errors),
-            // Sin descuento es 0, salvo que el valor enviado sea inválido (ya informado).
+            // Without a discount it is 0, unless the value sent is invalid (already reported).
             discount == null && line.getDiscountPercent().isBlank() ? BigDecimal.ZERO : discount,
             decimal(line.getItbisRate(), path + "itbisRate", errors),
             line.getItbisExempt());
     }
 
-    /** @param electronic su envío a la DGII; {@code null} si no es electrónica */
+    /** @param electronic its submission to the DGII; {@code null} if it is not electronic */
     public InvoiceResponse toResponse(Invoice i, com.sanigest.billing.entity.ElectronicInvoice electronic) {
         var response = toResponse(i);
         if (electronic == null) {
@@ -233,7 +234,7 @@ public class InvoiceGrpcMapper {
         return detail.build();
     }
 
-    /** Añade a cada fila del listado su estado ante la DGII. */
+    /** Adds to each row of the list its status with the DGII. */
     public ListInvoicesResponse withElectronicStatus(ListInvoicesResponse response,
             Map<UUID, com.sanigest.billing.entity.ElectronicInvoice> electronic) {
         if (electronic.isEmpty()) {
@@ -272,7 +273,7 @@ public class InvoiceGrpcMapper {
         return builder.build();
     }
 
-    /** @throws ServiceException NOT_FOUND si no es un UUID, como una anulación que no existe */
+    /** @throws ServiceException NOT_FOUND if it is not a UUID, like a voiding that does not exist */
     public UUID toVoidId(String value) {
         try {
             return UUID.fromString(value);
@@ -281,7 +282,7 @@ public class InvoiceGrpcMapper {
         }
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT si no es AAAA-MM-DD; {@code null} si está vacía */
+    /** @throws ServiceException INVALID_ARGUMENT if it is not YYYY-MM-DD; {@code null} if it is empty */
     public LocalDate toExpiresOn(String value) {
         var errors = new ValidationErrors();
         var date = date(value, "expiresOn", errors);
@@ -403,7 +404,7 @@ public class InvoiceGrpcMapper {
         return response.build();
     }
 
-    /** Compartidos con {@link ReceivableGrpcMapper}: mismas reglas de forma en todo el servicio. */
+    /** Shared with {@link ReceivableGrpcMapper}: same form rules throughout the service. */
     static InvoicePaymentStatus paymentStatus(Invoice i) {
         return i.getPaymentStatus() == null ? InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_UNSPECIFIED
             : proto(InvoicePaymentStatus.class, PAYMENT_STATUS, i.getPaymentStatus());
@@ -415,7 +416,7 @@ public class InvoiceGrpcMapper {
         }
     }
 
-    /** Vacío ⇒ {@code null}; un valor que no es un UUID canónico se informa en {@code field}. */
+    /** Empty ⇒ {@code null}; a value that is not a canonical UUID is reported on {@code field}. */
     static UUID uuid(String value, String field, ValidationErrors errors) {
         if (value == null || value.isBlank()) return null;
         UUID id = canonicalUuid(value.strip());
@@ -429,7 +430,7 @@ public class InvoiceGrpcMapper {
             UUID id = UUID.fromString(value);
             if (id.toString().equals(value.toLowerCase(Locale.ROOT))) return id;
         } catch (IllegalArgumentException ignored) {
-            // inválido
+            // invalid
         }
         return null;
     }
@@ -454,7 +455,7 @@ public class InvoiceGrpcMapper {
         return new BigDecimal(text);
     }
 
-    /** Los enums del contrato llevan prefijo ({@code INVOICE_STATUS_DRAFT}); los del dominio no. */
+    /** The contract's enums are prefixed ({@code INVOICE_STATUS_DRAFT}); the domain's are not. */
     static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
             String field, ValidationErrors errors) {
         String name = proto.name();
@@ -467,12 +468,12 @@ public class InvoiceGrpcMapper {
         return Enum.valueOf(type, prefix + domain.name());
     }
 
-    /** Dinero, porcentajes y tasas: siempre con 2 decimales ({@code "18.00"}). */
+    /** Money, percentages and rates: always with 2 decimals ({@code "18.00"}). */
     static String money(BigDecimal value) {
         return value.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 
-    /** Cantidad sin ceros a la derecha ({@code "2"}, {@code "2.5"}). */
+    /** Quantity without trailing zeros ({@code "2"}, {@code "2.5"}). */
     private static String quantity(BigDecimal value) {
         BigDecimal stripped = value.stripTrailingZeros();
         return (stripped.scale() < 0 ? stripped.setScale(0) : stripped).toPlainString();

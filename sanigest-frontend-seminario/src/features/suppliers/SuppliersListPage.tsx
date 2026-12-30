@@ -31,7 +31,7 @@ const COLUMNS: readonly Column<SupplierListItem>[] = [
   { key: 'name', header: t('supplier'), render: (s) => <RecordLink to={`/suppliers/${s.id}`}>{s.name}</RecordLink> },
   { key: 'contact', header: t('contact'), render: (s) => s.contactName || EMPTY },
   { key: 'phone', header: common('phone'), render: (s) => s.phone || EMPTY },
-  // `null` sin permiso para ver Cuentas por pagar.
+  // `null` without permission to see Cuentas por pagar.
   { key: 'balance', header: common('outstandingBalance'), align: 'end', render: (s) => (s.outstandingBalance ? formatMoney(s.outstandingBalance) : EMPTY) },
 ]
 
@@ -39,7 +39,7 @@ export function SuppliersListRoute() {
   return <SuppliersGuard need="read"><SuppliersListPage /></SuppliersGuard>
 }
 
-/** `pages/proveedores.html` de la maqueta: listado sin indicadores, con búsqueda y filtro del servidor. */
+/** `pages/proveedores.html` of the mockup: list without indicators, with the server's search and filter. */
 export function SuppliersListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canCreate, canUpdate } = useSuppliersAccess()
@@ -48,7 +48,7 @@ export function SuppliersListPage() {
   const { data, error, isFetching, refetch } = useGetSuppliersQuery({
     companyId, page: list.page, size: SUPPLIERS_PAGE_SIZE, q: list.q || undefined, status: list.status,
   })
-  // Lo llevan el alta, la ficha y la edición para volver al listado con los mismos filtros.
+  // Creation, record and edit carry it so as to return to the list with the same filters.
   const from: FromList = { from: location.pathname + location.search }
 
   return (

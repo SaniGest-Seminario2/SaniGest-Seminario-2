@@ -1,13 +1,13 @@
--- company_settings: invariantes que Hibernate (ddl-auto) no expresa. Idempotente; se ejecuta en cada arranque despues
--- de la DDL de Hibernate. Refuerzan CompanySettingsValidator: un error de programacion no deja datos fuera de rango.
+-- company_settings: invariants Hibernate (ddl-auto) does not express. Idempotent; it runs on each startup after
+-- Hibernate's DDL. They reinforce CompanySettingsValidator: a programming error does not leave data out of range.
 
--- Una configuracion por empresa; se borra con la empresa.
+-- One configuration per company; it is deleted with the company.
 ALTER TABLE company_settings
     DROP CONSTRAINT IF EXISTS fk_company_settings_company,
     ADD CONSTRAINT fk_company_settings_company
         FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE;
 
--- Ajustes retirados porque no tenian efecto. El saldo de partida es el de cada cuenta de dinero (Billing Service).
+-- Settings removed because they had no effect. The opening balance is that of each money account (Billing Service).
 ALTER TABLE company_settings
     DROP COLUMN IF EXISTS date_format,
     DROP COLUMN IF EXISTS opening_date,
@@ -20,13 +20,14 @@ ALTER TABLE company_settings
     DROP COLUMN IF EXISTS block_sales_without_stock,
     DROP COLUMN IF EXISTS show_logo;
 
--- La nota de credito ya no se elige: se emite siempre que tenga rango.
+-- The credit note is no longer chosen: it is always issued as long as it has a range.
 ALTER TABLE company_settings DROP CONSTRAINT IF EXISTS ck_company_settings_values;
 UPDATE company_settings
 SET enabled_receipt_types = array_to_string(array_remove(string_to_array(enabled_receipt_types, ','), 'B04'), ',')
 WHERE enabled_receipt_types LIKE '%B04%';
 
--- Hibernate crea un CHECK por enum al crear la tabla y ddl-auto=update no lo amplia: se sustituyen por los propios.
+-- Hibernate creates one CHECK per enum when creating the table and ddl-auto=update does not extend it: they are replaced with our
+-- own.
 ALTER TABLE company_settings
     DROP CONSTRAINT IF EXISTS company_settings_invoicing_mode_check,
     ADD CONSTRAINT ck_company_settings_values CHECK (

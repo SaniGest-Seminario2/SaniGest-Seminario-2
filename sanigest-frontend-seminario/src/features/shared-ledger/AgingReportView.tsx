@@ -21,23 +21,23 @@ const doc = translator('documents')
 type Props = {
   title: string
   description: string
-  /** Encabezado de la primera columna: "Cliente" o "Proveedor". */
+  /** Header of the first column: "Cliente" or "Proveedor". */
   party: string
-  /** En plural y minúscula, para el pie y los avisos: "clientes" o "proveedores". */
+  /** In plural and lowercase, for the footer and the notices: "clientes" or "proveedores". */
   noun: string
   emptyText: string
-  /** Listado del que sale el reporte y el parámetro con que filtra: `/receivables` y `customerId`. */
+  /** List the report comes from and the parameter it filters with: `/receivables` and `customerId`. */
   list: { path: string; param: string; label: string }
-  /** Nombre del CSV sin la fecha ni la extensión. */
+  /** Name of the CSV without the date or the extension. */
   fileName: string
   mocked: boolean
   query: { data?: AgingReport; error?: unknown; isFetching: boolean; refetch: () => unknown }
   onPageChange: (page: number) => void
-  /** Página del reporte recién leída del servidor, para exportar. */
+  /** Page of the report freshly read from the server, to export. */
   fetchPage: (page: number) => Promise<AgingReport>
 }
 
-/** Antigüedad de saldos por cliente o por proveedor. Cada importe abre el listado con esas cuentas. */
+/** Aging of balances per customer or per supplier. Each amount opens the list with those accounts. */
 export function AgingReportView({ title, description, party, noun, emptyText, list, fileName, mocked, query, onPageChange, fetchPage }: Props) {
   const canExport = usePermission('REPORTS_EXPORT')
   const [exporting, setExporting] = useState(false)

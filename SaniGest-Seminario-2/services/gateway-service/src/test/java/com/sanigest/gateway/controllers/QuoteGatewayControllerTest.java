@@ -27,7 +27,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** {@code /companies/{companyId}/quotes} contra un Billing Service gRPC simulado: forma, mapeo y errores. */
+/** {@code /companies/{companyId}/quotes} against a simulated gRPC Billing Service: form, mapping and errors. */
 class QuoteGatewayControllerTest {
 
     private static final String ID = "00000000-0000-4000-c000-000100000011";

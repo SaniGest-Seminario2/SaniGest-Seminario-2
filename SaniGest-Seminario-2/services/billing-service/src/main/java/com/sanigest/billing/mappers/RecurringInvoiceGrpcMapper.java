@@ -36,14 +36,14 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-/** Traduce entre el contrato gRPC de facturas recurrentes y el dominio, con las reglas de forma de {@link InvoiceGrpcMapper}. */
+/** Translates between the recurring invoices gRPC contract and the domain, with the form rules of {@link InvoiceGrpcMapper}. */
 @Component
 public class RecurringInvoiceGrpcMapper {
 
     private static final String STATUS = "RECURRING_INVOICE_STATUS_";
     private static final String FREQUENCY = "RECURRENCE_FREQUENCY_";
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public RecurringInvoiceCommand toCommand(RecurringInvoiceInput input) {
         if (input.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
@@ -65,14 +65,14 @@ public class RecurringInvoiceGrpcMapper {
         return key;
     }
 
-    /** Un id que no es un UUID no identifica a ninguna: NOT_FOUND. */
+    /** An id that is not a UUID does not identify any: NOT_FOUND. */
     public UUID toId(String value) {
         UUID id = canonicalUuid(value);
         if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, RecurringInvoiceService.NOT_FOUND);
         return id;
     }
 
-    /** Solo se admiten {@code PAUSED} y {@code ACTIVE}: {@code FINISHED} no lo elige el usuario. */
+    /** Only {@code PAUSED} and {@code ACTIVE} are accepted: the user does not choose {@code FINISHED}. */
     public boolean toPaused(ChangeRecurringInvoiceStatusRequest request) {
         return switch (request.getStatus()) {
             case RECURRING_INVOICE_STATUS_PAUSED -> true;

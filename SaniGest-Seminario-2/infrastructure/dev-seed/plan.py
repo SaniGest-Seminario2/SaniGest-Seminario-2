@@ -1,8 +1,8 @@
-"""El negocio de la empresa de ejemplo: qué pasa cada día, sin red ni base de datos.
+"""The sample company's business: what happens each day, with no network or database.
 
-Todo sale de la fecha de inicio y de un azar fijo por día, así que repetir el plan da siempre lo mismo. ``seed.py`` lo registra
-por la API. Las cifras cuadran entre sí: se compra lo que se vende, a quien lo vende; el efectivo y las tarjetas se depositan; y
-los impuestos se retienen y se pagan en su fecha.
+Everything comes from the start date and a randomness fixed per day, so repeating the plan always gives the same result.
+``seed.py`` records it through the API. The figures match each other: what is sold is what was bought, from whoever sells it;
+cash and cards are deposited; and taxes are withheld and paid on their dates.
 """
 
 from __future__ import annotations
@@ -23,26 +23,26 @@ def money(value) -> Decimal:
 
 
 def rnc(number: int) -> str:
-    """RNC ficticio con dígito verificador válido."""
+    """Fake RNC with a valid check digit."""
     base = f"199{number:05d}"
     rest = sum(int(d) * w for d, w in zip(base, (7, 9, 8, 6, 5, 4, 3, 2), strict=True)) % 11
     return base + str(2 if rest == 0 else 1 if rest == 1 else 11 - rest)
 
 
 def cedula(number: int) -> str:
-    """Cédula ficticia con dígito verificador válido."""
+    """Fake national ID with a valid check digit."""
     base = f"999{number:07d}"
     digits = (int(d) * (1 + i % 2) for i, d in enumerate(base))
     return base + str(-sum(d - 9 if d > 9 else d for d in digits) % 10)
 
 
 def add_months(day: date, months: int) -> date:
-    """Primer día del mes que está ``months`` meses después."""
+    """First day of the month that is ``months`` months later."""
     index = day.year * 12 + day.month - 1 + months
     return date(index // 12, index % 12 + 1, 1)
 
 
-# --- Clientes, proveedores y artículos -------------------------------------------------------------------------------
+# --- Customers, suppliers and items ----------------------------------------------------------------------------------
 
 
 def _company(name, number, category, municipality, address, phone, mail, province="Santo Domingo"):
@@ -101,7 +101,7 @@ SUPPLIERS = {
     "combustible": _supplier("Estación Los Mina SRL", rnc(312), "PRODUCTS", "OTHER", "Pedro Almonte", "809-555-0212", "caja@losmina", "Av. San Vicente de Paúl 40, Santo Domingo Este"),
     "imprenta": _supplier("Imprenta Bella Vista SRL", rnc(313), "SERVICES", "PROFESSIONAL_SERVICES", "Julio Cabrera", "809-555-0213", "trabajos@bellavista", "Av. Sarasota 18, Santo Domingo", "CREDIT"),
 }  # fmt: skip
-# Los demás facturan con comprobantes tradicionales.
+# The others invoice with traditional receipts.
 ELECTRONIC_SUPPLIERS = {"sol", "tecno", "muebles", "quimicos", "cafe", "luz", "telefono", "imprenta"}
 
 
@@ -148,7 +148,7 @@ ITEMS = {
 }  # fmt: skip
 
 
-# --- Lo que pasa cada día --------------------------------------------------------------------------------------------
+# --- What happens each day -------------------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -187,7 +187,7 @@ class Sale:
 
 @dataclass(frozen=True)
 class Purchase:
-    """Compra, gasto o activo. ``method`` es ``None`` a crédito."""
+    """Purchase, expense or asset. ``method`` is ``None`` on credit."""
 
     key: uuid.UUID
     day: date
@@ -210,7 +210,7 @@ class Purchase:
 
 @dataclass(frozen=True)
 class Settlement:
-    """Cobro de una venta o pago de una compra. ``part`` es ``None`` si salda todo lo pendiente."""
+    """Collection of a sale or payment of a purchase. ``part`` is ``None`` if it settles everything outstanding."""
 
     key: uuid.UUID
     document: Sale | Purchase
@@ -264,7 +264,7 @@ ISR_RATE = Decimal("0.15")
 
 
 class Business:
-    """Repite la historia desde ``start`` (primer día de un mes). Factura con e-CF desde ``electronic_from``."""
+    """Replays the history from ``start`` (first day of a month). Invoices with e-CF from ``electronic_from``."""
 
     def __init__(self, company: int, start: date, seed: int = 11) -> None:
         self.company = company
@@ -295,7 +295,7 @@ class Business:
         return plan
 
     def ncf(self, supplier: str, day: date, order: int = 0, kind: str = "INVOICE") -> str:
-        """Comprobante del proveedor: sube con la fecha y no se repite."""
+        """Supplier's receipt: it increases with the date and does not repeat."""
         number = (list(SUPPLIERS).index(supplier) + 1) * 100_000 + (day - date(2025, 1, 1)).days * 10 + order
         if supplier in ELECTRONIC_SUPPLIERS:
             return f"{'E31' if kind == 'INVOICE' else 'E34'}{number:010d}"
@@ -396,13 +396,13 @@ class Business:
         method = rnd.choice(["TRANSFER", "TRANSFER", "CHECK"]) if sale.tax_credit else "CASH"
         roll = rnd.random()
         if sale.customer == "constructora" and roll < 0.6:
-            return  # Mal pagador: deja cuentas vencidas.
+            return  # Bad payer: leaves overdue receivables.
 
         def collect(days: int, n: int = 1, expected: Decimal = sale.total, **rest) -> None:
             rest["expected"] = expected
             self._later(sale.day, days, Settlement(self.key(sale.key, "collect", n), sale, method, **rest))
 
-        # Norma 02-05: una sociedad retiene el 30 % del ITBIS de los servicios profesionales, salvo si se factura con e-CF.
+        # Norma 02-05: a corporation withholds 30% of the ITBIS on professional services, unless invoiced with e-CF.
         fees = sum((line.itbis for line in sale.lines if line.item == "consultoria"), Decimal(0))
         if fees and sale.tax_credit and sale.day < self.electronic_from:
             collect(rnd.randint(8, 25), itbis_withheld=money(fees * 3 / 10))
@@ -422,7 +422,7 @@ class Business:
             if amount > 0:
                 plan.movements.append(Movement(self.key(day, "move", name), kind, concept, money(amount), account, **rest))
 
-        if day.weekday() == 5:  # Se deposita lo vendido en efectivo, sin las monedas.
+        if day.weekday() == 5:  # What was sold in cash is deposited, without the coins.
             deposit = self.cash // 100 * 100
             move("deposit", "INTERNAL_TRANSFER", "Depósito de ventas en efectivo", deposit, "CASH", destination="BANK")
             self.cash -= deposit

@@ -5,8 +5,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * Tipo de anulación del formato 608. Aquí solo se anulan números sin usar: faltan los códigos de la DGII para una factura ya
- * emitida (04 a 07), que en SaniGest se corrige con una nota de crédito.
+ * Voiding type of the 608 format. Only unused numbers are voided here: the DGII codes for an already issued invoice (04 to
+ * 07) are missing, because in SaniGest it is corrected with a credit note.
  */
 public enum VoidType {
     DAMAGED_PREPRINTED("01"),
@@ -22,7 +22,7 @@ public enum VoidType {
         this.code = code;
     }
 
-    /** El de la DGII. */
+    /** The DGII's. */
     public String code() {
         return code;
     }

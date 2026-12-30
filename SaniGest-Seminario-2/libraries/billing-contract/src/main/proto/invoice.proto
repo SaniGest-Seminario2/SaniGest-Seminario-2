@@ -5,75 +5,76 @@ option java_multiple_files = true;
 
 import "google/protobuf/timestamp.proto";
 
-// Facturas de venta de una empresa. Toda operación es delegada: el actor sale del JWT reenviado y la autorización se
-// evalúa en Company Service (CheckPermissions) para company_id. Lectura: INVOICES_READ; alta y edición de borradores:
-// INVOICES_CREATE. Ver docs/invoice-api.md.
+// A company's sales invoices. Every operation is delegated: the actor comes from the forwarded JWT and authorization
+// is evaluated in Company Service (CheckPermissions) for company_id. Reading: INVOICES_READ; creating and editing
+// drafts:
+// INVOICES_CREATE. See docs/invoice-api.md.
 //
-// Dinero, cantidades, porcentajes y tasas viajan como cadenas decimales ("1250.00"); las fechas de negocio, como
-// AAAA-MM-DD. Los importes los calcula el servicio (HALF_UP a 2 decimales por línea). El NCF lo asigna el servicio al
-// emitir: nunca viaja en la entrada.
+// Money, quantities, percentages and rates travel as decimal strings ("1250.00"); business dates, as YYYY-MM-DD. The
+// service calculates the amounts (HALF_UP to 2 decimals per line). The service assigns the NCF when
+// issuing: it never travels in the input.
 service InvoiceService {
-  // Listado paginado con los totales del filtro (solo emitidas, no borradores). Exige INVOICES_READ. Solo lectura.
+  // Paginated list with the filter's totals (issued only, no drafts). Requires INVOICES_READ. Read-only.
   rpc ListInvoices(ListInvoicesRequest) returns (ListInvoicesResponse);
-  // Ficha. Exige INVOICES_READ. NOT_FOUND si no existe en la empresa o si el id no es un UUID.
+  // Record. Requires INVOICES_READ. NOT_FOUND if it does not exist in the company or the id is not a UUID.
   rpc GetInvoice(GetInvoiceRequest) returns (InvoiceResponse);
-  // Alta como borrador o emitida. Exige INVOICES_CREATE. Idempotente por idempotency_key: repetirla devuelve la
-  // factura creada la primera vez (sin gastar otro NCF).
+  // Creation as a draft or issued. Requires INVOICES_CREATE. Idempotent by idempotency_key: repeating it
+  // returns the invoice created the first time (without spending another NCF).
   rpc CreateInvoice(CreateInvoiceRequest) returns (InvoiceResponse);
-  // Edición de un borrador (también para emitirlo). Exige INVOICES_CREATE. ALREADY_EXISTS si version no es la vigente
-  // o si ya está emitida (una factura emitida es inmutable). No reintentar.
+  // Edits a draft (also to issue it). Requires INVOICES_CREATE. ALREADY_EXISTS if version is not the current one or
+  // if it is already issued (an issued invoice is immutable). Do not retry.
   rpc UpdateInvoice(UpdateInvoiceRequest) returns (InvoiceResponse);
-  // Facturas emitidas en el mes en curso y las que incluye el plan de la empresa. Exige SALES_READ. Emitir por encima
-  // del límite (CreateInvoice, UpdateInvoice) responde RESOURCE_EXHAUSTED; los borradores no cuentan.
+  // Invoices issued in the current month and those the company's plan includes. Requires SALES_READ. Issuing above
+  // the limit (CreateInvoice, UpdateInvoice) answers RESOURCE_EXHAUSTED; drafts do not count.
   rpc GetInvoiceUsage(GetInvoiceUsageRequest) returns (InvoiceUsageResponse);
 
-  // ---- Facturación electrónica (docs/electronic-invoicing.md). ----
+  // ---- Electronic invoicing (docs/electronic-invoicing.md). ----
 
-  // Vuelve a enviar una factura electrónica rechazada, con otro e-NCF y los datos actuales del cliente. Exige
-  // INVOICES_CREATE. ALREADY_EXISTS si no está rechazada.
+  // Resends a rejected electronic invoice, with another e-NCF and the customer's current data. Requires
+  // INVOICES_CREATE. ALREADY_EXISTS if it is not rejected.
   rpc ResendElectronicInvoice(ResendElectronicInvoiceRequest) returns (InvoiceResponse);
 
-  // ---- Notas de crédito (docs/credit-note-api.md). ----
+  // ---- Credit notes (docs/credit-note-api.md). ----
 
-  // Emite una nota de crédito sobre una factura emitida. Exige INVOICES_CANCEL. Idempotente por idempotency_key.
-  // ALREADY_EXISTS si invoice_version no es la vigente. No reintentar sola: gasta un NCF.
+  // Issues a credit note on an issued invoice. Requires INVOICES_CANCEL. Idempotent by idempotency_key.
+  // ALREADY_EXISTS if invoice_version is not the current one. Do not retry on its own: it spends an NCF.
   rpc CreateCreditNote(CreateCreditNoteRequest) returns (CreditNote);
-  // Las de una factura, de la primera a la última. Exige INVOICES_READ. Solo lectura.
+  // Those of one invoice, from first to last. Requires INVOICES_READ. Read-only.
   rpc ListCreditNotes(ListCreditNotesRequest) returns (ListCreditNotesResponse);
-  // Vuelve a enviar una nota electrónica rechazada, con otro e-NCF. Exige INVOICES_RESEND. ALREADY_EXISTS si no está
-  // rechazada.
+  // Resends a rejected electronic note, with another e-NCF. Requires INVOICES_RESEND. ALREADY_EXISTS if it is not
+  // rejected.
   rpc ResendCreditNote(ResendCreditNoteRequest) returns (CreditNote);
 
-  // Rangos de comprobantes autorizados por la DGII. Exige COMPANY_SETTINGS_READ.
+  // Receipt ranges authorized by the DGII. Requires COMPANY_SETTINGS_READ.
   rpc GetFiscalSequences(GetFiscalSequencesRequest) returns (FiscalSequencesResponse);
-  // Carga el rango autorizado de una serie. Exige COMPANY_SETTINGS_UPDATE. Nunca retrocede: from debe ser mayor que el
-  // último número emitido.
+  // Loads a series' authorized range. Requires COMPANY_SETTINGS_UPDATE. It never goes back: from must be greater than
+  // the last issued number.
   rpc SetFiscalSequence(SetFiscalSequenceRequest) returns (FiscalSequencesResponse);
-  // Anula números sin usar del rango cargado, por uno de sus extremos. No se deshace. Exige COMPANY_SETTINGS_UPDATE.
+  // Voids unused numbers of the loaded range, from one of its ends. It cannot be undone. Requires COMPANY_SETTINGS_UPDATE.
   rpc VoidFiscalRange(VoidFiscalRangeRequest) returns (FiscalSequencesResponse);
-  // Vuelve a comunicar una anulación electrónica rechazada. Exige COMPANY_SETTINGS_UPDATE. ALREADY_EXISTS si no lo está.
+  // Reports a rejected electronic voiding again. Requires COMPANY_SETTINGS_UPDATE. ALREADY_EXISTS if it is not rejected.
   rpc ResendFiscalVoid(ResendFiscalVoidRequest) returns (FiscalSequencesResponse);
-  // Solo con el proveedor simulado (desarrollo): qué responderá la DGII. Exige COMPANY_SETTINGS_UPDATE.
+  // Only with the simulated provider (development): what the DGII will answer. Requires COMPANY_SETTINGS_UPDATE.
   rpc SetElectronicSimulation(SetElectronicSimulationRequest) returns (FiscalSequencesResponse);
 }
 
-// Estado de la factura electrónica ante la DGII.
+// Status of the electronic invoice with the DGII.
 enum ElectronicInvoiceStatus {
-  ELECTRONIC_INVOICE_STATUS_UNSPECIFIED = 0;          // No es electrónica
-  ELECTRONIC_INVOICE_STATUS_PENDING = 1;              // Aún no enviada (o la DGII no responde: se reintenta)
-  ELECTRONIC_INVOICE_STATUS_IN_PROCESS = 2;           // Recibida; se consulta el resultado
+  ELECTRONIC_INVOICE_STATUS_UNSPECIFIED = 0;          // Not electronic
+  ELECTRONIC_INVOICE_STATUS_PENDING = 1;              // Not sent yet (or the DGII does not answer: it is retried)
+  ELECTRONIC_INVOICE_STATUS_IN_PROCESS = 2;           // Received; the result is being queried
   ELECTRONIC_INVOICE_STATUS_ACCEPTED = 3;
-  ELECTRONIC_INVOICE_STATUS_ACCEPTED_CONDITIONAL = 4; // Válida, con observaciones en message
-  ELECTRONIC_INVOICE_STATUS_REJECTED = 5;             // Sin validez: corregir y reenviar
+  ELECTRONIC_INVOICE_STATUS_ACCEPTED_CONDITIONAL = 4; // Valid, with remarks in message
+  ELECTRONIC_INVOICE_STATUS_REJECTED = 5;             // Not valid: correct and resend
 }
 
 message ElectronicInvoice {
   ElectronicInvoiceStatus status = 1;
-  string message = 2;                         // Motivo u observación; vacío si no hay
-  string security_code = 3;                   // Vacío hasta que se envía
-  string qr_url = 4;                          // Contenido del QR de la factura impresa
+  string message = 2;                         // Reason or remark; empty if there is none
+  string security_code = 3;                   // Empty until it is sent
+  string qr_url = 4;                          // Content of the QR on the printed invoice
   google.protobuf.Timestamp signed_at = 5;
-  bool simulated = 6;                         // Emitida con el proveedor simulado: sin validez fiscal
+  bool simulated = 6;                         // Issued with the simulated provider: no fiscal validity
 }
 
 message ResendElectronicInvoiceRequest {
@@ -88,7 +89,7 @@ message SetFiscalSequenceRequest {
   string series = 2;                          // B01, B02, B04, E31, E32 o E34
   int64 from = 3;
   int64 to = 4;
-  string expires_on = 5;                      // AAAA-MM-DD; vacío = sin vencimiento
+  string expires_on = 5;                      // YYYY-MM-DD; empty = no expiry
 }
 
 message VoidFiscalRangeRequest {
@@ -96,8 +97,8 @@ message VoidFiscalRangeRequest {
   string series = 2;
   int64 from = 3;
   int64 to = 4;
-  string reason = 5;                          // Obligatorio (máx. 500)
-  string dgii_type = 6;                       // Tipo de anulación del 608 (01, 02, 03, 08, 09 o 10); obligatorio en la serie B
+  string reason = 5;                          // Required (max. 500)
+  string dgii_type = 6;                       // 608 voiding type (01, 02, 03, 08, 09 or 10); required for series B
 }
 
 message ResendFiscalVoidRequest {
@@ -111,39 +112,39 @@ message VoidedFiscalRange {
   int64 from = 3;
   int64 to = 4;
   string reason = 5;
-  string created_by = 6;                      // Nombre visible
+  string created_by = 6;                      // Display name
   google.protobuf.Timestamp created_at = 7;
-  ElectronicInvoiceStatus status = 8;         // UNSPECIFIED en las series tradicionales
+  ElectronicInvoiceStatus status = 8;         // UNSPECIFIED in the traditional series
   string message = 9;
-  string dgii_type = 10;                      // Vacío en una serie electrónica y en las anteriores a pedirlo
+  string dgii_type = 10;                      // Empty in an electronic series and in those from before it was requested
 }
 
 message SetElectronicSimulationRequest {
   int64 company_id = 1;
-  string result = 2;                          // ACCEPTED, ACCEPTED_CONDITIONAL, REJECTED, IN_PROCESS o UNAVAILABLE
+  string result = 2;                          // ACCEPTED, ACCEPTED_CONDITIONAL, REJECTED, IN_PROCESS or UNAVAILABLE
 }
 
 message FiscalSequence {
   string series = 1;
-  int64 next = 2;                             // Próximo número
-  int64 range_end = 3;                        // 0 = sin rango cargado
+  int64 next = 2;                             // Next number
+  int64 range_end = 3;                        // 0 = no range loaded
   string expires_on = 4;
 }
 
 message FiscalSequencesResponse {
   repeated FiscalSequence sequences = 1;
-  bool electronic_available = 2;              // Hay un proveedor de facturación electrónica configurado
-  string simulated_result = 3;                // Vacío si el proveedor no es el simulado
-  repeated VoidedFiscalRange voids = 4;       // Los más recientes primero (máx. 100)
+  bool electronic_available = 2;              // An electronic invoicing provider is configured
+  string simulated_result = 3;                // Empty if the provider is not the simulated one
+  repeated VoidedFiscalRange voids = 4;       // Most recent first (max. 100)
 }
 
 enum InvoiceStatus {
-  INVOICE_STATUS_UNSPECIFIED = 0;             // Inválido
+  INVOICE_STATUS_UNSPECIFIED = 0;             // Invalid
   INVOICE_STATUS_DRAFT = 1;
   INVOICE_STATUS_ISSUED = 2;
 }
 
-// Lo moverá Cuentas por cobrar (módulo futuro). UNSPECIFIED en los borradores.
+// Accounts receivable (future module) will move it. UNSPECIFIED in drafts.
 enum InvoicePaymentStatus {
   INVOICE_PAYMENT_STATUS_UNSPECIFIED = 0;
   INVOICE_PAYMENT_STATUS_PAID = 1;
@@ -151,26 +152,26 @@ enum InvoicePaymentStatus {
   INVOICE_PAYMENT_STATUS_PARTIAL = 3;
 }
 
-// Filtro de estado del listado: los tres primeros son emitidas por estado de cobro; DRAFT, los borradores.
+// Status filter of the list: the first three are issued invoices by collection status; DRAFT, the drafts.
 enum InvoiceListStatus {
-  INVOICE_LIST_STATUS_UNSPECIFIED = 0;        // Todos
+  INVOICE_LIST_STATUS_UNSPECIFIED = 0;        // All
   INVOICE_LIST_STATUS_PAID = 1;
   INVOICE_LIST_STATUS_PENDING = 2;
   INVOICE_LIST_STATUS_PARTIAL = 3;
   INVOICE_LIST_STATUS_DRAFT = 4;
 }
 
-// Comprobante fiscal de la factura: decide la serie del NCF.
+// The invoice's fiscal receipt: it decides the NCF series.
 enum InvoiceReceiptType {
-  INVOICE_RECEIPT_TYPE_UNSPECIFIED = 0;       // Inválido
-  INVOICE_RECEIPT_TYPE_CONSUMIDOR_FINAL = 1;  // B02; electrónica, E32
-  INVOICE_RECEIPT_TYPE_CREDITO_FISCAL = 2;    // B01; electrónica, E31. Este y los siguientes exigen RNC o cédula del cliente
-  INVOICE_RECEIPT_TYPE_REGIMEN_ESPECIAL = 3;  // B14; electrónica, E44. Sin ITBIS
-  INVOICE_RECEIPT_TYPE_GUBERNAMENTAL = 4;     // B15; electrónica, E45
+  INVOICE_RECEIPT_TYPE_UNSPECIFIED = 0;       // Invalid
+  INVOICE_RECEIPT_TYPE_CONSUMIDOR_FINAL = 1;  // B02; electronic, E32
+  INVOICE_RECEIPT_TYPE_CREDITO_FISCAL = 2;    // B01; electronic, E31. This one and the following require the customer's RNC or national ID
+  INVOICE_RECEIPT_TYPE_REGIMEN_ESPECIAL = 3;  // B14; electronic, E44. No ITBIS
+  INVOICE_RECEIPT_TYPE_GUBERNAMENTAL = 4;     // B15; electronic, E45
 }
 
 enum InvoicePaymentCondition {
-  INVOICE_PAYMENT_CONDITION_UNSPECIFIED = 0;  // Inválido en escrituras; "todas" en el listado
+  INVOICE_PAYMENT_CONDITION_UNSPECIFIED = 0;  // Invalid in writes; "all" in the list
   INVOICE_PAYMENT_CONDITION_CASH = 1;
   INVOICE_PAYMENT_CONDITION_CREDIT = 2;
 }
@@ -182,75 +183,75 @@ enum InvoiceProductType {
 }
 
 enum InvoiceSort {
-  INVOICE_SORT_UNSPECIFIED = 0;               // El servicio asume ISSUE_DATE_DESC
+  INVOICE_SORT_UNSPECIFIED = 0;               // The service assumes ISSUE_DATE_DESC
   INVOICE_SORT_ISSUE_DATE_DESC = 1;
   INVOICE_SORT_ISSUE_DATE_ASC = 2;
 }
 
 message InvoiceLineInput {
-  string product_id = 1;                      // UUID de un producto o servicio ACTIVE del catálogo
-  string quantity = 2;                        // > 0, hasta 4 decimales
-  string unit_price = 3;                      // >= 0, hasta 2 decimales
-  string discount_percent = 4;                // 0-100, hasta 2 decimales; vacío = 0
+  string product_id = 1;                      // UUID of an ACTIVE product or service in the catalog
+  string quantity = 2;                        // > 0, up to 4 decimals
+  string unit_price = 3;                      // >= 0, up to 2 decimals
+  string discount_percent = 4;                // 0-100, up to 2 decimals; empty = 0
   string itbis_rate = 5;                      // "18.00", "16.00" o "0.00"
-  bool itbis_exempt = 6;                      // Solo con itbis_rate 0
+  bool itbis_exempt = 6;                      // Only with itbis_rate 0
 }
 
 enum PaymentMethod {
-  PAYMENT_METHOD_UNSPECIFIED = 0;             // Inválido
+  PAYMENT_METHOD_UNSPECIFIED = 0;             // Invalid
   PAYMENT_METHOD_CASH = 1;
-  PAYMENT_METHOD_TRANSFER = 2;                // Exige referencia
+  PAYMENT_METHOD_TRANSFER = 2;                // Requires a reference
   PAYMENT_METHOD_CARD = 3;
-  PAYMENT_METHOD_CHECK = 4;                   // Exige referencia
+  PAYMENT_METHOD_CHECK = 4;                   // Requires a reference
 }
 
-// Tipo de ingreso de la DGII, para el 607 y el e-CF.
+// DGII income type, for the 607 and the e-CF.
 enum IncomeType {
-  INCOME_TYPE_UNSPECIFIED = 0;                // En una escritura, OPERATIONS
-  INCOME_TYPE_OPERATIONS = 1;                 // Por operaciones (no financieros)
+  INCOME_TYPE_UNSPECIFIED = 0;                // In a write, OPERATIONS
+  INCOME_TYPE_OPERATIONS = 1;                 // From operations (non-financial)
   INCOME_TYPE_FINANCIAL = 2;
   INCOME_TYPE_EXTRAORDINARY = 3;
-  INCOME_TYPE_RENTAL = 4;                     // Arrendamientos
-  INCOME_TYPE_ASSET_SALE = 5;                 // Venta de activo depreciable
+  INCOME_TYPE_RENTAL = 4;                     // Leases
+  INCOME_TYPE_ASSET_SALE = 5;                 // Sale of a depreciable asset
   INCOME_TYPE_OTHER = 6;
 }
 
-// Lo que se cobra además del importe y su ITBIS. Se suma al total. Vacío = 0; hasta 2 decimales.
+// What is charged besides the amount and its ITBIS. Added to the total. Empty = 0; up to 2 decimals.
 message SaleTaxes {
-  string selective_tax = 1;                   // Impuesto selectivo al consumo
-  string other_taxes = 2;                     // Otros impuestos o tasas
-  string legal_tip = 3;                       // Propina legal
+  string selective_tax = 1;                   // Selective consumption tax
+  string other_taxes = 2;                     // Other taxes or fees
+  string legal_tip = 3;                       // Legal tip
 }
 
-// Campos editables, comunes al alta y la edición. El actor y el NCF nunca viajan en el mensaje.
+// Editable fields, common to creation and editing. The actor and the NCF never travel in the message.
 message InvoiceInput {
   int64 company_id = 1;
-  string customer_id = 2;                     // UUID de un cliente ACTIVE de la empresa
+  string customer_id = 2;                     // UUID of an ACTIVE customer of the company
   InvoiceReceiptType receipt_type = 3;
   InvoicePaymentCondition payment_condition = 4;
-  string issue_date = 5;                      // AAAA-MM-DD
-  string due_date = 6;                        // Obligatoria con CREDIT (>= issue_date); no se admite con CASH
-  string notes = 7;                           // Opcional (máx. 1000)
-  InvoiceStatus status = 8;                   // DRAFT o ISSUED
+  string issue_date = 5;                      // YYYY-MM-DD
+  string due_date = 6;                        // Required with CREDIT (>= issue_date); not allowed with CASH
+  string notes = 7;                           // Optional (max. 1000)
+  InvoiceStatus status = 8;                   // DRAFT or ISSUED
   repeated InvoiceLineInput lines = 9;        // 1..200
-  // Cómo se cobró de contado: medio y cuenta obligatorios al emitir con CASH, opcionales en borrador; no se admiten
-  // con CREDIT.
+  // How a cash sale was collected: method and account required when issuing with CASH, optional in drafts; not
+  // allowed with CREDIT.
   PaymentMethod payment_method = 10;
-  string payment_account_id = 11;             // UUID de una cuenta de dinero activa
-  string payment_reference = 12;              // Obligatoria al emitir con TRANSFER y CHECK (máx. 50)
+  string payment_account_id = 11;             // UUID of an active money account
+  string payment_reference = 12;              // Required when issuing with TRANSFER and CHECK (max. 50)
   IncomeType income_type = 13;
   SaleTaxes taxes = 14;
 }
 
 message CreateInvoiceRequest {
   InvoiceInput invoice = 1;
-  string idempotency_key = 2;                 // UUID obligatorio, uno por intento de formulario
+  string idempotency_key = 2;                 // Required UUID, one per form attempt
 }
 
 message UpdateInvoiceRequest {
   string invoice_id = 1;
   InvoiceInput invoice = 2;
-  int64 version = 3;                          // La de la última ficha leída
+  int64 version = 3;                          // That of the last record read
 }
 
 message GetInvoiceRequest {
@@ -262,24 +263,24 @@ message GetInvoiceUsageRequest { int64 company_id = 1; }
 
 message InvoiceUsageResponse {
   int32 used = 1;
-  int32 max = 2;                              // 0 = sin límite
+  int32 max = 2;                              // 0 = no limit
 }
 
 message ListInvoicesRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  string query = 4;                           // Opcional (máx. 100): número, NCF o cliente; sin acentos
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Optional (max. 100): number, NCF or customer; accent-insensitive
   InvoiceListStatus status = 5;
   InvoicePaymentCondition payment_condition = 6;
-  string from = 7;                            // AAAA-MM-DD sobre issue_date, inclusive; vacío = sin límite
+  string from = 7;                            // YYYY-MM-DD on issue_date, inclusive; empty = no limit
   string to = 8;
   InvoiceSort sort = 9;
 }
 
 message InvoiceLine {
   string product_id = 1;
-  string product_name = 2;                    // Nombre del producto al guardar
+  string product_name = 2;                    // Product name when saved
   InvoiceProductType product_type = 3;
   string quantity = 4;
   string unit_price = 5;
@@ -290,20 +291,20 @@ message InvoiceLine {
   string discount = 10;
   string itbis = 11;
   string total = 12;
-  string unit = 13;                           // Unidad del catálogo al guardar (UNIT, HOUR...); vacía en las anteriores a guardarla
+  string unit = 13;                           // Catalog unit when saved (UNIT, HOUR...); empty in those from before it was stored
 }
 
-// SENSIBLE: datos fiscales (NCF, documento del cliente, importes).
+// SENSITIVE: fiscal data (NCF, customer's document, amounts).
 message InvoiceResponse {
   string id = 1;
   int64 company_id = 2;
-  string number = 3;                          // FAC-000123, correlativo por empresa
+  string number = 3;                          // FAC-000123, sequential per company
   InvoiceStatus status = 4;
   InvoiceReceiptType receipt_type = 5;
-  string ncf = 6;                             // Vacío en borradores
+  string ncf = 6;                             // Empty in drafts
   string customer_id = 7;
-  string customer_name = 8;                   // Nombre del cliente al guardar
-  string customer_tax_id = 9;                 // RNC o cédula al guardar; vacío si no tiene
+  string customer_name = 8;                   // Customer name when saved
+  string customer_tax_id = 9;                 // RNC or national ID when saved; empty if they have none
   InvoicePaymentCondition payment_condition = 10;
   string issue_date = 11;
   string due_date = 12;
@@ -313,57 +314,57 @@ message InvoiceResponse {
   string discount = 16;
   string itbis = 17;
   string total = 18;
-  string balance = 19;                        // "0.00" en borradores
-  InvoicePaymentStatus payment_status = 20;   // UNSPECIFIED en borradores
-  string created_by = 21;                     // UUID interno del usuario (User Service)
+  string balance = 19;                        // "0.00" in drafts
+  InvoicePaymentStatus payment_status = 20;   // UNSPECIFIED in drafts
+  string created_by = 21;                     // Internal UUID of the user (User Service)
   google.protobuf.Timestamp created_at = 22;
   google.protobuf.Timestamp updated_at = 23;
   int64 version = 24;
-  ElectronicInvoice electronic = 25;          // Ausente si no es electrónica
-  PaymentMethod payment_method = 26;          // UNSPECIFIED a crédito y en las de contado que no lo registraron
-  string payment_account_id = 27;             // Igual que payment_method
+  ElectronicInvoice electronic = 25;          // Absent if it is not electronic
+  PaymentMethod payment_method = 26;          // UNSPECIFIED on credit and in cash ones that did not record it
+  string payment_account_id = 27;             // Same as payment_method
   string payment_reference = 28;
-  string issuer_name = 29;                    // Empresa al emitir; vacío en borradores y en las anteriores a guardarla
-  string issuer_tax_id = 30;                  // Igual que issuer_name
-  string credited = 31;                       // Suma de sus notas de crédito; "0.00" sin ninguna
-  IssuerDetails issuer = 32;                  // Ausente como issuer_name
-  string ncf_expires_on = 33;                 // Vencimiento de la secuencia del NCF; vacío si no vence
-  // Retenido por el cliente en sus cobros: salda la factura sin que entre dinero. Una nota de crédito no lo devuelve.
+  string issuer_name = 29;                    // Company when issued; empty in drafts and in those from before it was stored
+  string issuer_tax_id = 30;                  // Same as issuer_name
+  string credited = 31;                       // Sum of its credit notes; "0.00" without any
+  IssuerDetails issuer = 32;                  // Absent like issuer_name
+  string ncf_expires_on = 33;                 // Expiry of the NCF sequence; empty if it does not expire
+  // Withheld by the customer in their payments: it settles the invoice without money coming in. A credit note does not return it.
   string isr_withheld = 34;
   string itbis_withheld = 35;
-  string quote_id = 36;                       // Cotización de la que salió (sus precios se respetan); vacío si no
+  string quote_id = 36;                       // Quote it came from (its prices are honored); empty if none
   string quote_number = 37;
-  string recurring_invoice_id = 38;           // Factura recurrente que la creó (sus precios se respetan); vacío si no
+  string recurring_invoice_id = 38;           // Recurring invoice that created it (its prices are honored); empty if none
   IncomeType income_type = 39;
-  SaleTaxes taxes = 40;                       // Dentro de total
+  SaleTaxes taxes = 40;                       // Included in total
 }
 
-// Datos de la empresa al emitir que exige la DGII en el documento impreso, además del nombre y el RNC. Vacíos sin valor.
+// Company data at issue time that the DGII requires on the printed document, besides the name and the RNC. Empty without a value.
 message IssuerDetails {
   string legal_name = 1;
   string address = 2;
   string municipality = 3;
   string province = 4;
-  string email = 5;                           // Solo si la empresa eligió mostrarlo
+  string email = 5;                           // Only if the company chose to show it
 }
 
 message CreditNoteLineInput {
-  int32 line = 1;                             // Posición de la línea en la factura, desde 0
-  string quantity = 2;                        // > 0 y no mayor que lo que queda por acreditar
+  int32 line = 1;                             // Position of the line on the invoice, from 0
+  string quantity = 2;                        // > 0 and not greater than what is left to credit
 }
 
 message CreateCreditNoteRequest {
   int64 company_id = 1;
   string invoice_id = 2;
-  int64 invoice_version = 3;                  // La de la última ficha leída
-  string reason = 4;                          // Obligatorio (máx. 500)
-  bool restock = 5;                           // Los productos vuelven al inventario
+  int64 invoice_version = 3;                  // That of the last record read
+  string reason = 4;                          // Required (max. 500)
+  bool restock = 5;                           // The products return to inventory
   repeated CreditNoteLineInput lines = 6;
-  // Obligatorios si la nota supera el saldo pendiente (lo ya cobrado se devuelve); si no, no se admiten.
+  // Required if the note exceeds the outstanding balance (what was already collected is refunded); otherwise, not allowed.
   PaymentMethod refund_method = 7;
-  string refund_account_id = 8;               // Cuenta de dinero activa de la que sale
-  string refund_reference = 9;                // Obligatoria con TRANSFER y CHECK (máx. 50)
-  string idempotency_key = 10;                // UUID obligatorio, uno por intento de formulario
+  string refund_account_id = 8;               // Active money account it comes out of
+  string refund_reference = 9;                // Required with TRANSFER and CHECK (max. 50)
+  string idempotency_key = 10;                // Required UUID, one per form attempt
 }
 
 message ListCreditNotesRequest {
@@ -379,21 +380,21 @@ message ResendCreditNoteRequest {
 }
 
 message CreditNoteLine {
-  int32 line = 1;                             // Posición de la línea en la factura, desde 0
-  InvoiceLine credited = 2;                   // La línea con la cantidad y los importes acreditados
+  int32 line = 1;                             // Position of the line on the invoice, from 0
+  InvoiceLine credited = 2;                   // The line with the credited quantity and amounts
 }
 
-// SENSIBLE: datos fiscales.
+// SENSITIVE: fiscal data.
 message CreditNote {
   string id = 1;
-  string number = 2;                          // NC-000001, correlativo por empresa
+  string number = 2;                          // NC-000001, sequential per company
   string ncf = 3;                             // B04 o E34
   string invoice_id = 4;
   string invoice_number = 5;
-  string invoice_ncf = 6;                     // NCF que modifica
-  string customer_name = 7;                   // Los de la factura
+  string invoice_ncf = 6;                     // NCF it modifies
+  string customer_name = 7;                   // Those of the invoice
   string customer_tax_id = 8;
-  string issuer_name = 9;                     // Empresa al emitir la nota
+  string issuer_name = 9;                     // Company when the note was issued
   string issuer_tax_id = 10;
   string issue_date = 11;
   string reason = 12;
@@ -403,16 +404,16 @@ message CreditNote {
   string discount = 16;
   string itbis = 17;
   string total = 18;
-  string refunded = 19;                       // Parte del total devuelta en dinero; el resto bajó el saldo
-  PaymentMethod refund_method = 20;           // UNSPECIFIED sin devolución
+  string refunded = 19;                       // Part of the total refunded in money; the rest lowered the balance
+  PaymentMethod refund_method = 20;           // UNSPECIFIED without a refund
   string refund_account_id = 21;
   string refund_reference = 22;
-  string created_by = 23;                     // Nombre visible de quien la emitió
+  string created_by = 23;                     // Display name of whoever issued it
   google.protobuf.Timestamp created_at = 24;
-  ElectronicInvoice electronic = 25;          // Ausente si no es electrónica
-  IssuerDetails issuer = 26;                  // Ausente en las anteriores a guardarlos
-  bool itbis_excluded = 27;                   // Emitida a más de 30 días de la factura: no devuelve el ITBIS
-  SaleTaxes taxes = 28;                       // Los de la factura en proporción a lo acreditado; dentro de total
+  ElectronicInvoice electronic = 25;          // Absent if it is not electronic
+  IssuerDetails issuer = 26;                  // Absent in those from before they were stored
+  bool itbis_excluded = 27;                   // Issued more than 30 days after the invoice: it does not return the ITBIS
+  SaleTaxes taxes = 28;                       // Those of the invoice in proportion to what was credited; included in total
 }
 
 message InvoiceSummary {
@@ -421,26 +422,26 @@ message InvoiceSummary {
   string customer_id = 3;
   string customer_name = 4;
   string issue_date = 5;
-  string due_date = 6;                        // Vacío con CASH
+  string due_date = 6;                        // Empty with CASH
   InvoicePaymentCondition payment_condition = 7;
   string total = 8;
   string balance = 9;
   InvoicePaymentStatus payment_status = 10;
   InvoiceStatus status = 11;
   ElectronicInvoiceStatus electronic_status = 12;
-  string credited = 13;                       // Suma de sus notas de crédito
+  string credited = 13;                       // Sum of its credit notes
 }
 
-// Sumas sobre todas las emitidas del filtro (no solo la página), sin borradores.
+// Sums over all the issued ones in the filter (not just the page), without drafts.
 message InvoiceTotals {
-  string invoiced = 1;                        // Menos las notas de crédito
+  string invoiced = 1;                        // Minus the credit notes
   string collected = 2;                       // invoiced - outstanding
   string outstanding = 3;
   int64 count = 4;
 }
 
 message InvoicePageInfo {
-  int32 page = 1;                             // base 0
+  int32 page = 1;                             // 0-based
   int32 size = 2;
   int64 total_elements = 3;
   int32 total_pages = 4;
@@ -449,5 +450,5 @@ message InvoicePageInfo {
 message ListInvoicesResponse {
   repeated InvoiceSummary invoices = 1;
   InvoicePageInfo page = 2;
-  InvoiceTotals summary = 3;                  // Ausente sin SALES_READ: son las ventas de la empresa
+  InvoiceTotals summary = 3;                  // Absent without SALES_READ: they are the company's sales
 }

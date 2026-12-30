@@ -21,9 +21,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Entrada gRPC del panel de plataforma. Toda operación pasa por {@link #unary}, que exige
- * {@code com.sanigest.security.jwt.PlatformAccess} antes de nada: aquí no valen los permisos de empresa. Ni la búsqueda ni
- * el motivo se escriben en el log.
+ * gRPC entry of the platform panel. Every operation goes through {@link #unary}, which requires
+ * {@code com.sanigest.security.jwt.PlatformAccess} before anything else: company permissions are not valid here. Neither
+ * the search nor the reason is written to the log.
  */
 @Component
 public class PlatformGrpcService extends PlatformServiceGrpc.PlatformServiceImplBase {
@@ -103,7 +103,7 @@ public class PlatformGrpcService extends PlatformServiceGrpc.PlatformServiceImpl
             com.sanigest.security.jwt.PlatformAccess.denial(GrpcSecurityContext.getJwt()).ifPresent(reason -> {
                 throw new ServiceException(ErrorCode.PERMISSION_DENIED, reason);
             });
-            // Resuelve la cuenta (activa y con correo verificado) antes de abrir la transacción.
+            // Resolves the account (active and with a verified email) before opening the transaction.
             return call.apply(currentUser.resolve());
         });
     }

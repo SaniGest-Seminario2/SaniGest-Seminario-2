@@ -25,7 +25,7 @@ const PAGE_SIZE = 10
 
 type Customer = { companyId: number; customerId: string }
 
-/** Lo que debe el cliente en facturas emitidas a crédito. Solo se dibuja con `RECEIVABLES_READ`. */
+/** What the customer owes on invoices issued on credit. It is only drawn with `RECEIVABLES_READ`. */
 export function CustomerBalanceField({ companyId, customerId }: Customer) {
   const { canRead } = useReceivablesAccess()
   const { data, isError } = useGetCustomerBalancesQuery(
@@ -35,7 +35,7 @@ export function CustomerBalanceField({ companyId, customerId }: Customer) {
   return <RecordField label={common('outstandingBalance')} value={balance ? formatMoney(balance) : isError ? BALANCE_ERROR : common('loading')} />
 }
 
-/** Facturas emitidas del cliente, de contado y a crédito. */
+/** The customer's issued invoices, cash and on credit. */
 export function CustomerInvoices(customer: Customer) {
   const { canRead } = useSalesAccess()
   return <div className={record.wide}>{canRead ? <Invoices {...customer} /> : <Alert variant="info">{NO_SALES_ACCESS}</Alert>}</div>
@@ -62,7 +62,7 @@ function Invoices({ companyId, customerId }: Customer) {
   )
 }
 
-/** Balance y facturas a crédito del cliente, también las ya pagadas. */
+/** The customer's balance and invoices on credit, the already paid ones too. */
 export function CustomerStatement(customer: Customer) {
   const { canRead } = useReceivablesAccess()
   if (!canRead) return <div className={record.wide}><Alert variant="info">{NO_RECEIVABLES_ACCESS}</Alert></div>

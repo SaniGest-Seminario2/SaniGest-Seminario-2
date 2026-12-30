@@ -8,12 +8,12 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Factura electrónica (E31) de un proveedor, ya leída por {@code ReceivedInvoiceProvider}. Los importes son los del
- * documento: no se recalculan.
+ * A supplier's electronic invoice (E31), already read by {@code ReceivedInvoiceProvider}. The amounts are the
+ * document's: they are not recalculated.
  *
- * @param issuerTaxId RNC o cédula, solo dígitos
- * @param dueDate {@code null} si el documento no lo trae
- * @param amounts con los {@code additionalTaxes} dentro del total
+ * @param issuerTaxId RNC or national ID, digits only
+ * @param dueDate {@code null} if the document does not carry it
+ * @param amounts with the {@code additionalTaxes} inside the total
  */
 public record IncomingInvoice(
     String issuerTaxId,
@@ -27,7 +27,7 @@ public record IncomingInvoice(
     List<ReceivedInvoiceLine> lines
 ) {
 
-    /** Sin datos fiscales. */
+    /** No fiscal data. */
     @Override
     public String toString() {
         return "IncomingInvoice[lines=" + lines.size() + "]";

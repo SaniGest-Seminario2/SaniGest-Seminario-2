@@ -5,16 +5,16 @@ import com.sanigest.notification.enums.RenderingFailure;
 import com.sanigest.notification.exceptions.NotificationRenderingException;
 
 /**
- * Política del asunto de correo. Es texto plano (nunca HTML) y puede contener datos no confiables (p. ej. el nombre de
- * la empresa), así que se <b>rechaza</b> (no se sanea) cualquier asunto que:
+ * Email subject policy. It is plain text (never HTML) and may contain untrusted data (e.g. the company's name), so any
+ * subject is <b>rejected</b> (not sanitized) that:
  * <ul>
- *   <li>contenga caracteres de control ({@code \p{Cc}}: CR, LF, TAB, NUL, NEL…), separadores de línea o párrafo
- *       Unicode ({@code U+2028}, {@code U+2029}) o controles bidireccionales ({@code U+202A–U+202E},
- *       {@code U+2066–U+2069}): evitan la inyección de cabeceras SMTP y la suplantación visual;</li>
- *   <li>esté vacío o supere {@value #MAX_LENGTH} caracteres.</li>
+ *   <li>contains control characters ({@code \p{Cc}}: CR, LF, TAB, NUL, NEL…), Unicode line or paragraph
+ *       separators ({@code U+2028}, {@code U+2029}) or bidirectional controls ({@code U+202A–U+202E},
+ *       {@code U+2066–U+2069}): they prevent SMTP header injection and visual spoofing;</li>
+ *   <li>is empty or exceeds {@value #MAX_LENGTH} characters.</li>
  * </ul>
- * Rechazar en lugar de sanear evita enviar un asunto distinto del previsto. El asunto solo alimenta la cabecera
- * {@code Subject}; From, Reply-To, CC, BCC y demás cabeceras nunca salen de datos del evento.
+ * Rejecting instead of sanitizing avoids sending a subject other than the intended one. The subject only feeds the
+ * {@code Subject} header; From, Reply-To, CC, BCC and other headers never come from the event's data.
  */
 public final class EmailSubjectPolicy {
 
@@ -24,7 +24,7 @@ public final class EmailSubjectPolicy {
 
     private EmailSubjectPolicy() {}
 
-    /** @throws NotificationRenderingException {@link RenderingFailure#INVALID_EMAIL_SUBJECT}, sin el asunto en el mensaje */
+    /** @throws NotificationRenderingException {@link RenderingFailure#INVALID_EMAIL_SUBJECT}, without the subject in the message */
     public static String requireSafe(String subject) {
         if (subject == null || subject.isBlank() || subject.length() > MAX_LENGTH || FORBIDDEN.matcher(subject).find()) {
             throw new NotificationRenderingException(RenderingFailure.INVALID_EMAIL_SUBJECT);
@@ -32,7 +32,7 @@ public final class EmailSubjectPolicy {
         return subject.strip();
     }
 
-    /** {@code true} si {@code value} no contiene ningún carácter prohibido en un asunto. */
+    /** {@code true} if {@code value} contains no character forbidden in a subject. */
     public static boolean isSafeFragment(String value) {
         return value != null && !FORBIDDEN.matcher(value).find();
     }

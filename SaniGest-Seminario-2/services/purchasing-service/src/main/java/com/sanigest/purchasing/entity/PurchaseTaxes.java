@@ -9,15 +9,15 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * Lo que pide el 606 de una factura además del ITBIS facturado, con los importes que trae el documento. Los tres primeros se
- * suman a su total; los dos últimos dicen qué parte del ITBIS facturado no se adelanta entera. {@code null} es cero: los
- * registros anteriores no los tienen.
+ * What the 606 asks for about an invoice besides the ITBIS invoiced, with the amounts the document carries. The first three
+ * are added to its total; the last two say which part of the ITBIS invoiced is not fully creditable in advance. {@code null}
+ * is zero: earlier records do not have them.
  *
- * @param selectiveTax      impuesto selectivo al consumo
- * @param otherTaxes        otros impuestos o tasas (la CDT de telecomunicaciones, por ejemplo)
- * @param legalTip          propina legal (Ley 54-32)
- * @param itbisToCost       ITBIS llevado directamente al costo: no se adelanta
- * @param itbisProportional ITBIS sujeto a proporcionalidad (art. 349): lo que se admite se decide al declarar
+ * @param selectiveTax      selective consumption tax
+ * @param otherTaxes        other taxes or fees (the telecommunications CDT, for example)
+ * @param legalTip          legal tip (Ley 54-32)
+ * @param itbisToCost       ITBIS taken directly to cost: it is not creditable
+ * @param itbisProportional ITBIS subject to proportionality (art. 349): what is accepted is decided when filing
  */
 @Embeddable
 public record PurchaseTaxes(
@@ -38,7 +38,7 @@ public record PurchaseTaxes(
         itbisProportional = money(itbisProportional);
     }
 
-    /** Lo que se suma al total de la factura. */
+    /** What is added to the invoice's total. */
     public BigDecimal added() {
         return addedTaxes().total();
     }
@@ -47,19 +47,20 @@ public record PurchaseTaxes(
         return new AddedTaxes(selectiveTax, otherTaxes, legalTip);
     }
 
-    /** Lo que cuesta la operación además de su importe sin ITBIS: no se recupera de la DGII. */
+    /** What the operation costs besides its amount without ITBIS: it is not recovered from the DGII. */
     public BigDecimal extraCost() {
         return added().add(itbisToCost);
     }
 
     /**
-     * Los de una nota del proveedor: los que suma son los suyos ({@code added}) y su ITBIS se reparte como el de la factura
-     * que modifica. Sin esto, la nota de una factura con el ITBIS al costo restaría un adelanto que nunca se hizo.
+     * Those of a supplier's note: the ones that add up are its own ({@code added}) and its ITBIS is split like that of the
+     * invoice it modifies. Without this, the note of an invoice with the ITBIS taken to cost would subtract a credit that
+     * was never taken.
      */
     public PurchaseTaxes ofNote(AddedTaxes added, BigDecimal noteItbis, BigDecimal invoiceItbis) {
         if (invoiceItbis.signum() == 0) return of(added, null, null);
         BigDecimal toCost = share(itbisToCost, noteItbis, invoiceItbis);
-        // Dos mitades redondeadas hacia arriba no pueden sumar más que el ITBIS de la nota.
+        // Two halves rounded up cannot add up to more than the note's ITBIS.
         BigDecimal proportional = share(itbisProportional, noteItbis, invoiceItbis).min(noteItbis.subtract(toCost));
         return of(added, toCost, proportional);
     }
@@ -86,7 +87,7 @@ public record PurchaseTaxes(
         return value == null ? PurchaseCalculator.ZERO : value;
     }
 
-    /** Sin importes. */
+    /** No amounts. */
     @Override
     public String toString() {
         return "PurchaseTaxes[]";

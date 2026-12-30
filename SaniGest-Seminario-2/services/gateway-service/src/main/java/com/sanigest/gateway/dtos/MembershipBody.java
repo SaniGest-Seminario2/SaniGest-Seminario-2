@@ -3,9 +3,9 @@ package com.sanigest.gateway.dtos;
 import java.time.Instant;
 
 /**
- * Membresía de un usuario en una empresa. {@code userId} es el UUID interno de User Service (no el sub de Keycloak).
- * {@code firstName}, {@code lastName} y {@code email} solo vienen en el listado y son nulos si User Service no
- * respondió. Datos personales: {@code toString()} no los incluye.
+ * A user's membership in a company. {@code userId} is User Service's internal UUID (not Keycloak's sub).
+ * {@code firstName}, {@code lastName} and {@code email} only come in the list and are null if User Service did not
+ * respond. Personal data: {@code toString()} does not include them.
  */
 public record MembershipBody(String membershipId, long companyId, String userId, String role, String status,
                              Instant joinedAt, Instant updatedAt, String firstName, String lastName, String email) {

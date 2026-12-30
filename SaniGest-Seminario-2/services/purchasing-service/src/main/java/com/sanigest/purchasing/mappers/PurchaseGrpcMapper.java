@@ -81,10 +81,10 @@ import org.springframework.stereotype.Component;
 import static com.sanigest.purchasing.utils.Texts.blankToNull;
 
 /**
- * Traduce entre el contrato gRPC y el dominio. Interpreta la <b>forma</b> (UUID, fechas AAAA-MM-DD, decimales sin
- * signo ni exponente, enums) y después aplica {@link PurchasePolicy}; responde un único INVALID_ARGUMENT con todos los
- * errores ({@code campo: mensaje; ...}, rutas como {@code lines[0].quantity}). Un enum {@code UNSPECIFIED} es "sin
- * valor"; uno desconocido, un error.
+ * Translates between the gRPC contract and the domain. It parses the <b>form</b> (UUID, YYYY-MM-DD dates, decimals
+ * without sign or exponent, enums) and then applies {@link PurchasePolicy}; it answers a single INVALID_ARGUMENT with
+ * all the errors ({@code campo: mensaje; ...}, paths like {@code lines[0].quantity}). An {@code UNSPECIFIED} enum is
+ * "no value"; an unknown one, an error.
  */
 @Component
 public class PurchaseGrpcMapper {
@@ -93,13 +93,13 @@ public class PurchaseGrpcMapper {
     static final String METHOD = "SUPPLIER_PAYMENT_METHOD_";
     private static final String COST_TYPE = "COST_TYPE_";
     private static final String NOTE_KIND = "SUPPLIER_NOTE_KIND_";
-    /** Sin signo ni exponente; el número de decimales y los rangos los valida {@link PurchasePolicy}. */
+    /** Without sign or exponent; the number of decimals and the ranges are validated by {@link PurchasePolicy}. */
     private static final Pattern DECIMAL = Pattern.compile("^\\d{1,18}(\\.\\d{1,10})?$");
     static final String INVALID_UUID = "Debe ser un UUID válido";
     static final String INVALID_DATE = "Debe ser una fecha AAAA-MM-DD";
     static final String INVALID_DECIMAL = "Debe ser un número decimal";
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public CreatePurchaseCommand toCommand(CreatePurchaseRequest request) {
         var errors = new ValidationErrors();
         var values = toValues(request.getPurchase(), errors);
@@ -110,9 +110,10 @@ public class PurchaseGrpcMapper {
     }
 
     /**
-     * Mismos campos y reglas que el alta.
+     * Same fields and rules as creation.
      *
-     * @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}; NOT_FOUND si el id no es un UUID
+     * @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...}; NOT_FOUND if the id is not a
+     * UUID
      */
     public UpdatePurchaseCommand toCommand(UpdatePurchaseRequest request) {
         UUID id = toPurchaseId(request.getPurchaseId());
@@ -124,8 +125,8 @@ public class PurchaseGrpcMapper {
     }
 
     /**
-     * Un id que no es un UUID no identifica a ningún registro: NOT_FOUND, como cualquier otro inexistente. Se exige la
-     * forma canónica de 36 caracteres ({@code UUID.fromString} acepta formas abreviadas).
+     * An id that is not a UUID identifies no document: NOT_FOUND, like any other nonexistent one. The canonical
+     * 36-character form is required ({@code UUID.fromString} accepts abbreviated forms).
      */
     public UUID toPurchaseId(String value) {
         UUID id = canonicalUuid(value);
@@ -133,7 +134,7 @@ public class PurchaseGrpcMapper {
         return id;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public PurchaseQuery toQuery(ListPurchasesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
@@ -202,7 +203,7 @@ public class PurchaseGrpcMapper {
         return values;
     }
 
-    /** Lo ausente es cero. */
+    /** What is absent is zero. */
     private static PurchaseTaxes taxes(com.sanigest.contract.purchasing.v1.PurchaseTaxes t, ValidationErrors errors) {
         return new PurchaseTaxes(
             decimal(t.getSelectiveTax(), "taxes.selectiveTax", errors),
@@ -230,7 +231,7 @@ public class PurchaseGrpcMapper {
             .setItbisToCost(money(t.itbisToCost())).setItbisProportional(money(t.itbisProportional())).build();
     }
 
-    /** Ausente: {@link WithholdingCommand#NONE}. */
+    /** Absent: {@link WithholdingCommand#NONE}. */
     static WithholdingCommand withholding(WithholdingInput w, ValidationErrors errors) {
         return new WithholdingCommand(
             toDomain(WithholdingConcept.class, w.getIsrConcept(), CONCEPT, null, "withholding.isrConcept", errors),
@@ -246,7 +247,7 @@ public class PurchaseGrpcMapper {
             blankToNull(line.getDescription()),
             decimal(line.getQuantity(), path + "quantity", errors),
             decimal(line.getUnitCost(), path + "unitCost", errors),
-            // Sin descuento es 0, salvo que el valor enviado sea inválido (ya informado).
+            // Without a discount it is 0, unless the value sent is invalid (already reported).
             discount == null && line.getDiscountPercent().isBlank() ? BigDecimal.ZERO : discount,
             decimal(line.getItbisRate(), path + "itbisRate", errors));
     }
@@ -376,7 +377,7 @@ public class PurchaseGrpcMapper {
             .build();
     }
 
-    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException NOT_FOUND if the id is not a UUID; INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public RegisterReceptionCommand toCommand(RegisterReceptionRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         UUID purchaseId = toReceivablePurchaseId(request.getPurchaseId());
@@ -442,7 +443,7 @@ public class PurchaseGrpcMapper {
         return builder.build();
     }
 
-    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException NOT_FOUND if the id is not a UUID; INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public RegisterSupplierNoteCommand toCommand(RegisterSupplierNoteRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         UUID purchaseId = toPurchaseId(request.getPurchaseId());
@@ -528,7 +529,7 @@ public class PurchaseGrpcMapper {
         }
     }
 
-    /** Vacío ⇒ {@code null}; un valor que no es un UUID canónico se informa en {@code field}. */
+    /** Empty ⇒ {@code null}; a value that is not a canonical UUID is reported on {@code field}. */
     static UUID uuid(String value, String field, ValidationErrors errors) {
         if (value == null || value.isBlank()) return null;
         UUID id = canonicalUuid(value.strip());
@@ -541,7 +542,7 @@ public class PurchaseGrpcMapper {
             UUID id = UUID.fromString(value);
             if (id.toString().equals(value.toLowerCase(Locale.ROOT))) return id;
         } catch (IllegalArgumentException ignored) {
-            // inválido
+            // invalid
         }
         return null;
     }
@@ -566,7 +567,7 @@ public class PurchaseGrpcMapper {
         return new BigDecimal(text);
     }
 
-    /** Los enums del contrato llevan prefijo ({@code PURCHASE_TYPE_EXPENSE}); los del dominio no. */
+    /** The contract's enums have a prefix ({@code PURCHASE_TYPE_EXPENSE}); the domain's do not. */
     static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
             String field, ValidationErrors errors) {
         String name = proto.name();
@@ -579,12 +580,12 @@ public class PurchaseGrpcMapper {
         return Enum.valueOf(type, prefix + domain.name());
     }
 
-    /** Dinero, porcentajes y tasas: siempre con 2 decimales ({@code "18.00"}). */
+    /** Money, percentages and rates: always with 2 decimals ({@code "18.00"}). */
     static String money(BigDecimal value) {
         return value.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString();
     }
 
-    /** Cantidad sin ceros a la derecha ({@code "2"}, {@code "2.5"}). */
+    /** Quantity without trailing zeros ({@code "2"}, {@code "2.5"}). */
     static String quantity(BigDecimal value) {
         BigDecimal stripped = value.stripTrailingZeros();
         return (stripped.scale() < 0 ? stripped.setScale(0) : stripped).toPlainString();

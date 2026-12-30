@@ -10,7 +10,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-/** Tabla I del formato e-CF de la DGII. */
+/** Table I of the DGII's e-CF format. */
 class AdditionalTaxTest {
 
     private static AddedTaxes classify(String... codes) {
@@ -24,9 +24,9 @@ class AdditionalTaxTest {
     @Test
     void eachCodeGoesToItsColumnOfThe606() {
         assertEquals(taxes(0, 0, 1), classify("001"));
-        // CDT, primera placa y un código que la tabla no tiene.
+        // CDT, first license plate and a code the table does not have.
         for (String code : List.of("002", "005", "040", "X")) assertEquals(taxes(0, 1, 0), classify(code), code);
-        // Seguros, telecomunicaciones, alcohol (específico y ad valorem) y tabaco.
+        // Insurance, telecommunications, alcohol (specific and ad valorem) and tobacco.
         for (String code : List.of("003", "004", "006", "022", "023", "039")) assertEquals(taxes(1, 0, 0), classify(code), code);
         assertEquals(taxes(2, 1, 1), classify("001", "002", "004", "006"));
         assertEquals(AddedTaxes.NONE, classify());

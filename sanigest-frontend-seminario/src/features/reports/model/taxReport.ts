@@ -1,15 +1,15 @@
 import { addMonths } from './monthClosing'
 
-/** Común a los formatos de envío de la DGII (606, 607 y 608). */
+/** Common to the DGII's submission forms (606, 607 and 608). */
 export type TaxReportParams = { companyId: number; month: string }
-/** El TXT, como lo escribe el servidor. */
+/** The TXT, as the server writes it. */
 export type TaxReportFile = { fileName: string; content: string; records: number }
 
 const OFFERED = 24
-/** Del mes en curso hacia atrás. */
+/** From the current month backwards. */
 export const offeredMonths = (today: string): string[] =>
   Array.from({ length: OFFERED }, (_, i) => addMonths(today.slice(0, 7), -i))
-/** Se declara el mes anterior. */
+/** The previous month is filed. */
 export const defaultMonth = (today: string): string => addMonths(today.slice(0, 7), -1)
-/** Los tres se envían a más tardar el 15 del mes siguiente (Norma 07-2018). */
+/** The three are submitted no later than the 15th of the following month (Norma 07-2018). */
 export const dueDate = (month: string): string => `${addMonths(month, 1)}-15`

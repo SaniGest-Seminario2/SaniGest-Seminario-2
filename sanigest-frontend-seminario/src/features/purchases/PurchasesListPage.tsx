@@ -41,7 +41,7 @@ const STATUS_OPTIONS = [
   { value: '', label: t('allStatuses') }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] })),
 ]
 
-/** Primera línea y "+N" con las demás. */
+/** First line and "+N" with the others. */
 const conceptOf = (p: Pick<PurchaseSummary, 'concept' | 'lineCount'>) =>
   (p.lineCount > 1 ? `${p.concept} +${p.lineCount - 1}` : p.concept)
 
@@ -60,7 +60,7 @@ export function PurchasesListRoute() {
   return <PurchasesGuard need="read"><PurchasesListPage /></PurchasesGuard>
 }
 
-/** `#listado-compras` de la maqueta (pages/compras.html): indicadores del filtro y listado paginado en el servidor. */
+/** `#listado-compras` of the mockup (pages/compras.html): indicators of the filter and list paginated on the server. */
 function PurchasesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canCreate, readableTypes } = usePurchasesAccess()
@@ -68,14 +68,14 @@ function PurchasesListPage() {
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const { from, to } = list.dates
   const rangeError = from && to && from > to ? RANGE_ERROR : null
-  // Un tipo que el usuario no puede leer se descarta: el servidor respondería 403.
+  // A type the user cannot read is discarded: the server would answer 403.
   const type = list.filters.type && readableTypes.includes(list.filters.type) ? list.filters.type : undefined
   const can = (t: PurchaseType) => readableTypes.includes(t)
   const { data, error, isFetching, refetch } = useGetPurchasesQuery(rangeError ? skipToken : {
     companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, ...list.filters, type, from, to,
   })
   const shown = rangeError ? undefined : data
-  // Lo llevan el alta y la ficha para volver al listado con los mismos filtros.
+  // Creation and record carry it so as to return to the list with the same filters.
   const fromList: FromList = { from: location.pathname + location.search }
   const money = (value: string | undefined) => value && formatMoney(value)
 

@@ -1,22 +1,22 @@
 package com.sanigest.purchasing.enums;
 
 /**
- * Motivo por el que la empresa retiene al pagar a un proveedor. Las de ISR son un porcentaje de los servicios sin ITBIS y
- * llevan el código "Tipo de Retención en ISR" del 606; las de ITBIS, un porcentaje del ITBIS facturado. Las tasas y su
- * vigencia están en {@code withholding_rates} (db/withholdings.sql).
+ * Reason why the company withholds when paying a supplier. The ISR ones are a percentage of the services without ITBIS
+ * and carry the 606's "Tipo de Retención en ISR" code; the ITBIS ones, a percentage of the ITBIS invoiced. The rates and
+ * their validity are in {@code withholding_rates} (db/withholdings.sql).
  */
 public enum WithholdingConcept {
 
     ISR_RENT("01"),
     ISR_FEES("02"),
     ISR_OTHER("03"),
-    /** Servicios técnicos: la ley presume una renta del 20 % del pago; la tasa guardada ya es la efectiva. */
+    /** Technical services: the law presumes an income of 20 % of the payment; the stored rate is already the effective one. */
     ISR_TECHNICAL("04"),
-    /** Persona física, proveedor informal o acogido al RST: todo el ITBIS. */
+    /** Natural person, informal supplier or one under the RST: all the ITBIS. */
     ITBIS_INDIVIDUAL(null),
-    /** Servicios profesionales y alquiler de equipos entre empresas (Norma 02-05). */
+    /** Professional services and equipment rental between companies (Norma 02-05). */
     ITBIS_PROFESSIONAL(null),
-    /** Seguridad y vigilancia (Norma 07-09, que modifica la 02-05). */
+    /** Security and surveillance (Norma 07-09, which amends 02-05). */
     ITBIS_SECURITY(null);
 
     private final String code;
@@ -25,7 +25,7 @@ public enum WithholdingConcept {
         this.code = code;
     }
 
-    /** Código del 606; {@code null} en las de ITBIS. */
+    /** The 606's code; {@code null} in the ITBIS ones. */
     public String code() {
         return code;
     }
@@ -34,7 +34,7 @@ public enum WithholdingConcept {
         return code != null;
     }
 
-    /** Sale de la Norma 02-05 o sus modificaciones: no aplica a una empresa que facturó con e-CF (Norma 02-2026). */
+    /** It comes from Norma 02-05 or its amendments: it does not apply to a company that invoiced with an e-CF (Norma 02-2026). */
     public boolean isExemptWithElectronicInvoice() {
         return this == ITBIS_PROFESSIONAL || this == ITBIS_SECURITY;
     }

@@ -4,9 +4,9 @@ import type { Amounts } from '@/shared/lib/decimal'
 
 const t = translator('recurring')
 
-/** Contrato de facturas recurrentes (docs/recurring-invoice-api.md del backend). */
+/** Recurring invoices contract (the backend's docs/recurring-invoice-api.md). */
 
-/** `FINISHED`: pasó su fecha de fin. */
+/** `FINISHED`: its end date passed. */
 export const RECURRING_STATUSES = ['ACTIVE', 'PAUSED', 'FINISHED'] as const
 export type RecurringStatus = (typeof RECURRING_STATUSES)[number]
 export const RECURRING_STATUS_LABELS: Readonly<Record<RecurringStatus, string>> = {
@@ -28,14 +28,14 @@ export const FREQUENCY_LABELS: Readonly<Record<Frequency, string>> = {
 export type CreateRecurringRequest = {
   customerId: string
   frequency: Frequency
-  /** Fecha de la próxima factura, `AAAA-MM-DD`: hoy o después. Fija también el día del mes. */
+  /** Date of the next invoice, `YYYY-MM-DD`: today or later. It also sets the day of the month. */
   nextDate: string
-  /** Última fecha posible; sin ella no termina. */
+  /** Last possible date; without it, it does not end. */
   endDate?: string
-  /** Días para pagar; 0 si es de contado. */
+  /** Days to pay; 0 if it is cash. */
   creditDays: number
   notes?: string
-  /** El de sus facturas. Sin él, `OPERATIONS`. */
+  /** The one of its invoices. Without it, `OPERATIONS`. */
   incomeType?: IncomeType
   lines: InvoiceLineInput[]
 }
@@ -49,7 +49,7 @@ export type RecurringDetail = {
   customerName: string
   customerTaxId: string | null
   frequency: Frequency
-  /** `null` si terminó. */
+  /** `null` if it finished. */
   nextDate: string | null
   endDate: string | null
   creditDays: number
@@ -57,7 +57,7 @@ export type RecurringDetail = {
   incomeType: IncomeType
   lines: InvoiceLine[]
   totals: Amounts
-  /** Último borrador creado. */
+  /** Last draft created. */
   lastInvoice: { id: string; number: string } | null
   version: number
   createdAt: string

@@ -1,6 +1,6 @@
 package com.sanigest.billing.enums;
 
-/** Forma de pago de un cobro. Transferencia y cheque exigen referencia. */
+/** Payment method of a collection. Transfer and check require a reference. */
 public enum PaymentMethod {
     CASH, TRANSFER, CARD, CHECK;
 

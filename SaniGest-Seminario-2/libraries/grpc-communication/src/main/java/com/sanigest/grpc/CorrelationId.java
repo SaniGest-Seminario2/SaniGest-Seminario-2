@@ -17,12 +17,13 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Identificador de correlación de una solicitud a través de gateway → servicios. Viaja en el header HTTP
- * {@code X-Correlation-Id} y en la metadata gRPC {@code x-correlation-id}, y vive en el {@link Context} de gRPC.
+ * Correlation identifier of a request across gateway → services. It travels in the HTTP header
+ * {@code X-Correlation-Id} and in the gRPC metadata {@code x-correlation-id}, and lives in the gRPC
+ * {@link Context}.
  * <p>
- * Es un dato de <b>trazabilidad</b>, nunca de seguridad: no autentica ni autoriza nada. Un valor recibido que no
- * cumple {@link #isValid(String)} (longitud o caracteres) se descarta y se genera uno nuevo, para que el cliente no
- * pueda inyectar texto arbitrario en logs ni en la auditoría.
+ * It is <b>traceability</b> data, never security data: it neither authenticates nor authorizes anything. A received
+ * value that does not satisfy {@link #isValid(String)} (length or characters) is discarded and a new one is
+ * generated, so that the client cannot inject arbitrary text into logs or the audit.
  */
 public final class CorrelationId {
 
@@ -39,17 +40,17 @@ public final class CorrelationId {
         return value != null && FORMAT.matcher(value).matches();
     }
 
-    /** El valor recibido si es válido; si no, uno nuevo. */
+    /** The received value if valid; otherwise, a new one. */
     public static String sanitizeOrGenerate(String value) {
         return isValid(value) ? value : UUID.randomUUID().toString();
     }
 
-    /** Correlación del contexto gRPC actual, o {@code null} si no hay. */
+    /** Correlation of the current gRPC context, or {@code null} if there is none. */
     public static String current() {
         return CONTEXT_KEY.get();
     }
 
-    /** Interceptor de servidor: toma (o genera) la correlación de la metadata y la publica en el {@link Context}. */
+    /** Server interceptor: takes (or generates) the correlation from the metadata and publishes it in the {@link Context}. */
     public static ServerInterceptor serverInterceptor() {
         return new ServerInterceptor() {
             @Override
@@ -61,7 +62,7 @@ public final class CorrelationId {
         };
     }
 
-    /** Interceptor de cliente: propaga la correlación del {@link Context} actual, si existe y es válida. */
+    /** Client interceptor: propagates the correlation of the current {@link Context}, if it exists and is valid. */
     public static ClientInterceptor clientInterceptor() {
         return new ClientInterceptor() {
             @Override

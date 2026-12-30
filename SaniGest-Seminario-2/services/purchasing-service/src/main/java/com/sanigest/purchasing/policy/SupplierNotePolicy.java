@@ -10,14 +10,14 @@ import java.util.HashSet;
 import java.util.UUID;
 
 /**
- * Forma de una nota de proveedor, sin estado: lo que depende de la compra (importes que quedan, saldo, mercancía recibida,
- * versión) y del día lo comprueba {@code SupplierNoteService} con la fila bloqueada. Los valores que el mapper no pudo
- * interpretar llegan {@code null} y ya informados.
+ * Form of a supplier note, without state: {@code SupplierNoteService} checks what depends on the purchase (amounts left,
+ * balance, goods received, version) and on the day, with the row locked. The values the mapper could not parse arrive
+ * {@code null} and already reported.
  */
 public final class SupplierNotePolicy {
 
     public static final int MAX_REASON = 500;
-    /** Margen sobre el 18 %: el proveedor redondea el ITBIS por línea y su suma puede variar en centavos. */
+    /** Margin over 18 %: the supplier rounds the ITBIS per line and its sum may vary by cents. */
     static final BigDecimal ITBIS_TOLERANCE = BigDecimal.ONE;
 
     static final String REQUIRED = "Es obligatorio";

@@ -9,7 +9,7 @@ type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
   ref?: Ref<HTMLInputElement>
 }
 
-/** Compatible con `register` de react-hook-form (acepta `ref`, `name`, `onChange` y `onBlur`). */
+/** Compatible with react-hook-form's `register` (it accepts `ref`, `name`, `onChange` and `onBlur`). */
 export function TextField({ label, error, hint, required, ref, type = 'text', ...rest }: TextFieldProps) {
   return (
     <FormField label={label} error={error} hint={hint} required={required}>

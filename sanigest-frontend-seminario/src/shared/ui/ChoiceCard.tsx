@@ -5,7 +5,7 @@ import styles from './ChoiceCard.module.css'
 
 type ChoiceCardProps = { title: string; description?: string } & ({ to: string; onClick?: never } | { onClick: () => void; to?: never })
 
-/** Opción grande de las pantallas de onboarding. Con `to` es un enlace; con `onClick`, un botón. */
+/** Large option of the onboarding screens. With `to` it is a link; with `onClick`, a button. */
 export function ChoiceCard({ title, description, to, onClick }: ChoiceCardProps) {
   const content = (
     <>

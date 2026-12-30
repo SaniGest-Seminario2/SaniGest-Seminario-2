@@ -55,7 +55,7 @@ describe('esquema del cobro', () => {
     expect(withheld('100.00', '50.00', '149.99')).toEqual([{ path: 'isrWithheld', message: WITHHELD_OVER_AMOUNT }])
     expect(withheld('1271.62', '0.00')[0].path).toBe('isrWithheld')
     expect(withheld('0.00', '228.90')[0].path).toBe('itbisWithheld')
-    // Sin la marca, lo escrito no cuenta ni se envía.
+    // Without the mark, what was typed neither counts nor is sent.
     const unmarked = valid({ isrWithheld: '9999.00' })
     expect(issues(unmarked)).toEqual([])
     expect(toPaymentRequest(paymentSchema(context).parse(unmarked), 3)).not.toHaveProperty('isrWithheld')
@@ -73,7 +73,7 @@ describe('esquema del cobro', () => {
     expect(toPaymentRequest(parsed, 3)).toEqual({
       amount: '1500.50', paymentDate: TODAY, method: 'CASH', account: 'c1', reference: null, notes: null, invoiceVersion: 3,
     })
-    // La que se escribió antes de cambiar a efectivo no viaja.
+    // The one typed before switching to cash does not travel.
     expect(toPaymentRequest(paymentSchema(context).parse(valid({ reference: 'TRX-1' })), 3).reference).toBeNull()
     const withReference = paymentSchema(context).parse(valid({ method: 'TRANSFER', reference: ' TRX-1 ', notes: 'ok' }))
     expect(toPaymentRequest(withReference, 4)).toEqual({

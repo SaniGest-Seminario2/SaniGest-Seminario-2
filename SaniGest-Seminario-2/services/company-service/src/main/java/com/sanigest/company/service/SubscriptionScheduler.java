@@ -6,7 +6,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
-/** Prueba inicial para las empresas que ya existían (al arrancar), renovaciones y avisos de vencimiento. */
+/** Initial trial for the companies that already existed (on startup), renewals and expiry notices. */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 public class SubscriptionScheduler {

@@ -32,7 +32,7 @@ const COLUMNS: readonly Column<MonthClosingEvent>[] = [
 
 const options = (months: readonly string[]) => months.map((value) => ({ value, label: monthLabel(value) }))
 
-/** Requiere `FINANCE_READ`; cerrar, `MONTHS_CLOSE`; reabrir, `MONTHS_REOPEN`. */
+/** Requires `FINANCE_READ`; closing, `MONTHS_CLOSE`; reopening, `MONTHS_REOPEN`. */
 export function MonthClosingPanel({ companyId }: { companyId: number }) {
   const { data, error, isFetching, refetch } = useGetMonthClosingQuery({ companyId }, { refetchOnMountOrArgChange: true })
   const canClose = usePermission('MONTHS_CLOSE')
@@ -80,14 +80,14 @@ export function MonthClosingPanel({ companyId }: { companyId: number }) {
 type FormProps = {
   companyId: number
   closing: MonthClosing
-  /** Los que se pueden elegir; nunca vacío al abrir. Si otra persona se adelanta, la consulta los cambia. */
+  /** The ones that can be chosen; never empty on opening. If someone else gets there first, the query changes them. */
   months: readonly string[]
   onBusy: (busy: boolean) => void
   onDone: () => void
 }
 
 function CloseForm({ companyId, closing, months, onBusy, onDone }: FormProps) {
-  // Lo normal es cerrar el siguiente al último cerrado; la primera vez, el último terminado.
+  // The normal case is closing the one after the last closed one; the first time, the last finished one.
   const [month, setMonth] = useState(closing.closedThrough === null ? months[0] : months[months.length - 1])
   const [closeMonth] = useCloseMonthMutation()
   const [notice, setNotice] = useState<string | null>(null)

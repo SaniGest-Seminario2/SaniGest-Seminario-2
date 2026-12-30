@@ -1,2 +1,2 @@
-/** La antigüedad es común a cobrar y pagar: vive en `features/shared-ledger`. */
+/** Aging is common to receivables and payables: it lives in `features/shared-ledger`. */
 export * from '@/features/shared-ledger/model/aging'

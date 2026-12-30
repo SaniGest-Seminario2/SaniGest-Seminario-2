@@ -33,7 +33,7 @@ import org.apache.kafka.common.record.TimestampType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** {@link KafkaRecordSubscription} con {@link MockConsumer}: commits, backoff por partición, arranque y cierre. */
+/** {@link KafkaRecordSubscription} with {@link MockConsumer}: commits, per-partition backoff, startup and shutdown. */
 class KafkaRecordSubscriptionTest {
 
     static final String TOPIC = "test.topic";
@@ -115,7 +115,7 @@ class KafkaRecordSubscriptionTest {
         assertTrue(failedOnce.await(5, TimeUnit.SECONDS));
         assertNull(committed(P0), "sin commit tras el fallo");
 
-        add(P0, 0, "v"); // reentrega del mismo offset tras el seek
+        add(P0, 0, "v"); // redelivery of the same offset after the seek
         await(() -> Long.valueOf(1).equals(committed(P0)));
         assertEquals(2, calls.get());
     }
@@ -128,14 +128,14 @@ class KafkaRecordSubscriptionTest {
             seen.add(record.offset());
             if (record.offset() == 0 && fail.get()) throw new IllegalStateException("x");
         });
-        addBatch(P0, "a", "b"); // mismo lote: offsets 0 y 1
+        addBatch(P0, "a", "b"); // same batch: offsets 0 and 1
         await(() -> !seen.isEmpty());
         Thread.sleep(150);
         assertEquals(List.of(0L), seen, "el offset 1 del mismo lote no se procesa tras el fallo del 0");
         assertNull(committed(P0));
 
         fail.set(false);
-        addBatch(P0, "a", "b"); // reentrega desde el offset 0 tras el seek
+        addBatch(P0, "a", "b"); // redelivery from offset 0 after the seek
         await(() -> Long.valueOf(2).equals(committed(P0)));
         assertEquals(List.of(0L, 0L, 1L), seen);
     }

@@ -1,4 +1,4 @@
-"""Asistente en inglés: ningún texto fijo sin traducir y las mismas garantías que en español."""
+"""Assistant in English: no fixed text left untranslated and the same guarantees as in Spanish."""
 
 import re
 from datetime import date

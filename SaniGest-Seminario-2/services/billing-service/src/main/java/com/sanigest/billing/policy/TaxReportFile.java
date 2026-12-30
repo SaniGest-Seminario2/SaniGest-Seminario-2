@@ -12,12 +12,13 @@ import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 /**
- * Los TXT del 607 y del 608, igual que los escriben las herramientas de Excel de la DGII: encabezado
- * {@code formato|RNC|AAAAMM|registros}, campos separados por {@code |}, CRLF y sin salto al final.
+ * The 607 and 608 TXT files, written just as the DGII's Excel tools do: header
+ * {@code formato|RNC|AAAAMM|registros}, fields separated by {@code |}, CRLF and no trailing line
+ * break.
  */
 public record TaxReportFile(String name, String content, int records) {
 
-    /** Máximos de registros por envío, de los instructivos. */
+    /** Maximum records per submission, from the instructions. */
     public static final int MAX_607 = 65_000;
     public static final int MAX_608 = 4_999;
     private static final DateTimeFormatter DATE = DateTimeFormatter.BASIC_ISO_DATE;
@@ -44,29 +45,29 @@ public record TaxReportFile(String name, String content, int records) {
 
     private static String line(Report607.Row r) {
         return String.join("|",
-            text(r.taxId()),                                 // 1  RNC o cédula
-            idType(r.taxId()),                               // 2  Tipo de identificación
+            text(r.taxId()),                                 // 1  RNC or national ID
+            idType(r.taxId()),                               // 2  Identification type
             r.ncf(),                                         // 3  NCF
-            text(r.modifiedNcf()),                           // 4  NCF modificado
-            r.incomeType().code(),                           // 5  Tipo de ingreso
-            r.issueDate().format(DATE),                      // 6  Fecha del comprobante
-            date(r.withheldOn()),                            // 7  Fecha de retención
-            money(r.amount()),                               // 8  Monto facturado
-            money(r.itbis()),                                // 9  ITBIS facturado
-            optional(r.withheld().itbis()),                  // 10 ITBIS retenido por terceros
-            "",                                              // 11 ITBIS percibido: la DGII aún no lo habilita
-            optional(r.withheld().isr()),                    // 12 Retención de renta por terceros
-            "",                                              // 13 ISR percibido: la DGII aún no lo habilita
-            optional(r.taxes().selectiveTax()),              // 14 Impuesto selectivo al consumo
-            optional(r.taxes().otherTaxes()),                // 15 Otros impuestos o tasas
-            optional(r.taxes().legalTip()),                  // 16 Propina legal
-            optional(r.paymentForms().cash()),               // 17 Efectivo
-            optional(r.paymentForms().transfer()),           // 18 Cheque, transferencia o depósito
-            optional(r.paymentForms().card()),               // 19 Tarjeta
-            optional(r.paymentForms().credit()),             // 20 Venta a crédito
-            "",                                              // 21 Bonos o certificados de regalo
-            "",                                              // 22 Permuta
-            "");                                             // 23 Otras formas de venta
+            text(r.modifiedNcf()),                           // 4  Modified NCF
+            r.incomeType().code(),                           // 5  Income type
+            r.issueDate().format(DATE),                      // 6  Receipt date
+            date(r.withheldOn()),                            // 7  Withholding date
+            money(r.amount()),                               // 8  Amount invoiced
+            money(r.itbis()),                                // 9  ITBIS invoiced
+            optional(r.withheld().itbis()),                  // 10 ITBIS withheld by third parties
+            "",                                              // 11 ITBIS collected in advance: the DGII has not enabled it yet
+            optional(r.withheld().isr()),                    // 12 Income tax withheld by third parties
+            "",                                              // 13 ISR collected in advance: the DGII has not enabled it yet
+            optional(r.taxes().selectiveTax()),              // 14 Selective consumption tax
+            optional(r.taxes().otherTaxes()),                // 15 Other taxes or fees
+            optional(r.taxes().legalTip()),                  // 16 Legal tip
+            optional(r.paymentForms().cash()),               // 17 Cash
+            optional(r.paymentForms().transfer()),           // 18 Check, transfer or deposit
+            optional(r.paymentForms().card()),               // 19 Card
+            optional(r.paymentForms().credit()),             // 20 Credit sale
+            "",                                              // 21 Gift vouchers or certificates
+            "",                                              // 22 Barter
+            "");                                             // 23 Other forms of sale
     }
 
     private static String idType(String taxId) {
@@ -90,7 +91,7 @@ public record TaxReportFile(String name, String content, int records) {
         return value.setScale(2).toPlainString();
     }
 
-    /** Sin documentos fiscales. */
+    /** No fiscal documents. */
     @Override
     public String toString() {
         return "TaxReportFile[records=" + records + "]";

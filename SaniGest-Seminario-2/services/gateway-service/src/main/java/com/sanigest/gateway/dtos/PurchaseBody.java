@@ -4,10 +4,10 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Ficha de una compra, gasto o activo. Dinero, cantidades y tasas son cadenas decimales; los opcionales sin valor son
- * {@code null}. {@code paymentStatus} es {@code null} en los borradores. {@code paymentMethod} y {@code paymentAccount} (id)
- * solo están en los de contado que los registraron. {@code credited} y {@code debited} suman sus notas de proveedor;
- * {@code total} es el de la factura. {@code isrWithheld} e {@code itbisWithheld} es lo retenido en sus pagos.
+ * Record of a purchase, expense or asset. Money, quantities and rates are decimal strings; optional ones without a value are
+ * {@code null}. {@code paymentStatus} is {@code null} in drafts. {@code paymentMethod} and {@code paymentAccount} (id) are
+ * only in the cash ones that recorded them. {@code credited} and {@code debited} add up its supplier notes; {@code total} is
+ * the invoice's. {@code isrWithheld} and {@code itbisWithheld} is what was withheld in its payments.
  */
 public record PurchaseBody(
     String id,
@@ -52,7 +52,7 @@ public record PurchaseBody(
     PurchaseTaxesBody taxes
 ) {
 
-    /** Sin NCF, notas ni importes: un log accidental no debe registrar datos fiscales. */
+    /** Without NCF, notes or amounts: an accidental log must not record fiscal data. */
     @Override
     public String toString() {
         return "PurchaseBody[id=" + id + ", type=" + type + ", status=" + status + "]";

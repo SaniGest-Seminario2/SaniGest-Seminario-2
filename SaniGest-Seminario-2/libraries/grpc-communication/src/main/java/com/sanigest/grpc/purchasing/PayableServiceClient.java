@@ -27,12 +27,11 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente reutilizable del contrato gRPC de cuentas por pagar y pagos a proveedores (purchasing-service). El canal pertenece al
- * llamador; cada llamada lleva el deadline configurado, el header {@code authorization} del usuario y el identificador
- * de correlación.
+ * Reusable client of the accounts payable and supplier payments gRPC contract (purchasing-service). The channel belongs to the
+ * caller; each call carries the configured deadline, the user's {@code authorization} header and the correlation identifier.
  * <p>
- * No reintenta. El pago es idempotente por {@code idempotency_key}: un reintento <b>manual</b> con la misma clave tras un
- * {@code DEADLINE_EXCEEDED} devuelve el pago ya registrado, sin duplicarlo.
+ * It does not retry. A payment is idempotent by {@code idempotency_key}: a <b>manual</b> retry with the same key after a
+ * {@code DEADLINE_EXCEEDED} returns the payment already recorded, without duplicating it.
  */
 public class PayableServiceClient {
 
@@ -50,43 +49,43 @@ public class PayableServiceClient {
         }
     }
 
-    /** Lectura. {@code request} puede llevar texto de búsqueda: no se registra aquí. */
+    /** Read. {@code request} may carry search text: it is not logged here. */
     public void listPayables(ListPayablesRequest request, String authorization,
             StreamObserver<ListPayablesResponse> observer) {
         authenticatedStub(authorization).listPayables(request, observer);
     }
 
-    /** Lectura de la antigüedad de saldos por proveedor. */
+    /** Reads the aging of balances per supplier. */
     public void listPayablesBySupplier(ListPayablesBySupplierRequest request, String authorization,
             StreamObserver<ListPayablesBySupplierResponse> observer) {
         authenticatedStub(authorization).listPayablesBySupplier(request, observer);
     }
 
-    /** Lectura de la ficha con el historial de pagos. */
+    /** Reads the record with the payment history. */
     public void getPayable(GetPayableRequest request, String authorization,
             StreamObserver<PayableResponse> observer) {
         authenticatedStub(authorization).getPayable(request, observer);
     }
 
-    /** Lectura de las tasas de retención. */
+    /** Reads the withholding rates. */
     public void listWithholdingRates(ListWithholdingRatesRequest request, String authorization,
             StreamObserver<ListWithholdingRatesResponse> observer) {
         authenticatedStub(authorization).listWithholdingRates(request, observer);
     }
 
-    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    /** Write idempotent by key: it is never retried automatically. */
     public void registerSupplierPayment(RegisterSupplierPaymentRequest request, String authorization,
             StreamObserver<RegisterSupplierPaymentResponse> observer) {
         authenticatedStub(authorization).registerSupplierPayment(request, observer);
     }
 
-    /** Escritura: nunca se reintenta automáticamente. {@code request} es SENSIBLE y no se registra aquí. */
+    /** Write: it is never retried automatically. {@code request} is SENSITIVE and is not logged here. */
     public void importOpeningPayables(ImportOpeningPayablesRequest request, String authorization,
             StreamObserver<ImportOpeningPayablesResponse> observer) {
         authenticatedStub(authorization).importOpeningPayables(request, observer);
     }
 
-    /** Escritura: nunca se reintenta automáticamente. */
+    /** Write: it is never retried automatically. */
     public void deleteOpeningPayable(DeleteOpeningPayableRequest request, String authorization,
             StreamObserver<DeleteOpeningPayableResponse> observer) {
         authenticatedStub(authorization).deleteOpeningPayable(request, observer);

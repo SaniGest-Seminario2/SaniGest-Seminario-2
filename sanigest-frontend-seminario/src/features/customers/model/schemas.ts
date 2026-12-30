@@ -10,7 +10,7 @@ import {
 
 const t = translator('customers')
 
-/** Mismos límites y textos que `CreateCustomerCommand` y `CustomerPolicy` del backend. */
+/** Same limits and texts as the backend's `CreateCustomerCommand` and `CustomerPolicy`. */
 
 export const CUSTOMER_TYPES = ['INDIVIDUAL', 'LEGAL_ENTITY'] as const satisfies readonly CustomerType[]
 export const FISCAL_RECEIPT_TYPES = ['FINAL_CONSUMER', 'TAX_CREDIT', 'SPECIAL_REGIME', 'GOVERNMENTAL'] as const satisfies readonly FiscalReceiptType[]
@@ -38,7 +38,7 @@ export const customerSchema = z.object({
   if (values.paymentTerm !== 'CASH' && values.primaryPhone === '' && values.email === '') {
     ctx.addIssue({ code: 'custom', path: ['primaryPhone'], message: CREDIT_CONTACT_REQUIRED })
   }
-  // Reglas cruzadas de `CustomerPolicy`: el comprobante decide si el documento es obligatorio y el tipo, cuál vale.
+  // Cross rules of `CustomerPolicy`: the receipt decides whether the document is required and the type, which one is valid.
   const taxId = normalizeTaxId(values.taxId)
   if (taxId === null) {
     if (TAX_ID_REQUIRED.has(values.fiscalReceiptType)) {

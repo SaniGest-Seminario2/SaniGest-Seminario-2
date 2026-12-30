@@ -24,9 +24,10 @@ import com.sanigest.notification.exceptions.MailDeliveryException;
 import com.sanigest.notification.metrics.EmailDeliveryMetrics;
 
 /**
- * Clasificación con el protocolo SMTP real ({@link JavaMailSenderImpl} + Angus Mail) contra
- * {@link ScriptedSmtpServer} en loopback: verifica la forma real de las excepciones en cada fase (conexión,
- * RCPT, fin de DATA, respuesta perdida). Timeouts cortos y finitos. Sin Docker ni red externa.
+ * Classification with the real SMTP protocol ({@link JavaMailSenderImpl} + Angus Mail) against
+ * {@link ScriptedSmtpServer} on loopback: it verifies the real form of the exceptions in each phase
+ * (connection, RCPT, end of DATA, lost response). Short, finite timeouts. Without Docker or an external
+ * network.
  */
 class SmtpEmailSenderProtocolTest {
 
@@ -104,7 +105,7 @@ class SmtpEmailSenderProtocolTest {
         }
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     static JavaMailSenderImpl mailSender(int port) {
         var impl = new JavaMailSenderImpl();

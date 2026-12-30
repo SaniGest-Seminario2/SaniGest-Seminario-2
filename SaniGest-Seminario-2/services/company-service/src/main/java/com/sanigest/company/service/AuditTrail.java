@@ -13,9 +13,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Escribe la auditoría de negocio <b>dentro</b> de la transacción del caso de uso ({@link Propagation#MANDATORY}):
- * invocarla sin transacción es un error de programación. La correlación se toma del contexto gRPC
- * ({@link CorrelationId}); el actor y el objetivo los aporta el caso de uso, nunca el cliente.
+ * Writes the business audit <b>within</b> the use case's transaction ({@link Propagation#MANDATORY}): invoking it
+ * without a transaction is a programming error. The correlation is taken from the gRPC context
+ * ({@link CorrelationId}); the use case provides the actor and the target, never the client.
  */
 @Component
 public class AuditTrail {

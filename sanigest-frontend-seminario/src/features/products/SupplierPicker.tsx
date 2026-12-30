@@ -19,19 +19,19 @@ type SupplierPickerProps = {
   onBlur?: () => void
   name?: string
   ref?: Ref<HTMLSelectElement>
-  /** Nombre del proveedor que ya tenía el artículo, si la API de productos lo conoce. */
+  /** Name of the supplier the item already had, if the products API knows it. */
   currentName: string | null
   error?: string
   label?: string
-  /** Texto de la opción vacía. */
+  /** Text of the empty option. */
   emptyLabel?: string
   required?: boolean
 }
 
 /**
- * Proveedor principal, de la API real de proveedores: lista los activos y, si no caben en una página, ofrece una
- * búsqueda en el servidor. El que ya tenía el artículo siempre es una opción, aunque esté inactivo, no salga en la
- * búsqueda, falle la carga o no haya permiso para leer proveedores.
+ * Main supplier, from the real suppliers API: it lists the active ones and, if they do not fit on one page, offers
+ * a search on the server. The one the item already had is always an option, even if it is inactive, does not come
+ * up in the search, the load fails or there is no permission to read suppliers.
  */
 export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, currentName, error,
   label = t('mainSupplier'), emptyLabel = t('noSupplier'), required }: SupplierPickerProps) {
@@ -55,7 +55,7 @@ export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, 
     const label = initial?.name ?? currentName ?? t('currentSupplier')
     options.push({ value: initialId, label: initial?.status === 'INACTIVE' ? t('inactiveSupplier', { name: label }) : label })
   }
-  // El elegido sigue a la vista aunque se busque otro.
+  // The chosen one stays in view even if another is searched for.
   if (picked && picked.id === value && picked.id !== initialId && !isListed(picked.id)) {
     options.push({ value: picked.id, label: picked.name })
   }
@@ -74,7 +74,7 @@ export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, 
       {searchable && (
         <input type="search" aria-label={t('searchSupplier')} placeholder={t('searchSupplierPlaceholder')} autoComplete="off"
           maxLength={LIST_SEARCH_MAX} value={searchText} onChange={(event) => setSearchText(event.target.value)}
-          // Enter buscaría guardar el artículo.
+          // Enter would try to save the item.
           onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />
       )}
       {canRead && (

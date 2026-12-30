@@ -17,8 +17,8 @@ const t = translator('subscription')
 const TRIAL_NOTICE_DAYS = 7
 
 /**
- * Aviso sobre las pantallas de la empresa. "Solo lectura" lo ve todo el equipo (viene con los permisos); los días de
- * prueba y los avisos de vencimiento, solo quien puede ver la suscripción.
+ * Notice above the company's screens. "Solo lectura" is seen by the whole team (it comes with the permissions); the
+ * trial days and the expiry notices, only by whoever can see the subscription.
  */
 export function SubscriptionBanner() {
   const companyId = useAppSelector(selectActiveCompanyId)

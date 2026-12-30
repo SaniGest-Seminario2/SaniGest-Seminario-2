@@ -37,7 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Quién concilia y con qué plan. */
+/** Who reconciles and on which plan. */
 class ReconciliationFacadeTest {
 
     private static final String AUTH = "Bearer t";
@@ -60,7 +60,7 @@ class ReconciliationFacadeTest {
     }
 
     private void given(boolean included, String... permissions) {
-        // Un mes cerrado no impide conciliar.
+        // A closed month does not prevent reconciling.
         when(company.checkPermissions(any(CheckPermissionsRequest.class), any())).thenAnswer(call -> {
             var response = CheckPermissionsResponse.newBuilder().setClosedThrough("2027-01-31");
             for (String asked : call.<CheckPermissionsRequest>getArgument(0).getPermissionsList()) {

@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Modelo de dominio de {@link Notification}, sin Spring ni servicios externos. Fechas fijas. */
+/** Domain model of {@link Notification}, without Spring or external services. Fixed dates. */
 class NotificationTest {
 
     static final Instant NOW = Instant.parse("2026-01-10T10:00:00.123456Z");

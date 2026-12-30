@@ -18,14 +18,14 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Consumidor de {@code inventory.stock-movements.v1} sobre {@link MessagingService#subscribeRecords}. Devolver
- * normalmente confirma el offset; lanzar lo deja sin confirmar y la librería reintenta con backoff. Por eso:
+ * Consumer of {@code inventory.stock-movements.v1} on {@link MessagingService#subscribeRecords}. Returning
+ * normally commits the offset; throwing leaves it uncommitted and the library retries with backoff. That is why:
  * <ul>
- *   <li>Evento válido → {@link StockMovementService#apply} (transacción confirmada, o duplicado) → devuelve.</li>
- *   <li>Mensaje inválido (permanente) → cuarentena en {@code rejected_stock_messages} → devuelve.</li>
- *   <li>Error transitorio (PostgreSQL caído, timeout…) → lanza: el registro se reintenta sin perderse.</li>
+ *   <li>Valid event → {@link StockMovementService#apply} (transaction committed, or duplicate) → returns.</li>
+ *   <li>Invalid message (permanent) → quarantine in {@code rejected_stock_messages} → returns.</li>
+ *   <li>Transient error (PostgreSQL down, timeout…) → throws: the record is retried without being lost.</li>
  * </ul>
- * Los logs llevan eventId, coordenadas y códigos; nunca el payload.
+ * The logs carry eventId, coordinates and codes; never the payload.
  */
 public class StockMovementConsumer implements SmartLifecycle {
 
@@ -61,7 +61,7 @@ public class StockMovementConsumer implements SmartLifecycle {
                 log.info("Movimiento duplicado ignorado: eventId={} en {}", event.eventId(), coordinates(record));
             }
         } catch (DataIntegrityViolationException e) {
-            // Restricción de la base incumplida de forma determinista: reintentar no la resolvería.
+            // Database constraint violated deterministically: retrying would not solve it.
             quarantine(record, event.id(), "PERSISTENCE_REJECTED");
         } catch (RuntimeException e) {
             log.warn("Fallo transitorio aplicando eventId={} en {} ({}); offset no confirmado, se reintentará",
@@ -78,7 +78,7 @@ public class StockMovementConsumer implements SmartLifecycle {
         try {
             event = mapper.readValue(value, StockMovementEvent.class);
         } catch (JacksonException e) {
-            // Incluye las validaciones del contrato (cantidades, líneas vacías, enums desconocidos).
+            // It includes the contract's validations (quantities, empty lines, unknown enums).
             throw new InvalidMessage("INVALID_PAYLOAD");
         }
         if (!StockMovementEvent.EVENT_TYPE.equals(event.eventType())) {

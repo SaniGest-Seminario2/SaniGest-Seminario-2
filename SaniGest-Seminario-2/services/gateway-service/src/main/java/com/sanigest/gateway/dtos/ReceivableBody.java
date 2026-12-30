@@ -3,9 +3,10 @@ package com.sanigest.gateway.dtos;
 import java.util.List;
 
 /**
- * Ficha: los campos de la fila, la versión de la factura y el historial de cobros (vacío sin PAYMENTS_READ).
- * {@code isrWithheld} e {@code itbisWithheld}, lo que retuvo el cliente, están incluidos en {@code collected};
- * {@code isrWithholdable} e {@code itbisWithholdable} son lo más que puede retener todavía.
+ * Record: the row's fields, the invoice's version and the collection history (empty without PAYMENTS_READ).
+ * {@code isrWithheld} and {@code itbisWithheld}, what the customer withheld, are included in
+ * {@code collected}; {@code isrWithholdable} and {@code itbisWithholdable} are the most they can still
+ * withhold.
  */
 public record ReceivableBody(
     String invoiceId,
@@ -28,6 +29,6 @@ public record ReceivableBody(
     String isrWithholdable,
     String itbisWithholdable,
     boolean openingBalance,
-    /** Último recordatorio de cobro enviado; {@code null} si ninguno. */
+    /** Last payment reminder sent; {@code null} if none. */
     String lastReminderOn
 ) {}

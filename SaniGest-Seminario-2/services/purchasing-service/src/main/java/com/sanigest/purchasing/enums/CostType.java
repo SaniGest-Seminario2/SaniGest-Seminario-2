@@ -1,8 +1,9 @@
 package com.sanigest.purchasing.enums;
 
 /**
- * Tipo de bienes y servicios comprados según el formato 606 de la DGII; {@link #code()} es el que lleva el archivo.
- * Es un dato fiscal, aparte de la categoría del gasto (que es para los reportes de la empresa).
+ * Type of goods and services purchased according to the DGII's form 606; {@link #code()} is the one the file
+ * carries.
+ * It is fiscal data, apart from the expense's category (which is for the company's reports).
  */
 public enum CostType {
 
@@ -28,7 +29,7 @@ public enum CostType {
         return code;
     }
 
-    /** El habitual de cada registro cuando no se indica otro (misma regla que db/purchases.sql y el formulario). */
+    /** The usual one for each document when no other is given (same rule as db/purchases.sql and the form). */
     public static CostType defaultFor(PurchaseType type, ExpenseCategory category) {
         return switch (type) {
             case PURCHASE -> COST_OF_SALES;

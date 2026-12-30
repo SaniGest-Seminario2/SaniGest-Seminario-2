@@ -8,7 +8,7 @@ import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-/** Solo inserción y consulta. El trigger de {@code db/audit-events.sql} impide modificar o borrar filas. */
+/** Insert and query only. The {@code db/audit-events.sql} trigger prevents modifying or deleting rows. */
 public interface AuditEventRepository extends JpaRepository<AuditEvent, UUID> {
 
     List<AuditEvent> findByCompanyIdOrderByOccurredAtAsc(Long companyId);

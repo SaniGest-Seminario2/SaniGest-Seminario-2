@@ -18,7 +18,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.node.ObjectNode;
 import com.sanigest.notification.exceptions.InvalidEventException;
 
-/** Validación del contrato {@code company.invitation.created} v1 y fingerprint. Sin Spring ni servicios externos. */
+/** Validation of the {@code company.invitation.created} v1 contract and fingerprint. Without Spring or external services. */
 class EventValidatorTest {
 
     static final Instant OCCURRED = Instant.parse("2026-12-13T20:00:00.123456Z");
@@ -252,7 +252,7 @@ class EventValidatorTest {
         var event = fixture.event();
         var t = event.protectedToken();
         var d = event.data();
-        // Orden distinto, espacios, escapes Unicode, UUID en mayúsculas y fecha con otra precisión equivalente.
+        // Different order, spaces, Unicode escapes, uppercase UUIDs and a date with another equivalent precision.
         String reordered = """
             {
               "protectedToken": {"ciphertext": "%s", "nonce": "%s", "keyId": "%s", "algorithm": "%s"},

@@ -12,9 +12,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Carga inicial: al arrancar registra en el outbox el costo de los productos anteriores a {@link ProductCostOutbox}. Uno
- * nuevo guarda su evento al crearse, así que después de la primera vez no encuentra nada. Un fallo no impide arrancar: se
- * reintenta en el siguiente arranque.
+ * Initial load: on startup it records in the outbox the cost of the products from before {@link ProductCostOutbox}. A new
+ * one stores its event when created, so after the first time it finds nothing. A failure does not prevent startup: it is
+ * retried on the next one.
  */
 @Component
 public class ProductCostBackfill {
@@ -44,7 +44,7 @@ public class ProductCostBackfill {
         }
     }
 
-    /** Por lotes, cada uno en su transacción. Devuelve cuántos registró. */
+    /** In batches, each one in its own transaction. Returns how many it recorded. */
     public int run() {
         int total = 0;
         int done;

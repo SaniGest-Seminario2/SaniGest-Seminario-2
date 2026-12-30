@@ -11,9 +11,9 @@ import type { CreatePurchaseRequest, PurchaseDetail, PurchaseStatus } from './ty
 export { toApiPath } from '@/shared/forms/fieldPaths'
 export { addDays, formatBusinessDate, todayIso, trimPercent } from '@/shared/lib/businessDate'
 
-/** Formulario ya validado → cuerpo del `POST`/`PUT`. No se envía lo vacío ni lo que no aplica. */
+/** Already validated form → body of the `POST`/`PUT`. What is empty or does not apply is not sent. */
 export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseStatus): CreatePurchaseRequest {
-  // Un borrador no la guarda y a crédito se retiene en cada pago.
+  // A draft does not store it and on credit it is withheld in each payment.
   const withholding = status === 'REGISTERED' && values.paymentCondition === 'CASH' ? toWithholding(values) : undefined
   const taxes = taxesOf(values.taxes, itbisOf(values))
   const common = {
@@ -54,7 +54,7 @@ export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseSt
   }
 }
 
-/** Borrador guardado → valores del formulario. Lo que no aplica al tipo queda con sus valores iniciales. */
+/** Stored draft → form values. What does not apply to the type keeps its initial values. */
 export function toPurchaseFormValues(detail: PurchaseDetail, itbisRate: string): PurchaseFormValues {
   const defaults = typeDefaults(itbisRate, detail.type)
   return {
@@ -73,7 +73,7 @@ export function toPurchaseFormValues(detail: PurchaseDetail, itbisRate: string):
       productId: line.productId ?? '', description: line.description ?? '', quantity: line.quantity, unitCost: line.unitCost,
       discountPercent: trimPercent(line.discountPercent), itbisRate: line.itbisRate,
     })),
-    // Un borrador antiguo pudo guardarse como parcial: ahora lo parcial se anota en Recepciones.
+    // An old draft may have been saved as partial: now what is partial is noted in Recepciones.
     receptionStatus: detail.receptionStatus === 'COMPLETE' ? 'COMPLETE' : 'PENDING',
     warehouse: detail.warehouse ?? '',
     assetCategory: detail.assetCategory ?? defaults.assetCategory,

@@ -20,9 +20,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Cobro de una factura emitida a crédito. Inmutable: no tiene setters ni versión; la anulación
- * queda fuera de alcance. Pertenece a un único {@code companyId}: toda consulta filtra por él.
- * El saldo de la factura lo mueve {@link Invoice#applyPayment} en la misma transacción.
+ * Collection of an invoice issued on credit. Immutable: it has no setters or version; voiding is
+ * out of scope. It belongs to a single {@code companyId}: every query filters by it.
+ * {@link Invoice#applyPayment} moves the invoice's balance in the same transaction.
  */
 @Entity
 @Table(name = "invoice_payments")
@@ -37,7 +37,7 @@ public class Payment {
     @Column(name = "invoice_id", nullable = false, updatable = false)
     private UUID invoiceId;
 
-    /** Correlativo por empresa ({@code REC-000001}). */
+    /** Sequential per company ({@code REC-000001}). */
     @Column(nullable = false, updatable = false, length = 20)
     private String number;
 
@@ -47,19 +47,19 @@ public class Payment {
     @Column(name = "payment_date", nullable = false, updatable = false)
     private LocalDate paymentDate;
 
-    /** {@code null} solo si no entró dinero: todo el importe es retención. */
+    /** {@code null} only if no money came in: the whole amount is withholding. */
     @Enumerated(EnumType.STRING)
     @Column(updatable = false, length = 20)
     private PaymentMethod method;
 
-    /** Lo que retuvo el cliente, incluido en {@code amount}; {@code null} si no retuvo. */
+    /** What the customer withheld, included in {@code amount}; {@code null} if they withheld nothing. */
     @Column(name = "isr_withheld", updatable = false, precision = 18, scale = 2)
     private BigDecimal isrWithheld;
 
     @Column(name = "itbis_withheld", updatable = false, precision = 18, scale = 2)
     private BigDecimal itbisWithheld;
 
-    /** Cuenta de dinero que lo recibió; {@code null} en los registrados antes de pedirla y si no entró dinero. */
+    /** Money account that received it; {@code null} in those recorded before it was requested and if no money came in. */
     @Column(name = "account_id", updatable = false)
     private UUID accountId;
 
@@ -69,14 +69,14 @@ public class Payment {
     @Column(updatable = false, length = 500)
     private String notes;
 
-    /** Clave del registro; única por empresa (índice en db/receivables.sql). */
+    /** Record key; unique per company (index in db/receivables.sql). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
     @Column(name = "created_by", nullable = false, updatable = false)
     private UUID createdBy;
 
-    /** Nombre visible del autor al registrar (como el nombre del cliente en la factura). */
+    /** Author's display name when recording (like the customer's name on the invoice). */
     @Column(name = "created_by_name", nullable = false, updatable = false, length = 200)
     private String createdByName;
 
@@ -95,7 +95,7 @@ public class Payment {
         return payment;
     }
 
-    /** El de {@code command}, con lo que retuvo el cliente. */
+    /** That of {@code command}, with what the customer withheld. */
     public static Payment create(Invoice invoice, String number, RegisterPaymentCommand command, UUID createdBy,
             String createdByName) {
         var payment = new Payment();
@@ -131,7 +131,7 @@ public class Payment {
 
     @PrePersist
     void onCreate() {
-        // PostgreSQL guarda microsegundos: así la respuesta del alta coincide con la de una lectura posterior.
+        // PostgreSQL stores microseconds: that way the creation's response matches that of a later read.
         createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
@@ -142,7 +142,7 @@ public class Payment {
     public BigDecimal getAmount() { return amount; }
     public BigDecimal getIsrWithheld() { return isrWithheld == null ? InvoiceCalculator.ZERO : isrWithheld; }
     public BigDecimal getItbisWithheld() { return itbisWithheld == null ? InvoiceCalculator.ZERO : itbisWithheld; }
-    /** El dinero que entró. */
+    /** The money that came in. */
     public BigDecimal getReceived() { return amount.subtract(getIsrWithheld()).subtract(getItbisWithheld()); }
     public LocalDate getPaymentDate() { return paymentDate; }
     public PaymentMethod getMethod() { return method; }
@@ -154,7 +154,7 @@ public class Payment {
     public String getCreatedByName() { return createdByName; }
     public Instant getCreatedAt() { return createdAt; }
 
-    /** Sin importe, referencia ni notas. */
+    /** No amount, reference or notes. */
     @Override
     public String toString() {
         return "Payment[id=" + id + ", companyId=" + companyId + ", invoiceId=" + invoiceId + "]";

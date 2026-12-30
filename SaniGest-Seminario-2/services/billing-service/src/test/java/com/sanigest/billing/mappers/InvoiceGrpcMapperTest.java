@@ -107,7 +107,7 @@ class InvoiceGrpcMapperTest {
         assertTrue(invalid(create(input().setPaymentMethod(PaymentMethod.PAYMENT_METHOD_TRANSFER))).getMessage()
             .contains("paymentReference: Es obligatoria con transferencia o cheque"));
 
-        // Un borrador puede dejarlo para después.
+        // A draft can leave it for later.
         mapper.toCommand(create(missing.setStatus(com.sanigest.contract.billing.v1.InvoiceStatus.INVOICE_STATUS_DRAFT)));
 
         String credit = invalid(create(input().setDueDate("2027-01-19")

@@ -3,10 +3,11 @@ package com.sanigest.billing.dtos;
 import java.util.UUID;
 
 /**
- * Lo que una factura necesita del cliente: nombre y documento (se guardan), si está activo y su correo (no se guarda en
- * la factura: solo sirve para enviarla al emitir). SENSIBLE: ni el documento ni el correo se registran.
+ * What an invoice needs from the customer: name and document (they are stored), whether they are active and their email
+ * (not stored on the invoice: it is only used to send it when issuing). SENSITIVE: neither the document nor the email
+ * is logged.
  *
- * @param email {@code null} si el cliente no tiene correo
+ * @param email {@code null} if the customer has no email address
  */
 public record InvoiceCustomer(UUID id, String name, String taxId, boolean active, String email) {
 

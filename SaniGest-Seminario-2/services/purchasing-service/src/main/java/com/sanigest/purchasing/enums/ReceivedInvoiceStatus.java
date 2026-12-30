@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Respuesta de la empresa a una factura electrónica recibida ("aprobación comercial"). Una vez dada no cambia. */
+/** The company's response to a received electronic invoice ("commercial approval"). Once given it does not change. */
 public enum ReceivedInvoiceStatus {
     PENDING, APPROVED, REJECTED
 }

@@ -34,8 +34,8 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Facturas electrónicas recibidas de proveedores (docs/received-invoice-api.md). Solo valida la forma: Purchasing Service
- * autentica, autoriza y aplica las reglas.
+ * Electronic invoices received from suppliers (docs/received-invoice-api.md). It only validates the form: Purchasing
+ * Service authenticates, authorizes and applies the rules.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/received-invoices")
@@ -92,7 +92,7 @@ public class ReceivedInvoiceGatewayController {
             HttpStatus.OK, READ_MESSAGE, ReceivedInvoiceRestMapper::invoice);
     }
 
-    /** {@code decision}: APPROVED o REJECTED, este con {@code reason}. 409 si ya se respondió. */
+    /** {@code decision}: APPROVED or REJECTED, the latter with {@code reason}. 409 if it was already answered. */
     @PostMapping("/{id}/response")
     public Mono<ResponseEntity<ApiResponse<?>>> respond(@PathVariable("companyId") String companyId,
             @PathVariable("id") String id,
@@ -118,7 +118,7 @@ public class ReceivedInvoiceGatewayController {
         });
     }
 
-    /** Solo desarrollo (404 en los demás ambientes). Sin {@code supplierId}, la emite alguien que no está registrado. */
+    /** Development only (404 in the other environments). Without {@code supplierId}, someone who is not registered issues it. */
     @PostMapping("/simulation")
     public Mono<ResponseEntity<ApiResponse<?>>> simulate(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

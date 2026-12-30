@@ -46,30 +46,34 @@ import com.sanigest.notification.templates.NotificationRendererRegistry;
 import com.sanigest.notification.utils.DeliveryLogThrottle;
 
 /**
- * Entrega automática de notificaciones pendientes. Coordina componentes existentes; no renderiza, no descifra, no
- * construye enlaces y no habla SMTP por sí mismo.
+ * Automatic delivery of pending notifications. It coordinates existing components; it does not render, decrypt, build
+ * links or speak SMTP by itself.
  * <ol>
- *   <li><b>Ronda</b> ({@link #processAvailableNotifications}): recupera reclamaciones abandonadas, reclama como máximo
- *       la capacidad libre ({@code max-concurrency} menos las entregas en curso) en una transacción corta
- *       ({@link NotificationClaimService}) y encola cada una en un executor dedicado y acotado. No espera a SMTP.</li>
- *   <li><b>Entrega</b> ({@link #process}), sin transacción abierta: valida vigencia; carga Notification y su payload
- *       ({@link NotificationDeliveryDataLoader}, transacción de solo lectura); valida la reclamación; selecciona el
+ *   <li><b>Round</b> ({@link #processAvailableNotifications}): it recovers abandoned claims, claims at most
+ *       the free capacity ({@code max-concurrency} minus the deliveries in progress) in a short transaction
+ *       ({@link NotificationClaimService}) and enqueues each one in a dedicated, bounded executor. It does not wait for
+ *       SMTP.</li>
+ *   <li><b>Delivery</b> ({@link #process}), without an open transaction: it validates validity; loads Notification and its
+ *   payload
+ *       ({@link NotificationDeliveryDataLoader}, read-only transaction); validates the claim; selects the
  *       renderer ({@link NotificationRendererRegistry}: COMPANY_INVITATION/EMAIL → {@code CompanyInvitationEmailRenderer},
- *       que descifra con {@code NotificationSecretResolver} y construye el enlace); vuelve a validar la vigencia;
- *       registra el inicio de SMTP en su propia transacción; envía con {@link EmailSender}; registra SENT y elimina el
- *       material cifrado en otra transacción ({@link NotificationDeliveryStateService}).</li>
- *   <li><b>Fallos</b>: se clasifican ({@link NotificationRetryPolicy}) distinguiendo fallos anteriores a SMTP, fallos
- *       SMTP con no aceptación cierta, resultados ambiguos y fallos de persistencia tras una aceptación confirmada.</li>
+ *       which decrypts with {@code NotificationSecretResolver} and builds the link); validates the validity again;
+ *       records the start of SMTP in its own transaction; sends with {@link EmailSender}; records SENT and deletes the
+ *       encrypted material in another transaction ({@link NotificationDeliveryStateService}).</li>
+ *   <li><b>Failures</b>: they are classified ({@link NotificationRetryPolicy}) distinguishing failures before SMTP, SMTP
+ *       failures with certain non-acceptance, ambiguous results and persistence failures after a confirmed
+ *       acceptance.</li>
  * </ol>
- * <b>Garantías</b>: SMTP no ofrece exactamente una vez. Si Mailpit acepta el mensaje y el proceso cae antes de registrar
- * SENT, la recuperación lo deja DELIVERY_UNKNOWN y no lo reenvía (política predeterminada). El Inbox evita duplicar
- * notificaciones por eventos Kafka repetidos, no todos los duplicados SMTP.
+ * <b>Guarantees</b>: SMTP does not offer exactly once. If Mailpit accepts the message and the process crashes before
+ * recording SENT, the recovery leaves it as DELIVERY_UNKNOWN and does not resend it (default policy). The Inbox avoids
+ * duplicating notifications because of repeated Kafka events, not all SMTP duplicates.
  * <p>
- * Solo existe con {@code notification.delivery.enabled=true} y {@code notification.mail.enabled=true}; el destino SMTP
- * (CAPTURE, host local autorizado) lo valida {@code MailConfiguration} al arrancar y {@link SmtpEmailSender} antes de cada
- * envío. Independiente del consumidor Kafka: con Mailpit caído, el Inbox sigue registrando notificaciones.
+ * It only exists with {@code notification.delivery.enabled=true} and {@code notification.mail.enabled=true}; the SMTP
+ * target (CAPTURE, authorized local host) is validated by {@code MailConfiguration} on startup and by
+ * {@link SmtpEmailSender} before each send. Independent of the Kafka consumer: with Mailpit down, the Inbox keeps
+ * recording notifications.
  * <p>
- * Logs: solo notificationId, claimId, intentos, códigos y Message-ID. Nunca destinatario, token, enlace ni contenido.
+ * Logs: only notificationId, claimId, attempts, codes and Message-ID. Never recipient, token, link or content.
  */
 @Component
 @ConditionalOnProperty(prefix = "notification", name = {"delivery.enabled", "mail.enabled"}, havingValue = "true")
@@ -103,7 +107,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
             clock, newExecutor(properties.maxConcurrency()));
     }
 
-    /** Las pruebas inyectan el executor (p. ej. uno que ejecuta en el mismo hilo). */
+    /** The tests inject the executor (e.g. one that runs on the same thread). */
     public NotificationDeliveryWorker(NotificationClaimService claimService, NotificationDeliveryStateService stateService,
                                       NotificationRetryPolicy retryPolicy, NotificationDeliveryDataLoader loader,
                                       NotificationRendererRegistry renderers, EmailSender emailSender,
@@ -130,10 +134,10 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
     }
 
     /**
-     * Una ronda: recupera reclamaciones abandonadas, reclama según la capacidad libre y encola cada entrega. No espera a
-     * SMTP. Sin envío habilitado no reclama nada (no consume intentos).
+     * One round: it recovers abandoned claims, claims according to the free capacity and enqueues each delivery. It does
+     * not wait for SMTP. Without sending enabled it claims nothing (it consumes no attempts).
      *
-     * @return notificaciones reclamadas en esta ronda
+     * @return notifications claimed in this round
      */
     public int processAvailableNotifications() {
         if (stopping || !running || !deliveryAllowed()) {
@@ -170,7 +174,8 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                     });
                     reserved--;
                 } catch (RejectedExecutionException rejected) {
-                    // Apagado en curso: sigue PROCESSING sin inicio de SMTP y se recuperará al vencer su lease.
+                    // Shutdown in progress: it stays PROCESSING without an SMTP start and will be recovered when its lease
+                    // expires.
                     log.info("Delivery: entrega no iniciada por apagado; notificationId={} se recuperará por lease",
                         notification.notificationId());
                 }
@@ -183,19 +188,19 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         }
     }
 
-    /** Envío habilitado en modo CAPTURE. El destino local autorizado lo validan MailConfiguration y SmtpEmailSender. */
+    /** Sending enabled in CAPTURE mode. The authorized local target is validated by MailConfiguration and SmtpEmailSender. */
     private boolean deliveryAllowed() {
         return mailProperties.enabled() && mailProperties.mode() == MailDeliveryMode.CAPTURE;
     }
 
-    /** Procesa una notificación reclamada. Se ejecuta en el executor dedicado, sin transacción abierta. */
+    /** Processes a claimed notification. It runs in the dedicated executor, without an open transaction. */
     void process(ClaimedNotification claimed) {
         long start = System.nanoTime();
         String outcome;
         try {
             outcome = deliver(claimed);
         } catch (RuntimeException unexpected) {
-            // Defensa: ningún error debe matar el hilo ni dejar el hueco ocupado. El lease resolverá el estado.
+            // Defense: no error must kill the thread or leave the slot taken. The lease will resolve the status.
             log.error("Delivery: error inesperado procesando notificationId={} ({}); se recuperará por lease",
                 claimed.notificationId(), unexpected.getClass().getSimpleName());
             outcome = "ERROR";
@@ -204,12 +209,12 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
     }
 
     private String deliver(ClaimedNotification claimed) {
-        // 1. Vigencia antes de leer o descifrar nada.
+        // 1. Validity before reading or decrypting anything.
         if (claimed.isExpired(clock.instant())) {
             return apply(claimed, expired(), false);
         }
 
-        // 2-10. Carga, validación de la reclamación, selección de renderer, descifrado, enlace y renderizado.
+        // 2-10. Loading, validation of the claim, renderer selection, decryption, link and rendering.
         RenderedEmail email;
         try {
             NotificationDeliveryData data = loader.load(claimed.notificationId());
@@ -228,13 +233,13 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
             return apply(claimed, retryPolicy.classify(error, Phase.BEFORE_DELIVERY), false);
         }
 
-        // 11. Registro durable del inicio de SMTP (comprueba de nuevo reclamación, lease y vigencia).
+        // 11. Durable record of the SMTP start (it checks claim, lease and validity again).
         boolean started;
         try {
             started = stateService.markDeliveryStarted(claimed.notificationId(), claimed.claimId());
         } catch (RuntimeException error) {
-            // No se sabe si el commit llegó a PostgreSQL: no se envía. scheduleRetry borra el marcador; si tampoco se
-            // puede escribir, el lease decidirá (DELIVERY_UNKNOWN si el marcador quedó confirmado).
+            // It is not known whether the commit reached PostgreSQL: it is not sent. scheduleRetry clears the marker;
+            // if it cannot be written either, the lease will decide (DELIVERY_UNKNOWN if the marker was committed).
             return apply(claimed, new Classification(Kind.RETRYABLE,
                 "DELIVERY_START_NOT_RECORDED:" + error.getClass().getSimpleName()), false);
         }
@@ -245,7 +250,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
             return stale(claimed, "DELIVERY_START_REJECTED");
         }
 
-        // 12-13. SMTP, sin transacción. El RenderedEmail no se persiste ni se registra.
+        // 12-13. SMTP, without a transaction. The RenderedEmail is neither persisted nor logged.
         EmailDeliveryResult result;
         try {
             result = emailSender.send(email);
@@ -253,7 +258,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
             return apply(claimed, retryPolicy.classify(error, Phase.DURING_DELIVERY), true);
         }
 
-        // 14-15. SENT + limpieza del material cifrado, en una transacción.
+        // 14-15. SENT + cleanup of the encrypted material, in one transaction.
         return recordAcceptance(claimed, result);
     }
 
@@ -266,7 +271,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                     result.messageId());
                 return "SENT";
             }
-            // La aceptación llegó cuando la reclamación ya no era la vigente: no se sobrescribe el estado actual.
+            // The acceptance arrived when the claim was no longer the current one: the current status is not overwritten.
             metrics.stale();
             boolean evidence = stateService.recordLateAcceptance(claimed.notificationId(), result);
             log.warn("Delivery: aceptación SMTP de una reclamación obsoleta; estado actual conservado. notificationId={}, "
@@ -274,8 +279,8 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                 result.messageId(), evidence);
             return "STALE";
         } catch (RuntimeException error) {
-            // Mailpit aceptó pero PostgreSQL no registró SENT. No se reenvía: al vencer el lease, el inicio de entrega
-            // registrado lleva la notificación a DELIVERY_UNKNOWN.
+            // Mailpit accepted but PostgreSQL did not record SENT. It is not resent: when the lease expires, the
+            // recorded delivery start takes the notification to DELIVERY_UNKNOWN.
             log.error("Delivery: correo aceptado por SMTP pero SENT no registrado ({}); notificationId={}, messageId={}. "
                 + "Quedará DELIVERY_UNKNOWN al vencer el lease", error.getClass().getSimpleName(),
                 claimed.notificationId(), result.messageId());
@@ -283,7 +288,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         }
     }
 
-    /** {@code null} si la reclamación sigue siendo la vigente y la notificación coincide con lo reclamado. */
+    /** {@code null} if the claim is still the current one and the notification matches what was claimed. */
     private static Classification validateClaim(ClaimedNotification claimed, NotificationDeliveryData data) {
         if (data.status() != NotificationStatus.PROCESSING || !claimed.claimId().equals(data.claimId())) {
             return new Classification(Kind.STALE, "CLAIM_NO_LONGER_VALID");
@@ -299,8 +304,8 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
     }
 
     /**
-     * Aplica la decisión de la política. {@code deliveryStarted}: la operación SMTP llegó a empezar; una decisión de
-     * expirar solo es posible entonces si la clasificación garantiza que el servidor no aceptó el mensaje.
+     * Applies the policy's decision. {@code deliveryStarted}: the SMTP operation got to start; a decision to expire
+     * is only possible then if the classification guarantees that the server did not accept the message.
      */
     private String apply(ClaimedNotification claimed, Classification error, boolean deliveryStarted) {
         Decision decision = retryPolicy.decide(claimed.attempts(), error, clock.instant(), claimed.expiresAt());
@@ -366,7 +371,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         return "STALE";
     }
 
-    /** Entregas en curso. */
+    /** Deliveries in progress. */
     public int inFlight() {
         return properties.maxConcurrency() - slots.availablePermits();
     }
@@ -375,8 +380,8 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         return running && !stopping;
     }
 
-    // --- Ciclo de vida. Spring detiene los SmartLifecycle antes de destruir beans: las entregas en curso terminan (o
-    // se abandonan) antes de cerrar el pool de PostgreSQL.
+    // --- Life cycle. Spring stops the SmartLifecycles before destroying beans: the deliveries in progress finish (or
+    // are abandoned) before the PostgreSQL pool is closed.
 
     @Override
     public void start() {
@@ -384,9 +389,9 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
     }
 
     /**
-     * Deja de reclamar, espera {@code shutdown-timeout} a las entregas en curso y cierra el executor. Lo no terminado
-     * queda PROCESSING: sin inicio de SMTP se reclamará de nuevo; con inicio, quedará DELIVERY_UNKNOWN. Nunca se marca
-     * SENT ni se devuelve a PENDING algo que pudo enviarse.
+     * Stops claiming, waits {@code shutdown-timeout} for the deliveries in progress and closes the executor. What is
+     * not finished stays PROCESSING: without an SMTP start it will be claimed again; with one, it will become
+     * DELIVERY_UNKNOWN. Something that may have been sent is never marked SENT or returned to PENDING.
      */
     @Override
     public void stop() {
@@ -418,7 +423,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
             thread.setDaemon(true);
             return thread;
         };
-        // Cola acotada: el semáforo solo deja encolar lo que cabe en max-concurrency.
+        // Bounded queue: the semaphore only lets through what fits in max-concurrency.
         return new ThreadPoolExecutor(threads, threads, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(threads), factory);
     }
 }

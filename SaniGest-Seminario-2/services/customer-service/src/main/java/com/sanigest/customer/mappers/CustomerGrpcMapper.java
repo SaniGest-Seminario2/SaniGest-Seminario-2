@@ -45,9 +45,10 @@ import org.springframework.stereotype.Component;
 import static com.sanigest.customer.utils.Texts.blankToNull;
 
 /**
- * Traduce entre el contrato gRPC y el dominio. Valida la <b>forma</b> (Bean Validation y enums) y aplica los valores
- * por defecto del formulario: comprobante B02, contado, categoría regular, estado activo y país República Dominicana.
- * Un enum {@code UNSPECIFIED} es "sin valor"; uno desconocido es un error de validación.
+ * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation and enums) and
+ * applies the form's default values: receipt B02, cash, regular category, active status and country Dominican
+ * Republic.
+ * An {@code UNSPECIFIED} enum is "no value"; an unknown one is a validation error.
  */
 @Component
 public class CustomerGrpcMapper {
@@ -58,7 +59,7 @@ public class CustomerGrpcMapper {
         this.validator = validator;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public CreateCustomerCommand toCommand(CreateCustomerRequest request) {
         var errors = new ValidationErrors();
         String country = blankToNull(request.getCountry());
@@ -90,20 +91,20 @@ public class CustomerGrpcMapper {
         return command;
     }
 
-    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT como en el alta */
+    /** @throws ServiceException NOT_FOUND if the id is not a UUID; INVALID_ARGUMENT as in creation */
     public UpdateCustomerCommand toCommand(UpdateCustomerRequest request) {
         return new UpdateCustomerCommand(toCustomerId(request.getCustomerId()), request.getVersion(),
             toCommand(request.getCustomer()));
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code rows[i].campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code rows[i].campo: mensaje; ...} */
     public List<CreateCustomerCommand> toCommands(ImportCustomersRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         return ImportRows.map(request.getRowsList(),
             row -> toCommand(row.toBuilder().setCompanyId(request.getCompanyId()).build()));
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT si pide demasiados */
+    /** @throws ServiceException INVALID_ARGUMENT if it asks for too many */
     public void validate(FindCustomersRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         if (request.getTaxIdsCount() > ImportRows.MAX || request.getFullNamesCount() > ImportRows.MAX) {
@@ -155,19 +156,20 @@ public class CustomerGrpcMapper {
     }
 
     /**
-     * Un id que no es un UUID canónico no identifica a ningún cliente: NOT_FOUND, como cualquier otro inexistente.
+     * An id that is not a canonical UUID does not identify any customer: NOT_FOUND, like any other nonexistent
+     * one.
      */
     public UUID toCustomerId(String value) {
         try {
             UUID id = UUID.fromString(value);
             if (id.toString().equals(value.toLowerCase(Locale.ROOT))) return id;
         } catch (IllegalArgumentException | NullPointerException ignored) {
-            // inválido
+            // invalid
         }
         throw new ServiceException(ErrorCode.NOT_FOUND, CustomerService.NOT_FOUND);
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public CustomerQuery toQuery(ListCustomersRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
@@ -214,7 +216,7 @@ public class CustomerGrpcMapper {
             .build();
     }
 
-    /** Los enums del contrato llevan prefijo ({@code CUSTOMER_TYPE_INDIVIDUAL}); los del dominio no. */
+    /** The contract's enums are prefixed ({@code CUSTOMER_TYPE_INDIVIDUAL}); the domain's are not. */
     private static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
             String field, ValidationErrors errors) {
         String name = proto.name();

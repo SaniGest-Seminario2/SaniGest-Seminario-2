@@ -1,10 +1,10 @@
-/** Reportes financieros (docs/report-api.md del backend). Dinero como texto decimal con 2 decimales. */
+/** Financial reports (the backend's docs/report-api.md). Money as decimal text with 2 decimals. */
 
 export type ReportRange = { from: string; to: string }
 export type ReportParams = ReportRange & { companyId: number }
 export type CategoryTotal = { category: string; total: string }
 
-/** Devengado y sin ITBIS. */
+/** Accrued and without ITBIS. */
 export type IncomeStatement = {
   range: ReportRange
   sales: string
@@ -12,17 +12,17 @@ export type IncomeStatement = {
   netSales: string
   costOfSales: string
   grossProfit: string
-  /** `category` es el código de compras (`ELECTRICITY`), de mayor a menor. */
+  /** `category` is the purchases code (`ELECTRICITY`), from highest to lowest. */
   expenses: CategoryTotal[]
   totalExpenses: string
   operatingProfit: string
-  /** Movimientos manuales de operación, con su categoría en texto. */
+  /** Manual operating movements, with their category as text. */
   otherIncome: CategoryTotal[]
   totalOtherIncome: string
   otherExpenses: CategoryTotal[]
   totalOtherExpenses: string
   profitBeforeTax: string
-  /** Ventas de productos sin costo en su ficha ni ninguna compra: no restan costo. */
+  /** Sales of products without a cost in their record or any purchase: they subtract no cost. */
   uncosted: { sales: string; products: number }
 }
 
@@ -40,7 +40,7 @@ export type CashFlow = {
   investing: CashFlowActivity
   financing: CashFlowActivity
   net: string
-  /** `null` si ninguna cuenta tiene saldo en el período. */
+  /** `null` if no account has a balance in the period. */
   openingBalance: string | null
   closingBalance: string | null
 }

@@ -44,7 +44,7 @@ const PURCHASE_ROWS: readonly { key: keyof Omit<PurchaseTotals, 'count' | 'total
 
 type Kpi = { label: string; value?: string; change?: number | null; hint?: string; inverse?: boolean }
 
-/** Variación contra el período anterior: flecha + signo + texto, nunca solo color. */
+/** Variation against the previous period: arrow + sign + text, never only color. */
 function Change({ value, inverse = false }: { value: number | null | undefined; inverse?: boolean }) {
   if (value === undefined) return null
   if (value === null) return <span className={styles.changeNone}>{t('noPrevious')}</span>
@@ -72,7 +72,7 @@ function KpiCards({ items }: { items: readonly Kpi[] }) {
   )
 }
 
-/** Barras horizontales de una sola serie: nombre y valor en texto, la barra solo da la proporción. */
+/** Horizontal bars of a single series: name and value in text, the bar only gives the proportion. */
 function HBars({ rows, label }: { rows: readonly { key: string; label: string; sub?: string; value: number; text: string }[]; label: string }) {
   const max = Math.max(0, ...rows.map((r) => r.value))
   return (

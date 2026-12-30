@@ -16,18 +16,19 @@ import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 /**
- * Motor de plantillas de correo (Thymeleaf 3.1, expresiones SpEL).
+ * Email template engine (Thymeleaf 3.1, SpEL expressions).
  * <ul>
- *   <li>Dos motores independientes: HTML ({@link TemplateMode#HTML}, solo {@code *.html}) y texto
- *       ({@link TemplateMode#TEXT}, solo {@code *.txt}). Ninguno puede resolver la plantilla del otro.</li>
- *   <li>Solo {@link ClassLoaderTemplateResolver} con prefijo fijo {@value NotificationTemplateCatalog#ROOT}: las
- *       plantillas salen del JAR, nunca del sistema de archivos ni de URLs.</li>
- *   <li>UTF-8, {@code checkExistence=true} y caché configurable ({@code notification.templates.cache-enabled}).</li>
- *   <li>Los motores <b>no</b> son beans: no los autoconfigura Spring MVC (no hay {@code spring-boot-starter-thymeleaf}),
- *       no se registran como vistas y no reciben el {@code ApplicationContext}, de modo que una plantilla no puede
- *       referenciar beans ({@code @bean}). El único bean es {@link NotificationTemplateEngine}.</li>
+ *   <li>Two independent engines: HTML ({@link TemplateMode#HTML}, only {@code *.html}) and text
+ *       ({@link TemplateMode#TEXT}, only {@code *.txt}). Neither can resolve the other's template.</li>
+ *   <li>Only {@link ClassLoaderTemplateResolver} with the fixed prefix {@value NotificationTemplateCatalog#ROOT}: the
+ *       templates come from the JAR, never from the file system or URLs.</li>
+ *   <li>UTF-8, {@code checkExistence=true} and configurable cache ({@code notification.templates.cache-enabled}).</li>
+ *   <li>The engines are <b>not</b> beans: Spring MVC does not autoconfigure them (there is no
+ *   {@code spring-boot-starter-thymeleaf}),
+ *       they are not registered as views and do not receive the {@code ApplicationContext}, so a template cannot
+ *       reference beans ({@code @bean}). The only bean is {@link NotificationTemplateEngine}.</li>
  * </ul>
- * Al arrancar se comprueba que existen todas las plantillas del catálogo.
+ * On startup it checks that all the catalog's templates exist.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({FrontendProperties.class, NotificationTemplateProperties.class})
@@ -51,7 +52,7 @@ public class NotificationTemplateConfiguration {
             classLoader, metrics);
     }
 
-    /** Motor aislado para un modo de plantilla. Público para pruebas y previsualizaciones sin contexto Spring. */
+    /** Isolated engine for one template mode. Public for tests and previews without a Spring context. */
     public static ITemplateEngine engine(TemplateMode mode, String resolvablePattern, boolean cacheable,
                                          ClassLoader classLoader) {
         var resolver = new ClassLoaderTemplateResolver(classLoader);

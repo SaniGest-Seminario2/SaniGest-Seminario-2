@@ -13,8 +13,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 /**
- * Salud del gateway (configuración de src/test/resources/application.yml, copia de config-data/gateway-service.yml).
- * La readiness no depende de User/Company Service: en esta prueba ninguno está disponible y aun así es UP.
+ * Health of the gateway (configuration of src/test/resources/application.yml, a copy of
+ * config-data/gateway-service.yml).
+ * Readiness does not depend on User/Company Service: in this test neither is available and it is still UP.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GatewayHealthEndpointsTest {
@@ -37,18 +38,18 @@ class GatewayHealthEndpointsTest {
 
     @Test
     void administrativeEndpointsAreNotExposedNorRoutedToOtherServices() throws Exception {
-        // Incluye el endpoint "gateway" de Spring Cloud Gateway (rutas y filtros) y rutas que un proxy podría reenviar.
+        // It includes Spring Cloud Gateway's "gateway" endpoint (routes and filters) and routes that a proxy could forward.
         for (String path : List.of("/actuator/env", "/actuator/beans", "/actuator/configprops", "/actuator/heapdump",
                                    "/actuator/threaddump", "/actuator/loggers", "/actuator/mappings",
                                    "/actuator/gateway", "/actuator/gateway/routes",
                                    "/company-service/actuator/env", "/user-service/actuator/health")) {
-            // Sin token, la seguridad del gateway responde 401 antes de resolver la ruta: ni siquiera se revela si
-            // existe. Con token siguen sin exponerse (404; ver GatewaySecurityTest).
+            // Without a token, the gateway's security answers 401 before resolving the route: it does not even
+            // reveal whether it exists. With a token they are still not exposed (404; see GatewaySecurityTest).
             var response = get(path);
             assertEquals(401, response.statusCode(), path);
             assertFalse(contentType(response).startsWith(ACTUATOR_MEDIA_TYPE), path);
         }
-        // show-components=never y fuera de las rutas públicas: los componentes individuales no se pueden consultar.
+        // show-components=never and outside the public routes: the individual components cannot be queried.
         assertEquals(401, get("/actuator/health/livenessState").statusCode());
         var post = send(HttpRequest.newBuilder(uri("/actuator/health")).POST(HttpRequest.BodyPublishers.noBody()).build());
         assertTrue(post.statusCode() >= 400, "POST /actuator/health -> " + post.statusCode());

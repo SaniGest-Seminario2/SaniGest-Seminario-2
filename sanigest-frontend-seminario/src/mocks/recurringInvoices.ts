@@ -13,8 +13,9 @@ import { linesOf, saleErrors, toFormLines } from './quotes'
 import { companyOf, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond, splitVersion } from './support'
 
 /**
- * Facturas recurrentes simuladas (docs/recurring-invoice-api.md del backend): alta, edición, pausa y listado. No crea
- * borradores con el paso del tiempo; la activa de ejemplo ya trae uno. Se registra con `VITE_MOCK_INVOICES`.
+ * Simulated recurring invoices (the backend's docs/recurring-invoice-api.md): creation, edit, pause and list. It does
+ * not create drafts as time passes; the active sample one already carries one. It is registered with
+ * `VITE_MOCK_INVOICES`.
  */
 
 type CompanyStore = { rows: RecurringDetail[]; keys: Map<string, string> }
@@ -48,7 +49,7 @@ function add(current: CompanyStore, companyId: number, request: CreateRecurringR
   return created
 }
 
-/** 0 terminada, 1 en pausa y 2 activa, con un borrador ya creado. */
+/** 0 finished, 1 paused and 2 active, with a draft already created. */
 function companyStore(companyId: number): CompanyStore {
   let current = store.get(companyId)
   if (!current) {
@@ -89,7 +90,7 @@ const invalid = (errors: readonly string[]) => respond(400, false, 'Error de val
 export function createRecurringInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
   const collection = `${apiBaseUrl}/companies/:companyId/recurring-invoices`
 
-  /** Busca la de la ruta; `change` la modifica y responde con el resultado. */
+  /** Finds the route's one; `change` modifies it and answers with the result. */
   const onRecord = (change: (found: RecurringDetail, body: unknown, companyId: number) => Partial<RecurringDetail> | ReturnType<typeof respond>) =>
     async ({ params, request }: { params: Record<string, unknown>; request: Request }) => {
       await delay(latencyMs)

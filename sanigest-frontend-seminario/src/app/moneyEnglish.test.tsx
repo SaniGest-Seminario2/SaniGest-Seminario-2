@@ -30,9 +30,9 @@ import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import { leftInSpanish as allLeftInSpanish } from '@/test/english'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 
-/** Ingresos y egresos, conciliación, dashboard y reportes en inglés; lo que se guarda y lo que se imprime, en español. */
+/** Income and expenses, reconciliation, dashboard and reports in English; what is saved and what is printed, in Spanish. */
 
-// El idioma se fija al cargar los módulos: se elige antes de los `import`.
+// The language is set when the modules load: it is chosen before the `import`s.
 vi.hoisted(() => {
   for (const flag of ['ENGLISH', 'MOVEMENTS', 'DASHBOARD', 'REPORTS', 'PRODUCTS', 'CUSTOMERS', 'INVOICES', 'RECEIVABLES', 'PURCHASES', 'PAYABLES']) {
     vi.stubEnv(`VITE_FEATURE_${flag}`, 'true')
@@ -82,7 +82,7 @@ function open(path: string, without: string[] = []) {
   render(<Provider store={store}><RouterProvider router={createMemoryRouter(routes[0].children ?? [], { initialEntries: [path] })} /></Provider>)
   return bodies
 }
-/** Una categoría de los datos de prueba que el servidor no usa. */
+/** A category from the test data that the server does not use. */
 const DATA = ['Servicios']
 const leftInSpanish = (except: Iterable<string> = DATA) => {
   const allowed = new Set(except)
@@ -90,7 +90,7 @@ const leftInSpanish = (except: Iterable<string> = DATA) => {
 }
 const main = () => within(screen.getByRole('main'))
 const click = async (name: string) => userEvent.click((await main().findAllByRole('button', { name }))[0])
-/** Comisiones y un cargo que no está registrado, como si ya se hubieran importado. */
+/** Fees and a charge that is not recorded, as if they had already been imported. */
 async function importLines() {
   const fee = mockLedger(1).rows.filter((m) => m.account?.id === BANK && m.date >= '2026-12-01').at(-1)!
   await fetch(apiUrl(`/companies/1/money-accounts/${BANK}/reconciliation/statement-lines/import`), {
@@ -99,7 +99,7 @@ async function importLines() {
       .map(([date, amount]) => ({ date, description: 'FEE', reference: null, amount, occurrence: 1 })) }),
   })
 }
-/** Los nombres de las casillas son los de la Oficina Virtual: van en español. */
+/** The names of the boxes are those of the Oficina Virtual: they are in Spanish. */
 function boxNames(): Set<string> {
   const sales = mockSalesIt1('2026-11')
   const it1 = calculateIt1(sales, mockPurchasesIt1('2026-11'), entriesOf(entriesFormValues(sales)))

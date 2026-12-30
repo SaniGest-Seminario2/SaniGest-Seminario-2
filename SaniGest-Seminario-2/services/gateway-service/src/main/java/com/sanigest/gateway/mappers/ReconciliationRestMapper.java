@@ -10,7 +10,7 @@ import com.sanigest.gateway.dtos.ReconciliationBody;
 
 import java.time.Instant;
 
-/** Convierte las respuestas gRPC de la conciliación bancaria en los cuerpos REST. */
+/** Converts the bank reconciliation's gRPC responses into the REST bodies. */
 public final class ReconciliationRestMapper {
 
     public static final String STATUSES = "PENDING, RECONCILED";

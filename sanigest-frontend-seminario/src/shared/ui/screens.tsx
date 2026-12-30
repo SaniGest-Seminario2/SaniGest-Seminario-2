@@ -7,7 +7,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('common')
 
-/** Pantallas de estado del arranque (carga, error, sesión expirada). */
+/** Startup status screens (loading, error, expired session). */
 
 export function LoadingScreen({ message = t('loading') }: { message?: string }) {
   return (

@@ -24,7 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** La emisión de una factura registra en el outbox, en la misma transacción, la salida de sus productos. */
+/** Issuing an invoice records in the outbox, in the same transaction, its products going out. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -56,7 +56,7 @@ class InvoiceStockOutboxIntegrationTest {
         var key = UUID.randomUUID();
         var invoice = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS,
             ACTOR);
-        // Reintento con la misma clave: devuelve la factura existente y no registra otro movimiento.
+        // Retry with the same key: it returns the existing invoice and does not record another movement.
         service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS, ACTOR);
 
         var rows = outbox();
@@ -72,7 +72,7 @@ class InvoiceStockOutboxIntegrationTest {
         assertEquals(10, event.companyId());
         assertEquals(StockMovementEvent.SourceType.SALES_INVOICE, event.source().type());
         assertEquals(invoice.getNumber(), event.source().documentNumber());
-        // El servicio (Instalación) no mueve existencias.
+        // The service (Instalación) does not move stock.
         assertEquals(1, event.lines().size());
         assertEquals(PRODUCT, event.lines().getFirst().productId());
         assertEquals(0, event.lines().getFirst().quantity().compareTo(new java.math.BigDecimal("2")));

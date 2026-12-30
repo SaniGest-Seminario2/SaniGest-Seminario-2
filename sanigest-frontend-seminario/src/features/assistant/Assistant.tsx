@@ -18,7 +18,7 @@ const ERRORS = {
   503: t('unavailableRetry'),
 }
 
-/** Botón y panel del asistente. Cambiar de empresa empieza una conversación nueva: los datos son de otra empresa. */
+/** The assistant's button and panel. Changing company starts a new conversation: the data belongs to another company. */
 export function Assistant() {
   const companyId = useAppSelector(selectActiveCompanyId)
   const visible = useAssistantAccess()
@@ -26,7 +26,7 @@ export function Assistant() {
   return <Conversation key={companyId} companyId={companyId} />
 }
 
-/** La conversación vive solo en memoria: sobrevive a navegar y a cerrar el panel, no a recargar la página. */
+/** The conversation lives only in memory: it survives navigating and closing the panel, not reloading the page. */
 function Conversation({ companyId }: { companyId: number }) {
   const [open, setOpen] = useState(false)
   const [exchanges, setExchanges] = useState<Exchange[]>([])

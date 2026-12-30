@@ -70,12 +70,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 /**
- * §35 TC-01 a TC-05 con PostgreSQL 17 y Kafka reales (Testcontainers) y el contexto Spring completo (beans reales:
- * cargador, registro de renderers, resolver, enlace y motor de plantillas). Los eventos se publican tal como los
- * serializa Company Service, cifrados con la clave SOLO DE PRUEBA de {@link InvitationEventFixtures}. El flujo con
- * Company Service en ejecución (TC-02 completo) está cubierto hasta la persistencia por su
- * {@code CompanyToNotificationE2ETest}; el renderizado no tiene endpoint (a propósito), así que aquí se parte del mismo
- * JSON que publica el {@code OutboxPublisher}. {@link JavaMailSender} es un mock para verificar que no se envía nada.
+ * §35 TC-01 to TC-05 with real PostgreSQL 17 and Kafka (Testcontainers) and the full Spring context (real beans:
+ * loader, renderer registry, resolver, link and template engine). The events are published exactly as Company Service
+ * serializes them, encrypted with the TEST ONLY key of {@link InvitationEventFixtures}. The flow with Company Service
+ * running (full TC-02) is covered up to persistence by its {@code CompanyToNotificationE2ETest}; rendering has no
+ * endpoint (on purpose), so here we start from the same JSON the {@code OutboxPublisher} publishes.
+ * {@link JavaMailSender} is a mock to verify that nothing is sent.
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK, properties = {
@@ -183,7 +183,8 @@ class CompanyInvitationRenderingIntegrationTest {
         assertEquals(InvitationEventFixtures.sha256Hex(f.rawToken()),
             InvitationEventFixtures.sha256Hex(link.substring(link.indexOf("&token=") + 7)), "coincide con el tokenHash");
 
-        // Sin efectos: mismo estado, intentos, versión; el material cifrado sigue igual; nada en claro en la base.
+        // Without effects: same status, attempts, version; the encrypted material stays the same; nothing in clear text in the
+        // database.
         assertEquals(before, jdbc.queryForMap("SELECT status, attempts, version, updated_at, sent_at FROM notifications WHERE id = ?",
             notificationId));
         assertEquals(payloadBefore, jdbc.queryForMap("SELECT protected_data::text AS d, version, updated_at FROM notification_payloads"));
@@ -217,7 +218,7 @@ class CompanyInvitationRenderingIntegrationTest {
 
     @Test
     void tc04ExpiredNotificationsAreNotDecryptedLinkedOrRendered() throws Exception {
-        // a) Vencida al llegar: EXPIRED y sin payload.
+        // a) Expired on arrival: EXPIRED and without a payload.
         Instant now = clock.instant();
         Fixture late = InvitationEventFixtures.valid(UUID.randomUUID(), UUID.randomUUID(), 42L, "ana@example.com", "CASHIER",
             now.minus(Duration.ofHours(3)), now.minus(Duration.ofHours(1)), InvitationEventFixtures.TEST_KEY_ID,
@@ -228,7 +229,7 @@ class CompanyInvitationRenderingIntegrationTest {
             () -> renderers.render(loader.load(notificationId(late.eventId())), null));
         assertEquals(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE, expired.failure());
 
-        // b) Vigente al llegar, vencida al renderizar (reloj del renderer en expiresAt).
+        // b) Valid on arrival, expired when rendering (the renderer's clock at expiresAt).
         Fixture f = fresh("VIEWER");
         send(f.json(), f.eventId());
         await("segundo offset", () -> committed() == 2);
@@ -271,7 +272,7 @@ class CompanyInvitationRenderingIntegrationTest {
         assertThrows(NotificationRenderingException.class, () -> loader.load(UUID.randomUUID()));
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     private Fixture fresh(String role) {
         Instant now = clock.instant();

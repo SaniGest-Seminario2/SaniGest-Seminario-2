@@ -4,12 +4,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Validación JWT compartida por los resource servers (gateway, user-service, company-service).
+ * JWT validation shared by the resource servers (gateway, user-service, company-service).
  * <p>
- * El valor por defecto es seguro: si un servicio olvida configurar la audiencia, igual exige {@code sanigest-api}
- * en lugar de aceptar cualquier token del realm.
+ * The default value is safe: if a service forgets to configure the audience, it still requires
+ * {@code sanigest-api} instead of accepting any token from the realm.
  *
- * @param audience audiencia obligatoria en el claim {@code aud} de los access tokens de usuario
+ * @param audience required audience in the {@code aud} claim of the user access tokens
  */
 @ConfigurationProperties("sanigest.security.jwt")
 public record JwtSecurityProperties(@DefaultValue(JwtSecurityProperties.DEFAULT_AUDIENCE) String audience) {

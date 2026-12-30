@@ -1,14 +1,14 @@
 import { useRef } from 'react'
 
 /**
- * `Idempotency-Key` de un alta: una clave por formulario, así el doble envío o un reintento tras un 504 no duplican el
- * registro. Solo se renueva si, tras un 400 (`rejected()`), el usuario envía datos distintos: con la misma clave el
- * servidor devolvería el registro de la clave anterior o el mismo rechazo.
+ * `Idempotency-Key` of a creation: one key per form, so that a double submission or a retry after a 504 does not
+ * duplicate the record. It is only renewed if, after a 400 (`rejected()`), the user sends different data: with the
+ * same key the server would return the previous key's record or the same rejection.
  */
 export function useIdempotencyKey() {
   const key = useRef<{ value: string; body: string; renewOnChange: boolean }>({ value: crypto.randomUUID(), body: '', renewOnChange: false })
   return {
-    /** La clave para enviar `body`. */
+    /** The key to send `body` with. */
     keyFor(body: unknown): string {
       const serialized = JSON.stringify(body)
       if (key.current.renewOnChange && serialized !== key.current.body) key.current.value = crypto.randomUUID()
@@ -16,11 +16,11 @@ export function useIdempotencyKey() {
       key.current.renewOnChange = false
       return key.current.value
     },
-    /** El servidor rechazó el cuerpo (400): la próxima vez, si cambia, va con clave nueva. */
+    /** The server rejected the body (400): next time, if it changes, it goes with a new key. */
     rejected(): void {
       key.current.renewOnChange = true
     },
-    /** Otro intento (p. ej. tras un 409): el próximo envío va con clave nueva aunque el cuerpo sea igual. */
+    /** Another attempt (e.g. after a 409): the next submission goes with a new key even if the body is the same. */
     renew(): void {
       key.current.value = crypto.randomUUID()
       key.current.renewOnChange = false

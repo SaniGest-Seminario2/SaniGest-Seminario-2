@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Doble de {@link CacheService} para pruebas unitarias; ignora el TTL pero lo registra. */
+/** {@link CacheService} double for unit tests; it ignores the TTL but records it. */
 public class InMemoryCacheService implements CacheService {
 
     public final Map<String, Object> values = new ConcurrentHashMap<>();

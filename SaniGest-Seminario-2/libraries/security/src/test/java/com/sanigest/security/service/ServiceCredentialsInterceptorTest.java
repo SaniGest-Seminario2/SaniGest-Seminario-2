@@ -33,7 +33,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** La credencial de servicio sale en cada llamada; sin token no sale ninguna llamada. */
+/** The service credential goes out with every call; without a token no call goes out. */
 class ServiceCredentialsInterceptorTest {
 
     private static final String METHOD = "sanigest.user.v1.UserService/GetCurrentUser";
@@ -94,7 +94,7 @@ class ServiceCredentialsInterceptorTest {
         assertTrue(received.isEmpty(), "La llamada no llegó al servidor");
     }
 
-    /** Proveedor real contra un endpoint inexistente (null) o un servidor HTTP de un solo token. */
+    /** Real provider against a nonexistent endpoint (null) or a single-token HTTP server. */
     private static final class StubProvider {
         final ServiceTokenProvider provider;
 

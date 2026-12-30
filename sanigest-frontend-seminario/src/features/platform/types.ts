@@ -3,16 +3,16 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('platform')
 
-/** Contrato: docs/platform-panel.md del backend. Consumo y estado; nunca ventas, clientes ni facturas de una empresa. */
+/** Contract: the backend's docs/platform-panel.md. Usage and status; never a company's sales, customers or invoices. */
 
 export type PlatformMonth = { month: string; newCompanies: number; cancellations: number; collected: string }
 
 export type PlatformSummary = {
   currency: string
   statuses: Record<SubscriptionStatus, number>
-  /** Lo que se cobrará al mes si renuevan todas las que tienen la renovación activa. */
+  /** What will be charged per month if all the ones with an active renewal renew. */
   expectedMonthly: string
-  /** Los últimos seis; el actual es el último. */
+  /** The last six; the current one is the last. */
   months: PlatformMonth[]
   finishedTrials: number
   convertedTrials: number
@@ -29,19 +29,19 @@ export type PlatformCompany = {
   plan: PlanCode
   status: SubscriptionStatus
   periodEnd: string
-  /** Desde cuándo queda en solo lectura si no paga. */
+  /** From when it becomes read-only if it does not pay. */
   blockedAt: string
   autoRenew: boolean
   failedRenewals: number
   users: PlatformUsage
-  /** Del mes en curso; `used` es `null` si no se pudo consultar. */
+  /** Of the current month; `used` is `null` if it could not be queried. */
   invoices: PlatformUsage
   assistantQuestions: PlatformUsage
   lastActivity: string | null
   createdAt: string
-  /** Pro sin costo, dado por SaniGest: no vence ni se cobra. */
+  /** Pro at no cost, given by SaniGest: it neither expires nor is charged. */
   complimentary: boolean
-  /** Tiene o tuvo un plan pagado; si no, se puede extender su prueba. */
+  /** It has or had a paid plan; if not, its trial can be extended. */
   paid: boolean
 }
 
@@ -72,7 +72,7 @@ export type Situation = (typeof SITUATIONS)[number]
 
 export const PLATFORM_STATUSES = ['ACTIVE', 'TRIAL', 'PAST_DUE', 'READ_ONLY', 'CANCELED', 'SUSPENDED'] as const satisfies readonly SubscriptionStatus[]
 
-/** Como las ve SaniGest: "Solo lectura" es lo que le pasa a la empresa; aquí interesa que venció. */
+/** As SaniGest sees them: "Solo lectura" is what happens to the company; here what matters is that it expired. */
 export const PLATFORM_STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
   ACTIVE: t('active'), TRIAL: t('inTrial'), PAST_DUE: t('pastDue'), READ_ONLY: t('expired'), CANCELED: t('canceled'),
   SUSPENDED: t('suspended'),
@@ -83,5 +83,5 @@ export const actionText = ({ action, companyName }: Pick<PlatformAccessEntry, 'a
 
 export const REASON_MIN = 5
 export const REASON_MAX = 200
-/** Desde hoy; lo valida company-service. */
+/** From today; company-service validates it. */
 export const TRIAL_MAX_DAYS = 90

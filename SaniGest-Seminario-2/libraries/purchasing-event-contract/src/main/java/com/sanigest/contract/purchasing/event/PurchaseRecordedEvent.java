@@ -9,16 +9,17 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Compra registrada: un documento de compras (compra, gasto o activo) que pasa a registrado, al crearlo o desde un
- * borrador. Purchasing Service lo publica siempre, para analítica (Analytics Service); un registro es inmutable, así
- * que cada documento produce un único evento.
+ * Recorded purchase: a purchasing document (purchase, expense or asset) that becomes recorded, on creation or from a
+ * draft. Purchasing Service always publishes it, for analytics (Analytics Service); a record is immutable, so each
+ * document produces a single event.
  *
- * <p>Se publica en {@value #DEFAULT_TOPIC} con la empresa como clave de partición. El {@code eventId} se deriva del
- * documento ({@link #eventIdFor}) y el consumidor deduplica por {@code eventId}.
+ * <p>It is published to {@value #DEFAULT_TOPIC} with the company as the partition key. The {@code eventId} is derived
+ * from the document ({@link #eventIdFor}) and the consumer deduplicates by {@code eventId}.
  *
- * <p>Un gasto ({@link Type#EXPENSE}) no tiene líneas: su importe está en los totales y lleva {@code expenseCategory}.
- * Un activo lleva {@code assetCategory}. Fechas en ISO-8601 ({@code yyyy-MM-dd}) e importes como texto decimal con dos
- * decimales; cantidades y costos unitarios, como texto decimal sin redondear.
+ * <p>An expense ({@link Type#EXPENSE}) has no lines: its amount is in the totals and it carries
+ * {@code expenseCategory}.
+ * An asset carries {@code assetCategory}. Dates in ISO-8601 ({@code yyyy-MM-dd}) and amounts as decimal text with two
+ * decimals; quantities and unit costs, as unrounded decimal text.
  */
 public record PurchaseRecordedEvent(
     UUID eventId,
@@ -40,17 +41,17 @@ public record PurchaseRecordedEvent(
 
     public enum PaymentCondition { CASH, CREDIT }
 
-    /** Recepción de la mercancía; solo informativa fuera de {@link Type#PURCHASE}. */
+    /** Reception of the goods; only informative outside {@link Type#PURCHASE}. */
     public enum ReceptionStatus { PENDING, PARTIAL, COMPLETE }
 
     /**
-     * @param dueDate          {@code null} en las compras de contado
-     * @param receptionStatus  {@code null} si el documento no la registra
-     * @param expenseCategory  nombre de la categoría del gasto; {@code null} fuera de {@link Type#EXPENSE}
-     * @param assetCategory    nombre de la categoría del activo; {@code null} fuera de {@link Type#ASSET}
-     * @param createdBy        usuario que registró el documento
-     * @param extraCost        lo que cuesta además del importe sin ITBIS (selectivo, otras tasas, propina legal e ITBIS
-     *                         llevado al costo); {@code null} en los eventos anteriores, que equivale a cero
+     * @param dueDate          {@code null} in cash purchases
+     * @param receptionStatus  {@code null} if the document does not record it
+     * @param expenseCategory  name of the expense category; {@code null} outside {@link Type#EXPENSE}
+     * @param assetCategory    name of the asset category; {@code null} outside {@link Type#ASSET}
+     * @param createdBy        user who recorded the document
+     * @param extraCost what it costs besides the amount without ITBIS (selective tax, other fees, legal tip and ITBIS
+     *                         taken to cost); {@code null} in earlier events, which means zero
      */
     public record Data(
         UUID purchaseId,
@@ -97,9 +98,9 @@ public record PurchaseRecordedEvent(
     }
 
     /**
-     * @param productId   producto del catálogo; {@code null} en las líneas descriptivas (activos)
-     * @param productName nombre del producto al registrar; {@code null} si no hay producto
-     * @param description descripción libre de la línea; {@code null} si no tiene
+     * @param productId   catalog product; {@code null} in descriptive lines (assets)
+     * @param productName product name when recorded; {@code null} if there is no product
+     * @param description free description of the line; {@code null} if it has none
      */
     public record Line(
         UUID productId,
@@ -136,12 +137,12 @@ public record PurchaseRecordedEvent(
             AGGREGATE_TYPE, data.purchaseId().toString(), data);
     }
 
-    /** Identificador estable: el mismo documento siempre produce el mismo id. */
+    /** Stable identifier: the same document always produces the same id. */
     public static UUID eventIdFor(UUID purchaseId) {
         return UUID.nameUUIDFromBytes((LOGICAL_NAME + ":" + purchaseId).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Clave de partición: la empresa, para conservar el orden de sus compras. */
+    /** Partition key: the company, to preserve the order of its purchases. */
     public String partitionKey() {
         return Long.toString(data.companyId());
     }

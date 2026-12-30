@@ -8,7 +8,7 @@ import org.springframework.data.redis.core.script.RedisScript;
 
 import reactor.core.publisher.Mono;
 
-/** INCR + PEXPIRE en un script atómico: un contador nunca queda sin expiración aunque el proceso caiga a mitad. */
+/** INCR + PEXPIRE in an atomic script: a counter is never left without an expiration even if the process crashes halfway. */
 public class RedisRequestCounter implements RequestCounter {
 
     private static final RedisScript<Long> INCREMENT = RedisScript.of("""

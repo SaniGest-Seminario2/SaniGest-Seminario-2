@@ -1,4 +1,4 @@
-"""Espejo de ``SaleCreditedEvent`` (``billing.sale.credited`` v1, ``libraries/billing-event-contract``)."""
+"""Mirror of ``SaleCreditedEvent`` (``billing.sale.credited`` v1, ``libraries/billing-event-contract``)."""
 
 from datetime import date, datetime
 from decimal import Decimal

@@ -1,6 +1,6 @@
--- identity_audit_events: auditoria de identidad append-only. Idempotente; se ejecuta en cada arranque tras la DDL
--- de Hibernate. El cuerpo de la funcion usa comillas simples (no $$) porque el separador de spring.sql.init no
--- reconoce el dollar quoting; las comillas internas van duplicadas.
+-- identity_audit_events: append-only identity audit. Idempotent; it runs on each startup after Hibernate's DDL.
+-- The function's body uses single quotes (not $$) because the spring.sql.init splitter does not recognize dollar
+-- quoting; the inner quotes are doubled.
 
 CREATE OR REPLACE FUNCTION identity_audit_events_reject_change() RETURNS trigger LANGUAGE plpgsql AS '
 BEGIN

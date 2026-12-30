@@ -7,7 +7,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Reloj de pruebas que se adelanta a voluntad, para vencer leases y backoffs sin esperar. */
+/** Test clock moved forward at will, to expire leases and backoffs without waiting. */
 public final class MutableClock extends Clock {
 
     private final AtomicReference<Instant> now;

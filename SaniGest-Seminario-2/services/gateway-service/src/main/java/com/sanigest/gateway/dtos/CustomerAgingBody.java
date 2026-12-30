@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-/** Fila de la antigüedad de saldos: lo que debe un cliente, por días de atraso. */
+/** Row of the aging of balances: what a customer owes, by days overdue. */
 public record CustomerAgingBody(
     String customerId,
     String customerName,

@@ -267,7 +267,7 @@ class UserProvisioningIntegrationTest {
                 assertThat(repository.count()).isEqualTo(1);
         }
 
-        // --- Sincronización de identidad (Keycloak es la fuente de verdad de nombre, correo y verificación) ---
+        // --- Identity synchronization (Keycloak is the source of truth of name, email and verification) ---
 
         private AuthenticatedIdentity changedIdentity(Instant issuedAt) {
                 return new AuthenticatedIdentity(ISSUER, SUBJECT, "  Juana ", "Pérez Díaz", " Juana.Perez@Example.com ",
@@ -361,7 +361,7 @@ class UserProvisioningIntegrationTest {
                 User original = provisioningService.provision(validIdentity());
                 Instant updatedAt = findPersistedUser().getUpdatedAt();
 
-                // Token posterior con los mismos datos (y el correo con otro formato): no es un cambio efectivo.
+                // Later token with the same data (and the email in another format): it is not an effective change.
                 provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT, FIRST_NAME, LAST_NAME,
                                 " JUAN@example.com", true, ISSUED_AT.plusSeconds(60)));
 
@@ -385,7 +385,7 @@ class UserProvisioningIntegrationTest {
                 User persisted = findPersistedUser();
                 assertThat(persisted.getId()).isEqualTo(first.getId());
                 assertThat(persisted.getEmail()).isEqualTo(EMAIL);
-                // Sin modificación parcial: tampoco se aplicó el cambio de nombre del mismo token.
+                // Without a partial modification: the same token's name change was not applied either.
                 assertThat(persisted.getFirstName()).isEqualTo(FIRST_NAME);
                 assertThat(persisted.getIdentitySyncedAt()).isEqualTo(ISSUED_AT);
                 assertThat(repository.findById(other.getId()).orElseThrow().getEmail()).isEqualTo("ana@example.com");
@@ -429,7 +429,7 @@ class UserProvisioningIntegrationTest {
                 User original = provisioningService.provision(validIdentity());
                 provisioningService.provision(changedIdentity(ISSUED_AT.plusSeconds(120)));
 
-                // Token antiguo (iat anterior) y token del mismo segundo con los datos previos.
+                // Old token (earlier iat) and token from the same second with the previous data.
                 User stale = provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT, FIRST_NAME,
                                 LAST_NAME, EMAIL, true, ISSUED_AT.plusSeconds(60)));
                 provisioningService.provision(new AuthenticatedIdentity(ISSUER, SUBJECT, FIRST_NAME, LAST_NAME, EMAIL,

@@ -27,8 +27,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@code db/identity-audit-events.sql} contra PostgreSQL real: la auditoría de identidad es de solo inserción, el
- * script es idempotente (se ejecuta en cada arranque) y solo admite las acciones conocidas.
+ * {@code db/identity-audit-events.sql} against a real PostgreSQL: the identity audit is insert-only, the script
+ * is idempotent (it runs on each startup) and only accepts the known actions.
  */
 @DataJpaTest
 @ContextConfiguration(classes = UserJpaTestConfig.class)

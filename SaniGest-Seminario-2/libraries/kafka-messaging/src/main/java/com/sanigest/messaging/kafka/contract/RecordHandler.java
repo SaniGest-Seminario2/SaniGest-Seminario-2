@@ -1,16 +1,18 @@
 package com.sanigest.messaging.kafka.contract;
 
 /**
- * Procesa un registro recibido con {@link MessagingService#subscribeRecords}.
+ * Processes a record received with {@link MessagingService#subscribeRecords}.
  * <ul>
- *   <li>Si termina sin excepción, la librería confirma el offset {@code offset + 1} de forma síncrona antes de
- *       procesar el siguiente registro de esa partición. El handler debe haber hecho durable su efecto
- *       (por ejemplo, confirmado su transacción) antes de devolver el control.</li>
- *   <li>Si lanza una excepción, el offset no se confirma: la partición se pausa con backoff y el mismo registro
- *       se vuelve a entregar. Los errores permanentes (mensajes inválidos) los debe resolver el propio handler
- *       (cuarentena durable) y devolver el control normalmente; si no, la partición no avanzará.</li>
+ *   <li>If it finishes without an exception, the library commits the offset {@code offset + 1} synchronously
+ *   before
+ *       processing that partition's next record. The handler must have made its effect durable
+ *       (for example, committed its transaction) before returning control.</li>
+ *   <li>If it throws an exception, the offset is not committed: the partition is paused with backoff and the
+ *   same record
+ *       is delivered again. The handler itself must resolve permanent errors (invalid messages)
+ *       (durable quarantine) and return control normally; otherwise, the partition will not move forward.</li>
  * </ul>
- * Se invoca siempre desde el hilo del consumidor, nunca de forma concurrente para la misma suscripción.
+ * It is always called from the consumer thread, never concurrently for the same subscription.
  */
 @FunctionalInterface
 public interface RecordHandler {

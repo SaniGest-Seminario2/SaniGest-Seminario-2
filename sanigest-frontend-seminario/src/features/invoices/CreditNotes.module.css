@@ -1,4 +1,4 @@
-/* Formulario de la nota de crédito. */
+/* Credit note form. */
 .form {
   display: grid;
   gap: 10px;
@@ -42,7 +42,7 @@
   border-radius: var(--radius);
 }
 
-/* Notas de una factura, en su ficha. */
+/* An invoice's notes, in its record. */
 .section {
   margin-top: 24px;
 }

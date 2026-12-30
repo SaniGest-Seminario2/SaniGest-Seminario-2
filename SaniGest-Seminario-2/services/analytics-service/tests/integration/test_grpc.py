@@ -1,4 +1,4 @@
-"""Servidor gRPC real (puerto libre) + PostgreSQL real; Company Service simulado."""
+"""Real gRPC server (free port) + real PostgreSQL; simulated Company Service."""
 
 import uuid
 from datetime import date, timedelta
@@ -63,10 +63,10 @@ async def seed(db):
 
 
 @pytest.mark.parametrize("metadata", [
-    [("authorization", f"Bearer {user_token()}")],                      # sin credencial de servicio
-    auth(service=user_token()),                                         # token de usuario como servicio
-    [("x-service-authorization", f"Bearer {service_token()}")],         # sin usuario
-    auth(user=service_token()),                                         # token de servicio como usuario
+    [("authorization", f"Bearer {user_token()}")],                      # no service credential
+    auth(service=user_token()),                                         # user token as a service
+    [("x-service-authorization", f"Bearer {service_token()}")],         # no user
+    auth(user=service_token()),                                         # service token as a user
 ])
 async def test_requires_both_identities(rpc, metadata):
     stub, permissions, _ = rpc
@@ -154,13 +154,13 @@ async def test_sales_projection(rpc, monkeypatch):
     assert (r.actual, r.HasField("projected"), r.history_days) == ("0.00", False, 0)
 
     h = handlers(SETTINGS)[SETTINGS.sales_topic]
-    for i in range(24):  # una venta diaria del 1 al 24 de diciembre
+    for i in range(24):  # one sale a day from December 1 to 24
         day = (date(2026, 12, 1) + timedelta(days=i)).isoformat()
         await process(db, h, SETTINGS.sales_topic, encode(sale(issue_date=day)))
     await process(db, h, SETTINGS.sales_topic, encode(sale(issue_date="2026-12-10", company=99)))
     r = await stub.GetSalesProjection(request, metadata=auth())
     assert (getattr(r.month, "from"), r.month.to, r.as_of) == ("2026-12-01", "2026-12-31", "2026-12-24")
-    assert (r.actual, r.projected) == ("62976.00", "81344.00")  # 24 y 31 días × 2624.00
+    assert (r.actual, r.projected) == ("62976.00", "81344.00")  # 24 and 31 days × 2624.00
     assert (r.previous_month, r.history_days) == ("0.00", 23)
 
     permissions.outcome = PermissionDenied()
@@ -183,9 +183,9 @@ async def test_alerts(rpc, monkeypatch):
     stopped, regular, monthly, occasional, other = (str(uuid.UUID(int=i)) for i in range(1, 6))
     purchases = [
         *((stopped, day) for day in ("2026-10-01", "2026-10-11", "2026-10-21", "2026-10-21", "2026-10-31")),
-        *((regular, day) for day in ("2026-11-20", "2026-12-01", "2026-12-10")),       # 14 días: en el límite
-        *((monthly, day) for day in ("2026-08-20", "2026-09-20", "2026-10-20")),       # 65 días, compra cada 30
-        *((occasional, day) for day in ("2026-08-01", "2026-08-02")),                  # sin hábito
+        *((regular, day) for day in ("2026-11-20", "2026-12-01", "2026-12-10")),       # 14 days: at the limit
+        *((monthly, day) for day in ("2026-08-20", "2026-09-20", "2026-10-20")),       # 65 days, buys every 30
+        *((occasional, day) for day in ("2026-08-01", "2026-08-02")),                  # no habit
     ]
     h = handlers(SETTINGS)[SETTINGS.sales_topic]
     for customer, day in purchases:
@@ -199,7 +199,7 @@ async def test_alerts(rpc, monkeypatch):
     assert (c.customer_id, c.last_purchase, c.days_since, c.usual_interval_days, c.total) == (
         stopped, "2026-10-31", 54, 10, "13120.00")
     assert r.sales_evaluated
-    # 1 venta reciente (10/12) contra 6 en los 56 días anteriores (15/10 al 9/12): 6 × 2624 × 14 / 56
+    # 1 recent sale (12/10) against 6 in the previous 56 days (10/15 to 12/9): 6 × 2624 × 14 / 56
     assert (getattr(r.sales_drop.period, "from"), r.sales_drop.period.to) == ("2026-12-10", "2026-12-23")
     assert (r.sales_drop.total, r.sales_drop.expected) == ("2624.00", "3936.00")
 
@@ -226,7 +226,7 @@ async def test_top_products(rpc):
 
 
 async def test_a_credit_note_counts_on_its_own_date(rpc):
-    """La factura es de noviembre y sus notas de diciembre: noviembre no cambia, ni con la venta ya borrada."""
+    """Invoice from November and notes from December: November does not change, even with the sale already deleted."""
     stub, _, db = rpc
     h = handlers(SETTINGS)
 
@@ -247,11 +247,11 @@ async def test_a_credit_note_counts_on_its_own_date(rpc):
     for note in (credit(partial["data"]["saleId"]), credit(full["data"]["saleId"], "all", number="NC-000002")):
         await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(note))
     assert await month(*november) == before
-    # Vuelven 3 resmas de 90 y el servicio.
+    # 3 reams at 90 and the service come back.
     assert await month(*december) == ("-3500.00", "-300.00", "-3200.00", "-270.00", 0)
     assert (await month("2026-11-01", "2026-12-31"))[:4] == ("1500.00", "100.00", "1400.00", "90.00")
 
-    # La nota que llega antes que su factura espera por ella y no cuenta mientras tanto.
+    # The note that arrives before its invoice waits for it and does not count in the meantime.
     late = sale(issue_date="2026-11-25")
     await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic,
                   encode(credit(late["data"]["saleId"], "all", number="NC-000003")))
@@ -273,24 +273,24 @@ async def test_a_supplier_note_changes_the_expense_on_its_own_date(rpc):
         pb.AnalyticsRangeRequest(company_id=10, **{"from": "2026-11-01", "to": "2026-11-30"}), metadata=auth())
     december = await stub.GetIncomeStatement(req(), metadata=auth())
     assert [(e.category, e.total) for e in november.expenses] == [("ELECTRICITY", "1000.00")]
-    # La de mercancía no es un gasto.
+    # The goods one is not an expense.
     assert [(e.category, e.total) for e in december.expenses] == [("ELECTRICITY", "-100.00")]
     assert december.operating_profit == "100.00"
 
-    # El tablero la resta de su compra.
+    # The dashboard subtracts it from its purchase.
     summary = await stub.GetSummary(req(), metadata=auth())
     assert (summary.purchases.count, summary.purchases.total) == (1, "1062.00")
 
 
 async def test_what_is_not_recovered_is_part_of_the_cost(rpc):
-    """Propina legal, selectivo, otras tasas e ITBIS llevado al costo; los eventos anteriores no los traen."""
+    """Legal tip, selective tax, other fees and ITBIS taken to cost; earlier events do not carry them."""
     stub, _, db = rpc
     h = handlers(SETTINGS)
     dinner = purchase("EXPENSE")
     dinner["data"].update(total="1280.00", extraCost="280.00")
     note = supplier_note(dinner["data"]["purchaseId"])
     note["data"]["extraCost"] = "18.00"
-    # Dos líneas de 2 unidades por 180.00 y 540.00: a la primera le toca un cuarto de los 100.00.
+    # Two lines of 2 units for 180.00 and 540.00: the first one gets a quarter of the 100.00.
     stock = purchase()
     line = stock["data"]["lines"][0]
     other = {**line, "productId": str(uuid.UUID(int=8)), "subtotal": "540.00", "discount": "0.00"}
@@ -300,7 +300,7 @@ async def test_what_is_not_recovered_is_part_of_the_cost(rpc):
     await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(sale()))
 
     r = await stub.GetIncomeStatement(req(), metadata=auth())
-    # 1000 + 280, menos 100 + 18 de la nota.
+    # 1000 + 280, minus the note's 100 + 18.
     assert [(e.category, e.total) for e in r.expenses] == [("ELECTRICITY", "1162.00")]
     units = Decimal(sale()["data"]["lines"][0]["quantity"])
     assert Decimal(r.cost_of_sales) == units * Decimal("102.50")
@@ -317,15 +317,15 @@ async def test_the_opening_stock_is_part_of_the_average_cost(rpc):
         return r.cost_of_sales, r.uncosted_products
 
     costs, sales, purchases = SETTINGS.product_costs_topic, SETTINGS.sales_topic, SETTINGS.purchases_topic
-    # Sin costo en la ficha no se conoce. Corregirlo cuenta mientras no haya ventas, y también si no tenía.
+    # Without a cost in the record it is unknown. Correcting it counts while there are no sales, or if it had none.
     assert await cost((costs, product_cost("0", "6")), (sales, sale(issue_date="2026-12-10"))) == ("0.00", 1)
     assert await cost((costs, product_cost("70", version=1))) == ("140.00", 0)
     assert await cost((costs, product_cost("999", version=2))) == ("140.00", 0)
-    # 6 a 70 y 2 a 90: 75 de promedio para la venta del 20/12; la del 10/12 no cambia.
+    # 6 at 70 and 2 at 90: 75 on average for the 12/20 sale; the 12/10 one does not change.
     assert await cost((purchases, purchase(document_date="2026-12-15")),
                       (sales, sale(issue_date="2026-12-20"))) == ("290.00", 0)
 
-    # Sin existencia inicial: su primera compra y, si nunca se compró, la ficha.
+    # Without initial stock: its first purchase and, if it was never bought, the record.
     product = str(uuid.UUID(int=7))
     sold = sale(issue_date="2026-12-20")
     sold["data"]["lines"][0]["productId"] = product
@@ -349,7 +349,7 @@ async def test_income_statement(rpc):
         await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(event))
     note = credit(returned["data"]["saleId"], "all")
     await process(db, h[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(note))
-    # 2 unidades a 90 el 15/12 y 2 a 180 el 18/12: 135 de promedio desde el 18/12. La del 25/12 no cuenta aún.
+    # 2 units at 90 on 12/15 and 2 at 180 on 12/18: 135 on average from 12/18. The 12/25 one does not count yet.
     second, later = purchase(document_date="2026-12-18"), purchase(document_date="2026-12-25")
     for event in (second, later):
         event["data"]["lines"][0].update(subtotal="380.00")
@@ -361,7 +361,7 @@ async def test_income_statement(rpc):
 
     r = await stub.GetIncomeStatement(req(), metadata=auth())
     assert (r.sales, r.discounts, r.net_sales) == ("7500.00", "600.00", "6900.00")
-    # La del 10/12 es anterior a toda compra: usa la primera (90). La del 20/12, el promedio (135).
+    # The 12/10 one is before any purchase: it uses the first (90). The 12/20 one, the average (135).
     assert (r.cost_of_sales, r.gross_profit) == ("450.00", "6450.00")
     assert [(e.category, e.total) for e in r.expenses] == [("RENT", "1400.00"), ("ELECTRICITY", "1000.00")]
     assert (r.total_expenses, r.operating_profit) == ("2400.00", "4050.00")

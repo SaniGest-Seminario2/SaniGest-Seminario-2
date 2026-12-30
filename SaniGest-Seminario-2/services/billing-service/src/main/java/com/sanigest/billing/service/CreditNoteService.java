@@ -35,9 +35,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Notas de crédito. Sin llamadas remotas: identidad, autorización y datos de la empresa los resuelve
- * {@link CreditNoteFacade}. La nota, su NCF, el saldo de la factura, la devolución (que se lee como un egreso, ver
- * {@code Movement}), las existencias y la venta para analítica se escriben juntos o no se escribe nada.
+ * Credit notes. No remote calls: {@link CreditNoteFacade} resolves identity, authorization and company data. The
+ * note, its NCF, the invoice's balance, the refund (which is read as an expense, see {@code Movement}), the stock
+ * and the sale for analytics are written together or nothing is written.
  */
 @Service
 public class CreditNoteService {
@@ -88,7 +88,7 @@ public class CreditNoteService {
         return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(CreditNoteService::loaded);
     }
 
-    /** Las de una factura, de la primera a la última. */
+    /** Those of an invoice, from first to last. */
     @Transactional(readOnly = true)
     public List<CreditNote> list(long companyId, UUID invoiceId) {
         invoices.findByCompanyIdAndId(companyId, invoiceId).filter(i -> !i.isOpeningBalance()).orElseThrow(CreditNoteService::invoiceNotFound);
@@ -97,9 +97,9 @@ public class CreditNoteService {
     }
 
     /**
-     * Emite la nota con la factura bloqueada: dos notas, o una nota y un cobro, simultáneos se serializan y el segundo ve
-     * el saldo y la versión nuevos. Pasados 30 días de la factura no devuelve el ITBIS: de una a crédito acreditada entera, el
-     * cliente aún lo debe.
+     * Issues the note with the invoice locked: two notes, or a note and a collection, at the same time are serialized and the
+     * second one sees the new balance and version. More than 30 days after the invoice it does not return the ITBIS: on a
+     * credit one credited in full, the customer still owes it.
      */
     @Transactional
     public CreditNote create(CreateCreditNoteCommand command, InvoiceIssuer issuer, UUID actorId, String actorName,
@@ -135,7 +135,7 @@ public class CreditNoteService {
                 note.refundedFrom(s);
             });
         }
-        // Una factura electrónica solo se corrige con otro comprobante electrónico.
+        // An electronic invoice is only corrected with another electronic receipt.
         boolean electronic = issuer.electronic() || sent.isPresent();
         note.number(numbers.next(command.companyId()), ncfs.nextCreditNote(command.companyId(), electronic, today));
         CreditNote saved;
@@ -151,7 +151,7 @@ public class CreditNoteService {
         return loaded(saved);
     }
 
-    /** Vuelve a enviar a la DGII una nota rechazada, con otro e-NCF. No repite sus efectos. */
+    /** Resends a rejected note to the DGII, with another e-NCF. It does not repeat its effects. */
     @Transactional
     public CreditNote resend(long companyId, UUID creditNoteId, LocalDate today) {
         var note = repository.findForUpdate(companyId, creditNoteId).orElseThrow(CreditNoteService::notFound);
@@ -164,7 +164,7 @@ public class CreditNoteService {
         return loaded(repository.saveAndFlush(note));
     }
 
-    /** Las líneas pedidas, con lo que queda por acreditar de cada una comprobado. */
+    /** The requested lines, with what is left to credit of each one checked. */
     private List<CreditNoteLine> lines(CreateCreditNoteCommand command, Invoice invoice, List<CreditNote> previous,
             boolean withoutItbis) {
         Map<Integer, BigDecimal> before = new HashMap<>();
@@ -206,7 +206,7 @@ public class CreditNoteService {
         if (errors.hasErrors()) throw invalid(errors.details());
     }
 
-    /** Solo servicios: no hay nada que devolver al inventario. */
+    /** Services only: there is nothing to return to inventory. */
     private static CreateCreditNoteCommand withoutRestock(CreateCreditNoteCommand c) {
         return new CreateCreditNoteCommand(c.companyId(), c.invoiceId(), c.invoiceVersion(), c.reason(), false, c.lines(),
             c.refund(), c.idempotencyKey());

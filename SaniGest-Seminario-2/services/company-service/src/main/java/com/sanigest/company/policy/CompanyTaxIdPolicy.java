@@ -6,9 +6,9 @@ import com.sanigest.validation.DominicanTaxId;
 import java.util.Optional;
 
 /**
- * Documento fiscal de la empresa, con la misma regla que el de los clientes: una persona jurídica se identifica con
- * RNC; una persona física, con cédula o con RNC si está inscrita. Siempre se comprueba el dígito verificador, porque
- * este documento identifica al emisor en los comprobantes.
+ * The company's fiscal document, with the same rule as the customers': a legal entity is identified with an RNC; a
+ * natural person, with a national ID or with an RNC if they are registered. The check digit is always verified,
+ * because this document identifies the issuer on the receipts.
  */
 public final class CompanyTaxIdPolicy {
 
@@ -17,7 +17,7 @@ public final class CompanyTaxIdPolicy {
 
     private CompanyTaxIdPolicy() {}
 
-    /** Mensaje del error, o vacío si es válido. Sin documento no opina: la obligatoriedad la valida el DTO. */
+    /** The error's message, or empty if it is valid. Without a document it says nothing: the DTO validates that it is required. */
     public static Optional<String> violation(CompanyType type, String taxId) {
         if (DominicanTaxId.normalize(taxId) == null) return Optional.empty();
         if (type == CompanyType.PERSONA_JURIDICA) {

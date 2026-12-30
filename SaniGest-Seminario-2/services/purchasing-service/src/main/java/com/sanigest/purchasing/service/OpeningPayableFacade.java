@@ -21,8 +21,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Saldos iniciales de los proveedores: autoriza <b>fuera</b> de la transacción y delega en {@link OpeningPayableService}.
- * Exige {@code PAYABLES_MANAGE} (OWNER, ADMIN y ACCOUNTANT) y el permiso de lectura de cada tipo, como registrar un pago.
+ * The suppliers' opening balances: it authorizes <b>outside</b> the transaction and delegates to
+ * {@link OpeningPayableService}.
+ * It requires {@code PAYABLES_MANAGE} (OWNER, ADMIN and ACCOUNTANT) and the read permission of each type, like recording
+ * a payment.
  */
 @Component
 public class OpeningPayableFacade {
@@ -59,7 +61,7 @@ public class OpeningPayableFacade {
         service.delete(companyId, purchaseId, readableTypes(companyId, authorization));
     }
 
-    /** Exige {@code PAYABLES_MANAGE} en la misma consulta. */
+    /** It requires {@code PAYABLES_MANAGE} in the same query. */
     private Set<PurchaseType> readableTypes(long companyId, String authorization) {
         var asked = new HashSet<>(Set.of(MANAGE));
         for (var type : PurchaseType.values()) asked.add(type.readPermission().name());

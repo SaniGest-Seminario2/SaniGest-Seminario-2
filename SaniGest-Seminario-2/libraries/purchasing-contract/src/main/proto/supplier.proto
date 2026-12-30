@@ -5,36 +5,37 @@ option java_multiple_files = true;
 
 import "google/protobuf/timestamp.proto";
 
-// Proveedores de una empresa (dominio de compras). Toda operación es delegada: el actor sale del JWT reenviado y la
-// autorización se evalúa en Company Service (CheckPermissions) para company_id. Ver docs/supplier-api.md.
+// A company's suppliers (purchasing domain). Every operation is delegated: the actor comes from the forwarded JWT
+// and authorization is evaluated in Company Service (CheckPermissions) for company_id. See docs/supplier-api.md.
 service SupplierService {
-  // Registra un proveedor en la empresa. Exige SUPPLIERS_CREATE. El documento (RNC o cédula) es opcional y único por
-  // empresa: repetirlo devuelve ALREADY_EXISTS. Operación de escritura: el cliente no debe reintentarla automáticamente.
+  // Registers a supplier in the company. Requires SUPPLIERS_CREATE. The document (RNC or national ID) is optional and
+  // unique per
+  // company: repeating it returns ALREADY_EXISTS. Write operation: the client must not retry it automatically.
   rpc CreateSupplier(CreateSupplierRequest) returns (SupplierResponse);
-  // Listado paginado de los proveedores de la empresa. Exige SUPPLIERS_READ. Solo lectura.
+  // Paginated list of the company's suppliers. Requires SUPPLIERS_READ. Read-only.
   rpc ListSuppliers(ListSuppliersRequest) returns (ListSuppliersResponse);
-  // Ficha de un proveedor. Exige SUPPLIERS_READ. Solo lectura. NOT_FOUND si no existe en esa empresa o si el id no es un
-  // UUID (mismo mensaje).
+  // A supplier's record. Requires SUPPLIERS_READ. Read-only. NOT_FOUND if it does not exist in that company or the id is
+  // not a UUID (same message).
   rpc GetSupplier(GetSupplierRequest) returns (SupplierResponse);
-  // Exige SUPPLIERS_UPDATE. Reemplaza todos los campos editables: uno vacío queda sin valor (o con el valor por defecto
-  // del alta). Concurrencia optimista: si `version` no es la vigente devuelve ALREADY_EXISTS, igual que si el documento
-  // es de otro proveedor de la empresa. Escritura: el cliente no debe reintentarla automáticamente.
+  // Requires SUPPLIERS_UPDATE. Replaces all the editable fields: an empty one is left without a value (or with the
+  // creation default). Optimistic concurrency: if `version` is not the current one it returns ALREADY_EXISTS, as it
+  // does if the document belongs to another supplier of the company. Write: the client must not retry it automatically.
   rpc UpdateSupplier(UpdateSupplierRequest) returns (SupplierResponse);
-  // Alta de varios proveedores a la vez (importación desde Excel). Exige SUPPLIERS_CREATE. Todo o nada: con alguna fila
-  // inválida no registra ninguna. Omite los que ya existen (mismo documento), así que repetirla no duplica.
+  // Creation of several suppliers at once (Excel import). Requires SUPPLIERS_CREATE. All or nothing: with any invalid
+  // row it registers none. It skips those that already exist (same document), so repeating it does not duplicate.
   rpc ImportSuppliers(ImportSuppliersRequest) returns (ImportSuppliersResponse);
 }
 
 enum SupplyType {
-  SUPPLY_TYPE_UNSPECIFIED = 0;                // El servicio asume BOTH
+  SUPPLY_TYPE_UNSPECIFIED = 0;                // The service assumes BOTH
   SUPPLY_TYPE_PRODUCTS = 1;
   SUPPLY_TYPE_SERVICES = 2;
-  SUPPLY_TYPE_BOTH = 3;                       // Productos y servicios
+  SUPPLY_TYPE_BOTH = 3;                       // Products and services
 }
 
-// Categoría principal. Lista fija por ahora; la administración de categorías por empresa queda para después.
+// Main category. Fixed list for now; managing categories per company is left for later.
 enum SupplierCategory {
-  SUPPLIER_CATEGORY_UNSPECIFIED = 0;          // Sin categoría
+  SUPPLIER_CATEGORY_UNSPECIFIED = 0;          // No category
   SUPPLIER_CATEGORY_MATERIALS_AND_SUPPLIES = 1;
   SUPPLIER_CATEGORY_TECHNOLOGY_EQUIPMENT = 2;
   SUPPLIER_CATEGORY_MERCHANDISE = 3;
@@ -45,30 +46,30 @@ enum SupplierCategory {
 }
 
 enum SupplierPaymentTerm {
-  SUPPLIER_PAYMENT_TERM_UNSPECIFIED = 0;      // El servicio asume CASH
+  SUPPLIER_PAYMENT_TERM_UNSPECIFIED = 0;      // The service assumes CASH
   SUPPLIER_PAYMENT_TERM_CASH = 1;
   SUPPLIER_PAYMENT_TERM_CREDIT = 2;
   SUPPLIER_PAYMENT_TERM_BOTH = 3;
 }
 
 enum SupplierStatus {
-  SUPPLIER_STATUS_UNSPECIFIED = 0;            // El servicio asume ACTIVE
+  SUPPLIER_STATUS_UNSPECIFIED = 0;            // The service assumes ACTIVE
   SUPPLIER_STATUS_ACTIVE = 1;
   SUPPLIER_STATUS_INACTIVE = 2;
 }
 
 enum SupplierSort {
-  SUPPLIER_SORT_UNSPECIFIED = 0;              // El servicio asume NAME_ASC
+  SUPPLIER_SORT_UNSPECIFIED = 0;              // The service assumes NAME_ASC
   SUPPLIER_SORT_NAME_ASC = 1;
   SUPPLIER_SORT_CREATED_AT_DESC = 2;
 }
 
-// SENSIBLE: datos de contacto (documento, persona de contacto, correo, teléfono, dirección). No registrar ni usar su
-// toString(). Los textos opcionales vacíos equivalen a "sin valor". El actor nunca viaja en el mensaje.
+// SENSITIVE: contact data (document, contact person, email, phone number, address). Do not log it or use its
+// toString(). Empty optional texts mean "no value". The actor never travels in the message.
 message CreateSupplierRequest {
   int64 company_id = 1;
-  string name = 2;                            // Nombre comercial o razón social
-  string tax_id = 3;                          // RNC o cédula, con o sin guiones; opcional
+  string name = 2;                            // Trade name or legal name
+  string tax_id = 3;                          // RNC or national ID, with or without dashes; optional
   string contact_name = 4;
   string phone = 5;
   string email = 6;
@@ -76,7 +77,7 @@ message CreateSupplierRequest {
   SupplyType supply_type = 8;
   SupplierCategory category = 9;
   SupplierPaymentTerm payment_term = 10;
-  int32 credit_term_days = 11;                // 15, 30, 60 o 90 con CREDIT/BOTH; 0 = sin plazo (obligatorio con CASH)
+  int32 credit_term_days = 11;                // 15, 30, 60 or 90 with CREDIT/BOTH; 0 = no term (required with CASH)
   SupplierStatus status = 12;
   string notes = 13;
 }
@@ -86,75 +87,75 @@ message GetSupplierRequest {
   string supplier_id = 2;                     // UUID
 }
 
-// SENSIBLE: datos de contacto.
+// SENSITIVE: contact data.
 message UpdateSupplierRequest {
   string supplier_id = 1;                     // UUID
-  int64 version = 2;                          // La leída en SupplierResponse.version
-  CreateSupplierRequest supplier = 3;         // Mismos campos, valores por defecto y reglas que el alta
+  int64 version = 2;                          // The one read in SupplierResponse.version
+  CreateSupplierRequest supplier = 3;         // Same fields, default values and rules as creation
 }
 
-// SENSIBLE: datos de contacto.
+// SENSITIVE: contact data.
 message SupplierResponse {
   string id = 1;                              // UUID
   int64 company_id = 2;
   string name = 3;
-  string tax_id = 4;                          // Solo dígitos; vacío si no tiene
+  string tax_id = 4;                          // Digits only; empty if they have none
   string contact_name = 5;
   string phone = 6;
   string email = 7;
   string address = 8;
   SupplyType supply_type = 9;
-  SupplierCategory category = 10;             // UNSPECIFIED si no tiene
+  SupplierCategory category = 10;             // UNSPECIFIED if it has none
   SupplierPaymentTerm payment_term = 11;
-  int32 credit_term_days = 12;                // 0 si es de contado
+  int32 credit_term_days = 12;                // 0 if it is cash
   SupplierStatus status = 13;
   string notes = 14;
-  string created_by = 15;                     // UUID interno del usuario (User Service)
+  string created_by = 15;                     // Internal UUID of the user (User Service)
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp updated_at = 17;
-  int64 version = 18;                         // Bloqueo optimista; 0 al crearlo
-  string outstanding_balance = 19;            // Lo que se le debe (Cuentas por pagar); vacío sin PAYABLES_READ y en el alta
+  int64 version = 18;                         // Optimistic lock; 0 on creation
+  string outstanding_balance = 19;            // What is owed to them (Accounts payable); empty without PAYABLES_READ and on creation
 }
 
-// SENSIBLE: datos de contacto.
+// SENSITIVE: contact data.
 message ImportSuppliersRequest {
-  int64 company_id = 1;                       // Manda sobre el company_id de cada fila
-  repeated CreateSupplierRequest rows = 2;    // Entre 1 y 100
-  bool validate_only = 3;                     // Comprueba sin registrar nada
+  int64 company_id = 1;                       // Takes precedence over each row's company_id
+  repeated CreateSupplierRequest rows = 2;    // Between 1 and 100
+  bool validate_only = 3;                     // Checks without recording anything
 }
 
 message ImportSuppliersResponse {
-  int32 new_count = 1;                        // Registrados; con validate_only, los que se registrarían
-  repeated int32 existing_rows = 2;           // Posición (base 0) de los omitidos porque ya existían
+  int32 new_count = 1;                        // Recorded; with validate_only, the ones that would be recorded
+  repeated int32 existing_rows = 2;           // Position (0-based) of those skipped because they already existed
 }
 
 message ListSuppliersRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  // Opcional (máx. 100): nombre, persona de contacto, teléfono, documento (con o sin guiones) o categoría (por su
-  // nombre en español, p. ej. "mantenimiento").
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  // Optional (max. 100): name, contact person, phone number, document (with or without dashes) or category (by
+  // its Spanish name, e.g. "mantenimiento").
   string query = 4;
-  SupplierStatus status = 5;                  // UNSPECIFIED = todos
+  SupplierStatus status = 5;                  // UNSPECIFIED = all of them
   SupplierSort sort = 6;
 }
 
-// SENSIBLE: datos de contacto. Fila del listado: sin correo, dirección ni observaciones.
+// SENSITIVE: contact data. List row: no email, address or remarks.
 message SupplierSummary {
   string id = 1;                              // UUID
   string name = 2;
-  string tax_id = 3;                          // Solo dígitos; vacío si no tiene
+  string tax_id = 3;                          // Digits only; empty if they have none
   string contact_name = 4;
   string phone = 5;
-  SupplierCategory category = 6;              // UNSPECIFIED si no tiene
+  SupplierCategory category = 6;              // UNSPECIFIED if it has none
   SupplierPaymentTerm payment_term = 7;
   SupplierStatus status = 8;
-  // Saldo de sus compras registradas a crédito, de los tipos que el usuario puede leer; vacío sin PAYABLES_READ.
+  // Balance of its purchases recorded on credit, of the types the user can read; empty without PAYABLES_READ.
   string outstanding_balance = 9;
 }
 
 message PageInfo {
-  int32 page = 1;                             // base 0
+  int32 page = 1;                             // 0-based
   int32 size = 2;
   int64 total_elements = 3;
   int32 total_pages = 4;

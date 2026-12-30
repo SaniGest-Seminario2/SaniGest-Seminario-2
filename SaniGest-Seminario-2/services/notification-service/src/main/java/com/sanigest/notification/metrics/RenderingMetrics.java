@@ -10,9 +10,9 @@ import org.springframework.stereotype.Component;
 import com.sanigest.notification.enums.RenderingFailure;
 
 /**
- * Métricas de preparación de correos. Etiquetas acotadas: {@code notificationType}, {@code templateKey},
- * {@code templateVersion}, {@code errorCategory} ({@link RenderingFailure}) y {@code result}. Nunca notificationId,
- * eventId, correo, token, enlace ni nombre de empresa.
+ * Metrics of email preparation. Bounded labels: {@code notificationType}, {@code templateKey},
+ * {@code templateVersion}, {@code errorCategory} ({@link RenderingFailure}) and {@code result}. Never
+ * notificationId, eventId, email, token, link or company name.
  * <ul>
  *   <li>{@code sanigest.notification.template.render.success{notificationType,templateKey,templateVersion}}</li>
  *   <li>{@code sanigest.notification.template.render.failure{notificationType,errorCategory}}</li>

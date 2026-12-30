@@ -8,8 +8,8 @@ import jakarta.persistence.Table;
 import java.util.UUID;
 
 /**
- * Movimiento conciliado con una línea del estado de cuenta. Uno por cuenta y movimiento: una transferencia entre dos bancos
- * propios se concilia una vez en cada uno. {@link Movement} no es una tabla, así que no hay clave foránea hacia él.
+ * Movement reconciled with a statement line. One per account and movement: a transfer between two of the company's own
+ * banks is reconciled once in each. {@link Movement} is not a table, so there is no foreign key to it.
  */
 @Entity
 @Table(name = "reconciled_movements")

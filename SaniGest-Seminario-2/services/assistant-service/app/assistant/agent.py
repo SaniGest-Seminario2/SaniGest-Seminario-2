@@ -1,7 +1,7 @@
-"""Bucle modelo -> herramientas -> modelo con la API de Claude.
+"""Model -> tools -> model loop with the Claude API.
 
-El modelo decide qué consultar; el código decide qué puede consultar. Cada herramienta pedida se comprueba contra las
-permitidas aunque el modelo invente un nombre, y los enlaces y las sugerencias los arma el servicio.
+The model decides what to query; the code decides what it can query. Each requested tool is checked against the
+allowed ones even if the model makes up a name, and the service builds the links and the suggestions.
 """
 
 import asyncio
@@ -59,7 +59,7 @@ _RETRY_TEXT = "Escribiste una llamada en lugar de hacerla. Haz la llamada, o res
 
 
 class ModelUnavailable(Exception):
-    """Sin configurar, o el proveedor de IA no respondió."""
+    """Not configured, or the AI provider did not answer."""
 
 
 class ReportArgs(Args):
@@ -89,8 +89,8 @@ class _State:
     outcome: str = ANSWERED
     topic: str | None = None
     links: list[Link] = field(default_factory=list)
-    figures: set[Decimal] = field(default_factory=set)  # importes que la respuesta puede afirmar
-    asked: set[Decimal] = field(default_factory=set)  # los que escribió el usuario: valen si se consultó algo
+    figures: set[Decimal] = field(default_factory=set)  # amounts the answer may state
+    asked: set[Decimal] = field(default_factory=set)  # the ones the user wrote: valid if something was queried
     consulted: bool = False
 
 
@@ -106,7 +106,7 @@ def _definitions(tools: Sequence[Tool]) -> list[dict[str, Any]]:
 
 
 def _plain(text: str) -> str:
-    """El panel muestra texto plano: quita las negritas y los títulos de Markdown que el modelo añada igualmente."""
+    """The panel shows plain text: it removes the Markdown bold and headings the model may add anyway."""
     return re.sub(r"^#{1,6} +", "", re.sub(r"\*\*(.+?)\*\*", r"\1", text), flags=re.MULTILINE).strip()
 
 
@@ -117,12 +117,12 @@ _TOOL_SENTENCE = re.compile(rf"[^.\n]*{_TOOL_NAME.pattern}[^.\n]*\.?")
 
 
 def _is_call(text: str) -> bool:
-    """Un modelo pequeño a veces escribe la llamada a la herramienta en lugar de hacerla."""
+    """A small model sometimes writes the tool call instead of making it."""
     return bool(re.match(r"(?:```\w*\s*)?\[?\s*\{", text))
 
 
 def _after_fallback(content: Sequence[Any]) -> tuple[list[Any], list[Any]]:
-    """Qué devolver a la API y qué bloques ejecutar. De lo anterior a un relevo de modelo solo queda el texto."""
+    """What to return to the API and which blocks to run. Only the text is left of what came before a model fallback."""
     last = max((i for i, b in enumerate(content) if b.type == "fallback"), default=-1)
     return [*(b for b in content[:last + 1] if b.type in ("text", "fallback")), *content[last + 1:]], [
         b for b in content[last + 1:] if b.type == "tool_use"]
@@ -134,7 +134,7 @@ class Agent:
         self._backends = backends
         self._client = client
         if client is None and settings.base_url:
-            # La clave real nunca se envía a un servidor que no es el de Claude.
+            # The real key is never sent to a server that is not Claude's.
             self._client = anthropic.AsyncAnthropic(api_key="local", base_url=settings.base_url)
         elif client is None and settings.anthropic_api_key:
             self._client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
@@ -165,7 +165,7 @@ class Agent:
         except anthropic.APIConnectionError as e:
             raise ModelUnavailable(type(e).__name__) from None
 
-        # Sin el texto de la pregunta: basta para saber qué se pide y no se puede responder, y con qué rol.
+        # Without the question's text: it is enough to know what is asked and cannot be answered, and with which role.
         log.info("Pregunta atendida: outcome=%s, topic=%s, role=%s, tools=%s", state.outcome, state.topic or "-",
                  access.role, state.calls)
         suggestions = [] if state.outcome == ANSWERED else catalog.alternatives(access, state.topic)
@@ -194,7 +194,7 @@ class Agent:
                 raw = _plain("\n".join(b.text for b in content if b.type == "text"))
                 if not raw:
                     raise ModelUnavailable(f"respuesta vacía ({response.stop_reason})")
-                # «Puedes usar detalle_de_cuenta_por_cobrar»: esa frase no le sirve al usuario.
+                # «Puedes usar detalle_de_cuenta_por_cobrar»: that sentence is no use to the user.
                 text = raw if _is_call(raw) else _TOOL_SENTENCE.sub("", raw).strip()
                 problem = self._problem(state, text)
                 if problem is None:
@@ -217,7 +217,7 @@ class Agent:
 
     @staticmethod
     def _problem(state: _State, text: str) -> tuple[str, str, str] | None:
-        """Si un texto no se puede mostrar: el motivo para el log (sin citarlo), el aviso al modelo y qué decir."""
+        """If a text cannot be shown: reason for the log (without quoting it), the notice to the model and the reply."""
         if not text or _is_call(text):
             reason = re.search(rf'{_REPORT}.*?"motivo"\s*:\s*"(\w+)"', text, re.DOTALL)
             if reason and reason[1] in _REASONS:
@@ -233,16 +233,16 @@ class Agent:
 
     async def _create(self, tools: list[dict], system: str, messages: list[dict], final: bool):
         if self._settings.base_url:
-            # Ollama no admite tool_choice, caché ni relevo de modelo: la última vuelta va sin herramientas.
+            # Ollama does not support tool_choice, caching or model fallback: the last round goes without tools.
             return await self._client.beta.messages.create(
                 model=self._settings.model, max_tokens=self._settings.max_tokens, system=system,
                 tools=[] if final else tools, messages=messages, thinking={"type": "disabled"})
         extra: dict[str, Any] = {}
-        # Si las protecciones del modelo rechazan por error una pregunta, la atiende otro modelo en la misma llamada.
-        if not self._settings.model.startswith("claude-haiku"):  # Haiku no lo admite
+        # If the model's safeguards reject a question by mistake, another model handles it in the same call.
+        if not self._settings.model.startswith("claude-haiku"):  # Haiku does not support it
             extra = {"betas": [_FALLBACK_BETA], "fallbacks": "default"}
         if final:
-            extra["tool_choice"] = {"type": "none"}  # última vuelta: responder con lo que ya se consultó
+            extra["tool_choice"] = {"type": "none"}  # last round: answer with what was already queried
         return await self._client.beta.messages.create(
             model=self._settings.model, max_tokens=self._settings.max_tokens, system=system, tools=tools,
             messages=messages, output_config={"effort": self._settings.effort}, cache_control={"type": "ephemeral"},
@@ -269,7 +269,7 @@ class Agent:
         except ValidationError as e:
             return {"error": "; ".join(f"{'.'.join(map(str, p['loc']))}: {p['msg']}" for p in e.errors())}, True
         except BackendDenied:
-            # Los permisos cambiaron a mitad de la pregunta, o el servicio es más estricto que el catálogo.
+            # The permissions changed halfway through the question, or the service is stricter than the catalog.
             state.outcome, state.topic = NO_PERMISSION, state.tools[name].topic
             return {"error": "Sin permiso para ver esta información"}, True
         except BackendNotFound:

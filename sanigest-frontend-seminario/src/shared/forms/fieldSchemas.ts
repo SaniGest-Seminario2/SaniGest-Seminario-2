@@ -4,22 +4,22 @@ import { translator } from '@/shared/i18n'
 const t = translator('common')
 
 /**
- * Esquemas de campo compartidos entre formularios (clientes, proveedores…), con los mismos textos que el backend.
- * Todos aceptan el campo vacío: la obligatoriedad la decide cada formulario.
+ * Field schemas shared among forms (customers, suppliers…), with the same texts as the backend.
+ * They all accept the empty field: each form decides whether it is required.
  */
-/** Regla de `CustomerPolicy` y `SupplierPolicy`: a quien compra o vende a crédito hay que poder contactarlo. */
+/** Rule of `CustomerPolicy` and `SupplierPolicy`: whoever buys or sells on credit must be reachable. */
 export const CREDIT_CONTACT_REQUIRED = t('creditContactRequired')
 export const CREDIT_CONTACT_HINT = t('creditContactHint')
 export const REQUIRED = t('required')
 export const maxLengthMessage = (n: number) => t('maxLength', { max: n })
 
-/** Documento fiscal: mismos textos en empresa, clientes y proveedores. */
+/** Tax document: same texts in company, customers and suppliers. */
 export const RNC_MESSAGE = t('invalidRnc')
 export const TAX_ID_MESSAGE = t('invalidTaxId')
 
 /**
- * Portado de `DominicanPhone.java`: local de 10 dígitos (809, 829 u 849) o, con `+`, internacional. Un número
- * extranjero sin `+` se rechaza porque casi siempre es un error de tecleo.
+ * Ported from `DominicanPhone.java`: local with 10 digits (809, 829 or 849) or, with `+`, international. A
+ * foreign number without `+` is rejected because it is almost always a typing error.
  */
 export const PHONE_PATTERN = new RegExp(
   '^(?:(?:1[ -]?)?(?:\\(8[024]9\\)|8[024]9)[ -]?[0-9]{3}[ -]?[0-9]{4}'

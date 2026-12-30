@@ -2,6 +2,6 @@ package com.sanigest.gateway.dtos;
 
 import java.util.List;
 
-/** Notas de un registro, de la primera a la última, y lo recibido que aún se puede devolver al proveedor. */
+/** A record's notes, from first to last, and what was received that can still be returned to the supplier. */
 public record SupplierNotesBody(String purchaseId, long purchaseVersion, List<SupplierNoteBody> notes,
         List<ReceptionBody.Line> returnable) {}

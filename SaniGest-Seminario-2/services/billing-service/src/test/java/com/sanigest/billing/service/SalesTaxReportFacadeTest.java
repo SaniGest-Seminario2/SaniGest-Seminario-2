@@ -37,7 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Quién ve y quién descarga el 607 y el 608, y cuándo no hay archivo. */
+/** Who sees and who downloads the 607 and the 608, and when there is no file. */
 class SalesTaxReportFacadeTest {
 
     private static final String TOKEN = "Bearer t";
@@ -48,7 +48,7 @@ class SalesTaxReportFacadeTest {
     private final SalesTaxReportService service = mock(SalesTaxReportService.class);
     private final SalesIt1Service it1 = mock(SalesIt1Service.class);
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);
-    /** 31 de diciembre a las 22:00 en Santo Domingo: en UTC ya es enero. */
+    /** December 31 at 22:00 in Santo Domingo: in UTC it is already January. */
     private final SalesTaxReportFacade facade = new SalesTaxReportFacade(permissions, companies, service, it1, users,
         new BusinessCalendar(Clock.fixed(Instant.parse("2027-01-01T02:00:00Z"), ZoneOffset.UTC)));
 

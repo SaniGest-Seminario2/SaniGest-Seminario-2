@@ -47,8 +47,8 @@ import com.sanigest.notification.metrics.InboxMetrics;
 import com.sanigest.notification.validation.EventValidator;
 
 /**
- * Lógica de {@link InboxEventService} con repositorios simulados y reloj fijo. Las garantías transaccionales y de
- * concurrencia se prueban contra PostgreSQL en {@code InboxEventServiceIntegrationTest}.
+ * Logic of {@link InboxEventService} with mock repositories and a fixed clock. The transactional and concurrency
+ * guarantees are tested against PostgreSQL in {@code InboxEventServiceIntegrationTest}.
  */
 class InboxEventServiceTest {
 
@@ -317,7 +317,7 @@ class InboxEventServiceTest {
     void collaboratorsAreOnlyLocalPersistenceNoSmtpCryptoOrRemoteClients() {
         Set<Class<?>> allowed = Set.of(InboxEventRepository.class, RejectedKafkaMessageRepository.class, List.class,
             Clock.class, NotificationRepository.class, NotificationPayloadRepository.class, InboxMetrics.class,
-            // Solo JdbcClient sobre Notification DB (cierres y supersesión de invitaciones).
+            // Only JdbcClient on Notification DB (closes and supersession of invitations).
             com.sanigest.notification.repository.InvitationObsolescenceRepository.class);
         for (Class<?> type : List.of(InboxEventService.class, CompanyInvitationEventHandler.class,
                 com.sanigest.notification.handlers.CompanyInvitationClosedEventHandler.class)) {
@@ -327,7 +327,7 @@ class InboxEventServiceTest {
                 }
             }
         }
-        // El handler no toca ninguna API de cifrado: verificado en protectedDataKeepsEncryptedTokenExactlyAndNoPlainToken.
+        // The handler touches no encryption API: verified in protectedDataKeepsEncryptedTokenExactlyAndNoPlainToken.
         assertTrue(Arrays.stream(IncomingEventHandler.class.getMethods()).noneMatch(m -> m.getName().contains("send")));
     }
 }

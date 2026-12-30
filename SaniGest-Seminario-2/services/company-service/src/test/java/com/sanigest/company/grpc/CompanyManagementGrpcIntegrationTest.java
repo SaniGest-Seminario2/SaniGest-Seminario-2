@@ -92,9 +92,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * RPC de consulta y administración extremo a extremo por gRPC: JWT validado otra vez en Company Service, actor resuelto
- * por User Service (UUID interno, nunca el sub ni un campo del mensaje), validación de forma, RBAC, códigos gRPC,
- * propagación de la correlación y PostgreSQL real.
+ * Query and administration RPCs end to end over gRPC: JWT validated again in Company Service, actor resolved by User
+ * Service (internal UUID, never the sub or a message field), form validation, RBAC, gRPC codes, correlation propagation
+ * and a real PostgreSQL.
  */
 @Testcontainers
 @DataJpaTest(properties = {
@@ -138,7 +138,7 @@ class CompanyManagementGrpcIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
 
     private final Map<String, UserResponse> users = new ConcurrentHashMap<>();
-    /** Simula User Service caído solo para GetUserProfiles (GetCurrentUser sigue respondiendo). */
+    /** Simulates User Service down only for GetUserProfiles (GetCurrentUser keeps responding). */
     private volatile boolean profilesUnavailable;
     private final List<AutoCloseable> resources = new ArrayList<>();
     private ValidatorFactory validation;
@@ -255,7 +255,7 @@ class CompanyManagementGrpcIntegrationTest {
             call(owner, client::suspendMember, target).getStatus());
         assertEquals(MembershipStatus.MEMBERSHIP_STATUS_ACTIVE,
             call(owner, client::reactivateMember, target).getStatus());
-        // El propio miembro no puede administrarse ni elevarse.
+        // The member can neither manage nor elevate themselves.
         assertEquals(Status.Code.PERMISSION_DENIED,
             failure(cashier, client::updateMemberRole, UpdateMemberRoleRequest.newBuilder()
                 .setCompanyId(company.getId()).setUserId(cashier.id.toString()).setRole(CompanyRole.COMPANY_ROLE_ADMIN).build())
@@ -300,7 +300,7 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(0, none.getMembersCount());
         assertEquals(0, none.getPage().getTotalElements());
 
-        // Sin MEMBERS_READ no se busca (ni se consulta User Service).
+        // Without MEMBERS_READ there is no search (nor is User Service queried).
         var outsider = user("outsider");
         assertEquals(Status.Code.PERMISSION_DENIED, failure(outsider, client::listMembers,
             ListMembersRequest.newBuilder().setCompanyId(company.getId()).setQuery("marta").build()).getCode());
@@ -384,15 +384,15 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(admin.id.toString(), company2.getOwnerId());
     }
 
-    // --- Utilidades ---------------------------------------------------------------------------------------------
+    // --- Utilities ---------------------------------------------------------------------------------------------
 
     @FunctionalInterface
     private interface Rpc<Q, R> {
         void invoke(Q request, String authorization, StreamObserver<R> observer);
     }
 
-    /** checkPermissions tiene una variante bloqueante y otra asíncrona: el tipo destino elige la asíncrona. */
-    // --- Configuración de la empresa -------------------------------------------------------------------------
+    /** checkPermissions has a blocking and an asynchronous variant: the target type picks the asynchronous one. */
+    // --- Company settings -------------------------------------------------------------------------
 
     private static UpdateCompanySettingsRequest.Builder settingsRequest(long companyId, long version) {
         return UpdateCompanySettingsRequest.newBuilder().setCompanyId(companyId).setVersion(version)
@@ -446,12 +446,12 @@ class CompanyManagementGrpcIntegrationTest {
             GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build());
         assertEquals(saved, read);
 
-        // Otra pestaña con la versión vieja: 409 sin aplicar nada.
+        // Another tab with the old version: 409 without applying anything.
         var stale = failure(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
             .setInventory(InventorySettings.newBuilder().setLowStockAlert(false)).build());
         assertEquals(Status.Code.ALREADY_EXISTS, stale.getCode());
 
-        // Guardar sin cambios no sube la versión ni audita.
+        // Saving without changes neither raises the version nor audits.
         assertEquals(1, call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 1).build()).getVersion());
 
         var changed = call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 1)
@@ -482,7 +482,7 @@ class CompanyManagementGrpcIntegrationTest {
         assertTrue(closed.getEvents(0).getClosed());
         assertFalse(closed.getEvents(0).getActorName().isBlank());
         assertEquals(closed.getClosedThrough(), call(owner, checkPermissions(), check).getClosedThrough());
-        // Quien no es miembro no se entera de nada.
+        // Whoever is not a member finds out nothing.
         assertEquals("", call(user("stranger"), checkPermissions(), check).getClosedThrough());
 
         profilesUnavailable = true;
@@ -577,7 +577,7 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(1, call(accountant, client::getCompanySettings, get).getVersion());
         assertEquals(Status.Code.PERMISSION_DENIED,
             failure(accountant, client::updateCompanySettings, settingsRequest(company.getId(), 1).build()).getCode());
-        // Cualquier miembro la lee (los formularios usan sus valores); solo OWNER y ADMIN la cambian.
+        // Any member reads it (the forms use its values); only OWNER and ADMIN change it.
         assertEquals(1, call(cashier, client::getCompanySettings, get).getVersion());
         assertEquals(Status.Code.PERMISSION_DENIED,
             failure(cashier, client::updateCompanySettings, settingsRequest(company.getId(), 1).build()).getCode());
@@ -599,7 +599,7 @@ class CompanyManagementGrpcIntegrationTest {
         var get = GetInvoiceSenderRequest.newBuilder().setCompanyId(company.getId()).build();
         Rpc<GetInvoiceSenderRequest, InvoiceSenderResponse> sender = client::getInvoiceSender;
 
-        // Sin configuración guardada: nombre comercial y envío desactivado.
+        // Without saved settings: trade name and sending turned off.
         var defaults = call(cashier, sender, get);
         assertEquals("Comercial del Caribe", defaults.getDisplayName());
         assertEquals("contacto@example.com", defaults.getEmail());

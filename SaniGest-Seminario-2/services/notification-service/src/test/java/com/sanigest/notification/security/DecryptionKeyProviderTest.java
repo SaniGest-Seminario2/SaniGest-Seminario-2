@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import com.sanigest.notification.enums.DecryptionFailure;
 import com.sanigest.notification.exceptions.InvitationDecryptionException;
 
-/** §29: proveedor de claves. Solo claves SINTÉTICAS de prueba; nada depende de claves locales del desarrollador. */
+/** §29: key provider. Only SYNTHETIC test keys; nothing depends on the developer's local keys. */
 class DecryptionKeyProviderTest {
 
     static final SecretKey V1 = testKey(0);
@@ -65,7 +65,7 @@ class DecryptionKeyProviderTest {
         var e = assertThrows(InvitationDecryptionException.class, () -> p.resolveDecryptionKey("invitation-key-v1"));
         assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, e.failure());
         assertTrue(e.retryable(), "una clave aún no provisionada puede corregirse operativamente");
-        // Sin efectos: no se añadió ninguna clave nueva ni se cambió la existente.
+        // Without effects: no new key was added nor was the existing one changed.
         assertEquals(List.of("invitation-key-v2"), List.copyOf(p.authorizedKeyIds()));
         assertArrayEquals(V2.getEncoded(), p.resolveDecryptionKey("invitation-key-v2").getEncoded());
         assertThrows(UnsupportedOperationException.class, () -> p.authorizedKeyIds().add("x"));
@@ -84,7 +84,7 @@ class DecryptionKeyProviderTest {
             {"", base64(V1), ""},
             {null, base64(V1), ""},
             {"clave con espacios", base64(V1), ""},
-            // Previa mal formada: la configuración completa se invalida, también la clave válida.
+            // Malformed earlier key: the whole configuration is invalidated, the valid key too.
             {"invitation-key-v2", base64(V2), "invitation-key-v1"},
             {"invitation-key-v2", base64(V2), "invitation-key-v1:" + shortKey},
             {"invitation-key-v2", base64(V2), "invitation-key-v1:%%%"},
@@ -119,8 +119,8 @@ class DecryptionKeyProviderTest {
 
     @Test
     void tc08KeyAlgorithmIsAlwaysAes256() {
-        // El proveedor solo construye claves AES de 32 bytes; una clave de otro algoritmo devuelta por un proveedor
-        // futuro la rechaza el descifrado (ver InvitationTokenDecryptionServiceTest).
+        // The provider only builds 32-byte AES keys; a key of another algorithm returned by a future provider is
+        // rejected by the decryption (see InvitationTokenDecryptionServiceTest).
         var key = provider("invitation-key-v1", base64(V1), "").resolveDecryptionKey("invitation-key-v1");
         assertEquals("AES", key.getAlgorithm());
         assertEquals(32, key.getEncoded().length);
@@ -134,7 +134,7 @@ class DecryptionKeyProviderTest {
         assertTrue(p.authorizedKeyIds().isEmpty());
         var e = assertThrows(InvitationDecryptionException.class, () -> p.resolveDecryptionKey("invitation-key-v1"));
         assertEquals(DecryptionFailure.KEY_PROVIDER_UNAVAILABLE, e.failure());
-        // Deshabilitado tampoco exige claves.
+        // Disabled, it does not require keys either.
         assertEquals(State.DISABLED, ConfiguredDecryptionKeyProvider.from(
             new InvitationDecryptionProperties(false, null, null, null)).state());
     }

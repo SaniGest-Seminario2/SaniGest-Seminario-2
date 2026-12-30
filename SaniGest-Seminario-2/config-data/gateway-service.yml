@@ -1,7 +1,7 @@
 server:
   port: ${PORT:8082}
 
-# Primera barrera JWT (los servicios vuelven a validar). Mismo issuer y JWKS que user/company-service.
+# First JWT barrier (the services validate again). Same issuer and JWKS as user/company-service.
 spring:
   security:
     oauth2:
@@ -11,20 +11,20 @@ spring:
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
           jws-algorithms: RS256
 
-# Audiencia obligatoria de los access tokens de usuario (mapper sanigest-api-audience del realm).
+# Required audience of the user access tokens (the realm's sanigest-api-audience mapper).
 sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
-    # El secreto no tiene valor por defecto: sin GATEWAY_SERVICE_CLIENT_SECRET el servicio no arranca.
+    # This service's own client credentials (confidential Keycloak client, not shared).
+    # The secret has no default value: without GATEWAY_SERVICE_CLIENT_SECRET the service does not start.
     service-client:
       client-id: ${GATEWAY_SERVICE_CLIENT_ID:sanigest-gateway-service}
       client-secret: ${GATEWAY_SERVICE_CLIENT_SECRET}
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
-# Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
-# sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.
+# gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
+# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}
@@ -32,13 +32,14 @@ sanigest:
       private-key: ${GRPC_TLS_PRIVATE_KEY:}
       trust-certificates: ${GRPC_TLS_TRUST_CERTIFICATES:}
 
-# Origenes de navegador permitidos (frontend Vite en el puerto 3000). Lista separada por comas, sin comodines.
+# Allowed browser origins (Vite frontend on port 3000). Comma-separated list, no wildcards.
 gateway:
   cors:
     allowed-origins: ${GATEWAY_CORS_ALLOWED_ORIGINS:http://localhost:3000}
 
-  # Limite de solicitudes por usuario autenticado (ratelimit/RateLimitWebFilter). Fail-open: si Redis cae o tarda mas
-  # que el timeout, la solicitud sigue; por eso Redis no forma parte de readiness. 429 con Retry-After al superarlo.
+  # Request limit per authenticated user (ratelimit/RateLimitWebFilter). Fail-open: if Redis goes down or takes
+  # longer than the timeout, the request goes on; that is why Redis is not part of readiness. 429 with Retry-After
+  # when exceeded.
   rate-limit:
     enabled: ${GATEWAY_RATE_LIMIT_ENABLED:false}
     requests: ${GATEWAY_RATE_LIMIT_REQUESTS:300}
@@ -58,9 +59,9 @@ eureka:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
 
-# Sin rutas proxy ni discovery locator: no se reenvia ninguna ruta /actuator a otros servicios.
-# Readiness solo con el estado propio: los destinos gRPC son estaticos y sus canales se conectan bajo demanda, asi que
-# una caida de User/Company Service, Eureka o Config Server no debe sacar de servicio al gateway (fallo en cascada).
+# No proxy routes or discovery locator: no /actuator path is forwarded to other services.
+# Readiness with its own state only: the gRPC targets are static and their channels connect on demand, so an outage of
+# User/Company Service, Eureka or Config Server must not take the gateway out of service (cascading failure).
 management:
   endpoints:
     web:
@@ -111,7 +112,7 @@ analytics:
     target: ${ANALYTICS_GRPC_TARGET:localhost:50057}
     timeout: ${ANALYTICS_GRPC_TIMEOUT:10s}
 
-# El asistente consulta varios servicios y a la IA antes de responder: necesita más tiempo que el resto.
+# The assistant queries several services and the AI before answering: it needs more time than the rest.
 assistant:
   grpc:
     target: ${ASSISTANT_GRPC_TARGET:localhost:50058}

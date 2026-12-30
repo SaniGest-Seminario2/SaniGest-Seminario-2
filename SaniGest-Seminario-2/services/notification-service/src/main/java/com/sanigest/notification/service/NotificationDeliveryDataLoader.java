@@ -16,9 +16,9 @@ import com.sanigest.notification.enums.RenderingFailure;
 import com.sanigest.notification.exceptions.NotificationRenderingException;
 
 /**
- * Carga, en una transacción de <b>solo lectura</b> y corta (5 s), los datos que necesita un renderer y los copia en un
- * {@link NotificationDeliveryData}. Ninguna entidad sale de la transacción y no se modifica nada. El descifrado y el
- * renderizado ocurren después, sin transacción abierta.
+ * Loads, in a short (5 s) <b>read-only</b> transaction, the data a renderer needs and copies it into a
+ * {@link NotificationDeliveryData}. No entity leaves the transaction and nothing is modified. Decryption and rendering
+ * happen afterwards, without an open transaction.
  */
 @Component
 public class NotificationDeliveryDataLoader {

@@ -39,7 +39,7 @@ public final class PlatformRestMapper {
             s.getFinishedTrials(), s.getConvertedTrials(), s.getEndingTrials(), s.getFailedRenewals());
     }
 
-    /** {@code invoices}: emitidas en el mes por empresa; vacío si no se pudieron consultar. */
+    /** {@code invoices}: issued in the month per company; empty if they could not be queried. */
     public static PageBody<Company> companies(ListPlatformCompaniesResponse r, Optional<Map<Long, Integer>> invoices) {
         return page(r.getCompaniesList().stream().map(c -> company(c, invoices)).toList(), r.getPage());
     }

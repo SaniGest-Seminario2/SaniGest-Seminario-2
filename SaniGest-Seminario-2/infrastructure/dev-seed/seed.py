@@ -1,14 +1,15 @@
-"""Datos de demo para desarrollo local: se ejecuta solo con ``docker compose up`` (servicio ``dev-seed`` de
-``compose.override.yml``, que producción no carga porque usa ``-f compose.yml -f compose.prod.yml``).
+"""Demo data for local development: it runs by itself with ``docker compose up`` (the ``dev-seed`` service in
+``compose.override.yml``, which production does not load because it uses ``-f compose.yml -f compose.prod.yml``).
 
-1. En Keycloak (API de administración): un cliente público ``sanigest-dev-seeder`` con *direct grants* y los usuarios de demo
-   con el correo ya verificado. Solo existen en local.
-2. Por el gateway, y cada cosa con el usuario a quien le toca: la empresa, su configuración y su equipo, los saldos iniciales y
-   lo que pasó cada día según ``plan.py``. Cada servicio guarda lo suyo con sus reglas (números, NCF, stock, saldos) y
-   analítica se llena por los eventos.
+1. In Keycloak (administration API): a public client ``sanigest-dev-seeder`` with *direct grants* and the demo users with their
+   email already verified. They only exist locally.
+2. Through the gateway, and each thing with the user responsible for it: the company, its settings and its team, the opening
+   balances and what happened each day according to ``plan.py``. Each service stores its own data with its own rules (numbers,
+   NCF, stock, balances) and
+   analytics is filled by the events.
 
-Idempotente e incremental: cada documento lleva una ``Idempotency-Key`` derivada de su fecha, y en los arranques siguientes
-solo se completan los días desde la última factura. Solo usa la biblioteca estándar.
+Idempotent and incremental: each document carries an ``Idempotency-Key`` derived from its date, and on later startups only the
+days since the last invoice are filled in. It uses only the standard library.
 """
 
 from __future__ import annotations
@@ -50,12 +51,12 @@ API_AUDIENCE = os.environ.get("SANIGEST_API_AUDIENCE", "sanigest-api")
 CLIENT_ID = "sanigest-dev-seeder"
 EMAIL = os.environ.get("DEV_SEED_EMAIL", "demo@sanigest.local")
 PASSWORD = os.environ.get("DEV_SEED_PASSWORD", "SaniGestDemo2026")
-# Meses completos de historia antes del actual. Los últimos se facturan con e-CF desde el cuarto mes.
+# Full months of history before the current one. The last ones are invoiced with e-CF from the fourth month.
 MONTHS_BACK = int(os.environ.get("DEV_SEED_MONTHS", "3"))
-# Intervalo mínimo entre escrituras de un usuario: algo por debajo del límite del gateway.
+# Minimum interval between one user's writes: slightly below the gateway's limit.
 WRITE_INTERVAL = 60 / float(os.environ.get("DEV_SEED_WRITES_PER_MINUTE", "55"))
 
-# Equipo de la empresa: uno por rol, y el correo dice cuál, todos con DEV_SEED_PASSWORD. El dueño es DEV_SEED_EMAIL.
+# The company's team: one per role, and the email says which, all with DEV_SEED_PASSWORD. The owner is DEV_SEED_EMAIL.
 TEAM = [
     ("admin@sanigest.local", "Andrea", "Polanco", "ADMIN"),
     ("facturador@sanigest.local", "Félix", "Marte", "BILLER"),
@@ -66,8 +67,8 @@ TEAM = [
     ("vendedor@sanigest.local", "Nelson", "Peralta", "SELLER"),
 ]
 
-# Dueño de SaniGest para el panel de plataforma. No pertenece a ninguna empresa. Al entrar por primera vez, Keycloak le
-# pide configurar la verificación en dos pasos. En un ambiente real el rol se da con platform-admin.sh.
+# SaniGest's owner for the platform panel. Does not belong to any company. On the first login, Keycloak asks to set up
+# two-step verification. In a real environment the role is granted with platform-admin.sh.
 PLATFORM = "plataforma@sanigest.local"
 
 COMPANY = {
@@ -82,11 +83,11 @@ COMPANY = {
     "currency": "DOP",
     "address": "Av. San Vicente de Paúl 100",
 }
-# Saldo de cada cuenta de dinero al empezar.
+# Balance of each money account at the start.
 OPENING = {"BANK": "450000.00", "CASH": "15000.00", "PETTY": "8000.00", "CARD": "0.00"}
 ACCOUNTS = {"BANK": "Banco Popular", "CASH": "Caja general", "PETTY": "Caja chica", "CARD": "Tarjetas por liquidar"}
 SEQUENCES = {"B01": 500, "B02": 1000, "B04": 100, "E31": 2000, "E32": 5000, "E34": 500}
-# Lo que ya se debía al empezar: documento, días desde su fecha hasta el inicio, saldo e ITBIS, y día en que se salda.
+# What was already owed at the start: document, days from its date to the start, balance and ITBIS, and the day it is settled.
 OPENING_RECEIVABLES = [
     ("hotel", "FV-0815", 20, "38940.00", "5940.00", 6),
     ("colegio", "FV-0822", 14, "17700.00", "2700.00", 11),
@@ -217,7 +218,7 @@ def ensure_keycloak() -> None:
 
 
 class Session:
-    """Token de un usuario, renovado al vencer (dura 15 minutos)."""
+    """A user's token, renewed when it expires (lasts 15 minutes)."""
 
     def __init__(self, email: str = EMAIL) -> None:
         self.email = email
@@ -254,7 +255,7 @@ class Session:
         relogged = False
         for attempt in range(40):
             if method != "GET":
-                # El gateway limita las escrituras por usuario (GATEWAY_RATE_LIMIT_WRITES, 60/min por defecto).
+                # The gateway limits writes per user (GATEWAY_RATE_LIMIT_WRITES, 60/min by default).
                 wait = self.last_write + WRITE_INTERVAL - time.monotonic()
                 if wait > 0:
                     time.sleep(wait)
@@ -286,7 +287,7 @@ class Session:
                 return items
 
 
-# --- Empresa, equipo y configuración ---------------------------------------------------------------------------------
+# --- Company, team and settings --------------------------------------------------------------------------------------
 
 
 def ensure_company(api: Session) -> int:
@@ -301,7 +302,7 @@ def ensure_company(api: Session) -> int:
 
 
 def ensure_subscription(api: Session, company: int) -> None:
-    """Paga el plan Pro con la tarjeta simulada: la empresa demo no debe quedar en solo lectura."""
+    """Pays for the Pro plan with the simulated card: the demo company must not end up read-only."""
     base = f"/companies/{company}/subscription"
     current = api.call("GET", base)
     if not current["paymentsAvailable"] or current["status"] == "ACTIVE":
@@ -318,7 +319,7 @@ def page_items(data) -> list[dict]:
 
 
 def ensure_team(owner: Session, company: int) -> None:
-    """Cada usuario del equipo: perfil, invitación del dueño (genera el correo en Mailpit) y aceptación."""
+    """Each team user: profile, invitation from the owner (generates the email in Mailpit) and acceptance."""
     members = {(m.get("email") or "").lower() for m in owner.all(f"/companies/{company}/members")}
     for email, _, _, role in TEAM:
         if email in members:
@@ -340,7 +341,7 @@ def save_settings(api: Session, base: str, **sections: dict) -> None:
 
 
 def start_of(api: Session, base: str, today: date) -> date | None:
-    """Primer día de la historia: la fecha del saldo de partida del banco. ``None`` si la empresa es de una semilla anterior."""
+    """First day of the history: the date of the bank's opening balance. ``None`` if the company comes from an earlier seed."""
     day = today.isoformat()
     for account in api.call("GET", f"{base}/money-accounts/balances?from={day}&to={day}"):
         if account["name"] == ACCOUNTS["BANK"] and account["startingDate"]:
@@ -399,7 +400,7 @@ def product_bodies(suppliers: dict[str, dict]) -> dict[str, dict]:
 
 
 def ensure_accounts(api: Session, base: str, start: date) -> dict[str, str]:
-    """Id de cada cuenta de dinero, con su saldo de partida. La primera consulta crea las cajas; el banco lo añade la semilla."""
+    """Id of each money account, with its opening balance. The first query creates the cash accounts; the seed adds the bank."""
     path = f"{base}/money-accounts"
     ids = {a["name"]: a["id"] for a in api.call("GET", path)}
     if ACCOUNTS["BANK"] not in ids:
@@ -417,11 +418,11 @@ def ensure_sequences(api: Session, base: str, start: date) -> None:
             api.call("PUT", f"{path}/{series}", {"from": 1, "to": last, "expiresOn": f"{start.year + 1}-12-31"})
 
 
-# --- Registro del plan -----------------------------------------------------------------------------------------------
+# --- Recording the plan ----------------------------------------------------------------------------------------------
 
 
 class Recorder:
-    """Registra por la API lo que dice el plan, con el usuario a quien le toca cada cosa."""
+    """Records through the API what the plan says, with the user responsible for each thing."""
 
     def __init__(self, owner: Session, base: str, business: Business, accounts, customers, suppliers, products) -> None:
         self.owner = owner
@@ -469,7 +470,7 @@ class Recorder:
             self.pay_itbis(plan.itbis_month, plan.date)
 
     def sale(self, sale: Sale) -> str | None:
-        """Id de la factura. Repetirla devuelve la ya emitida; ``None`` si ya no quedan existencias."""
+        """Id of the invoice. Repeating it returns the one already issued; ``None`` if there is no stock left."""
         if sale.key in self.ids:
             return self.ids[sale.key]
         body = {
@@ -624,7 +625,7 @@ class Recorder:
         self.note("movimientos")
 
     def pay_itbis(self, month: date, day: date) -> None:
-        """Declara el mes: guarda el borrador del IT-1 y paga su total, como lo calcula la pantalla."""
+        """Files the month: saves the IT-1 draft and pays its total, as the screen calculates it."""
         query = f"month={month:%Y-%m}"
         sales = self.accountant.call("GET", f"{self.base}/reports/it1/sales?{query}")
         purchases = self.accountant.call("GET", f"{self.base}/reports/it1/purchases?{query}")
@@ -642,12 +643,12 @@ class Recorder:
 
 
 def reference_of(key: uuid.UUID) -> str:
-    """Referencia bancaria estable, de nueve cifras."""
+    """Stable bank reference, nine digits long."""
     return f"{key.int % 10**9:09d}"
 
 
 def itbis_due(sales: dict, purchases: dict) -> Decimal:
-    """Casillas 26, 27 y 33 del IT-1, sin lo que se escribe a mano. Negativo: saldo a favor."""
+    """IT-1 boxes 26, 27 and 33, without what is entered by hand. Negative: credit balance."""
 
     def number(value) -> Decimal:
         return Decimal(value)
@@ -663,11 +664,11 @@ def itbis_due(sales: dict, purchases: dict) -> Decimal:
     return charged - deductible - number(sales["itbisWithheld"])
 
 
-# --- Lo que lleva la fecha de hoy ------------------------------------------------------------------------------------
+# --- What carries today's date ---------------------------------------------------------------------------------------
 
 
 def cash_shift(rec: Recorder, upcoming: list, today: date) -> str | None:
-    """Un turno de caja del día (no se pueden fechar en el pasado): cobra dos facturas que iban a pagarse pronto y cierra cuadrado."""
+    """One cash register shift for the day (they cannot be backdated): collects two invoices that were about to be paid and closes balanced."""
     iso, base, cashier = today.isoformat(), rec.base, rec.cashier
     if page_items(cashier.call("GET", f"{base}/cash-sessions?from={iso}&to={iso}&size=1")):
         return None
@@ -707,7 +708,7 @@ def cash_shift(rec: Recorder, upcoming: list, today: date) -> str | None:
 
 
 def extras(rec: Recorder, plans: list, today: date) -> None:
-    """Una vez: lo que solo se puede fechar hoy, para que ningún módulo quede vacío. Las cotizaciones van al final y marcan que terminó."""
+    """Once: what can only be dated today, so that no module is left empty. The quotes go last and mark that it finished."""
     base, key = rec.base, rec.business.key
     if rec.biller.call("GET", f"{base}/quotes?size=1")["totalElements"]:
         return
@@ -718,7 +719,7 @@ def extras(rec: Recorder, plans: list, today: date) -> None:
     last_closed = add_months(today, -2)
     if last_closed >= rec.business.start:
         rec.accountant.call("POST", f"{base}/month-closing/close", {"month": f"{last_closed:%Y-%m}"}, ok=(200, 201, 409))
-    # Todo presentado salvo el mes anterior: es lo que le queda pendiente al contador.
+    # Everything filed except the previous month: it is what the accountant still has pending.
     for month in (add_months(today, n) for n in range(-MONTHS_BACK, -1)):
         due = add_months(month, 1)
         for form, day in (("606", 12), ("607", 12), ("608", 13), ("IT1", 18)):
@@ -757,7 +758,7 @@ def extras(rec: Recorder, plans: list, today: date) -> None:
 
 
 def credit_note(rec: Recorder, plans: list, today: date) -> None:
-    """El cliente devuelve parte de una venta reciente a crédito y sin cobrar."""
+    """The customer returns part of a recent sale on credit that has not been collected."""
     recent = [s for p in reversed(plans) for s in p.sales if (today - s.day).days >= 2 and s.method is None and s.lines[0].item in ("resma", "toner", "folder")]
     for sale in recent[:5]:
         invoice = rec.sale(sale)
@@ -775,7 +776,7 @@ def credit_note(rec: Recorder, plans: list, today: date) -> None:
 
 
 def drafts_and_received(rec: Recorder, today: date) -> None:
-    """Una compra en borrador, otra a medio recibir y la bandeja de e-CF de proveedores."""
+    """One draft purchase, another half received and the inbox of suppliers' e-CFs."""
     base, key, iso = rec.base, rec.business.key, today.isoformat()
 
     def order(name: str, supplier: str, items: list[tuple[str, int]], status: str, order: int) -> dict:
@@ -803,7 +804,7 @@ def drafts_and_received(rec: Recorder, today: date) -> None:
 
 
 def reconcile(rec: Recorder, month: date) -> None:
-    """Importa el estado de cuenta del banco y lo concilia. Del último mes quedan partidas por revisar."""
+    """Imports the bank statement and reconciles it. Some items from the last month are left to review."""
     user, open_month = rec.accountant, add_months(month, 1) == add_months(date.today(), 0)
     base = f"{rec.base}/money-accounts/{rec.accounts['BANK']}/reconciliation"
     period = f"from={month}&to={add_months(month, 1) - timedelta(days=1)}"
@@ -811,9 +812,9 @@ def reconcile(rec: Recorder, month: date) -> None:
         return
     movements = sorted(user.all(f"{base}/movements?{period}"), key=lambda m: (m["date"], m["number"]))
     if open_month:
-        movements = movements[:-2]  # Aún no salen en el banco.
+        movements = movements[:-2]  # Not yet in the bank.
     groups: dict[str, list[dict]] = {}
-    for m in movements:  # El banco liquida las tarjetas en una línea, ya sin su comisión.
+    for m in movements:  # The bank settles the cards in one line, already net of its commission.
         cards = "tarjeta" in m["concept"]
         groups.setdefault(f"cards:{m['date']}" if cards else m["id"], []).append(m)
     rows, seen = [], {}

@@ -6,8 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Configuración del outbox ({@code company.outbox.*}). El topic es el nombre físico en Kafka; es distinto
- * del tipo lógico del evento ({@code company.invitation.created.v1}).
+ * Outbox configuration ({@code company.outbox.*}). The topic is the physical name in Kafka; it is
+ * different from the event's logical type ({@code company.invitation.created.v1}).
  */
 @ConfigurationProperties("company.outbox")
 public record OutboxProperties(@DefaultValue Topics topics) {
@@ -15,9 +15,9 @@ public record OutboxProperties(@DefaultValue Topics topics) {
     private static final Pattern TOPIC_NAME = Pattern.compile("[A-Za-z0-9._-]{1,249}");
 
     /**
-     * @param invitationDelivery topic de entrega de invitaciones; transporta material secreto cifrado, por lo
-     *                           que su acceso debe restringirse al consumidor autorizado
-     * @param subscriptionNotifications topic de los correos sobre la suscripción
+     * @param invitationDelivery invitation delivery topic; it carries encrypted secret material, so access to
+     * it must be restricted to the authorized consumer
+     * @param subscriptionNotifications topic of the emails about the subscription
      */
     public record Topics(@DefaultValue("company.invitation.delivery.v1") String invitationDelivery,
                          @DefaultValue("company.subscription-notifications.v1") String subscriptionNotifications) {

@@ -15,29 +15,30 @@ const doc = translator('documents')
 const PAGE_SIZE = 20
 const NO_ACCESS = t('noCustomerAccess')
 
-/** Los clientes aún no tienen plazo de crédito: el vencimiento usa `defaultCreditTermDays` de la configuración. */
+/** Customers do not have credit days yet: the due date uses `defaultCreditTermDays` from the settings. */
 export type PickedCustomer = { id: string; name: string; taxId: string | null }
 
 type CustomerPickerProps = {
   companyId: number
   value: string
-  /** `customer` es `null` al quitar la selección; si la opción es la del borrador, `undefined` (no hay datos nuevos). */
+  /** `customer` is `null` when the selection is cleared; if the option is the draft's, `undefined` (there is no new data). */
   onChange: (id: string, customer: PickedCustomer | null | undefined) => void
   onBlur?: () => void
   name?: string
   ref?: Ref<HTMLSelectElement>
-  /** Nombre guardado en el borrador, por si el cliente ya no sale en el listado. */
+  /** Name saved in the draft, in case the customer no longer comes up in the list. */
   currentName: string | null
   error?: string
-  /** En un formulario es obligatorio; como filtro de un listado, no (la opción vacía es "Todos los clientes"). */
+  /** In a form it is required; as a list's filter, it is not (the empty option is "Todos los clientes"). */
   required?: boolean
   emptyLabel?: string
 }
 
 /**
- * Cliente de un documento, del listado real de clientes (`GET /customers`): solo los activos, 20 por página y, si no
- * caben, búsqueda en el servidor con debounce. Solo exige `CUSTOMERS_READ`: el flag de las pantallas de clientes no
- * aplica, porque aquí solo se lee el listado. La búsqueda distingue acentos (limitación de customer-service).
+ * Customer of a document, from the real customer list (`GET /customers`): only the active ones, 20 per page and, if
+ * they do not fit, search on the server with a debounce. It only requires `CUSTOMERS_READ`: the flag of the customer
+ * screens does not apply, because here only the list is read. The search is accent-sensitive (a limitation of
+ * customer-service).
  */
 export function CustomerPicker({ companyId, value, onChange, onBlur, name, ref, currentName, error, required = true,
   emptyLabel = t('selectCustomer') }: CustomerPickerProps) {
@@ -58,7 +59,7 @@ export function CustomerPicker({ companyId, value, onChange, onBlur, name, ref, 
   const isListed = (id: string) => found.some((c) => c.id === id)
   const options = [{ value: '', label: emptyLabel }]
   if (initial && !isListed(initial.id)) options.push({ value: initial.id, label: initial.name })
-  // El elegido sigue a la vista aunque se busque otro.
+  // The chosen one stays in view even if another is searched for.
   if (picked && picked.id === value && picked.id !== initial?.id && !isListed(picked.id)) options.push({ value: picked.id, label: picked.name })
   options.push(...found.map((c) => ({ value: c.id, label: c.taxId ? `${c.fullName} · ${formatTaxId(c.taxId)}` : c.fullName })))
 
@@ -79,7 +80,7 @@ export function CustomerPicker({ companyId, value, onChange, onBlur, name, ref, 
       {searchable && (
         <input type="search" aria-label={t('searchCustomer')} placeholder={CUSTOMER_SEARCH_PLACEHOLDER} autoComplete="off"
           maxLength={LIST_SEARCH_MAX} value={searchText} onChange={(event) => setSearchText(event.target.value)}
-          // Enter enviaría el formulario.
+          // Enter would submit the form.
           onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />
       )}
       {canRead && list.isError && (

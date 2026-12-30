@@ -30,7 +30,7 @@ public final class ErrorMapper {
             case ALREADY_EXISTS -> new HttpError(409, "No se pudo procesar la solicitud", null);
             case DEADLINE_EXCEEDED -> new HttpError(504, "No se pudo procesar la solicitud", null);
             case UNAVAILABLE -> new HttpError(503, "No se pudo procesar la solicitud", null);
-            // El mensaje del servicio describe el límite (sin datos sensibles) para que el cliente sepa esperar.
+            // The service's message describes the limit (without sensitive data) so that the client knows to wait.
             case RESOURCE_EXHAUSTED -> new HttpError(429, "Demasiadas solicitudes", status.getDescription());
             default -> new HttpError(500, "No se pudo procesar la solicitud", null);
         };

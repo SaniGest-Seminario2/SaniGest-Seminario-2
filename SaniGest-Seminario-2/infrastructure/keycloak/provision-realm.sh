@@ -1,30 +1,30 @@
 #!/bin/bash
-# Aprovisionamiento/migracion idempotente del realm "sanigest" (OBS-SEC-009, item 10).
+# Idempotent provisioning/migration of the "sanigest" realm (OBS-SEC-009, item 10).
 #
-# realm-sanigest.json solo se importa cuando el realm NO existe. Este script lleva un realm ya persistido (o uno
-# recien importado) al estado que exige el codigo actual, sin recrearlo:
-#   - token settings de seguridad (access token 15 min, rotacion de refresh token sin reutilizacion);
-#   - idiomas de las pantallas y los correos de Keycloak: espanol (predeterminado) e ingles;
-#   - clientes publicos sanigest-local y sanigest-postman: PKCE S256, sin direct grants, mapper de audiencia
-#     sanigest-api (se crean si faltan, con la misma definicion del JSON de importacion);
-#   - rol PLATFORM_ADMIN y claim amr (panel de plataforma);
-#   - client scopes de servicio sanigest.user.delegated, sanigest.company.delegated, sanigest.customer.delegated,
+# realm-sanigest.json is only imported when the realm does NOT exist. This script brings an already persisted realm
+# (or a freshly imported one) to the state the current code requires, without recreating it:
+#   - security token settings (15 min access token, refresh token rotation without reuse);
+#   - languages of Keycloak's screens and emails: Spanish (default) and English;
+#   - public clients sanigest-local and sanigest-postman: PKCE S256, no direct grants, sanigest-api audience mapper
+#     (created if missing, with the same definition as the import JSON);
+#   - PLATFORM_ADMIN role and amr claim (platform panel);
+#   - service client scopes sanigest.user.delegated, sanigest.company.delegated, sanigest.customer.delegated,
 #     sanigest.purchasing.delegated, sanigest.catalog.delegated, sanigest.billing.delegated,
-#     sanigest.analytics.delegated y sanigest.assistant.delegated
-#     con su mapper de audiencia;
-#   - clientes confidenciales por servicio (client credentials) sanigest-gateway-service, sanigest-company-service,
+#     sanigest.analytics.delegated and sanigest.assistant.delegated
+#     with their audience mapper;
+#   - confidential clients per service (client credentials) sanigest-gateway-service, sanigest-company-service,
 #     sanigest-customer-service, sanigest-purchasing-service, sanigest-catalog-service, sanigest-billing-service,
-#     sanigest-analytics-service y sanigest-assistant-service,
-#     sanigest-user-service (este ademas con password grant y manage-users, para el cambio de contrasena),
-#     con secretos tomados SOLO de variables de entorno y sin el rol USER en su service account.
+#     sanigest-analytics-service and sanigest-assistant-service,
+#     sanigest-user-service (this one also with password grant and manage-users, for the password change),
+#     with secrets taken ONLY from environment variables and without the USER role on their service account.
 #
-# Garantias: nunca elimina el realm, usuarios, credenciales ni clientes; no toca usuarios humanos; no imprime
-# secretos (viajan por stdin a kcadm, no en argumentos); cada paso compara antes de escribir, de modo que una segunda
-# ejecucion no cambia nada. DRY_RUN=true solo lee y lista los cambios pendientes.
+# Guarantees: it never deletes the realm, users, credentials or clients; it does not touch human users; it prints no
+# secrets (they travel to kcadm over stdin, not in arguments); each step compares before writing, so a second run
+# changes nothing. DRY_RUN=true only reads and lists the pending changes.
 #
-# Se ejecuta dentro de la imagen de Keycloak (trae bash, sed, grep y kcadm.sh; no trae curl, awk ni python):
-#   docker compose run --rm keycloak-provisioner            # aplica
-#   docker compose run --rm -e DRY_RUN=true keycloak-provisioner   # solo muestra el plan
+# It runs inside the Keycloak image (which has bash, sed, grep and kcadm.sh; no curl, awk or python):
+#   docker compose run --rm keycloak-provisioner            # applies
+#   docker compose run --rm -e DRY_RUN=true keycloak-provisioner   # only shows the plan
 set -euo pipefail
 umask 077
 
@@ -70,7 +70,7 @@ log() { printf '%s\n' "$*" >&2; }
 fail() { log "ERROR: $*"; exit 1; }
 kc() { "$KCADM" "$@" --config "$CONFIG"; }
 
-# Registra un cambio necesario; en DRY_RUN no lo aplica. Devuelve 0 si debe aplicarse.
+# Records a needed change; in DRY_RUN it does not apply it. Returns 0 if it must be applied.
 change() {
   PENDING=$((PENDING + 1))
   if [ "$DRY_RUN" = "true" ]; then
@@ -88,7 +88,7 @@ require_secret() {
   case "$value" in *[!A-Za-z0-9._~-]*) fail "$name solo admite caracteres [A-Za-z0-9._~-]";; esac
 }
 
-# Busca el id de un recurso por el valor exacto de un campo (sin regex: compara en bash).
+# Finds a resource's id by the exact value of a field (no regex: compares in bash).
 find_id() {
   local path=$1 field=$2 value=$3 id name
   while IFS=, read -r id name; do
@@ -107,7 +107,7 @@ audience_mapper_json() {
 JSON
 }
 
-# Asegura un mapper de audiencia en un cliente o client scope (path = clients/<id> o client-scopes/<id>).
+# Ensures an audience mapper on a client or client scope (path = clients/<id> or client-scopes/<id>).
 ensure_audience_mapper() {
   local owner=$1 mapper=$2 audience=$3 label=$4 id current
   id=$(find_id "$owner/protocol-mappers/models" name "$mapper")
@@ -147,7 +147,7 @@ ensure_realm_settings() {
       kc update "realms/$REALM" -s accessTokenLifespan=900 -s revokeRefreshToken=true -s refreshTokenMaxReuse=0
     fi
   fi
-  # El frontend pide el idioma en cada login (ui_locales); sin "en" aqui, Keycloak lo ignoraria.
+  # The frontend requests the language on every login (ui_locales); without "en" here, Keycloak would ignore it.
   locales=$(kc get "realms/$REALM" --fields internationalizationEnabled,supportedLocales,defaultLocale | tr -d ' \r\n')
   if [[ "$locales" != *'"internationalizationEnabled":true'* || "$locales" != *'"defaultLocale":"es"'* \
     || "$locales" != *'"en"'* ]]; then
@@ -155,7 +155,7 @@ ensure_realm_settings() {
       kc update "realms/$REALM" -s internationalizationEnabled=true -s 'supportedLocales=["es","en"]' -s defaultLocale=es
     fi
   fi
-  # El hostname es opcion del servidor (KC_HOSTNAME). Un frontendUrl en el realm cambiaria el issuer: solo se avisa.
+  # The hostname is a server option (KC_HOSTNAME). A frontendUrl on the realm would change the issuer: it only warns.
   frontend=$(kc get "realms/$REALM" --fields 'attributes(frontendUrl)' --format csv --noquotes || true)
   if [ -n "${frontend//,/}" ]; then
     log "AVISO: el realm define frontendUrl; el issuer puede no coincidir con KEYCLOAK_ISSUER_URI. Revisalo a mano."
@@ -201,8 +201,8 @@ ensure_public_client() {
   ensure_audience_mapper "clients/$id" sanigest-api-audience "$API_AUDIENCE" "cliente $client_id"
 }
 
-# Despliegue público (docs/deploy-aws.md): PUBLIC_APP_URL (https://dominio, sin barra final) se suma a los redirect
-# URIs, web origins y post-logout de sanigest-local, conservando los de localhost para desarrollo.
+# Public deployment (docs/deploy-aws.md): PUBLIC_APP_URL (https://domain, no trailing slash) is added to
+# sanigest-local's redirect URIs, web origins and post-logout, keeping the localhost ones for development.
 ensure_public_app_url() {
   local url=${PUBLIC_APP_URL:-} id current
   [ -n "$url" ] || return 0
@@ -222,8 +222,9 @@ ensure_public_app_url() {
   fi
 }
 
-# Panel de plataforma (docs/platform-panel.md). El rol solo se asigna a mano (platform-admin.sh); aqui se asegura que
-# exista y que el access token diga si la sesion paso por el codigo de verificacion: claim amr con el valor "otp".
+# Platform panel (docs/platform-panel.md). The role is only assigned by hand (platform-admin.sh); this ensures that
+# it exists and that the access token says whether the session went through the verification code: amr claim with the
+# value "otp".
 ensure_platform_access() {
   local id executions execution provider config mapper
   if ! kc get roles -r "$REALM" --fields name --format csv --noquotes | grep -qx PLATFORM_ADMIN; then
@@ -236,7 +237,7 @@ ensure_platform_access() {
   while IFS=, read -r execution provider config; do
     [ "$provider" = "auth-otp-form" ] && [ -z "$config" ] || continue
     if change "flujo browser: el codigo de verificacion se declara como amr=otp"; then
-      # maxAge = ssoSessionMaxLifespan: vale lo que dura la sesion.
+      # maxAge = ssoSessionMaxLifespan: valid for as long as the session lasts.
       kc create "authentication/executions/$execution/config" -r "$REALM" -f - >/dev/null <<JSON
 {"alias":"sanigest-otp-reference","config":{"default.reference.value":"otp","default.reference.maxAge":"36000"}}
 JSON
@@ -276,8 +277,8 @@ JSON
   ensure_audience_mapper "client-scopes/$id" "$audience-audience" "$audience" "client scope $scope"
 }
 
-# Deja en el cliente solo los default scopes deseados (mas el integrado service_account) y ningun optional scope: el
-# token de servicio solo lleva las audiencias de los servicios que ese cliente puede invocar.
+# Leaves the client with only the desired default scopes (plus the built-in service_account) and no optional scope:
+# the service token carries only the audiences of the services that client may call.
 reconcile_scopes() {
   local client_uuid=$1 client_id=$2; shift 2
   local wanted=" $* " sid sname scope_id
@@ -292,8 +293,8 @@ reconcile_scopes() {
   done
   while IFS=, read -r sid sname; do
     case "$wanted" in *" $sname "*) continue;; esac
-    # service_account es el scope integrado que Keycloak re-adjunta a todo cliente con service account (claims
-    # client_id/clientHost, sin audiencias ni roles): quitarlo solo provocaria cambios en cada ejecucion.
+    # service_account is the built-in scope that Keycloak reattaches to every client with a service account
+    # (client_id/clientHost claims, no audiences or roles): removing it would only cause changes on every run.
     [ "$sname" = "service_account" ] && continue
     if change "cliente $client_id: quitar default scope $sname"; then
       kc delete "clients/$client_uuid/default-client-scopes/$sid" -r "$REALM"
@@ -306,7 +307,7 @@ reconcile_scopes() {
   done < <(kc get "clients/$client_uuid/optional-client-scopes" -r "$REALM" --fields id,name --format csv --noquotes)
 }
 
-# DIRECT_GRANTS=true (solo sanigest-user-service) habilita el password grant, con el que comprueba la contrasena actual.
+# DIRECT_GRANTS=true (sanigest-user-service only) enables the password grant, used to check the current password.
 ensure_service_client() {
   local client_id=$1 secret_var=$2; shift 2
   local direct_wanted=${DIRECT_GRANTS:-false}
@@ -338,7 +339,7 @@ JSON
         -s fullScopeAllowed=false
     fi
   fi
-  # El secreto se compara en memoria; nunca se escribe en la salida ni en argumentos de proceso.
+  # The secret is compared in memory; it is never written to the output or to process arguments.
   current=$(kc get "clients/$id/client-secret" -r "$REALM" --fields value --format csv --noquotes || true)
   if [ "$current" != "$secret" ]; then
     if change "cliente $client_id: actualizar secreto desde $secret_var (valor no mostrado)"; then
@@ -347,7 +348,7 @@ JSON
   fi
   unset current
   reconcile_scopes "$id" "$client_id" "$@"
-  # La service account no es un usuario de SaniGest: sin el rol USER heredado de default-roles-<realm>.
+  # The service account is not a SaniGest user: without the USER role inherited from default-roles-<realm>.
   local sa_user="service-account-$client_id"
   if kc get "users" -r "$REALM" -q "username=$sa_user" -q exact=true --fields id --format csv --noquotes | grep -q .; then
     if kc get-roles -r "$REALM" --uusername "$sa_user" --fields name --format csv --noquotes \
@@ -359,8 +360,8 @@ JSON
   fi
 }
 
-# Rol manage-users de realm-management para la service account y para el scope del cliente (fullScopeAllowed=false). Es
-# el rol mas acotado que permite reset-password; no da acceso a clientes ni a la configuracion del realm.
+# realm-management's manage-users role for the service account and for the client's scope (fullScopeAllowed=false). It
+# is the narrowest role that allows reset-password; it gives no access to clients or to the realm configuration.
 ensure_manage_users() {
   local client_id=$1 sa_user="service-account-$1" id rm_id role_id
   id=$(find_id clients clientId "$client_id")
@@ -381,8 +382,8 @@ ensure_manage_users() {
   fi
 }
 
-# User Service: cambio de contrasena (docs/user-profile.md). Sin scopes de otros servicios. kc-admin-api es el scope
-# integrado de Keycloak sin el que la API de administracion responde 401.
+# User Service: password change (docs/user-profile.md). No scopes from other services. kc-admin-api is Keycloak's
+# built-in scope without which the administration API answers 401.
 ensure_user_service_client() {
   DIRECT_GRANTS=true ensure_service_client "$USER_CLIENT_ID" USER_SERVICE_CLIENT_SECRET basic kc-admin-api
   ensure_manage_users "$USER_CLIENT_ID"
@@ -428,9 +429,9 @@ main() {
     "$PURCHASING_SCOPE"
   ensure_service_client "$BILLING_CLIENT_ID" BILLING_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
     "$CUSTOMER_SCOPE" "$CATALOG_SCOPE"
-  # Analytics Service solo consulta permisos en Company Service.
+  # Analytics Service only checks permissions in Company Service.
   ensure_service_client "$ANALYTICS_CLIENT_ID" ANALYTICS_SERVICE_CLIENT_SECRET basic "$COMPANY_SCOPE"
-  # Assistant Service: solo lecturas; los metodos concretos los limita la matriz de cada servicio destino.
+  # Assistant Service: reads only; each target service's matrix limits the specific methods.
   ensure_service_client "$ASSISTANT_CLIENT_ID" ASSISTANT_SERVICE_CLIENT_SECRET basic "$COMPANY_SCOPE" \
     "$CUSTOMER_SCOPE" "$CATALOG_SCOPE" "$BILLING_SCOPE" "$ANALYTICS_SCOPE"
   ensure_user_service_client

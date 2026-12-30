@@ -101,8 +101,9 @@ public class UserGatewayController {
     }
 
     /**
-     * Teléfono e idioma del propio usuario (docs/user-profile.md). Cuerpo: {@code {phone, locale}}, al menos uno; el
-     * ausente no cambia. {@code phone} nulo o vacío quita el teléfono. Nombre y correo son de Keycloak: aquí son 400.
+     * The user's own phone number and language (docs/user-profile.md). Body: {@code {phone, locale}}, at least one;
+     * an absent one does not change. A null or empty {@code phone} removes the phone number. Name and email belong to
+     * Keycloak: here they are 400.
      */
     @PatchMapping
     public Mono<ResponseEntity<ApiResponse<?>>> updateCurrentUser(
@@ -137,7 +138,7 @@ public class UserGatewayController {
         });
     }
 
-    /** Cuerpo: {@code {currentPassword, newPassword}}. Una contraseña actual incorrecta es 400 en ese campo, no 401. */
+    /** Body: {@code {currentPassword, newPassword}}. A wrong current password is 400 on that field, not 401. */
     @PostMapping("/password")
     public Mono<ResponseEntity<ApiResponse<?>>> changePassword(
         @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

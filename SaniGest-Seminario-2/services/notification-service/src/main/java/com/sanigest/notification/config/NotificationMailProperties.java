@@ -16,18 +16,19 @@ import org.springframework.validation.annotation.Validated;
 import com.sanigest.notification.enums.MailDeliveryMode;
 
 /**
- * Envío de correos de Notification Service ({@code notification.mail.*}). Se valida al arrancar.
+ * Notification Service's email sending ({@code notification.mail.*}). It is validated on startup.
  * <p>
- * Host, puerto, protocolo y timeouts SMTP <b>no</b> se duplican aquí: son {@code spring.mail.*} (MailProperties).
- * Este registro añade lo propio de SaniGest: interruptor de envío, modo, remitente y destinos SMTP autorizados.
- * El remitente sale solo de aquí; nunca de datos del evento ni del invitador.
+ * SMTP host, port, protocol and timeouts are <b>not</b> duplicated here: they are {@code spring.mail.*}
+ * (MailProperties).
+ * This record adds what is specific to SaniGest: sending switch, mode, sender and authorized SMTP targets.
+ * The sender only comes from here; never from the event's or the inviter's data.
  *
- * @param enabled          {@code false} por defecto: ningún correo se envía hasta habilitarlo explícitamente
- * @param mode             solo {@link MailDeliveryMode#CAPTURE} en esta etapa
- * @param fromAddress      dirección del remitente; en producción debe estar autorizada (SPF/DKIM/DMARC)
- * @param fromName         nombre visible del remitente; sin caracteres de control (no puede inyectar cabeceras)
- * @param allowedSmtpHosts hosts SMTP permitidos en modo CAPTURE; solo admite destinos locales
- *                         (ver {@code SmtpTargetPolicy})
+ * @param enabled          {@code false} by default: no email is sent until it is explicitly enabled
+ * @param mode             only {@link MailDeliveryMode#CAPTURE} at this stage
+ * @param fromAddress      sender's address; in production it must be authorized (SPF/DKIM/DMARC)
+ * @param fromName         sender's visible name; without control characters (it cannot inject headers)
+ * @param allowedSmtpHosts SMTP hosts allowed in CAPTURE mode; it only accepts local targets (see
+ * {@code SmtpTargetPolicy})
  */
 @Validated
 @ConfigurationProperties("notification.mail")

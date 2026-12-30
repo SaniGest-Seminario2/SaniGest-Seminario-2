@@ -31,11 +31,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Writer, reclamación y registro de resultados contra PostgreSQL real con db/sanigest-outbox.sql. */
+/** Writer, claiming and recording results against a real PostgreSQL with db/sanigest-outbox.sql. */
 @SpringBootTest(properties = {
     "spring.sql.init.mode=always",
     "spring.sql.init.schema-locations=classpath:db/sanigest-outbox.sql",
-    // Las rondas las lanza la prueba: el bean existe pero se construye otro con el MessagingService falso.
+    // The test launches the rounds: the bean exists but another one is built with the fake MessagingService.
     "sanigest.outbox.enabled=false",
     "sanigest.outbox.initial-backoff=1ms",
     "sanigest.outbox.max-backoff=1ms",
@@ -57,7 +57,7 @@ class OutboxIntegrationTest {
         @Override public String id() { return eventId.toString(); }
     }
 
-    /** Registra los envíos; {@code failure} hace fallar todos. */
+    /** Records the sends; {@code failure} makes them all fail. */
     static class FakeMessaging implements MessagingService {
         final List<String[]> sent = new CopyOnWriteArrayList<>();
         volatile RuntimeException failure;
@@ -119,7 +119,7 @@ class OutboxIntegrationTest {
         assertEquals("sample.topic.v1", sent[0]);
         assertEquals("company-7", sent[1]);
         assertEquals(id.toString(), sent[2]);
-        // JSONB normaliza espacios: se compara el valor, en ISO-8601.
+        // JSONB normalizes spaces: the value is compared, in ISO-8601.
         assertTrue(sent[3].matches(".*\"occurredAt\": ?\"2026-12-23T10:00:00Z\".*"), sent[3]);
         assertEquals(Map.of("status", "PUBLISHED", "attempts", 1), row(id));
         assertEquals(0, relay.publishAvailableEvents(), "un evento publicado no se vuelve a reclamar");
@@ -158,7 +158,7 @@ class OutboxIntegrationTest {
         tx.executeWithoutResult(s -> writer.append(message(id)));
         Instant now = Instant.now();
         var first = tx.execute(s -> repository.claim("a", now, now.plusSeconds(1), 10, 10)).getFirst();
-        // El lease de "a" vence y "b" recupera el evento con otro claim_id.
+        // The lease of "a" expires and "b" recovers the event with another claim_id.
         var second = tx.execute(s -> repository.claim("b", now.plusSeconds(2), now.plusSeconds(60), 10, 10)).getFirst();
         assertNotEquals(first.claimId(), second.claimId());
 

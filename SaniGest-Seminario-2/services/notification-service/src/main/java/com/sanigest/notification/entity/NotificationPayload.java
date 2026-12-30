@@ -10,22 +10,24 @@ import java.util.UUID;
 import org.hibernate.annotations.ColumnTransformer;
 
 /**
- * Datos de entrega de una {@link Notification}, en una tabla propia ({@code notification_payloads}, uno a uno
- * por {@code notification_id} con clave foránea local) para separar el material sensible de los metadatos de
- * entrega: retención y borrado independientes, y las consultas de estado no lo leen.
+ * Delivery data of a {@link Notification}, in its own table ({@code notification_payloads}, one to one by
+ * {@code notification_id} with a local foreign key) to separate the sensitive material from the delivery
+ * metadata: independent retention and deletion, and status queries do not read it.
  * <ul>
- *   <li>{@code templateData}: objeto JSON con las variables de la plantilla.</li>
- *   <li>{@code protectedData}: objeto JSON con el token cifrado tal como llegó (algoritmo, keyId, nonce,
- *       ciphertext con su tag) y los metadatos que forman el AAD. Nunca el token en claro, claves ni enlaces.
- *       Puede eliminarse ({@link #clearProtectedData}) cuando deje de ser necesario.</li>
+ *   <li>{@code templateData}: JSON object with the template's variables.</li>
+ *   <li>{@code protectedData}: JSON object with the encrypted token exactly as it arrived (algorithm, keyId,
+ *   nonce,
+ *       ciphertext with its tag) and the metadata that forms the AAD. Never the clear-text token, keys or
+ *       links.
+ *       It can be deleted ({@link #clearProtectedData}) once it is no longer needed.</li>
  * </ul>
- * Las columnas JSON se escriben con {@code ?::jsonb}: PostgreSQL rechaza JSON inválido.
+ * The JSON columns are written with {@code ?::jsonb}: PostgreSQL rejects invalid JSON.
  */
 @Entity
 @Table(name = "notification_payloads")
 public class NotificationPayload {
 
-    /** Versión del formato de {@code templateData}/{@code protectedData}. */
+    /** Version of the format of {@code templateData}/{@code protectedData}. */
     public static final int CURRENT_VERSION = 1;
 
     @Id
@@ -67,7 +69,7 @@ public class NotificationPayload {
         return p;
     }
 
-    /** Elimina el material cifrado (entrega terminada, invitación vencida o cancelada). Idempotente. */
+    /** Deletes the encrypted material (delivery finished, invitation expired or cancelled). Idempotent. */
     public void clearProtectedData(Instant now) {
         Instant at = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
         if (at.isBefore(createdAt)) {
@@ -98,7 +100,7 @@ public class NotificationPayload {
     public Instant getUpdatedAt() { return updatedAt; }
     public Long getVersion() { return version; }
 
-    /** Sin datos de plantilla ni material protegido. */
+    /** Without template data or protected material. */
     @Override
     public String toString() {
         return "NotificationPayload[notificationId=" + notificationId + ", payloadVersion=" + payloadVersion

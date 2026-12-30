@@ -14,7 +14,7 @@ const doc = translator('documents')
 
 type Props = { company: PlatformCompany; onChange: (detail: PlatformCompanyDetail) => void }
 
-/** Lo que SaniGest puede cambiar de una empresa. Cada cambio pide un motivo y queda en el registro. */
+/** What SaniGest can change in a company. Each change asks for a reason and stays in the log. */
 export function CompanyActions(props: Props) {
   const { company } = props
   const suspended = company.status === 'SUSPENDED'
@@ -53,7 +53,7 @@ function ExtendTrial({ company, onChange }: Props) {
   )
 }
 
-/** Excepción de cobro: la empresa usa siempre Pro sin costo (p. ej. las de los propios dueños de SaniGest). */
+/** Billing exception: the company always uses Pro at no cost (e.g. those of SaniGest's own owners). */
 function ComplimentaryPlan({ company, onChange }: Props) {
   const [change, { error, isLoading, reset }] = useSetComplimentaryPlanMutation()
   const grant = !company.complimentary
@@ -98,16 +98,16 @@ type ActionProps = {
   loading: boolean
   error?: string
   danger?: boolean
-  /** Además del motivo. */
+  /** Besides the reason. */
   valid?: boolean
   children: ReactNode
-  /** Olvida el error del intento anterior. */
+  /** Forgets the previous attempt's error. */
   onOpen: () => void
   onConfirm: (reason: string) => Promise<PlatformCompanyDetail | undefined>
   onChange: (detail: PlatformCompanyDetail) => void
 }
 
-/** Una acción con su botón y el diálogo que explica qué pasará y pide el motivo. */
+/** An action with its button and the dialog that explains what will happen and asks for the reason. */
 function Action({ title, text, confirmLabel, placeholder, reasonLabel = doc('reason'), loading, error, danger = false, valid = true, children, onOpen, onConfirm, onChange }: ActionProps) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')

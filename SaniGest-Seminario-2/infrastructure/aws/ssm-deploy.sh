@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Lanza remote-deploy.sh en la EC2 por SSM Run Command y espera el resultado. Lo ejecuta .github/workflows/deploy.yml.
-# Entorno: INSTANCE_ID, REGION, DOMAIN, ENVIRONMENT (dev | prod), GH_TOKEN y las variables GITHUB_* de Actions.
+# Launches remote-deploy.sh on the EC2 over SSM Run Command and waits for the result. Run by
+# .github/workflows/deploy.yml.
+# Environment: INSTANCE_ID, REGION, DOMAIN, ENVIRONMENT (dev | prod), GH_TOKEN and Actions' GITHUB_* variables.
 set -euo pipefail
 # shellcheck source=.github/scripts/log.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../../.github/scripts/log.sh"
@@ -8,7 +9,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../../.github/scripts/log.sh"
 : "${INSTANCE_ID:?INSTANCE_ID}" "${REGION:?REGION}" "${DOMAIN:?DOMAIN}" "${ENVIRONMENT:?ENVIRONMENT}" "${GH_TOKEN:?GH_TOKEN}"
 
 registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
-# Lo escapado (\$) se evalúa en la instancia; el resto, aquí.
+# What is escaped (\$) is evaluated on the instance; the rest, here.
 script=$(cat <<REMOTE
 set -euo pipefail
 export HOME=/root

@@ -8,10 +8,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Costo y existencia inicial de un producto, al registrarlo y cada vez que cambia el costo de su ficha. Lo publica Catalog
- * Service para que Analytics Service conozca el costo de lo que la empresa ya tenía al empezar a usar el sistema.
+ * Cost and initial stock of a product, when it is registered and each time the cost in its record changes. Catalog Service
+ * publishes it so that Analytics Service knows the cost of what the company already had when it started using the system.
  *
- * <p>Se publica en {@value #DEFAULT_TOPIC} con {@code companyId} como clave de partición.
+ * <p>It is published to {@value #DEFAULT_TOPIC} with {@code companyId} as the partition key.
  */
 public record ProductCostEvent(UUID eventId, String eventType, int eventVersion, Instant occurredAt, Data data)
         implements DomainEvent {
@@ -22,8 +22,9 @@ public record ProductCostEvent(UUID eventId, String eventType, int eventVersion,
     public static final String AGGREGATE_TYPE = "PRODUCT_COST";
 
     /**
-     * @param openingStock existencia con que se registró; {@code "0"} si no tenía o no controla inventario
-     * @param unitCost     el de la ficha, sin ITBIS; {@code "0"} si no se conoce
+     * @param openingStock stock it was registered with; {@code "0"} if it had none or does not track
+     * inventory
+     * @param unitCost     the one in the record, without ITBIS; {@code "0"} if unknown
      */
     public record Data(UUID productId, long companyId, String openingStock, String unitCost) {
         public Data {
@@ -40,14 +41,14 @@ public record ProductCostEvent(UUID eventId, String eventType, int eventVersion,
         Objects.requireNonNull(data, "data");
     }
 
-    /** @param version la del producto: el mismo cambio siempre produce el mismo {@code eventId} */
+    /** @param version the product's: the same change always produces the same {@code eventId} */
     public static ProductCostEvent of(Instant occurredAt, long version, Data data) {
         var name = EVENT_TYPE + ":" + data.productId() + ":" + version;
         return new ProductCostEvent(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)), EVENT_TYPE,
             EVENT_VERSION, occurredAt, data);
     }
 
-    /** Clave de partición: los costos de una empresa en orden. */
+    /** Partition key: a company's costs in order. */
     public String partitionKey() {
         return Long.toString(data.companyId());
     }
@@ -57,7 +58,7 @@ public record ProductCostEvent(UUID eventId, String eventType, int eventVersion,
         return eventId.toString();
     }
 
-    /** Sin el costo. */
+    /** Without the cost. */
     @Override
     public String toString() {
         return "ProductCostEvent[eventId=" + eventId + ", productId=" + data.productId() + "]";

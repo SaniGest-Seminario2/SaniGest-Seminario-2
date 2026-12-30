@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
 
 /**
- * Evita el doble envío de un formulario. El candado es síncrono porque el estado cambia en el siguiente render y dos
- * envíos seguidos llegarían a mandar dos peticiones.
+ * Avoids the double submission of a form. The lock is synchronous because the state changes on the next render and
+ * two submissions in a row would get to send two requests.
  */
 export function useSingleSubmit<T>(send: (values: T) => Promise<void>): [submit: (values: T) => Promise<void>, saving: boolean] {
   const locked = useRef(false)

@@ -37,7 +37,7 @@ class PlatformAccessTest {
 
     @Test
     void claimsWithAnotherShapeOrPlaceNeverGrant() {
-        // Un rol de cliente, un claim suelto o un texto parecido no son el rol de realm.
+        // A client role, a loose claim or a similar text are not the realm role.
         for (var claims : List.<Map<String, Object>>of(
                 Map.of("resource_access", Map.of("sanigest-local", ADMIN), "amr", List.of("otp")),
                 Map.of("roles", List.of("PLATFORM_ADMIN"), "amr", List.of("otp")),

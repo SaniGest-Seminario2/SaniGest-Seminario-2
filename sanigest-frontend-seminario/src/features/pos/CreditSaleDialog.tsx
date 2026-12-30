@@ -22,13 +22,13 @@ type Props = {
   companyId: number
   total: string
   creditTermDays: number
-  /** Quien ya estaba elegido en la venta. */
+  /** Whoever was already chosen in the sale. */
   customer: PickedCustomer | null
   onClose: () => void
   onConfirm: (customer: PickedCustomer, dueDate: string) => void
 }
 
-/** Venta fiada: exige saber quién debe. Muestra lo que ya debía antes de confirmar. */
+/** Sale on credit: it requires knowing who owes. It shows what they already owed before confirming. */
 export function CreditSaleDialog({ companyId, total, creditTermDays, customer, onClose, onConfirm }: Props) {
   const canCreate = usePermission('CUSTOMERS_CREATE')
   const canReadDebt = usePermission('RECEIVABLES_READ')
@@ -81,7 +81,7 @@ export function CreditSaleDialog({ companyId, total, creditTermDays, customer, o
         ) : (
           <CustomerPicker companyId={companyId} currentName={debtor?.name ?? null} value={debtor?.id ?? ''} error={touched && !debtor ? NEEDS_NAME : undefined}
             onChange={(id, picked) => {
-              // `undefined`: volvió a elegir al que ya venía de la venta.
+              // `undefined`: they chose again the one that already came from the sale.
               const next = id === '' ? null : picked ?? customer
               setTouched(next !== null && isWalkIn(next.name))
               setDebtor(next && !isWalkIn(next.name) ? next : null)

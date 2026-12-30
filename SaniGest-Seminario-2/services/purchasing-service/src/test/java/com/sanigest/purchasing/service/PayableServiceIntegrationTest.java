@@ -40,7 +40,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Pagos a proveedores y cuentas por pagar en PostgreSQL real, con db/purchases.sql y db/payables.sql. */
+/** Supplier payments and accounts payable in a real PostgreSQL, with db/purchases.sql and db/payables.sql. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -50,7 +50,7 @@ class PayableServiceIntegrationTest {
 
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
     private static final Map<UUID, String> NAMES = Map.of(PRODUCT, "Papel bond carta");
-    /** Documento del 2026-03-10, vence el 2026-04-09: el 2026-04-15 lleva 6 días vencida. */
+    /** Document of 2026-03-10, due on 2026-04-09: on 2026-04-15 it is 6 days overdue. */
     private static final LocalDate TODAY = LocalDate.parse("2026-04-15");
     private static final BigDecimal TOTAL = new BigDecimal("212.40");
     private static final Set<PurchaseType> ALL = EnumSet.allOf(PurchaseType.class);
@@ -72,7 +72,7 @@ class PayableServiceIntegrationTest {
             ACTOR)).getId();
     }
 
-    /** Los pagos tienen FK a las compras: se borran antes, y también al terminar, para las otras clases de prueba. */
+    /** Payments have an FK to purchases: they are deleted before them, and also at the end, for the other test classes. */
     @AfterEach
     void reset() {
         paymentRepository.deleteAll();
@@ -117,13 +117,13 @@ class PayableServiceIntegrationTest {
         assertEquals(PaymentStatus.PAID, second.purchase().getPaymentStatus());
         assertEquals(0, second.purchase().getBalance().signum());
 
-        // La ficha de compras ve el saldo y el estado que movieron los pagos.
+        // The purchase record sees the balance and the status that the payments moved.
         var stored = purchases.get(10, purchase.getId());
         assertEquals(PaymentStatus.PAID, stored.getPaymentStatus());
         assertEquals(2, service.get(10, purchase.getId(), TODAY).payments().size());
     }
 
-    /** "Balance pendiente" del proveedor: sube al registrar una compra a crédito y baja con cada pago. */
+    /** The supplier's "Balance pendiente": it goes up when a purchase is registered on credit and down with each payment. */
     @Test
     void supplierBalanceFollowsItsCreditPurchasesAndPayments() {
         assertEquals(new BigDecimal("0.00"), supplierService.outstanding(10, supplier, ALL));
@@ -237,12 +237,12 @@ class PayableServiceIntegrationTest {
         assertEquals(1, service.list(query(PayableStatusFilter.OVERDUE, null, false), p -> p).page().totalElements());
         assertEquals(1, service.list(query(null, PayableAging.D1_30, false), p -> p).page().totalElements());
         assertEquals(0, service.list(query(null, PayableAging.CURRENT, false), p -> p).page().totalElements());
-        // Sin PURCHASES_READ, las compras no aparecen.
+        // Without PURCHASES_READ, purchases do not appear.
         assertEquals(0, service.list(query(null, null, true).withVisibleTypes(EnumSet.of(PurchaseType.EXPENSE)),
             p -> p).page().totalElements());
     }
 
-    /** Una fila por proveedor con saldo; sin los tipos que el usuario no puede leer. */
+    /** One row per supplier with a balance; without the types the user cannot read. */
     @Test
     void agingBySupplierGroupsOpenBalancesOfTheReadableTypes() {
         var partial = credit(10);

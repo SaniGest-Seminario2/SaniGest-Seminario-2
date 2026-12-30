@@ -1,8 +1,9 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 
 /**
- * Sesión del usuario. El access token vive solo en memoria (Redux): nunca en localStorage ni sessionStorage, donde
- * cualquier script inyectado podría leerlo, y nunca en logs. Al recargar la página se obtiene otro desde Keycloak.
+ * The user's session. The access token lives only in memory (Redux): never in localStorage or sessionStorage,
+ * where any injected script could read it, and never in logs. When the page is reloaded another one is obtained
+ * from Keycloak.
  */
 export type AuthState = {
   accessToken: string | null
@@ -33,6 +34,6 @@ const authSlice = createSlice({
 export const { tokenReceived, sessionExpired, loggedOut } = authSlice.actions
 export const authReducer = authSlice.reducer
 
-/** Tipado contra la porción mínima del estado para que la capa de API no dependa del store completo. */
+/** Typed against the minimal slice of the state so that the API layer does not depend on the full store. */
 export const selectAccessToken = (state: { auth: AuthState }): string | null => state.auth.accessToken
 export const selectAuthStatus = (state: { auth: AuthState }): AuthState['status'] => state.auth.status

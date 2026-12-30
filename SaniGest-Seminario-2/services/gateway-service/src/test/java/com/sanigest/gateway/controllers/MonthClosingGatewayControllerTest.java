@@ -65,7 +65,7 @@ class MonthClosingGatewayControllerTest {
         post("/close", Map.of("month", "2026-11")).expectStatus().isOk().expectBody()
             .jsonPath("$.data.closedThrough").isEqualTo("2026-11-30");
         assertEquals(CloseMonthRequest.newBuilder().setCompanyId(10).setMonth("2026-11").build(), received.get(0));
-        // Repetirlo choca con el estado actual.
+        // Repeating it clashes with the current status.
         post("/reopen", Map.of("month", "2026-11", "reason", "Faltó una compra")).expectStatus().isEqualTo(409);
         assertEquals("Faltó una compra", ((ReopenMonthRequest) received.get(1)).getReason());
     }

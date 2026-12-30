@@ -11,9 +11,9 @@ import com.sanigest.company.enums.OutboxStatus;
 
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID>, OutboxEventRepositoryCustom {
 
-    /** Lote acotado de eventos con el estado dado cuyo siguiente intento ya llegó. Para consultas y diagnóstico; el publicador reclama con {@link #claim}. */
+    /** Bounded batch of events with the given status whose next attempt is already due. For queries and diagnosis; the publisher claims with {@link #claim}. */
     List<OutboxEvent> findByStatusAndNextAttemptAtLessThanEqual(OutboxStatus status, Instant now, Pageable pageable);
 
-    /** Eventos de un agregado (pocos por agregado), del más antiguo al más reciente. */
+    /** An aggregate's events (few per aggregate), from oldest to most recent. */
     List<OutboxEvent> findByAggregateTypeAndAggregateIdOrderByCreatedAtAsc(String aggregateType, String aggregateId);
 }

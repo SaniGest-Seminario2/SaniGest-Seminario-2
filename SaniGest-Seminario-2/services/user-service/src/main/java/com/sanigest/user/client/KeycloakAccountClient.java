@@ -27,9 +27,9 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.stereotype.Component;
 
 /**
- * Contraseñas en Keycloak. Comprueba la actual con un password grant, de modo que los fallos cuentan para la protección
- * contra fuerza bruta del realm, y guarda la nueva con la API de administración, que aplica la política de contraseñas.
- * Nunca registra contraseñas, tokens ni cuerpos de respuesta.
+ * Passwords in Keycloak. It checks the current one with a password grant, so that failures count for the realm's brute
+ * force protection, and saves the new one with the administration API, which applies the password policy.
+ * It never logs passwords, tokens or response bodies.
  */
 @Component
 @EnableConfigurationProperties(KeycloakAccountProperties.class)
@@ -58,7 +58,7 @@ public class KeycloakAccountClient {
             properties.clientSecret(), tokenUri, Duration.ofSeconds(60), properties.timeout()));
     }
 
-    /** @param subject id del usuario en Keycloak (claim {@code sub} del JWT ya validado) */
+    /** @param subject the user's id in Keycloak ({@code sub} claim of the already validated JWT) */
     public void changePassword(String subject, String currentPassword, String newPassword) {
         verify(subject, currentPassword);
         var response = admin("PUT", "/users/" + encode(subject) + "/reset-password",
@@ -82,7 +82,7 @@ public class KeycloakAccountClient {
             closeSession(parse(response).get("session_state"));
             return;
         }
-        // Keycloak responde igual a una contraseña incorrecta y a una cuenta bloqueada; se distingue aparte.
+        // Keycloak answers the same to a wrong password and to a locked account; they are told apart separately.
         if ("invalid_grant".equals(parse(response).get("error"))) {
             var attempts = admin("GET", "/attack-detection/brute-force/users/" + encode(subject), null);
             if (attempts.statusCode() == 200 && Boolean.TRUE.equals(parse(attempts).get("disabled"))) {
@@ -93,7 +93,7 @@ public class KeycloakAccountClient {
         throw unavailable("password grant", response.statusCode());
     }
 
-    /** La comprobación abre una sesión que nadie usará. Si no se puede cerrar, caduca sola: no impide el cambio. */
+    /** The check opens a session nobody will use. If it cannot be closed, it expires on its own: it does not prevent the change. */
     private void closeSession(Object sessionId) {
         if (!(sessionId instanceof String id)) {
             return;

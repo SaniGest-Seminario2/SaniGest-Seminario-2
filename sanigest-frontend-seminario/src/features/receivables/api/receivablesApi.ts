@@ -11,7 +11,7 @@ type ReceivablesByParty = Omit<AgingReport, 'items'> & {
   items: (Omit<AgingRow, 'id' | 'name'> & { customerId: string; customerName: string })[]
 }
 
-/** La cuenta tras el cobro: saldo, estado y versión del servidor; el cobro se suma al historial si se muestra. */
+/** The receivable after the collection: the server's balance, status and version; the collection is added to the history if it is shown. */
 export function applyPayment(draft: ReceivableDetail, { payment, balance, ...rest }: CreatePaymentResponse): void {
   draft.collected = fromCents(toCents(draft.total) - toCents(draft.credited) - toCents(balance))
   draft.balance = balance
@@ -25,12 +25,12 @@ export function applyPayment(draft: ReceivableDetail, { payment, balance, ...res
 type ReceivableKey = { companyId: number; invoiceId: string }
 
 /**
- * Cuentas por cobrar y cobros de billing-service (docs/receivable-api.md del backend; notas en ./contract.md). El cobro lleva
- * `Idempotency-Key`: repetirlo tras un 504 no lo duplica. No se reintenta solo.
+ * billing-service's accounts receivable and collections (the backend's docs/receivable-api.md; notes in ./contract.md). The
+ * collection carries an `Idempotency-Key`: repeating it after a 504 does not duplicate it. It is not retried on its own.
  */
 export const receivablesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /** Solo se envían los parámetros con valor: los valores por defecto los decide el servidor. */
+    /** Only the parameters with a value are sent: the server decides the default values. */
     getReceivables: build.query<ReceivablesPage, ReceivableListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/receivables'),
@@ -38,7 +38,7 @@ export const receivablesApi = baseApi.injectEndpoints({
       }),
       providesTags: ['Receivable'],
     }),
-    /** Antigüedad de saldos: una fila por cliente con saldo, de mayor a menor. */
+    /** Aging of balances: one row per customer with a balance, from highest to lowest. */
     getReceivablesByCustomer: build.query<AgingReport, AgingReportParams>({
       query: ({ companyId, ...params }) => ({ url: companyPath(companyId, '/receivables/by-customer'), params }),
       transformResponse: ({ items, ...rest }: ReceivablesByParty) => ({
@@ -50,19 +50,19 @@ export const receivablesApi = baseApi.injectEndpoints({
       query: ({ companyId, invoiceId }) => companyPath(companyId, `/receivables/${encodeURIComponent(invoiceId)}`),
       providesTags: ['Receivable'],
     }),
-    /** Saldo de hasta 100 clientes: customer-service no conoce las facturas, así que se pide aparte. */
+    /** Balance of up to 100 customers: customer-service does not know the invoices, so it is requested separately. */
     getCustomerBalances: build.query<CustomerBalance[], { companyId: number; customerIds: readonly string[] }>({
       query: ({ companyId, customerIds }) => ({
         url: companyPath(companyId, '/receivables/customer-balances'), params: { customerIds: customerIds.join(',') },
       }),
       providesTags: ['Receivable'],
     }),
-    /** Repetirla no duplica: el servidor omite los que ya existen (mismo cliente y número). */
+    /** Repeating it does not duplicate: the server skips the ones that already exist (same customer and number). */
     importOpeningReceivables: build.mutation<ImportResult, { companyId: number; rows: OpeningReceivable[]; validateOnly: boolean }>({
       query: ({ companyId, ...body }) => ({ url: companyPath(companyId, '/receivables/opening-balances/import'), method: 'POST', body }),
       invalidatesTags: (_result, _error, { validateOnly }) => (validateOnly ? [] : ['Receivable', 'Customer']),
     }),
-    /** Uno al día por cuenta: tras un 504, repetirlo no envía otro correo. Con `includeOverdue` cambian varias cuentas. */
+    /** One a day per receivable: after a 504, repeating it does not send another email. With `includeOverdue` several receivables change. */
     sendCollectionReminder: build.mutation<SentReminder, ReceivableKey & { includeOverdue: boolean }>({
       query: ({ companyId, invoiceId, ...body }) => ({
         url: companyPath(companyId, `/receivables/${encodeURIComponent(invoiceId)}/reminders`), method: 'POST', body,
@@ -84,8 +84,8 @@ export const receivablesApi = baseApi.injectEndpoints({
       invalidatesTags: ['Receivable', 'Customer'],
     }),
     /**
-     * Tras el cobro cambian la cuenta, la ficha de la factura (`balance`, `paymentStatus`) y el saldo del cliente. Un
-     * rechazo no cambió nada; tras un 504 pudo registrarse.
+     * After the collection the receivable, the invoice's record (`balance`, `paymentStatus`) and the customer's
+     * balance change. A rejection changed nothing; after a 504 it may have been recorded.
      */
     createPayment: build.mutation<CreatePaymentResponse, ReceivableKey & { body: CreatePaymentRequest; idempotencyKey: string }>({
       query: ({ companyId, invoiceId, body, idempotencyKey }) => ({
@@ -93,13 +93,13 @@ export const receivablesApi = baseApi.injectEndpoints({
         method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
       }),
       invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Receivable', 'Invoice', 'Customer', 'Movement', 'CashSession']),
-      // El detalle refleja el cobro con la respuesta, antes de que lleguen las relecturas de lo invalidado.
+      // The detail reflects the collection with the response, before the re-reads of what was invalidated arrive.
       async onQueryStarted({ companyId, invoiceId }, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled
           dispatch(receivablesApi.util.updateQueryData('getReceivable', { companyId, invoiceId }, (draft) => applyPayment(draft, data)))
         } catch {
-          // El error lo muestra el modal.
+          // The modal shows the error.
         }
       },
     }),

@@ -26,9 +26,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Productos y servicios de las líneas de factura, que viven en Catalog Service. Se consultan con el JWT del usuario,
- * así que Catalog Service aplica su propio permiso ({@code PRODUCTS_READ}) y el filtro por empresa. Llamada remota con
- * deadline: invocarla fuera de la transacción. Fail-closed: si no se puede comprobar, la factura no se guarda.
+ * Products and services on the invoice lines, which live in Catalog Service. They are queried with the user's JWT, so
+ * Catalog Service applies its own permission ({@code PRODUCTS_READ}) and the company filter. Remote call with a
+ * deadline: call it outside the transaction. Fail-closed: if it cannot be checked, the invoice is not saved.
  */
 @Component
 public class CatalogProductClient {
@@ -40,8 +40,9 @@ public class CatalogProductClient {
     }
 
     /**
-     * @return vacío si el artículo no existe en la empresa
-     * @throws com.sanigest.errors.ServiceException si Catalog Service deniega, no responde o falla
+     * @return empty if the item does not exist in the company
+     * @throws com.sanigest.errors.ServiceException if Catalog Service denies, does not answer or
+     * fails
      */
     public Optional<CatalogItem> find(long companyId, UUID productId, String authorization) {
         try {
@@ -64,7 +65,7 @@ public class CatalogProductClient {
         }
     }
 
-    /** Solo se imprime: una desconocida no impide facturar. */
+    /** It is only printed: an unknown one does not prevent invoicing. */
     private static String unit(ProductUnit unit) {
         return switch (unit) {
             case PRODUCT_UNIT_UNSPECIFIED, UNRECOGNIZED -> null;
@@ -73,10 +74,10 @@ public class CatalogProductClient {
     }
 
     /**
-     * Aparta existencias para una factura que se va a emitir (todo o nada, idempotente por {@code reservationId}).
+     * Sets stock aside for an invoice about to be issued (all or nothing, idempotent by {@code reservationId}).
      *
-     * @return lo disponible de cada producto que no alcanza; vacío si quedó reservado
-     * @throws ServiceException si Catalog Service deniega, no responde o falla: la factura no se emite
+     * @return what is available of each product that falls short; empty if it was reserved
+     * @throws ServiceException if Catalog Service denies, does not answer or fails: the invoice is not issued
      */
     public Map<UUID, BigDecimal> reserve(long companyId, UUID reservationId, Map<UUID, BigDecimal> quantities,
             String authorization) {
@@ -94,7 +95,7 @@ public class CatalogProductClient {
         }
     }
 
-    /** Devuelve lo apartado por una factura que no se emitió. */
+    /** Returns what was set aside for an invoice that was not issued. */
     public void release(long companyId, UUID reservationId, String authorization) {
         try {
             client.releaseStock(ReleaseStockRequest.newBuilder().setCompanyId(companyId)
@@ -105,8 +106,8 @@ public class CatalogProductClient {
     }
 
     /**
-     * Precio de venta sin ITBIS: es el que usa la factura. Fail-closed: si falta o no es un importe válido, la factura no
-     * se guarda (nunca se toma el precio que envía el cliente).
+     * Sale price without ITBIS: it is the one the invoice uses. Fail-closed: if it is missing or not a valid amount, the
+     * invoice is not saved (the price sent by the client is never used).
      */
     static BigDecimal price(String value) {
         try {
@@ -115,14 +116,14 @@ public class CatalogProductClient {
                 return price;
             }
         } catch (NumberFormatException e) {
-            // cae al error común
+            // falls through to the common error
         }
         throw new ServiceException(ErrorCode.INTERNAL, "No se pudo obtener el precio del artículo en el catálogo");
     }
 
     /**
-     * Vacío = no controla existencias. Fail-closed: un valor que no es un número no se interpreta como "sin límite"
-     * (permitiría vender sin stock), sino que impide guardar la factura.
+     * Empty = does not track stock. Fail-closed: a value that is not a number is not interpreted as "no limit" (it
+     * would allow selling without stock), but prevents saving the invoice.
      */
     static BigDecimal stock(String value) {
         if (value == null || value.isBlank()) {

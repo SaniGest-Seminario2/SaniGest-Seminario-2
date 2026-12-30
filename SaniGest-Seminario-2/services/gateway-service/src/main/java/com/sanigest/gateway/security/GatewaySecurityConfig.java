@@ -30,18 +30,20 @@ import reactor.core.publisher.Mono;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Seguridad HTTP del gateway (WebFlux). Es la <b>primera barrera</b>, no la única: valida el access token con las
- * mismas reglas que los servicios ({@link JwtValidationConfig}: firma RS256, issuer, vigencia, audiencia
- * {@code sanigest-api}, {@code typ=Bearer} y {@code sub}) y rechaza con 401 antes de abrir ninguna llamada gRPC.
- * Los servicios vuelven a validar el mismo token, porque son alcanzables por gRPC sin pasar por aquí.
+ * HTTP security of the gateway (WebFlux). It is the <b>first barrier</b>, not the only one: it validates the
+ * access token with the same rules as the services ({@link JwtValidationConfig}: RS256 signature, issuer,
+ * validity, audience {@code sanigest-api}, {@code typ=Bearer} and {@code sub}) and rejects with 401 before opening
+ * any gRPC call.
+ * The services validate the same token again, because they are reachable over gRPC without going through here.
  * <ul>
- *   <li>Rutas públicas: solo {@code GET} de {@code /actuator/health}, {@code /liveness} y {@code /readiness}.</li>
- *   <li>Stateless: {@link NoOpServerSecurityContextRepository}; sin sesión ni cookies.</li>
- *   <li>CSRF deshabilitado porque el token viaja solo en {@code Authorization}, nunca en cookies.</li>
- *   <li>CORS restringido a los orígenes configurados (frontend). Sin credenciales de navegador.</li>
- *   <li>No se propagan headers de identidad: los controladores reenvían únicamente {@code Authorization} y el
- *       {@code X-Correlation-Id} normalizado. Un header {@code X-User-Id}, {@code X-Company-Id} o de roles enviado
- *       por el cliente nunca llega a los servicios.</li>
+ *   <li>Public routes: only {@code GET} of {@code /actuator/health}, {@code /liveness} and
+ *   {@code /readiness}.</li>
+ *   <li>Stateless: {@link NoOpServerSecurityContextRepository}; without a session or cookies.</li>
+ *   <li>CSRF disabled because the token only travels in {@code Authorization}, never in cookies.</li>
+ *   <li>CORS restricted to the configured origins (frontend). Without browser credentials.</li>
+ *   <li>No identity headers are propagated: the controllers only forward {@code Authorization} and the
+ *       normalized {@code X-Correlation-Id}. An {@code X-User-Id}, {@code X-Company-Id} or roles header sent
+ *       by the client never reaches the services.</li>
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)
@@ -72,7 +74,7 @@ public class GatewaySecurityConfig {
                 .anyExchange().authenticated())
             .oauth2ResourceServer(oauth -> oauth
                 .jwt(jwt -> {})
-                // RFC 6750: WWW-Authenticate sin describir el motivo concreto (no se revela qué claim falló).
+                // RFC 6750: WWW-Authenticate without describing the specific reason (it does not reveal which claim failed).
                 .authenticationEntryPoint((exchange, ex) -> {
                     exchange.getResponse().getHeaders().set(HttpHeaders.WWW_AUTHENTICATE,
                         ex instanceof OAuth2AuthenticationException ? "Bearer error=\"invalid_token\"" : "Bearer");
@@ -91,12 +93,12 @@ public class GatewaySecurityConfig {
         var cors = new CorsConfiguration();
         cors.setAllowedOrigins(properties.allowedOrigins());
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        // Idempotency-Key: altas idempotentes de compras y gastos (POST /companies/{id}/purchases) y de facturas
-        // (POST /companies/{id}/invoices).
+        // Idempotency-Key: idempotent creations of purchases and expenses (POST /companies/{id}/purchases) and
+        // of invoices (POST /companies/{id}/invoices).
         cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, "X-Correlation-Id",
             "Idempotency-Key"));
         cors.setExposedHeaders(List.of("X-Correlation-Id"));
-        // Bearer token en header: el navegador no necesita enviar cookies.
+        // Bearer token in a header: the browser does not need to send cookies.
         cors.setAllowCredentials(false);
         cors.setMaxAge(properties.maxAge());
         var source = new UrlBasedCorsConfigurationSource();

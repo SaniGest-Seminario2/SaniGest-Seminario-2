@@ -11,7 +11,7 @@ import styles from './Dashboard.module.css'
 
 const t = translator('dashboard')
 
-/** Ventas contra compras y gastos de los últimos 6 meses; el mes en curso, hasta hoy. */
+/** Sales against purchases and expenses of the last 6 months; the current month, up to today. */
 export function MonthlyCard({ companyId }: { companyId: number }) {
   const [showTable, setShowTable] = useState(false)
   const range = monthsRange()

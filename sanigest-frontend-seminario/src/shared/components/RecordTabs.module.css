@@ -1,4 +1,4 @@
-/* Mismo aspecto que las pestañas `pills` de `shared/ui/Tabs`. */
+/* Same look as the `pills` tabs of `shared/ui/Tabs`. */
 .tabs {
   display: flex;
   flex-wrap: wrap;

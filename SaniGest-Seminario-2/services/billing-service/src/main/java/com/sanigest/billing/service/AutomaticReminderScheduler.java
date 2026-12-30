@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
-/** Una vez al día por empresa, a partir de {@code billing.reminders.send-from} (hora dominicana). */
+/** Once a day per company, from {@code billing.reminders.send-from} (Dominican time). */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @ConditionalOnProperty(prefix = "billing.reminders", name = "enabled", havingValue = "true", matchIfMissing = true)

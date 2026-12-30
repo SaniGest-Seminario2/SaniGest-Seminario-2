@@ -20,7 +20,7 @@ class CompanyRoleDelegationPolicyTest {
 
     private final CompanyRoleDelegationPolicy policy = new CompanyRoleDelegationPolicy();
 
-    /** El contrato publicado (INVITABLE_ROLES) debe coincidir con todos los roles que alguien puede invitar. */
+    /** The published contract (INVITABLE_ROLES) must match all the roles someone can invite. */
     @Test
     void contractInvitableRolesMatchEveryDelegableRole() {
         var delegable = new java.util.TreeSet<String>();
@@ -105,7 +105,7 @@ class CompanyRoleDelegationPolicyTest {
 
     @Test
     void everyRoleHasAnExplicitPolicyEntry() {
-        // Un rol nuevo no hereda nada: debe declararse explícitamente (aquí, al menos, con un conjunto vacío).
+        // A new role inherits nothing: it must be declared explicitly (here, at least, with an empty set).
         for (CompanyRole actor : CompanyRole.values()) {
             assertNotNull(policy.getDelegableRoles(actor), actor.name());
         }

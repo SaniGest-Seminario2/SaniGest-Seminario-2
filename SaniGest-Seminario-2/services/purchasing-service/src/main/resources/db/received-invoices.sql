@@ -1,16 +1,16 @@
--- Facturas electronicas recibidas. Idempotente: se ejecuta en cada arranque, despues de la DDL de Hibernate.
+-- Electronic invoices received. Idempotent: it runs on each startup, after Hibernate's DDL.
 
--- El proveedor de facturacion puede entregar la misma factura mas de una vez.
+-- The invoicing provider may deliver the same invoice more than once.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_received_invoices_company_issuer_ncf
     ON received_invoices (company_id, issuer_tax_id, ncf);
 
 CREATE INDEX IF NOT EXISTS ix_received_invoices_company_received ON received_invoices (company_id, received_at DESC);
 
--- Respuestas por enviar (ReceivedInvoiceResponder).
+-- Responses to be sent (ReceivedInvoiceResponder).
 CREATE INDEX IF NOT EXISTS ix_received_invoices_due ON received_invoices (next_attempt_at)
     WHERE next_attempt_at IS NOT NULL;
 
--- Compra de una factura recibida: se busca por proveedor y e-NCF.
+-- Purchase of a received invoice: it is searched by supplier and e-NCF.
 CREATE INDEX IF NOT EXISTS ix_purchases_company_supplier_ncf ON purchases (company_id, supplier_id, ncf)
     WHERE ncf IS NOT NULL;
 

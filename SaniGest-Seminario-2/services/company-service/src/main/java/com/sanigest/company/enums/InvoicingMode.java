@@ -1,6 +1,6 @@
 package com.sanigest.company.enums;
 
-/** Modalidad de facturación ante la DGII. {@code UNSET} mientras la empresa no la defina. */
+/** Invoicing mode with the DGII. {@code UNSET} until the company defines it. */
 public enum InvoicingMode {
     UNSET,
     ELECTRONIC,

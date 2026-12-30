@@ -25,13 +25,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Retenciones de ISR e ITBIS a proveedores. La empresa decide el concepto y la base; aquí se comprueba que quepan en el
- * registro y se calculan los importes con la tasa vigente en la fecha del <b>pago</b>, no la de la factura.
+ * ISR and ITBIS withholdings from suppliers. The company decides the concept and the base; here it is checked that they
+ * fit in the document and the amounts are calculated with the rate in effect on the <b>payment</b>'s date, not the
+ * invoice's.
  */
 @Service
 public class WithholdingService {
 
-    /** Norma General 02-2026: desde su emisión no se retiene lo de la 02-05 a una empresa que facturó con e-CF. */
+    /** Norma General 02-2026: since it was issued, what 02-05 says is not withheld from a company that invoiced with an e-CF. */
     static final LocalDate ELECTRONIC_EXEMPTION = LocalDate.of(2026, 9, 16);
     private static final int COMPANY_TAX_ID_LENGTH = 9;
 
@@ -59,7 +60,7 @@ public class WithholdingService {
         return rates.all();
     }
 
-    /** Lo facturado con sus notas menos la base de lo ya retenido. */
+    /** What was invoiced with its notes minus the base of what was already withheld. */
     @Transactional(readOnly = true)
     public Withholdable withholdable(Purchase purchase) {
         var previous = notes.findByCompanyIdAndPurchaseIdOrderByNumberAsc(purchase.getCompanyId(), purchase.getId());
@@ -74,9 +75,10 @@ public class WithholdingService {
     }
 
     /**
-     * Retención ya calculada; vacía si no se pidió. Los problemas quedan en {@code errors}.
+     * Withholding already calculated; empty if it was not requested. The problems are left in
+     * {@code errors}.
      *
-     * @param paidOn fecha del pago: decide la tasa y si aplica la Norma 02-2026
+     * @param paidOn payment date: it decides the rate and whether Norma 02-2026 applies
      */
     @Transactional(readOnly = true)
     public Withholding withhold(WithholdingCommand command, Purchase purchase, LocalDate paidOn,

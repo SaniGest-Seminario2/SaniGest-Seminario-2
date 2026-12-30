@@ -10,12 +10,13 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * El TXT del 606, igual que lo escribe la herramienta de Excel de la DGII (macro {@code GenerarArchivo}): encabezado
- * {@code 606|RNC|AAAAMM|registros}, 23 campos por fila separados por {@code |}, CRLF y sin salto al final.
+ * The 606's TXT, just as the DGII's Excel tool writes it ({@code GenerarArchivo} macro): header
+ * {@code 606|RNC|AAAAMM|registros}, 23 fields per row separated by {@code |}, CRLF and without a line break at the
+ * end.
  */
 public final class Report606File {
 
-    /** Máximo de registros por envío. */
+    /** Maximum records per submission. */
     public static final int MAX_ROWS = 10_000;
     private static final DateTimeFormatter DATE = DateTimeFormatter.BASIC_ISO_DATE;
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyyMM");
@@ -35,29 +36,29 @@ public final class Report606File {
 
     private static String line(Row r) {
         return String.join("|",
-            r.taxId(),                                       // 1  RNC o cédula
-            r.taxId().length() == RNC_LENGTH ? "1" : "2",    // 2  Tipo de identificación
-            r.costType(),                                    // 3  Tipo de bienes y servicios comprados
+            r.taxId(),                                       // 1  RNC or national ID
+            r.taxId().length() == RNC_LENGTH ? "1" : "2",    // 2  Identification type
+            r.costType(),                                    // 3  Type of goods and services purchased
             r.ncf(),                                         // 4  NCF
-            text(r.modifiedNcf()),                           // 5  NCF modificado
-            r.documentDate().format(DATE),                   // 6  Fecha del comprobante
-            date(r.paidOn()),                                // 7  Fecha de pago
-            money(r.services()),                             // 8  Monto en servicios
-            money(r.goods()),                                // 9  Monto en bienes
-            money(r.invoiced()),                             // 10 Total facturado
-            money(r.itbis()),                                // 11 ITBIS facturado
-            optional(r.itbisWithheld()),                     // 12 ITBIS retenido
-            optional(r.taxes().itbisProportional()),         // 13 ITBIS sujeto a proporcionalidad
-            optional(r.taxes().itbisToCost()),               // 14 ITBIS llevado al costo
-            money(r.itbisAdvance()),                         // 15 ITBIS por adelantar: facturado − llevado al costo
-            "",                                              // 16 ITBIS percibido: la DGII aún no lo habilita
-            text(r.isrType()),                               // 17 Tipo de retención en ISR
-            optional(r.isrWithheld()),                       // 18 Monto de la retención de renta
-            "",                                              // 19 ISR percibido: la DGII aún no lo habilita
-            optional(r.taxes().selectiveTax()),              // 20 Impuesto selectivo al consumo
-            optional(r.taxes().otherTaxes()),                // 21 Otros impuestos o tasas
-            optional(r.taxes().legalTip()),                  // 22 Propina legal
-            r.paymentForm());                                // 23 Forma de pago
+            text(r.modifiedNcf()),                           // 5  Modified NCF
+            r.documentDate().format(DATE),                   // 6  Receipt date
+            date(r.paidOn()),                                // 7  Payment date
+            money(r.services()),                             // 8  Amount in services
+            money(r.goods()),                                // 9  Amount in goods
+            money(r.invoiced()),                             // 10 Total invoiced
+            money(r.itbis()),                                // 11 ITBIS invoiced
+            optional(r.itbisWithheld()),                     // 12 ITBIS withheld
+            optional(r.taxes().itbisProportional()),         // 13 ITBIS subject to proportionality
+            optional(r.taxes().itbisToCost()),               // 14 ITBIS taken to cost
+            money(r.itbisAdvance()),                         // 15 ITBIS creditable in advance: invoiced − taken to cost
+            "",                                              // 16 ITBIS collected in advance: the DGII has not enabled it yet
+            text(r.isrType()),                               // 17 ISR withholding type
+            optional(r.isrWithheld()),                       // 18 Income tax withholding amount
+            "",                                              // 19 ISR collected in advance: the DGII has not enabled it yet
+            optional(r.taxes().selectiveTax()),              // 20 Selective consumption tax
+            optional(r.taxes().otherTaxes()),                // 21 Other taxes or fees
+            optional(r.taxes().legalTip()),                  // 22 Legal tip
+            r.paymentForm());                                // 23 Payment method
     }
 
     private static String text(String value) {

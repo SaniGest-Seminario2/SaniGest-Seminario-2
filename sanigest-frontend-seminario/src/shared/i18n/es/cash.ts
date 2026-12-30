@@ -16,7 +16,7 @@ export default {
   statusExpires: 'Caja abierta · {{opened}} · Vence {{when}}',
   statusExpired: 'Turno vencido, pendiente de arqueo · {{opened}} · Venció {{when}}',
   expiredNotice: 'Este turno ya no admite cobros. Cuenta el efectivo y haz el arqueo para abrir otro.',
-  // `when` termina en "a. m." o "p. m.": su punto cierra la frase.
+  // `when` ends in "a. m." or "p. m.": its period closes the sentence.
   expiresSoon: 'El turno vence {{when}} Después no se podrá cobrar hasta hacer el arqueo.',
   expires: 'El turno vence {{when}}',
   expiresHint: 'Vence {{when}}',

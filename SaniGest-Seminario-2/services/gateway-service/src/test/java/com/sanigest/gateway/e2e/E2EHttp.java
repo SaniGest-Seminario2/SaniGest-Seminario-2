@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Utilidades HTTP para el arnés E2E: admin Keycloak, PKCE browser, peticiones al Gateway.
+ * HTTP utilities for the E2E harness: Keycloak admin, PKCE browser, requests to the Gateway.
  */
 public final class E2EHttp {
 
@@ -42,7 +42,7 @@ public final class E2EHttp {
 
     private E2EHttp() {}
 
-    // ---- Admin Keycloak -------------------------------------------------------------------------
+    // ---- Keycloak admin -------------------------------------------------------------------------
 
     public static String adminToken(String base, String user, String password) throws Exception {
         var resp = post(base + "/realms/master/protocol/openid-connect/token",
@@ -141,7 +141,7 @@ public final class E2EHttp {
         return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    // ---- PKCE Browser ---------------------------------------------------------------------------
+    // ---- PKCE browser ---------------------------------------------------------------------------
 
     public static final class Browser {
         final String issuer;
@@ -175,7 +175,7 @@ public final class E2EHttp {
             return exchange(code);
         }
 
-        /** Extrae título y mensaje de error de la página de Keycloak, sin volcar el HTML completo. */
+        /** Extracts the title and error message of Keycloak's page, without dumping the full HTML. */
         static String pageHint(String html) {
             if (html == null) return "";
             var m = java.util.regex.Pattern.compile("(?s)<title>(.*?)</title>|id=\"input-error[^\"]*\"[^>]*>(.*?)<|class=\"[^\"]*alert[^\"]*\"[^>]*>\\s*(?:<[^>]+>\\s*)*([^<]{3,120})")
@@ -371,7 +371,7 @@ public final class E2EHttp {
         }
     }
 
-    // ---- Utilidades internas --------------------------------------------------------------------
+    // ---- Internal utilities --------------------------------------------------------------------
 
     static HttpResponse<String> post(String url, Map<String, String> fields) throws Exception {
         return HttpClient.newHttpClient().send(
@@ -420,7 +420,7 @@ public final class E2EHttp {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 
-    /** Contraseña efímera de la ejecución: los escenarios registran y luego inician sesión con la misma. */
+    /** The run's ephemeral password: the scenarios sign up and then log in with the same one. */
     private static final String RUN_PASSWORD = "Pw-" + randomUrlSafe(12);
     static String password() { return RUN_PASSWORD; }
 
@@ -428,7 +428,7 @@ public final class E2EHttp {
         return prefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@e2e.test";
     }
 
-    /** Acepta cookies Secure en localhost (igual que KeycloakAuthLifecycleIntegrationTest). */
+    /** Accepts Secure cookies on localhost (same as KeycloakAuthLifecycleIntegrationTest). */
     static final class LocalhostCookies extends java.net.CookieHandler {
         private final CookieManager delegate = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
 

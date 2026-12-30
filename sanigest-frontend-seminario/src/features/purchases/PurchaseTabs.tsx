@@ -13,7 +13,7 @@ const t = translator('purchases')
 const common = translator('common')
 const doc = translator('documents')
 
-/** Pagos hechos en Cuentas por pagar: solo los tiene un registro a crédito. */
+/** Payments made in Cuentas por pagar: only a document on credit has them. */
 export function Payments({ purchase: p }: { purchase: PurchaseDetail }) {
   const { canRead } = usePayablesAccess()
   if (p.status === 'DRAFT') return <p>{DRAFT_PAYMENTS}</p>

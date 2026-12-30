@@ -6,9 +6,9 @@ import com.sanigest.validation.ValidationErrors;
 import java.math.BigDecimal;
 
 /**
- * Reglas de forma de un cobro, sin estado ni dependencias. El mapper gRPC ya registró los valores que no pudo
- * interpretar (llegan como {@code null}). Lo que depende de la factura y del día (saldo, emisión, hoy, versión) lo
- * comprueba {@code ReceivableService} con la fila bloqueada. Los textos coinciden con los del frontend.
+ * Form rules of a collection, without state or dependencies. The gRPC mapper already recorded the values it could
+ * not interpret (they arrive as {@code null}). What depends on the invoice and the day (balance, issue, today,
+ * version) is checked by {@code ReceivableService} with the row locked. The texts match the frontend's.
  */
 public final class PaymentPolicy {
 

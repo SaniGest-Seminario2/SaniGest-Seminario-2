@@ -2,15 +2,15 @@ import { translator, type Translator } from '@/shared/i18n'
 import type { MovementOrigin, MovementType } from './types'
 
 /**
- * Textos que billing-service guarda y envía en español (`MovementPolicy`, `CashFlowPolicy`, `SupplierPaymentMovementService` y la
- * vista `Movement`). Se envían y se filtran tal cual; solo se traduce lo que se ve.
+ * Texts billing-service stores and sends in Spanish (`MovementPolicy`, `CashFlowPolicy`, `SupplierPaymentMovementService` and the
+ * `Movement` view). They are sent and filtered as is; only what is seen is translated.
  */
 
 const t = translator('movements')
 
 export const BANK_INTEREST = 'Intereses bancarios'
 export const BANK_FEES = 'Comisiones bancarias'
-/** Categorías de un movimiento manual. Una transferencia interna no lleva. */
+/** Categories of a manual movement. An internal transfer has none. */
 export const MANUAL_CATEGORIES: Readonly<Record<MovementType, readonly string[]>> = {
   INCOME: ['Aportación de socios', 'Préstamo recibido', BANK_INTEREST, 'Otros ingresos'],
   EXPENSE: ['Retiro de socios', 'Amortización de préstamo', BANK_FEES, 'Pago de impuestos', 'Otros egresos'],
@@ -31,20 +31,20 @@ const CATEGORIES = new Map([
   ['Otros activos', 'category_OTHER_ASSETS'],
 ] as const satisfies readonly (readonly [string, string])[])
 
-/** Nombre de una categoría; una que no se conoce se muestra como llega. */
+/** A category's name; an unknown one is shown as it arrives. */
 export function categoryLabel(category: string, text: Translator<'movements'> = t): string {
   const key = (CATEGORIES as ReadonlyMap<string, CategoryKey>).get(category)
   return key ? text(key) : category
 }
 type CategoryKey = typeof CATEGORIES extends Map<string, infer K> ? K : never
 
-/** Los conceptos que pone el servidor cuando no hay uno escrito por una persona. */
+/** The concepts the server sets when there is none written by a person. */
 const CONCEPTS = [
   [/^Cobro de (\S+)$/, 'concept_COLLECTION'], [/^()Venta de contado$/, 'concept_CASH_SALE'], [/^Devolución de (\S+)$/, 'concept_REFUND'],
   [/^Nota de débito de (\S+)$/, 'concept_DEBIT_NOTE'], [/^Pago de (\S+)$/, 'concept_PAYMENT'],
 ] as const
 
-/** El concepto de un movimiento. El de uno manual lo escribió alguien: no se toca. */
+/** A movement's concept. A manual one's was written by someone: it is not touched. */
 export function conceptLabel({ origin, concept }: { origin: MovementOrigin; concept: string }, text: Translator<'movements'> = t): string {
   if (origin === 'MANUAL') return concept
   for (const [pattern, key] of CONCEPTS) {

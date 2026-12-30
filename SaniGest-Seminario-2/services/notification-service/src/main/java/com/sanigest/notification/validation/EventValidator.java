@@ -34,41 +34,42 @@ import com.sanigest.notification.policy.RecipientPolicy;
 import com.sanigest.notification.security.EventFingerprint;
 
 /**
- * Interpreta y valida {@code company.invitation.created} v1 tal como lo publica Company Service (contrato
- * {@link CompanyInvitationCreatedEvent}, con {@code protectedToken} en la raíz) y {@code company.invitation.closed} v1
- * ({@link CompanyInvitationClosedEvent}), que comparten topic y clave de partición.
+ * Parses and validates {@code company.invitation.created} v1 exactly as Company Service publishes it (contract
+ * {@link CompanyInvitationCreatedEvent}, with {@code protectedToken} at the root) and
+ * {@code company.invitation.closed} v1 ({@link CompanyInvitationClosedEvent}), which share topic and partition key.
  * <p>
- * <b>Deserialización segura:</b> se lee un árbol JSON y cada campo se extrae explícitamente con su tipo; nunca se
- * instancian clases indicadas por el mensaje (sin tipado polimórfico). Límites: tamaño del mensaje, profundidad,
- * longitud de textos y números; las claves duplicadas y el contenido tras el objeto se rechazan. Los campos
- * desconocidos se ignoran (evolución aditiva del contrato v1) y no forman parte del fingerprint.
+ * <b>Safe deserialization:</b> a JSON tree is read and each field is extracted explicitly with its type; classes
+ * indicated by the message are never instantiated (without polymorphic typing). Limits: message size, depth, length of
+ * texts and numbers; duplicate keys and content after the object are rejected. Unknown fields are ignored (additive
+ * evolution of the v1 contract) and are not part of the fingerprint.
  * <p>
- * Fases:
+ * Phases:
  * <ol>
- *   <li>Sobre y tipos: tamaño, JSON, {@code eventId}, cabecera {@code event-id}, tipo/versión soportados y todos
- *       los campos con su tipo. Un fallo aquí no es identificable: solo cuarentena.</li>
- *   <li>Fingerprint ({@link EventFingerprint}, canonicalización v1 documentada en {@link #FINGERPRINT_LABEL}).</li>
- *   <li>Reglas semánticas: un fallo es identificable y queda como Inbox REJECTED.</li>
+ *   <li>Envelope and types: size, JSON, {@code eventId}, {@code event-id} header, supported type/version and all
+ *       the fields with their type. A failure here is not identifiable: quarantine only.</li>
+ *   <li>Fingerprint ({@link EventFingerprint}, canonicalization v1 documented in {@link #FINGERPRINT_LABEL}).</li>
+ *   <li>Semantic rules: a failure is identifiable and is left as Inbox REJECTED.</li>
  * </ol>
- * La estructura del token se valida (Base64 canónico, longitudes) pero no se descifra: eso no prueba su
- * autenticidad, que dependerá del tag AES-GCM al descifrar.
+ * The token's structure is validated (canonical Base64, lengths) but it is not decrypted: that does not prove its
+ * authenticity, which will depend on the AES-GCM tag when decrypting.
  */
 @Component
 public class EventValidator implements IncomingEventValidator {
 
-    /** Servicio de origen del contrato (no se toma del mensaje). */
+    /** The contract's source service (it is not taken from the message). */
     public static final String SOURCE_SERVICE = "company-service";
 
     /**
-     * Etiqueta de la canonicalización v1 del fingerprint. Campos, en orden: eventId, eventType, eventVersion,
+     * Label of the fingerprint's canonicalization v1. Fields, in order: eventId, eventType, eventVersion,
      * occurredAt, aggregateType, aggregateId, data.invitationId, data.companyId, data.companyName,
      * data.recipientEmail, data.role, data.invitedBy, data.expiresAt, protectedToken.algorithm,
-     * protectedToken.keyId, protectedToken.nonce, protectedToken.ciphertext y, solo si llega, data.language.
+     * protectedToken.keyId, protectedToken.nonce, protectedToken.ciphertext and, only if it arrives,
+     * data.language.
      */
     public static final String FINGERPRINT_LABEL = "sanigest:inbox:company.invitation.created.v1:fingerprint:v1";
 
     /**
-     * Canonicalización v1 del fingerprint de {@code company.invitation.closed} v1. Campos, en orden: eventId,
+     * Canonicalization v1 of the fingerprint of {@code company.invitation.closed} v1. Fields, in order: eventId,
      * eventType, eventVersion, occurredAt, aggregateType, aggregateId, data.invitationId, data.companyId, data.reason.
      */
     public static final String CLOSED_FINGERPRINT_LABEL = "sanigest:inbox:company.invitation.closed.v1:fingerprint:v1";
@@ -81,7 +82,7 @@ public class EventValidator implements IncomingEventValidator {
     private static final Pattern UUID_TEXT =
         Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     private static final Pattern KEY_ID = Pattern.compile("[A-Za-z0-9._:-]{1,100}");
-    /** Forma de una etiqueta de idioma. Una sin plantillas propias se envía en el idioma predeterminado. */
+    /** Form of a language tag. One without its own templates is sent in the default language. */
     private static final Pattern LANGUAGE = Pattern.compile("[a-z]{2}-[A-Z]{2}");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
@@ -111,9 +112,9 @@ public class EventValidator implements IncomingEventValidator {
     }
 
     /**
-     * @param value         valor del registro Kafka
-     * @param eventIdHeader cabecera {@code event-id}, si existe; debe coincidir con {@code eventId}
-     * @throws InvalidEventException si el mensaje no cumple el contrato (error permanente)
+     * @param value         value of the Kafka record
+     * @param eventIdHeader {@code event-id} header, if it exists; it must match {@code eventId}
+     * @throws InvalidEventException if the message does not meet the contract (permanent error)
      */
     @Override
     public ValidatedEvent validate(String value, String eventIdHeader) {
@@ -158,7 +159,7 @@ public class EventValidator implements IncomingEventValidator {
             eventId.toString(), eventType, Integer.toString(eventVersion), iso(occurredAt), aggregateType, aggregateId,
             invitationId.toString(), Long.toString(companyId), companyName, recipientEmail, role, invitedBy.toString(),
             iso(expiresAt), algorithm, keyId, nonce, ciphertext));
-        // Solo si llega: los eventos anteriores conservan su huella.
+        // Only if it arrives: earlier events keep their fingerprint.
         if (language != null) {
             fields.add(language);
         }
@@ -212,7 +213,7 @@ public class EventValidator implements IncomingEventValidator {
     }
 
     /**
-     * {@code company.invitation.closed} v1: identificadores y motivo, sin datos personales. Fingerprint propio
+     * {@code company.invitation.closed} v1: identifiers and reason, without personal data. Its own fingerprint
      * ({@link #CLOSED_FINGERPRINT_LABEL}).
      */
     private ValidatedEvent validateClosed(JsonNode root, UUID eventId, String eventType) {
@@ -259,7 +260,7 @@ public class EventValidator implements IncomingEventValidator {
         if (value == null || value.isEmpty()) {
             throw new InvalidEventException("MESSAGE_EMPTY", (UUID) null);
         }
-        // Cota rápida antes de contar bytes: un carácter UTF-16 ocupa como máximo 3 bytes UTF-8.
+        // Quick bound before counting bytes: a UTF-16 character takes up at most 3 UTF-8 bytes.
         if (value.length() > maxMessageBytes || value.getBytes(StandardCharsets.UTF_8).length > maxMessageBytes) {
             throw new InvalidEventException("MESSAGE_TOO_LARGE", (UUID) null);
         }
@@ -269,7 +270,7 @@ public class EventValidator implements IncomingEventValidator {
         } catch (StreamConstraintsException e) {
             throw new InvalidEventException("MESSAGE_LIMITS_EXCEEDED", (UUID) null);
         } catch (JacksonException e) {
-            // Sin el mensaje de Jackson: puede citar fragmentos del payload.
+            // Without Jackson's message: it may quote fragments of the payload.
             throw new InvalidEventException("MALFORMED_JSON", (UUID) null);
         }
         if (root == null || !root.isObject()) {
@@ -317,7 +318,7 @@ public class EventValidator implements IncomingEventValidator {
         return node;
     }
 
-    /** {@code data.language}, opcional ({@code null} en los eventos anteriores a ese campo). */
+    /** {@code data.language}, optional ({@code null} in the events from before that field). */
     static String language(JsonNode data, UUID eventId) {
         JsonNode node = data.get("language");
         if (node == null || node.isNull()) {
@@ -363,7 +364,7 @@ public class EventValidator implements IncomingEventValidator {
         }
     }
 
-    /** Base64 estándar con relleno, en forma canónica, que decodifica a {@code [min, max]} bytes. */
+    /** Standard Base64 with padding, in canonical form, that decodes to {@code [min, max]} bytes. */
     private static boolean canonicalBase64(String text, int minBytes, int maxBytes) {
         try {
             byte[] bytes = Base64.getDecoder().decode(text);

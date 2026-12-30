@@ -1,13 +1,13 @@
 name: Security
 
-# Secretos subidos por error y análisis estático del código. Las dependencias se revisan en dependencies.yml.
+# Secrets committed by mistake and static analysis of the code. Dependencies are reviewed in dependencies.yml.
 on:
   pull_request:
     branches: [main, release-dev]
   push:
     branches: [main]
   schedule:
-    # Lunes 07:00 UTC: las reglas de análisis cambian aunque el código no.
+    # Mondays 07:00 UTC: the analysis rules change even if the code does not.
     - cron: "0 7 * * 1"
   workflow_dispatch:
 
@@ -24,14 +24,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # Historial completo: un secreto borrado en un commit posterior sigue siendo público.
+      # Full history: a secret deleted in a later commit is still public.
       - name: Obtener el repositorio
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      # Falsos positivos: .gitleaks.toml (reglas) y .gitleaksignore (hallazgos concretos).
+      # False positives: .gitleaks.toml (rules) and .gitleaksignore (specific findings).
       - name: Gitleaks
         run: |
           source .github/scripts/log.sh
@@ -60,7 +60,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # build-mode none: analiza el código sin compilarlo.
+      # build-mode none: analyzes the code without compiling it.
       - name: Preparar CodeQL
         uses: github/codeql-action/init@v4
         with:

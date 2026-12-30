@@ -13,20 +13,20 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
-/** Todas las consultas reciben {@code companyId}: autorizar no sustituye el filtro por empresa. */
+/** Every query takes {@code companyId}: authorizing does not replace the company filter. */
 public interface CreditNoteRepository extends JpaRepository<CreditNote, UUID> {
 
     Optional<CreditNote> findByCompanyIdAndIdempotencyKey(long companyId, UUID idempotencyKey);
 
     Optional<CreditNote> findByCompanyIdAndId(long companyId, UUID id);
 
-    /** Las de una factura, de la primera a la última. */
+    /** Those of an invoice, from first to last. */
     List<CreditNote> findByCompanyIdAndInvoiceIdOrderByNumberAsc(long companyId, UUID invoiceId);
 
-    /** Las que devolvieron efectivo de un turno de caja. */
+    /** The ones that refunded cash from a cash register shift. */
     List<CreditNote> findByCompanyIdAndCashSessionIdOrderByNumberDesc(long companyId, UUID cashSessionId);
 
-    /** Las de una serie ({@code B} o {@code E}) en un rango de fechas, inclusivo. */
+    /** Those of a series ({@code B} or {@code E}) in a date range, inclusive. */
     List<CreditNote> findByCompanyIdAndNcfStartingWithAndIssueDateBetween(long companyId, String series, LocalDate from, LocalDate to);
 
     int countByCompanyIdAndNcfStartingWithAndIssueDateBetween(long companyId, String series, LocalDate from, LocalDate to);

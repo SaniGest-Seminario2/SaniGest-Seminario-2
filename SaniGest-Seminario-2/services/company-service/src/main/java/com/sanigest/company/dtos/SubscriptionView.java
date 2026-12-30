@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/** Suscripción tal como la ve la empresa. Nunca incluye el token de la tarjeta. {@code upgradePrice} es {@code null} si no puede ampliar el plan ahora. */
+/** Subscription as the company sees it. It never includes the card's token. {@code upgradePrice} is {@code null} if it cannot upgrade the plan now. */
 public record SubscriptionView(Long companyId, SubscriptionPlan plan, SubscriptionPlan nextPlan,
                                SubscriptionStatus status, Instant periodEnd, Instant graceUntil, boolean autoRenew,
                                String cardBrand, String cardLast4, boolean paymentsAvailable, String currency,

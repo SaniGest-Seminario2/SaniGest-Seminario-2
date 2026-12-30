@@ -5,15 +5,15 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * Identifica una plantilla: clave, versión e idioma. Es un identificador lógico, <b>no</b> una ruta: la ubicación del
- * recurso la decide {@link NotificationTemplateCatalog} a partir de valores del propio catálogo.
+ * Identifies a template: key, version and language. It is a logical identifier, <b>not</b> a path: the resource's
+ * location is decided by {@link NotificationTemplateCatalog} from the catalog's own values.
  * <p>
- * La clave solo admite {@code [a-z0-9]} separados por guiones: no puede contener {@code /}, {@code \}, {@code .},
- * {@code :} ni espacios, por lo que {@code ../}, {@code file:} o {@code http:} se rechazan al construirlo.
+ * The key only accepts {@code [a-z0-9]} separated by hyphens: it cannot contain {@code /}, {@code \}, {@code .},
+ * {@code :} or spaces, so {@code ../}, {@code file:} or {@code http:} are rejected when building it.
  *
- * @param key     p. ej. {@code company-invitation}
- * @param version versión positiva de la plantilla; nunca se sustituye por otra
- * @param locale  locale efectivo (su idioma selecciona la plantilla; el locale completo, el formato de fechas)
+ * @param key     e.g. {@code company-invitation}
+ * @param version positive version of the template; it is never replaced by another
+ * @param locale  effective locale (its language selects the template; the full locale, the date format)
  */
 public record TemplateIdentifier(String key, int version, Locale locale) {
 
@@ -34,7 +34,7 @@ public record TemplateIdentifier(String key, int version, Locale locale) {
         }
     }
 
-    /** Idioma ISO 639 que selecciona los recursos de la plantilla. */
+    /** ISO 639 language that selects the template's resources. */
     public String language() {
         return locale.getLanguage();
     }

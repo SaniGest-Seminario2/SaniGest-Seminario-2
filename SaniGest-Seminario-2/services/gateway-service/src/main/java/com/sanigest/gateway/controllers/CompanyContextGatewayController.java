@@ -32,9 +32,9 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Empresa activa: datos de la empresa, membresía y permisos propios, comprobación de permisos y transferencia de
- * propiedad. Company Service autoriza cada operación contra la membresía del actor en {@code companyId}; aquí solo se
- * valida la forma. Las denegaciones no revelan si la empresa existe.
+ * Active company: company data, one's own membership and permissions, permission check and ownership transfer.
+ * Company Service authorizes each operation against the actor's membership in {@code companyId}; only the form is
+ * validated here. The denials do not reveal whether the company exists.
  */
 @RestController
 @RequestMapping("/companies/{companyId}")
@@ -98,7 +98,7 @@ public class CompanyContextGatewayController {
             HttpStatus.OK, "Permisos efectivos", CompanyRestMapper::permissions);
     }
 
-    /** Cuerpo: {@code {"permissions": ["INVOICES_CREATE", ...]}} (1..50). Los nombres los valida Company Service. */
+    /** Body: {@code {"permissions": ["INVOICES_CREATE", ...]}} (1..50). Company Service validates the names. */
     @PostMapping("/permissions/check")
     public Mono<ResponseEntity<ApiResponse<?>>> checkPermissions(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -121,8 +121,9 @@ public class CompanyContextGatewayController {
     }
 
     /**
-     * Cuerpo: {@code {"newOwnerUserId": "<uuid interno>"}}. Solo el OWNER; el anterior queda como ADMIN. No se
-     * reintenta: tras un deadline, la transferencia pudo confirmarse y un nuevo intento recibirá 403.
+     * Body: {@code {"newOwnerUserId": "<internal uuid>"}}. OWNER only; the previous one becomes ADMIN. It is
+     * not
+     * retried: after a deadline, the transfer may have been committed and a new attempt will get 403.
      */
     @PostMapping("/transfer-ownership")
     public Mono<ResponseEntity<ApiResponse<?>>> transferOwnership(@PathVariable("companyId") String companyId,

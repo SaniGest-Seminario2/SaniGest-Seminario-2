@@ -10,13 +10,13 @@ type ModalProps = {
   open: boolean
   title: string
   onClose: () => void
-  /** Con una acción en curso no se cierra (ni con Escape, ni con la ×): cerrarla no la cancela en el servidor. */
+  /** With an action in progress it is not closed (neither with Escape nor with the ×): closing it does not cancel it on the server. */
   busy?: boolean
-  /** Elemento a enfocar al abrir; por defecto, el primer control del cuerpo. */
+  /** Element to focus on opening; by default, the body's first control. */
   initialFocusRef?: RefObject<HTMLElement | null>
   footer?: ReactNode
   wide?: boolean
-  /** Clase del `<dialog>`, para un ancho propio. */
+  /** Class of the `<dialog>`, for a width of its own. */
   className?: string
   children: ReactNode
 }
@@ -24,8 +24,9 @@ type ModalProps = {
 const FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
 /**
- * Diálogo modal sobre `<dialog>` nativo: `showModal()` aporta el fondo inerte y la trampa de foco del navegador.
- * Aquí se añaden el foco inicial, Escape controlado (respeta `busy`) y la devolución del foco al elemento que lo abrió.
+ * Modal dialog on the native `<dialog>`: `showModal()` provides the inert backdrop and the browser's focus trap.
+ * Here the initial focus, the controlled Escape (it respects `busy`) and the return of the focus to the element that
+ * opened it are added.
  */
 export function Modal({ open, title, onClose, busy = false, initialFocusRef, footer, wide = false, className, children }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -50,7 +51,7 @@ export function Modal({ open, title, onClose, busy = false, initialFocusRef, foo
     }
   }, [open, initialFocusRef])
 
-  // Si el modal se desmonta abierto (p. ej. al navegar), el foco vuelve igualmente a quien lo abrió.
+  // If the modal is unmounted while open (e.g. when navigating), the focus still returns to whoever opened it.
   useEffect(() => () => {
     returnFocusRef.current?.focus()
   }, [])
@@ -65,9 +66,11 @@ export function Modal({ open, title, onClose, busy = false, initialFocusRef, foo
       className={[styles.dialog, wide ? styles.wide : '', className].filter(Boolean).join(' ')}
       aria-labelledby={titleId}
       onCancel={(event) => {
-        // Cancelar el selector de un `<input type="file">` también emite `cancel`, y sube hasta aquí: no es cerrar el diálogo.
+        // Canceling the picker of an `<input type="file">` also emits `cancel`, and it bubbles up to here: it is not closing the
+        // dialog.
         if (event.target !== event.currentTarget) return
-        // Escape del navegador: se decide aquí si se cierra, para respetar `busy` y mantener `open` como fuente de verdad.
+        // The browser's Escape: here it is decided whether it is closed, so as to respect `busy` and keep `open` as the source of
+        // truth.
         event.preventDefault()
         requestClose()
       }}

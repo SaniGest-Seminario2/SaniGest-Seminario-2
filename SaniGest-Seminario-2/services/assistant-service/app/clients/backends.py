@@ -1,8 +1,9 @@
-"""Consultas a los demás servicios. Solo lecturas (``Get*`` o ``List*``), salvo contar las preguntas del plan.
+"""Queries to the other services. Reads only (``Get*`` or ``List*``), except counting the plan's questions.
 
-Todas llevan el JWT del usuario que pregunta y la credencial propia del servicio: quien decide si puede ver el dato es
-el servicio dueño, igual que en las pantallas. La lista de RPC admitidos se repite en ``sanigest.security.service-auth``
-de cada servicio (``config-data/*.yml``): añadir uno aquí exige añadirlo allí (``tests/unit/test_read_only.py``).
+They all carry the JWT of the user asking and the service's own credential: the service that owns the data decides
+whether they can see it, just like on the screens. The list of allowed RPCs is repeated in each service's
+``sanigest.security.service-auth`` (``config-data/*.yml``): adding one here requires adding it there
+(``tests/unit/test_read_only.py``).
 """
 
 from dataclasses import dataclass
@@ -25,7 +26,7 @@ from app.grpc.generated import (
 
 @dataclass(frozen=True)
 class Caller:
-    """Identidad con la que se consulta: el usuario que pregunta, en la empresa de la ruta."""
+    """Identity used for the queries: the user asking, in the route's company."""
 
     company_id: int
     authorization: str
@@ -33,11 +34,11 @@ class Caller:
 
 
 class BackendDenied(Exception):
-    """El servicio dueño del dato denegó el acceso."""
+    """The service that owns the data denied access."""
 
 
 class BackendUnauthenticated(Exception):
-    """El JWT del usuario venció o no es válido."""
+    """The user's JWT expired or is not valid."""
 
 
 class BackendNotFound(Exception):
@@ -45,21 +46,21 @@ class BackendNotFound(Exception):
 
 
 class BackendInvalid(Exception):
-    """Argumento rechazado; el mensaje del servicio es apto para mostrar."""
+    """Rejected argument; the service's message is suitable for display."""
 
 
 class BackendExhausted(Exception):
-    """El plan no incluye más; el mensaje del servicio es apto para mostrar."""
+    """The plan includes no more; the service's message is suitable for display."""
 
 
 class BackendUnavailable(Exception):
     pass
 
 
-# RPC -> (canal, stub, método). Es la lista completa de lo que el asistente puede hacer.
+# RPC -> (channel, stub, method). It is the full list of what the assistant can do.
 METHODS = {
     "check_permissions": ("company", company_pb2_grpc.CompanyServiceStub, "CheckPermissions"),
-    # Lo único que escribe: el contador de preguntas del plan. No es una herramienta del modelo.
+    # The only thing that writes: the plan's question counter. It is not a tool of the model.
     "use_question": ("company", company_pb2_grpc.CompanyServiceStub, "UseAssistantQuestion"),
     "return_question": ("company", company_pb2_grpc.CompanyServiceStub, "ReturnAssistantQuestion"),
     "get_customer": ("customer", customer_pb2_grpc.CustomerServiceStub, "GetCustomer"),
@@ -94,7 +95,7 @@ class Backends:
                        for name, (channel, stub, method) in METHODS.items()}
 
     async def call(self, name: str, request, caller: Caller):
-        """Ejecuta uno de ``METHODS``. ``company_id`` sale siempre de ``caller``, nunca de quien arma la solicitud."""
+        """Runs one of ``METHODS``. ``company_id`` always comes from ``caller``, never from the request's author."""
         request.company_id = caller.company_id
         try:
             service_token = await self._tokens.token()

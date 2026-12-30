@@ -26,8 +26,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * {@code /companies/{companyId}/purchases} contra un Purchasing Service gRPC simulado: forma de la solicitud por tipo,
- * cabecera Idempotency-Key, reenvío del header Authorization y mapeo de la respuesta y de los errores.
+ * {@code /companies/{companyId}/purchases} against a simulated gRPC Purchasing Service: form of the request per type,
+ * Idempotency-Key header, forwarding of the Authorization header and mapping of the response and of the errors.
  */
 class PurchaseGatewayControllerTest {
 

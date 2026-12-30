@@ -1,8 +1,8 @@
 package com.sanigest.gateway.dtos;
 
 /**
- * Fila del listado de facturas; {@code dueDate} es {@code null} con CASH y {@code paymentStatus} en borradores.
- * {@code electronicStatus} es {@code null} si no es electrónica. */
+ * Row of the invoice list; {@code dueDate} is {@code null} with CASH and {@code paymentStatus} in drafts.
+ * {@code electronicStatus} is {@code null} if it is not electronic. */
 public record InvoiceListItemBody(
     String id,
     String number,

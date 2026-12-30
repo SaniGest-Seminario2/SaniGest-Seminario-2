@@ -2,6 +2,6 @@ package com.sanigest.gateway.dtos;
 
 import java.util.List;
 
-/** Permisos efectivos de la membresía activa. Orientativos para la UI: el backend sigue siendo la autoridad. {@code readOnly}: suscripción vencida. */
+/** Effective permissions of the active membership. Guidance for the UI: the backend is still the authority. {@code readOnly}: expired subscription. */
 public record EffectivePermissionsBody(long companyId, String membershipId, String role, List<String> permissions,
                                        boolean readOnly) {}

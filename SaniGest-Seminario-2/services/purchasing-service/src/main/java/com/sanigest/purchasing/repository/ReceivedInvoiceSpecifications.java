@@ -10,7 +10,7 @@ import java.util.ArrayList;
 
 import org.springframework.data.jpa.domain.Specification;
 
-/** Filtros del listado de facturas recibidas: siempre por {@code companyId}. */
+/** Filters of the received invoices list: always by {@code companyId}. */
 public final class ReceivedInvoiceSpecifications {
 
     private ReceivedInvoiceSpecifications() {}

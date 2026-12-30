@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Descarga imágenes de contenedor antes de usarlas:  pull-images.sh postgres:17 redis:8-alpine ...
+# Downloads container images before they are used:  pull-images.sh postgres:17 redis:8-alpine ...
 #
-# Docker Hub rechaza a menudo las descargas anónimas de los runners compartidos (401 "incorrect username or password"
-# y 429 en auth.docker.io), y Testcontainers no reintenta: falla todo el reactor. Se descargan antes desde
-# mirror.gcr.io (espejo público de Docker Hub, sin límite ni credenciales) y se etiquetan con el nombre original: con
-# la imagen ya en el runner, nadie la vuelve a descargar. Docker Hub queda como respaldo.
+# Docker Hub often rejects anonymous downloads from shared runners (401 "incorrect username or password" and 429 on
+# auth.docker.io), and Testcontainers does not retry: the whole reactor fails. They are downloaded beforehand from
+# mirror.gcr.io (public Docker Hub mirror, with no limit or credentials) and tagged with the original name: with the
+# image already on the runner, nobody downloads it again. Docker Hub remains as a fallback.
 set -euo pipefail
 # shellcheck source=.github/scripts/log.sh
 source "$(dirname "${BASH_SOURCE[0]}")/log.sh"
 
 pull() {
   local image="$1" ref="$1" attempt
-  # Con registro propio (quay.io/..., ghcr.io/...) no hay espejo.
+  # With its own registry (quay.io/..., ghcr.io/...) there is no mirror.
   if [[ "${image%%/*}" == *.* && "$image" == */* ]]; then
     ref=""
   elif [[ "$image" != */* ]]; then

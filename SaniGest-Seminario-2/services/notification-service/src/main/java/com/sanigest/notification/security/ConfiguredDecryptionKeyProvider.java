@@ -18,27 +18,27 @@ import com.sanigest.notification.enums.DecryptionFailure;
 import com.sanigest.notification.exceptions.InvitationDecryptionException;
 
 /**
- * Claves de descifrado tomadas de la configuración ({@link InvitationDecryptionProperties}): la clave que Company
- * Service usa ahora y, durante una rotación, las anteriores aún autorizadas. Apto para desarrollo local; en
- * producción debe sustituirse por un gestor de secretos (ver docs/notification-invitation-decryption.md).
+ * Decryption keys taken from the configuration ({@link InvitationDecryptionProperties}): the key Company Service
+ * uses now and, during a rotation, the earlier ones still authorized. Suitable for local development; in
+ * production it must be replaced by a secrets manager (see docs/notification-invitation-decryption.md).
  * <p>
- * Estados ({@link #state()}):
+ * States ({@link #state()}):
  * <ul>
- *   <li>{@link State#DISABLED}: descifrado deshabilitado. No se leen claves.</li>
- *   <li>{@link State#AVAILABLE}: todas las claves configuradas son válidas.</li>
- *   <li>{@link State#MISCONFIGURED}: habilitado con una configuración inválida. No se carga <b>ninguna</b> clave
- *       (ni siquiera las válidas): una configuración a medias no debe parecer correcta. El servicio sigue
- *       arrancando y consumiendo eventos; la readiness pasa a DOWN y cada intento falla con
+ *   <li>{@link State#DISABLED}: decryption disabled. No keys are read.</li>
+ *   <li>{@link State#AVAILABLE}: all the configured keys are valid.</li>
+ *   <li>{@link State#MISCONFIGURED}: enabled with an invalid configuration. <b>No</b> key is loaded
+ *       (not even the valid ones): a half-done configuration must not look correct. The service still
+ *       starts and consumes events; readiness goes DOWN and each attempt fails with
  *       KEY_PROVIDER_UNAVAILABLE.</li>
  * </ul>
- * Nunca genera claves, nunca usa una clave por defecto y nunca recurre a otra clave cuando falta la pedida. Los
- * mensajes de error nombran la propiedad, nunca su valor; {@link #toString()} solo muestra {@code keyId}s.
+ * It never generates keys, never uses a default key and never falls back to another key when the requested one is
+ * missing. The error messages name the property, never its value; {@link #toString()} only shows {@code keyId}s.
  */
 public final class ConfiguredDecryptionKeyProvider implements DecryptionKeyProvider {
 
     public enum State { DISABLED, AVAILABLE, MISCONFIGURED }
 
-    /** Mismo formato que exige Company Service al configurar su clave. */
+    /** Same format Company Service requires when configuring its key. */
     static final Pattern KEY_ID = Pattern.compile("[A-Za-z0-9._-]{1,64}");
     static final int MAX_PREVIOUS_KEYS = 10;
 
@@ -55,7 +55,7 @@ public final class ConfiguredDecryptionKeyProvider implements DecryptionKeyProvi
         this.keys = Collections.unmodifiableMap(keys);
     }
 
-    /** Nunca lanza por configuración inválida: devuelve un proveedor MISCONFIGURED con el motivo. */
+    /** It never throws because of an invalid configuration: it returns a MISCONFIGURED provider with the reason. */
     public static ConfiguredDecryptionKeyProvider from(InvitationDecryptionProperties properties) {
         Objects.requireNonNull(properties, "properties");
         if (!properties.enabled()) {
@@ -91,12 +91,12 @@ public final class ConfiguredDecryptionKeyProvider implements DecryptionKeyProvi
         return state;
     }
 
-    /** Motivo de MISCONFIGURED (nombra la variable, nunca su valor); {@code null} en otro estado. */
+    /** Reason of MISCONFIGURED (it names the variable, never its value); {@code null} in another state. */
     public String configurationError() {
         return configurationError;
     }
 
-    /** {@code keyId}s autorizados (no son secretos). La primera es la clave actual de Company Service. */
+    /** Authorized {@code keyId}s (they are not secrets). The first one is Company Service's current key. */
     public Set<String> authorizedKeyIds() {
         return keys.keySet();
     }
@@ -122,7 +122,7 @@ public final class ConfiguredDecryptionKeyProvider implements DecryptionKeyProvi
         for (String entry : entries) {
             String trimmed = entry.strip();
             int colon = trimmed.indexOf(':');
-            // Base64 no contiene ':' y el keyId tampoco: exactamente un separador.
+            // Base64 does not contain ':' and neither does the keyId: exactly one separator.
             if (colon <= 0 || colon != trimmed.lastIndexOf(':')) {
                 throw new KeyConfigurationException(
                     "INVITATION_DECRYPTION_PREVIOUS_KEYS debe tener el formato keyId:base64[,keyId:base64]");
@@ -150,7 +150,7 @@ public final class ConfiguredDecryptionKeyProvider implements DecryptionKeyProvi
         try {
             material = Base64.getDecoder().decode(encoded.strip());
         } catch (IllegalArgumentException e) {
-            // Sin el valor ni la causa: podrían contener parte de la clave.
+            // Without the value or the cause: they could contain part of the key.
             throw new KeyConfigurationException(variable + " no es Base64 válido");
         }
         try {
@@ -159,7 +159,7 @@ public final class ConfiguredDecryptionKeyProvider implements DecryptionKeyProvi
             }
             return new SecretKeySpec(material, "AES");
         } finally {
-            // SecretKeySpec guarda su propia copia.
+            // SecretKeySpec keeps its own copy.
             Arrays.fill(material, (byte) 0);
         }
     }

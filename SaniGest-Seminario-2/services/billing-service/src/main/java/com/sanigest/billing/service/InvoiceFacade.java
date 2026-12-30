@@ -44,14 +44,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta los casos de uso de facturas: identidad del actor (User Service), autorización (Company Service), cliente
- * (Customer Service) y productos (Catalog Service) <b>fuera</b> de la transacción, y después delega en
+ * Orchestrates the invoice use cases: actor identity (User Service), authorization (Company Service), customer
+ * (Customer Service) and products (Catalog Service) <b>outside</b> the transaction, and then delegates to
  * {@link InvoiceService}.
  * <p>
- * <b>Permisos</b>: lectura {@code INVOICES_READ}; alta y edición de borradores {@code INVOICES_CREATE} (no existe
- * {@code INVOICES_UPDATE}). El cliente y los productos se leen con el JWT del usuario, así que además se exigen sus
- * {@code CUSTOMERS_READ} y {@code PRODUCTS_READ}. La autorización remota no es atómica con la escritura (igual que en
- * compras).
+ * <b>Permissions</b>: reading {@code INVOICES_READ}; creating and editing drafts {@code INVOICES_CREATE} (there is no
+ * {@code INVOICES_UPDATE}). The customer and the products are read with the user's JWT, so their
+ * {@code CUSTOMERS_READ} and {@code PRODUCTS_READ} are also required. The remote authorization is not atomic with the
+ * write (same as in purchases).
  */
 @Component
 public class InvoiceFacade {
@@ -91,8 +91,9 @@ public class InvoiceFacade {
     }
 
     /**
-     * Alta. Una clave de idempotencia ya usada devuelve la factura existente sin volver a consultar el cliente ni el
-     * catálogo, ni gastar otro NCF. Si dos envíos con la misma clave compiten, el segundo devuelve el del primero.
+     * Creation. An already used idempotency key returns the existing invoice without querying the customer or the
+     * catalog again, nor spending another NCF. If two submissions with the same key compete, the second one returns
+     * the first one's.
      */
     public Invoice create(CreateInvoiceCommand command, String authorization) {
         var values = command.values();
@@ -119,9 +120,9 @@ public class InvoiceFacade {
     }
 
     /**
-     * Listado con los totales del filtro. Los totales son las ventas de la empresa: exigen además {@code SALES_READ} (sin
-     * él el listado llega sin totales, no se rechaza). No resuelve el actor: {@code CheckPermissions} ya evalúa su membresía y la
-     * lectura no registra autoría.
+     * List with the filter's totals. The totals are the company's sales: they also require {@code SALES_READ} (without it the
+     * list comes without totals, it is not rejected). It does not resolve the actor: {@code CheckPermissions} already evaluates
+     * their membership and reading records no authorship.
      */
     public <T> InvoicePage<T> list(InvoiceQuery query, String authorization, Function<Invoice, T> mapper) {
         String read = BillingPermission.INVOICES_READ.name();
@@ -136,15 +137,15 @@ public class InvoiceFacade {
         return service.get(companyId, invoiceId);
     }
 
-    /** Consumo del plan. Exige {@code SALES_READ}: cuántas facturas emite la empresa es un dato de ventas. */
+    /** Plan usage. It requires {@code SALES_READ}: how many invoices the company issues is sales data. */
     public InvoiceUsage usage(long companyId, String authorization) {
         var terms = permissions.requirePermissionAndInvoiceLimit(companyId, BillingPermission.SALES_READ.name(), authorization);
         return new InvoiceUsage(service.issuedThisMonth(companyId), terms.invoicesPerMonth());
     }
 
     /**
-     * Edición de un borrador (también para emitirlo). Una factura emitida se rechaza antes de consultar el cliente y el
-     * catálogo; {@link InvoiceService#update} lo vuelve a comprobar con la fila bloqueada.
+     * Edit of a draft (also to issue it). An issued invoice is rejected before querying the customer and the catalog;
+     * {@link InvoiceService#update} checks it again with the row locked.
      */
     public Invoice update(UpdateInvoiceCommand command, String authorization) {
         var values = command.values();
@@ -167,8 +168,8 @@ public class InvoiceFacade {
     }
 
     /**
-     * Aparta en Catalog Service las existencias de una factura que se emite, justo antes de escribirla: dos emisiones
-     * simultáneas no pueden vender las mismas unidades. Si la escritura falla, las devuelve.
+     * Sets aside in Catalog Service the stock of an invoice being issued, right before writing it: two simultaneous
+     * issues cannot sell the same units. If the write fails, it returns them.
      */
     private Invoice withReservedStock(UUID invoiceId, References references, String authorization,
             Supplier<Invoice> write, Supplier<Optional<Invoice>> current) {
@@ -193,8 +194,9 @@ public class InvoiceFacade {
     }
 
     /**
-     * No libera si la factura consta emitida: otro envío simultáneo la emitió y la reserva, que comparten, es suya. Si
-     * no se puede liberar, la reserva caduca sola; el error que ve el usuario es siempre el original.
+     * It does not release if the invoice turns out to be issued: another simultaneous submission issued it and the
+     * reservation, which they share, belongs to it. If it cannot be released, the reservation expires on its own; the
+     * error the user sees is always the original one.
      */
     private void release(long companyId, UUID reservationId, String authorization, Supplier<Optional<Invoice>> current) {
         try {
@@ -206,7 +208,7 @@ public class InvoiceFacade {
         }
     }
 
-    /** Cantidad que se vende de cada producto que controla existencias, sumando sus líneas. Vacío en un borrador. */
+    /** Quantity sold of each product that tracks stock, adding up its lines. Empty in a draft. */
     private static Map<UUID, BigDecimal> stockDemand(InvoiceCommand values, Map<UUID, CatalogItem> items) {
         var demand = new LinkedHashMap<UUID, BigDecimal>();
         if (values.status() == InvoiceStatus.ISSUED) {
@@ -221,8 +223,8 @@ public class InvoiceFacade {
     }
 
     /**
-     * Reenvía a la DGII una factura electrónica rechazada. Vuelve a leer el cliente: corregir su RNC es la forma habitual
-     * de resolver el rechazo. Con permiso propio porque también se puede con la suscripción vencida.
+     * Resends a rejected electronic invoice to the DGII. It reads the customer again: correcting their RNC is the usual
+     * way to resolve the rejection. It has its own permission because it can also be done with an expired subscription.
      */
     public Invoice resend(long companyId, UUID invoiceId, String authorization) {
         permissions.requirePermission(companyId, BillingPermission.INVOICES_RESEND.name(), authorization);
@@ -236,11 +238,10 @@ public class InvoiceFacade {
     }
 
     /**
-     * Datos de la empresa para emitir: nombre, RNC, modalidad de facturación y envío por correo; {@code null} en un
-     * borrador. Si Company Service falla, la emisión falla (fail-closed) en lugar de usar un NCF equivocado u
-     * omitir el correo.
+     * Company data for issuing: name, RNC, invoicing mode and sending by email; {@code null} in a draft. If Company
+     * Service fails, the issue fails (fail-closed) instead of using a wrong NCF or skipping the email.
      *
-     * @throws ServiceException INVALID_ARGUMENT si la empresa no emite ese comprobante
+     * @throws ServiceException INVALID_ARGUMENT if the company does not issue that receipt
      */
     private InvoiceSender sender(InvoiceCommand values, String authorization) {
         if (values.status() != InvoiceStatus.ISSUED) return null;
@@ -251,7 +252,7 @@ public class InvoiceFacade {
         return sender;
     }
 
-    /** Correo de la factura: si el cliente tiene correo y la empresa lo activó. */
+    /** The invoice's email: if the customer has an email address and the company turned it on. */
     private static InvoiceMailing mailing(InvoiceSender sender, InvoiceCustomer customer) {
         return sender != null && customer.email() != null && sender.emailOnIssue()
             ? new InvoiceMailing(customer.email(), sender) : null;
@@ -262,20 +263,20 @@ public class InvoiceFacade {
     }
 
     /**
-     * Precios que se respetan aunque el catálogo haya cambiado: los de la cotización, o los que ya tiene un borrador
-     * recurrente (la plantilla pudo cambiar después). Los demás productos usan el del catálogo.
+     * Prices that are honored even if the catalog changed: the quote's, or those a recurring draft already has (the
+     * template may have changed later). The other products use the catalog's.
      */
     private Map<UUID, BigDecimal> agreedPrices(long companyId, Invoice draft) {
         if (draft.getQuoteId() != null) return quotes.prices(companyId, draft.getQuoteId());
         return draft.getRecurringInvoiceId() == null ? Map.of() : InvoiceLine.prices(draft.getLines());
     }
 
-    /** @param values los campos de la factura con el precio unitario del catálogo, o el acordado, en cada línea */
+    /** @param values the invoice's fields with the catalog's unit price, or the agreed one, on each line */
     private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> products, InvoiceCommand values) {}
 
     /**
-     * Cliente y productos de la factura, comprobados en sus servicios. Todos los errores se informan juntos: el cliente
-     * en {@code customerId} o {@code receiptType}, cada producto en las líneas que lo usan.
+     * Customer and products of the invoice, checked in their services. All the errors are reported together: the
+     * customer in {@code customerId} or {@code receiptType}, each product on the lines that use it.
      */
     private References references(InvoiceCommand values, ClosedMonths closedMonths, Map<UUID, BigDecimal> agreed,
             String authorization) {
@@ -286,11 +287,11 @@ public class InvoiceFacade {
         }
         var items = lookups.items(values.companyId(), values.lines(), authorization, errors);
         if (values.status() == InvoiceStatus.ISSUED) {
-            // El NCF se asigna al emitir: no puede llevar una fecha futura ni de un mes cerrado. Un borrador puede guardarse
-            // con cualquiera.
+            // The NCF is assigned when issuing: it cannot have a future date or one in a closed month. A draft can be saved
+            // with any date.
             if (values.issueDate().isAfter(calendar.today())) errors.reject("issueDate", FUTURE_DATE);
             if (closedMonths.includes(values.issueDate())) errors.reject("issueDate", closedMonths.message());
-            // Aviso temprano, junto a los demás errores. Quien decide es la reserva (withReservedStock).
+            // Early notice, together with the other errors. The reservation (withReservedStock) is what decides.
             var shortages = new LinkedHashMap<UUID, BigDecimal>();
             stockDemand(values, items).forEach((productId, requested) -> {
                 var stock = items.get(productId).stock();
@@ -306,8 +307,8 @@ public class InvoiceFacade {
     }
 
     /**
-     * El precio unitario de cada línea es el del catálogo o el acordado, no el que envía el cliente: quien factura no puede
-     * cambiarlo (para rebajar está el descuento por línea). Con esos precios se vuelven a comprobar los máximos.
+     * Each line's unit price is the catalog's or the agreed one, not the one the client sends: whoever invoices cannot
+     * change it (the line discount is there to lower it). The maximums are checked again with those prices.
      */
     private static InvoiceCommand withPrices(InvoiceCommand values, Map<UUID, BigDecimal> prices) {
         var priced = values.withUnitPrices(prices);
@@ -317,7 +318,7 @@ public class InvoiceFacade {
         return priced;
     }
 
-    /** @param shortages lo disponible de cada producto que no alcanza; el error va en todas sus líneas */
+    /** @param shortages what is available of each product that falls short; the error goes on all its lines */
     private static void rejectInsufficientStock(InvoiceCommand values, Map<UUID, BigDecimal> shortages,
             ValidationErrors errors) {
         for (int i = 0; i < values.lines().size(); i++) {

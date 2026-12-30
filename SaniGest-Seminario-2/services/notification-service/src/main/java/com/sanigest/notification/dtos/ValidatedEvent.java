@@ -7,8 +7,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Evento entrante que superó la validación del contrato. Incluye el sobre común, el servicio de origen
- * (deducido del contrato, no del mensaje), el fingerprint semántico y el contrato tipado.
+ * Incoming event that passed the contract's validation. It includes the common envelope, the source
+ * service (deduced from the contract, not from the message), the semantic fingerprint and the typed
+ * contract.
  */
 public record ValidatedEvent(
     UUID eventId,
@@ -32,7 +33,7 @@ public record ValidatedEvent(
         Objects.requireNonNull(payload, "payload");
     }
 
-    /** Solo identificadores técnicos. */
+    /** Only technical identifiers. */
     @Override
     public String toString() {
         return "ValidatedEvent[eventId=" + eventId + ", eventType=" + eventType + ", eventVersion=" + eventVersion

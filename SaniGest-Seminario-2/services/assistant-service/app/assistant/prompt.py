@@ -1,4 +1,4 @@
-"""Instrucciones del modelo. No contienen datos: los permisos no dependen de que el modelo las cumpla."""
+"""Instructions for the model. They contain no data: the permissions do not depend on the model following them."""
 
 from datetime import date, timedelta
 
@@ -38,10 +38,10 @@ listas, una línea por elemento empezando con "- ".
 período, usa el mes en curso y dilo."""
 
 
-# Las instrucciones y las herramientas están en español; solo cambia el idioma en que se responde.
+# The instructions and the tools are in Spanish; only the language of the answer changes.
 _SPANISH = {"language": "Español", "day": "5 de enero de 2027"}
 _ENGLISH = {"language": "Inglés", "day": "January 5, 2027"}
-# Va al final: un modelo pequeño sigue el idioma de la pregunta si solo lo lee entre las reglas.
+# It goes at the end: a small model follows the question's language if it only reads this among the rules.
 _ENGLISH_ONLY = """
 
 Idioma de la respuesta: inglés
@@ -53,7 +53,7 @@ salvo los nombres de clientes y productos y los términos ITBIS, RNC, NCF y céd
 
 
 def _periods(today: date) -> str:
-    """Los períodos habituales ya calculados: un modelo pequeño se equivoca al deducirlos de la fecha."""
+    """The usual periods already calculated: a small model gets them wrong when deducing them from the date."""
     month = today.replace(day=1)
     previous_end = month - timedelta(days=1)
     previous = previous_end.replace(day=1)

@@ -1,4 +1,4 @@
-// Keycloak pone en <html lang> el idioma en que dibujó la página; el resto de los textos sale de messages/.
+// Keycloak puts in <html lang> the language in which it drew the page; the other texts come from messages/.
 const TEXTS = {
   es: {
     byline: 'POR SANISA',

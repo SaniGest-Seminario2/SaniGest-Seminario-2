@@ -2,7 +2,7 @@ import type es from '../es/server'
 import type { Translation } from '../translation'
 
 export default {
-  // Formato y obligatoriedad
+  // Format and required fields
   required: 'Required',
   requiredForReceiptType: 'Required for this tax receipt type',
   requiredForSeries: 'Required for tax receipt type {{series}}',
@@ -82,7 +82,7 @@ export default {
   statusActiveOrPaused: 'Must be ACTIVE or PAUSED',
   contactRequiredForCredit: 'With credit, enter a phone number or an email',
 
-  // Fechas y períodos
+  // Dates and periods
   fromAfterTo: 'Must be on or before the end date',
   rangeFromAfterTo: 'Can’t be after the end date',
   periodTooLong: 'The period can’t be longer than {{months}} months',
@@ -101,7 +101,7 @@ export default {
   onlyFinishedMonthFile: 'You can only file a month that has ended',
   filingDateInvalid: 'Must be after the month being filed and can’t be in the future',
 
-  // Importes, líneas e impuestos
+  // Amounts, lines and taxes
   amountTooLarge: 'The amount is too large',
   overMaximum: 'Over the maximum allowed',
   amountOverMaximum: 'The amount is over the maximum allowed',
@@ -134,19 +134,19 @@ export default {
   withholdingNoRate: 'There’s no rate for that date',
   withholdingWrongTax: 'This withholding type isn’t for this tax',
 
-  // Importación y archivos
+  // Import and files
   fileTypes: 'Must be a PDF, PNG or JPEG',
   fileMismatch: 'The content isn’t a valid PDF, PNG or JPEG',
   fileEmpty: 'The file is empty',
   fileTooLarge: 'The file is over the {{max}} MB limit',
   exportTooLarge: 'There are {{total}} transactions and you can export up to {{max}}. Choose a shorter period.',
 
-  // Caja
+  // Cash register
   shiftTooLong: 'The shift can’t expire more than {{max}} hours from now',
   excessOverCash: 'The excess can’t be more than the cash received',
   cashDifferenceNotes: 'Explain the cash count difference',
 
-  // Facturas, cotizaciones y notas de crédito
+  // Invoices, quotes and credit notes
   invoicesExhausted: 'The company has already issued the {{max}} invoices its plan includes this month. Save it as a draft and issue it after upgrading the plan or next month',
   customerTaxIdRequired: 'This tax receipt requires the customer to have an RNC or cédula',
   buyerRequired: 'An invoice of RD$ 250,000 or more requires the customer’s RNC or cédula',
@@ -164,7 +164,7 @@ export default {
   creditNoteNoAmount: 'The note amount must be greater than 0',
   creditNoteNoRefund: 'Doesn’t apply: the note only lowers the balance due',
 
-  // Comprobantes fiscales
+  // Tax receipts
   rangeRequired: 'To issue this tax receipt, add the {{series}} range authorized by the DGII in Company and team, Tax receipts',
   rangeAlreadyUsed: 'Must be greater than the last number issued ({{number}})',
   sequenceExhausted: 'The authorized NCF sequence for this tax receipt has run out',
@@ -180,7 +180,7 @@ export default {
   onlyTraditionalSeries: 'Only for a traditional series',
   electronicUnavailable: 'Electronic invoicing isn’t available',
 
-  // Cobros, recordatorios y saldos iniciales
+  // Collections, reminders and opening balances
   remindersNotInPlan: 'Email payment reminders are part of the Pro plan',
   customerWithoutEmail: 'The customer has no email. Add it to their profile',
   reminderAlreadySent: 'A reminder for this account was already sent today',
@@ -194,7 +194,7 @@ export default {
   unknownSupplierName: 'There’s no supplier with this name. Add them first',
   ambiguousSupplierName: 'Several suppliers have this name. Enter their cédula or RNC',
 
-  // Ingresos y egresos, cuentas y conciliación
+  // Income and expenses, accounts and reconciliation
   notApplicableToType: 'Doesn’t apply to this type',
   sameAccount: 'Select a different account.',
   accountNotFound: 'The account doesn’t exist',
@@ -206,14 +206,14 @@ export default {
   reconciliationUnknownMovement: 'Some transactions aren’t from this account or are voided',
   reconciliationDifferentTotal: 'The transactions must add up exactly to the line amount',
 
-  // Declaraciones
+  // Tax returns
   companyWithoutTaxId: 'The company has no valid RNC or cédula in its settings',
   reportWithoutRows: 'There are no records to send in the file',
   report606WithoutRows: 'There are no records to send. If there were no purchases, file the 606 with zero',
   reportTooManyRows: 'The DGII accepts up to {{max}} records per submission',
   taxForm: 'Must be 606, 607, 608 or IT1',
 
-  // Productos y existencias
+  // Products and stock
   invalidSku: 'Only letters, numbers, periods, hyphens, underscores and / are allowed',
   invalidBarcode: 'Only letters, numbers and hyphens are allowed',
   categoryTypeMismatch: 'Doesn’t match the item type',
@@ -229,7 +229,7 @@ export default {
   stockPendingSale: 'An invoice with this product is being processed. Wait a few seconds and try again',
   stockChanged: 'The stock changed to {{stock}} while you were counting. Count again',
 
-  // Compras y proveedores
+  // Purchases and suppliers
   supplierNotFound: 'The supplier doesn’t exist in the company',
   supplierInactive: 'The supplier is inactive',
   supplierWithoutTaxId: 'The supplier has no RNC or cédula',
@@ -257,7 +257,7 @@ export default {
   reasonOnlyWhenRejecting: 'Only allowed when rejecting',
   receivedInvoiceRecorded: 'Already recorded as {{number}}: it can’t be rejected',
 
-  // Empresa, equipo e invitaciones
+  // Company, team and invitations
   invalidCompanyId: 'Invalid company ID',
   languageNotSupported: 'Language not supported. Values: {{values}}',
   timezoneNotSupported: 'Time zone not supported. Values: {{values}}',
@@ -279,7 +279,7 @@ export default {
   seatsFull: 'The company’s plan includes up to {{max}} active users and all of them are taken',
   seatsFullWithInvitations: 'Your plan includes up to {{max}} users, counting pending invitations. Upgrade the plan, suspend someone or revoke an invitation',
 
-  // Suscripción, plataforma y asistente
+  // Subscription, platform and assistant
   checkoutExpired: 'The payment expired. Start it again',
   simulatedCardUnknown: 'Unknown simulated card',
   supportMessageLength: 'Enter the message, {{min}} to {{max}} characters',
@@ -293,7 +293,7 @@ export default {
   planLimitReached: 'Your plan’s limit has been reached',
   invalidConversation: 'Invalid conversation',
 
-  // Cuenta de usuario y límites
+  // User account and limits
   wrongPassword: 'The current password isn’t correct',
   passwordRejected: 'It doesn’t meet the security requirements',
   passwordUnchanged: 'Must be different from the current one',

@@ -35,8 +35,9 @@ export function RegisterCompanyPage() {
   const navigate = useNavigate()
   const [createCompany, { isLoading }] = useCreateCompanyMutation()
   const [formError, setFormError] = useState<string | null>(null)
-  // Candado síncrono contra el doble envío: `isLoading` solo cambia en el siguiente render, así que dos submits seguidos
-  // (doble clic, Enter repetido) pasarían ambos. POST /companies no es idempotente: crearía dos empresas.
+  // Synchronous lock against double submission: `isLoading` only changes on the next render, so two submits in a row
+  // (double click, repeated Enter) would both get through. POST /companies is not idempotent: it would create two
+  // companies.
   const submitting = useRef(false)
   const { control, register, handleSubmit, setError, setValue, getValues, trigger, formState: { errors } } = useForm<CompanyFormInput, unknown, CompanyFormOutput>({
     resolver: zodResolver(companySchema),
@@ -51,7 +52,7 @@ export function RegisterCompanyPage() {
     submitting.current = true
     setFormError(null)
     try {
-      // La moneda es fija por ahora (DOP); el backend la valida como código ISO.
+      // The currency is fixed for now (DOP); the backend validates it as an ISO code.
       const company = await createCompany({ ...values, currency: 'DOP' }).unwrap()
       selectCompany(dispatch, company.id)
       navigate('/companies/plan', { replace: true })
@@ -69,7 +70,7 @@ export function RegisterCompanyPage() {
     }
   }
 
-  // El tipo de empresa decide qué documento vale: se revalida si ya se escribió uno.
+  // The company type decides which document is valid: it is revalidated if one was already typed.
   const companyTypeField = register('companyType', {
     onChange: () => { if (getValues('taxId').trim() !== '') void trigger('taxId') },
   })

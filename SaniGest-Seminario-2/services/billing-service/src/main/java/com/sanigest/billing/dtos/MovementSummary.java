@@ -5,8 +5,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Resumen de todo el filtro, sin transferencias internas. {@code byDay} va del día más antiguo al más reciente;
- * {@code expensesByCategory}, de mayor a menor; {@code categories}, sin aplicar el filtro de categoría.
+ * Summary of the whole filter, without internal transfers. {@code byDay} goes from the oldest day to the most
+ * recent; {@code expensesByCategory}, from highest to lowest; {@code categories}, without applying the category
+ * filter.
  */
 public record MovementSummary(
     BigDecimal income,

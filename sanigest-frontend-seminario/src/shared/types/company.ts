@@ -17,7 +17,7 @@ export const ECONOMIC_ACTIVITY_LABELS: Readonly<Record<EconomicActivity, string>
   OTRO: t('activity_OTRO'),
 }
 
-/** Cuerpo de `POST /companies`. `taxId` solo con dígitos; `legalName` vacío ⇒ el backend usa `name`. */
+/** Body of `POST /companies`. `taxId` with digits only; empty `legalName` ⇒ the backend uses `name`. */
 export type CreateCompanyRequest = {
   name: string
   legalName: string

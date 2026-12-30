@@ -2,7 +2,7 @@ package com.sanigest.user.dtos;
 
 import java.util.UUID;
 
-/** Datos mínimos para mostrar a un usuario en listados de otro servicio. Datos personales: no aparecen en logs. */
+/** Minimal data to show a user in another service's lists. Personal data: it does not appear in logs. */
 public record UserProfile(UUID id, String firstName, String lastName, String email) {
 
     @Override

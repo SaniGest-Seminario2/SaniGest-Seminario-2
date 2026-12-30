@@ -21,7 +21,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Permisos, reglas de cada fila y búsqueda de los clientes, antes de escribir. */
+/** Permissions, rules of each row and customer lookup, before writing. */
 class OpeningReceivableFacadeTest {
 
     private static final String TOKEN = "Bearer t";

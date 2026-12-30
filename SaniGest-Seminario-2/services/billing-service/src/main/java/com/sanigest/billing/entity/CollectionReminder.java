@@ -12,8 +12,8 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Una cuenta por cobrar que se le recordó por correo al cliente un día. Una por cuenta y día (índice único en
- * db/receivables.sql). No guarda el correo del cliente.
+ * A receivable the customer was reminded of by email on a given day. One per receivable and day (unique index
+ * in db/receivables.sql). It does not store the customer's email.
  */
 @Entity
 @Table(name = "collection_reminders")
@@ -29,11 +29,11 @@ public class CollectionReminder {
     @Column(name = "invoice_id", nullable = false, updatable = false)
     private UUID invoiceId;
 
-    /** Fecha de negocio. */
+    /** Business date. */
     @Column(name = "sent_on", nullable = false, updatable = false)
     private LocalDate sentOn;
 
-    /** {@code null} si fue automático. */
+    /** {@code null} if it was automatic. */
     @Column(name = "sent_by", updatable = false)
     private UUID sentBy;
 

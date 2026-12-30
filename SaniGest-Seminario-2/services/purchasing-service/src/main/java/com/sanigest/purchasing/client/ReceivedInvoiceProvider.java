@@ -3,20 +3,20 @@ package com.sanigest.purchasing.client;
 import com.sanigest.purchasing.entity.ReceivedInvoice;
 
 /**
- * Quien recibe las facturas electrónicas de los proveedores y devuelve la respuesta de la empresa. Uno real entrega cada
- * documento con {@code ReceivedInvoiceService.receive}, que ignora los repetidos. Se elige en
+ * Whoever receives the suppliers' electronic invoices and returns the company's response. A real one delivers each
+ * document with {@code ReceivedInvoiceService.receive}, which ignores repeated ones. It is chosen in
  * {@code purchasing.electronic.provider}.
  */
 public interface ReceivedInvoiceProvider {
 
-    /** {@code true} solo en desarrollo: permite simular la llegada de una factura. */
+    /** {@code true} only in development: it allows simulating the arrival of an invoice. */
     default boolean simulated() {
         return false;
     }
 
     /**
-     * Comunica al emisor y a la DGII la aprobación o el rechazo. Ante cualquier excepción se reintenta: debe ser
-     * idempotente por factura.
+     * Communicates the approval or the rejection to the issuer and to the DGII. On any exception it is retried:
+     * it must be idempotent per invoice.
      */
     void respond(ReceivedInvoice invoice);
 }

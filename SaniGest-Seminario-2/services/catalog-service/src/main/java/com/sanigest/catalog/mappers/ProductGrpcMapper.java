@@ -67,16 +67,17 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
- * Traduce entre el contrato gRPC y el dominio. Valida la <b>forma</b> (Bean Validation, enums y decimales). Un enum
- * {@code UNSPECIFIED} es "sin valor" (en la categoría, "sin categoría"); uno desconocido es un error de validación.
+ * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation, enums and
+ * decimals). An {@code UNSPECIFIED} enum is "no value" (in the category, "no category"); an unknown one is a
+ * validation error.
  */
 @Component
 public class ProductGrpcMapper {
 
-    /** Hasta 13 enteros, los que admite {@code NUMERIC(15,2)}. */
+    /** Up to 13 integer digits, what {@code NUMERIC(15,2)} accepts. */
     private static final Pattern MONEY = Pattern.compile("\\d{1,13}(\\.\\d{1,2})?");
     private static final int QUANTITY_DECIMALS = 4;
-    /** Hasta 12 enteros, los que admite {@code NUMERIC(16,4)}. Los decimales se comprueban aparte. */
+    /** Up to 12 integer digits, what {@code NUMERIC(16,4)} accepts. The decimals are checked separately. */
     private static final Pattern QUANTITY = Pattern.compile("\\d{1,12}(\\.\\d{1,20})?");
 
     static final String REQUIRED = "Es obligatorio";
@@ -90,15 +91,16 @@ public class ProductGrpcMapper {
         this.validator = validator;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public CreateProductCommand toCommand(CreateProductRequest request) {
         return toCommand(request, new ValidationErrors());
     }
 
     /**
-     * Mismos campos y validaciones que el alta, salvo la existencia inicial, que no se edita.
+     * Same fields and validations as creation, except the initial stock, which is not edited.
      *
-     * @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}; NOT_FOUND si el id no es un UUID
+     * @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...}; NOT_FOUND if the id is not a
+     * UUID
      */
     public UpdateProductCommand toCommand(UpdateProductRequest request) {
         UUID productId = toProductId(request.getProductId());
@@ -109,7 +111,7 @@ public class ProductGrpcMapper {
         return new UpdateProductCommand(productId, request.getVersion(), toCommand(request.getProduct(), errors));
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code rows[i].campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code rows[i].campo: mensaje; ...} */
     public List<CreateProductCommand> toCommands(ImportProductsRequest request) {
         if (request.getCompanyId() <= 0) {
             throw CommonErrors.invalidCompanyId();
@@ -150,7 +152,7 @@ public class ProductGrpcMapper {
         return command;
     }
 
-    /** Un id que no es un UUID no identifica a ningún artículo: NOT_FOUND, como cualquier otro inexistente. */
+    /** An id that is not a UUID does not identify any item: NOT_FOUND, like any other nonexistent one. */
     public UUID toProductId(String value) {
         UUID id = parseUuid(value);
         if (id == null) {
@@ -159,7 +161,7 @@ public class ProductGrpcMapper {
         return id;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public ProductQuery toQuery(ListProductsRequest request) {
         var errors = new ValidationErrors();
         var query = new ProductQuery(
@@ -176,7 +178,7 @@ public class ProductGrpcMapper {
         return query;
     }
 
-    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException NOT_FOUND if the id is not a UUID; INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public StockMovementQuery toQuery(ListStockMovementsRequest request) {
         var query = new StockMovementQuery(request.getCompanyId(), toProductId(request.getProductId()), request.getPage(),
             request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
@@ -184,7 +186,7 @@ public class ProductGrpcMapper {
         return query;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public StockReservation toReservation(ReserveStockRequest request) {
         if (request.getCompanyId() <= 0) {
             throw CommonErrors.invalidCompanyId();
@@ -213,7 +215,7 @@ public class ProductGrpcMapper {
         return new StockReservation(request.getCompanyId(), id, quantities);
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public AdjustStockCommand toCommand(AdjustStockRequest request) {
         if (request.getCompanyId() <= 0) {
             throw CommonErrors.invalidCompanyId();
@@ -292,7 +294,7 @@ public class ProductGrpcMapper {
             .build();
     }
 
-    /** @param costVisible sin {@code PRODUCTS_COST_READ} el costo va vacío */
+    /** @param costVisible without {@code PRODUCTS_COST_READ} the cost is empty */
     public ProductListItem toListItem(Product product, boolean costVisible) {
         return ProductListItem.newBuilder()
             .setId(product.getId().toString())
@@ -356,7 +358,7 @@ public class ProductGrpcMapper {
             .setStockStatus(stockStatus(product))
             .setCreatedBy(product.getCreatedBy().toString())
             .setVersion(product.getVersion());
-        // El beneficio, el margen y el valor de las existencias revelan el costo: van juntos o no va ninguno.
+        // The profit, the margin and the stock value reveal the cost: they go together or none does.
         if (detail.costVisible()) {
             BigDecimal margin = ProductPricing.grossMargin(product.getPrice(), product.getCost());
             builder.setCost(product.getCost().toPlainString())
@@ -376,7 +378,7 @@ public class ProductGrpcMapper {
         }
     }
 
-    /** Obligatorio, con escala 2: la misma que devuelve la base. */
+    /** Required, with scale 2: the same one the database returns. */
     private static BigDecimal money(String value, String field, ValidationErrors errors) {
         if (value.isBlank()) {
             errors.reject(field, REQUIRED);
@@ -401,7 +403,7 @@ public class ProductGrpcMapper {
         return new BigDecimal(value.strip());
     }
 
-    /** Opcional. Los ceros finales no cuentan como decimales: {@code 2.50000} es válido. */
+    /** Optional. Trailing zeros do not count as decimals: {@code 2.50000} is valid. */
     private static BigDecimal quantity(String value, String field, ValidationErrors errors) {
         if (value.isBlank()) return null;
         if (!QUANTITY.matcher(value.strip()).matches()) {
@@ -428,7 +430,7 @@ public class ProductGrpcMapper {
         return id;
     }
 
-    /** {@code UUID.fromString} acepta formas abreviadas; se exige la forma canónica de 36 caracteres. */
+    /** {@code UUID.fromString} accepts abbreviated forms; the canonical 36-character form is required. */
     private static UUID parseUuid(String value) {
         try {
             UUID id = UUID.fromString(value);
@@ -460,7 +462,7 @@ public class ProductGrpcMapper {
         return value == null ? "UNSPECIFIED" : value.name();
     }
 
-    /** Los enums del contrato llevan prefijo ({@code PRODUCT_TYPE_SERVICE}); los del dominio no. */
+    /** The contract's enums are prefixed ({@code PRODUCT_TYPE_SERVICE}); the domain's are not. */
     private static <E extends Enum<E>> E toDomain(Class<E> type, Enum<?> proto, String prefix, E fallback,
             String field, ValidationErrors errors) {
         String name = proto.name();
@@ -469,7 +471,7 @@ public class ProductGrpcMapper {
         return errors.parseEnum(type, value, field);
     }
 
-    /** Sin ceros sobrantes ni notación científica: {@code 120}, {@code 2.5}. */
+    /** Without trailing zeros or scientific notation: {@code 120}, {@code 2.5}. */
     private static String quantity(BigDecimal value) {
         return value == null ? "" : value.stripTrailingZeros().toPlainString();
     }

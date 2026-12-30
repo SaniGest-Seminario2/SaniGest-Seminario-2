@@ -5,12 +5,12 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('reports')
 
-/** Formato 606 de un mes (docs/tax-report-606.md del backend). Los códigos son los de la DGII. */
+/** Form 606 of a month (the backend's docs/tax-report-606.md). The codes are the DGII's. */
 export type Row606 = {
-  /** Compra del mes, nota del mes, o comprobante de otro mes que se reenvía por lo retenido al pagarlo. */
+  /** Purchase of the month, note of the month, or receipt of another month that is resent because of what was withheld when paying it. */
   kind: 'PURCHASE' | 'NOTE' | 'WITHHOLDING'
   purchaseId: string
-  /** De la compra o de la nota. */
+  /** Of the purchase or of the note. */
   number: string
   supplierId: string
   supplierName: string
@@ -23,7 +23,7 @@ export type Row606 = {
   services: string
   goods: string
   itbis: string
-  /** En una nota, solo su ITBIS, repartido como el de la factura. */
+  /** In a note, only its ITBIS, split like the invoice's. */
   taxes: PurchaseTaxes
   itbisWithheld: string
   isrType: string | null
@@ -43,7 +43,7 @@ export type Excluded606 = {
 export type Withheld606 = { concept: WithholdingConcept; rate: string; base: string; amount: string }
 export type Report606 = {
   month: string
-  /** De la empresa; `null` si le falta o no es válido. */
+  /** The company's; `null` if it is missing or not valid. */
   taxId: string | null
   rows: Row606[]
   totals: { invoiced: string; itbis: string; itbisWithheld: string; isrWithheld: string; taxes: PurchaseTaxes }
@@ -64,7 +64,7 @@ const PAYMENT_FORMS: Readonly<Record<string, string>> = {
   '01': t('form606_CASH'), '02': t('form606_TRANSFER'), '03': t('form606_CARD'), '04': t('form606_CREDIT'), '05': t('form606_BARTER'),
   '06': t('form606_CREDIT_NOTE'), '07': t('form606_MIXED'),
 }
-/** `COST_TYPE_LABELS` ya empieza por el código. */
+/** `COST_TYPE_LABELS` already starts with the code. */
 const COST_TYPES = new Map(Object.values(COST_TYPE_LABELS).map((label) => [label.slice(0, 2), label]))
 
 export const paymentFormLabel = (code: string) => PAYMENT_FORMS[code] ?? code

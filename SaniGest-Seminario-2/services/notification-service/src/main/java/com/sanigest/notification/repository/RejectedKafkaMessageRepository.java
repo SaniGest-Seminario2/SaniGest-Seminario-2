@@ -7,7 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import com.sanigest.notification.entity.RejectedKafkaMessage;
 
-/** Cuarentena de registros Kafka. Sin endpoints ni replay en esta etapa. */
+/** Quarantine of Kafka records. Without endpoints or replay at this stage. */
 public interface RejectedKafkaMessageRepository
     extends JpaRepository<RejectedKafkaMessage, UUID>, RejectedKafkaMessageRepositoryCustom {
 

@@ -37,14 +37,14 @@ const TEXTS = {
 type CustomerFormProps = {
   mode: 'create' | 'edit'
   defaultValues: CustomerFormInput
-  /** Guarda y resuelve sus errores: los de campo con `setError` y los generales en `notice`. */
+  /** Saves and resolves its errors: the field ones with `setError` and the general ones in `notice`. */
   onSubmit: (values: CustomerFormOutput, setError: UseFormSetError<CustomerFormInput>) => Promise<void>
-  /** Sale del formulario; si hay cambios, `UnsavedChangesDialog` intercepta la navegación y pide confirmación. */
+  /** Leaves the form; if there are changes, `UnsavedChangesDialog` intercepts the navigation and asks for confirmation. */
   onCancel: () => void
   notice?: ReactNode
 }
 
-/** `#editor-cliente` de la maqueta: los mismos campos y reglas para el alta y la edición. */
+/** `#editor-cliente` of the mockup: the same fields and rules for creation and edit. */
 export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }: CustomerFormProps) {
   const texts = TEXTS[mode]
   const {
@@ -56,21 +56,22 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
   const [customerType, fiscalReceiptType, taxId, paymentTerm, notes = '', country, province] = useWatch({
     control, name: ['customerType', 'fiscalReceiptType', 'taxId', 'paymentTerm', 'notes', 'country', 'province'],
   })
-  // Las listas son dominicanas: la dirección de otro país se escribe.
+  // The lists are Dominican: the address of another country is typed.
   const dominican = country === DEFAULT_COUNTRY || country === ''
   const savedPlace = { province: defaultValues.province, municipality: defaultValues.municipality }
   const isLegal = customerType === 'LEGAL_ENTITY'
   const taxIdRequired = TAX_ID_REQUIRED.has(fiscalReceiptType)
 
   /**
-   * Tipo y comprobante cambian las reglas del documento: se revalida si ya tenía valor o error, o si ya se intentó
-   * enviar (para que aparezca "Es obligatorio para el comprobante…" sin otro intento).
+   * Type and receipt change the document's rules: it is revalidated if it already had a value or an error, or if a
+   * submission was already attempted (so that "Es obligatorio para el comprobante…" appears without another
+   * attempt).
    */
   function revalidateTaxId() {
     if (isSubmitted || getValues('taxId').trim() !== '' || getFieldState('taxId').error) void trigger('taxId')
   }
 
-  /** El teléfono puede dar error por el correo o la condición de pago: al cambiarlos se revalida si ya lo tenía. */
+  /** The phone number may show an error because of the email or the payment condition: when they change it is revalidated if it already had one. */
   function revalidateContact() {
     if (getFieldState('primaryPhone').error) void trigger('primaryPhone')
   }
@@ -129,7 +130,7 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
               <TextField label={t('city')} {...register('municipality')} error={errors.municipality?.message} />
             </>
           )}
-          {/* Sin opción vacía: el contrato usa República Dominicana si el país no se envía. */}
+          {/* Without an empty option: the contract uses República Dominicana if the country is not sent. */}
           <SelectField label={t('country')} required options={countryOptions(defaultValues.country)} {...countryField} error={errors.country?.message} />
         </div>
 

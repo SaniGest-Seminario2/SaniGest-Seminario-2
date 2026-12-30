@@ -17,8 +17,8 @@ public final class GrpcClient implements AutoCloseable {
     private final Channel intercepted;
 
     /**
-     * @param interceptors se aplican a todas las llamadas del canal (p. ej. la credencial de servicio). El último
-     *                     de la lista es el primero en ejecutarse.
+     * @param interceptors applied to every call on the channel (e.g. the service credential). The last one in the
+     * list is the first to run.
      */
     public GrpcClient(String target, ChannelCredentials credentials, ClientInterceptor... interceptors) {
         if (target == null || target.isBlank()) throw new IllegalArgumentException("target is required");
@@ -26,10 +26,10 @@ public final class GrpcClient implements AutoCloseable {
         this.intercepted = ClientInterceptors.intercept(channel, interceptors);
     }
 
-    /** Canal para crear stubs; incluye los interceptores del cliente. */
+    /** Channel for creating stubs; includes the client's interceptors. */
     public Channel channel() { return intercepted; }
 
-    /** Canal gestionado subyacente, para consultar o controlar su ciclo de vida. */
+    /** Underlying managed channel, to query or control its lifecycle. */
     public ManagedChannel managedChannel() { return channel; }
 
     /** Apply a deadline to each call by using the returned generated stub. */

@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Ingresos y egresos contra un Billing Service gRPC simulado: forma de las peticiones, respuestas y errores. */
+/** Income and expenses against a simulated gRPC Billing Service: form of the requests, responses and errors. */
 class MovementGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";
@@ -297,7 +297,7 @@ class MovementGatewayControllerTest {
         account(path, Map.of("amount", "1.00", "date", "2026-12-01")).expectStatus().isForbidden();
     }
 
-    /** POST sin ruta; PUT con ella. */
+    /** POST without a path; PUT with it. */
     private WebTestClient.ResponseSpec account(String path, Map<String, Object> body) {
         return (path.isEmpty() ? web.post() : web.put()).uri("/companies/10/money-accounts" + path)
             .header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
@@ -386,7 +386,7 @@ class MovementGatewayControllerTest {
                 .setName("Caja general").setType(MoneyAccountType.MONEY_ACCOUNT_TYPE_CASH).setActive(true)).build());
         }
 
-        /** Devuelve el período pedido como saldos, para comprobar que se reenvía. */
+        /** Returns the requested period as balances, to check that it is forwarded. */
         @Override
         public void listAccountBalances(ListAccountBalancesRequest request,
                 StreamObserver<ListAccountBalancesResponse> observer) {

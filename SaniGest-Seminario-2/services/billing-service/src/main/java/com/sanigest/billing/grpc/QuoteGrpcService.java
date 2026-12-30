@@ -27,8 +27,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC de cotizaciones. El JWT y el servicio llamante ya fueron validados por los interceptores. Nunca se
- * registran la solicitud ni la respuesta: llevan datos del cliente e importes.
+ * gRPC entry layer of quotes. The interceptors already validated the JWT and the calling service. Neither the request nor
+ * the response is ever logged: they carry customer data and amounts.
  */
 @Component
 public class QuoteGrpcService extends QuoteServiceGrpc.QuoteServiceImplBase {

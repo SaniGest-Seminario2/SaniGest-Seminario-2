@@ -1,16 +1,16 @@
-# SOLO DESARROLLO LOCAL. `docker compose up` carga este archivo automáticamente junto a compose.yml; producción no,
-# porque usa `-f compose.yml -f compose.prod.yml` (infrastructure/aws/remote-deploy.sh).
+# LOCAL DEVELOPMENT ONLY. `docker compose up` loads this file automatically together with compose.yml; production
+# does not, because it uses `-f compose.yml -f compose.prod.yml` (infrastructure/aws/remote-deploy.sh).
 #
-# dev-seed: crea el usuario demo y su empresa con datos de prueba coherentes en todos los servicios (por la API del
-# gateway; detalles en infrastructure/dev-seed/seed.py). Corre una vez por arranque y termina; los siguientes
-# arranques solo completan los días que falten. Para no ejecutarlo: DEV_SEED_ENABLED=false en .env.
+# dev-seed: creates the demo user and their company with consistent sample data in every service (through the
+# gateway API; details in infrastructure/dev-seed/seed.py). It runs once per startup and exits; later startups only
+# fill in the missing days. To skip it: DEV_SEED_ENABLED=false in .env.
 services:
-  # Pagos de suscripción simulados: ninguna tarjeta real. Producción no carga este archivo.
+  # Simulated subscription payments: no real card. Production does not load this file.
   company-service:
     environment:
       COMPANY_PAYMENT_GATEWAY: ${COMPANY_PAYMENT_GATEWAY:-simulated}
 
-  # DGII simulada: no se envía nada y las facturas electrónicas no tienen validez fiscal.
+  # Simulated DGII: nothing is sent and the electronic invoices have no fiscal validity.
   billing-service:
     environment:
       ECF_PROVIDER: ${ECF_PROVIDER:-simulated}

@@ -58,11 +58,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * §36: reclamación, leases, fencing tokens, recuperación y limpieza contra PostgreSQL 17 real (Testcontainers). Las
- * notificaciones se crean por el camino real del Inbox. El tiempo lo controla un {@link MutableClock}: los leases y las
- * invitaciones vencen sin esperar. Sin SMTP: la aceptación se simula con un {@link EmailDeliveryResult} (las pruebas
- * con Mailpit están en {@link NotificationDeliveryIntegrationTest}). El worker y la limpieza programada están
- * deshabilitados (perfil de pruebas): cada paso se ejecuta explícitamente.
+ * §36: claiming, leases, fencing tokens, recovery and cleanup against a real PostgreSQL 17 (Testcontainers). The
+ * notifications are created through the Inbox's real path. Time is controlled by a {@link MutableClock}: leases and
+ * invitations expire without waiting. Without SMTP: the acceptance is simulated with an {@link EmailDeliveryResult}
+ * (the tests with Mailpit are in {@link NotificationDeliveryIntegrationTest}). The worker and the scheduled cleanup are
+ * disabled (test profile): each step is run explicitly.
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
@@ -110,7 +110,7 @@ class NotificationClaimIntegrationTest {
         reset(payloads);
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     record Persisted(UUID notificationId, InvitationEventFixtures.Fixture fixture) {}
 
@@ -168,7 +168,7 @@ class NotificationClaimIntegrationTest {
         var p = persist();
         ClaimedNotification c = claimOne();
 
-        // Lectura fuera de cualquier transacción: la reclamación ya está confirmada antes de cualquier SMTP.
+        // Read outside any transaction: the claim is already committed before any SMTP.
         Map<String, Object> r = row(p.notificationId());
         assertEquals("PROCESSING", r.get("status"));
         assertEquals(c.claimId(), r.get("claim_id"));
@@ -198,7 +198,7 @@ class NotificationClaimIntegrationTest {
                 List<ClaimedNotification> claimed = other.claimAvailableNotifications(5);
                 locked.countDown();
                 await(release);
-                return claimed; // commit al salir
+                return claimed; // commit on exit
             }));
             assertTrue(locked.await(10, TimeUnit.SECONDS));
             assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "SKIP LOCKED: la fila bloqueada se salta");
@@ -330,7 +330,7 @@ class NotificationClaimIntegrationTest {
         assertNull(r.get("sent_at"));
         assertEquals(c.claimId(), r.get("claim_id"));
         assertTrue(hasProtectedData(p.notificationId()), "material intacto: nada se confirmó a medias");
-        // La reversión de PostgreSQL no deshace el correo aceptado: al vencer el lease queda DELIVERY_UNKNOWN.
+        // PostgreSQL's rollback does not undo the accepted email: when the lease expires it becomes DELIVERY_UNKNOWN.
         reset(payloads);
         expireLease();
         claims.recoverAbandoned();
@@ -420,7 +420,7 @@ class NotificationClaimIntegrationTest {
         assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "sin reenvío automático");
         assertTrue(hasProtectedData(p.notificationId()), "conservado solo hasta que la invitación vence");
 
-        // Respuesta tardía del worker antiguo: no cambia el estado, deja evidencia sanitizada.
+        // Late response of the old worker: it does not change the status, it leaves sanitized evidence.
         EmailDeliveryResult late = accepted();
         assertFalse(state.markSent(p.notificationId(), c.claimId(), late));
         assertTrue(state.recordLateAcceptance(p.notificationId(), late));
@@ -429,7 +429,7 @@ class NotificationClaimIntegrationTest {
         assertEquals(late.messageId(), r.get("smtp_message_id"));
         assertEquals("LATE_SMTP_ACCEPTANCE", r.get("last_error_code"));
 
-        // Al vencer la invitación se elimina el secreto aunque el resultado siga desconocido.
+        // When the invitation expires the secret is deleted even if the result is still unknown.
         CLOCK.advance(Duration.ofHours(49));
         claims.recoverAbandoned();
         assertEquals("DELIVERY_UNKNOWN", status(p.notificationId()), "la expiración no oculta la ambigüedad");
@@ -523,7 +523,7 @@ class NotificationClaimIntegrationTest {
         assertTrue(claims.claimAvailableNotifications(5).isEmpty(), "sin reenvío automático");
     }
 
-    // ---------- limpieza y esquema ----------
+    // ---------- cleanup and schema ----------
 
     @Test
     void cleanupKeepsSecretsWhileUsefulAndNeverDeletesHistory() {

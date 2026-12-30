@@ -6,7 +6,7 @@ import {
 import { apiBaseUrl } from '@/shared/config/env'
 import { companyOf, respond } from './support'
 
-/** Las tasas de `db/withholdings.sql` del backend. */
+/** The rates of the backend's `db/withholdings.sql`. */
 export const MOCK_RATES: readonly WithholdingRate[] = [
   ...(['ISR_RENT', 'ISR_FEES', 'ISR_OTHER'] as const).flatMap((concept) => [
     { concept, validFrom: '2012-01-01', rate: '10.00' }, { concept, validFrom: '2026-07-01', rate: '15.00' },
@@ -22,7 +22,7 @@ export const withholdingRatesHandler = () => http.get(`${apiBaseUrl}/companies/:
   return typeof companyId === 'number' ? respond(200, true, 'Tasas de retención obtenidas', MOCK_RATES) : companyId
 })
 
-/** `withholding` del cuerpo → valores del formulario, para validarlos con el mismo esquema. */
+/** The body's `withholding` → form values, to validate them with the same schema. */
 export function withholdingValuesOf(raw: unknown): WithholdingValues {
   if (raw === undefined || raw === null) return withholdingDefaults()
   const w = raw as WithholdingInput
@@ -36,7 +36,7 @@ export function withholdingValuesOf(raw: unknown): WithholdingValues {
 }
 
 type Supplier = { taxId: string | null; ncf: string | null; date: string }
-/** Los importes, y lo que el servidor rechaza porque la norma no lo permite. */
+/** The amounts, and what the server rejects because the rule does not allow it. */
 export function mockWithhold(input: WithholdingInput | undefined, supplier: Supplier): { withholding: Withholding; errors: string[] } {
   const exempt = input?.itbisConcept !== undefined && input.itbisConcept !== 'ITBIS_INDIVIDUAL' && isElectronicCompany(supplier)
   return {

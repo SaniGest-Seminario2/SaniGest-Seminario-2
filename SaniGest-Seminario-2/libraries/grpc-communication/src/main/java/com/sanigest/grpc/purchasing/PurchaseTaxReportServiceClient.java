@@ -16,7 +16,7 @@ import io.grpc.stub.StreamObserver;
 import java.time.Duration;
 import java.util.Objects;
 
-/** Cliente del contrato gRPC de los reportes fiscales de compras (606 e IT-1); mismas reglas que {@link PayableServiceClient}. No reintenta. */
+/** Client of the purchase tax reports gRPC contract (606 and IT-1); same rules as {@link PayableServiceClient}. It does not retry. */
 public class PurchaseTaxReportServiceClient {
 
     private static final Metadata.Key<String> AUTHORIZATION =

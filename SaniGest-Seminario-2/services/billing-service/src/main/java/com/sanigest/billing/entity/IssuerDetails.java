@@ -4,8 +4,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
 /**
- * Lo que la DGII exige de la empresa en el documento impreso, además del nombre y el RNC, y su correo si eligió mostrarlo.
- * {@code null} sin valor.
+ * What the DGII requires of the company on the printed document, besides the name and the RNC, and its email if it chose
+ * to show it. {@code null} without a value.
  */
 @Embeddable
 public record IssuerDetails(

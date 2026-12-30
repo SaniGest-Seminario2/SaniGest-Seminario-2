@@ -20,15 +20,15 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Implementación JDBC de {@link NotificationRepositoryCustom}. Usa la conexión de la transacción JPA activa
- * ({@link Propagation#MANDATORY}). Mismo patrón que el Outbox Publisher de Company Service.
+ * JDBC implementation of {@link NotificationRepositoryCustom}. It uses the active JPA transaction's
+ * connection ({@link Propagation#MANDATORY}). Same pattern as Company Service's Outbox Publisher.
  */
 @Transactional(propagation = Propagation.MANDATORY)
 public class NotificationRepositoryCustomImpl implements NotificationRepositoryCustom {
 
-    // Una sola sentencia: bloquea candidatas saltando las bloqueadas por otra transacción y persiste la reclamación
-    // antes del commit. PostgreSQL reevalúa el WHERE tras obtener el bloqueo: una fila reclamada y confirmada por otro
-    // worker mientras tanto ya no se selecciona.
+    // A single statement: it locks candidates skipping those locked by another transaction and persists the claim
+    // before the commit. PostgreSQL re-evaluates the WHERE after obtaining the lock: a row claimed and committed by
+    // another worker in the meantime is no longer selected.
     private static final String CLAIM = """
         WITH candidates AS (
             SELECT id, status AS previous_status
@@ -201,7 +201,7 @@ public class NotificationRepositoryCustomImpl implements NotificationRepositoryC
             .param("limit", limit)
             .query(NotificationRepositoryCustomImpl::row)
             .list();
-        // RETURNING no garantiza orden: se restaura el orden determinista de la selección.
+        // RETURNING does not guarantee order: the selection's deterministic order is restored.
         return rows.stream()
             .sorted(Comparator.comparing(Row::nextAttemptAt).thenComparing(Row::createdAt)
                 .thenComparing(r -> r.claimed().notificationId()))
@@ -307,7 +307,7 @@ public class NotificationRepositoryCustomImpl implements NotificationRepositoryC
         return value == null ? null : value.toInstant();
     }
 
-    /** Misma precisión que las columnas (microsegundos) y en UTC. */
+    /** Same precision as the columns (microseconds) and in UTC. */
     private static OffsetDateTime ts(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }

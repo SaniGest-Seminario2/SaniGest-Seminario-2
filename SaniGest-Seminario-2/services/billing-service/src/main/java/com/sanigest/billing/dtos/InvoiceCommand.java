@@ -11,11 +11,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Campos editables de una factura, comunes al alta y la edición. Lo construye el mapper gRPC y lo valida
- * {@code InvoicePolicy}; los importes y el NCF no viajan: los asigna el servicio.
+ * Editable fields of an invoice, common to creation and editing. The gRPC mapper builds it and
+ * {@code InvoicePolicy} validates it; the amounts and the NCF do not travel: the service assigns them.
  *
- * @param incomeType {@code null}: por operaciones
- * @param taxes      {@code null}: ninguno
+ * @param incomeType {@code null}: from operations
+ * @param taxes      {@code null}: none
  */
 public record InvoiceCommand(
     long companyId,
@@ -39,13 +39,13 @@ public record InvoiceCommand(
         taxes = taxes == null ? SaleTaxes.NONE : taxes;
     }
 
-    /** Ver {@link InvoiceLineCommand#withUnitPrices}. */
+    /** See {@link InvoiceLineCommand#withUnitPrices}. */
     public InvoiceCommand withUnitPrices(java.util.Map<UUID, java.math.BigDecimal> prices) {
         return new InvoiceCommand(companyId, customerId, receiptType, paymentCondition, issueDate, dueDate, notes,
             status, InvoiceLineCommand.withUnitPrices(lines, prices), cashPayment, incomeType, taxes);
     }
 
-    /** Sin notas: un log accidental no debe registrar datos fiscales. */
+    /** Without notes: an accidental log must not record fiscal data. */
     @Override
     public String toString() {
         return "InvoiceCommand[companyId=" + companyId + ", status=" + status + "]";

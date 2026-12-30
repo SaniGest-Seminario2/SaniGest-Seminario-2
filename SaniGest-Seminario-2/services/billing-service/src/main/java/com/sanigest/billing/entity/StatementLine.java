@@ -14,8 +14,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 /**
- * Línea del estado de cuenta de un banco, tal como la importó la empresa. No es un movimiento: no cuenta en ningún saldo.
- * Única por cuenta, fecha, importe, textos y {@code occurrence} (db/reconciliation.sql).
+ * Line of a bank's statement, exactly as the company imported it. It is not a movement: it does not count in any balance.
+ * Unique per account, date, amount, texts and {@code occurrence} (db/reconciliation.sql).
  */
 @Entity
 @Table(name = "bank_statement_lines")
@@ -36,7 +36,7 @@ public class StatementLine {
     @Column(nullable = false, updatable = false, length = 200)
     private String description;
 
-    /** {@code ""} si el banco no la da. */
+    /** {@code ""} if the bank does not provide it. */
     @Column(nullable = false, updatable = false, length = 50)
     private String reference;
 
@@ -55,7 +55,7 @@ public class StatementLine {
     @Column(name = "reconciled_by_name", length = 200)
     private String reconciledByName;
 
-    /** {@code null} mientras está pendiente. */
+    /** {@code null} while it is pending. */
     @Column(name = "reconciled_at")
     private Instant reconciledAt;
 
@@ -84,7 +84,7 @@ public class StatementLine {
         reconciledAt = null;
     }
 
-    /** Lo mismo que distingue a la línea en la base. */
+    /** The same things that distinguish the line in the database. */
     public StatementRow toRow() {
         return new StatementRow(date, description, reference, amount, occurrence);
     }
@@ -98,7 +98,7 @@ public class StatementLine {
     public String getReconciledByName() { return reconciledByName; }
     public Instant getReconciledAt() { return reconciledAt; }
 
-    /** Sin textos ni importe. */
+    /** No texts or amount. */
     @Override
     public String toString() {
         return "StatementLine[id=" + id + ", companyId=" + companyId + "]";

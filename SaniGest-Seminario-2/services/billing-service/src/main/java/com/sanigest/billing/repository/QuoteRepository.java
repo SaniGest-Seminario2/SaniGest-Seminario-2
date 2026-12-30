@@ -19,14 +19,14 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Todas las consultas reciben {@code companyId}: autorizar no sustituye el filtro por empresa. */
+/** Every query takes {@code companyId}: authorizing does not replace the company filter. */
 public interface QuoteRepository extends JpaRepository<Quote, UUID>, JpaSpecificationExecutor<Quote> {
 
     Optional<Quote> findByCompanyIdAndId(long companyId, UUID id);
 
     Optional<Quote> findByCompanyIdAndIdempotencyKey(long companyId, UUID idempotencyKey);
 
-    /** {@code FOR UPDATE}: dos conversiones simultáneas se serializan y solo la primera crea la factura. */
+    /** {@code FOR UPDATE}: two simultaneous conversions are serialized and only the first one creates the invoice. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT q FROM Quote q WHERE q.companyId = :companyId AND q.id = :id")
     Optional<Quote> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);

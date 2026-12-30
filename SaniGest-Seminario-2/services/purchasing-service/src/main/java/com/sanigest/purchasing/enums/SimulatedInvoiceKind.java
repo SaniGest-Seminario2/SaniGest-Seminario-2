@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Qué factura inventa el proveedor simulado: las dos últimas traen propina, y selectivo con otros impuestos. */
+/** Which invoice the simulated provider makes up: the last two carry a tip, and selective tax with other taxes. */
 public enum SimulatedInvoiceKind {
     SUPPLIES, RESTAURANT, TELECOM
 }

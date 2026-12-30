@@ -7,11 +7,12 @@ import { selectActiveCompanyId } from './activeCompanySlice'
 import { useGetMyPermissionsQuery } from './permissionsApi'
 
 /**
- * Permisos de la empresa activa, o null mientras cargan o si hay error. Se descarta cualquier respuesta de otra
- * empresa: al cambiar de empresa no debe quedar visible, ni por un instante, lo permitido en la anterior.
+ * Permissions of the active company, or null while they load or if there is an error. Any response from another
+ * company is discarded: when the company changes, what was allowed in the previous one must not stay visible, not
+ * even for an instant.
  *
- * RTK Query conserva los últimos datos aunque una recarga falle. Con un 403 (membresía suspendida o dada de baja) se
- * descartan; con un fallo de red se mantienen: no es una revocación, y el servidor autoriza de todos modos.
+ * RTK Query keeps the last data even if a reload fails. With a 403 (membership suspended or removed) it is
+ * discarded; with a network failure it is kept: it is not a revocation, and the server authorizes anyway.
  */
 export function useActivePermissions(): { permissions: EffectivePermissionsBody | null; isLoading: boolean; isError: boolean } {
   const companyId = useAppSelector(selectActiveCompanyId)
@@ -22,9 +23,9 @@ export function useActivePermissions(): { permissions: EffectivePermissionsBody 
 }
 
 /**
- * True solo si la membresía activa tiene **todos** los permisos. Se deniega por defecto: mientras cargan, con error o
- * con una lista vacía (pedir "ningún permiso" casi seguro es un error del que llama). La UI solo oculta; el backend
- * sigue siendo la autoridad.
+ * True only if the active membership has **all** the permissions. It is denied by default: while they load, with an
+ * error or with an empty list (asking for "no permission" is almost certainly a mistake of the caller). The UI only
+ * hides; the backend is still the authority.
  */
 export function usePermission(permission: Permission | readonly Permission[]): boolean {
   const { permissions } = useActivePermissions()
@@ -36,7 +37,7 @@ export function usePermission(permission: Permission | readonly Permission[]): b
   return required.every((p) => granted.has(p))
 }
 
-/** True si tiene **alguno** de los permisos (p. ej. un módulo con varias pestañas). Lista vacía ⇒ false. */
+/** True if it has **any** of the permissions (e.g. a module with several tabs). Empty list ⇒ false. */
 export function useAnyPermission(permissions: readonly Permission[]): boolean {
   const { permissions: effective } = useActivePermissions()
   if (effective === null) return false

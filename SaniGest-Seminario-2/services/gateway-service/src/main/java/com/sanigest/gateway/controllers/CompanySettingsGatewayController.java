@@ -27,11 +27,13 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Configuración de la empresa (docs/company-settings.md). No autentica ni autoriza: reenvía el header
- * {@code Authorization} a Company Service, que exige {@code COMPANY_READ} / {@code COMPANY_SETTINGS_UPDATE}.
- * Aquí solo se valida la forma del cuerpo.
+ * Company settings (docs/company-settings.md). It neither authenticates nor authorizes: it forwards the
+ * {@code Authorization} header to Company Service, which requires {@code COMPANY_READ} /
+ * {@code COMPANY_SETTINGS_UPDATE}.
+ * Only the body's form is validated here.
  * <p>
- * El PUT no se reintenta: tras un 504 el cambio pudo confirmarse y repetirlo con la misma versión recibirá 409.
+ * The PUT is not retried: after a 504 the change may have been committed and repeating it with the same version
+ * will get 409.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/settings")
@@ -63,8 +65,8 @@ public class CompanySettingsGatewayController {
     }
 
     /**
-     * Cuerpo: {@code {version, general, fiscal, finance, inventory, documents}} (las 5 secciones completas; reemplaza la
-     * configuración). {@code version} es la que se leyó: 0 si nunca se guardó. 409 si otro usuario guardó antes.
+     * Body: {@code {version, general, fiscal, finance, inventory, documents}} (all 5 sections complete; it replaces the
+     * settings). {@code version} is the one that was read: 0 if they were never saved. 409 if another user saved first.
      */
     @PutMapping
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,

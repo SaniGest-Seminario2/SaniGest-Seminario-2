@@ -15,11 +15,12 @@ import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decima
 import { companyOf, maskedConflict, dateParam, enumParam, fold, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
 /**
- * Backend simulado de ingresos y egresos (docs/movement-api.md del backend): para los tests (MSW en Node) y, con VITE_MOCK_MOVEMENTS, en el navegador.
+ * Simulated income and expenses backend (the backend's docs/movement-api.md): for the tests (MSW in Node) and, with VITE_MOCK_MOVEMENTS, in the
+ * browser.
  *
- * Es **autónomo**: sus cobros (`REC-9xxxxx`) y pagos (`PAG-9xxxxx`) no existen en cuentas por cobrar ni por pagar. Guarda
- * los movimientos en memoria por empresa. "Hoy" sale de `now` (inyectable): los datos de ejemplo se fechan respecto de
- * él. Las cuentas empiezan sin saldo de partida, así que los saldos van `null` hasta fijar alguno.
+ * It is **standalone**: its collections (`REC-9xxxxx`) and payments (`PAG-9xxxxx`) do not exist in accounts receivable or payable. It stores the
+ * movements in memory per company. "Today" comes from `now` (injectable): the sample data is dated relative to it. The accounts start without an
+ * opening balance, so the balances go as `null` until one is set.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -27,30 +28,30 @@ export const MOCK_USER = 'Usuario de prueba'
 
 type CompanyStore = {
   accounts: MoneyAccount[]
-  /** Por id de cuenta. */
+  /** By account id. */
   starting: Map<string, StartingBalance>
   rows: MovementDetail[]
   nextManual: number
-  /** Clave → movimiento del primer envío con ella. */
+  /** Key → movement of the first submission with it. */
   idempotency: Map<string, MovementDetail>
-  /** Archivo del soporte, por id de movimiento. */
+  /** File of the supporting document, by movement id. */
   files: Map<string, ArrayBuffer>
 }
 const store = new Map<number, CompanyStore>()
 
-/** Movimientos conciliados con el banco (mocks/reconciliation.ts): no se pueden anular. */
+/** Movements reconciled with the bank (mocks/reconciliation.ts): they cannot be voided. */
 export const reconciledIds = new Set<string>()
-/** Cuentas y movimientos de la empresa, para la conciliación. */
+/** The company's accounts and movements, for the reconciliation. */
 export const mockLedger = (companyId: number): { accounts: readonly MoneyAccount[]; rows: readonly MovementDetail[] } =>
   companyStore(companyId, todayIso(), 0)
 
-/** Vacía la memoria (entre tests). */
+/** Empties the memory (between tests). */
 export function resetMovementsMock(): void {
   store.clear()
   reconciledIds.clear()
 }
 
-// === Datos de ejemplo ===
+// === Sample data ===
 
 const ACCOUNT_SEED = {
   GENERAL_CASH: { name: 'Caja general', type: 'CASH' }, PETTY_CASH: { name: 'Caja chica', type: 'CASH' },
@@ -58,14 +59,14 @@ const ACCOUNT_SEED = {
   CARDS_RECEIVABLE: { name: 'Tarjetas por liquidar', type: 'CARD' },
 } as const satisfies Record<string, Pick<MoneyAccount, 'name' | 'type'>>
 export type MockAccount = keyof typeof ACCOUNT_SEED
-/** Id de una cuenta inicial del mock (para los tests). */
+/** Id of an initial account of the mock (for the tests). */
 export const accountIdOf = (companyId: number, account: MockAccount) =>
   `00000000-0000-4000-ac00-${String(companyId).padStart(4, '0')}${String(Object.keys(ACCOUNT_SEED).indexOf(account)).padStart(8, '0')}`
 
 type SeedRow = Pick<MovementRow, 'origin' | 'type' | 'concept' | 'category' | 'method' | 'amount'>
   & Partial<Pick<MovementDetail, 'party' | 'reference' | 'notes'>> & { account?: MockAccount; destinationAccount?: MockAccount }
 
-/** Un ciclo de operaciones; se repite {@link CYCLES} veces hacia atrás, con importes algo distintos. */
+/** A cycle of operations; it repeats {@link CYCLES} times backwards, with somewhat different amounts. */
 const SEED: readonly SeedRow[] = [
   { origin: 'COLLECTION', type: 'INCOME', concept: 'Cobro de FAC-900012', category: 'Cobros de clientes', method: 'TRANSFER', amount: '54870.00', party: 'Sarai Rodríguez', reference: 'TRX-88120' },
   { origin: 'SUPPLIER_PAYMENT', type: 'EXPENSE', concept: 'Compra equipos oficina', category: 'Suministros', method: 'CHECK', amount: '21450.00', party: 'OfiCentro Dominicana', reference: 'CHK-0412' },
@@ -81,10 +82,10 @@ export const MOVEMENTS_SEED = SEED.length * CYCLES
 
 const PREFIX = { COLLECTION: 'REC-9', CASH_SALE: 'FAC-9', SUPPLIER_PAYMENT: 'PAG-9', CASH_PURCHASE: 'CMP-9', CREDIT_NOTE_REFUND: 'NC-9', SUPPLIER_NOTE: 'NPR-9' } as const
 const pad = (n: number, width: number) => String(n).padStart(width, '0')
-/** Id del movimiento `index` del mock (0 = el más reciente) y del documento de origen (para los tests). */
+/** Id of the mock's movement `index` (0 = the most recent) and of the source document (for the tests). */
 export const movementIdOf = (companyId: number, index: number) => `00000000-0000-4000-d000-${pad(companyId, 4)}${pad(index, 8)}`
 export const sourceIdOf = (companyId: number, index: number) => `00000000-0000-4000-d500-${pad(companyId, 4)}${pad(index, 8)}`
-/** Lo que tiene un movimiento recién registrado: ni anulado ni con soporte. */
+/** What a freshly recorded movement has: neither voided nor with a supporting document. */
 const FRESH = { voided: false, voidReason: null, voidedBy: null, voidedAt: null, support: null } as const
 const manualNumber = (n: number) => `MOV-${pad(n, 6)}`
 
@@ -92,7 +93,7 @@ function seed(companyId: number, today: string, extra: number): CompanyStore {
   const accountRef = (account?: MockAccount) => (account ? { id: accountIdOf(companyId, account), name: ACCOUNT_SEED[account].name } : null)
   const accounts = Object.entries(ACCOUNT_SEED).map(([key, value]) => ({ ...value, id: accountIdOf(companyId, key as MockAccount), active: true }))
   const current: CompanyStore = { accounts, starting: new Map(), rows: [], nextManual: 1, idempotency: new Map(), files: new Map() }
-  // Del más antiguo al más reciente, para que los números sean correlativos. Dos operaciones por día.
+  // From oldest to most recent, so that the numbers are sequential. Two operations per day.
   for (let index = MOVEMENTS_SEED + extra - 1; index >= 0; index -= 1) {
     const row = SEED[index % SEED.length]
     const cycle = Math.floor(index / SEED.length)
@@ -121,12 +122,12 @@ function companyStore(companyId: number, today: string, extra: number): CompanyS
   return current
 }
 
-// === Respuestas derivadas ===
+// === Derived responses ===
 
 const toRow = ({ id, number, date, concept, category, type, origin, method, amount, voided }: MovementDetail): MovementRow =>
   ({ id, number, date, concept, category, type, origin, method, amount, voided })
 
-/** El mismo archivo que `MovementCsv` de billing-service. El importe va sin signo: lo da la columna Tipo. */
+/** The same file as billing-service's `MovementCsv`. The amount goes without a sign: the Tipo column gives it. */
 const movementsCsv = (rows: readonly MovementDetail[]) => csvContent(
   ['Referencia', 'Fecha', 'Concepto', 'Categoría', 'Tipo', 'Origen', 'Medio', 'Importe', 'Cuenta', 'Cuenta de destino', 'Estado'],
   rows.map((m) => [
@@ -137,7 +138,7 @@ const movementsCsv = (rows: readonly MovementDetail[]) => csvContent(
 
 const unique = (values: readonly (string | null)[]) => [...new Set(values.filter((v) => v !== null))]
 
-/** `rows`, las del filtro; `scope`, las mismas sin aplicar `category` (sus opciones). Ni transferencias ni anulados suman. */
+/** `rows`, those of the filter; `scope`, the same ones without applying `category` (its options). Neither transfers nor voided ones add up. */
 export function summaryOf(all: readonly MovementRow[], scope: readonly MovementRow[] = all): MovementsSummary {
   const rows = all.filter((r) => !r.voided)
   const total = (type: MovementRow['type'], from: readonly MovementRow[] = rows) =>
@@ -161,7 +162,7 @@ export function summaryOf(all: readonly MovementRow[], scope: readonly MovementR
 
 const sorted = (accounts: readonly MoneyAccount[]) => [...accounts].sort((a, b) => a.name.localeCompare(b.name, 'es'))
 
-/** Saldo de partida más los movimientos desde ese día, como `MoneyAccountService`. */
+/** Opening balance plus the movements from that day on, like `MoneyAccountService`. */
 function balanceOf({ starting, rows }: CompanyStore, account: MoneyAccount, from = '', to = '9999-12-31'): AccountBalance {
   const start = starting.get(account.id)
   const base = { ...account, startingBalance: start?.amount ?? null, startingDate: start?.date ?? null }
@@ -175,13 +176,13 @@ function balanceOf({ starting, rows }: CompanyStore, account: MoneyAccount, from
   return { ...base, openingBalance: until((date) => date < from), closingBalance: until(() => true) }
 }
 
-/** Suma de las cuentas con saldo; `null` si ninguna lo tiene. */
+/** Sum of the accounts with a balance; `null` if none has one. */
 function totalBalance(balances: readonly AccountBalance[], key: 'openingBalance' | 'closingBalance'): string | null {
   const known = balances.map((b) => b[key]).filter((v) => v !== null)
   return known.length === 0 ? null : fromCents(known.reduce((sum, v) => sum + toCents(v), 0n))
 }
 
-// === Validación del alta ===
+// === Validation of the creation ===
 
 const FORM_FIELDS = ['type', 'date', 'category', 'concept', 'method', 'account', 'destinationAccount', 'party', 'reference', 'amount', 'notes']
 const NOT_IN_TRANSFER = ['category', 'method', 'party']
@@ -200,7 +201,7 @@ function validate(raw: unknown, today: string, accounts: readonly MoneyAccount[]
   }
   const text = (key: string) => (typeof body[key] === 'string' ? body[key] : '')
   const values = Object.fromEntries(FORM_FIELDS.map((key) => [key, text(key)]))
-  // El esquema es el del formulario: una transferencia no trae medio, pero el campo existe con un valor válido.
+  // The schema is the form's: a transfer carries no payment method, but the field exists with a valid value.
   const parsed = movementSchema({ today }).safeParse(transfer ? { ...values, method: 'CASH' } : values)
   for (const issue of parsed.error?.issues ?? []) add(String(issue.path[0] ?? 'body'), issue.message)
   for (const key of ['account', 'destinationAccount']) {
@@ -216,7 +217,7 @@ type Options = {
   latencyMs?: number
   now?: () => Date
   user?: string
-  /** Movimientos adicionales (para probar el límite de la exportación). */
+  /** Additional movements (to test the export's limit). */
   extra?: number
 }
 
@@ -228,7 +229,7 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
     const companyId = companyOf(request, rawCompanyId)
     return typeof companyId === 'number' ? companyStore(companyId, todayIso(now()), extra) : companyId
   }
-  /** Alta (sin `id`) o edición; el nombre no se repite en la empresa. */
+  /** Creation (without `id`) or edit; the name is not repeated in the company. */
   const saveAccount = (current: CompanyStore, body: unknown, id?: string) => {
     const parsed = accountSchema.safeParse(id === undefined ? { ...(body as object), active: true } : body)
     if (!parsed.success) return invalid(parsed.error.issues.map((i) => `${String(i.path[0] ?? 'body')}: ${i.message}`))
@@ -238,7 +239,7 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
     current.accounts = [...current.accounts.filter((a) => a.id !== id), saved]
     return respond(id === undefined ? 201 : 200, true, 'Cuenta guardada', saved)
   }
-  /** Valida y aplica los filtros del listado y de la exportación. */
+  /** Validates and applies the filters of the list and of the export. */
   const filtered = (url: URL, current: CompanyStore, errors: string[]) => {
     const search = (url.searchParams.get('search') ?? '').trim()
     if (search.length > 100) errors.push('search: No debe superar 100 caracteres')
@@ -254,18 +255,18 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       && (!from || r.date >= from) && (!to || r.date <= to)
       && (!search || [r.number, r.concept, r.reference].some((v) => v !== null && fold(v).includes(fold(search)))))
     const matching = scope.filter((r) => !category || r.category === category)
-      // Del más reciente al más antiguo; en un mismo día, el último registrado primero.
+      // From most recent to oldest; on the same day, the last one recorded first.
       .reverse().sort((a, b) => b.date.localeCompare(a.date))
     return { from, to, scope, matching }
   }
-  /** Manual y vigente, o la respuesta de error. */
+  /** Manual and not voided, or the error response. */
   const editable = (current: CompanyStore, id: unknown) => {
     const found = current.rows.find((r) => r.id === id)
     if (!found) return respond(404, false, NOT_FOUND, null)
     if (found.origin !== 'MANUAL') return invalid(['movementId: Solo se puede con un movimiento manual'])
     return found.voided ? maskedConflict() : found
   }
-  /** Las filas no se mutan: la caché del cliente podría compartirlas. */
+  /** The rows are not mutated: the client's cache could share them. */
   const update = (current: CompanyStore, row: MovementDetail, changes: Partial<MovementDetail>) => {
     const updated = { ...row, ...changes }
     current.rows = current.rows.map((r) => (r === row ? updated : r))
@@ -386,7 +387,7 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       const key = request.headers.get('Idempotency-Key')
       if (!key || !UUID.test(key)) return invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
       const body: unknown = await request.json().catch(() => null)
-      // Desde aquí no hay `await`: dos peticiones con la misma clave no pueden cruzarse.
+      // From here on there is no `await`: two requests with the same key cannot interleave.
       const today = todayIso(now())
       const current = companyStore(companyId, today, extra)
       const repeated = current.idempotency.get(key)

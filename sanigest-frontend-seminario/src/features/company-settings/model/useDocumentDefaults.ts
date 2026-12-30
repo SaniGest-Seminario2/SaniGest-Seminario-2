@@ -10,15 +10,15 @@ export const DEFAULT_CREDIT_TERM_DAYS = 30
 
 export type DocumentDefaults = {
   itbisRate: string; creditTermDays: number; quantityDecimals: number
-  /** Los comprobantes que la empresa emite en sus facturas. */
+  /** The receipts the company issues on its invoices. */
   receiptTypes: readonly ReceiptType[]
   lowStockAlert: boolean
   fiscalYearStartMonth: number
 }
 
 /**
- * Valores de la configuración de la empresa que usan las demás pantallas: los lee cualquier miembro, aunque no pueda abrir
- * la pantalla de configuración. Con error o mientras carga, se usan los valores por defecto.
+ * Values from the company settings that the other screens use: any member reads them, even if they cannot open the
+ * settings screen. With an error or while loading, the default values are used.
  */
 export function useDocumentDefaults(companyId: number): DocumentDefaults {
   const canRead = usePermission('COMPANY_READ')

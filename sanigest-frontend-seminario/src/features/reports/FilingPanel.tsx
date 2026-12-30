@@ -24,7 +24,7 @@ const COLUMNS: readonly Column<TaxFilingEvent>[] = [
   { key: 'actor', header: t('user'), render: (e) => e.actorName ?? '—' },
 ]
 
-/** Si el formato del mes ya se presentó. Lo ve quien ve los reportes; marcarlo requiere `REPORTS_EXPORT`. */
+/** Whether the month's form was already filed. Whoever sees the reports sees it; marking it requires `REPORTS_EXPORT`. */
 export function FilingPanel({ companyId, month, form }: TaxReportParams & { form: TaxForm }) {
   const { canExport } = useReportsAccess()
   const { currentData, error, isFetching, refetch } = useGetTaxFilingsQuery({ companyId, month }, { refetchOnMountOrArgChange: true })
@@ -47,7 +47,7 @@ export function FilingPanel({ companyId, month, form }: TaxReportParams & { form
   }
   const filing = currentData.filings.find((f) => f.form === form)
   const state = filingState(filing, form, month, todayIso())
-  // Un mes sin terminar aún no se declara.
+  // An unfinished month is not filed yet.
   if (state === 'IN_PROGRESS') return null
   const events = currentData.events.filter((e) => e.form === form)
   const due = formatBusinessDate(formDueDate(form, month))
@@ -62,7 +62,7 @@ export function FilingPanel({ companyId, month, form }: TaxReportParams & { form
           : <Button variant="secondary" onClick={() => setDialog('mark')}>{MARK_FILED}</Button>)}
       </div>
       {filing?.actorName && <p className={styles.note}>{t('markedBy', { name: filing.actorName })}</p>}
-      {/* Con una sola marca el historial no dice nada nuevo. */}
+      {/* With a single mark the history says nothing new. */}
       {events.length > 1 && (
         <details>
           <summary>{t('history')}</summary>

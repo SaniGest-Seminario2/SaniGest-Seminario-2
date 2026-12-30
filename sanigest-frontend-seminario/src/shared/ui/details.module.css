@@ -1,4 +1,4 @@
-/* `.sg-details` y `.sg-status`/`.sg-pending` de la maqueta (auth.css). */
+/* `.sg-details` and `.sg-status`/`.sg-pending` of the mockup (auth.css). */
 .details {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
@@ -12,7 +12,7 @@
 .details > div {
   padding: 13px 16px;
   background: var(--color-bg-subtle);
-  /* Las líneas entre celdas: la sombra llena el hueco de 1px. */
+  /* The lines between cells: the shadow fills the 1px gap. */
   box-shadow: 0 0 0 1px var(--color-border-soft);
   overflow-wrap: anywhere;
 }

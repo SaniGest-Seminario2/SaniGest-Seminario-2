@@ -5,8 +5,9 @@ import { Spinner } from '@/shared/ui'
 import { usePurchasesAccess } from './model/purchasesAccess'
 
 /**
- * Rutas de compras y gastos: detrás de VITE_FEATURE_PURCHASES (apagado responde "Página no encontrada") y del
- * permiso que pide la pantalla. El backend volverá a autorizar; esto solo evita mostrar lo que fallaría.
+ * Purchases and expenses routes: behind VITE_FEATURE_PURCHASES (off, it answers "Página no encontrada") and
+ * the permission the screen asks for. The backend will authorize again; this only avoids showing what would
+ * fail.
  */
 export function PurchasesGuard({ need, children }: { need: 'read' | 'create' | 'update'; children: ReactNode }) {
   const { canRead, canCreate, canUpdate, isLoading } = usePurchasesAccess()

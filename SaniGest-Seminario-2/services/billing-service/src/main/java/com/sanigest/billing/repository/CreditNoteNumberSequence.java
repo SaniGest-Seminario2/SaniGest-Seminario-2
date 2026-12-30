@@ -6,7 +6,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Correlativo de notas de crédito por empresa ({@code NC-000001}); mismo mecanismo que {@link InvoiceNumberSequence}. */
+/** Credit note sequence per company ({@code NC-000001}); same mechanism as {@link InvoiceNumberSequence}. */
 @Repository
 public class CreditNoteNumberSequence {
 
@@ -16,7 +16,7 @@ public class CreditNoteNumberSequence {
         this.entityManager = entityManager;
     }
 
-    /** Debe ejecutarse en la transacción del alta. */
+    /** It must run in the creation's transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public String next(long companyId) {
         Number value = (Number) entityManager.createNativeQuery("""

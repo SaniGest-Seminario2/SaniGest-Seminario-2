@@ -8,7 +8,7 @@ type RecurringKey = { companyId: number; id: string }
 
 const recordPath = ({ companyId, id }: RecurringKey) => companyPath(companyId, `/recurring-invoices/${encodeURIComponent(id)}`)
 
-/** billing-service (docs/recurring-invoice-api.md del backend). Las escrituras no se reintentan solas. */
+/** billing-service (the backend's docs/recurring-invoice-api.md). The writes are not retried on their own. */
 export const recurringInvoicesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getRecurringInvoices: build.query<RecurringPage, RecurringListParams>({
@@ -31,7 +31,7 @@ export const recurringInvoicesApi = baseApi.injectEndpoints({
       transformErrorResponse: toFormFieldErrors,
       invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['RecurringInvoice']),
     }),
-    /** Pausa o reanuda. También refresca tras un 409: alguien la cambió. */
+    /** Pauses or resumes. It also refreshes after a 409: someone changed it. */
     changeRecurringInvoiceStatus: build.mutation<RecurringDetail, RecurringKey & { version: number; status: 'ACTIVE' | 'PAUSED' }>({
       query: ({ version, status, ...key }) => ({ url: `${recordPath(key)}/status`, method: 'PUT', body: { status, version } }),
       invalidatesTags: ['RecurringInvoice'],

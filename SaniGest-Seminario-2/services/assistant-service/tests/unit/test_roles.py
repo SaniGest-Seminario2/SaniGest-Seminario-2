@@ -1,4 +1,4 @@
-"""Cada rol, contra servicios que niegan como los reales: qué se le ofrece y qué puede llegar a ver."""
+"""Each role, against services that deny like the real ones: what it is offered and what it can get to see."""
 
 import json
 from datetime import date
@@ -55,7 +55,7 @@ def test_the_basic_plan_hides_only_projection_and_alerts_and_does_not_blame_the_
 
 @pytest.mark.parametrize("role", ROLES)
 async def test_every_offered_tool_works_and_leaks_no_personal_data(role):
-    """Ofrecer una herramienta que el servicio después niega sería una promesa falsa."""
+    """Offering a tool that the service later denies would be a false promise."""
     for tool in allowed_tools(access(role)):
         if tool.name == "guia_de_uso":
             continue
@@ -83,7 +83,7 @@ async def test_a_cashier_cannot_rebuild_the_company_sales():
     for tool in allowed_tools(access("CASHIER")):
         if tool.name in ARGS:
             seen += json.dumps((await tool.run(ctx, tool.args.model_validate(ARGS[tool.name]))).data)
-        # Ninguna herramienta suya admite un rango de fechas: no hay listado "de este mes" que sumar.
+        # None of its tools accepts a date range: there is no "this month's" list to add up.
         assert not {"desde", "hasta"} & set(tool.args.model_fields), tool.name
     assert "999999.00" not in seen and "888888.00" not in seen
     assert not {"list_sales", "get_summary", "get_alerts", "list_movements"} & set(backends.names())
@@ -95,7 +95,7 @@ async def test_sales_total_of_invoices_is_not_forwarded_to_anyone():
     tool = next(t for t in TOOLS if t.name == "buscar_facturas")
     ctx = Context(FakeBackends("OWNER"), CALLER, access("OWNER"), date(2026, 12, 24))
     result = await tool.run(ctx, tool.args.model_validate({"cliente_id": CUSTOMER}))
-    assert [f["factura"] for f in result.data["facturas"]] == ["FAC-000001"]  # la de otro cliente no entra
+    assert [f["factura"] for f in result.data["facturas"]] == ["FAC-000001"]  # another customer's does not get in
     assert result.data["facturas"][0]["acreditado"] == "50.00"
 
 
@@ -143,7 +143,7 @@ async def test_help_article_is_denied_even_if_the_model_asks_for_it():
 def test_catalog_checks_every_permission_it_uses():
     used = set().union(*(t.permissions for t in TOOLS)) | set(RPC_PERMISSION.values())
     assert used <= catalog.PERMISSIONS <= MATRIX["OWNER"]
-    assert len(catalog.PERMISSIONS) <= 50  # máximo de CheckPermissions
+    assert len(catalog.PERMISSIONS) <= 50  # maximum of CheckPermissions
 
 
 async def test_balance_by_customer_is_added_by_the_service_or_not_given():

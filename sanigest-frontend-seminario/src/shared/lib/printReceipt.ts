@@ -1,9 +1,9 @@
-/** Anchos de papel de las impresoras térmicas, en milímetros. */
+/** Paper widths of thermal printers, in millimeters. */
 export const PAPER_WIDTHS = [80, 58] as const
 export type PaperWidth = (typeof PAPER_WIDTHS)[number]
 
 const PX_PER_MM = 96 / 25.4
-/** Papel en blanco al final, para poder cortarlo. */
+/** Blank paper at the end, to be able to cut it. */
 const TAIL_MM = 6
 
 const pageStyle = (width: PaperWidth, height: number) => `
@@ -15,8 +15,8 @@ const pageStyle = (width: PaperWidth, height: number) => `
 }`
 
 /**
- * Imprime solo ese elemento, en una única página del ancho del papel y tan larga como el recibo. Se imprime una copia
- * colgada de `body`: ocultar el resto con `visibility` dejaría su hueco, y la impresora sacaría papel en blanco.
+ * Prints only that element, on a single page of the paper's width and as long as the receipt. A copy hung from `body`
+ * is printed: hiding the rest with `visibility` would leave its gap, and the printer would feed blank paper.
  */
 export function printReceipt(el: HTMLElement | null, width: PaperWidth): void {
   if (!el) return

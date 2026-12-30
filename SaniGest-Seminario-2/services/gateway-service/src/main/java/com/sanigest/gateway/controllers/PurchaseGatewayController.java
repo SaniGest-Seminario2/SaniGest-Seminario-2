@@ -59,14 +59,14 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Compras, gastos y activos de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a
- * Purchasing Service, que valida el JWT y exige el permiso del tipo de cada operación (compras y activos
- * {@code PURCHASES_*}, gastos {@code EXPENSES_*}). Aquí solo se valida la forma: tipos JSON, obligatorios, valores de
- * enums y propiedades permitidas <b>según el tipo</b>. Fechas, decimales, rangos, NCF y reglas entre campos los valida
- * el servicio. Ver docs/purchase-api.md.
+ * A company's purchases, expenses and assets. It neither authenticates nor authorizes: it forwards the
+ * {@code Authorization} header to Purchasing Service, which validates the JWT and requires the permission of each
+ * operation's type (purchases and assets {@code PURCHASES_*}, expenses {@code EXPENSES_*}). Only the form is validated
+ * here: JSON types, required fields, enum values and allowed properties <b>according to the type</b>. The service
+ * validates dates, decimals, ranges, NCF and rules between fields. See docs/purchase-api.md.
  * <p>
- * El alta exige {@code Idempotency-Key} (UUID): tras un 504 el cliente puede repetirla con la misma clave y recibe el
- * registro ya creado. La edición no se reintenta: repetirla con la misma versión recibe 409.
+ * Creation requires {@code Idempotency-Key} (UUID): after a 504 the client can repeat it with the same key and gets
+ * the already created record. The edit is not retried: repeating it with the same version gets 409.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/purchases")
@@ -82,7 +82,7 @@ public class PurchaseGatewayController {
     static final String NOTED_MESSAGE = "Nota registrada correctamente";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
-    /** Una más que el máximo del servicio (200): el servicio informa el límite con su mensaje de negocio. */
+    /** One more than the service's maximum (200): the service reports the limit with its business message. */
     static final int MAX_LINES = 201;
 
     static final Set<String> COMMON_PROPERTIES = Set.of("type", "supplierId", "documentDate", "supplierInvoiceNumber",
@@ -109,10 +109,10 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Listado paginado con {@code summary}; exige {@code PURCHASES_READ} o {@code EXPENSES_READ} (con uno solo se ven
-     * los tipos que permite). Filtros: {@code search}, {@code type}, {@code status} (PAID, PENDING, PARTIAL, DRAFT),
-     * {@code from}/{@code to} (AAAA-MM-DD, inclusive), {@code sort} ({@code -documentDate} por defecto o
-     * {@code documentDate}). Lectura sin efectos: segura de reintentar.
+     * Paginated list with {@code summary}; it requires {@code PURCHASES_READ} or {@code EXPENSES_READ} (with only
+     * one, the types it allows are visible). Filters: {@code search}, {@code type}, {@code status} (PAID, PENDING,
+     * PARTIAL, DRAFT), {@code from}/{@code to} (YYYY-MM-DD, inclusive), {@code sort} ({@code -documentDate} by
+     * default or {@code documentDate}). Read without effects: safe to retry.
      */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -155,8 +155,9 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Alta como borrador ({@code status: DRAFT}) o registro ({@code REGISTERED}); exige el permiso de creación del tipo.
-     * Responde 201 con la ficha, también cuando la clave ya se había usado (es el mismo registro).
+     * Creation as a draft ({@code status: DRAFT}) or a record ({@code REGISTERED}); it requires the type's creation
+     * permission.
+     * It answers 201 with the record, also when the key had already been used (it is the same record).
      */
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
@@ -182,8 +183,8 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Ficha; exige el permiso de lectura de su tipo. Un {@code purchaseId} que no es un UUID es 404, como cualquier
-     * registro que no existe en la empresa. Segura de reintentar.
+     * Record; it requires the read permission of its type. A {@code purchaseId} that is not a UUID is 404, like any
+     * record that does not exist in the company. Safe to retry.
      */
     @GetMapping("/{purchaseId}")
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
@@ -205,9 +206,10 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Edición de un <b>borrador</b>: el cuerpo del alta más {@code version}. Reemplaza todo lo editable, incluido el
-     * tipo (exige el permiso de edición del tipo actual y del nuevo). 409 si la versión no es la vigente o si ya está
-     * registrado: un registro es inmutable.
+     * Edit of a <b>draft</b>: the creation body plus {@code version}. It replaces everything editable, including the
+     * type (it requires the edit permission of the current type and of the new one). 409 if the version is not the
+     * current one or if it is already
+     * registered: a registered one is immutable.
      */
     @PutMapping("/{purchaseId}")
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
@@ -233,8 +235,8 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Recepciones de una compra registrada y lo pendiente por producto; exige {@code PURCHASES_READ}. 404 si no existe,
-     * si es un borrador, un gasto o un activo. Segura de reintentar.
+     * Receipts of goods of a registered purchase and what is pending per product; it requires {@code PURCHASES_READ}.
+     * 404 if it does not exist, or if it is a draft, an expense or an asset. Safe to retry.
      */
     @GetMapping("/{purchaseId}/receptions")
     public Mono<ResponseEntity<ApiResponse<?>>> receptions(@PathVariable("companyId") String companyId,
@@ -256,9 +258,9 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Registra lo recibido y lo suma a las existencias; exige {@code PURCHASES_UPDATE}. Responde 201 también cuando la
-     * clave ya se había usado (es la misma recepción). 409 si ya se recibió completa o si {@code purchaseVersion} no es
-     * la vigente.
+     * Records what was received and adds it to the stock; it requires {@code PURCHASES_UPDATE}. It answers 201 also
+     * when the key had already been used (it is the same receipt). 409 if it was already received in full or if
+     * {@code purchaseVersion} is not the current one.
      */
     @PostMapping("/{purchaseId}/receptions")
     public Mono<ResponseEntity<ApiResponse<?>>> registerReception(@PathVariable("companyId") String companyId,
@@ -292,8 +294,8 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Notas de crédito y débito del proveedor y lo que aún se le puede devolver; exige el permiso de lectura del tipo. 404
-     * como la ficha. Segura de reintentar.
+     * The supplier's credit and debit notes and what can still be returned to them; it requires the type's read
+     * permission. 404 as in the record. Safe to retry.
      */
     @GetMapping("/{purchaseId}/supplier-notes")
     public Mono<ResponseEntity<ApiResponse<?>>> supplierNotes(@PathVariable("companyId") String companyId,
@@ -315,9 +317,9 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Registra una nota del proveedor: cambia el saldo y, si aplica, mueve dinero y saca de existencias lo devuelto. Exige el
-     * permiso de edición del tipo. Responde 201 también cuando la clave ya se había usado (es la misma nota). 409 si
-     * {@code purchaseVersion} no es la vigente.
+     * Records a supplier's note: it changes the balance and, if applicable, moves money and takes what was returned out of
+     * stock. It requires the type's edit permission. It answers 201 also when the key had already been used (it is the same
+     * note). 409 if {@code purchaseVersion} is not the current one.
      */
     @PostMapping("/{purchaseId}/supplier-notes")
     public Mono<ResponseEntity<ApiResponse<?>>> registerSupplierNote(@PathVariable("companyId") String companyId,
@@ -376,7 +378,7 @@ public class PurchaseGatewayController {
             .build();
     }
 
-    /** Productos con su cantidad: lo recibido en una recepción o lo devuelto con una nota. */
+    /** Products with their quantity: what was received in a receipt of goods or returned with a note. */
     private static List<ReceptionLineInput> quantities(Map<String, Object> json, String field, RequestShape shape) {
         var result = new ArrayList<ReceptionLineInput>();
         var lines = shape.objectList(json, field, MAX_LINES);
@@ -402,8 +404,8 @@ public class PurchaseGatewayController {
     }
 
     /**
-     * Cuerpo común del alta y la edición. {@code type} decide qué otras propiedades se admiten; si falta o no es
-     * válido, se admiten las de todos los tipos para no sumar errores que dependen de él.
+     * Body common to creation and editing. {@code type} decides which other properties are accepted; if it is
+     * missing or not valid, those of all the types are accepted so as not to add errors that depend on it.
      */
     private static PurchaseInput purchaseInput(long companyId, Map<String, Object> json, RequestShape shape,
             Set<String> extra) {

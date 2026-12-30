@@ -1,4 +1,4 @@
 package com.sanigest.gateway.dtos;
 
-/** Importes de una factura, calculados por el servicio (HALF_UP a 2 decimales por línea). */
+/** An invoice's amounts, calculated by the service (HALF_UP to 2 decimals per line). */
 public record InvoiceAmountsBody(String subtotal, String discount, String itbis, String total) {}

@@ -28,24 +28,24 @@ type Line = TenderDraft & { key: number }
 const emptyLine = (key: number): Line => ({ key, method: 'CASH', account: '', amount: '', reference: '' })
 
 type Props = {
-  /** `null` = cerrado. */
+  /** `null` = closed. */
   invoiceId: string | null
-  /** El turno abierto; sin él no se puede cobrar. */
+  /** The open shift; without it nothing can be collected. */
   session: CashSession | null
   onCancel: () => void
-  /** Tras el cobro, con la respuesta del servidor (el recibo). */
+  /** After the collection, with the server's response (the receipt). */
   onCollected: (result: CreateCollectionResponse) => void
-  /** Al releerla tras un 409, la factura ya estaba pagada. */
+  /** When it was read again after a 409, the invoice was already paid. */
   onAlreadyPaid: () => void
-  /** Al releerlo tras un 409, el turno ya no estaba abierto. */
+  /** When it was read again after a 409, the shift was no longer open. */
   onSessionClosed: () => void
-  /** Al releerlo tras un 409, el turno había vencido. */
+  /** When it was read again after a 409, the shift had expired. */
   onSessionExpired: () => void
 }
 
 /**
- * `#editor-cobro` de la maqueta dentro del modal accesible: varios medios de pago, cambio solo en efectivo y cálculo
- * decimal exacto. El cuerpo se monta en cada apertura, con su propia `Idempotency-Key`.
+ * `#editor-cobro` of the mockup inside the accessible modal: several payment methods, change only in cash and exact
+ * decimal arithmetic. The body is mounted on each opening, with its own `Idempotency-Key`.
  */
 export function CollectionEditor({ invoiceId, session, ...rest }: Props) {
   const [busy, setBusy] = useState(false)
@@ -62,7 +62,7 @@ type BodyProps = Omit<Props, 'invoiceId' | 'session'> & {
   invoiceId: string
   session: CashSession
   onBusy: (busy: boolean) => void
-  /** Primer medio de pago: recibe el foco al abrir. */
+  /** First payment method: it receives the focus on opening. */
   firstField: RefObject<HTMLSelectElement | null>
 }
 
@@ -89,7 +89,7 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
   const [touched, setTouched] = useState(false)
   const [notice, setNotice] = useState<{ text: string; retry?: CreateCollectionRequest } | null>(null)
   const idempotency = useIdempotencyKey()
-  // Si la factura tardó en leerse, el modal ya se abrió sin este campo: recibe el foco al aparecer.
+  // If the invoice took long to read, the modal already opened without this field: it receives the focus when it appears.
   useEffect(() => firstField.current?.focus(), [firstField])
   const { valid, errors, totals } = validateCollection(invoice.balance, lines, notes)
 
@@ -106,7 +106,8 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
       const failure = result.error
       if (isUncertainWrite(failure)) setNotice({ text: UNCERTAIN, retry: body })
       else if (isApiError(failure) && failure.status === 409) {
-        // Otro intento: la clave anterior quedó asociada al rechazo. El editor sigue con las versiones y el saldo nuevos.
+        // Another attempt: the previous key was left associated with the rejection. The editor continues with the new versions
+        // and balance.
         idempotency.renew()
         setNotice({ text: INVOICE_CHANGED })
         const [{ data: freshSession, error: sessionError }, { data: freshInvoice }] = await Promise.all([refetchSession(), refetchInvoice()])

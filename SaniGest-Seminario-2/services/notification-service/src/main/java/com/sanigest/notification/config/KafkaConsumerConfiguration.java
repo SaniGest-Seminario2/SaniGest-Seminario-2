@@ -22,10 +22,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Consumidores Kafka de invitaciones, facturas emitidas y avisos de suscripción (mismo grupo, un hilo por topic). Con {@code notification.kafka.consumer.enabled=false} no se crea ningún
- * cliente Kafka ni suscripción (pruebas aisladas). El {@link MessagingService} es solo consumidor (sin
- * productor) y el consumidor se crea en su propio hilo con reintentos: un broker caído no impide arrancar.
- * El consumidor es un {@code SmartLifecycle}: se detiene antes de destruir los beans (DataSource incluido).
+ * Kafka consumers of invitations, issued invoices and subscription notices (same group, one thread per topic). With {@code notification.kafka.consumer.enabled=false} no Kafka client or
+ * subscription is created (isolated tests). The {@link MessagingService} is consumer-only (without a
+ * producer) and the consumer is created on its own thread with retries: a broker that is down does not prevent startup.
+ * The consumer is a {@code SmartLifecycle}: it stops before the beans are destroyed (DataSource included).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(NotificationKafkaProperties.class)

@@ -8,16 +8,17 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.DominicanTaxId;
 
 /**
- * Reglas de negocio del alta que combinan varios campos. Sin Spring ni base de datos: es código puro y probado.
+ * Business rules of creation that combine several fields. No Spring or database: it is pure, tested code.
  * <ul>
- *   <li>Persona jurídica: el documento, si se informa, es un RNC válido (9 dígitos).</li>
- *   <li>Persona física: cédula (11 dígitos) o RNC (9 dígitos) válidos; una persona física puede estar inscrita en el
+ *   <li>Legal entity: the document, if given, is a valid RNC (9 digits).</li>
+ *   <li>Natural person: valid national ID (11 digits) or RNC (9 digits); a natural person may be registered in the
  *       RNC.</li>
- *   <li>Los comprobantes B01, B14 y B15 identifican al adquiriente: exigen documento.</li>
- *   <li>Crédito y Ambas exigen teléfono o correo: sin contacto no se puede cobrar. Con Contado son opcionales.</li>
+ *   <li>Receipts B01, B14 and B15 identify the buyer: they require a document.</li>
+ *   <li>Crédito and Ambas require a phone number or email: without a contact it is not possible to collect. With
+ *   Contado they are optional.</li>
  * </ul>
- * Devuelve el comando con el documento normalizado (solo dígitos). Los errores usan el formato
- * {@code campo: mensaje} de las respuestas de validación.
+ * It returns the command with the document normalized (digits only). The errors use the {@code campo: mensaje}
+ * format of the validation responses.
  */
 public final class CustomerPolicy {
 

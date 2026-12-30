@@ -5,15 +5,15 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** Construcción de claves sin exponer identificadores externos en Redis (MONITOR, KEYS, volcados). */
+/** Builds keys without exposing external identifiers in Redis (MONITOR, KEYS, dumps). */
 public final class CacheKeys {
 
     private CacheKeys() {
     }
 
     /**
-     * SHA-256 en hexadecimal de las partes separadas por {@code \u0000}, para que ("ab","c") y ("a","bc") no
-     * colisionen.
+     * Hexadecimal SHA-256 of the parts separated by {@code \u0000}, so that ("ab","c") and ("a","bc") do not
+     * collide.
      */
     public static String hash(String... parts) {
         try {

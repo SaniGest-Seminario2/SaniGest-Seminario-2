@@ -1,4 +1,4 @@
-"""Proyección de ventas: ver ``app.projections.common``."""
+"""Sales projection: see ``app.projections.common``."""
 
 from psycopg import AsyncConnection
 
@@ -8,7 +8,7 @@ from app.projections.credits import subtract_credits
 
 
 async def apply_sale(conn: AsyncConnection, event: SaleRecordedEvent) -> bool:
-    """Devuelve ``False`` si el evento ya se había aplicado."""
+    """Returns ``False`` if the event had already been applied."""
     d = event.data
     async with conn.transaction():
         if not await claim(conn, event.event_id, event.event_type):

@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Forma de pago a un proveedor. Transferencia y cheque exigen referencia. */
+/** Payment method to a supplier. Transfer and check require a reference. */
 public enum SupplierPaymentMethod {
     CASH, TRANSFER, CARD, CHECK;
 

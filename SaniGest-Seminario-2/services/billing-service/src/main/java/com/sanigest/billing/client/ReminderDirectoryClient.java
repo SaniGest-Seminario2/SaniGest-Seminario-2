@@ -14,9 +14,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * De quién y para quién es un recordatorio automático. <b>Sin usuario</b>: solo lo usa {@code AutomaticReminders}, con la
- * credencial de Billing Service. Lo que pide una persona va por {@link InvoiceSenderClient} y {@link CustomerLookupClient}.
- * Llamadas remotas: fuera de la transacción.
+ * Who an automatic reminder is from and for. <b>No user</b>: only {@code AutomaticReminders} uses it, with Billing
+ * Service's credential. What a person requests goes through {@link InvoiceSenderClient} and {@link CustomerLookupClient}.
+ * Remote calls: outside the transaction.
  */
 @Component
 public class ReminderDirectoryClient {
@@ -30,8 +30,8 @@ public class ReminderDirectoryClient {
     }
 
     /**
-     * @return vacío si el plan no los incluye o la suscripción está en solo lectura
-     * @throws com.sanigest.errors.ServiceException si Company Service no responde o falla
+     * @return empty if the plan does not include them or the subscription is read-only
+     * @throws com.sanigest.errors.ServiceException if Company Service does not answer or fails
      */
     public Optional<InvoiceSender> sender(long companyId) {
         try {
@@ -44,8 +44,8 @@ public class ReminderDirectoryClient {
     }
 
     /**
-     * @return vacío si el cliente no tiene correo
-     * @throws com.sanigest.errors.ServiceException si Customer Service no responde o falla
+     * @return empty if the customer has no email address
+     * @throws com.sanigest.errors.ServiceException if Customer Service does not answer or fails
      */
     public Optional<String> customerEmail(long companyId, UUID customerId) {
         try {

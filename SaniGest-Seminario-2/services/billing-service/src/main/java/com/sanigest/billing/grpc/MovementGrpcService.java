@@ -38,8 +38,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC de ingresos y egresos. El JWT y el servicio llamante ya fueron validados por los interceptores;
- * aquí se reenvía ese JWT a User y Company Service. Importes, terceros, búsqueda y notas nunca se registran.
+ * gRPC entry layer of income and expenses. The interceptors already validated the JWT and the calling service; here
+ * that JWT is forwarded to User and Company Service. Amounts, third parties, search and notes are never logged.
  */
 @Component
 public class MovementGrpcService extends MovementServiceGrpc.MovementServiceImplBase {
@@ -85,7 +85,7 @@ public class MovementGrpcService extends MovementServiceGrpc.MovementServiceImpl
         }, listener(GET));
     }
 
-    /** La respuesta se emite después del commit (o es el movimiento ya registrado con la misma clave). */
+    /** The response is emitted after the commit (or it is the movement already recorded with the same key). */
     @Override
     public void registerMovement(RegisterMovementRequest request, StreamObserver<MovementDetailResponse> observer) {
         GrpcUnaryHandler.unary(log, REGISTER, observer, () -> {

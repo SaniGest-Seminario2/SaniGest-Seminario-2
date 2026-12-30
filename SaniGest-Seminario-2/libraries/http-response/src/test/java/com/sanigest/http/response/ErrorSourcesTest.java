@@ -17,13 +17,14 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * Lee el código de los servicios y exige que cada mensaje de un 400, 415 o 429 esté en {@code error-messages.properties}:
- * sin código, quien usa la aplicación en inglés lo vería en español. Los demás estados no llevan detalle al usuario.
+ * Reads the services' code and requires every message of a 400, 415 or 429 to be in {@code error-messages.properties}:
+ * without a code, whoever uses the application in English would see it in Spanish. The other statuses carry no detail for
+ * the user.
  */
 class ErrorSourcesTest {
 
     private static final Path ROOT = Path.of("..", "..");
-    /** No atienden solicitudes del usuario, o sus textos son datos, consultas y configuración. */
+    /** They do not serve user requests, or their texts are data, queries and configuration. */
     private static final Pattern SKIPPED = Pattern.compile("notification-service"
         + "|(?:Properties|Repository\\w*|ReportRestMapper|Specifications|SupplierPaymentMovementService|CredentialsInterceptor|SimulatedElectronicInvoiceProvider)\\.java$");
 
@@ -32,19 +33,19 @@ class ErrorSourcesTest {
         Pattern.compile("\"\"\".*?\"\"\"|\"((?:[^\"\\\\\\n]|\\\\.)*)\"", Pattern.DOTALL);
     private static final Pattern MARK = Pattern.compile("\u0001(\\d+)\u0002");
     private static final String CALL = "\\([^()\u0001]*(?:\\([^()]*\\)[^()\u0001]*)*\\)";
-    /** Un literal y lo que se le suma: {@code "Debe estar entre 1 y " + MAX + " horas"}. */
+    /** A literal and what is appended to it: {@code "Debe estar entre 1 y " + MAX + " horas"}. */
     private static final Pattern CONCATENATION = Pattern.compile("\u0001\\d+\u0002(?:\\s*\\+\\s*(?:\u0001\\d+\u0002"
         + "|[\\w.]+(?:" + CALL + "(?:\\s*\\.\\w+" + CALL + ")*)?))*");
-    /** La sentencia informa un error al usuario. */
+    /** The statement reports an error to the user. */
     private static final Pattern REPORTS = Pattern.compile("INVALID_ARGUMENT|RESOURCE_EXHAUSTED|UNSUPPORTED_MEDIA_TYPE"
         + "|\\b(?:reject|invalid|put|putIfAbsent|validation|requireSeat)\\(|\\b(?:shape|problems)\\.add|problems::add|\\bmessage\\s*=|String message\\(\\) default");
     private static final Pattern CONSTANT = Pattern.compile("static final String (?!\\w+_MESSAGE )(\\w+) = ");
-    /** La sentencia usa la constante donde el texto no llega al usuario: otro estado, un registro o un éxito. */
+    /** The statement uses the constant where the text does not reach the user: another status, a log or a success. */
     private static final Pattern HIDDEN = Pattern.compile("ALREADY_EXISTS|NOT_FOUND,|PERMISSION_DENIED|UNAUTHENTICATED"
         + "|UNAVAILABLE|ErrorCode\\.INTERNAL|\\b(?:conflict|denied|unary|execute)\\(|Illegal(?:Argument|State)Exception");
     private static final Pattern SPANISH = Pattern.compile("[a-záéíóúñ]{2,} [\\wáéíóúñ(]|[áéíóúñ]", Pattern.CASE_INSENSITIVE);
 
-    /** Títulos, avisos de éxito, datos y textos de un 403, 404 o 409, que la búsqueda no distingue. */
+    /** Titles, success notices, data and texts of a 403, 404 or 409, which the search does not tell apart. */
     private static final Set<String> NOT_ERRORS = Set.of(
         "Tipo de contenido no soportado",
         "Error de validación",
@@ -83,7 +84,7 @@ class ErrorSourcesTest {
         "La nota ya se está registrando; recarga la operación",
         "El correo ya está asociado a otra cuenta");
 
-    /** Errores de los servicios en Python: {@code InvalidRange(f"{field}: Debe ser una fecha AAAA-MM-DD")}. */
+    /** Errors of the Python services: {@code InvalidRange(f"{field}: Debe ser una fecha AAAA-MM-DD")}. */
     private static final Pattern PYTHON = Pattern.compile("(?:INVALID_ARGUMENT,|RESOURCE_EXHAUSTED,|InvalidRange\\(|LimitExceeded\\("
         + "|BackendExhausted\\(e\\.details\\(\\) or)\\s*f?\"([^\"]+)\"");
 
@@ -116,14 +117,14 @@ class ErrorSourcesTest {
                 else unused.remove(item.code());
             }
         }
-        // El mes cerrado se devuelve como texto, y los tipos de archivo se unen desde una lista.
+        // The closed month is returned as text, and the file types are joined from a list.
         unused.removeAll(Set.of("monthClosed", "contentTypes"));
         assertTrue(found > 500, "Solo se encontraron " + found + " mensajes: la búsqueda dejó de funcionar");
         assertEquals("", String.join("\n", missing), "Faltan en error-messages.properties");
         assertEquals(Set.of(), unused, "Sobran en error-messages.properties");
     }
 
-    /** ¿Se usa en algún sitio que no sea de los que ocultan el texto? Sin usos a la vista, se supone que sí. */
+    /** Is it used anywhere other than the places that hide the text? With no visible uses, yes is assumed. */
     private static boolean reaches(String constant, Source owner, List<Source> sources) {
         var inside = Pattern.compile("(?<![\\w.])" + constant + "\\b");
         var outside = Pattern.compile("\\b" + owner.name() + "\\." + constant + "\\b");
@@ -139,7 +140,7 @@ class ErrorSourcesTest {
         return !used;
     }
 
-    /** Los textos en español de una sentencia, con «9» en lugar de cada dato. */
+    /** A statement's Spanish texts, with «9» in place of each piece of data. */
     private static List<String> texts(String statement, Source source) {
         var result = new ArrayList<String>();
         for (Matcher m = CONCATENATION.matcher(statement); m.find();) {

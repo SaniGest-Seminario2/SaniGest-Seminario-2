@@ -28,7 +28,7 @@ export function EditInvoiceRoute() {
   return <InvoicesGuard need="update"><EditInvoicePage key={invoiceId} id={invoiceId} /></InvoicesGuard>
 }
 
-/** Solo borradores: una factura emitida es inmutable (el servidor responde 409). */
+/** Drafts only: an issued invoice is immutable (the server answers 409). */
 function EditInvoicePage({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { state } = useLocation()
@@ -49,7 +49,7 @@ function EditInvoicePage({ id }: { id: string }) {
     save: ({ values, status }, version) =>
       updateInvoice({ companyId, id, body: { ...toInvoiceRequest(values, status), version } }).unwrap(),
     reload: () => fetchInvoice({ companyId, id }).unwrap(),
-    // Otro usuario la emitió mientras se editaba.
+    // Another user issued it while it was being edited.
     explainConflict: (current) => (current.status === 'ISSUED' ? issued : null),
     uncertainNotice: (
       <Alert variant="error">
@@ -63,7 +63,7 @@ function EditInvoicePage({ id }: { id: string }) {
 
   const quoteRef = editor.record?.status === 'DRAFT' ? editor.record.quote : null
   const quote = useGetQuoteQuery(quoteRef ? { companyId, id: quoteRef.id } : skipToken)
-  // Los de la cotización, o los que ya tiene un borrador recurrente (igual que Billing al guardar).
+  // Those of the quote, or the ones a recurring draft already has (same as Billing when saving).
   const agreed = useMemo(() => {
     if (quote.data) return { prices: pricesOf(quote.data.lines), hint: t('quotedPrice', { number: quote.data.number }) }
     if (!editor.record?.recurringInvoiceId) return undefined
@@ -76,13 +76,13 @@ function EditInvoicePage({ id }: { id: string }) {
   } else if (editor.record?.status === 'ISSUED') {
     content = <Panel as="article">{issued}</Panel>
   } else if (quoteRef && !quote.data) {
-    // Sin sus precios, el formulario mostraría los del catálogo.
+    // Without its prices, the form would show the catalog's.
     content = (
       <RecordStatus error={quote.isFetching ? undefined : quote.error} notFoundText={NOT_FOUND} listPath={listPath}
         onRetry={() => void quote.refetch()} />
     )
   } else if (editor.record) {
-    // La `key` remonta el formulario al cargar otra versión.
+    // The `key` remounts the form when another version is loaded.
     content = (
       <InvoiceForm key={editor.record.version} companyId={companyId} draft={editor.record} agreed={agreed}
         onSubmit={(submit, setError) => editor.submit(submit, setError)} onCancel={editor.cancel} notice={editor.notice} />

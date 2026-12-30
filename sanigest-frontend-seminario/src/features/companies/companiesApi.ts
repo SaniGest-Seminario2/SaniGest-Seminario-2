@@ -3,7 +3,7 @@ import type { CompanyBody, CreateCompanyRequest } from '@/shared/types/company'
 
 export const companiesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /** No se reintenta: tras un 504 la empresa pudo crearse (ver `isUncertainWrite`). */
+    /** It is not retried: after a 504 the company may have been created (see `isUncertainWrite`). */
     createCompany: build.mutation<CompanyBody, CreateCompanyRequest>({
       query: (body) => ({ url: '/companies', method: 'POST', body }),
       invalidatesTags: ['MyCompanies'],

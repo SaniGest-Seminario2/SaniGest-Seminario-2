@@ -30,7 +30,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** PATCH /users/me y POST /users/me/password contra un User Service gRPC simulado. */
+/** PATCH /users/me and POST /users/me/password against a simulated gRPC User Service. */
 class UserGatewayControllerTest {
 
     private final List<UpdateCurrentUserRequest> received = new CopyOnWriteArrayList<>();

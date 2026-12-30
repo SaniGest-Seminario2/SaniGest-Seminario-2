@@ -50,10 +50,10 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * API REST de ingresos y egresos ({@code /companies/{companyId}/movements}): cobros de facturas, pagos a proveedores y
- * movimientos manuales. Reenvía el JWT a Billing Service, que autoriza con {@code FINANCE_READ} (listado, detalle y
- * descarga del soporte), {@code FINANCE_MANAGE} (registrar, anular y adjuntar) y {@code REPORTS_EXPORT} (exportar). Aquí solo se valida la forma:
- * tipos JSON, obligatorios, valores de enums y propiedades permitidas; las reglas por tipo son del servicio. Ver docs/movement-api.md.
+ * REST API of income and expenses ({@code /companies/{companyId}/movements}): invoice collections, supplier payments and manual movements. It
+ * forwards the JWT to Billing Service, which authorizes with {@code FINANCE_READ} (list, detail and download of the supporting document),
+ * {@code FINANCE_MANAGE} (recording, voiding and attaching) and {@code REPORTS_EXPORT} (exporting). Only the form is validated here: JSON types,
+ * required fields, enum values and allowed properties; the rules per type belong to the service. See docs/movement-api.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/movements")
@@ -80,8 +80,8 @@ public class MovementGatewayController {
     }
 
     /**
-     * Página del más reciente al más antiguo, con {@code summary} de todo el filtro. {@code search} busca en número,
-     * concepto y referencia; {@code from}/{@code to} van sobre la fecha del movimiento. Segura de reintentar.
+     * Page from most recent to oldest, with the {@code summary} of the whole filter. {@code search} searches number,
+     * concept and reference; {@code from}/{@code to} are on the movement's date. Safe to retry.
      */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -107,8 +107,8 @@ public class MovementGatewayController {
     }
 
     /**
-     * CSV de todo el filtro del listado, con {@code REPORTS_EXPORT}. 400 si supera el máximo de filas. Los errores
-     * llegan como {@link ApiResponse}.
+     * CSV of the list's whole filter, with {@code REPORTS_EXPORT}. 400 if it exceeds the maximum number of rows.
+     * The errors arrive as {@link ApiResponse}.
      */
     @GetMapping("/export")
     public Mono<ResponseEntity<?>> export(@PathVariable("companyId") String companyId,
@@ -144,7 +144,7 @@ public class MovementGatewayController {
             .setCategory(text(shape, "category", category));
     }
 
-    /** Detalle; 404 si no existe, es de otra empresa o el id no es un UUID. Segura de reintentar. */
+    /** Detail; 404 if it does not exist, belongs to another company or the id is not a UUID. Safe to retry. */
     @GetMapping("/{movementId}")
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("movementId") String movementId,
@@ -159,8 +159,8 @@ public class MovementGatewayController {
     }
 
     /**
-     * Registra un movimiento manual. Exige {@code Idempotency-Key} (UUID). 201 con el detalle, también cuando la clave
-     * ya se había usado: tras un 504 el cliente puede repetirlo con la misma clave, sin duplicarlo.
+     * Records a manual movement. It requires {@code Idempotency-Key} (UUID). 201 with the detail, also when the key
+     * had already been used: after a 504 the client can repeat it with the same key, without duplicating it.
      */
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> register(@PathVariable("companyId") String companyId,
@@ -196,7 +196,7 @@ public class MovementGatewayController {
         });
     }
 
-    /** Anula un movimiento manual con {@code reason}. 409 si ya estaba anulado; 400 si no es manual. */
+    /** Voids a manual movement with {@code reason}. 409 if it was already voided; 400 if it is not manual. */
     @PostMapping("/{movementId}/void")
     public Mono<ResponseEntity<ApiResponse<?>>> voidMovement(@PathVariable("companyId") String companyId,
             @PathVariable("movementId") String movementId,
@@ -215,9 +215,9 @@ public class MovementGatewayController {
     }
 
     /**
-     * Guarda o reemplaza el soporte de un movimiento manual. El cuerpo es el archivo tal cual, con su
-     * {@code Content-Type}; el nombre va en {@code fileName}. 413 por encima de 5 MB, sin leer el resto; 415 si el tipo no
-     * se admite; 409 si el movimiento está anulado. Repetirla da el mismo resultado.
+     * Saves or replaces a manual movement's supporting document. The body is the file as is, with its
+     * {@code Content-Type}; the name goes in {@code fileName}. 413 above 5 MB, without reading the rest; 415 if the type
+     * is not accepted; 409 if the movement is voided. Repeating it gives the same result.
      */
     @PutMapping("/{movementId}/support")
     public Mono<ResponseEntity<ApiResponse<?>>> attachSupport(@PathVariable("companyId") String companyId,
@@ -253,7 +253,7 @@ public class MovementGatewayController {
         }
     }
 
-    /** El archivo del soporte, como descarga; 404 si no tiene. */
+    /** The supporting document's file, as a download; 404 if it has none. */
     @GetMapping("/{movementId}/support")
     public Mono<ResponseEntity<?>> support(@PathVariable("companyId") String companyId,
             @PathVariable("movementId") String movementId,

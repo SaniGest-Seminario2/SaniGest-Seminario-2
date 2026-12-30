@@ -1,13 +1,13 @@
-"""Validación de los dos JWT de cada llamada, con las mismas reglas que ``libraries/security`` (Java).
+"""Validation of each call's two JWTs, with the same rules as ``libraries/security`` (Java).
 
-- **Usuario** (``authorization``): firma RS256 del JWKS del realm, ``iss``, vigencia, ``typ=Bearer``, ``sub`` y
-  ``aud`` contiene ``sanigest-api`` (``AccessTokenValidator``).
-- **Servicio** (``x-service-authorization``): mismas comprobaciones de firma/emisor/vigencia, ``typ=Bearer``, ``aud``
-  contiene la audiencia de este servicio, ``azp`` presente, scope requerido y ``azp`` entre los llamadores admitidos
+- **User** (``authorization``): RS256 signature from the realm's JWKS, ``iss``, validity, ``typ=Bearer``, ``sub`` and
+  ``aud`` contains ``sanigest-api`` (``AccessTokenValidator``).
+- **Service** (``x-service-authorization``): same signature/issuer/validity checks, ``typ=Bearer``, ``aud`` contains
+  this service's audience, ``azp`` present, required scope and ``azp`` among the allowed callers
   (``ServiceTokenValidator`` + ``ServiceAuthenticationInterceptor``).
 
-Un token de usuario no lleva la audiencia del servicio y un token de servicio no lleva ``sanigest-api``: ninguno sirve
-en el lugar del otro. Los errores no incluyen valores de claims.
+A user token does not carry the service's audience and a service token does not carry ``sanigest-api``: neither works
+in the other's place. Errors do not include claim values.
 """
 
 import asyncio
@@ -21,11 +21,11 @@ ACCESS_TOKEN_TYPE = "Bearer"
 
 
 class TokenError(Exception):
-    """Token inválido (UNAUTHENTICATED)."""
+    """Invalid token (UNAUTHENTICATED)."""
 
 
 class CallerNotAllowed(Exception):
-    """Token de servicio válido, pero sin scope o de un llamador no admitido (PERMISSION_DENIED)."""
+    """Valid service token, but without the scope or from a caller that is not allowed (PERMISSION_DENIED)."""
 
 
 @dataclass(frozen=True)
@@ -81,7 +81,7 @@ class TokenValidator:
             raise CallerNotAllowed("caller")
         return ServiceIdentity(azp, scopes)
 
-    # El cliente JWKS de PyJWT es síncrono (urllib): fuera del event loop.
+    # PyJWT's JWKS client is synchronous (urllib): outside the event loop.
     async def validate_user_async(self, token: str) -> UserIdentity:
         return await asyncio.to_thread(self.validate_user, token)
 
@@ -90,7 +90,7 @@ class TokenValidator:
 
 
 def bearer(header: str | None) -> str | None:
-    """El token de un header ``Bearer <token>``; ``None`` si falta o no tiene esa forma."""
+    """The token of a ``Bearer <token>`` header; ``None`` if it is missing or does not have that shape."""
     if not header or not header.startswith("Bearer "):
         return None
     token = header[7:].strip()

@@ -24,11 +24,11 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente reutilizable del contrato gRPC de caja (billing-service). El canal pertenece al llamador; cada llamada lleva
- * el deadline configurado, el header {@code authorization} del usuario y el identificador de correlación.
+ * Reusable client of the cash register gRPC contract (billing-service). The channel belongs to the caller; each call
+ * carries the configured deadline, the user's {@code authorization} header and the correlation identifier.
  * <p>
- * No reintenta. Abrir, cerrar y cobrar son idempotentes por {@code idempotency_key}: un reintento <b>manual</b> con la
- * misma clave tras un {@code DEADLINE_EXCEEDED} devuelve el resultado ya registrado, sin duplicarlo.
+ * It does not retry. Opening, closing and collecting are idempotent by {@code idempotency_key}: a <b>manual</b> retry
+ * with the same key after a {@code DEADLINE_EXCEEDED} returns the result already recorded, without duplicating it.
  */
 public class CashSessionServiceClient {
 
@@ -51,18 +51,18 @@ public class CashSessionServiceClient {
         stub(authorization).getCurrentSession(request, observer);
     }
 
-    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    /** Write idempotent by key: it is never retried automatically. */
     public void openSession(OpenSessionRequest request, String authorization, StreamObserver<CashSessionResponse> observer) {
         stub(authorization).openSession(request, observer);
     }
 
-    /** Sin clave: la versión impide aplicarla dos veces. Nunca se reintenta automáticamente. */
+    /** No key: the version prevents applying it twice. It is never retried automatically. */
     public void extendSession(ExtendSessionRequest request, String authorization,
             StreamObserver<CashSessionResponse> observer) {
         stub(authorization).extendSession(request, observer);
     }
 
-    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    /** Write idempotent by key: it is never retried automatically. */
     public void closeSession(CloseSessionRequest request, String authorization,
             StreamObserver<CashSessionResponse> observer) {
         stub(authorization).closeSession(request, observer);
@@ -78,7 +78,7 @@ public class CashSessionServiceClient {
         stub(authorization).listSessions(request, observer);
     }
 
-    /** Escritura idempotente por clave: nunca se reintenta automáticamente. */
+    /** Write idempotent by key: it is never retried automatically. */
     public void registerCollection(RegisterCollectionRequest request, String authorization,
             StreamObserver<RegisterCollectionResponse> observer) {
         stub(authorization).registerCollection(request, observer);

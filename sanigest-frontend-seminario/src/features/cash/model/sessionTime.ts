@@ -5,27 +5,27 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('cash')
 
-/** Duración del turno: los mismos límites que `CashPolicy` del backend. */
+/** Duration of the shift: the same limits as the backend's `CashPolicy`. */
 export const MAX_HOURS = 12
 export const DEFAULT_HOURS = 8
 export const hoursRange = (max: number) => t('hoursRange', { max })
 const HOUR = 3_600_000
-/** Con cuánta antelación se avisa del vencimiento. */
+/** How far in advance the expiry is announced. */
 export const WARNING_MS = 15 * 60_000
 
 export const plusHours = (from: number, hours: number) => new Date(from + hours * HOUR).toISOString()
 
-/** Horas escritas → número entero de 1 a `max`; `null` si no lo es. */
+/** Typed hours → integer from 1 to `max`; `null` if it is not one. */
 export function parseHours(value: string, max: number): number | null {
   const hours = /^\d{1,2}$/.test(value) ? Number(value) : 0
   return hours >= 1 && hours <= max ? hours : null
 }
 
-/** Horas enteras que aún se pueden sumar: el turno no puede vencer a más de 12 horas de ahora. */
+/** Whole hours that can still be added: the shift cannot expire more than 12 hours from now. */
 export const extensionLimit = (expiresAt: string, now: number) =>
   Math.min(MAX_HOURS, Math.floor((now + MAX_HOURS * HOUR - Date.parse(expiresAt)) / HOUR))
 
-/** `"hoy a las 6:00 p. m."`, `"mañana a la 1:00 a. m."` o `"el 24/12/2026 a las 6:00 p. m."`, en Santo Domingo. */
+/** `"hoy a las 6:00 p. m."`, `"mañana a la 1:00 a. m."` or `"el 24/12/2026 a las 6:00 p. m."`, in Santo Domingo. */
 export function relativeTime(iso: string, now: number): string {
   const date = new Date(iso)
   const day = todayIso(date)
@@ -38,7 +38,7 @@ export function relativeTime(iso: string, now: number): string {
   return t('whenDate', { date: formatDate(date), at })
 }
 
-/** Etiqueta del turno en el historial. "Vencido" es un turno abierto que solo admite el arqueo. */
+/** The shift's label in the history. "Vencido" is an open shift that only accepts the count. */
 export function sessionBadge(s: Pick<CashSession, 'status' | 'expired'>): { label: string; tone: 'success' | 'warning' | 'neutral' } {
   if (s.expired) return { label: t('statusExpiredLabel'), tone: 'warning' }
   return { label: SESSION_STATUS_LABELS[s.status], tone: s.status === 'OPEN' ? 'success' : 'neutral' }

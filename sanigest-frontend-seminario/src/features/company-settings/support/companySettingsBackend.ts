@@ -4,20 +4,20 @@ import type { CompanySettingsBody } from '@/features/company-settings/model/type
 import { apiBaseUrl } from '@/shared/config/env'
 
 /**
- * Backend simulado de configuración de empresa para los tests (MSW en Node), fiel al contrato de
- * docs/api/company-settings.md. Los datos viven en memoria por empresa.
+ * Simulated company settings backend for the tests (MSW in Node), faithful to the contract of
+ * docs/api/company-settings.md. The data lives in memory per company.
  */
 
 export const MOCK_LATENCY_MS = 400
 
-/** Usuario ficticio que figura como autor de los cambios simulados. */
+/** Dummy user that appears as the author of the simulated changes. */
 export const MOCK_UPDATED_BY = '00000000-0000-4000-8000-00000000c0f1'
 
 const store = new Map<number, CompanySettingsBody>()
 
 /**
- * Valores iniciales: el objeto `configuracion` de la maqueta (data/empresa.js), adaptado al contrato. En la maqueta
- * el nombre en facturas es el de la empresa; aquí, el de la empresa activa.
+ * Initial values: the mockup's `configuracion` object (data/empresa.js), adapted to the contract. In the mockup the
+ * name on invoices is the company's; here, the active company's.
  */
 export function initialCompanySettings(companyId: number, companyName = ''): CompanySettingsBody {
   return {
@@ -53,10 +53,10 @@ export function initialCompanySettings(companyId: number, companyName = ''): Com
   }
 }
 
-/** Busca el nombre comercial de la empresa; null si no se pudo. */
+/** Looks up the company's trade name; null if it could not. */
 export type CompanyNameResolver = (companyId: number, request: Request) => Promise<string | null>
 
-/** En el navegador: pide la empresa al gateway real, sin pasar por el mock (`bypass`). */
+/** In the browser: it requests the company from the real gateway, without going through the mock (`bypass`). */
 const fetchCompanyName: CompanyNameResolver = async (companyId, request) => {
   try {
     const response = await fetch(bypass(new Request(`${apiBaseUrl}/companies/${companyId}`, {
@@ -78,7 +78,7 @@ function current(companyId: number): CompanySettingsBody {
   return settings
 }
 
-/** La primera lectura crea la configuración con el nombre de la empresa. */
+/** The first read creates the settings with the company's name. */
 async function currentOrCreate(companyId: number, request: Request, resolveName: CompanyNameResolver) {
   if (!store.has(companyId)) {
     const name = (await resolveName(companyId, request)) ?? ''
@@ -87,12 +87,12 @@ async function currentOrCreate(companyId: number, request: Request, resolveName:
   return current(companyId)
 }
 
-/** Vacía la memoria (entre tests). */
+/** Empties the memory (between tests). */
 export function resetCompanySettingsMock(): void {
   store.clear()
 }
 
-/** Simula que otro usuario guardó: sube la versión para que el próximo PUT reciba 409. */
+/** Simulates that another user saved: it raises the version so that the next PUT gets a 409. */
 export function simulateConcurrentSave(companyId: number): CompanySettingsBody {
   const next = { ...current(companyId), version: current(companyId).version + 1, updatedAt: new Date().toISOString() }
   store.set(companyId, next)
@@ -111,7 +111,7 @@ function parseCompanyId(raw: unknown): number | null {
 
 export function createCompanySettingsHandlers({ latencyMs = MOCK_LATENCY_MS, resolveCompanyName = fetchCompanyName }: {
   latencyMs?: number
-  /** Reemplazable en los tests, donde no hay gateway. */
+  /** Replaceable in the tests, where there is no gateway. */
   resolveCompanyName?: CompanyNameResolver
 } = {}) {
   return [

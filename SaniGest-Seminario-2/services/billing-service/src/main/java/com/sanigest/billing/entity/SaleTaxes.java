@@ -9,12 +9,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * Lo que una factura cobra además del importe y su ITBIS, que el 607 pide por separado. Se suma al total; no es ingreso de la
- * empresa. {@code null} es cero: las facturas anteriores no lo tienen.
+ * What an invoice charges besides the amount and its ITBIS, which the 607 asks for separately. It is added to the total; it
+ * is not the company's income. {@code null} is zero: earlier invoices do not have it.
  *
- * @param selectiveTax impuesto selectivo al consumo
- * @param otherTaxes   otros impuestos o tasas (la CDT de telecomunicaciones, por ejemplo)
- * @param legalTip     propina legal (Ley 54-32)
+ * @param selectiveTax selective consumption tax
+ * @param otherTaxes   other taxes or fees (the telecommunications CDT, for example)
+ * @param legalTip     legal tip (Law 54-32)
  */
 @Embeddable
 public record SaleTaxes(
@@ -31,18 +31,18 @@ public record SaleTaxes(
         legalTip = money(legalTip);
     }
 
-    /** Lo que se suma al total. */
+    /** What is added to the total. */
     public BigDecimal added() {
         return selectiveTax.add(otherTaxes).add(legalTip);
     }
 
     /**
-     * La parte de una nota de crédito, en proporción al importe sin ITBIS que acredita: la diferencia entre lo acreditado
-     * después y antes, para que varias notas parciales sumen exactamente lo facturado.
+     * A credit note's share, in proportion to the amount without ITBIS it credits: the difference between what was
+     * credited after and before, so that several partial notes add up exactly to what was invoiced.
      *
-     * @param before   importe sin ITBIS que acreditaron las notas anteriores
-     * @param credited el de esta nota
-     * @param invoiced el de la factura
+     * @param before   amount without ITBIS that the earlier notes credited
+     * @param credited this note's
+     * @param invoiced the invoice's
      */
     public SaleTaxes credited(BigDecimal before, BigDecimal credited, BigDecimal invoiced) {
         if (invoiced.signum() == 0) return NONE;
@@ -70,7 +70,7 @@ public record SaleTaxes(
         return value == null ? InvoiceCalculator.ZERO : value;
     }
 
-    /** Sin importes. */
+    /** No amounts. */
     @Override
     public String toString() {
         return "SaleTaxes[]";

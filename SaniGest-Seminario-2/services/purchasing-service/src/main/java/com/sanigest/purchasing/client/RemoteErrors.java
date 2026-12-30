@@ -9,7 +9,7 @@ import io.grpc.Status;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Traduce el estado de una dependencia gRPC sin exponer detalles de infraestructura. Fail-closed. */
+/** Translates the status of a gRPC dependency without exposing infrastructure details. Fail-closed. */
 final class RemoteErrors {
 
     private static final Logger log = LoggerFactory.getLogger(RemoteErrors.class);
@@ -21,7 +21,7 @@ final class RemoteErrors {
     static ServiceException translate(Status status, String dependency) {
         return switch (status.getCode()) {
             case UNAUTHENTICATED -> CommonErrors.authenticationRequired();
-            // Mensaje único: no revela si la empresa o la membresía existen.
+            // Single message: it does not reveal whether the company or the membership exist.
             case PERMISSION_DENIED, NOT_FOUND -> new ServiceException(ErrorCode.PERMISSION_DENIED, DENIED);
             case UNAVAILABLE -> new ServiceException(ErrorCode.UNAVAILABLE,
                 "El servicio de " + dependency + " no está disponible");

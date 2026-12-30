@@ -10,7 +10,7 @@ import org.springframework.boot.validation.autoconfigure.ValidationAutoConfigura
 import org.springframework.mail.javamail.JavaMailSender;
 import com.sanigest.notification.enums.MailDeliveryMode;
 
-/** Validación de la configuración SMTP y del remitente al arrancar. Sin red. */
+/** Validation of the SMTP configuration and the sender on startup. Without network. */
 class MailConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -116,14 +116,14 @@ class MailConfigurationTest {
                 .hasMessageNotContaining("secret-value")
                 .hasMessageNotContaining("apikey"));
         }
-        // Con JNDI la sesión (y su destino) la decidiría el contenedor: nunca arranca en CAPTURE.
+        // With JNDI the container would decide the session (and its target): it never starts in CAPTURE.
         runner.withPropertyValues("spring.mail.jndi-name=java:comp/env/mail/Session").run(ctx -> assertThat(ctx).hasFailed());
     }
 
     @Test
     void rejectsUnknownModesAndRealSenderDomains() {
         runner.withPropertyValues("notification.mail.mode=REAL").run(ctx -> assertThat(ctx).hasFailed());
-        // Vacío = valor por defecto seguro (CAPTURE), nunca un modo distinto.
+        // Empty = safe default value (CAPTURE), never a different mode.
         runner.withPropertyValues("notification.mail.mode=").run(ctx ->
             assertThat(ctx.getBean(NotificationMailProperties.class).mode()).isEqualTo(MailDeliveryMode.CAPTURE));
         runner.withPropertyValues("notification.mail.from-address=notifications@gmail.com")

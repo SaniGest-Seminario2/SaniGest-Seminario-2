@@ -1,8 +1,8 @@
-/** Fechas de negocio (`AAAA-MM-DD`, America/Santo_Domingo) de los documentos comerciales. */
+/** Business dates (`YYYY-MM-DD`, America/Santo_Domingo) of the business documents. */
 
 const businessDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santo_Domingo', year: 'numeric', month: '2-digit', day: '2-digit' })
 
-/** Hoy en Santo Domingo, sin depender de la zona del navegador. */
+/** Today in Santo Domingo, without depending on the browser's zone. */
 export const todayIso = (now: Date = new Date()) => businessDate.format(now)
 
 export function addDays(isoDate: string, days: number): string {
@@ -17,5 +17,5 @@ export function formatBusinessDate(isoDate: string | null): string {
   return `${d}/${m}/${y}`
 }
 
-/** `"18.00"` → `"18"`: así se muestran las tasas y los descuentos en los campos. */
+/** `"18.00"` → `"18"`: that is how rates and discounts are shown in the fields. */
 export const trimPercent = (value: string) => value.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1')

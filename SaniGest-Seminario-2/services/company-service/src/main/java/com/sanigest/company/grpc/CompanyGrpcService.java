@@ -72,12 +72,12 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             if (errors.hasErrors()) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
             }
-            // Las cuentas de SaniGest solo administran la plataforma: una empresa se registra con una cuenta normal.
+            // SaniGest's accounts only manage the platform: a company is registered with a normal account.
             if (PlatformAccess.isPlatformAccount(GrpcSecurityContext.getJwt())) {
                 throw new ServiceException(ErrorCode.PERMISSION_DENIED,
                     "Las cuentas de SaniGest no registran empresas. Usa otra cuenta");
             }
-            // Llamada remota a User Service fuera de la transacción de CompanyService.create.
+            // Remote call to User Service outside the CompanyService.create transaction.
             var owner = currentUser.resolve();
             var company = service.create(dto, owner.userId());
             return CompanyResponse.newBuilder().setId(company.getId()).setName(company.getName())
@@ -92,10 +92,11 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     }
 
     /**
-     * Expone el caso de uso existente. La forma de la solicitud se valida antes de consultar User Service;
-     * {@link CompanyInvitationFacade} resuelve al actor (fuera de la transacción) y {@code CompanyInvitationService}
-     * aplica autorización, delegación y Transactional Outbox. La respuesta se emite después del commit: no espera
-     * a Kafka ni al envío del correo. Ningún dato secreto sale de aquí.
+     * Exposes the existing use case. The request's form is validated before querying User Service;
+     * {@link CompanyInvitationFacade} resolves the actor (outside the transaction) and
+     * {@code CompanyInvitationService} applies authorization, delegation and Transactional Outbox. The response is
+     * emitted after the commit: it waits neither for Kafka nor for the email to be sent. No secret data leaves from
+     * here.
      */
     @Override
     public void createInvitation(CreateInvitationRequest request, StreamObserver<CompanyInvitationResponse> observer) {
@@ -111,12 +112,13 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     }
 
     /**
-     * Expone la aceptación. El mapper valida la forma (sin consultar nada); {@link CompanyInvitationFacade} resuelve
-     * al destinatario con el JWT validado por {@code GrpcAuthenticationInterceptor} (fuera de la transacción) y
-     * {@code AcceptInvitationService} aplica todas las reglas. La respuesta se emite después del commit.
+     * Exposes the acceptance. The mapper validates the form (without querying anything);
+     * {@link CompanyInvitationFacade} resolves the recipient with the JWT validated by
+     * {@code GrpcAuthenticationInterceptor} (outside the transaction) and {@code AcceptInvitationService} applies
+     * all the rules. The response is emitted after the commit.
      * <p>
-     * La solicitud contiene el token: nunca se registra ni la solicitud ni su {@code toString()}, y el
-     * {@code invitationId} recibido tampoco (es texto arbitrario del cliente hasta validarse).
+     * The request contains the token: neither the request nor its {@code toString()} is ever logged, and neither is
+     * the received {@code invitationId} (it is arbitrary client text until validated).
      */
     @Override
     public void acceptInvitation(AcceptInvitationRequest request, StreamObserver<AcceptInvitationResponse> observer) {
@@ -132,7 +134,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     }
 
     // ------------------------------------------------------------------------------------------------------------
-    // Consultas multiempresa y autorización distribuida
+    // Multi-company queries and distributed authorization
     // ------------------------------------------------------------------------------------------------------------
 
     @Override
@@ -168,7 +170,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     }
 
     // ------------------------------------------------------------------------------------------------------------
-    // Invitaciones
+    // Invitations
     // ------------------------------------------------------------------------------------------------------------
 
     @Override
@@ -217,7 +219,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     }
 
     // ------------------------------------------------------------------------------------------------------------
-    // Miembros
+    // Members
     // ------------------------------------------------------------------------------------------------------------
 
     @Override
@@ -279,7 +281,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     }
 
     // ------------------------------------------------------------------------------------------------------------
-    // Configuración de la empresa
+    // Company settings
     // ------------------------------------------------------------------------------------------------------------
 
     @Override
@@ -311,7 +313,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
         return value == null ? "" : value;
     }
 
-    /** No registra el mensaje: trae datos de la empresa. Solo la versión resultante. */
+    /** It does not log the message: it carries company data. Only the resulting version. */
     @Override
     public void updateCompanySettings(UpdateCompanySettingsRequest request,
             StreamObserver<CompanySettingsResponse> observer) {
@@ -327,7 +329,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     }
 
     // ------------------------------------------------------------------------------------------------------------
-    // Suscripción
+    // Subscription
     // ------------------------------------------------------------------------------------------------------------
 
     @Override

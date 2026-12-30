@@ -1,9 +1,9 @@
-"""Proyección de ventas del mes en curso.
+"""Sales projection for the current month.
 
-    proyectado = vendido en el mes + promedio reciente de cada día de la semana × los días que faltan
+    projected = sold in the month + recent average of each day of the week × the days left
 
-El promedio sale de los últimos ``HISTORY_DAYS`` días anteriores a hoy (sin contar hoy, que está incompleto) e incluye
-los días sin ventas. Para hoy se toma lo mayor entre lo ya vendido y el promedio.
+The average comes from the last ``HISTORY_DAYS`` days before today (not counting today, which is incomplete) and
+includes the days without sales. For today it takes the greater of what was already sold and the average.
 """
 
 from collections.abc import Mapping
@@ -16,8 +16,8 @@ from psycopg import AsyncConnection
 from app.queries.dashboard import ZERO, daily_sales
 from app.queries.ranges import DateRange
 
-HISTORY_DAYS = 56  # 8 semanas: cada día de la semana aparece 8 veces
-MIN_HISTORY_DAYS = 14  # con menos no hay al menos dos muestras de cada día de la semana
+HISTORY_DAYS = 56  # 8 weeks: each day of the week appears 8 times
+MIN_HISTORY_DAYS = 14  # with fewer there are not at least two samples of each day of the week
 
 _DAY = timedelta(days=1)
 
@@ -27,7 +27,7 @@ class SalesProjection:
     month: DateRange
     as_of: date
     actual: Decimal
-    projected: Decimal | None  # None: historial insuficiente
+    projected: Decimal | None  # None: not enough history
     previous_month: Decimal
     history_days: int
 
@@ -42,14 +42,14 @@ def _days(start: date, end: date) -> list[date]:
 
 
 def project(today: date, totals: Mapping[date, Decimal], first_sale: date | None) -> SalesProjection:
-    """``totals``: ventas por día desde el mes anterior o el inicio del historial, lo que empiece antes, hasta hoy."""
+    """``totals``: sales per day up to today, from the previous month or the start of the history (the earliest)."""
     month = month_of(today)
     previous = month_of(month.start - _DAY)
 
     def total(start: date, end: date) -> Decimal:
         return sum((totals.get(day, ZERO) for day in _days(start, end)), ZERO)
 
-    # Los días anteriores a la primera venta de la empresa no son días sin ventas: no hay datos de ellos.
+    # The days before the company's first sale are not days without sales: there is no data for them.
     history = _days(max(today - timedelta(days=HISTORY_DAYS), first_sale), today - _DAY) if first_sale else []
     actual = total(month.start, today)
     projected = None

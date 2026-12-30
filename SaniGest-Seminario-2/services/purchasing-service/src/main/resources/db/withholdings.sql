@@ -1,8 +1,8 @@
--- Retenciones a proveedores: tasas con su vigencia y restricciones. Idempotente (se ejecuta en cada arranque, despues de
--- la DDL de Hibernate y de db/payables.sql). Spring separa por ';' (sin bloques DO): DROP + ADD.
+-- Supplier withholdings: rates with their validity and constraints. Idempotent (it runs on each startup, after
+-- Hibernate's DDL and db/payables.sql). Spring splits by ';' (no DO blocks): DROP + ADD.
 
--- Porcentaje sobre los servicios sin ITBIS (ISR_*) o sobre el ITBIS facturado (ITBIS_*). Un cambio de tasa es una fila
--- nueva con su fecha: la anterior sigue valiendo para los pagos de antes.
+-- Percentage on the services without ITBIS (ISR_*) or on the ITBIS invoiced (ITBIS_*). A rate change is a new row with
+-- its date: the previous one is still valid for the payments from before.
 CREATE TABLE IF NOT EXISTS withholding_rates (
     concept    VARCHAR(30) NOT NULL,
     valid_from DATE NOT NULL,
@@ -10,9 +10,9 @@ CREATE TABLE IF NOT EXISTS withholding_rates (
     PRIMARY KEY (concept, valid_from)
 );
 
--- ISR: Codigo Tributario art. 309 y, desde el 2026-07-01, Ley 30-26 (tecnicos: 15 % sobre el 20 % del pago = 3 %).
--- Leidas en fuentes secundarias que citan a la DGII. ITBIS: Reglamento 293-11 art. 25, Normas 02-05 y 07-09.
--- DO NOTHING: una tasa corregida a mano en la base no se pisa.
+-- ISR: Codigo Tributario art. 309 and, from 2026-07-01, Ley 30-26 (technicians: 15 % on 20 % of the payment = 3 %).
+-- Read in secondary sources that quote the DGII. ITBIS: Reglamento 293-11 art. 25, Normas 02-05 and 07-09.
+-- DO NOTHING: a rate corrected by hand in the database is not overwritten.
 INSERT INTO withholding_rates (concept, valid_from, rate) VALUES
     ('ISR_RENT', DATE '2012-01-01', 10), ('ISR_RENT', DATE '2026-07-01', 15),
     ('ISR_FEES', DATE '2012-01-01', 10), ('ISR_FEES', DATE '2026-07-01', 15),
@@ -23,7 +23,7 @@ INSERT INTO withholding_rates (concept, valid_from, rate) VALUES
     ('ITBIS_SECURITY', DATE '2012-01-01', 100)
 ON CONFLICT DO NOTHING;
 
--- Cada impuesto, con sus cuatro datos o ninguno; un pago siempre mueve algo de dinero.
+-- Each tax, with its four pieces of data or none; a payment always moves some money.
 ALTER TABLE purchase_payments DROP CONSTRAINT IF EXISTS ck_purchase_payments_withholding;
 ALTER TABLE purchase_payments ADD CONSTRAINT ck_purchase_payments_withholding
     CHECK (num_nulls(isr_concept, isr_rate, isr_base, isr_amount) IN (0, 4)

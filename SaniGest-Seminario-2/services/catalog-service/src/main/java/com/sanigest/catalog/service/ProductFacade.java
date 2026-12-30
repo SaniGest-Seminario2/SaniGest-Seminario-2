@@ -33,12 +33,13 @@ import java.util.function.BiFunction;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta un caso de uso: reglas de negocio, identidad del actor (User Service), autorización (Company Service) y
- * proveedor principal (Purchasing Service) <b>fuera</b> de la transacción, y después delega en {@link ProductService}
+ * Orchestrates a use case: business rules, actor identity (User Service), authorization (Company Service) and main
+ * supplier (Purchasing Service) <b>outside</b> the transaction, and then delegates to {@link ProductService}
  * ({@code @Transactional}).
  * <p>
- * La autorización remota no es atómica con la escritura: una revocación que ocurra entre ambas no detiene esta alta o
- * edición. Es aceptable para el catálogo (no es una operación sensible), igual que en clientes y proveedores.
+ * The remote authorization is not atomic with the write: a revocation that happens between the two does not stop this
+ * creation or edit. It is acceptable for the catalog (it is not a sensitive operation), same as in customers and
+ * suppliers.
  */
 @Component
 public class ProductFacade {
@@ -70,8 +71,8 @@ public class ProductFacade {
     }
 
     /**
-     * Importación: las mismas reglas y el mismo permiso que el alta, comprobados una vez para todas las filas. No
-     * admite proveedor principal: comprobar uno por fila multiplicaría las llamadas a Purchasing Service.
+     * Import: the same rules and the same permission as creation, checked once for all the rows. It does not
+     * accept a main supplier: checking one per row would multiply the calls to Purchasing Service.
      */
     public ImportResult importAll(long companyId, List<CreateProductCommand> rows, boolean validateOnly,
             String authorization) {
@@ -88,9 +89,9 @@ public class ProductFacade {
     }
 
     /**
-     * Listado: exige {@code PRODUCTS_READ}; el costo, además, {@code PRODUCTS_COST_READ} ({@code mapper} recibe si puede
-     * verlo). Una sola llamada a Company Service decide ambos. No resuelve el actor con User Service: {@code CheckPermissions} ya
-     * evalúa la membresía ACTIVE del usuario del JWT y la lectura no registra autoría.
+     * List: it requires {@code PRODUCTS_READ}; the cost, also {@code PRODUCTS_COST_READ} ({@code mapper} is told whether they can
+     * see it). A single call to Company Service decides both. It does not resolve the actor with User Service:
+     * {@code CheckPermissions} already evaluates the ACTIVE membership of the JWT's user and reading records no authorship.
      */
     public <T> PageResult<T> list(ProductQuery query, String authorization, BiFunction<Product, Boolean, T> mapper) {
         boolean costVisible = requireRead(query.companyId(), authorization);
@@ -108,17 +109,17 @@ public class ProductFacade {
         return new ProductDetail(product, displayName(product, authorization), costVisible);
     }
 
-    /** Historial de existencias: solo exige {@code INVENTORY_READ}. Sin costos. */
+    /** Stock history: it only requires {@code INVENTORY_READ}. Without costs. */
     public PageResult<StockMovement> movements(StockMovementQuery query, String authorization) {
         require(query.companyId(), CatalogPermission.INVENTORY_READ, authorization);
         return service.movements(query);
     }
 
     /**
-     * Edición con las mismas reglas que el alta. Como en el alta, la respuesta lleva el costo: lo acaba de enviar quien
-     * edita, y todo rol que escribe artículos tiene {@code PRODUCTS_COST_READ}. No resuelve el actor: {@code CheckPermissions} ya evalúa su membresía y
-     * el artículo solo guarda quién lo registró. El proveedor solo se comprueba si cambia: conservar el que ya tenía no
-     * depende de que Purchasing Service esté disponible.
+     * Edit with the same rules as creation. As in creation, the response carries the cost: whoever edits has just sent it, and every role that writes
+     * items has {@code PRODUCTS_COST_READ}. It does not resolve the actor: {@code CheckPermissions} already evaluates their membership and the item
+     * only stores who recorded it. The supplier is only checked if it changes: keeping the one it already had does not depend on Purchasing Service
+     * being available.
      */
     public ProductDetail update(UpdateProductCommand command, String authorization) {
         ProductPolicy.check(command.values());
@@ -136,7 +137,7 @@ public class ProductFacade {
         return new ProductDetail(product, displayName(product, authorization), true);
     }
 
-    /** Ajuste o conteo físico: exige {@code INVENTORY_MANAGE} y guarda quién lo hizo. */
+    /** Adjustment or physical count: it requires {@code INVENTORY_MANAGE} and stores who did it. */
     public StockAdjustment adjustStock(AdjustStockCommand command, String authorization) {
         StockAdjustmentPolicy.check(command);
         var actor = currentUser.resolve(authorization);
@@ -144,7 +145,7 @@ public class ProductFacade {
         return adjustments.adjust(command, actor.userId());
     }
 
-    /** @return lo disponible de cada producto que no alcanza; vacío si quedó reservado */
+    /** @return what is available of each product that falls short; empty if it was reserved */
     public Map<UUID, BigDecimal> reserveStock(StockReservation reservation, String authorization) {
         require(reservation.companyId(), CatalogPermission.INVOICES_CREATE, authorization);
         return reservations.reserve(reservation);
@@ -160,7 +161,7 @@ public class ProductFacade {
             : suppliers.findName(product.getCompanyId(), product.getMainSupplierId(), authorization);
     }
 
-    /** Exige {@code PRODUCTS_READ} y devuelve si además puede ver los costos. */
+    /** It requires {@code PRODUCTS_READ} and returns whether they can also see the costs. */
     private boolean requireRead(long companyId, String authorization) {
         String read = CatalogPermission.PRODUCTS_READ.name();
         String cost = CatalogPermission.PRODUCTS_COST_READ.name();

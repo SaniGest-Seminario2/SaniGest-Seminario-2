@@ -8,12 +8,12 @@ import jakarta.persistence.Embeddable;
 import java.math.BigDecimal;
 
 /**
- * Lo que un documento del proveedor suma a su total además del importe y su ITBIS, en las columnas del 606. {@code null} es
- * cero: los registros anteriores no los separan.
+ * What a supplier's document adds to its total besides the amount and its ITBIS, in the 606's columns. {@code null} is
+ * zero: earlier records do not separate them.
  *
- * @param selectiveTax impuesto selectivo al consumo
- * @param otherTaxes   otros impuestos o tasas
- * @param legalTip     propina legal
+ * @param selectiveTax selective consumption tax
+ * @param otherTaxes   other taxes or fees
+ * @param legalTip     legal tip
  */
 @Embeddable
 public record AddedTaxes(
@@ -43,7 +43,7 @@ public record AddedTaxes(
         return new AddedTaxes(selectiveTax.negate(), otherTaxes.negate(), legalTip.negate());
     }
 
-    /** Sin importes. */
+    /** No amounts. */
     @Override
     public String toString() {
         return "AddedTaxes[]";

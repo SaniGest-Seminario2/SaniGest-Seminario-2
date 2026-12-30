@@ -5,8 +5,8 @@ import { Spinner } from '@/shared/ui'
 import { useSalesAccess } from './model/salesAccess'
 
 /**
- * Ruta de ventas: detrás de VITE_FEATURE_SALES (apagado responde "Página no encontrada") y de `SALES_READ` (sin él,
- * "Sin acceso"). El backend volverá a autorizar; esto solo evita mostrar lo que fallaría.
+ * Sales route: behind VITE_FEATURE_SALES (off, it answers "Página no encontrada") and `SALES_READ` (without it,
+ * "Sin acceso"). The backend will authorize again; this only avoids showing what would fail.
  */
 export function SalesGuard({ children }: { children: ReactNode }) {
   const { canRead, isLoading } = useSalesAccess()

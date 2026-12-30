@@ -18,7 +18,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Todo lo que pide un usuario filtra por {@code companyId}; el envío de respuestas, no: es del sistema. */
+/** Everything a user requests filters by {@code companyId}; the sending of responses does not: it belongs to the system. */
 public interface ReceivedInvoiceRepository
         extends JpaRepository<ReceivedInvoice, UUID>, JpaSpecificationExecutor<ReceivedInvoice> {
 
@@ -33,7 +33,7 @@ public interface ReceivedInvoiceRepository
     @Query("SELECT r.id FROM ReceivedInvoice r WHERE r.nextAttemptAt <= :now ORDER BY r.nextAttemptAt")
     List<UUID> findDue(@Param("now") Instant now, Limit limit);
 
-    /** Lo registrado con esos comprobantes, borradores incluidos. Del más antiguo al más reciente. */
+    /** What is registered with those receipts, drafts included. From oldest to most recent. */
     @Query("""
         SELECT new com.sanigest.purchasing.dtos.ReceivedInvoiceView$PurchaseLink(p.supplierId, p.ncf, p.id, p.number)
         FROM Purchase p

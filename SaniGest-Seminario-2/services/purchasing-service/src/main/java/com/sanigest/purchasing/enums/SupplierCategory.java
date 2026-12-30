@@ -6,11 +6,11 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Categoría principal del proveedor. Lista fija por ahora: cuando exista la administración de categorías por empresa
- * pasará a ser una referencia a esa categoría.
+ * The supplier's main category. Fixed list for now: when per-company category administration exists it will become a
+ * reference to that category.
  * <p>
- * {@code label} es el nombre que ve el usuario (es-DO); la búsqueda del listado lo usa para que "mantenimiento"
- * encuentre {@link #MAINTENANCE}.
+ * {@code label} is the name the user sees (es-DO); the list's search uses it so that "mantenimiento" finds
+ * {@link #MAINTENANCE}.
  */
 public enum SupplierCategory {
     MATERIALS_AND_SUPPLIES("Materiales y suministros"),
@@ -31,7 +31,7 @@ public enum SupplierCategory {
         return label;
     }
 
-    /** Categorías cuyo nombre contiene el texto, sin distinguir mayúsculas ni tildes. Texto vacío ⇒ ninguna. */
+    /** Categories whose name contains the text, ignoring case and accents. Empty text ⇒ none. */
     public static Set<SupplierCategory> matching(String text) {
         String needle = fold(text);
         var result = EnumSet.noneOf(SupplierCategory.class);

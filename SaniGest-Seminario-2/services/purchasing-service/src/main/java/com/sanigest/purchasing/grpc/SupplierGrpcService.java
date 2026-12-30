@@ -26,10 +26,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC. El JWT ya fue validado por {@code GrpcAuthenticationInterceptor} y el servicio llamante por
- * {@code ServiceAuthenticationInterceptor}; aquí se reenvía ese mismo JWT a User y Company Service.
+ * gRPC entry layer. The JWT was already validated by {@code GrpcAuthenticationInterceptor} and the calling service
+ * by {@code ServiceAuthenticationInterceptor}; here that same JWT is forwarded to User and Company Service.
  * <p>
- * La solicitud contiene datos de contacto: nunca se registra ni su {@code toString()}. Solo IDs, códigos y duración.
+ * The request contains contact data: neither it nor its {@code toString()} is ever logged. Only IDs, codes and
+ * duration.
  */
 @Component
 public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImplBase {
@@ -51,7 +52,7 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
         this.metrics = metrics;
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
     @Override
     public void createSupplier(CreateSupplierRequest request, StreamObserver<SupplierResponse> observer) {
         GrpcUnaryHandler.unary(log, CREATE, observer, () -> {
@@ -72,7 +73,7 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
         });
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
     @Override
     public void importSuppliers(ImportSuppliersRequest request, StreamObserver<ImportSuppliersResponse> observer) {
         GrpcUnaryHandler.unary(log, IMPORT, observer, () -> {
@@ -96,7 +97,7 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
         });
     }
 
-    /** El texto de búsqueda puede ser un teléfono o un documento: no se registra. */
+    /** The search text may be a phone number or a document: it is not logged. */
     @Override
     public void listSuppliers(ListSuppliersRequest request, StreamObserver<ListSuppliersResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> {
@@ -117,7 +118,7 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
         });
     }
 
-    /** Ficha completa, con la versión que exige la edición. */
+    /** Full record, with the version that editing requires. */
     @Override
     public void getSupplier(GetSupplierRequest request, StreamObserver<SupplierResponse> observer) {
         GrpcUnaryHandler.unary(log, GET, observer, () -> {
@@ -140,7 +141,7 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
         });
     }
 
-    /** La respuesta se emite después del commit. */
+    /** The response is emitted after the commit. */
     @Override
     public void updateSupplier(UpdateSupplierRequest request, StreamObserver<SupplierResponse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE, observer, () -> {

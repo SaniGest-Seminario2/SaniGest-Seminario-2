@@ -9,9 +9,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Reglas de la configuración de empresa (docs/company-settings.md). Sin dependencias de infraestructura. Agrega cada
- * problema como {@code seccion.campo → mensaje}; un valor nulo ya se informó al convertirlo (enum o número inválido) y
- * aquí se omite. Los mensajes nunca repiten el valor recibido.
+ * Rules of the company settings (docs/company-settings.md). No infrastructure dependencies. It adds each problem as
+ * {@code seccion.campo → mensaje}; a null value was already reported when converting it (invalid enum or number) and
+ * is skipped here. The messages never repeat the received value.
  */
 public final class CompanySettingsValidator {
 
@@ -22,7 +22,7 @@ public final class CompanySettingsValidator {
     public static final int MAX_QUANTITY_DECIMALS = 4;
     public static final int MIN_CREDIT_TERM_DAYS = 1;
     public static final int MAX_CREDIT_TERM_DAYS = 365;
-    /** Las tasas de ITBIS que admite la DGII. */
+    /** The ITBIS rates the DGII accepts. */
     public static final List<BigDecimal> ITBIS_RATES =
         List.of(new BigDecimal("18"), new BigDecimal("16"), BigDecimal.ZERO);
     public static final String ITBIS_RATE_MESSAGE = "Debe ser 18, 16 o 0";

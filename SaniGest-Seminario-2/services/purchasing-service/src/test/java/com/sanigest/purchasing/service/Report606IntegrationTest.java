@@ -53,7 +53,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** El 606 en PostgreSQL real: qué filas lleva cada mes, sus fechas y retenciones, y el archivo. */
+/** The 606 in a real PostgreSQL: which rows each month carries, their dates and withholdings, and the file. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -96,7 +96,7 @@ class Report606IntegrationTest {
         return suppliers.save(Supplier.create(SupplierCommands.cash(companyId, taxId), ACTOR)).getId();
     }
 
-    /** Honorarios por 1,000.00 + 180.00 de ITBIS; de contado, en efectivo. */
+    /** Fees of 1,000.00 + 180.00 of ITBIS; in cash, paid with cash. */
     private Purchase fees(UUID supplier, String ncf, String date, PaymentCondition condition, PurchaseStatus status) {
         return fees(supplier, ncf, date, condition, status, PurchaseTaxes.NONE);
     }
@@ -170,7 +170,7 @@ class Report606IntegrationTest {
         assertEquals(23, Report606File.content(report).split("\r\n")[1].split("\\|", -1).length);
     }
 
-    /** Selectivo, otras tasas y propina van en sus columnas; el ITBIS por adelantar no lleva el que se fue al costo. */
+    /** Selective tax, other fees and tip go in their columns; the ITBIS creditable in advance does not carry the part that went to cost. */
     @Test
     void theOtherTaxesOfAnInvoiceAndOfItsNoteAreReported() {
         var purchase = fees(supplier(10, PERSON), "B0100000001", "2026-11-05", PaymentCondition.CREDIT,
@@ -178,7 +178,7 @@ class Report606IntegrationTest {
                 new BigDecimal("100.00"), new BigDecimal("60.00"), new BigDecimal("30.00")));
         assertEquals(new BigDecimal("1350.00"), purchase.getTotal());
         assertEquals(new BigDecimal("1350.00"), purchase.getBalance());
-        // 18.00 de ITBIS: un tercio al costo y un sexto proporcional, como en la factura.
+        // 18.00 of ITBIS: a third to cost and a sixth proportional, as in the invoice.
         note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "2026-11-08", new AddedTaxes(new BigDecimal("5"),
             new BigDecimal("2.00"), new BigDecimal("10.00")), CashPayment.NONE);
 
@@ -190,20 +190,20 @@ class Report606IntegrationTest {
             Report606File.content(report));
         assertEquals(new PurchaseTaxes(new BigDecimal("45.00"), new BigDecimal("18.00"), new BigDecimal("90.00"),
             new BigDecimal("54.00"), new BigDecimal("27.00")), report.totals().taxes());
-        // Lo que cuestan de más llega a los reportes: 50 + 20 + 100 + 60, y 5 + 2 + 10 + 6 de la nota.
+        // What they cost extra reaches the reports: 50 + 20 + 100 + 60, and 5 + 2 + 10 + 6 from the note.
         assertEquals(List.of("230.00", "23.00"), jdbc.queryForList("""
             SELECT (payload::jsonb) -> 'data' ->> 'extraCost' FROM outbox_events
             WHERE topic = 'purchasing.purchases.v1' ORDER BY created_at""", String.class));
     }
 
-    /** El instructivo pide reenviar el comprobante, con su fecha original, el mes en que se le retiene. */
+    /** The instructions ask to send the document again, with its original date, in the month in which it is withheld. */
     @Test
     void aWithholdingSendsAgainTheInvoiceOfAnotherMonth() {
         var purchase = credit(supplier(10, PERSON), "B0100000001", "2026-10-05");
         pay(purchase, "590.00", "2026-10-20", SupplierPaymentMethod.CASH, WithholdingCommand.NONE);
         pay(purchase, "590.00", "2026-11-20", SupplierPaymentMethod.CHECK, withhold("1000.00"));
 
-        // En octubre solo había un abono sin retención: el comprobante no estaba pagado.
+        // In October there was only a partial payment without a withholding: the document was not paid.
         var october = row(report(OCTOBER), "B0100000001");
         assertNull(october.paidOn());
         assertEquals("04", october.paymentForm());
@@ -215,7 +215,7 @@ class Report606IntegrationTest {
         assertEquals(LocalDate.parse("2026-11-20"), again.paidOn());
         assertEquals("02", again.paymentForm());
         assertEquals("02", again.isrType());
-        // Ya se facturó en octubre: solo suma lo retenido.
+        // It was already invoiced in October: it only adds what was withheld.
         assertEquals(new BigDecimal("0.00"), november.totals().invoiced());
         assertEquals(new BigDecimal("150.00"), november.totals().isrWithheld());
         assertEquals(1, november.withheld().size());
@@ -264,12 +264,12 @@ class Report606IntegrationTest {
         var company = supplier(10, COMPANY);
         var withoutTaxId = supplier(10, null);
         cash(company, "B0100000001", "2026-11-01");
-        // Ya no se puede registrar dos veces, pero puede quedar uno anterior a esa regla.
+        // It can no longer be registered twice, but one from before that rule may remain.
         var repeated = cash(company, "B0100000008", "2026-11-02");
         jdbc.update("UPDATE purchases SET ncf = 'B0100000001' WHERE id = ?", repeated.getId());
         cash(company, "B9900000001", "2026-11-03");
         cash(withoutTaxId, "B0100000002", "2026-11-04");
-        // Gastos menores: lo emite la empresa, así que lleva su RNC aunque el proveedor no tenga.
+        // Minor expenses: the company issues it, so it carries its RNC even if the supplier has none.
         cash(withoutTaxId, "B1300000001", "2026-11-05");
 
         var report = report(NOVEMBER);
@@ -307,11 +307,11 @@ class Report606IntegrationTest {
     @Test
     void theIt1SplitsTheItbisLikeThe606() {
         var company = supplier(10, COMPANY);
-        // 180.00 de ITBIS: 30 al costo, 50 proporcional y 100 deducible.
+        // 180.00 of ITBIS: 30 to cost, 50 proportional and 100 deductible.
         fees(company, "B0100000001", "2026-11-05", PaymentCondition.CASH, PurchaseStatus.REGISTERED,
             new PurchaseTaxes(null, null, null, new BigDecimal("30.00"), new BigDecimal("50.00")));
         var other = cash(company, "B0100000002", "2026-11-06");
-        // 18.00 de ITBIS que se restan.
+        // 18.00 of ITBIS that are subtracted.
         note(other, SupplierNoteKind.CREDIT, "B0400000001", "2026-11-20", PAID);
         cash(company, null, "2026-11-07");
         cash(company, "B0200000001", "2026-11-08");

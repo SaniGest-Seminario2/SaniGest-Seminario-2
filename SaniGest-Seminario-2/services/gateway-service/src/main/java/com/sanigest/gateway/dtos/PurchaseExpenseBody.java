@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-/** Bloque de un gasto: importe sin ITBIS, tasa y los importes calculados. */
+/** An expense's block: amount without ITBIS, rate and the calculated amounts. */
 public record PurchaseExpenseBody(
     String category,
     String concept,

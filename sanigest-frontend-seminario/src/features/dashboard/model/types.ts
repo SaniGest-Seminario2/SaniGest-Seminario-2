@@ -1,4 +1,4 @@
-/** Respuestas de `/companies/{id}/analytics/...` (docs/analytics-api.md del backend). Dinero como texto decimal. */
+/** Responses of `/companies/{id}/analytics/...` (the backend's docs/analytics-api.md). Money as decimal text. */
 export type AnalyticsRange = { from: string; to: string }
 export type AnalyticsRangeParams = { companyId: number; from?: string; to?: string }
 
@@ -12,7 +12,7 @@ export type AnalyticsSummary = { range: AnalyticsRange; sales: SalesTotals; purc
 export type DailySale = { day: string; count: number; total: string; cash: string; credit: string }
 export type DailySales = { range: AnalyticsRange; days: DailySale[] }
 
-/** Cierre estimado del mes en curso. `projected` es `null` si hay menos de 14 días de historial. */
+/** Estimated close of the current month. `projected` is `null` if there are fewer than 14 days of history. */
 export type SalesProjection = {
   month: AnalyticsRange; asOf: string; actual: string; projected: string | null; previousMonth: string; historyDays: number
 }
@@ -21,7 +21,7 @@ export type SalesDrop = { period: AnalyticsRange; total: string; expected: strin
 export type InactiveCustomer = {
   customerId: string; lastPurchase: string; daysSince: number; usualIntervalDays: number; total: string
 }
-/** `salesDrop` es `null` si no hay caída o si no se pudo evaluar. `inactiveCustomers` trae hasta 10 de `inactiveCustomerCount`. */
+/** `salesDrop` is `null` if there is no drop or if it could not be evaluated. `inactiveCustomers` carries up to 10 of `inactiveCustomerCount`. */
 export type Alerts = {
   asOf: string; salesEvaluated: boolean; salesDrop: SalesDrop | null
   inactiveCustomerCount: number; inactiveCustomers: InactiveCustomer[]

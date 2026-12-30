@@ -7,10 +7,10 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 
-/** El 608 de un mes: números tradicionales anulados en él. {@code taxId} como en {@link Report607}. */
+/** A month's 608: traditional numbers voided in it. {@code taxId} as in {@link Report607}. */
 public record Report608(YearMonth month, String taxId, List<Range> ranges) {
 
-    /** @param type {@code null} en las anteriores a pedirlo: no van en el archivo */
+    /** @param type {@code null} in those from before it was requested: they do not go in the file */
     public record Range(UUID id, String series, long from, long to, LocalDate voidedOn, VoidType type, String reason) {
 
         public long count() {
@@ -18,12 +18,12 @@ public record Report608(YearMonth month, String taxId, List<Range> ranges) {
         }
     }
 
-    /** Los que admite el archivo. */
+    /** The ones the file admits. */
     public List<Range> valid() {
         return ranges.stream().filter(r -> r.type() != null).toList();
     }
 
-    /** Líneas del archivo: una por número. */
+    /** Lines of the file: one per number. */
     public long records() {
         return valid().stream().mapToLong(Range::count).sum();
     }

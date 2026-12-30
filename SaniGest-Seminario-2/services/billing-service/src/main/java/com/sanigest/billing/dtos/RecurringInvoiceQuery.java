@@ -3,9 +3,9 @@ package com.sanigest.billing.dtos;
 import com.sanigest.billing.enums.RecurringInvoiceStatus;
 
 /**
- * Filtros del listado; {@code text} no se registra.
+ * List filters; {@code text} is not logged.
  *
- * @param status {@code null} para todas
+ * @param status {@code null} for all
  */
 public record RecurringInvoiceQuery(long companyId, int page, int size, String text, RecurringInvoiceStatus status) {
 

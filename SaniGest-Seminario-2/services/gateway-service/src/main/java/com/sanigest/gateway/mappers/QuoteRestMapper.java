@@ -11,11 +11,11 @@ import com.sanigest.gateway.dtos.InvoiceAmountsBody;
 import com.sanigest.gateway.dtos.QuoteBody;
 import com.sanigest.gateway.dtos.QuotePageBody;
 
-/** Traducción REST ↔ gRPC de cotizaciones, con las convenciones de {@link InvoiceRestMapper}. */
+/** REST ↔ gRPC translation of quotes, with the conventions of {@link InvoiceRestMapper}. */
 public final class QuoteRestMapper {
 
     public static final String LIST_STATUSES = "OPEN, EXPIRED, REJECTED, INVOICED";
-    /** Los que elige el usuario. */
+    /** The ones the user chooses. */
     public static final String STATUSES = "OPEN, REJECTED";
 
     private static final String STATUS = "QUOTE_STATUS_";

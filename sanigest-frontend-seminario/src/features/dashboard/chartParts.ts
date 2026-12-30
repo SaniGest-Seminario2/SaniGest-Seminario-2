@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 
 const RADIUS = 4
 
-/** Segmento: solo el de arriba lleva el extremo redondeado; la base siempre es recta. */
+/** Segment: only the top one has the rounded end; the base is always straight. */
 export function segment(x: number, y: number, w: number, h: number, rounded: boolean): string {
   const r = rounded ? Math.min(RADIUS, w / 2, h) : 0
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`
 }
 
-/** Ancho real del contenedor, para dibujar el SVG sin deformar el texto. */
+/** Real width of the container, to draw the SVG without distorting the text. */
 export function useWidth<T extends HTMLElement>(fallback: number) {
   const ref = useRef<T>(null)
   const [width, setWidth] = useState(fallback)

@@ -38,30 +38,32 @@ import com.sanigest.notification.policy.RecipientPolicy;
 import com.sanigest.notification.validation.EventValidator;
 
 /**
- * Recupera, para uso interno del futuro proceso de entrega, el token de la invitación asociada a una notificación.
- * No hay endpoint ni API genérica: solo descifra el material guardado por el propio servicio para una notificación
- * COMPANY_INVITATION elegible, nunca un payload aportado por un cliente.
+ * Recovers, for internal use by the future delivery process, the token of the invitation associated with a
+ * notification.
+ * There is no endpoint or generic API: it only decrypts the material stored by the service itself for an eligible
+ * COMPANY_INVITATION notification, never a payload provided by a client.
  * <p>
- * <b>Flujo</b>:
+ * <b>Flow</b>:
  * <ol>
- *   <li>Transacción de <b>solo lectura</b> y corta: carga {@link Notification} y {@link NotificationPayload} y los
- *       copia en un {@link Snapshot} inmutable. Ninguna entidad ni proxy de Hibernate sale de la transacción y no
- *       se modifica nada.</li>
- *   <li>Fuera de la transacción: elegibilidad (tipo, canal, estado, vigencia con {@link Clock}), lectura estricta de
- *       {@code protected_data}, consistencia entre la notificación, el payload y sus datos de plantilla.</li>
- *   <li>Descifrado con {@link InvitationTokenDecryptionService}. La resolución de claves (local hoy; KMS o Vault en
- *       el futuro) ocurre sin transacción abierta.</li>
+ *   <li>Short, <b>read-only</b> transaction: it loads {@link Notification} and {@link NotificationPayload} and
+ *       copies them into an immutable {@link Snapshot}. No entity or Hibernate proxy leaves the transaction and
+ *       nothing is modified.</li>
+ *   <li>Outside the transaction: eligibility (type, channel, status, validity with {@link Clock}), strict reading of
+ *       {@code protected_data}, consistency between the notification, the payload and its template data.</li>
+ *   <li>Decryption with {@link InvitationTokenDecryptionService}. Key resolution (local today; KMS or Vault in
+ *       the future) happens without an open transaction.</li>
  * </ol>
- * <b>Estados que permiten acceder al secreto</b>: {@code PENDING} (sin {@code claimId}) y {@code PROCESSING} con el
- * mismo {@code claimId} que presenta el llamador (el lease del futuro worker). SENT, CANCELLED, EXPIRED y FAILED no
- * permiten descifrar en el flujo normal; recuperar FAILED exigirá una política autorizada futura. Conocer el
- * {@code notificationId} no basta: cada acceso vuelve a validar estado, vigencia y consistencia.
+ * <b>Statuses that allow access to the secret</b>: {@code PENDING} (without a {@code claimId}) and
+ * {@code PROCESSING} with the same {@code claimId} the caller presents (the future worker's lease). SENT, CANCELLED,
+ * EXPIRED and FAILED do not allow decrypting in the normal flow; recovering FAILED will require a future authorized
+ * policy. Knowing the {@code notificationId} is not enough: each access validates status, validity and consistency
+ * again.
  * <p>
- * La vigencia local no prueba que Company Service no haya revocado la invitación después de emitir el evento: la
- * aceptación futura siempre debe validar el estado real de {@code CompanyInvitation}.
+ * The local validity does not prove that Company Service has not revoked the invitation after issuing the event: the
+ * future acceptance must always validate the real status of {@code CompanyInvitation}.
  * <p>
- * No consulta Company DB ni otros servicios, no envía correos, no publica eventos y no cambia estados. Los logs solo
- * llevan notificationId, eventId, invitationId y el motivo.
+ * It does not query Company DB or other services, send emails, publish events or change statuses. The logs only
+ * carry notificationId, eventId, invitationId and the reason.
  */
 @Component
 public class NotificationSecretResolver {
@@ -97,10 +99,10 @@ public class NotificationSecretResolver {
     }
 
     /**
-     * @param notificationId notificación COMPANY_INVITATION
-     * @param claimId        {@code null} para una notificación PENDING; el {@code claimId} del lease para PROCESSING
-     * @return el token descifrado; el llamador debe cerrarlo en cuanto deje de necesitarlo
-     * @throws InvitationDecryptionException si no es elegible, es inconsistente o no se puede descifrar
+     * @param notificationId COMPANY_INVITATION notification
+     * @param claimId        {@code null} for a PENDING notification; the lease's {@code claimId} for PROCESSING
+     * @return the decrypted token; the caller must close it as soon as it no longer needs it
+     * @throws InvitationDecryptionException if it is not eligible, is inconsistent or cannot be decrypted
      */
     public DecryptedInvitationToken resolveInvitationToken(UUID notificationId, UUID claimId) {
         Objects.requireNonNull(notificationId, "notificationId");
@@ -120,7 +122,7 @@ public class NotificationSecretResolver {
         }
     }
 
-    // ---------- carga (dentro de la transacción de solo lectura) ----------
+    // ---------- loading (within the read-only transaction) ----------
 
     private Snapshot load(UUID notificationId) {
         Notification n = notifications.findById(notificationId)
@@ -132,7 +134,7 @@ public class NotificationSecretResolver {
             p == null ? null : p.getTemplateData(), p == null ? null : p.getProtectedData());
     }
 
-    // ---------- validación (sin transacción) ----------
+    // ---------- validation (without a transaction) ----------
 
     static ProtectedInvitation verify(Snapshot s, UUID claimId, Instant now) {
         requireEligible(s, claimId, now);
@@ -150,7 +152,7 @@ public class NotificationSecretResolver {
         ProtectedInvitation material = parseProtectedData(s.protectedData());
         InvitationEncryptionContext c = material.context();
 
-        // Los metadatos de la notificación y los autenticados deben describir la misma invitación.
+        // The notification's metadata and the authenticated ones must describe the same invitation.
         boolean consistent = c.eventId().equals(s.sourceEventId())
             && c.invitationId().toString().equals(s.referenceId())
             && Objects.equals(s.companyId(), c.companyId())
@@ -159,7 +161,7 @@ public class NotificationSecretResolver {
         if (!consistent) {
             throw failure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
         }
-        // La plantilla futura se renderiza con template_data: debe hablar de la misma invitación que el token.
+        // The future template is rendered with template_data: it must speak of the same invitation as the token.
         requireTemplateConsistent(s.templateData(), c);
         return material;
     }
@@ -179,7 +181,7 @@ public class NotificationSecretResolver {
         if (!EventValidator.SOURCE_SERVICE.equals(s.sourceService()) || s.expiresAt() == null) {
             throw failure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
         }
-        // Vence exactamente en expiresAt: now >= expiresAt.
+        // It expires exactly at expiresAt: now >= expiresAt.
         if (!now.isBefore(s.expiresAt())) {
             throw failure(DecryptionFailure.INVITATION_EXPIRED);
         }
@@ -194,10 +196,10 @@ public class NotificationSecretResolver {
     }
 
     /**
-     * Lee {@code protected_data} con el formato {@value CompanyInvitationEventHandler#PROTECTED_FORMAT}. Cada valor
-     * debe estar en la representación exacta con la que se escribió (UUID canónico, instante ISO-8601 de
-     * {@link DateTimeFormatter#ISO_INSTANT}): así el AAD se reconstruye con los mismos bytes que usó Company Service.
-     * Falta algo o tiene otra forma → INCOMPATIBLE_PROTECTED_PAYLOAD; nunca se completa ni se corrige.
+     * Reads {@code protected_data} with the {@value CompanyInvitationEventHandler#PROTECTED_FORMAT} format. Each
+     * value must be in the exact representation it was written with (canonical UUID, ISO-8601 instant of
+     * {@link DateTimeFormatter#ISO_INSTANT}): that way the AAD is rebuilt with the same bytes Company Service used.
+     * Something is missing or has another form → INCOMPATIBLE_PROTECTED_PAYLOAD; it is never completed or corrected.
      */
     static ProtectedInvitation parseProtectedData(String json) {
         JsonNode root = readObject(json);
@@ -241,7 +243,7 @@ public class NotificationSecretResolver {
         }
     }
 
-    // ---------- lectura JSON estricta ----------
+    // ---------- strict JSON reading ----------
 
     private static JsonNode readObject(String json) {
         if (json == null) {
@@ -254,7 +256,7 @@ public class NotificationSecretResolver {
             }
             return node;
         } catch (JacksonException e) {
-            // Sin el mensaje de Jackson: puede citar fragmentos del contenido.
+            // Without Jackson's message: it may quote fragments of the content.
             throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
         }
     }
@@ -297,7 +299,7 @@ public class NotificationSecretResolver {
                 return value;
             }
         } catch (IllegalArgumentException e) {
-            // cae al fallo común
+            // falls through to the common failure
         }
         throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
     }
@@ -310,7 +312,7 @@ public class NotificationSecretResolver {
                 return value;
             }
         } catch (DateTimeParseException e) {
-            // cae al fallo común
+            // falls through to the common failure
         }
         throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
     }
@@ -326,9 +328,9 @@ public class NotificationSecretResolver {
         return template;
     }
 
-    // ---------- modelos internos inmutables ----------
+    // ---------- immutable internal models ----------
 
-    /** Copia de los datos leídos, sin entidades. {@code toString()} sin destinatario ni material protegido. */
+    /** Copy of the data read, without entities. {@code toString()} without the recipient or protected material. */
     record Snapshot(UUID notificationId, UUID sourceEventId, String sourceService, Long companyId, String referenceId,
                     NotificationType type, NotificationChannel channel, String recipient, NotificationStatus status,
                     UUID claimId, Instant expiresAt, UUID payloadNotificationId, Integer payloadVersion,
@@ -340,6 +342,6 @@ public class NotificationSecretResolver {
         }
     }
 
-    /** Material cifrado y contexto AAD reconstruido. Los {@code toString()} de ambos ya ocultan lo sensible. */
+    /** Encrypted material and rebuilt AAD context. The {@code toString()} of both already hides what is sensitive. */
     record ProtectedInvitation(EncryptedInvitationToken token, InvitationEncryptionContext context) {}
 }

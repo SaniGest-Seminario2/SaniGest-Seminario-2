@@ -12,11 +12,11 @@ import com.sanigest.gateway.dtos.InvoiceAmountsBody;
 import com.sanigest.gateway.dtos.RecurringInvoiceBody;
 import com.sanigest.gateway.dtos.RecurringInvoicePageBody;
 
-/** Traducción REST ↔ gRPC de facturas recurrentes, con las convenciones de {@link InvoiceRestMapper}. */
+/** REST ↔ gRPC translation of recurring invoices, with the conventions of {@link InvoiceRestMapper}. */
 public final class RecurringInvoiceRestMapper {
 
     public static final String LIST_STATUSES = "ACTIVE, PAUSED, FINISHED";
-    /** Los que elige el usuario. */
+    /** The ones the user chooses. */
     public static final String STATUSES = "ACTIVE, PAUSED";
     public static final String FREQUENCIES = "MONTHLY, BIMONTHLY, QUARTERLY, SEMIANNUAL, ANNUAL";
 

@@ -30,14 +30,14 @@ import { OPEN_ORIGIN, MOCK_ORIGIN_HINT, ATTACH, REPLACE, FILE_LABEL, NO_SUPPORT,
 const t = translator('movements')
 const common = translator('common')
 const doc = translator('documents')
-/** Lo que se ve y también se imprime: en el papel, siempre en español. */
+/** What is seen and also printed: on paper, always in Spanish. */
 function usePrintedTexts() {
   return { t: usePrintTranslator('movements'), doc: usePrintTranslator('documents') }
 }
 type PrintedTexts = ReturnType<typeof usePrintedTexts>
 
-/** `#detalle-movimiento` de la maqueta. No se edita; un movimiento manual se puede anular y lleva su soporte. */
-export function MovementDetailModal({ id, onClose }: { /** `null` = cerrado. */ id: string | null; onClose: () => void }) {
+/** `#detalle-movimiento` of the mockup. It is not edited; a manual movement can be voided and has its supporting document. */
+export function MovementDetailModal({ id, onClose }: { /** `null` = closed. */ id: string | null; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const { t } = usePrintedTexts()
   return (
@@ -77,7 +77,7 @@ function DetailBody({ id, onBusy }: { id: string; onBusy: OnBusy }) {
         <div className={`${styles.detailActions} ${styles.printHidden}`}>
           <Actions>
             <OriginLink movement={data} />
-            {/* Se imprime el diálogo entero, con su título. */}
+            {/* The whole dialog is printed, with its title. */}
             <Button variant="secondary" onClick={() => printSection(ref.current?.closest('dialog'))}>{common('print')}</Button>
             {manual && canManage && !data.voided && (
               <Button variant="danger" disabled={isFetching} onClick={() => { setNotice(null); setVoiding(true) }}>{VOID_LABEL}</Button>
@@ -100,7 +100,7 @@ function DetailBody({ id, onBusy }: { id: string; onBusy: OnBusy }) {
 
 type ActionProps = { movement: MovementDetail; companyId: number; onBusy: OnBusy }
 
-/** Documento adjunto: descargarlo y, si se puede, subirlo o reemplazarlo. */
+/** Attached document: download it and, if allowed, upload or replace it. */
 function Support({ movement: { id, support }, companyId, canAttach, onBusy }: ActionProps & { canAttach: boolean }) {
   const [attach, { isLoading: attaching }] = useAttachSupportMutation()
   const [download, { isLoading: downloading }] = useDownloadSupportMutation()
@@ -109,7 +109,7 @@ function Support({ movement: { id, support }, companyId, canAttach, onBusy }: Ac
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    // Vacío, para que elegir de nuevo el mismo archivo vuelva a avisar.
+    // Empty, so that choosing the same file again gives notice again.
     event.target.value = ''
     if (!file) return
     const invalid = supportProblem(file)
@@ -154,13 +154,13 @@ function Support({ movement: { id, support }, companyId, canAttach, onBusy }: Ac
   )
 }
 
-/** Un 400 trae el motivo por campo (`content: …`): aquí basta el motivo. */
+/** A 400 carries the reason per field (`content: …`): here the reason is enough. */
 function attachError(error: unknown): string {
   const [reason] = isApiError(error) && error.status === 400 ? Object.values(error.fieldErrors) : []
   return reason ?? getErrorMessage(error, { 409: ALREADY_VOIDED, 413: t('supportSize') })
 }
 
-/** `onDone` vuelve al detalle, con un aviso si hay que comprobar cómo quedó. */
+/** `onDone` returns to the detail, with a notice if it is necessary to check how it ended up. */
 function VoidForm({ movement, companyId, onBusy, onDone }: ActionProps & { onDone: (notice: string | null) => void }) {
   const { register, handleSubmit, setError, formState: { errors } } = useForm<{ reason: string }>({
     resolver: zodResolver(voidSchema), defaultValues: { reason: '' },
@@ -204,7 +204,7 @@ const TYPE_LOOK = {
   INTERNAL_TRANSFER: { icon: faRightLeft, tone: 'info', className: styles.isTransfer },
 } as const satisfies Record<MovementType, unknown>
 
-/** Lo principal del movimiento: cuánto, qué fue, cuándo y su número. */
+/** The main data of the movement: how much, what it was, when and its number. */
 function Summary({ movement: m, texts: { t } }: { movement: MovementDetail; texts: PrintedTexts }) {
   const look = TYPE_LOOK[m.type]
   return (
@@ -223,14 +223,14 @@ function Summary({ movement: m, texts: { t } }: { movement: MovementDetail; text
   )
 }
 
-/** El resto de los datos. Una transferencia interna tiene cuenta de destino y no lleva categoría; los demás, al revés. */
+/** The rest of the data. An internal transfer has a destination account and no category; the others, the opposite. */
 function detailItems(m: MovementDetail, { t, doc }: PrintedTexts) {
   const transfer = m.type === 'INTERNAL_TRANSFER'
   return [
     ...(transfer ? [] : [{ label: t('category'), value: m.category && categoryLabel(m.category, t) }]),
     { label: doc('origin'), value: t(`origin_${m.origin}`) },
     { label: t('method'), value: methodLabel(m, t) },
-    // Lo registrado antes de pedir la cuenta no la tiene (docs/movement-api.md del backend).
+    // What was recorded before the account was requested does not have it (the backend's docs/movement-api.md).
     { label: t('account'), value: m.account?.name ?? t('noAccount') },
     ...(transfer ? [{ label: t('target'), value: m.destinationAccount?.name }] : []),
     { label: t('entity'), value: m.party },
@@ -245,11 +245,11 @@ const ORIGIN_PATHS: Readonly<Record<Exclude<MovementOrigin, 'MANUAL'>, string>> 
   CREDIT_NOTE_REFUND: '/invoices', SUPPLIER_NOTE: '/purchases',
 }
 
-/** La cuenta por cobrar o por pagar del movimiento, o su factura o compra de contado. Oculto en los manuales y sin acceso a ese módulo. */
+/** The movement's receivable or payable, or its cash invoice or purchase. Hidden in manual ones and without access to that module. */
 function OriginLink({ movement: { origin, sourceId } }: { movement: MovementDetail }) {
   const { canOpenOrigin } = useMovementsAccess()
   if (sourceId === null || origin === 'MANUAL' || !canOpenOrigin(origin)) return null
-  // Los cobros y pagos del mock no existen en sus módulos: el enlace llevaría a un 404.
+  // The mock's collections and payments do not exist in their modules: the link would lead to a 404.
   if (featureFlags.mockMovements) return <Button variant="secondary" disabled title={MOCK_ORIGIN_HINT}>{OPEN_ORIGIN}</Button>
   return <LinkButton to={`${ORIGIN_PATHS[origin]}/${sourceId}`}>{OPEN_ORIGIN}</LinkButton>
 }

@@ -45,12 +45,12 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Clientes de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a Customer Service, que
- * valida el JWT, resuelve al actor y exige {@code CUSTOMERS_CREATE} (alta), {@code CUSTOMERS_UPDATE} (edición) o
- * {@code CUSTOMERS_READ} (listado y ficha) en la empresa (Company Service). Aquí solo se valida la forma: tipos, obligatorios, valores de enums y propiedades permitidas. Longitudes, formato de teléfono y
- * correo, y el dígito verificador del documento los valida el servicio.
+ * A company's customers. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to Customer Service, which
+ * validates the JWT, resolves the actor and requires {@code CUSTOMERS_CREATE} (creation), {@code CUSTOMERS_UPDATE} (edit) or
+ * {@code CUSTOMERS_READ} (list and record) in the company (Company Service). Only the form is validated here: types, required fields, enum values and allowed properties. The service validates lengths,
+ * phone and email format, and the document's check digit.
  * <p>
- * No se reintenta: tras un 504 el cliente pudo haberse registrado y un nuevo intento con el mismo documento recibirá
+ * It is not retried: after a 504 the customer may have been recorded and a new attempt with the same document will get
  * 409.
  */
 @RestController
@@ -77,7 +77,7 @@ public class CustomerGatewayController {
     }
 
     /**
-     * Cuerpo: {@code customerType} y {@code fullName} obligatorios. Por defecto: {@code fiscalReceiptType=FINAL_CONSUMER},
+     * Body: {@code customerType} and {@code fullName} required. Defaults: {@code fiscalReceiptType=FINAL_CONSUMER},
      * {@code paymentTerm=CASH}, {@code category=REGULAR}, {@code status=ACTIVE}, {@code country="República Dominicana"}.
      */
     @PostMapping
@@ -100,9 +100,9 @@ public class CustomerGatewayController {
     }
 
     /**
-     * Importa un lote (Excel leído en el navegador): {@code rows}, entre 1 y 100 con el cuerpo del alta. Todo o
-     * nada; omite las que ya existen, así que repetirla no duplica. Con {@code validateOnly} solo comprueba. Exige
-     * {@code CUSTOMERS_CREATE}.
+     * Imports a batch (Excel read in the browser): {@code rows}, between 1 and 100 with the creation body. All or
+     * nothing; it skips those that already exist, so repeating it does not duplicate. With {@code validateOnly} it
+     * only checks. It requires {@code CUSTOMERS_CREATE}.
      */
     @PostMapping("/import")
     public Mono<ResponseEntity<ApiResponse<?>>> importRows(@PathVariable("companyId") String companyId,
@@ -130,9 +130,9 @@ public class CustomerGatewayController {
     }
 
     /**
-     * Listado paginado; exige {@code CUSTOMERS_READ}. Filtros: {@code q} (nombre, teléfono, correo o documento),
-     * {@code status} (ACTIVE, INACTIVE), {@code sort} ({@code name,asc} por defecto o {@code createdAt,desc}). Lectura
-     * sin efectos: segura de reintentar. El texto puede ser un documento: no se registra.
+     * Paginated list; it requires {@code CUSTOMERS_READ}. Filters: {@code q} (name, phone number, email or document),
+     * {@code status} (ACTIVE, INACTIVE), {@code sort} ({@code name,asc} by default or {@code createdAt,desc}). Read
+     * without effects: safe to retry. The text may be a document: it is not logged.
      */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -168,8 +168,9 @@ public class CustomerGatewayController {
     }
 
     /**
-     * Ficha; exige {@code CUSTOMERS_READ}. Un {@code customerId} que no es un UUID es 404, como cualquier cliente que no
-     * existe en la empresa. {@code summary} no es un id: lo reserva el resumen del listado (aún sin implementar).
+     * Record; it requires {@code CUSTOMERS_READ}. A {@code customerId} that is not a UUID is 404, like any customer that
+     * does not exist in the company. {@code summary} is not an id: it is reserved for the list's summary (not
+     * implemented yet).
      */
     @GetMapping("/{customerId}")
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
@@ -191,9 +192,10 @@ public class CustomerGatewayController {
     }
 
     /**
-     * Cuerpo: el del alta más {@code version} (obligatoria, la de la última ficha leída); exige {@code CUSTOMERS_UPDATE}.
-     * Reemplaza todos los campos editables: un opcional que no se envía queda vacío y un enum, con su valor por defecto.
-     * 409 si la versión no es la vigente o si el documento es de otro cliente de la empresa.
+     * Body: the creation one plus {@code version} (required, that of the last record read); it requires
+     * {@code CUSTOMERS_UPDATE}.
+     * It replaces all the editable fields: an optional one that is not sent becomes empty and an enum gets its default
+     * value. 409 if the version is not the current one or if the document belongs to another customer of the company.
      */
     @PutMapping("/{customerId}")
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
@@ -219,7 +221,7 @@ public class CustomerGatewayController {
         });
     }
 
-    /** Campos comunes del alta y la edición; los problemas de forma se acumulan en {@code shape}. */
+    /** Fields common to creation and editing; the form problems accumulate in {@code shape}. */
     private static CreateCustomerRequest customerRequest(long companyId, Map<String, Object> json, RequestShape shape) {
         String typeName = shape.requiredText(json, "customerType");
         CustomerType type = typeName == null ? CustomerType.CUSTOMER_TYPE_UNSPECIFIED

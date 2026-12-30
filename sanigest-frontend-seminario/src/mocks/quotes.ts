@@ -14,8 +14,8 @@ import { findMockProduct } from './products'
 import { companyOf, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond, splitVersion } from './support'
 
 /**
- * Cotizaciones simuladas (docs/quote-api.md del backend): precios del catálogo simulado, vencimiento calculado al leer,
- * versión y conversión en un borrador del mock de facturas. Se registra con `VITE_MOCK_INVOICES`.
+ * Simulated quotes (the backend's docs/quote-api.md): prices of the simulated catalog, expiry calculated on read,
+ * version and conversion into a draft of the invoice mock. It is registered with `VITE_MOCK_INVOICES`.
  */
 
 type Stored = Omit<QuoteDetail, 'status'> & { status: Exclude<QuoteStatus, 'EXPIRED'> }
@@ -32,7 +32,7 @@ export function resetQuotesMock(): void {
   store.clear()
 }
 
-/** Líneas con el precio del catálogo simulado; también las de una factura recurrente. */
+/** Lines with the price of the simulated catalog; also those of a recurring invoice. */
 export function linesOf(companyId: number, inputs: readonly InvoiceLineInput[]): InvoiceLine[] {
   return inputs.map((input) => {
     const product = findMockProduct(companyId, input.productId)
@@ -64,7 +64,7 @@ function add(current: CompanyStore, companyId: number, request: CreateQuoteReque
   return created
 }
 
-/** COT-000001 vencida, COT-000002 rechazada y COT-000003 vigente. */
+/** COT-000001 expired, COT-000002 rejected and COT-000003 valid. */
 function companyStore(companyId: number): CompanyStore {
   let current = store.get(companyId)
   if (!current) {
@@ -95,7 +95,7 @@ export const toFormLines = (lines: readonly InvoiceLineInput[] = []) => lines.ma
   itbis: l.itbisExempt ? EXEMPT : l.itbisRate,
 }))
 
-/** Errores de forma, con las rutas del contrato, y los del cliente y los productos simulados. */
+/** Shape errors, with the contract's paths, and those of the simulated customer and products. */
 export function saleErrors(
   companyId: number, body: { customerId?: string; lines?: readonly InvoiceLineInput[] }, issues: readonly { path: PropertyKey[]; message: string }[],
 ): string[] {
@@ -123,7 +123,7 @@ const invalid = (errors: readonly string[]) => respond(400, false, 'Error de val
 export function createQuotesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
   const collection = `${apiBaseUrl}/companies/:companyId/quotes`
 
-  /** Busca la cotización de la ruta; `change` la modifica y responde con el resultado. */
+  /** Finds the route's quote; `change` modifies it and answers with the result. */
   const onQuote = (change: (found: Stored, body: unknown, companyId: number) => Partial<Stored> | ReturnType<typeof respond>) =>
     async ({ params, request }: { params: Record<string, unknown>; request: Request }) => {
       await delay(latencyMs)

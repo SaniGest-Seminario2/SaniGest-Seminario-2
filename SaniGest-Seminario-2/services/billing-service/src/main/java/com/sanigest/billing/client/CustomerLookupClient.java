@@ -17,9 +17,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Cliente de la factura, que vive en Customer Service ({@code GetCustomer}). Se consulta con el JWT del usuario, así
- * que Customer Service exige su {@code CUSTOMERS_READ} y filtra por empresa. Llamada remota con deadline: invocarla
- * fuera de la transacción. Fail-closed. La respuesta tiene datos personales: no se registra.
+ * Customer of the invoice, which lives in Customer Service ({@code GetCustomer}). It is queried with the user's JWT,
+ * so Customer Service requires their {@code CUSTOMERS_READ} and filters by company. Remote call with a deadline:
+ * call it outside the transaction. Fail-closed. The response has personal data: it is not logged.
  */
 @Component
 public class CustomerLookupClient {
@@ -31,8 +31,9 @@ public class CustomerLookupClient {
     }
 
     /**
-     * @return vacío si el cliente no existe en la empresa
-     * @throws com.sanigest.errors.ServiceException si Customer Service deniega, no responde o falla
+     * @return empty if the customer does not exist in the company
+     * @throws com.sanigest.errors.ServiceException if Customer Service denies, does not answer or
+     * fails
      */
     public Optional<InvoiceCustomer> find(long companyId, UUID customerId, String authorization) {
         try {
@@ -51,9 +52,9 @@ public class CustomerLookupClient {
     }
 
     /**
-     * Clientes con alguno de los documentos (solo dígitos) o nombres, hasta 100 de cada uno; los que no existen no aparecen.
+     * Customers with any of the documents (digits only) or names, up to 100 of each; those that do not exist do not appear.
      *
-     * @throws com.sanigest.errors.ServiceException si Customer Service deniega, no responde o falla
+     * @throws com.sanigest.errors.ServiceException if Customer Service denies, does not answer or fails
      */
     public List<InvoiceCustomer> findAll(long companyId, List<String> taxIds, List<String> names, String authorization) {
         try {

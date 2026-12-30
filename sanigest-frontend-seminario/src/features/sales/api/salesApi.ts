@@ -2,12 +2,12 @@ import { baseApi, companyPath } from '@/shared/api'
 import type { Sale, SalesListParams, SalesPage } from '../model/types'
 
 /**
- * Ventas de billing-service: `GET /companies/{id}/sales` y `/sales/{invoiceId}` (docs/sale-api.md del backend; notas en ./contract.md). Son facturas emitidas:
- * comparten la etiqueta `Invoice`, así que emitir una factura o registrar un cobro refresca el listado.
+ * billing-service's sales: `GET /companies/{id}/sales` and `/sales/{invoiceId}` (the backend's docs/sale-api.md; notes in ./contract.md). They are issued
+ * invoices: they share the `Invoice` tag, so issuing an invoice or recording a collection refreshes the list.
  */
 export const salesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /** Solo se envían los parámetros con valor: los valores por defecto los decide el servidor. */
+    /** Only the parameters with a value are sent: the server decides the default values. */
     getSales: build.query<SalesPage, SalesListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/sales'),
@@ -15,7 +15,7 @@ export const salesApi = baseApi.injectEndpoints({
       }),
       providesTags: ['Invoice'],
     }),
-    /** Una venta (404 si no existe, es borrador o es de otra empresa). */
+    /** A sale (404 if it does not exist, is a draft or belongs to another company). */
     getSale: build.query<Sale, { companyId: number; invoiceId: string }>({
       query: ({ companyId, invoiceId }) => companyPath(companyId, `/sales/${encodeURIComponent(invoiceId)}`),
       providesTags: ['Invoice'],

@@ -28,8 +28,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
 /**
- * Totales del listado de cuentas por cobrar: los saldos por tramo en una sola consulta
- * ({@code SUM(CASE WHEN ... THEN balance ELSE 0 END)}) y "Cobrado en el período" en otra, sobre los cobros.
+ * Totals of the accounts receivable list: the balances per bucket in a single query
+ * ({@code SUM(CASE WHEN ... THEN balance ELSE 0 END)}) and "Cobrado en el período" in another, over the
+ * collections.
  */
 @Repository
 public class ReceivableTotalsQuery {
@@ -46,7 +47,7 @@ public class ReceivableTotalsQuery {
             b.d90Plus(), collectedInRange(query));
     }
 
-    /** Saldo de todo el filtro, por tramo. */
+    /** Balance of the whole filter, by bucket. */
     public AgingBalances balances(ReceivableQuery query) {
         var cb = entityManager.getCriteriaBuilder();
         var criteria = cb.createTupleQuery();
@@ -57,8 +58,8 @@ public class ReceivableTotalsQuery {
     }
 
     /**
-     * Los mismos saldos agrupados por cliente, de mayor a menor saldo. Se agrupa por id: si el nombre cambió entre
-     * documentos, sigue siendo una sola fila.
+     * The same balances grouped by customer, from highest to lowest balance. It groups by id: if the name changed
+     * between documents, it is still a single row.
      */
     public PageResult<CustomerAging> byCustomer(ReceivableQuery query) {
         var cb = entityManager.getCriteriaBuilder();
@@ -88,7 +89,7 @@ public class ReceivableTotalsQuery {
         return new PageResult<>(items, query.page(), query.size(), total, (int) Math.ceilDiv(total, query.size()));
     }
 
-    /** Saldo total y uno por tramo, en el orden de {@link ReceivableAging}. */
+    /** Total balance and one per bucket, in the order of {@link ReceivableAging}. */
     private static List<Expression<BigDecimal>> balanceSums(ReceivableQuery query, Root<Invoice> root,
             CriteriaBuilder cb) {
         Path<BigDecimal> balance = root.get("balance");
@@ -101,14 +102,14 @@ public class ReceivableTotalsQuery {
         return sums;
     }
 
-    /** Lee {@link #balanceSums} a partir de la columna {@code first}. */
+    /** Reads {@link #balanceSums} starting at column {@code first}. */
     private static AgingBalances balances(Tuple row, int first) {
         return new AgingBalances(money(row.get(first, BigDecimal.class)), money(row.get(first + 1, BigDecimal.class)),
             money(row.get(first + 2, BigDecimal.class)), money(row.get(first + 3, BigDecimal.class)),
             money(row.get(first + 4, BigDecimal.class)), money(row.get(first + 5, BigDecimal.class)));
     }
 
-    /** Cobros con fecha en [from, to] (sin límite si faltan) de las facturas del alcance. */
+    /** Collections dated in [from, to] (no limit if missing) of the invoices in scope. */
     private BigDecimal collectedInRange(ReceivableQuery query) {
         var cb = entityManager.getCriteriaBuilder();
         var criteria = cb.createQuery(BigDecimal.class);

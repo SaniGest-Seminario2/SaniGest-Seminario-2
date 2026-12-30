@@ -1,22 +1,24 @@
--- outbox_events: restricciones e indices parciales que Hibernate (ddl-auto) no puede expresar.
--- Mismo mecanismo que company-invitations.sql: se ejecuta tras la DDL de Hibernate en cada arranque
--- y es idempotente. Ninguna condicion de indice parcial usa la hora actual.
+-- outbox_events: constraints and partial indexes Hibernate (ddl-auto) cannot express.
+-- Same mechanism as company-invitations.sql: it runs after Hibernate's DDL on each startup and is
+-- idempotent. No partial index condition uses the current time.
 
--- Eventos listos para publicar, en orden de llegada.
+-- Events ready to publish, in order of arrival.
 CREATE INDEX IF NOT EXISTS idx_outbox_pending_events
     ON outbox_events (next_attempt_at, created_at, id)
     WHERE status = 'PENDING';
 
--- Recuperacion de leases vencidos de eventos PROCESSING.
+-- Recovery of expired leases of PROCESSING events.
 CREATE INDEX IF NOT EXISTS idx_outbox_processing_lease
     ON outbox_events (locked_until)
     WHERE status = 'PROCESSING';
 
--- Un unico evento de entrega por invitacion y ventana de vigencia (data.expiresAt). La creacion y cada reenvio
--- (que rota el token y renueva la vigencia) usan el mismo contrato company.invitation.created v1 con eventId propio;
--- un segundo evento para la misma vigencia (doble alta de la misma creacion o del mismo reenvio) se rechaza.
--- NULLS NOT DISTINCT: un payload sin expiresAt no evade la restriccion. No limita otros eventos del agregado.
--- Sustituye a uk_outbox_invitation_created (un solo evento por invitacion), incompatible con el reenvio.
+-- A single delivery event per invitation and validity window (data.expiresAt). The creation and each resend (which
+-- rotates the token and renews the validity) use the same company.invitation.created v1 contract with their own
+-- eventId; a second event for the same validity (double insertion of the same creation or of the same resend) is
+-- rejected.
+-- NULLS NOT DISTINCT: a payload without expiresAt does not evade the constraint. It does not limit other events of
+-- the aggregate.
+-- It replaces uk_outbox_invitation_created (a single event per invitation), incompatible with resending.
 DROP INDEX IF EXISTS uk_outbox_invitation_created;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_outbox_invitation_delivery
     ON outbox_events (aggregate_id, (payload #>> '{data,expiresAt}')) NULLS NOT DISTINCT

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 const TICK_MS = 15_000
 
-/** La hora actual, cada 15 segundos y al volver a la pestaña (en segundo plano o en suspensión los temporizadores paran). */
+/** The current time, every 15 seconds and on returning to the tab (in the background or while suspended the timers stop). */
 export function useNow(): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {

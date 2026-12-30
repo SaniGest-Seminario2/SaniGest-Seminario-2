@@ -10,24 +10,26 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
- * Reglas propias de SaniGest que un JWT debe cumplir para usarse como <b>access token de usuario</b>, además de
- * firma, issuer y vigencia (que valida {@code NimbusJwtDecoder} con {@code JwtValidators}).
+ * SaniGest's own rules that a JWT must meet to be used as a <b>user access token</b>, in addition to signature,
+ * issuer and validity (which {@code NimbusJwtDecoder} validates with {@code JwtValidators}).
  * <ul>
- *   <li><b>Audiencia</b>: {@code aud} debe contener la audiencia pública ({@code sanigest-api}). Keycloak la añade
- *       con el client scope {@code sanigest-api-audience}. {@code azp} (el cliente que pidió el token) <b>no</b> la
- *       sustituye: un token emitido para {@code account} con {@code azp=sanigest-postman} se rechaza.</li>
- *   <li><b>Tipo</b>: claim {@code typ} igual a {@code Bearer}. Keycloak marca los ID tokens con {@code ID} y los
- *       refresh tokens con {@code Refresh} (además firmados con HMAC, que el decoder ya rechaza por algoritmo).</li>
- *   <li><b>Sujeto</b>: {@code sub} presente; es la mitad de la identidad externa {@code (iss, sub)}.</li>
+ *   <li><b>Audience</b>: {@code aud} must contain the public audience ({@code sanigest-api}). Keycloak adds it
+ *       with the {@code sanigest-api-audience} client scope. {@code azp} (the client that requested the token) does
+ *       <b>not</b>
+ *       replace it: a token issued for {@code account} with {@code azp=sanigest-postman} is rejected.</li>
+ *   <li><b>Type</b>: {@code typ} claim equal to {@code Bearer}. Keycloak marks ID tokens with {@code ID} and
+ *       refresh tokens with {@code Refresh} (also signed with HMAC, which the decoder already rejects by
+ *       algorithm).</li>
+ *   <li><b>Subject</b>: {@code sub} present; it is half of the external identity {@code (iss, sub)}.</li>
  * </ul>
- * Los tokens de servicio (client credentials) no reciben {@code sanigest-api} como audiencia, de modo que no
- * pueden usarse como tokens de usuario en las rutas públicas.
+ * Service tokens (client credentials) do not get {@code sanigest-api} as an audience, so they cannot be used as user
+ * tokens on the public routes.
  * <p>
- * Los mensajes de error no incluyen valores de claims: solo describen la regla incumplida.
+ * Error messages do not include claim values: they only describe the rule that was not met.
  */
 public final class AccessTokenValidator implements OAuth2TokenValidator<Jwt> {
 
-    /** Valor de {@code typ} que Keycloak asigna a los access tokens. */
+    /** Value of {@code typ} that Keycloak assigns to access tokens. */
     public static final String ACCESS_TOKEN_TYPE = "Bearer";
 
     private final String audience;

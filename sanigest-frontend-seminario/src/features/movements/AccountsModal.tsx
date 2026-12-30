@@ -23,7 +23,7 @@ const doc = translator('documents')
 
 const TYPE_OPTIONS = MONEY_ACCOUNT_TYPES.map((value) => ({ value, label: ACCOUNT_TYPE_LABELS[value] }))
 
-/** Catálogo de cuentas de la empresa, con su saldo actual. Requiere `FINANCE_MANAGE`: quien lo abre ya lo comprobó. */
+/** Catalog of the company's accounts, with their current balance. It requires `FINANCE_MANAGE`: whoever opens it already checked it. */
 export function AccountsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
@@ -36,7 +36,7 @@ export function AccountsModal({ open, onClose }: { open: boolean; onClose: () =>
 function Accounts({ onBusy }: { onBusy: (busy: boolean) => void }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { data, error, isFetching, refetch } = useGetAccountBalancesQuery({ companyId }, { refetchOnMountOrArgChange: true })
-  /** `'new'`, la cuenta que se edita o `null` (la lista). */
+  /** `'new'`, the account being edited or `null` (the list). */
   const [editing, setEditing] = useState<MoneyAccount | 'new' | null>(null)
   const [starting, setStarting] = useState<AccountBalance | null>(null)
 
@@ -97,7 +97,7 @@ function AccountForm({ account, companyId, onBusy, onDone }: FormProps) {
         onDone()
         return
       }
-      // El gateway oculta el motivo del 409; aquí solo puede ser el nombre.
+      // The gateway hides the 409's reason; here it can only be the name.
       if (isApiError(error) && error.status === 409) {
         setError('name', { type: 'server', message: DUPLICATE_ACCOUNT }, { shouldFocus: true })
         setNotice(null)
@@ -127,7 +127,7 @@ function AccountForm({ account, companyId, onBusy, onDone }: FormProps) {
   )
 }
 
-/** Fija o corrige el saldo de partida. No lleva clave de idempotencia: repetirlo da el mismo resultado. */
+/** Sets or corrects the opening balance. It carries no idempotency key: repeating it gives the same result. */
 function StartingBalanceForm({ account, companyId, onBusy, onDone }: Omit<FormProps, 'account'> & { account: AccountBalance }) {
   const [today] = useState(() => todayIso())
   const { control, register, handleSubmit, setError, formState: { errors } } = useForm<StartingBalance>({

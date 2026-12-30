@@ -11,14 +11,14 @@ const doc = translator('documents')
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))
 
 type Props = {
-  /** El formulario de la factura o de la compra, visto solo por estos tres campos. */
+  /** The invoice's or purchase's form, seen only through these three fields. */
   control: Control<CashPaymentValues>
   setValue: UseFormSetValue<CashPaymentValues>
-  /** La última cuenta usada con cada medio, para proponerla. */
+  /** The last account used with each payment method, to propose it. */
   preferredAccounts?: Partial<Record<PaymentMethod, string>>
 }
 
-/** Medio de pago, cuenta y referencia (salvo en efectivo) de una venta o compra de contado. Van dentro de la cuadrícula del formulario. */
+/** Payment method, account and reference (except with cash) of a sale or purchase paid on the spot. They go inside the form's grid. */
 export function CashPaymentFields({ control, setValue, preferredAccounts }: Props) {
   const method = useWatch({ control, name: 'paymentMethod' })
   const needsReference = METHODS_WITH_REFERENCE.includes(method)

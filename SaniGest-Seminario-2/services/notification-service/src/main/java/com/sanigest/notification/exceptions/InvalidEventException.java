@@ -4,17 +4,17 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Mensaje que no cumple el contrato: error permanente. El mensaje y el código nunca incluyen valores del
- * evento, solo el nombre del campo (p. ej. {@code INVALID_FIELD:data.recipientEmail}).
+ * Message that does not meet the contract: permanent error. The message and the code never include the event's
+ * values, only the field's name (e.g. {@code INVALID_FIELD:data.recipientEmail}).
  * <p>
- * Es <b>identificable</b> ({@link #identified()} no nulo) cuando el sobre y todos los campos tienen tipo válido
- * y se pudo calcular el fingerprint, pero falla una regla semántica (rol OWNER, nonce de longitud incorrecta,
- * etc.): se registra en el Inbox como REJECTED. Si no, solo va a cuarentena, con {@link #eventId()} cuando se
- * pudo leer.
+ * It is <b>identifiable</b> ({@link #identified()} not null) when the envelope and all the fields have a valid
+ * type and the fingerprint could be calculated, but a semantic rule fails (OWNER role, nonce of the wrong
+ * length, etc.): it is recorded in the Inbox as REJECTED. Otherwise, it only goes to quarantine, with
+ * {@link #eventId()} when it could be read.
  */
 public class InvalidEventException extends RuntimeException {
 
-    /** Datos del evento identificable rechazado. */
+    /** Data of the rejected identifiable event. */
     public record Identified(UUID eventId, String eventType, int eventVersion, Instant occurredAt,
                              String sourceService, String aggregateType, String aggregateId, String fingerprint) {}
 

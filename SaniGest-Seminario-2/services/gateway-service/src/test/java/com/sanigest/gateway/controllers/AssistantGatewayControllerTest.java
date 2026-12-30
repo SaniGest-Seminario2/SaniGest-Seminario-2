@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** Asistente contra un Assistant Service gRPC simulado: forma de la solicitud y la respuesta, y errores. */
+/** Assistant against a simulated gRPC Assistant Service: form of the request and the response, and errors. */
 class AssistantGatewayControllerTest {
 
     private static final String TOKEN = "Bearer test-token";

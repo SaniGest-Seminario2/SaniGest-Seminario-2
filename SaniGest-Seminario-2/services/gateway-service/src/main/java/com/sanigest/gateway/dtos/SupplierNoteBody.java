@@ -4,8 +4,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Nota de crédito o débito de un proveedor ({@code NPR-000123}). {@code settled} es el dinero que movió; si es
- * {@code "0.00"}, solo cambió el saldo y el medio y la cuenta son {@code null}.
+ * A supplier's credit or debit note ({@code NPR-000123}). {@code settled} is the money it moved; if it is
+ * {@code "0.00"}, only the balance changed and the method and the account are {@code null}.
  */
 public record SupplierNoteBody(
     String id,
@@ -28,7 +28,7 @@ public record SupplierNoteBody(
     Instant createdAt
 ) {
 
-    /** Sin NCF, motivo ni importes. */
+    /** Without NCF, reason or amounts. */
     @Override
     public String toString() {
         return "SupplierNoteBody[id=" + id + ", number=" + number + "]";

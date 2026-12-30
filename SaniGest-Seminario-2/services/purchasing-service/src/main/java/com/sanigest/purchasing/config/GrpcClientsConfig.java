@@ -19,9 +19,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 /**
- * Canales gRPC salientes: User Service (identidad del actor), Company Service (autorización con
- * {@code CheckPermissions}) y Catalog Service (productos de las líneas de compra). Uno por destino, cerrados al apagar. Cada llamada lleva la credencial client credentials
- * de Purchasing Service ({@code x-service-authorization}) y el JWT del usuario. Deadline obligatorio; sin reintentos.
+ * Outgoing gRPC channels: User Service (the actor's identity), Company Service (authorization with
+ * {@code CheckPermissions}) and Catalog Service (products of the purchase lines). One per target, closed on shutdown. Each call carries Purchasing Service's client
+ * credentials credential ({@code x-service-authorization}) and the user's JWT. Mandatory deadline; without retries.
  */
 @Configuration
 @Import(ServiceClientCredentialsConfig.class)

@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-/** Línea de una factura: producto o servicio con su nombre, tipo y unidad al guardar ({@code unit} es {@code null} en las antiguas). */
+/** Line of an invoice: product or service with its name, type and unit when saved ({@code unit} is {@code null} in old ones). */
 public record InvoiceLineBody(
     String productId,
     String productName,

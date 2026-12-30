@@ -61,9 +61,9 @@ import com.sanigest.notification.exceptions.MailDeliveryException;
 import com.sanigest.notification.metrics.EmailDeliveryMetrics;
 
 /**
- * §25: {@link SmtpEmailSender} con un {@link JavaMailSender} simulado (sin red). Los mensajes MIME se construyen con
- * Jakarta Mail real y se serializan como lo haría {@code JavaMailSenderImpl} para inspeccionarlos. Datos SOLO
- * ficticios (dominio reservado example.com); el token es sintético. Tiempo con {@code Clock.fixed}.
+ * §25: {@link SmtpEmailSender} with a mock {@link JavaMailSender} (without network). The MIME messages are built
+ * with the real Jakarta Mail and serialized as {@code JavaMailSenderImpl} would, to inspect them. ONLY dummy data
+ * (reserved domain example.com); the token is synthetic. Time with {@code Clock.fixed}.
  */
 class SmtpEmailSenderTest {
 
@@ -107,7 +107,7 @@ class SmtpEmailSenderTest {
         logger.setLevel(null);
     }
 
-    // ---------- 1-10: envío y construcción MIME ----------
+    // ---------- 1-10: sending and MIME construction ----------
 
     @Test
     void t01SuccessfulSendReturnsTheSmtpAcceptance() {
@@ -162,7 +162,7 @@ class SmtpEmailSenderTest {
         EmailDeliveryResult result = sender().send(email());
         MimeMessage sent = transmitted();
 
-        // From solo de configuración; un único To; sin CC, BCC ni Reply-To.
+        // From only from configuration; a single To; without CC, BCC or Reply-To.
         var from = (InternetAddress) sent.getFrom()[0];
         assertEquals(1, sent.getFrom().length);
         assertEquals("notifications@sanigest.local", from.getAddress());
@@ -217,7 +217,7 @@ class SmtpEmailSenderTest {
         }
     }
 
-    // ---------- 11-16: validación ----------
+    // ---------- 11-16: validation ----------
 
     @Test
     void t11To13RejectsInvalidListsAndInjectedRecipientsBeforeBuildingAnything() {
@@ -243,7 +243,7 @@ class SmtpEmailSenderTest {
         for (String subject : invalid) {
             assertFailure(MailDeliveryFailure.INVALID_SUBJECT, () -> sender().send(email(RECIPIENT, subject)), subject);
         }
-        // Vacío o en blanco ni siquiera llega a construirse un RenderedEmail.
+        // Empty or blank does not even get to build a RenderedEmail.
         assertThrows(IllegalArgumentException.class, () -> email(RECIPIENT, " "));
         assertFailure(MailDeliveryFailure.INVALID_SUBJECT, () -> SmtpEmailSender.subject(" "), "blanco");
         assertFailure(MailDeliveryFailure.INVALID_SUBJECT, () -> SmtpEmailSender.subject(null), "null");
@@ -269,7 +269,7 @@ class SmtpEmailSenderTest {
             .tag("errorCategory", "INVALID_EMAIL_CONTENT").tag("disposition", "PERMANENT").counter().count());
     }
 
-    // ---------- 17-18: configuración ----------
+    // ---------- 17-18: configuration ----------
 
     @Test
     void t17DisabledSendingOpensNothing() {
@@ -321,7 +321,7 @@ class SmtpEmailSenderTest {
         verify(impl, never()).send(any(MimeMessage.class));
     }
 
-    // ---------- 19-24: errores ----------
+    // ---------- 19-24: errors ----------
 
     @Test
     void t19PreparationFailuresAreNotSent() {
@@ -384,19 +384,19 @@ class SmtpEmailSenderTest {
 
     @Test
     void t24AmbiguousOutcomesAreUnknownAndNeverReportedAsAccepted() {
-        // Timeout leyendo la respuesta final tras DATA: el servidor pudo aceptar el mensaje.
+        // Timeout reading the final response after DATA: the server may have accepted the message.
         failWith(msg -> new MailSendException(Map.of(msg, new MessagingException("Exception reading response",
             new SocketTimeoutException("Read timed out")))));
         var e = assertFailure(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, () -> sender().send(email()), "timeout tras DATA");
         assertEquals(MailDeliveryFailure.Disposition.UNKNOWN, e.disposition());
         assertFalse(e.retryable(), "reintentar puede duplicar el correo: lo decide el worker");
 
-        // Cierre (QUIT) fallido después de enviar.
+        // Close (QUIT) failed after sending.
         failWith(msg -> new MailSendException("Failed to close server connection after message sending",
             new MessagingException("closed")));
         assertFailure(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, () -> sender().send(email()), "cierre");
 
-        // Excepción inesperada del emisor.
+        // Unexpected exception from the sender.
         failWith(msg -> new IllegalStateException("inesperado"));
         assertFailure(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, () -> sender().send(email()), "inesperado");
 
@@ -411,7 +411,7 @@ class SmtpEmailSenderTest {
         assertEquals(MailDeliveryFailure.Disposition.CONFIGURATION, e.disposition());
     }
 
-    // ---------- 25-28: seguridad y límites ----------
+    // ---------- 25-28: security and limits ----------
 
     @Test
     void t25NoSecretsInLogsExceptionsResultsOrMetrics() throws Exception {
@@ -488,7 +488,7 @@ class SmtpEmailSenderTest {
             email.htmlBody(), email.textBody()));
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     NotificationMailProperties props = props(true, "SaniGest", List.of("localhost", "127.0.0.1", "mailpit"));
 
@@ -517,7 +517,7 @@ class SmtpEmailSenderTest {
         return new RenderedEmail(UUID.randomUUID(), template(), recipient, subject, HTML, TEXT);
     }
 
-    /** El mensaje entregado al emisor, tras {@code saveChanges} como hace {@code JavaMailSenderImpl}, serializado y releído. */
+    /** The message handed to the sender, after {@code saveChanges} as {@code JavaMailSenderImpl} does, serialized and read again. */
     MimeMessage transmitted() throws Exception {
         var captor = ArgumentCaptor.forClass(MimeMessage.class);
         verify(mailSender, atLeastOnce()).send(captor.capture());
@@ -534,7 +534,7 @@ class SmtpEmailSenderTest {
         doAnswer(inv -> { throw failure.apply(inv.getArgument(0)); }).when(mailSender).send(any(MimeMessage.class));
     }
 
-    /** Forma de {@code JavaMailSenderImpl} cuando falla la conexión: misma causa para todos los mensajes. */
+    /** Form of {@code JavaMailSenderImpl} when the connection fails: same cause for all the messages. */
     static MailSendException connectFailure(MimeMessage message, Exception cause) {
         return new MailSendException("Mail server connection failed", cause, Map.of(message, cause));
     }

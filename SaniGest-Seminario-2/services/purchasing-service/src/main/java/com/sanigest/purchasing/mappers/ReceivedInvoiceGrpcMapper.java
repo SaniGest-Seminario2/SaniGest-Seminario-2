@@ -34,7 +34,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-/** Traduce entre el contrato gRPC de facturas recibidas y el dominio, con las reglas de {@link PurchaseGrpcMapper}. */
+/** Translates between the received invoices gRPC contract and the domain, with the rules of {@link PurchaseGrpcMapper}. */
 @Component
 public class ReceivedInvoiceGrpcMapper {
 
@@ -59,7 +59,7 @@ public class ReceivedInvoiceGrpcMapper {
         return new ReceivedInvoiceQuery(request.getCompanyId(), request.getPage(), size, text, status);
     }
 
-    /** @throws ServiceException NOT_FOUND si no es un UUID */
+    /** @throws ServiceException NOT_FOUND if it is not a UUID */
     public UUID toId(long companyId, String value) {
         requireCompany(companyId);
         var errors = new ValidationErrors();
@@ -68,7 +68,7 @@ public class ReceivedInvoiceGrpcMapper {
         return id;
     }
 
-    /** Motivo del rechazo; {@code null} si se aprueba. */
+    /** Reason for the rejection; {@code null} if it is approved. */
     public String toRejection(RespondReceivedInvoiceRequest request) {
         var errors = new ValidationErrors();
         var decision = toDomain(ReceivedInvoiceStatus.class, request.getDecision(), STATUS, null, "decision", errors);
@@ -88,7 +88,7 @@ public class ReceivedInvoiceGrpcMapper {
         return reason;
     }
 
-    /** {@code null}: un emisor que no está registrado. */
+    /** {@code null}: an issuer that is not registered. */
     public UUID toSupplierId(SimulateReceivedInvoiceRequest request) {
         requireCompany(request.getCompanyId());
         var errors = new ValidationErrors();
@@ -105,7 +105,7 @@ public class ReceivedInvoiceGrpcMapper {
         return kind;
     }
 
-    /** Sin líneas: son perezosas y el listado no las muestra. */
+    /** Without lines: they are lazy and the list does not show them. */
     public ReceivedInvoiceResponse toSummary(ReceivedInvoiceView view) {
         return builder(view).build();
     }

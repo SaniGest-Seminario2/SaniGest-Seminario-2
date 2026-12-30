@@ -1,4 +1,4 @@
 package com.sanigest.gateway.dtos;
 
-/** Indicadores de toda la empresa. {@code lowOrOutOfStock} incluye los artículos que están en el mínimo. */
+/** Indicators for the whole company. {@code lowOrOutOfStock} includes the items that are at the minimum. */
 public record ProductSummaryBody(long total, long products, long services, long lowOrOutOfStock) {}

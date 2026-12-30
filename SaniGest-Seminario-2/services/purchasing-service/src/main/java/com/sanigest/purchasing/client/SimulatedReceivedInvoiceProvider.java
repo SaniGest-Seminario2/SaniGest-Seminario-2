@@ -14,7 +14,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
-/** Solo desarrollo: no se recibe ni se envía nada. Inventa una factura a crédito a 30 días. */
+/** Development only: nothing is received or sent. It makes up an invoice on credit at 30 days. */
 public class SimulatedReceivedInvoiceProvider implements ReceivedInvoiceProvider {
 
     private static final int[] RNC_WEIGHTS = {7, 9, 8, 6, 5, 4, 3, 2};
@@ -27,10 +27,10 @@ public class SimulatedReceivedInvoiceProvider implements ReceivedInvoiceProvider
 
     @Override
     public void respond(ReceivedInvoice invoice) {
-        // Se da por entregada.
+        // It is taken as delivered.
     }
 
-    /** De un emisor que la empresa no tiene registrado. */
+    /** From an issuer the company does not have registered. */
     public static IncomingInvoice fromUnknownIssuer(SimulatedInvoiceKind kind, LocalDate today) {
         return invoice(kind, randomRnc(), switch (kind) {
             case SUPPLIES -> "Papelería Arcoíris SRL";
@@ -77,7 +77,7 @@ public class SimulatedReceivedInvoiceProvider implements ReceivedInvoiceProvider
         return PurchaseCalculator.line(l.getQuantity(), l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate());
     }
 
-    /** RNC con dígito verificador válido: el emisor se puede registrar como proveedor. */
+    /** RNC with a valid check digit: the issuer can be registered as a supplier. */
     private static String randomRnc() {
         String base = "1" + String.format("%07d", ThreadLocalRandom.current().nextInt(10_000_000));
         int sum = 0;

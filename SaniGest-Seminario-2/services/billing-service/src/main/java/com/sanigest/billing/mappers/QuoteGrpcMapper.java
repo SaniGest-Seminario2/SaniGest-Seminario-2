@@ -36,7 +36,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-/** Traduce entre el contrato gRPC de cotizaciones y el dominio, con las reglas de forma de {@link InvoiceGrpcMapper}. */
+/** Translates between the quotes gRPC contract and the domain, with the form rules of {@link InvoiceGrpcMapper}. */
 @Component
 public class QuoteGrpcMapper {
 
@@ -48,7 +48,7 @@ public class QuoteGrpcMapper {
         this.calendar = calendar;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public QuoteCommand toCommand(QuoteInput input) {
         if (input.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
@@ -68,14 +68,14 @@ public class QuoteGrpcMapper {
         return key;
     }
 
-    /** Un id que no es un UUID no identifica a ninguna cotización: NOT_FOUND. */
+    /** An id that is not a UUID does not identify any quote: NOT_FOUND. */
     public UUID toQuoteId(String value) {
         UUID id = canonicalUuid(value);
         if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, QuoteService.NOT_FOUND);
         return id;
     }
 
-    /** Solo se admiten {@code REJECTED} y {@code OPEN}: los demás estados no los elige el usuario. */
+    /** Only {@code REJECTED} and {@code OPEN} are accepted: the user does not choose the other statuses. */
     public boolean toRejected(ChangeQuoteStatusRequest request) {
         return switch (request.getStatus()) {
             case QUOTE_STATUS_REJECTED -> true;

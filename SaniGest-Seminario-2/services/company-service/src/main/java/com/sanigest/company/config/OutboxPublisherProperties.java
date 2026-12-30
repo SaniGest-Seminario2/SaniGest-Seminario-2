@@ -7,19 +7,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Configuración del publicador del outbox ({@code company.outbox.publisher.*}). Se valida al arrancar: una
- * configuración incoherente impide iniciar el servicio en lugar de publicar con garantías degradadas.
+ * Configuration of the outbox publisher ({@code company.outbox.publisher.*}). It is validated on startup: an
+ * inconsistent configuration prevents starting the service instead of publishing with degraded guarantees.
  *
- * @param enabled         activa el scheduler; con {@code false} los eventos quedan en PENDING (útil en pruebas)
- * @param pollInterval    espera entre el final de una ronda y el inicio de la siguiente (fixed delay)
- * @param batchSize       máximo de eventos reclamados por ronda; nunca supera la capacidad libre
- * @param maxConcurrency  publicaciones simultáneas por instancia (hilos del executor dedicado)
- * @param leaseDuration   validez de una reclamación; al vencer, otro worker puede recuperar el evento
- * @param publishTimeout  espera máxima de la confirmación de Kafka por evento
- * @param maxAttempts     reclamaciones máximas por evento antes de pasar a FAILED
- * @param initialBackoff  espera base del primer reintento
- * @param maxBackoff      espera máxima entre reintentos
- * @param shutdownTimeout espera máxima, al apagar, de las publicaciones en curso
+ * @param enabled         turns the scheduler on; with {@code false} the events stay PENDING (useful in tests)
+ * @param pollInterval    wait between the end of one round and the start of the next (fixed delay)
+ * @param batchSize       maximum events claimed per round; it never exceeds the free capacity
+ * @param maxConcurrency  simultaneous publications per instance (threads of the dedicated executor)
+ * @param leaseDuration   validity of a claim; once it expires, another worker can recover the event
+ * @param publishTimeout  maximum wait for Kafka's confirmation per event
+ * @param maxAttempts     maximum claims per event before moving to FAILED
+ * @param initialBackoff  base wait of the first retry
+ * @param maxBackoff      maximum wait between retries
+ * @param shutdownTimeout maximum wait, on shutdown, for the publications in progress
  */
 @ConfigurationProperties("company.outbox.publisher")
 public record OutboxPublisherProperties(
@@ -58,14 +58,14 @@ public record OutboxPublisherProperties(
         if (maxBackoff.compareTo(initialBackoff) < 0) {
             throw invalid("max-backoff debe ser mayor o igual que initial-backoff");
         }
-        // Se reclama como máximo la capacidad libre y cada evento empieza a publicarse de inmediato, así que el
-        // lease solo debe cubrir una publicación más la actualización de estado: se exige el doble del timeout.
+        // At most the free capacity is claimed and each event starts being published immediately, so the lease
+        // only has to cover one publication plus the status update: twice the timeout is required.
         if (leaseDuration.compareTo(publishTimeout.multipliedBy(2)) < 0) {
             throw invalid("lease-duration debe ser al menos el doble de publish-timeout");
         }
     }
 
-    /** Eventos que pueden reclamarse ahora, dada la capacidad libre del executor. */
+    /** Events that can be claimed now, given the executor's free capacity. */
     public int claimLimit(int freeSlots) {
         return Math.max(0, Math.min(batchSize, freeSlots));
     }

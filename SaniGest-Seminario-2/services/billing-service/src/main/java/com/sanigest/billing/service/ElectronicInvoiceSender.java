@@ -8,7 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Envía a la DGII las facturas pendientes y consulta las que quedaron en proceso. Un fallo no detiene a las demás. */
+/** Sends pending invoices to the DGII and queries the ones left in process. A failure does not stop the others. */
 @Component
 public class ElectronicInvoiceSender {
 
@@ -41,7 +41,7 @@ public class ElectronicInvoiceSender {
             service.record(invoiceId, result);
             log.info("Factura electrónica {}: {}", invoiceId, result.status());
         } catch (RuntimeException e) {
-            // Sin el mensaje: el de un proveedor real podría traer datos fiscales.
+            // Without the message: a real provider's could contain fiscal data.
             log.warn("Factura electrónica {} sin respuesta: {}", invoiceId, e.getClass().getSimpleName());
             postpone(invoiceId);
         }
@@ -51,7 +51,7 @@ public class ElectronicInvoiceSender {
         try {
             service.postpone(invoiceId);
         } catch (RuntimeException e) {
-            // La reserva del intento caduca sola y se reintenta.
+            // The attempt's reservation expires on its own and it is retried.
             log.warn("No se pudo reprogramar la factura electrónica {}: {}", invoiceId, e.getClass().getSimpleName());
         }
     }

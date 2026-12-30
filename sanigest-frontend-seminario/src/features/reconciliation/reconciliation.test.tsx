@@ -21,7 +21,7 @@ import { CONFLICT } from './model/format'
 import { AMOUNT_REQUIRED, BOTH_AMOUNTS, parseStatement } from './model/statementImport'
 import { isTooLong, periodOf } from './model/types'
 
-/** Hoy: 23/12/2026 en Santo Domingo. Banreservas tiene comisiones manuales de importes distintos. */
+/** Today: 23/12/2026 in Santo Domingo. Banreservas has manual fees with different amounts. */
 const NOW = new Date('2026-12-23T15:00:00Z')
 const BANK = accountIdOf(1, 'BANRESERVAS')
 const PATH = `/movements/reconciliation?account=${BANK}&from=2026-12-01&to=2026-12-23`
@@ -61,9 +61,9 @@ function setup(entry = PATH, { permissions = ACCOUNTANT, included = true } = {})
   return { router, user: userEvent.setup() }
 }
 
-/** Las comisiones del banco en diciembre, de la más reciente a la más antigua. */
+/** The bank's fees in December, from most recent to oldest. */
 const fees = () => mockLedger(1).rows.filter((m) => m.account?.id === BANK && m.date >= '2026-12-01').reverse()
-/** Carga líneas en el mock por la API, como si ya se hubieran importado. */
+/** Loads lines into the mock through the API, as if they had already been imported. */
 async function imported(rows: [date: string, description: string, amount: string][]) {
   await fetch(apiUrl(`/companies/1/money-accounts/${BANK}/reconciliation/statement-lines/import`), {
     method: 'POST', headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json' },
@@ -169,7 +169,7 @@ describe('conciliar', () => {
     await user.click(await within(dialog).findByRole('checkbox', { name: new RegExp(first.number) }))
     expect(within(dialog).getByText(/Diferencia: − RD\$/)).toBeTruthy()
     expect(confirm.disabled).toBe(true)
-    // Lo elegido no se pierde al buscar otro.
+    // What was chosen is not lost when searching for another.
     await user.type(within(dialog).getByRole('searchbox'), second.number)
     await waitFor(() => expect(within(dialog).getAllByRole('checkbox')).toHaveLength(2))
     await user.click(within(dialog).getByRole('checkbox', { name: new RegExp(second.number) }))

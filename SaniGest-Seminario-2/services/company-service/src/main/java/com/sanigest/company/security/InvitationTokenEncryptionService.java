@@ -15,12 +15,12 @@ import org.springframework.stereotype.Component;
 import com.sanigest.company.dtos.InvitationEncryptionKey;
 
 /**
- * Cifra el token de invitación con la clave activa (AES-256-GCM, nonce aleatorio por operación y AAD
- * derivado de los metadatos del evento). Company Service solo cifra: el descifrado corresponde al
- * consumidor autorizado, con {@link InvitationTokenCipher#decrypt}.
+ * Encrypts the invitation token with the active key (AES-256-GCM, random nonce per operation and AAD
+ * derived from the event's metadata). Company Service only encrypts: decrypting is up to the authorized
+ * consumer, with {@link InvitationTokenCipher#decrypt}.
  * <p>
- * No registra entradas ni salidas. Un fallo lanza {@link ServiceException} INTERNAL, lo que revierte la
- * transacción de la invitación; nunca se recurre a texto plano.
+ * It logs neither inputs nor outputs. A failure throws {@link ServiceException} INTERNAL, which rolls
+ * back the invitation's transaction; plain text is never used as a fallback.
  */
 @Component
 public class InvitationTokenEncryptionService {

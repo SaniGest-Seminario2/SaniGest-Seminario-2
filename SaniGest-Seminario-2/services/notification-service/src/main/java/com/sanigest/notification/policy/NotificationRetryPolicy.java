@@ -18,44 +18,44 @@ import com.sanigest.notification.enums.MailDeliveryFailure;
 import com.sanigest.notification.exceptions.MailDeliveryException;
 
 /**
- * Clasifica los fallos de una entrega y decide qué hacer con la notificación. Reutiliza las clasificaciones existentes:
- * {@link MailDeliveryFailure.Disposition} (SMTP), {@link RenderingFailure} y {@link DecryptionFailure}.
+ * Classifies a delivery's failures and decides what to do with the notification. It reuses the existing classifications:
+ * {@link MailDeliveryFailure.Disposition} (SMTP), {@link RenderingFailure} and {@link DecryptionFailure}.
  * <p>
- * <b>Backoff</b>: {@code base = min(maxBackoff, initialBackoff · 2^(attempts-1))} con <em>equal jitter</em>: el retardo
- * es uniforme en {@code [base/2, base]}, siempre positivo y nunca mayor que {@code maxBackoff}. Sin desbordamientos:
- * el factor se acota antes de multiplicar. Con la configuración inicial (5 intentos, 5 s, 5 min), antes del jitter:
- * 5 s, 10 s, 20 s, 40 s y, tras el quinto fallo, FAILED.
+ * <b>Backoff</b>: {@code base = min(maxBackoff, initialBackoff · 2^(attempts-1))} with <em>equal jitter</em>: the delay
+ * is uniform in {@code [base/2, base]}, always positive and never greater than {@code maxBackoff}. Without overflows: the
+ * factor is bounded before multiplying. With the initial configuration (5 attempts, 5 s, 5 min), before the jitter: 5 s,
+ * 10 s, 20 s, 40 s and, after the fifth failure, FAILED.
  * <p>
- * {@code attempts} cuenta <b>reclamaciones</b> (incluida la actual), no conexiones SMTP: una reclamación abandonada antes
- * de enviar también consume un intento, y un ciclo nunca lo incrementa dos veces.
+ * {@code attempts} counts <b>claims</b> (including the current one), not SMTP connections: a claim abandoned before
+ * sending also consumes an attempt, and a cycle never increments it twice.
  * <p>
- * El reintento nunca extiende la vigencia: si el próximo intento caería en o después de {@code expiresAt}, la decisión
- * es expirar ahora. Un resultado ambiguo nunca se convierte en EXPIRED ni FAILED: la expiración no oculta que el correo
- * pudo haberse enviado.
+ * A retry never extends the validity: if the next attempt would fall at or after {@code expiresAt}, the decision is to
+ * expire now. An ambiguous result never becomes EXPIRED or FAILED: the expiration does not hide that the email may have
+ * been sent.
  */
 @Component
 public class NotificationRetryPolicy {
 
-    /** Qué sabemos tras el fallo. */
+    /** What we know after the failure. */
     public enum Kind {
-        /** No se envió y otro intento puede funcionar (Mailpit caído, 4xx, clave aún no disponible...). */
+        /** It was not sent and another attempt may work (Mailpit down, 4xx, key not available yet...). */
         RETRYABLE,
-        /** No se envió y repetir no cambiará el resultado (destinatario, plantilla, payload, integridad...). */
+        /** It was not sent and repeating will not change the result (recipient, template, payload, integrity...). */
         PERMANENT,
-        /** El envío empezó y el servidor pudo aceptar el mensaje. */
+        /** Sending started and the server may have accepted the message. */
         AMBIGUOUS,
-        /** La invitación venció antes de enviarse. */
+        /** The invitation expired before being sent. */
         EXPIRED,
-        /** Decisión de configuración (envío deshabilitado): no se envió y no debe consumir intentos. */
+        /** Configuration decision (sending disabled): it was not sent and must not consume attempts. */
         CONFIGURATION,
-        /** La reclamación ya no es la vigente o la notificación cambió de estado: no se modifica nada. */
+        /** The claim is no longer the current one or the notification changed status: nothing is modified. */
         STALE
     }
 
-    /** Fase en que ocurrió un error no clasificado. */
+    /** Phase in which an unclassified error occurred. */
     public enum Phase { BEFORE_DELIVERY, DURING_DELIVERY }
 
-    /** Fallo clasificado; {@code code} es un código acotado, sin mensajes de excepción. */
+    /** Classified failure; {@code code} is a bounded code, without exception messages. */
     public record Classification(Kind kind, String code) {
         public Classification {
             Objects.requireNonNull(kind, "kind");
@@ -67,19 +67,19 @@ public class NotificationRetryPolicy {
         String code();
     }
 
-    /** PROCESSING → PENDING en {@code nextAttemptAt}. {@code refundAttempt}: devolver el intento consumido. */
+    /** PROCESSING → PENDING at {@code nextAttemptAt}. {@code refundAttempt}: give back the consumed attempt. */
     public record Retry(Instant nextAttemptAt, Duration delay, String code, boolean refundAttempt) implements Decision {}
 
     /** PROCESSING → FAILED. */
     public record Fail(String code) implements Decision {}
 
-    /** PROCESSING → EXPIRED (sin entrega externa ambigua). */
+    /** PROCESSING → EXPIRED (without an ambiguous external delivery). */
     public record Expire(String code) implements Decision {}
 
     /** PROCESSING → DELIVERY_UNKNOWN. */
     public record Unknown(String code) implements Decision {}
 
-    /** Reclamación obsoleta: no se escribe nada. */
+    /** Stale claim: nothing is written. */
     public record Discard(String code) implements Decision {}
 
     public static final String MAX_ATTEMPTS_EXCEEDED = "MAX_ATTEMPTS_EXCEEDED";
@@ -97,7 +97,7 @@ public class NotificationRetryPolicy {
         this(properties, () -> ThreadLocalRandom.current().nextDouble());
     }
 
-    /** @param random valores en {@code [0, 1)}; las pruebas lo fijan para obtener resultados deterministas */
+    /** @param random values in {@code [0, 1)}; the tests fix it to get deterministic results */
     public NotificationRetryPolicy(NotificationDeliveryProperties properties, DoubleSupplier random) {
         Objects.requireNonNull(properties, "properties");
         this.initialBackoff = properties.initialBackoff();
@@ -112,10 +112,10 @@ public class NotificationRetryPolicy {
     }
 
     /**
-     * @param attempts  reclamaciones contadas, incluida la actual
-     * @param error     fallo clasificado
-     * @param now       instante de la decisión
-     * @param expiresAt vigencia original, o {@code null}
+     * @param attempts  claims counted, including the current one
+     * @param error     classified failure
+     * @param now       instant of the decision
+     * @param expiresAt original validity, or {@code null}
      */
     public Decision decide(int attempts, Classification error, Instant now, Instant expiresAt) {
         Objects.requireNonNull(error, "error");
@@ -144,7 +144,7 @@ public class NotificationRetryPolicy {
         Duration delay = jitter(backoff(attempts));
         Instant next = now.plus(delay);
         if (expireIfLate && expiresBefore(next, expiresAt)) {
-            // Programar un intento que ya no podría enviarse sería trabajo inútil.
+            // Scheduling an attempt that could no longer be sent would be useless work.
             return new Expire(EXPIRES_BEFORE_RETRY);
         }
         return new Retry(next, delay, code, false);
@@ -154,7 +154,7 @@ public class NotificationRetryPolicy {
         return expiresAt != null && !next.isBefore(expiresAt);
     }
 
-    /** Espera exponencial sin jitter, acotada y sin desbordamiento. */
+    /** Exponential backoff without jitter, bounded and without overflow. */
     public Duration backoff(int attempts) {
         if (attempts < 1) {
             throw new IllegalArgumentException("attempts debe ser al menos 1");
@@ -172,7 +172,7 @@ public class NotificationRetryPolicy {
         return Duration.ofMillis(Math.min(maxMillis, initialMillis * factor));
     }
 
-    /** Uniforme en {@code [base/2, base]}, mínimo 1 ms. */
+    /** Uniform in {@code [base/2, base]}, at least 1 ms. */
     Duration jitter(Duration base) {
         long baseMillis = Math.max(1, base.toMillis());
         long half = baseMillis / 2;
@@ -182,8 +182,8 @@ public class NotificationRetryPolicy {
     }
 
     /**
-     * Clasifica un fallo. Las excepciones controladas del servicio conservan su clasificación; cualquier otra depende
-     * de la fase: antes de iniciar SMTP es recuperable (nada salió del proceso); durante el envío es ambigua.
+     * Classifies a failure. The service's controlled exceptions keep their classification; any other depends on the
+     * phase: before starting SMTP it is recoverable (nothing left the process); during sending it is ambiguous.
      */
     public Classification classify(Throwable error, Phase phase) {
         Objects.requireNonNull(error, "error");
@@ -208,8 +208,8 @@ public class NotificationRetryPolicy {
             case TRANSIENT -> new Classification(Kind.RETRYABLE, failure.name());
             case PERMANENT -> new Classification(Kind.PERMANENT, failure.name());
             case UNKNOWN -> new Classification(Kind.AMBIGUOUS, failure.name());
-            // Envío deshabilitado: decisión de configuración, no fallo de la notificación. Un destino no autorizado o
-            // credenciales rechazadas son configuración SMTP inválida: permanentes, nunca se prueba otro servidor.
+            // Sending disabled: a configuration decision, not a failure of the notification. An unauthorized target
+            // or rejected credentials are invalid SMTP configuration: permanent, another server is never tried.
             case CONFIGURATION -> failure == MailDeliveryFailure.MAIL_DISABLED
                 ? new Classification(Kind.CONFIGURATION, failure.name())
                 : new Classification(Kind.PERMANENT, failure.name());

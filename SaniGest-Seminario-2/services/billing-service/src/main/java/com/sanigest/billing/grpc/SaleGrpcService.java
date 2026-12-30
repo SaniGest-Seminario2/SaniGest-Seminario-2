@@ -22,8 +22,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Capa de entrada gRPC de ventas (solo lectura). El JWT y el servicio llamante ya fueron validados por los
- * interceptores; aquí se reenvía ese JWT a Company Service. El texto de búsqueda e importes nunca se registran.
+ * gRPC entry layer of sales (read-only). The interceptors already validated the JWT and the calling service;
+ * here that JWT is forwarded to Company Service. The search text and amounts are never logged.
  */
 @Component
 public class SaleGrpcService extends SaleServiceGrpc.SaleServiceImplBase {

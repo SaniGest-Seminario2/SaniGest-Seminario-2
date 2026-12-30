@@ -14,13 +14,13 @@ import org.springframework.stereotype.Component;
 import com.sanigest.company.dtos.InvitationEncryptionKey;
 
 /**
- * Clave única tomada de {@code company.invitation.encryption.*} (variables de entorno o secretos montados).
- * Se valida al arrancar: sin una clave Base64 de exactamente 32 bytes y un {@code keyId} válido, el
- * servicio no arranca. Nunca se genera una clave automáticamente (los eventos ya guardados quedarían
- * indescifrables) ni se recurre a texto plano.
+ * Single key taken from {@code company.invitation.encryption.*} (environment variables or mounted secrets).
+ * It is validated on startup: without a Base64 key of exactly 32 bytes and a valid {@code keyId}, the service
+ * does not start. A key is never generated automatically (the already stored events could not be decrypted),
+ * nor is plain text used as a fallback.
  * <p>
- * Apta para desarrollo local. En producción debe sustituirse por un gestor de secretos con control de acceso,
- * auditoría y rotación (ver docs/company-outbox.md).
+ * Suitable for local development. In production it must be replaced by a secrets manager with access control,
+ * auditing and rotation (see docs/company-outbox.md).
  */
 @Component
 public class ConfiguredInvitationEncryptionKeyProvider implements InvitationEncryptionKeyProvider {
@@ -43,7 +43,7 @@ public class ConfiguredInvitationEncryptionKeyProvider implements InvitationEncr
         try {
             material = Base64.getDecoder().decode(encoded.strip());
         } catch (IllegalArgumentException e) {
-            // Sin el valor ni la causa: podrían contener parte de la clave.
+            // Without the value or the cause: they could contain part of the key.
             throw new IllegalStateException("INVITATION_ENCRYPTION_KEY no es Base64 válido");
         }
         try {

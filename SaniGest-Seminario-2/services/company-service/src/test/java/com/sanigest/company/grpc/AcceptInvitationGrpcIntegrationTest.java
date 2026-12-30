@@ -87,14 +87,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * AcceptInvitation de extremo a extremo dentro de Company Service, contra PostgreSQL real:
- * {@link CompanyServiceClient} compartido → servidor gRPC con {@link GrpcAuthenticationInterceptor} →
- * {@link CompanyGrpcService} → {@link CompanyInvitationFacade} → {@link CurrentUserResolver} real (gRPC a un User
- * Service simulado con el JWT original) → {@link AcceptInvitationService}.
+ * AcceptInvitation end to end within Company Service, against a real PostgreSQL:
+ * shared {@link CompanyServiceClient} → gRPC server with {@link GrpcAuthenticationInterceptor} →
+ * {@link CompanyGrpcService} → {@link CompanyInvitationFacade} → real {@link CurrentUserResolver} (gRPC to a
+ * simulated User Service with the original JWT) → {@link AcceptInvitationService}.
  * <p>
- * No hay Kafka, Notification Service ni SMTP en esta prueba: la aceptación no depende de ellos (solo registra el
- * evento de cierre en el outbox, en su misma transacción). Los tokens son
- * sintéticos y solo existen en memoria durante la prueba.
+ * There is no Kafka, Notification Service or SMTP in this test: the acceptance does not depend on them (it only
+ * records the closing event in the outbox, in its same transaction). The tokens are
+ * synthetic and only exist in memory during the test.
  */
 @Testcontainers
 @DataJpaTest(properties = {
@@ -103,7 +103,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     com.sanigest.company.service.InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-// La aceptación registra en el outbox (misma transacción) el cierre de la invitación: company.invitation.closed.
+// The acceptance records in the outbox (same transaction) the invitation's closing: company.invitation.closed.
 @Import({AcceptInvitationService.class, com.sanigest.company.service.AuditTrail.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class,
     InvitationTokenGenerator.class, ClockConfig.class, com.sanigest.company.config.InvitationConfig.class,
     com.sanigest.company.service.InvitationDeliveryOutbox.class,
@@ -132,9 +132,9 @@ class AcceptInvitationGrpcIntegrationTest {
     @Autowired private CompanyInvitationRepository invitations;
     @Autowired private JdbcTemplate jdbc;
 
-    /** Token de acceso → perfil que User Service devuelve para él. */
+    /** Access token → profile that User Service returns for it. */
     private final Map<String, UserResponse> users = new ConcurrentHashMap<>();
-    /** Token de acceso → correo del claim {@code email} cuando difiere del perfil (proyección desactualizada). */
+    /** Access token → email of the {@code email} claim when it differs from the profile (outdated projection). */
     private final Map<String, String> tokenEmailOverride = new ConcurrentHashMap<>();
     private final AtomicReference<Status> userServiceFailure = new AtomicReference<>();
     private final List<AutoCloseable> resources = new ArrayList<>();
@@ -202,13 +202,13 @@ class AcceptInvitationGrpcIntegrationTest {
         assertEquals("ACCOUNTANT", membership.get("role"));
         assertEquals("ACTIVE", membership.get("status"));
 
-        // RBAC después del commit, según el rol real.
+        // RBAC after the commit, according to the real role.
         assertTrue(authorization.hasPermission(company.getId(), recipient.id, CompanyPermission.COMPANY_READ));
         assertTrue(authorization.hasPermission(company.getId(), recipient.id, CompanyPermission.FINANCE_MANAGE));
         assertFalse(authorization.hasPermission(company.getId(), recipient.id, CompanyPermission.MEMBERS_INVITE));
         assertFalse(authorization.hasPermission(company.getId(), recipient.id, CompanyPermission.COMPANY_OWNERSHIP_TRANSFER));
 
-        // La membresía OWNER no cambia y no se publica nada.
+        // The OWNER membership does not change and nothing is published.
         assertEquals("OWNER", roleOf(company, owner));
         assertEquals(eventsBefore + 1, outboxCount(), "Aceptar registra solo el cierre de la invitación");
         assertEquals("company.invitation.closed", jdbc.queryForObject(
@@ -218,7 +218,7 @@ class AcceptInvitationGrpcIntegrationTest {
             Integer.class), "El cierre no lleva correo ni token");
     }
 
-    // --- TC-02 / TC-03 / inexistente: mismo error, sin efectos ---
+    // --- TC-02 / TC-03 / nonexistent: same error, no effects ---
 
     @Test
     void tc02_tc03_wrongTokenWrongRecipientAndUnknownInvitationAreIndistinguishable() throws Exception {
@@ -243,7 +243,7 @@ class AcceptInvitationGrpcIntegrationTest {
         assertFalse(authorization.hasPermission(company.getId(), intruder.id, CompanyPermission.COMPANY_READ));
     }
 
-    // --- Sin token (desde "mis invitaciones"): autoriza el correo verificado ---
+    // --- Without a token (from "mis invitaciones"): the verified email authorizes ---
 
     @Test
     void withoutTokenOnlyTheVerifiedRecipientAcceptsAndReplayIsIdempotent() throws Exception {
@@ -312,7 +312,7 @@ class AcceptInvitationGrpcIntegrationTest {
         var company = companyOwnedBy(owner);
         var invitation = pendingInvitation(company, owner, "nuevo@example.com", CompanyRole.VIEWER);
         String token = "no-profile-" + UUID.randomUUID();
-        users.put(token, UserResponse.getDefaultInstance()); // JWT válido, sin perfil (no hay Lazy Provisioning aquí)
+        users.put(token, UserResponse.getDefaultInstance()); // Valid JWT, without a profile (there is no Lazy Provisioning here)
         tokenEmailOverride.put(token, "nuevo@example.com");
 
         assertEquals(Status.Code.NOT_FOUND, failure(token, invitation.id, invitation.token).getCode());
@@ -337,7 +337,7 @@ class AcceptInvitationGrpcIntegrationTest {
         assertPending(expired.getId());
 
         String revokedToken = randomToken();
-        // Guardada ya como REVOKED: el índice único parcial solo aplica a PENDING.
+        // Already saved as REVOKED: the partial unique index only applies to PENDING.
         var revoked = new CompanyInvitation(company, recipient.email, CompanyRole.VIEWER,
             tokenGenerator.hash(revokedToken), owner.id, now, now.plus(1, ChronoUnit.DAYS));
         revoked.markRevoked(owner.id, now);
@@ -349,7 +349,7 @@ class AcceptInvitationGrpcIntegrationTest {
         assertEquals(1, membershipCount(company));
     }
 
-    // --- TC-07 / resiliencia TC-05 ---
+    // --- TC-07 / resilience TC-05 ---
 
     @Test
     void tc07_repeatedAcceptanceIsIdempotentWithoutNewEffects() throws Exception {
@@ -358,7 +358,7 @@ class AcceptInvitationGrpcIntegrationTest {
         var recipient = user("accountant");
         var invitation = pendingInvitation(company, owner, recipient.email, CompanyRole.ACCOUNTANT);
 
-        var first = accept(recipient.token, invitation.id, invitation.token); // "se pierde" la respuesta
+        var first = accept(recipient.token, invitation.id, invitation.token); // the response "gets lost"
         var updatedAt = jdbc.queryForObject("SELECT updated_at FROM company_invitations WHERE id = ?", Object.class, invitation.id);
         var second = accept(recipient.token, invitation.id, invitation.token);
 
@@ -467,7 +467,7 @@ class AcceptInvitationGrpcIntegrationTest {
         assertPending(forActive.id);
     }
 
-    // --- Múltiples empresas ---
+    // --- Multiple companies ---
 
     @Test
     void existingUserJoinsASecondCompanyKeepingTheSameIdentityAndIsolation() throws Exception {
@@ -488,7 +488,7 @@ class AcceptInvitationGrpcIntegrationTest {
             "Los permisos no cruzan empresas");
     }
 
-    // --- Resiliencia TC-04 ---
+    // --- Resilience TC-04 ---
 
     @Test
     void userServiceUnavailableLeavesTheInvitationUntouched() {
@@ -506,7 +506,7 @@ class AcceptInvitationGrpcIntegrationTest {
         assertEquals(1, membershipCount(company));
     }
 
-    // --- Utilidades ---
+    // --- Utilities ---
 
     private record TestUser(UUID id, String token, String email) {}
 
@@ -604,7 +604,7 @@ class AcceptInvitationGrpcIntegrationTest {
         return Instant.ofEpochSecond(timestamp.getSeconds(), timestamp.getNanos());
     }
 
-    /** Decodificador simulado: claims {@code email}/{@code email_verified} como los emitiría Keycloak. */
+    /** Simulated decoder: {@code email}/{@code email_verified} claims as Keycloak would issue them. */
     private JwtDecoder decoder() {
         var decoder = mock(JwtDecoder.class);
         when(decoder.decode(org.mockito.ArgumentMatchers.anyString())).thenAnswer(invocation -> {

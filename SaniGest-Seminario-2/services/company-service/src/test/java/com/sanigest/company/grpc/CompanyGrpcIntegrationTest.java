@@ -119,7 +119,7 @@ class CompanyGrpcIntegrationTest {
                 assertNotEquals("owner-123", created.getOwnerId(), "No debe usar el subject de Keycloak");
                 var captured = org.mockito.ArgumentCaptor.forClass(CompanyRequest.class);
                 verify(service).create(captured.capture(), eq(INTERNAL_ID));
-                // Las solicitudes inválidas se rechazan antes de consultar User Service.
+                // Invalid requests are rejected before querying User Service.
                 verify(resolver, times(1)).resolve();
                 assertEquals("Acme", captured.getValue().legalName());
                 assertEquals("", captured.getValue().address());

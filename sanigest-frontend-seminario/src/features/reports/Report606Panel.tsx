@@ -27,7 +27,7 @@ export const REPORT_606 = '606'
 
 const KIND_LABELS = { NOTE: t('kind606_NOTE'), WITHHOLDING: t('kind606_WITHHOLDING') } as const
 
-/** Los importes que trae la fila, uno por renglón. */
+/** The amounts the row carries, one per line. */
 const parts = (r: Row606, names: typeof ADDED_TAXES | typeof ITBIS_PARTS) => names.filter((t) => toCents(r.taxes[t.name]) > 0n)
   .map((t) => <small key={t.name} className={styles.detail}>{t.short}: {formatMoneyAmount(r.taxes[t.name])}</small>)
 
@@ -72,7 +72,7 @@ const WITHHELD: readonly Column<Withheld606>[] = [
   { key: 'amount', header: t('withheld'), align: 'end', render: (w) => formatMoney(w.amount) },
 ]
 
-/** Requiere también `PURCHASES_READ` y `EXPENSES_READ`. */
+/** It also requires `PURCHASES_READ` and `EXPENSES_READ`. */
 export function Report606Panel({ companyId }: { companyId: number }) {
   const [month, selectMonth] = useReportMonth()
   const query = useGetReport606Query({ companyId, month }, { refetchOnMountOrArgChange: true })
@@ -92,7 +92,7 @@ function Report({ companyId, report }: { companyId: number; report: Report606 })
   const { month, rows, totals, excluded, drafts, withheld } = report
   const problems = rows.filter((r) => r.problems.length > 0)
   const ready = rows.length - problems.length
-  // Un mes puede ser negativo si solo tiene notas de crédito.
+  // A month can be negative if it only has credit notes.
   const advance = advanceOf(totals.itbis, totals.taxes)
   return (
     <>

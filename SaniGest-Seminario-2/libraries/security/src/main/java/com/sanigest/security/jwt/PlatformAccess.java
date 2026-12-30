@@ -7,13 +7,13 @@ import java.util.Optional;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
- * Acceso al panel de plataforma, solo para los dueños de SaniGest (docs/platform-panel.md). Se decide con dos claims del
- * access token ya validado:
+ * Access to the platform panel, only for SaniGest's owners (docs/platform-panel.md). It is decided with two claims of
+ * the already validated access token:
  * <ul>
- *   <li>{@code realm_access.roles} contiene {@code PLATFORM_ADMIN}: se asigna a mano en Keycloak; ninguna empresa ni
- *       invitación lo concede.</li>
- *   <li>{@code amr} contiene {@code otp}: esta sesión pasó por el código de verificación. Tener la verificación en dos
- *       pasos configurada no basta.</li>
+ *   <li>{@code realm_access.roles} contains {@code PLATFORM_ADMIN}: assigned by hand in Keycloak; no company or
+ *       invitation grants it.</li>
+ *   <li>{@code amr} contains {@code otp}: this session went through the verification code. Having two-step
+ *       verification set up is not enough.</li>
  * </ul>
  */
 public final class PlatformAccess {
@@ -27,7 +27,7 @@ public final class PlatformAccess {
 
     private PlatformAccess() {}
 
-    /** Motivo por el que se niega el acceso; vacío si se concede. Un claim ausente o con otra forma lo niega. */
+    /** Reason access is denied; empty if it is granted. A claim that is absent or has another shape denies it. */
     public static Optional<String> denial(Jwt jwt) {
         if (!isPlatformAccount(jwt)) {
             return Optional.of(DENIED);
@@ -35,7 +35,7 @@ public final class PlatformAccess {
         return contains(jwt.getClaim("amr"), SECOND_FACTOR) ? Optional.empty() : Optional.of(SECOND_FACTOR_REQUIRED);
     }
 
-    /** La cuenta es de SaniGest, aunque esta sesión no pueda abrir el panel. Esas cuentas no registran empresas. */
+    /** The account belongs to SaniGest, even if this session cannot open the panel. Those accounts do not register companies. */
     public static boolean isPlatformAccount(Jwt jwt) {
         return jwt.getClaim("realm_access") instanceof Map<?, ?> access && contains(access.get("roles"), ROLE);
     }

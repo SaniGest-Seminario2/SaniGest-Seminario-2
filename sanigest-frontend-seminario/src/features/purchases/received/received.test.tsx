@@ -157,7 +157,7 @@ describe('facturas recibidas', () => {
     const ncf = await screen.findByLabelText(/NCF o e-NCF/) as HTMLInputElement
     expect(ncf.value).toBe('E310000000042')
     expect(ncf.readOnly).toBe(true)
-    // Compra: cada línea dice qué trae la factura y falta elegir el producto.
+    // Purchase: each line says what the invoice carries and the product is still to be chosen.
     expect(screen.getByText('En la factura: Resma de papel')).toBeTruthy()
     expect((screen.getAllByLabelText(/Costo unitario/)[1] as HTMLInputElement).value).toBe('3,450.00')
 

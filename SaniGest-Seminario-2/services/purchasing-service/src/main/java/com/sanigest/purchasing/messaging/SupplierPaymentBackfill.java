@@ -18,9 +18,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Carga inicial: al arrancar registra en el outbox los pagos y las compras de contado que aún no tienen evento (los
- * anteriores a {@link SupplierPaymentOutbox}). Uno nuevo guarda su evento en la misma transacción, así que después de la primera
- * vez no encuentra nada. Un fallo no impide arrancar: se reintenta en el siguiente arranque.
+ * Initial load: on startup it records in the outbox the payments and the cash purchases that have no event yet (those from
+ * before {@link SupplierPaymentOutbox}). A new one stores its event in the same transaction, so after the first time it finds
+ * nothing. A failure does not prevent startup: it is retried on the next startup.
  */
 @Component
 public class SupplierPaymentBackfill {
@@ -52,7 +52,7 @@ public class SupplierPaymentBackfill {
         }
     }
 
-    /** Por lotes, cada uno en su transacción. Devuelve cuántos registró. */
+    /** In batches, each one in its own transaction. Returns how many it recorded. */
     public int run() {
         return run(this::payments) + run(this::cashPurchases);
     }

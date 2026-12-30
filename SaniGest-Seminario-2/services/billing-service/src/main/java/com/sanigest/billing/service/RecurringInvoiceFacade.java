@@ -25,9 +25,9 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 /**
- * Casos de uso de facturas recurrentes: autorización, cliente y catálogo <b>fuera</b> de la transacción, y después
- * {@link RecurringInvoiceService}. Lectura {@code INVOICES_READ}; escritura {@code INVOICES_CREATE}. Los borradores los crea
- * {@link RecurringInvoiceScheduler} sin usuario: por eso el precio se fija aquí, al guardar.
+ * Recurring invoice use cases: authorization, customer and catalog <b>outside</b> the transaction, and then
+ * {@link RecurringInvoiceService}. Reading {@code INVOICES_READ}; writing {@code INVOICES_CREATE}.
+ * {@link RecurringInvoiceScheduler} creates the drafts without a user: that is why the price is set here, when saving.
  */
 @Component
 public class RecurringInvoiceFacade {
@@ -94,7 +94,7 @@ public class RecurringInvoiceFacade {
         permissions.requirePermission(companyId, BillingPermission.INVOICES_CREATE.name(), authorization);
     }
 
-    /** @param values los campos con el precio del catálogo en cada línea */
+    /** @param values the fields with the catalog's price on each line */
     private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> items, RecurringInvoiceCommand values) {}
 
     private References references(RecurringInvoiceCommand values, String authorization) {
@@ -104,7 +104,7 @@ public class RecurringInvoiceFacade {
         if (values.nextDate().isBefore(calendar.today())) errors.reject("nextDate", QuoteFacade.PAST_DATE);
         SaleReferences.throwIfInvalid(errors);
 
-        // Como en la factura: el precio no lo decide quien factura; para rebajar está el descuento.
+        // As in the invoice: whoever invoices does not decide the price; the discount is there to lower it.
         var priced = values.withLines(InvoiceLineCommand.withUnitPrices(values.lines(), SaleReferences.prices(items)));
         RecurringInvoicePolicy.validate(priced, errors);
         SaleReferences.throwIfInvalid(errors);

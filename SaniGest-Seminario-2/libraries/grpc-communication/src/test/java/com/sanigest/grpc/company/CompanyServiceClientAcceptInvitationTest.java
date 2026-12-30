@@ -33,12 +33,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** AcceptInvitation contra un servidor gRPC local: metadata, token intacto, deadline, cancelación y sin reintentos. */
+/** AcceptInvitation against a local gRPC server: metadata, untouched token, deadline, cancellation and no retries. */
 class CompanyServiceClientAcceptInvitationTest {
 
     private static final Metadata.Key<String> AUTHORIZATION =
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
-    /** Token sintético con el formato generado (43 caracteres Base64 URL-safe, mayúsculas, '-' y '_'). */
+    /** Synthetic token with the generated format (43 URL-safe Base64 characters, uppercase, '-' and '_'). */
     private static final String TOKEN = "Ab-_0123456789abcdefghijklmnopqrstuvwxyzABC";
     private static final String INVITATION_ID = "7b52d0d8-13dc-40a3-a227-784ce970de01";
 

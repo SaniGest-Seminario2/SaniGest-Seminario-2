@@ -38,8 +38,8 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Cotizaciones de una empresa: como {@link InvoiceGatewayController}, solo valida la forma y reenvía a Billing Service, que
- * exige {@code INVOICES_READ} (lectura) o {@code INVOICES_CREATE} (escritura). Ver docs/quote-api.md.
+ * A company's quotes: like {@link InvoiceGatewayController}, it only validates the form and forwards to Billing Service,
+ * which requires {@code INVOICES_READ} (reading) or {@code INVOICES_CREATE} (writing). See docs/quote-api.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/quotes")
@@ -54,7 +54,7 @@ public class QuoteGatewayController {
         this.client = client;
     }
 
-    /** Listado paginado. Filtros: {@code search} (número o cliente) y {@code status} (OPEN, EXPIRED, REJECTED, INVOICED). */
+    /** Paginated list. Filters: {@code search} (number or customer) and {@code status} (OPEN, EXPIRED, REJECTED, INVOICED). */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -101,7 +101,7 @@ public class QuoteGatewayController {
             HttpStatus.OK, "Cotización obtenida", QuoteRestMapper::detail);
     }
 
-    /** Exige {@code Idempotency-Key}: repetirla con la misma clave devuelve la cotización ya creada. */
+    /** It requires {@code Idempotency-Key}: repeating it with the same key returns the already created quote. */
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -127,7 +127,7 @@ public class QuoteGatewayController {
         });
     }
 
-    /** El cuerpo del alta más {@code version}. 409 si no es la vigente o si está rechazada o facturada. */
+    /** The creation body plus {@code version}. 409 if it is not the current one or if it is rejected or invoiced. */
     @PutMapping("/{quoteId}")
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("quoteId") String quoteId,
@@ -151,7 +151,7 @@ public class QuoteGatewayController {
         });
     }
 
-    /** {@code status: REJECTED} si el cliente la rechazó, {@code OPEN} para reabrirla; más {@code version}. */
+    /** {@code status: REJECTED} if the customer rejected it, {@code OPEN} to reopen it; plus {@code version}. */
     @PutMapping("/{quoteId}/status")
     public Mono<ResponseEntity<ApiResponse<?>>> changeStatus(@PathVariable("companyId") String companyId,
             @PathVariable("quoteId") String quoteId,
@@ -179,8 +179,8 @@ public class QuoteGatewayController {
     }
 
     /**
-     * Crea el borrador de factura ({@code version} en el cuerpo) y responde la cotización con {@code invoice}. Repetirla
-     * devuelve la misma factura. 409 si venció, fue rechazada o cambió.
+     * Creates the invoice draft ({@code version} in the body) and answers with the quote and its {@code invoice}.
+     * Repeating it returns the same invoice. 409 if it expired, was rejected or changed.
      */
     @PostMapping("/{quoteId}/invoice")
     public Mono<ResponseEntity<ApiResponse<?>>> convert(@PathVariable("companyId") String companyId,

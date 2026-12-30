@@ -65,9 +65,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Traduce entre el contrato gRPC de cuentas por pagar y el dominio, con las mismas reglas de forma que
- * {@link PurchaseGrpcMapper} (UUID canónico, fechas AAAA-MM-DD, decimales sin signo ni exponente, enums con prefijo) y
- * después {@link SupplierPaymentPolicy}. Un único INVALID_ARGUMENT con todos los errores ({@code campo: mensaje; ...}).
+ * Translates between the accounts payable gRPC contract and the domain, with the same form rules as
+ * {@link PurchaseGrpcMapper} (canonical UUID, YYYY-MM-DD dates, decimals without sign or exponent, enums with a prefix)
+ * and then {@link SupplierPaymentPolicy}. A single INVALID_ARGUMENT with all the errors ({@code campo: mensaje; ...}).
  */
 @Component
 public class PayableGrpcMapper {
@@ -89,7 +89,7 @@ public class PayableGrpcMapper {
         this.calendar = calendar;
     }
 
-    /** "Hoy" se fija aquí, una vez por solicitud: el mismo para filtrar, sumar y calcular {@code days_overdue}. */
+    /** "Today" is fixed here, once per request: the same one for filtering, adding up and calculating {@code days_overdue}. */
     public PayableQuery toQuery(ListPayablesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
@@ -115,7 +115,7 @@ public class PayableGrpcMapper {
         return query;
     }
 
-    /** @throws ServiceException NOT_FOUND si el id no es un UUID; INVALID_ARGUMENT con {@code campo: mensaje; ...} */
+    /** @throws ServiceException NOT_FOUND if the id is not a UUID; INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public RegisterSupplierPaymentCommand toCommand(RegisterSupplierPaymentRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         UUID purchaseId = toPurchaseId(request.getPurchaseId());
@@ -135,7 +135,7 @@ public class PayableGrpcMapper {
         return command;
     }
 
-    /** @throws ServiceException INVALID_ARGUMENT con {@code rows[i].campo: mensaje; ...} */
+    /** @throws ServiceException INVALID_ARGUMENT with {@code rows[i].campo: mensaje; ...} */
     public List<OpeningPayable> toOpeningPayables(ImportOpeningPayablesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         return ImportRows.map(request.getRowsList(), row -> {
@@ -164,7 +164,7 @@ public class PayableGrpcMapper {
         return toPurchaseId(request.getPurchaseId());
     }
 
-    /** Un id que no es un UUID canónico no identifica a ninguna cuenta: NOT_FOUND. */
+    /** An id that is not a canonical UUID does not identify any receivable: NOT_FOUND. */
     UUID toPurchaseId(String value) {
         var errors = new ValidationErrors();
         UUID id = value == null || value.isBlank() ? null : uuid(value, "purchaseId", errors);
@@ -172,7 +172,7 @@ public class PayableGrpcMapper {
         return id;
     }
 
-    /** Mismas reglas de página que el listado; sin más filtros: las cuentas abiertas. */
+    /** Same page rules as the list; without other filters: the open receivables. */
     public PayableQuery toQuery(ListPayablesBySupplierRequest request) {
         return toQuery(ListPayablesRequest.newBuilder().setCompanyId(request.getCompanyId()).setPage(request.getPage())
             .setSize(request.getSize()).build());

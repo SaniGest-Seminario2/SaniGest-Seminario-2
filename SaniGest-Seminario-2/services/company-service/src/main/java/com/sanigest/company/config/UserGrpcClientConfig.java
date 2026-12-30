@@ -17,9 +17,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 /**
- * Cliente gRPC hacia User Service. Un único canal por aplicación, cerrado al apagarla. Cada llamada lleva la
- * credencial client credentials de Company Service ({@code x-service-authorization}) y el JWT del usuario.
- * Transporte según {@code sanigest.grpc.tls}.
+ * gRPC client to User Service. A single channel per application, closed when it shuts down. Each call
+ * carries Company Service's client credentials ({@code x-service-authorization}) and the user's JWT.
+ * Transport according to {@code sanigest.grpc.tls}.
  */
 @Configuration
 @Import(ServiceClientCredentialsConfig.class)

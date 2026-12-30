@@ -6,11 +6,11 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('common')
 
-/** Con `when`, pide confirmación antes de salir de la ruta: "Cancelar", el menú, atrás o cambiar de empresa. */
+/** With `when`, it asks for confirmation before leaving the route: "Cancelar", the menu, back or changing company. */
 export function UnsavedChangesDialog({ when }: { when: boolean }) {
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
     when && currentLocation.pathname !== nextLocation.pathname && !isLeaveConfirmed(nextLocation.state))
-  // Acción pendiente que no es una navegación (cambiar de empresa).
+  // Pending action that is not a navigation (changing company).
   const [pending, setPending] = useState<(() => void) | null>(null)
 
   useEffect(() => {

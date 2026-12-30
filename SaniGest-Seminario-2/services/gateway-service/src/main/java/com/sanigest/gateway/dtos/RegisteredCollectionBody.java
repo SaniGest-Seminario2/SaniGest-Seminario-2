@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-/** Respuesta del cobro en caja: el cobro, la factura y el turno después de aplicarlo. */
+/** Response of the register collection: the collection, the invoice and the shift after applying it. */
 public record RegisteredCollectionBody(CashCollectionBody collection, Invoice invoice, Session session) {
 
     public record Invoice(String balance, String paymentStatus, long invoiceVersion) {}

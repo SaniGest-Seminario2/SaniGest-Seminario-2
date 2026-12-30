@@ -18,9 +18,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Registra en el outbox, dentro de la transacción que registra el documento, la compra para analítica
- * ({@link PurchaseRecordedEvent}). A diferencia de {@link PurchaseStockOutbox}, cuenta todo documento registrado:
- * compras con cualquier recepción, gastos y activos.
+ * Records in the outbox, within the transaction that registers the document, the purchase for analytics
+ * ({@link PurchaseRecordedEvent}). Unlike {@link PurchaseStockOutbox}, it counts every registered document:
+ * purchases with any reception status, expenses and assets.
  */
 @Component
 public class PurchaseRecordedOutbox {
@@ -36,7 +36,7 @@ public class PurchaseRecordedOutbox {
         this.topic = topic;
     }
 
-    /** Llamar dentro de la transacción en la que {@code purchase} pasa a registrada, después del flush. */
+    /** Call within the transaction in which {@code purchase} becomes registered, after the flush. */
     public void registered(Purchase purchase) {
         if (purchase.getStatus() != PurchaseStatus.REGISTERED) {
             throw new IllegalStateException("Solo se publica un documento registrado");
@@ -57,7 +57,7 @@ public class PurchaseRecordedOutbox {
             PurchaseRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
     }
 
-    /** Llamar dentro de la transacción que registra {@code note}. */
+    /** Call within the transaction that records {@code note}. */
     public void noted(SupplierNote note, Purchase purchase) {
         var event = SupplierNoteRecordedEvent.of(clock.instant(), new SupplierNoteRecordedEvent.Data(note.getId(),
             purchase.getId(), note.getCompanyId(), note.getNumber(),

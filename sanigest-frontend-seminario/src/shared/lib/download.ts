@@ -1,4 +1,4 @@
-/** Guarda un archivo en el equipo con ese nombre, sin abrirlo en el navegador. */
+/** Saves a file on the computer with that name, without opening it in the browser. */
 export function downloadFile(filename: string, content: Blob): void {
   const url = URL.createObjectURL(content)
   const link = document.createElement('a')

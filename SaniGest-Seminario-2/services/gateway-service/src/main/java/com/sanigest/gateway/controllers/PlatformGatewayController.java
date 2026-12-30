@@ -47,9 +47,9 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Panel de plataforma, solo para los dueños de SaniGest (docs/platform-panel.md). Company Service y Billing Service
- * exigen el rol {@code PLATFORM_ADMIN} y la verificación en dos pasos, y Company Service anota cada acceso. Las facturas
- * emitidas en el mes las cuenta Billing Service: si no responde, el resto se muestra igual.
+ * Platform panel, only for SaniGest's owners (docs/platform-panel.md). Company Service and Billing Service require the
+ * {@code PLATFORM_ADMIN} role and two-step verification, and Company Service records each access. Billing Service counts
+ * the invoices issued in the month: if it does not respond, the rest is shown anyway.
  */
 @RestController
 @RequestMapping("/platform")
@@ -76,7 +76,7 @@ public class PlatformGatewayController {
             HttpStatus.OK, "Resumen obtenido", PlatformRestMapper::summary);
     }
 
-    /** Filtros: {@code q}, {@code status}, {@code plan} y {@code situation}; sus valores los valida el servicio. */
+    /** Filters: {@code q}, {@code status}, {@code plan} and {@code situation}; the service validates their values. */
     @GetMapping("/companies")
     public Mono<ResponseEntity<ApiResponse<?>>> companies(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -106,7 +106,7 @@ public class PlatformGatewayController {
             PlatformRestMapper::companies);
     }
 
-    /** POST porque deja constancia: el motivo va en el cuerpo, nunca en la URL. Cuerpo: {@code {reason}}. */
+    /** POST because it leaves a trace: the reason goes in the body, never in the URL. Body: {@code {reason}}. */
     @PostMapping("/companies/{companyId}/open")
     public Mono<ResponseEntity<ApiResponse<?>>> open(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -130,7 +130,7 @@ public class PlatformGatewayController {
         });
     }
 
-    /** Da o quita el plan Pro sin costo. Cuerpo: {@code {complimentary, reason}}. */
+    /** Grants or removes the Pro plan at no cost. Body: {@code {complimentary, reason}}. */
     @PutMapping("/companies/{companyId}/complimentary")
     public Mono<ResponseEntity<ApiResponse<?>>> complimentary(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -141,7 +141,7 @@ public class PlatformGatewayController {
                     .build(), authorization, observer));
     }
 
-    /** Extiende la prueba hasta el final de ese día. Cuerpo: {@code {endsOn, reason}}, con la fecha AAAA-MM-DD. */
+    /** Extends the trial to the end of that day. Body: {@code {endsOn, reason}}, with the date YYYY-MM-DD. */
     @PutMapping("/companies/{companyId}/trial")
     public Mono<ResponseEntity<ApiResponse<?>>> trial(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -152,7 +152,7 @@ public class PlatformGatewayController {
                 authorization, observer));
     }
 
-    /** Suspende o reactiva. Cuerpo: {@code {suspended, reason}}. */
+    /** Suspends or reactivates. Body: {@code {suspended, reason}}. */
     @PutMapping("/companies/{companyId}/suspension")
     public Mono<ResponseEntity<ApiResponse<?>>> suspension(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -171,7 +171,7 @@ public class PlatformGatewayController {
         void send(long companyId, V value, String reason, StreamObserver<PlatformCompanyDetailResponse> observer);
     }
 
-    /** Un cambio sobre una empresa: un dato y su motivo. Devuelve la ficha ya cambiada. */
+    /** A change to a company: a value and its reason. It returns the record already changed. */
     private <V> Mono<ResponseEntity<ApiResponse<?>>> change(String companyId, String authorization,
             Mono<Map<String, Object>> body, String field, FieldReader<V> reader, String operation, String message,
             Change<V> change) {
@@ -193,7 +193,7 @@ public class PlatformGatewayController {
         });
     }
 
-    /** Filtro: {@code result} (APPROVED, DECLINED). */
+    /** Filter: {@code result} (APPROVED, DECLINED). */
     @GetMapping("/payments")
     public Mono<ResponseEntity<ApiResponse<?>>> payments(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -230,7 +230,7 @@ public class PlatformGatewayController {
             HttpStatus.OK, "Registro obtenido", PlatformRestMapper::accesses);
     }
 
-    /** Completa una respuesta correcta de Company Service con las facturas del mes; un error pasa tal cual. */
+    /** Completes a successful Company Service response with the month's invoices; an error passes through as is. */
     private <T> Mono<ResponseEntity<ApiResponse<?>>> withInvoices(Mono<ResponseEntity<ApiResponse<?>>> call, Class<T> type,
             Function<T, List<Long>> companies, String authorization,
             BiFunction<T, Optional<Map<Long, Integer>>, ?> mapper) {

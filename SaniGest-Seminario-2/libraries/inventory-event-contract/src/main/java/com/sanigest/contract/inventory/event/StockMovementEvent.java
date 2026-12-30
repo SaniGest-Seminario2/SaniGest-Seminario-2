@@ -12,16 +12,16 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Movimiento de existencias causado por un documento de otro servicio: una factura emitida (salida) o una compra
- * con la mercancía recibida, al registrarla o en recepciones posteriores (entrada). Catalog Service lo aplica a {@code current_stock} de los productos
- * que controlan inventario.
+ * Stock movement caused by another service's document: an issued invoice (out) or a purchase
+ * with the goods received, when recorded or in later receptions (in). Catalog Service applies it to the {@code current_stock} of the products that
+ * track inventory.
  *
- * <p>Se publica en {@value #DEFAULT_TOPIC} con {@code companyId} como clave de partición. El {@code eventId} se deriva
- * del documento ({@link #eventIdFor}) o, si se recibe por partes, de cada recepción ({@link #ofPart}): cada uno produce
- * como máximo un movimiento, y el consumidor deduplica por
- * {@code eventId}, de modo que una reentrega (at-least-once) nunca mueve el stock dos veces.
+ * <p>It is published to {@value #DEFAULT_TOPIC} with {@code companyId} as the partition key. The {@code eventId} is derived from the document
+ * ({@link #eventIdFor}) or, if it is received in parts, from each reception ({@link #ofPart}): each one produces at most one movement, and the
+ * consumer deduplicates by
+ * {@code eventId}, so a redelivery (at-least-once) never moves the stock twice.
  *
- * <p>Solo lleva identificadores y cantidades: ni precios, ni clientes, ni proveedores.
+ * <p>It only carries identifiers and quantities: no prices, customers or suppliers.
  */
 public record StockMovementEvent(
     UUID eventId,
@@ -38,16 +38,16 @@ public record StockMovementEvent(
     public static final int EVENT_VERSION = 1;
     public static final String LOGICAL_NAME = EVENT_TYPE + ".v" + EVENT_VERSION;
     public static final String DEFAULT_TOPIC = "inventory.stock-movements.v1";
-    /** Escala máxima de una cantidad (la de {@code products.current_stock}). */
+    /** Maximum scale of a quantity (that of {@code products.current_stock}). */
     public static final int MAX_SCALE = 4;
 
-    /** {@code IN} suma existencias; {@code OUT} las resta. */
+    /** {@code IN} adds stock; {@code OUT} subtracts it. */
     public enum Direction { IN, OUT }
 
-    /** Documento que causa el movimiento. */
+    /** Document that causes the movement. */
     public enum SourceType { SALES_INVOICE, PURCHASE }
 
-    /** @param documentNumber número visible del documento, solo para trazabilidad */
+    /** @param documentNumber visible number of the document, only for traceability */
     public record Source(SourceType type, UUID documentId, String documentNumber) {
         public Source {
             Objects.requireNonNull(type, "type");
@@ -55,7 +55,7 @@ public record StockMovementEvent(
         }
     }
 
-    /** @param quantity positiva; el sentido lo da {@link Direction} */
+    /** @param quantity positive; {@link Direction} gives the direction */
     public record Line(UUID productId, BigDecimal quantity) {
         public Line {
             Objects.requireNonNull(productId, "productId");
@@ -88,8 +88,8 @@ public record StockMovementEvent(
     }
 
     /**
-     * Crea el evento agrupando las líneas por producto (una factura puede repetir un producto en varias líneas).
-     * El {@code eventId} es {@link #eventIdFor}{@code (source)}.
+     * Creates the event grouping the lines by product (an invoice may repeat a product on several lines).
+     * The {@code eventId} is {@link #eventIdFor}{@code (source)}.
      */
     public static StockMovementEvent of(Instant occurredAt, long companyId, Source source, Direction direction,
             List<Line> lines) {
@@ -97,8 +97,8 @@ public record StockMovementEvent(
     }
 
     /**
-     * Movimiento de una parte del documento (una recepción de la compra): {@code source} sigue siendo el documento, para
-     * la trazabilidad, y el {@code eventId} se deriva además de {@code partId}.
+     * Movement of one part of the document (a reception of the purchase): {@code source} is still the document, for
+     * traceability, and the {@code eventId} is also derived from {@code partId}.
      */
     public static StockMovementEvent ofPart(Instant occurredAt, long companyId, Source source, UUID partId,
             Direction direction, List<Line> lines) {
@@ -117,7 +117,7 @@ public record StockMovementEvent(
             direction, grouped);
     }
 
-    /** Identificador estable del movimiento de un documento: el mismo documento siempre produce el mismo id. */
+    /** Stable identifier of a document's movement: the same document always produces the same id. */
     public static UUID eventIdFor(Source source) {
         return uuid(nameOf(source));
     }
@@ -130,7 +130,7 @@ public record StockMovementEvent(
         return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Clave de partición: todos los movimientos de una empresa en orden. */
+    /** Partition key: all of a company's movements in order. */
     public String partitionKey() {
         return Long.toString(companyId);
     }

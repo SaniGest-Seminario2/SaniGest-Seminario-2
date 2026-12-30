@@ -6,14 +6,15 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * Fila de una importación de saldos iniciales. {@code supplierTaxId} manda sobre {@code supplierName}.
+ * Row of an import of opening balances. {@code supplierTaxId} takes precedence over
+ * {@code supplierName}.
  *
- * @param itbis parte de {@code balance} que es ITBIS
+ * @param itbis part of {@code balance} that is ITBIS
  */
 public record OpeningPayable(String supplierTaxId, String supplierName, PurchaseType type, String number,
     LocalDate documentDate, LocalDate dueDate, BigDecimal balance, BigDecimal itbis) {
 
-    /** Sin datos personales ni importes. */
+    /** No personal data or amounts. */
     @Override
     public String toString() {
         return "OpeningPayable[number=" + number + "]";

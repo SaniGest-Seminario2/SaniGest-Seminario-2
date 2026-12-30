@@ -1,17 +1,17 @@
 package com.sanigest.company.enums;
 
-/** Lo que un dueño de SaniGest hizo en el panel de plataforma. Al añadir uno, ampliar el CHECK de {@code db/platform.sql}. */
+/** What a SaniGest owner did in the platform panel. When adding one, extend the CHECK in {@code db/platform.sql}. */
 public enum PlatformAction {
     SUMMARY_VIEWED,
     COMPANIES_VIEWED,
-    /** Abrió la ficha de una empresa: lleva siempre empresa y motivo. */
+    /** Opened a company's record: it always carries company and reason. */
     COMPANY_OPENED,
     PAYMENTS_VIEWED,
     ACCESSES_VIEWED,
-    /** Dio o quitó el plan Pro sin costo: llevan empresa y motivo. */
+    /** Granted or removed the Pro plan at no cost: they carry company and reason. */
     COMPLIMENTARY_GRANTED,
     COMPLIMENTARY_REVOKED,
-    /** Cambios sobre una empresa: llevan empresa y motivo. */
+    /** Changes to a company: they carry company and reason. */
     TRIAL_EXTENDED,
     COMPANY_SUSPENDED,
     COMPANY_REACTIVATED

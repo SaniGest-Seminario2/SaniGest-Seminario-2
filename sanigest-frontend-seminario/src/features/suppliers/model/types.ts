@@ -4,7 +4,7 @@ const t = translator('suppliers')
 const common = translator('common')
 const doc = translator('documents')
 
-/** Contrato en docs/api/suppliers.md: si el backend cambia algo, actualizar ambos en el mismo PR. */
+/** Contract in docs/api/suppliers.md: if the backend changes something, update both in the same PR. */
 
 export type SupplyType = 'PRODUCTS' | 'SERVICES' | 'BOTH'
 export type SupplierCategory = 'MATERIALS_AND_SUPPLIES' | 'TECHNOLOGY_EQUIPMENT' | 'MERCHANDISE'
@@ -13,7 +13,7 @@ export type SupplierPaymentTerm = 'CASH' | 'CREDIT' | 'BOTH'
 export type CreditTermDays = 15 | 30 | 60 | 90
 export type SupplierStatus = 'ACTIVE' | 'INACTIVE'
 
-/** Solo las propiedades con valor: los valores por defecto los pone el servidor. */
+/** Only the properties with a value: the server sets the default values. */
 export type CreateSupplierRequest = {
   name: string
   taxId?: string
@@ -37,18 +37,18 @@ export type SupplierBody = CreateSupplierRequest & {
   updatedAt: string | null
 }
 
-/** Cuerpo del `PUT`: reemplaza todos los campos editables; un opcional que no se envía queda vacío. */
+/** Body of the `PUT`: it replaces all the editable fields; an optional one that is not sent becomes empty. */
 export type UpdateSupplierRequest = CreateSupplierRequest & { version: number }
 
-/** Detalle (`GET` y `PUT` por id). */
+/** Detail (`GET` and `PUT` by id). */
 export type SupplierDetail = SupplierBody & {
-  /** Bloqueo optimista: se devuelve tal cual en el `PUT`. */
+  /** Optimistic locking: it is returned as is in the `PUT`. */
   version: number
-  /** Lo que se le debe en compras y gastos a crédito (2 decimales); `null` sin permiso para ver Cuentas por pagar. */
+  /** What is owed to them in purchases and expenses on credit (2 decimals); `null` without permission to see Cuentas por pagar. */
   outstandingBalance: string | null
 }
 
-/** Fila de `GET /companies/{companyId}/suppliers`. */
+/** Row of `GET /companies/{companyId}/suppliers`. */
 export type SupplierListItem = {
   id: string
   name: string
@@ -58,7 +58,7 @@ export type SupplierListItem = {
   category: SupplierCategory | null
   paymentTerm: SupplierPaymentTerm
   status: SupplierStatus
-  /** Lo que se le debe (2 decimales); `null` sin permiso para ver Cuentas por pagar. */
+  /** What is owed to them (2 decimals); `null` without permission to see Cuentas por pagar. */
   outstandingBalance: string | null
 }
 
@@ -87,7 +87,7 @@ export const SUPPLY_TYPE_LABELS: Readonly<Record<SupplyType, string>> = {
   PRODUCTS: t('supply_PRODUCTS'),
   SERVICES: t('supply_SERVICES'),
 }
-/** Lista fija por ahora: la administración de categorías queda para después. */
+/** Fixed list for now: the category administration is left for later. */
 export const SUPPLIER_CATEGORY_LABELS: Readonly<Record<SupplierCategory, string>> = {
   MATERIALS_AND_SUPPLIES: t('category_MATERIALS_AND_SUPPLIES'),
   TECHNOLOGY_EQUIPMENT: t('category_TECHNOLOGY_EQUIPMENT'),

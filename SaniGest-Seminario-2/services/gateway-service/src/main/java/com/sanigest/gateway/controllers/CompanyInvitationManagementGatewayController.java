@@ -31,9 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Ciclo de vida de las invitaciones de una empresa: listado, detalle, revocación y reenvío. La creación sigue en
- * {@link CompanyInvitationGatewayController}. Revocar es idempotente; reenviar rota el token (el enlace anterior deja
- * de servir) y está limitado por una espera mínima y un máximo de reenvíos (429). Ninguna respuesta incluye tokens.
+ * Life cycle of a company's invitations: list, detail, revocation and resend. Creation is still in
+ * {@link CompanyInvitationGatewayController}. Revoking is idempotent; resending rotates the token (the previous link
+ * stops working) and is limited by a minimum wait and a maximum of resends (429). No response includes tokens.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/invitations")
@@ -122,7 +122,7 @@ public class CompanyInvitationManagementGatewayController {
             HttpStatus.OK, "Invitación revocada", CompanyRestMapper::invitation);
     }
 
-    /** 202: el reenvío y su evento quedaron confirmados; el correo sale después, de forma asíncrona. */
+    /** 202: the resend and its event were committed; the email goes out later, asynchronously. */
     @PostMapping("/{invitationId}/resend")
     public Mono<ResponseEntity<ApiResponse<?>>> resend(@PathVariable("companyId") String companyId,
             @PathVariable("invitationId") String invitationId,

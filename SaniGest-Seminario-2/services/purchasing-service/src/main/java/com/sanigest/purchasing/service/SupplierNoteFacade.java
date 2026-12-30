@@ -14,9 +14,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Autoriza las notas de proveedores con los permisos del tipo del registro: verlas exige el de lectura; registrarlas, el de
- * edición ({@code PURCHASES_*} en compras y activos, {@code EXPENSES_*} en gastos). Las llamadas remotas se hacen fuera de la
- * transacción de {@link SupplierNoteService}.
+ * Authorizes the supplier notes with the permissions of the document's type: viewing them requires the read one; recording
+ * them, the edit one ({@code PURCHASES_*} in purchases and assets, {@code EXPENSES_*} in expenses). The remote calls are made
+ * outside {@link SupplierNoteService}'s transaction.
  */
 @Component
 public class SupplierNoteFacade {
@@ -41,14 +41,14 @@ public class SupplierNoteFacade {
     }
 
     public SupplierNotes list(long companyId, UUID purchaseId, String authorization) {
-        // La ficha ya comprueba el permiso de lectura de su tipo.
+        // The record already checks the read permission of its type.
         purchases.get(companyId, purchaseId, authorization);
         return service.list(companyId, purchaseId);
     }
 
     /**
-     * Una clave ya usada devuelve la nota existente sin volver a validar. Sin ningún permiso de edición se responde antes de
-     * buscar el registro: no se revela si existe.
+     * An already used key returns the existing note without validating again. Without any edit permission it answers before
+     * looking up the document: it is not revealed whether it exists.
      */
     public SupplierNote register(RegisterSupplierNoteCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);

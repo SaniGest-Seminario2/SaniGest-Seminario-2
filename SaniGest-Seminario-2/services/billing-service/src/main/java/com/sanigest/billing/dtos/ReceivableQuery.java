@@ -9,9 +9,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Filtros del listado de cuentas por cobrar. {@code from}/{@code to} son sobre el vencimiento. {@code today} es la fecha
- * de negocio con la que se calculan vencidas y antigüedad (la misma para filtrar, sumar y mostrar). {@code text} no se
- * registra.
+ * Filters of the receivables list. {@code from}/{@code to} are on the due date. {@code today} is the business date used
+ * to calculate overdue ones and aging (the same one for filtering, adding up and showing). {@code text} is not logged.
  */
 public record ReceivableQuery(
     long companyId,

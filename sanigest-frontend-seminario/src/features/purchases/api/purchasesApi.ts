@@ -9,16 +9,17 @@ type PurchaseKey = { companyId: number; id: string }
 
 const purchasePath = ({ companyId, id }: PurchaseKey) => companyPath(companyId, `/purchases/${encodeURIComponent(id)}`)
 
-/** Al registrarse a crédito crea la deuda con el proveedor; con recepción completa, suma existencias. */
+/** When it is registered on credit it creates the debt with the supplier; with complete reception, it adds stock. */
 const CHANGED_BY_PURCHASE = ['Purchase', 'Payable', 'Supplier', 'Product', 'Movement'] as const
 
 /**
- * Contrato propuesto: ./contract.md. Cuando exista el backend solo debería cambiar esta carpeta. Las escrituras no se
- * reintentan: tras un 504 pudieron guardarse. El alta lleva `Idempotency-Key` para que repetirla no duplique.
+ * Proposed contract: ./contract.md. When the backend exists only this folder should change. The writes are not
+ * retried: after a 504 they may have been saved. The creation carries an `Idempotency-Key` so that repeating it does
+ * not duplicate.
  */
 export const purchasesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /** Solo se envían los parámetros con valor: los valores por defecto los decide el servidor. */
+    /** Only the parameters with a value are sent: the server decides the default values. */
     getPurchases: build.query<PurchasesPage, PurchaseListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/purchases'),
@@ -37,12 +38,12 @@ export const purchasesApi = baseApi.injectEndpoints({
       transformErrorResponse: toFormFieldErrors,
       invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : CHANGED_BY_PURCHASE),
     }),
-    /** Solo compras registradas; un borrador, un gasto o un activo responden 404. */
+    /** Only registered purchases; a draft, an expense or an asset answer 404. */
     getReceptions: build.query<PurchaseReceptions, { companyId: number; purchaseId: string }>({
       query: ({ companyId, purchaseId }) => `${purchasePath({ companyId, id: purchaseId })}/receptions`,
       providesTags: ['Purchase'],
     }),
-    /** Suma lo recibido a las existencias y sube la versión de la compra (la que exigen los pagos). */
+    /** Adds what was received to the stock and raises the purchase's version (the one payments require). */
     createReception: build.mutation<
       CreateReceptionResponse, { companyId: number; purchaseId: string; body: CreateReceptionRequest; idempotencyKey: string }
     >({
@@ -52,12 +53,12 @@ export const purchasesApi = baseApi.injectEndpoints({
       transformErrorResponse: toFormFieldErrors,
       invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : CHANGED_BY_PURCHASE),
     }),
-    /** Notas de crédito y débito del proveedor y lo que aún se le puede devolver. */
+    /** The supplier's credit and debit notes and what can still be returned to them. */
     getSupplierNotes: build.query<SupplierNotes, { companyId: number; purchaseId: string }>({
       query: ({ companyId, purchaseId }) => `${purchasePath({ companyId, id: purchaseId })}/supplier-notes`,
       providesTags: ['Purchase'],
     }),
-    /** Cambia el saldo; según el caso, mueve dinero y saca de existencias lo devuelto. */
+    /** Changes the balance; depending on the case, it moves money and takes what was returned out of stock. */
     createSupplierNote: build.mutation<
       SupplierNote, { companyId: number; purchaseId: string; body: CreateSupplierNoteRequest; idempotencyKey: string }
     >({
@@ -67,18 +68,18 @@ export const purchasesApi = baseApi.injectEndpoints({
       transformErrorResponse: toFormFieldErrors,
       invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : CHANGED_BY_PURCHASE),
     }),
-    /** Solo borradores: un registro `REGISTERED` responde 409. */
+    /** Drafts only: a `REGISTERED` document answers 409. */
     updatePurchase: build.mutation<PurchaseDetail, PurchaseKey & { body: UpdatePurchaseRequest }>({
       query: ({ body, ...key }) => ({ url: purchasePath(key), method: 'PUT', body }),
       transformErrorResponse: toFormFieldErrors,
       invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : CHANGED_BY_PURCHASE),
-      // La ficha se abre con lo guardado, sin mostrar un instante los datos anteriores.
+      // The record opens with what was saved, without showing the previous data for an instant.
       async onQueryStarted({ companyId, id }, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled
           dispatch(purchasesApi.util.updateQueryData('getPurchase', { companyId, id }, () => data))
         } catch {
-          // El error lo muestra la pantalla.
+          // The screen shows the error.
         }
       },
     }),

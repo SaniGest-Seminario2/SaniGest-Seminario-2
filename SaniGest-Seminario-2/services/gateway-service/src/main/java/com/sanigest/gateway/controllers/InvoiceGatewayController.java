@@ -54,15 +54,17 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Facturas de venta de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a Billing
- * Service, que valida el JWT y exige {@code INVOICES_READ} (lectura) o {@code INVOICES_CREATE} (alta y edición de
- * borradores). Aquí solo se valida la forma: tipos JSON, obligatorios, valores de enums y propiedades permitidas. Fechas,
- * decimales, rangos, cliente, productos y reglas entre campos los valida el servicio. Ver docs/invoice-api.md.
+ * A company's sales invoices. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to
+ * Billing Service, which validates the JWT and requires {@code INVOICES_READ} (reading) or {@code INVOICES_CREATE}
+ * (creating and editing drafts). Only the form is validated here: JSON types, required fields, enum values and allowed
+ * properties. The service validates dates, decimals, ranges, customer, products and rules between fields. See
+ * docs/invoice-api.md.
  * <p>
- * {@code ncf} no se admite en el cuerpo: lo asigna el servicio al emitir ({@code campo no permitido}).
+ * {@code ncf} is not accepted in the body: the service assigns it when issuing ({@code campo no permitido}).
  * <p>
- * El alta exige {@code Idempotency-Key} (UUID): tras un 504 el cliente puede repetirla con la misma clave y recibe la
- * factura ya creada, sin gastar otro NCF. La edición no se reintenta: repetirla con la misma versión recibe 409.
+ * Creation requires {@code Idempotency-Key} (UUID): after a 504 the client can repeat it with the same key and gets the
+ * already created invoice, without spending another NCF. The edit is not retried: repeating it with the same version gets
+ * 409.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/invoices")
@@ -74,7 +76,7 @@ public class InvoiceGatewayController {
     static final String UPDATED_MESSAGE = "Factura actualizada correctamente";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
-    /** Una más que el máximo del servicio (200): el servicio informa el límite con su mensaje de negocio. */
+    /** One more than the service's maximum (200): the service reports the limit with its business message. */
     static final int MAX_LINES = 201;
 
     static final Set<String> PROPERTIES = Set.of("customerId", "receiptType", "paymentCondition", "issueDate",
@@ -95,10 +97,10 @@ public class InvoiceGatewayController {
     }
 
     /**
-     * Listado paginado con {@code summary}; exige {@code INVOICES_READ}. Filtros: {@code search}, {@code status} (PAID,
-     * PENDING, PARTIAL, DRAFT), {@code paymentCondition} (CASH, CREDIT), {@code from}/{@code to} (AAAA-MM-DD sobre la
-     * fecha de emisión, inclusive), {@code sort} ({@code -issueDate} por defecto o {@code issueDate}). Lectura sin
-     * efectos: segura de reintentar.
+     * Paginated list with {@code summary}; it requires {@code INVOICES_READ}. Filters: {@code search}, {@code status}
+     * (PAID, PENDING, PARTIAL, DRAFT), {@code paymentCondition} (CASH, CREDIT), {@code from}/{@code to} (YYYY-MM-DD on
+     * the issue date, inclusive), {@code sort} ({@code -issueDate} by default or {@code issueDate}). Read without
+     * effects: safe to retry.
      */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -142,8 +144,9 @@ public class InvoiceGatewayController {
     }
 
     /**
-     * Alta como borrador ({@code status: DRAFT}) o emitida ({@code ISSUED}, recibe NCF); exige {@code INVOICES_CREATE}.
-     * Responde 201 con la ficha, también cuando la clave ya se había usado (es la misma factura).
+     * Creation as a draft ({@code status: DRAFT}) or issued ({@code ISSUED}, it gets an NCF); it requires
+     * {@code INVOICES_CREATE}.
+     * It answers 201 with the record, also when the key had already been used (it is the same invoice).
      */
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
@@ -174,8 +177,8 @@ public class InvoiceGatewayController {
     }
 
     /**
-     * Facturas emitidas en el mes en curso y las que incluye el plan ({@code max: null} = sin límite); exige
-     * {@code SALES_READ}.
+     * Invoices issued in the current month and those the plan includes ({@code max: null} = no limit); it
+     * requires {@code SALES_READ}.
      */
     @GetMapping("/usage")
     public Mono<ResponseEntity<ApiResponse<?>>> usage(@PathVariable("companyId") String companyId,
@@ -193,8 +196,8 @@ public class InvoiceGatewayController {
     }
 
     /**
-     * Ficha; exige {@code INVOICES_READ}. Un {@code invoiceId} que no es un UUID es 404, como cualquier factura que no
-     * existe en la empresa. Segura de reintentar.
+     * Record; it requires {@code INVOICES_READ}. An {@code invoiceId} that is not a UUID is 404, like any invoice that
+     * does not exist in the company. Safe to retry.
      */
     @GetMapping("/{invoiceId}")
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
@@ -216,8 +219,9 @@ public class InvoiceGatewayController {
     }
 
     /**
-     * Edición de un <b>borrador</b> (también para emitirlo): el cuerpo del alta más {@code version}; exige
-     * {@code INVOICES_CREATE}. 409 si la versión no es la vigente o si ya está emitida: una factura emitida es inmutable.
+     * Edit of a <b>draft</b> (also to issue it): the creation body plus {@code version}; it requires
+     * {@code INVOICES_CREATE}. 409 if the version is not the current one or if it is already issued: an issued invoice is
+     * immutable.
      */
     @PutMapping("/{invoiceId}")
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
@@ -243,8 +247,8 @@ public class InvoiceGatewayController {
     }
 
     /**
-     * Reenvía a la DGII una factura electrónica rechazada, con otro e-NCF; exige {@code INVOICES_RESEND}. 409 si no está
-     * rechazada.
+     * Resends a rejected electronic invoice to the DGII, with another e-NCF; it requires {@code INVOICES_RESEND}. 409 if
+     * it is not rejected.
      */
     @PostMapping("/{invoiceId}/electronic/resend")
     public Mono<ResponseEntity<ApiResponse<?>>> resend(@PathVariable("companyId") String companyId,
@@ -264,7 +268,7 @@ public class InvoiceGatewayController {
             HttpStatus.OK, "Factura reenviada a la DGII", InvoiceRestMapper::detail);
     }
 
-    /** Notas de crédito de una factura, de la primera a la última; exige {@code INVOICES_READ}. */
+    /** An invoice's credit notes, from first to last; it requires {@code INVOICES_READ}. */
     @GetMapping("/{invoiceId}/credit-notes")
     public Mono<ResponseEntity<ApiResponse<?>>> creditNotes(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
@@ -283,9 +287,9 @@ public class InvoiceGatewayController {
     }
 
     /**
-     * Emite una nota de crédito ({@code invoiceVersion}, {@code reason}, {@code restock}, {@code lines[] {line, quantity}} y,
-     * si hay que devolver dinero, {@code refundMethod}, {@code refundAccount} y {@code refundReference}); exige
-     * {@code INVOICES_CANCEL} e {@code Idempotency-Key}. 409 si la factura cambió.
+     * Issues a credit note ({@code invoiceVersion}, {@code reason}, {@code restock}, {@code lines[] {line, quantity}} and, if
+     * money has to be refunded, {@code refundMethod}, {@code refundAccount} and {@code refundReference}); it requires
+     * {@code INVOICES_CANCEL} and {@code Idempotency-Key}. 409 if the invoice changed.
      */
     @PostMapping("/{invoiceId}/credit-notes")
     public Mono<ResponseEntity<ApiResponse<?>>> createCreditNote(@PathVariable("companyId") String companyId,
@@ -335,7 +339,7 @@ public class InvoiceGatewayController {
         });
     }
 
-    /** Reenvía a la DGII una nota de crédito rechazada, con otro e-NCF; exige {@code INVOICES_RESEND}. */
+    /** Resends a rejected credit note to the DGII, with another e-NCF; it requires {@code INVOICES_RESEND}. */
     @PostMapping("/credit-notes/{creditNoteId}/electronic/resend")
     public Mono<ResponseEntity<ApiResponse<?>>> resendCreditNote(@PathVariable("companyId") String companyId,
             @PathVariable("creditNoteId") String creditNoteId,
@@ -353,7 +357,7 @@ public class InvoiceGatewayController {
             HttpStatus.OK, "Nota de crédito reenviada a la DGII", InvoiceRestMapper::creditNote);
     }
 
-    /** Cuerpo común del alta y la edición. */
+    /** Body common to creation and editing. */
     private static InvoiceInput invoiceInput(long companyId, Map<String, Object> json, RequestShape shape,
             Set<String> extra) {
         var allowed = new HashSet<>(PROPERTIES);
@@ -393,13 +397,13 @@ public class InvoiceGatewayController {
         return builder.addAllLines(lineInputs(json, shape)).build();
     }
 
-    /** También el de una factura recurrente. Ausente, por operaciones. */
+    /** A recurring invoice's too. Absent, from operations. */
     static IncomeType incomeType(RequestShape shape, Map<String, Object> json) {
         return shape.enumParam("incomeType", shape.optionalText(json, "incomeType"), InvoiceRestMapper::parseIncomeType,
             IncomeType.INCOME_TYPE_UNSPECIFIED, InvoiceRestMapper.INCOME_TYPES);
     }
 
-    /** También las de una cotización. */
+    /** A quote's too. */
     static List<InvoiceLineInput> lineInputs(Map<String, Object> json, RequestShape shape) {
         var inputs = new ArrayList<InvoiceLineInput>();
         var lines = shape.objectList(json, "lines", MAX_LINES);

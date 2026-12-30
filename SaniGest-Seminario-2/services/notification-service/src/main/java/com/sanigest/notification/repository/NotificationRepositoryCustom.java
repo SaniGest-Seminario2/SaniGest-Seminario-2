@@ -8,82 +8,84 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Operaciones del Delivery Worker sobre {@code notifications}, con SQL condicional. Todas incrementan {@code version}
- * para no romper el bloqueo optimista de la entidad y ninguna carga entidades (no queda contexto de persistencia
- * desactualizado). Deben ejecutarse dentro de una transacción: las abren {@code NotificationClaimService} y
- * {@code NotificationDeliveryStateService}.
+ * Operations of the Delivery Worker on {@code notifications}, with conditional SQL. All of them increment
+ * {@code version} so as not to break the entity's optimistic locking and none loads entities (no outdated persistence
+ * context remains). They must run within a transaction: {@code NotificationClaimService} and
+ * {@code NotificationDeliveryStateService} open them.
  * <p>
- * <b>Fencing</b>: las transiciones de un worker exigen {@code status = 'PROCESSING' AND claim_id = :claimId}. Devuelven
- * {@code false} si la reclamación ya no es la vigente; en ese caso no modifican nada.
+ * <b>Fencing</b>: a worker's transitions require {@code status = 'PROCESSING' AND claim_id = :claimId}. They return
+ * {@code false} if the claim is no longer the current one; in that case they modify nothing.
  */
 public interface NotificationRepositoryCustom {
 
     /**
-     * Reclama hasta {@code limit} notificaciones con {@code FOR UPDATE SKIP LOCKED}, en orden
-     * {@code (next_attempt_at, created_at, id)}: PENDING vencidas y PROCESSING con lease vencido que <b>no</b> habían
-     * iniciado SMTP, siempre con {@code attempts < maxAttempts} y vigentes ({@code expires_at > now}). Les asigna
-     * PROCESSING, {@code workerId}, un {@code claim_id} nuevo y el lease, e incrementa {@code attempts}.
+     * Claims up to {@code limit} notifications with {@code FOR UPDATE SKIP LOCKED}, in
+     * {@code (next_attempt_at, created_at, id)} order: PENDING ones that are due and PROCESSING ones with an expired
+     * lease that had <b>not</b> started SMTP, always with {@code attempts < maxAttempts} and still valid
+     * ({@code expires_at > now}). It assigns them PROCESSING, {@code workerId}, a new {@code claim_id} and the lease,
+     * and increments {@code attempts}.
      */
     List<ClaimedNotification> claim(String workerId, Instant now, Instant leaseUntil, int maxAttempts, int limit);
 
     /**
-     * Política opcional ({@code retry-ambiguous-delivery=true}): devuelve a PENDING las PROCESSING con lease vencido que
-     * sí habían iniciado SMTP, vigentes y con intentos restantes. Puede duplicar correos.
+     * Optional policy ({@code retry-ambiguous-delivery=true}): it returns to PENDING the PROCESSING ones with an expired
+     * lease that had started SMTP, still valid and with attempts left. It may duplicate emails.
      *
-     * @return filas afectadas
+     * @return affected rows
      */
     int requeueAbandonedDeliveries(Instant now, int maxAttempts, int limit);
 
     /**
-     * PROCESSING con lease vencido que habían iniciado SMTP → DELIVERY_UNKNOWN (el correo pudo enviarse). Aplica
-     * aunque la invitación haya expirado: la expiración no oculta una entrega ambigua.
+     * PROCESSING with an expired lease that had started SMTP → DELIVERY_UNKNOWN (the email may have been sent).
+     * It applies even if the invitation has expired: the expiration does not hide an ambiguous delivery.
      *
-     * @return filas afectadas
+     * @return affected rows
      */
     int markAbandonedDeliveriesUnknown(Instant now, int limit);
 
     /**
-     * Vencidas sin entrega externa ambigua → EXPIRED: PENDING con {@code expires_at <= now} y PROCESSING con lease
-     * vencido que no iniciaron SMTP.
+     * Expired ones without an ambiguous external delivery → EXPIRED: PENDING with {@code expires_at <= now} and
+     * PROCESSING with an expired lease that did not start SMTP.
      *
-     * @return ids expirados (para eliminar su material cifrado en la misma transacción)
+     * @return expired ids (to delete their encrypted material in the same transaction)
      */
     List<UUID> expireUndelivered(Instant now, int limit);
 
     /**
-     * Elegibles que agotaron sus intentos (PENDING vencidas o PROCESSING abandonadas antes de SMTP) → FAILED.
+     * Eligible ones that exhausted their attempts (PENDING that are due or PROCESSING abandoned before SMTP)
+     * → FAILED.
      *
-     * @return estado previo de cada una
+     * @return previous status of each one
      */
     List<NotificationStatus> failExhausted(Instant now, int maxAttempts, int limit);
 
     /**
-     * Registra que la operación SMTP va a empezar: solo con la reclamación vigente, el lease sin vencer, la notificación
-     * sin expirar y sin un inicio previo.
+     * Records that the SMTP operation is about to start: only with the current claim, the lease not expired, the
+     * notification not expired and without a previous start.
      */
     boolean markDeliveryStarted(UUID id, UUID claimId, Instant now);
 
-    /** PROCESSING → SENT con la aceptación SMTP. Libera el lease y limpia el último error. */
+    /** PROCESSING → SENT with the SMTP acceptance. It releases the lease and clears the last error. */
     boolean markSent(UUID id, UUID claimId, Instant sentAt, String smtpMessageId, Instant now);
 
     /**
-     * PROCESSING → PENDING con {@code nextAttemptAt}. Solo para fallos con no aceptación cierta: borra
-     * {@code delivery_started_at}. {@code refundAttempt} devuelve el intento consumido (decisiones de configuración).
+     * PROCESSING → PENDING with {@code nextAttemptAt}. Only for failures with certain non-acceptance: it clears
+     * {@code delivery_started_at}. {@code refundAttempt} gives back the consumed attempt (configuration decisions).
      */
     boolean scheduleRetry(UUID id, UUID claimId, Instant nextAttemptAt, String errorCode, boolean refundAttempt, Instant now);
 
-    /** PROCESSING → FAILED. Conserva {@code delivery_started_at} para trazabilidad. */
+    /** PROCESSING → FAILED. It keeps {@code delivery_started_at} for traceability. */
     boolean markFailed(UUID id, UUID claimId, String errorCode, Instant now);
 
-    /** PROCESSING → EXPIRED. Solo si consta que el servidor SMTP no aceptó el mensaje; borra {@code delivery_started_at}. */
+    /** PROCESSING → EXPIRED. Only if it is known that the SMTP server did not accept the message; it clears {@code delivery_started_at}. */
     boolean markExpired(UUID id, UUID claimId, String errorCode, Instant now);
 
-    /** PROCESSING → DELIVERY_UNKNOWN. Exige un inicio de entrega registrado. */
+    /** PROCESSING → DELIVERY_UNKNOWN. It requires a recorded delivery start. */
     boolean markDeliveryUnknown(UUID id, UUID claimId, String errorCode, Instant now);
 
     /**
-     * Resultado tardío: una reclamación perdida recibió la aceptación SMTP después de que la notificación pasara a
-     * DELIVERY_UNKNOWN. No cambia el estado; guarda el Message-ID como evidencia para una revisión autorizada.
+     * Late result: a lost claim received the SMTP acceptance after the notification moved to DELIVERY_UNKNOWN. It
+     * does not change the status; it stores the Message-ID as evidence for an authorized review.
      */
     boolean recordLateAcceptance(UUID id, String smtpMessageId, Instant now);
 }

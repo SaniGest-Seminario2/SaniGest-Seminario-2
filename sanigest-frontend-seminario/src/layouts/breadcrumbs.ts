@@ -2,10 +2,10 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('layout')
 
-/** Un paso de la ruta después del módulo. Sin `to` es la pantalla actual. */
+/** A step of the path after the module. Without `to` it is the current screen. */
 export type Crumb = { label: string; to?: string }
 
-/** Pantallas con nombre propio. Las demás se nombran por su último tramo. */
+/** Screens with a name of their own. The others are named by their last segment. */
 const SCREENS: Readonly<Record<string, string>> = {
   '/cash/sessions': t('cashSessions'),
   '/customers/new': t('newCustomer'),
@@ -24,12 +24,12 @@ const SCREENS: Readonly<Record<string, string>> = {
   '/suppliers/new': t('newSupplier'),
 }
 const SEGMENTS: Readonly<Record<string, string>> = { edit: t('edit'), import: t('import') }
-/** Sus pantallas son pestañas a la vista: repetirlas en la ruta no agrega nada. */
+/** Their screens are tabs in view: repeating them in the path adds nothing. */
 const WITH_TABS: ReadonlySet<string> = new Set(['/team', '/reports'])
-/** Tramos sin pantalla propia. */
+/** Segments without a screen of their own. */
 const NOT_A_SCREEN: ReadonlySet<string> = new Set(['credit-notes'])
 
-/** Ruta desde el módulo hasta la pantalla actual: `/customers/7/edit` → Detalle › Editar. */
+/** Path from the module to the current screen: `/customers/7/edit` → Detalle › Editar. */
 export function breadcrumbsOf(pathname: string, modulePath: string): Crumb[] {
   if (WITH_TABS.has(modulePath)) return []
   const segments = pathname.slice(modulePath.length).split('/').filter(Boolean)

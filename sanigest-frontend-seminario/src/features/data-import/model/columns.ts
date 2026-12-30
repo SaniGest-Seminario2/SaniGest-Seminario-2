@@ -6,38 +6,38 @@ import { resources, translator, type Namespace } from '@/shared/i18n'
 const t = translator('imports')
 const common = translator('common')
 
-/** Columna del archivo que se importa. `F` son los campos del formulario del alta. */
+/** Column of the file being imported. `F` are the fields of the creation form. */
 export type ImportColumn<F extends string = string> = {
   field: F
-  /** Encabezado de la plantilla. */
+  /** The template's header. */
   header: string
-  /** Otros encabezados que también se reconocen, para importar un listado propio sin rehacerlo. */
+  /** Other headers that are also recognized, to import one's own list without redoing it. */
   aliases?: readonly string[]
   required?: boolean
-  /** Qué poner, para la hoja de instrucciones. */
+  /** What to put, for the instructions sheet. */
   help: string
   example: string
   width: number
-  /** Documentos y códigos: conservan los ceros a la izquierda. */
+  /** Documents and codes: they keep the leading zeros. */
   text?: boolean
-  /** Valores admitidos: el del sistema, su nombre en pantalla y otras formas de escribirlo. */
+  /** Accepted values: the system's, its name on screen and other ways of writing it. */
   options?: readonly ImportOption[]
-  /** Cómo se muestra al revisarlo, si no es como viene en el archivo (Excel guarda las fechas como números). */
+  /** How it is shown when reviewing it, if it is not as it comes in the file (Excel stores dates as numbers). */
   show?: (value: string) => string
 }
 export type ImportOption = { value: string; label: string; aliases?: readonly string[] }
 
 export type RawRow<F extends string> = {
-  /** Número de fila en Excel. */
+  /** Row number in Excel. */
   number: number
-  /** Con las opciones ya traducidas a su valor; `''` si la celda está vacía o no hay columna. */
+  /** With the options already translated to their value; `''` if the cell is empty or there is no column. */
   values: Record<F, string>
-  /** Campos con un valor que no está entre los admitidos. */
+  /** Fields with a value that is not among the accepted ones. */
   errors: Partial<Record<F, string>>
 }
 export type SheetContent<F extends string> = {
   rows: RawRow<F>[]
-  /** Encabezados que no corresponden a ningún campo. */
+  /** Headers that do not correspond to any field. */
   ignored: string[]
 }
 
@@ -47,14 +47,14 @@ export const TOO_MANY_ROWS = t('tooManyRows', { max: MAX_ROWS })
 export const quoted = (name: string) => t('quoted', { text: name })
 export const missingColumns = (names: readonly string[]) =>
   t('missing', { count: names.length, columns: names.map(quoted).join(', ') })
-/** Puede haber un título encima de los encabezados. */
+/** There may be a title above the headers. */
 const HEADER_SEARCH_ROWS = 10
 
-/** Sin mayúsculas, tildes, signos ni aclaraciones entre paréntesis: `"Código (SKU) *"` → `"codigo"`. */
+/** Without uppercase, accents, symbols or clarifications in parentheses: `"Código (SKU) *"` → `"codigo"`. */
 export const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9%]+/g, ' ').trim()
 
-/** @throws XlsxError si faltan columnas o filas, o sobran filas */
+/** @throws XlsxError if columns or rows are missing, or there are too many rows */
 export function readContent<F extends string>(sheet: readonly SheetRow[], columns: readonly ImportColumn<F>[]): SheetContent<F> {
   const fieldOf = new Map(columns.flatMap((c) => [c.header, ...c.aliases ?? []].map((name) => [fold(name), c.field] as const)))
   const required = columns.filter((c) => c.required)
@@ -71,7 +71,7 @@ export function readContent<F extends string>(sheet: readonly SheetRow[], column
   const missingIn = (positions: ReadonlyMap<F, number>) => required.filter((c) => !positions.has(c.field)).map((c) => c.header)
   const headerIndex = candidates.findIndex(({ positions }) => missingIn(positions).length === 0)
   if (headerIndex < 0) {
-    // Se informa de lo que falta en la fila que más se parece a unos encabezados.
+    // What is missing is reported from the row that looks most like headers.
     const best = candidates.reduce((a, b) => (b.positions.size > a.positions.size ? b : a), { positions: new Map<F, number>(), ignored: [] })
     throw new XlsxError(missingColumns(missingIn(best.positions)))
   }
@@ -97,7 +97,7 @@ function readRow<F extends string>(row: SheetRow, columns: readonly ImportColumn
   return { number: row.number, values, errors }
 }
 
-/** Hojas de la plantilla: la que se rellena (sin ejemplos, que acabarían importados) y las instrucciones. */
+/** Sheets of the template: the one to fill in (without examples, which would end up imported) and the instructions. */
 export function templateSheets(name: string, columns: readonly ImportColumn[]): TemplateSheet[] {
   return [
     {
@@ -120,18 +120,18 @@ export function templateSheets(name: string, columns: readonly ImportColumn[]): 
 type ColumnKey = Extract<keyof typeof resources.es.imports, `col_${string}`> extends `col_${infer K}` ? K : never
 type HelpKey = Extract<keyof typeof resources.es.imports, `help_${string}`> extends `help_${infer K}` ? K : never
 
-/** Un texto en cada idioma: un archivo hecho en español se importa igual con la pantalla en inglés, y al revés. */
+/** A text in each language: a file made in Spanish is imported the same with the screen in English, and vice versa. */
 export const inEveryLanguage = (namespace: Namespace, key: string): string[] => Object.values(resources)
   .flatMap((language) => (language[namespace] as Readonly<Record<string, string>>)[key]?.split('|') ?? [])
 
-/** Encabezado (`col_`), otros nombres que se reconocen (`alias_`, separados por `|`) y ayuda (`help_`) de una columna. */
+/** A column's header (`col_`), other names that are recognized (`alias_`, separated by `|`) and help (`help_`). */
 export const columnTexts = (key: ColumnKey, help = key as HelpKey) => ({
   header: t(`col_${key}`),
   aliases: [...inEveryLanguage('imports', `col_${key}`), ...inEveryLanguage('imports', `alias_${key}`)],
   help: t(`help_${help}`),
 })
 
-/** Otras formas de escribir los valores de un enum: su nombre (`prefix_VALOR`) y sus `alias_prefix_VALOR`, en cada idioma. */
+/** Other ways of writing an enum's values: its name (`prefix_VALUE`) and its `alias_prefix_VALUE`, in each language. */
 export function optionNames(namespace: Namespace, prefix: string): Record<string, string[]> {
   const values = Object.keys(resources.es[namespace]).filter((key) => key.startsWith(`${prefix}_`))
   return Object.fromEntries(values.map((key) => [
@@ -139,6 +139,6 @@ export function optionNames(namespace: Namespace, prefix: string): Record<string
   ]))
 }
 
-/** Etiquetas de un enum → opciones, con las otras formas de escribir cada una. */
+/** An enum's labels → options, with the other ways of writing each one. */
 export const optionsOf = <T extends string>(labels: Readonly<Record<T, string>>, aliases: Partial<Record<T, readonly string[]>> = {}): ImportOption[] =>
   (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value], aliases: aliases[value] }))

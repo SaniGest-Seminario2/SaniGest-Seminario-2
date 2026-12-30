@@ -6,7 +6,7 @@ import com.sanigest.validation.ValidationErrors;
 import java.util.Arrays;
 import java.util.Map;
 
-/** Reglas del soporte de un movimiento: PDF, PNG o JPEG de hasta 5 MB, comprobado por su contenido y no por el nombre. */
+/** Rules of a movement's supporting document: PDF, PNG or JPEG up to 5 MB, checked by its content and not by its name. */
 public final class SupportPolicy {
 
     public static final int MAX_BYTES = 5 * 1024 * 1024;
@@ -14,7 +14,7 @@ public final class SupportPolicy {
     static final String TYPES = "Debe ser un PDF, PNG o JPEG";
     static final String MISMATCH = "El contenido no corresponde a un PDF, PNG o JPEG válido";
 
-    /** Primeros bytes de cada tipo admitido. */
+    /** First bytes of each accepted type. */
     private static final Map<String, byte[]> SIGNATURES = Map.of(
         "application/pdf", new byte[] {'%', 'P', 'D', 'F', '-'},
         "image/png", new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'},
@@ -22,7 +22,7 @@ public final class SupportPolicy {
 
     private SupportPolicy() {}
 
-    /** Solo el nombre, sin carpetas ni caracteres de control; {@code null} si no queda nada. */
+    /** Only the name, without folders or control characters; {@code null} if nothing is left. */
     public static String cleanName(String value) {
         String name = value.substring(Math.max(value.lastIndexOf('/'), value.lastIndexOf('\\')) + 1)
             .replaceAll("[\\p{Cntrl}\\p{Cf}]", "").strip();

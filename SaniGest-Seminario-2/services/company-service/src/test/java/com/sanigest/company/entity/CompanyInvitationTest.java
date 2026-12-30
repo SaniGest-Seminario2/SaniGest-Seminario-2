@@ -39,7 +39,7 @@ class CompanyInvitationTest {
         return new CompanyInvitation(company, "persona@example.com", CompanyRole.CASHIER, HASH, INVITER, CREATED, EXPIRES);
     }
 
-    // --- Creación ---
+    // --- Creation ---
 
     @Test
     void createsValidPendingInvitationAssociatedWithCompany() {
@@ -120,8 +120,8 @@ class CompanyInvitationTest {
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"abc", "token-original-no-hash",
-        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", // mayúsculas
-        "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg", // no hexadecimal
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", // uppercase
+        "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg", // not hexadecimal
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}) // 65
     void rejectsInvalidTokenHashWithoutEchoingIt(String hash) {
         var e = assertThrows(IllegalArgumentException.class, () -> new CompanyInvitation(company,
@@ -166,7 +166,7 @@ class CompanyInvitationTest {
         assertFalse(text.contains("persona@example.com"));
     }
 
-    // --- Vigencia ---
+    // --- Validity ---
 
     @Test
     void isCurrentBeforeExpiration() {
@@ -190,7 +190,7 @@ class CompanyInvitationTest {
         assertFalse(invitation.isAcceptable(EXPIRES));
     }
 
-    // --- Aceptación ---
+    // --- Acceptance ---
 
     @Test
     void acceptsPendingCurrentInvitation() {
@@ -237,7 +237,7 @@ class CompanyInvitationTest {
         assertThrows(NullPointerException.class, () -> invitation().markAccepted(null, BEFORE_EXPIRY));
     }
 
-    // --- Revocación ---
+    // --- Revocation ---
 
     @Test
     void revokesPendingCurrentInvitation() {
@@ -258,7 +258,7 @@ class CompanyInvitationTest {
         assertEquals(InvitationStatus.PENDING, invitation.getStatus());
     }
 
-    // --- Expiración ---
+    // --- Expiry ---
 
     @Test
     void expiresPendingInvitationAtOrAfterExpiration() {
@@ -279,7 +279,7 @@ class CompanyInvitationTest {
         assertEquals(InvitationStatus.PENDING, invitation.getStatus());
     }
 
-    // --- Estados terminales ---
+    // --- Terminal states ---
 
     @Test
     void acceptedIsTerminal() {
@@ -309,7 +309,7 @@ class CompanyInvitationTest {
         assertReason(Reason.EXPIRED, () -> invitation.markAccepted(ACTOR, AFTER_EXPIRY));
         assertReason(Reason.EXPIRED, () -> invitation.markRevoked(ACTOR, AFTER_EXPIRY));
         assertReason(Reason.EXPIRED, () -> invitation.markExpired(AFTER_EXPIRY));
-        // Aunque el reloj retroceda, EXPIRED no vuelve a ser aceptable.
+        // Even if the clock goes back, EXPIRED is not acceptable again.
         assertReason(Reason.EXPIRED, () -> invitation.markAccepted(ACTOR, BEFORE_EXPIRY));
         assertFalse(invitation.isAcceptable(BEFORE_EXPIRY));
         assertEquals(InvitationStatus.EXPIRED, invitation.getStatus());

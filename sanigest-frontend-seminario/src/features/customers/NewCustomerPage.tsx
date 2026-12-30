@@ -30,7 +30,7 @@ const UNCERTAIN = t('uncertain')
 
 export function NewCustomerPage() {
   const [created, setCreated] = useState<CustomerBody | null>(null)
-  // La `key` remonta el formulario vacío al registrar otro cliente.
+  // The `key` remounts the empty form when another customer is recorded.
   const [formKey, setFormKey] = useState(0)
   return (
     <>

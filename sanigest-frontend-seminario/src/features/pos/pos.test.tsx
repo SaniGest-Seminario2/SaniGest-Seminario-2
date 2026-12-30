@@ -19,7 +19,7 @@ import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { addToCart, cartTotals, changeOf, lineProblems, type SaleProduct } from './model/cart'
 import { alreadyRegistered, CREDIT_TITLE, NEEDS_NAME, notFound } from './model/texts'
 
-/** Punto de venta, sobre las rutas reales. */
+/** Point of sale, on the real routes. */
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
@@ -40,7 +40,7 @@ afterEach(() => {
 afterAll(() => server.close())
 
 const BILLER = ['SALES_READ', 'INVOICES_READ', 'INVOICES_CREATE', 'CUSTOMERS_READ', 'CUSTOMERS_CREATE', 'PRODUCTS_READ', 'COMPANY_READ']
-/** Archivador esencial: RD$ 210.00 más 18 %, 40 disponibles. */
+/** Archivador esencial: RD$ 210.00 plus 18 %, 40 available. */
 const BINDER = '7460000001000'
 const INVOICES = apiUrl('/companies/1/invoices')
 const WALK_IN = '00000000-0000-4000-9000-0001ffffffff'
@@ -90,12 +90,12 @@ const quantity = (name = 'Archivador esencial') => screen.findByLabelText<HTMLIn
 const charge = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Cobrar/ })
 const pay = async () => {
   await waitFor(() => expect(charge().disabled).toBe(false))
-  // La empresa de ejemplo tiene dos cajas: no se propone ninguna.
+  // The sample company has two cash accounts: none is suggested.
   await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>(/^Cuenta/).options.length).toBeGreaterThan(1))
   await userEvent.selectOptions(screen.getByLabelText(/^Cuenta/), accountIdOf(1, 'GENERAL_CASH'))
   await userEvent.click(charge())
 }
-/** El mock de facturas solo conoce a los clientes de ejemplo. */
+/** The invoice mock only knows the sample customers. */
 const pickKnownCustomer = async () => {
   const select = await screen.findByLabelText<HTMLSelectElement>(/^Cliente/)
   await waitFor(() => expect(select.options.length).toBeGreaterThan(1))
@@ -182,7 +182,7 @@ describe('punto de venta', () => {
 
     await userEvent.click(next)
     expect(document.activeElement).toBe(await scanField())
-    // La caja elegida se mantiene.
+    // The chosen cash account is kept.
     await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>(/^Cuenta/).value).toBe(accountIdOf(1, 'GENERAL_CASH')))
     expect(screen.queryByLabelText('Cantidad de Archivador esencial')).toBeNull()
   })
@@ -251,7 +251,7 @@ describe('punto de venta', () => {
     setup()
     await scanField()
     await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>(/^Cuenta/).value).toBe(accountIdOf(1, 'GENERAL_CASH')))
-    // Con otro medio no se propone la caja.
+    // With another payment method the cash account is not suggested.
     await userEvent.selectOptions(screen.getByLabelText(/^Medio de pago/), 'TRANSFER')
     expect(await screen.findByLabelText(/^Referencia/)).toBeTruthy()
     await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>(/^Cuenta/).value).not.toBe(accountIdOf(1, 'GENERAL_CASH')))

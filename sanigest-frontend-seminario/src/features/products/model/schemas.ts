@@ -21,7 +21,7 @@ export const LOCATION_MAX = 150
 export const QUANTITY_MESSAGE = t('invalidStock')
 export const MAX_BELOW_MIN = t('maxBelowMin')
 export const PRICE_POSITIVE = common('amountPositive')
-/** Códigos sin espacios, como `ProductPolicy`. */
+/** Codes without spaces, like `ProductPolicy`. */
 const SKU_PATTERN = /^[A-Za-z0-9._/-]+$/
 const BARCODE_PATTERN = /^[A-Za-z0-9-]+$/
 export const SKU_MESSAGE = t('invalidSku')
@@ -33,7 +33,7 @@ const keysOf = <K extends string>(labels: Readonly<Record<K, string>>) => Object
 const money = z.string().min(1, REQUIRED)
   .refine((v) => v === '' || NORMALIZED_MONEY.test(v), MONEY_MESSAGE)
 
-/** Los campos que dependen del tipo o del control de inventario se validan abajo, solo cuando están a la vista. */
+/** The fields that depend on the type or on the inventory tracking are validated below, only when they are in view. */
 const fieldsSchema = z.object({
   type: z.enum(PRODUCT_TYPES, { error: REQUIRED }),
   name: z.string().trim().min(1, REQUIRED).max(NAME_MAX, maxLengthMessage(NAME_MAX)),
@@ -57,8 +57,7 @@ const fieldsSchema = z.object({
 })
 
 /**
- * Reglas del contrato, compartidas por el formulario y el mock. `quantityDecimals` viene de la configuración de la
- * empresa.
+ * Contract rules, shared by the form and the mock. `quantityDecimals` comes from the company settings.
  */
 export const productSchema = (quantityDecimals: number) => fieldsSchema.superRefine((v, ctx) => {
   const fail = (field: keyof typeof v, message: string) => ctx.addIssue({ code: 'custom', path: [field], message })
@@ -75,7 +74,7 @@ export const productSchema = (quantityDecimals: number) => fieldsSchema.superRef
   const valid: { initialStock?: string; minStock?: string; maxStock?: string } = {}
   for (const field of ['initialStock', 'minStock', 'maxStock'] as const) {
     if (v[field] === '') {
-      // Sin mínimo no hay aviso de existencias bajas.
+      // Without a minimum there is no low stock notice.
       if (field === 'minStock') fail(field, REQUIRED)
       continue
     }
@@ -92,20 +91,20 @@ export const productSchema = (quantityDecimals: number) => fieldsSchema.superRef
 export type ProductFormInput = z.input<typeof fieldsSchema>
 export type ProductFormOutput = z.output<typeof fieldsSchema>
 
-/** Control de inventario de un producto nuevo, o de uno que empieza a controlarse. */
+/** Inventory tracking of a new product, or of one that starts being tracked. */
 export const INVENTORY_DEFAULTS = { trackInventory: true, initialStock: '0', minStock: '5', maxStock: '', location: '' }
 
 export const PRODUCT_FORM_DEFAULTS: ProductFormInput = {
   type: 'PRODUCT', name: '', sku: '', category: '', barcode: '', unit: 'UNIT', description: '',
-  // El precio empieza vacío: es obligatorio y mayor que 0.
+  // The price starts empty: it is required and greater than 0.
   cost: '0.00', price: '', taxRate: '18.00',
   ...INVENTORY_DEFAULTS,
   mainSupplierId: '', status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
 }
 
 export const PRODUCT_FORM_FIELDS = Object.keys(PRODUCT_FORM_DEFAULTS) as (keyof ProductFormInput)[]
-/** En la edición no hay existencia inicial: un error del servidor en ese campo va al aviso general. */
+/** In the edit there is no initial stock: a server error on that field goes to the general notice. */
 export const PRODUCT_EDIT_FIELDS = PRODUCT_FORM_FIELDS.filter((field) => field !== 'initialStock')
 
-/** 409 por el único campo único; el servidor no lo distingue del de versión. */
+/** 409 because of the only unique field; the server does not tell it apart from the version one. */
 export const DUPLICATE_SKU = t('duplicateSku')

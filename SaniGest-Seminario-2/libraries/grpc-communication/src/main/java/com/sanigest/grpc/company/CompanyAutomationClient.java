@@ -10,9 +10,9 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente de {@code CompanyAutomationService} (Company Service).
- * Para tareas programadas: no hay usuario, así que la llamada solo lleva la credencial de servicio que pone el canal.
- * Bloqueante, con el deadline configurado y sin reintentos.
+ * Client of {@code CompanyAutomationService} (Company Service).
+ * For scheduled tasks: there is no user, so the call only carries the service credential set by the channel.
+ * Blocking, with the configured deadline and no retries.
  */
 public class CompanyAutomationClient {
 

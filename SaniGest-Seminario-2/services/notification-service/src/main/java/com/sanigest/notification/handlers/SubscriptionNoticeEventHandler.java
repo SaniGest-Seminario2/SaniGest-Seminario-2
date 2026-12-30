@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** {@code company.subscription.notice} v1 → una {@link Notification} EMAIL con el snapshot del aviso. */
+/** {@code company.subscription.notice} v1 → one EMAIL {@link Notification} with the notice's snapshot. */
 @Component
 public class SubscriptionNoticeEventHandler implements IncomingEventHandler {
 

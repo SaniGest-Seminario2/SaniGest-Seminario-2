@@ -25,14 +25,14 @@ import {
   OPENING_PROMPT, RECEIPT_TITLE, SESSION_CHANGED, SESSION_EXPIRED, SESSION_NOT_FOUND, SESSION_NOT_OPEN, UNCERTAIN,
 } from './model/texts'
 
-/** Caja sobre las rutas reales, con el menú y el mock autónomo de caja (hora fija: 08:03 en Santo Domingo). */
+/** Cash register on the real routes, with the menu and the standalone cash register mock (fixed time: 08:03 in Santo Domingo). */
 
 const NOW = new Date('2026-12-23T12:03:00Z')
 const CARMEN = 'Carmen Báez 3'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
-  // Solo la fecha: los temporizadores siguen siendo los reales.
+  // Only the date: the timers are still the real ones.
   vi.useFakeTimers({ toFake: ['Date'], now: NOW })
   vi.stubEnv('VITE_FEATURE_CASH', 'true')
   vi.stubEnv('VITE_MOCK_CASH', 'false')
@@ -40,7 +40,7 @@ beforeEach(() => {
   vi.spyOn(window, 'confirm').mockImplementation(() => true)
 })
 afterEach(() => {
-  // Ningún diálogo nativo en ningún flujo.
+  // No native dialog in any flow.
   expect(window.alert).not.toHaveBeenCalled()
   expect(window.confirm).not.toHaveBeenCalled()
   vi.useRealTimers()
@@ -80,14 +80,14 @@ function setup(entry = '/cash', permissions = CASHIER, overrides: Parameters<typ
   return { router, store, user: userEvent.setup() }
 }
 
-/** Otra pestaña del mismo usuario: la API directa, con su token. */
+/** Another tab of the same user: the API directly, with their token. */
 async function direct(method: 'GET' | 'POST', path: string, body?: unknown) {
   const headers: Record<string, string> = { Authorization: 'Bearer t', 'Content-Type': 'application/json' }
   if (method === 'POST') headers['Idempotency-Key'] = crypto.randomUUID()
   const response = await fetch(apiUrl(`/companies/1${path}`), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
   return (await response.json() as { data: Record<string, unknown> }).data
 }
-/** FAC-900012 en el mock de cuentas por cobrar. */
+/** FAC-900012 in the accounts receivable mock. */
 const FAC_900012 = '00000000-0000-4000-d000-000100000011'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -107,7 +107,7 @@ async function openCash(user: ReturnType<typeof userEvent.setup>, amount = '2000
   await waitFor(() => expect(status().textContent).toMatch(/^Caja abierta/))
 }
 
-/** FAC-900012 del mock de cuentas por cobrar: RD$ 2,950.00 pendientes. */
+/** FAC-900012 of the accounts receivable mock: RD$ 2,950.00 outstanding. */
 async function startCollection(user: ReturnType<typeof userEvent.setup>, invoice = 'FAC-900012') {
   await user.click(within(await row(invoice)).getByRole('button', { name: 'Cobrar' }))
   const editor = await screen.findByRole('dialog', { name: 'Registrar cobro' })
@@ -116,7 +116,7 @@ async function startCollection(user: ReturnType<typeof userEvent.setup>, invoice
   return editor
 }
 const ACCOUNT = accountIdOf(1, 'GENERAL_CASH')
-/** Con dos cajas no se propone ninguna: se elige la del medio `index`. */
+/** With two cash accounts none is suggested: the one of the payment method at `index` is chosen. */
 const chooseCash = (user: ReturnType<typeof userEvent.setup>, editor: HTMLElement, index: number) =>
   user.selectOptions(within(editor).getAllByLabelText(/^Cuenta/)[index], ACCOUNT)
 
@@ -161,20 +161,20 @@ describe('pantalla de caja', () => {
     const editor = await startCollection(user)
     expect(within(editor).getByText(`FAC-900012 · ${CARMEN} · Saldo: RD$ 2,950.00`)).toBeTruthy()
     expect((confirm() as HTMLButtonElement).disabled).toBe(true)
-    // Excedente sin efectivo: error en vivo y botón deshabilitado.
+    // Excess without cash: live error and disabled button.
     await user.selectOptions(within(editor).getByLabelText(/^Método\*?$/), 'CARD')
     expect(within(within(editor).getByLabelText(/^Método\*?$/)).getAllByRole('option').map((o) => o.textContent)).toEqual(['Efectivo', 'Tarjeta', 'Transferencia', 'Cheque'])
-    // La única cuenta de tarjetas se propone sola.
+    // The only card account is suggested on its own.
     await waitFor(() => expect((within(editor).getByLabelText(/^Cuenta/) as HTMLSelectElement).value).toBe(accountIdOf(1, 'CARDS_RECEIVABLE')))
     await user.type(within(editor).getByLabelText(/^Monto recibido/), '3000')
     expect(within(editor).getByText(`${EXCESS_OVER_CASH}.`)).toBeTruthy()
     expect((confirm() as HTMLButtonElement).disabled).toBe(true)
-    // Tarjeta 2,000 + efectivo 1,000: cambio 50.
+    // Card 2,000 + cash 1,000: change 50.
     await user.clear(within(editor).getByLabelText(/^Monto recibido/))
     await user.type(within(editor).getByLabelText(/^Monto recibido/), '2000')
     await user.click(within(editor).getByRole('button', { name: '+ Agregar medio' }))
     await user.type(within(editor).getAllByLabelText(/^Monto recibido/)[1], '1000.00')
-    // Falta la cuenta del segundo medio.
+    // The second payment method's account is missing.
     expect((confirm() as HTMLButtonElement).disabled).toBe(true)
     expect(within(editor).getByText('Es obligatorio')).toBeTruthy()
     await chooseCash(user, editor, 1)
@@ -185,7 +185,7 @@ describe('pantalla de caja', () => {
 
     const receipt = await screen.findByRole('article', { name: RECEIPT_TITLE })
     for (const text of ['RCJ-000002', 'FAC-900012', CARMEN, 'RD$ 50.00']) expect(within(receipt).getByText(text)).toBeTruthy()
-    // Un cobro de factura REC- por medio, leído del historial de la cuenta por cobrar (invalidada tras el cobro).
+    // One REC- invoice payment per payment method, read from the receivable's history (invalidated after the collection).
     const lines = within(within(receipt).getByRole('list', { name: 'Medios del cobro' })).getAllByRole('listitem')
     await waitFor(() => expect(lines.map((l) => l.textContent)).toEqual([
       expect.stringMatching(/^Tarjeta: RD\$ 2,000\.00 · Cobro REC-\d{6}$/), expect.stringMatching(/^Efectivo: RD\$ 1,000\.00 · Cobro REC-\d{6}$/),
@@ -201,7 +201,7 @@ describe('pantalla de caja', () => {
     await waitFor(() => expect(within(screen.getByRole('table')).queryByText('FAC-900012')).toBeNull())
     await waitFor(() => expect(indicator('Facturas pendientes')).toBe('12'))
 
-    // Arqueo: esperado 2,950.00; faltan 50.00 → notas obligatorias.
+    // Count: expected 2,950.00; 50.00 missing → notes required.
     await user.click(screen.getByRole('button', { name: 'Arqueo y cierre' }))
     const dialog = screen.getByRole('dialog', { name: CLOSE_TITLE })
     expect(within(dialog).getByText('Efectivo esperado: RD$ 2,950.00. Introduce el efectivo contado.')).toBeTruthy()
@@ -268,7 +268,7 @@ describe('pantalla de caja', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     const button = within(await row('FAC-900012')).getByRole('button', { name: 'Cobrar' })
     expect(document.activeElement).toBe(button)
-    // Al volver a abrirlo empieza de cero.
+    // When it is opened again it starts from scratch.
     await user.click(button)
     const again = await screen.findByRole('dialog', { name: 'Registrar cobro' })
     const method = await within(again).findByLabelText(/^Método/)
@@ -314,7 +314,7 @@ describe('pantalla de caja', () => {
   })
 })
 
-/** Pasa el tiempo y vuelve a la pestaña, que es cuando la página mira la hora sin esperar a su temporizador. */
+/** Time passes and the user comes back to the tab, which is when the page checks the time without waiting for its timer. */
 function advanceTo(iso: string) {
   vi.setSystemTime(new Date(iso))
   act(() => { document.dispatchEvent(new Event('visibilitychange')) })
@@ -352,7 +352,7 @@ describe('duración del turno', () => {
     advanceTo('2026-12-23T19:50:00Z')
     await user.click(await screen.findByRole('button', { name: EXTEND_LABEL }))
     const dialog = screen.getByRole('dialog', { name: EXTEND_LABEL })
-    // No puede vencer a más de 12 horas de ahora: 11 enteras.
+    // It cannot expire more than 12 hours from now: 11 whole ones.
     expect((within(dialog).getByRole('slider') as HTMLInputElement).max).toBe('11')
     fireEvent.change(within(dialog).getByRole('slider'), { target: { value: '2' } })
     expect(within(dialog).getByText('Vence hoy a las 6:03 p. m.')).toBeTruthy()
@@ -478,7 +478,7 @@ describe('historial de turnos y permisos', () => {
     await user.click(screen.getByRole('link', { name: 'Ver turnos' }))
     expect(await screen.findByRole('cell', { name: OTHER_CASHIER })).toBeTruthy()
     expect(screen.getByLabelText(CASHIER_FILTER)).toBeTruthy()
-    // Su turno abierto: el detalle lleva a la caja.
+    // Their open shift: the detail leads to the register.
     await user.click(screen.getByRole('link', { name: 'CAJ-000003' }))
     expect(await screen.findByRole('link', { name: GO_TO_CASH })).toBeTruthy()
   })
@@ -572,10 +572,10 @@ describe('contrato con el backend', () => {
     await user.click(confirm())
     await screen.findByRole('article', { name: RECEIPT_TITLE })
     const cached = () => invoicesApi.endpoints.getInvoice.select({ companyId: 1, id: FAC_900012 })(store.getState()).data
-    // La respuesta se aplica antes de la relectura, y la relectura llega (Invoice invalidado).
+    // The response is applied before the re-read, and the re-read arrives (Invoice invalidated).
     await waitFor(() => expect(cached()).toMatchObject({ balance: '0.00', paymentStatus: 'PAID' }))
     await waitFor(() => expect(invoiceReads).toBe(2))
-    // Cuentas por cobrar (listado de pendientes): la factura saldada desaparece.
+    // Accounts receivable (list of pending ones): the settled invoice disappears.
     await waitFor(() => expect(within(screen.getByRole('table')).queryByText('FAC-900012')).toBeNull())
     sub.unsubscribe()
   })

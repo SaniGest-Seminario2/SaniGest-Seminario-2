@@ -28,9 +28,10 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Borrador del IT-1. No autentica ni autoriza: reenvía el header {@code Authorization} a Billing Service (ventas y lo escrito a
- * mano) y a Purchasing Service (compras y retenciones), con los permisos del 607 y el 606; guardar exige {@code REPORTS_EXPORT}.
- * El mes lo validan los servicios. Ver docs/tax-report-it1.md.
+ * IT-1 draft. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to Billing Service (sales
+ * and what was entered by hand) and to Purchasing Service (purchases and withholdings), with the permissions of the 607 and the
+ * 606; saving requires {@code REPORTS_EXPORT}.
+ * The services validate the month. See docs/tax-report-it1.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/reports/it1")
@@ -68,7 +69,7 @@ public class It1GatewayController {
             "Compras del IT-1 obtenidas", It1RestMapper::purchases);
     }
 
-    /** Sustituye lo guardado para ese mes. */
+    /** Replaces what was saved for that month. */
     @PutMapping("/draft")
     public Mono<ResponseEntity<ApiResponse<?>>> save(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

@@ -1,7 +1,7 @@
 name: Dependencies
 
-# Vulnerabilidades conocidas en las dependencias. En un pull request solo avisa (la mayoría no las introduce ese
-# cambio); la revisión semanal y la manual sí fallan, para que no pasen inadvertidas.
+# Known vulnerabilities in the dependencies. On a pull request it only warns (most are not introduced by that
+# change); the weekly and manual reviews do fail, so that they do not go unnoticed.
 on:
   pull_request:
     branches: [main, release-dev]
@@ -12,7 +12,7 @@ on:
       - .github/workflows/dependencies.yml
       - .github/scripts/audit.sh
   schedule:
-    # Lunes 07:30 UTC.
+    # Mondays 07:30 UTC.
     - cron: "30 7 * * 1"
   workflow_dispatch:
 
@@ -41,8 +41,9 @@ jobs:
       - name: Configurar Java 21 y la caché de Maven
         uses: ./.github/actions/setup-maven
 
-      # Un inventario (SBOM) por servicio, con las versiones que de verdad van dentro de su jar. Leer los pom.xml
-      # directamente no sirve: no resuelve las librerías internas ni las versiones que fija Spring Boot.
+      # One inventory (SBOM) per service, with the versions that really go inside its jar. Reading the pom.xml
+      # files directly does not work: it resolves neither the internal libraries nor the versions Spring Boot
+      # sets.
       - name: Inventariar las dependencias de cada servicio
         working-directory: SaniGest-Seminario-2
         run: |

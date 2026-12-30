@@ -20,5 +20,5 @@ export const CASH_FLOW = t('cashFlow')
 export const EXPORT_LABEL = common('exportCsv')
 export const BALANCES_DIFFER = t('balancesDiffer')
 export const NO_BALANCES = t('noBalances')
-/** Lo que comparten las pantallas del 606, el 607 y el 608. */
+/** What the 606, 607 and 608 screens share. */
 export const DOWNLOAD_TXT = t('downloadTxt')

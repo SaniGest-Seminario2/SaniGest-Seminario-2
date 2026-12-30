@@ -3,8 +3,8 @@ import { useLocation, useNavigate } from 'react-router'
 import type { SavedState } from '@/shared/lib/recordNavigation'
 
 /**
- * True si se llegó a la ficha justo después de guardar. El aviso se quita del historial para que no reaparezca al
- * recargar ni al volver atrás; el resto del estado (la URL del listado) se conserva.
+ * True if the record was reached right after saving. The notice is removed from the history so that it does not
+ * reappear when reloading or going back; the rest of the state (the list's URL) is kept.
  */
 export function useSavedNotice(): boolean {
   const { pathname, search, state } = useLocation()

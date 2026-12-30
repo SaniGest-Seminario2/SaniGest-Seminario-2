@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Historial de existencias ({@code stock_movements}, db/stock-history.sql). Solo se agregan filas: es inmutable. */
+/** Stock history ({@code stock_movements}, db/stock-history.sql). Rows are only added: it is immutable. */
 @Repository
 public class StockHistory {
 
@@ -27,7 +27,7 @@ public class StockHistory {
         this.jdbc = jdbc;
     }
 
-    /** Debe ejecutarse en la transacción que cambia las existencias: o se guardan ambos cambios o ninguno. */
+    /** It must run in the transaction that changes the stock: either both changes are saved or neither is. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void append(long companyId, UUID productId, StockMovementKind kind, BigDecimal quantity,
             BigDecimal stockAfter, UUID documentId, String documentNumber, Instant occurredAt) {
@@ -47,7 +47,7 @@ public class StockHistory {
             .update();
     }
 
-    /** Existencias con que se registró el producto; 0 si no tenía. */
+    /** Stock the product was recorded with; 0 if it had none. */
     public BigDecimal opening(long companyId, UUID productId) {
         return jdbc.sql("""
                 SELECT coalesce(sum(quantity), 0) FROM stock_movements
@@ -58,7 +58,7 @@ public class StockHistory {
             .query(BigDecimal.class).single();
     }
 
-    /** Del más reciente al más antiguo, en el orden en que cambiaron las existencias. */
+    /** From most recent to oldest, in the order in which the stock changed. */
     public PageResult<StockMovement> page(StockMovementQuery query) {
         long total = jdbc.sql("SELECT count(*) FROM stock_movements WHERE company_id = :companyId AND product_id = :productId")
             .param("companyId", query.companyId())

@@ -29,23 +29,26 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.header.Header;
 
 /**
- * Suscripción de {@link RecordHandler}: un hilo dedicado, un {@link Consumer} usado solo desde ese hilo y
- * procesamiento secuencial por partición.
+ * {@link RecordHandler} subscription: one dedicated thread, one {@link Consumer} used only from that thread and
+ * sequential processing per partition.
  * <ul>
- *   <li><b>Confirmación:</b> {@code commitSync(offset + 1)} de cada registro justo después de que el handler
- *       termina. Nunca se confirma un offset posterior a un registro sin resolver de la misma partición.</li>
- *   <li><b>Fallos:</b> se hace {@code seek} al registro fallido, se pausa solo su partición y se reanuda tras un
- *       backoff exponencial con jitter ({@code [base/2, base]}). El polling continúa, así que no se rebasa
- *       {@code max.poll.interval.ms} y las demás particiones avanzan. Tras {@code maxImmediateAttempts} fallos
- *       consecutivos se registra la partición como suspendida (SEVERE) y se sigue reintentando con
- *       {@code maxBackoff}: un error transitorio largo no descarta el registro.</li>
- *   <li><b>Arranque:</b> el consumidor se crea dentro del hilo, con reintentos, para que un broker no
- *       disponible no impida arrancar la aplicación.</li>
- *   <li><b>Cierre:</b> deja de pedir registros, termina el registro en curso (y su commit si tuvo éxito) y
- *       cierra el consumidor; {@link #close()} espera como máximo {@code closeTimeout + pollTimeout}.</li>
+ *   <li><b>Commit:</b> {@code commitSync(offset + 1)} of each record right after the handler
+ *       finishes. An offset later than an unresolved record of the same partition is never committed.</li>
+ *   <li><b>Failures:</b> it does a {@code seek} to the failed record, pauses only its partition and resumes
+ *   after an
+ *       exponential backoff with jitter ({@code [base/2, base]}). Polling goes on, so
+ *       {@code max.poll.interval.ms} is not exceeded and the other partitions move forward. After
+ *       {@code maxImmediateAttempts} consecutive
+ *       failures the partition is logged as suspended (SEVERE) and it keeps retrying with
+ *       {@code maxBackoff}: a long transient error does not discard the record.</li>
+ *   <li><b>Startup:</b> the consumer is created inside the thread, with retries, so that an unavailable
+ *       broker does not prevent the application from starting.</li>
+ *   <li><b>Shutdown:</b> it stops requesting records, finishes the record in progress (and its commit if it
+ *   succeeded) and
+ *       closes the consumer; {@link #close()} waits at most {@code closeTimeout + pollTimeout}.</li>
  * </ul>
- * Los logs solo incluyen topic, partición, offset, intento y la clase de la excepción: nunca el valor del
- * registro ni mensajes de excepción, que podrían contener fragmentos del payload.
+ * The logs only include topic, partition, offset, attempt and the exception class: never the record's value or
+ * exception messages, which could contain fragments of the payload.
  */
 public final class KafkaRecordSubscription implements Subscription, Runnable {
 
@@ -61,7 +64,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
     private final Map<TopicPartition, Backoff> backoffs = new HashMap<>();
     private volatile boolean running = true;
 
-    /** Estado de reintento de una partición: el offset fallido, sus fallos consecutivos y cuándo reanudar. */
+    /** Retry state of a partition: the failed offset, its consecutive failures and when to resume. */
     private static final class Backoff {
         long offset = -1;
         int attempts;
@@ -84,7 +87,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
         thread.start();
     }
 
-    /** {@code true} mientras el hilo del consumidor no haya terminado. */
+    /** {@code true} as long as the consumer thread has not finished. */
     public boolean isRunning() {
         return thread.isAlive();
     }
@@ -156,7 +159,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
         return null;
     }
 
-    /** @return {@code true} si el registro quedó resuelto y confirmado; {@code false} si la partición se pausó */
+    /** @return {@code true} if the record was resolved and committed; {@code false} if the partition was paused */
     private boolean process(Consumer<String, String> consumer, TopicPartition partition,
                             ConsumerRecord<String, String> record) {
         try {
@@ -172,7 +175,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
             consumer.commitSync(Map.of(partition, new OffsetAndMetadata(record.offset() + 1)));
         } catch (KafkaException error) {
             if (!consumer.assignment().contains(partition)) {
-                // La partición se reasignó: otro consumidor la retomará desde el último offset confirmado.
+                // The partition was reassigned: another consumer will pick it up from the last committed offset.
                 LOG.log(Level.WARNING, () -> "Commit no realizado en " + partition + " offset " + record.offset()
                     + ": partición revocada (" + error.getClass().getSimpleName() + ")");
                 backoffs.remove(partition);
@@ -222,7 +225,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
         });
     }
 
-    /** {@code min(max, initial * 2^(n-1))} con jitter en {@code [base/2, base]}; mínimo 1 ms. */
+    /** {@code min(max, initial * 2^(n-1))} with jitter in {@code [base/2, base]}; at least 1 ms. */
     Duration backoff(int attempt) {
         long initial = options.initialBackoff().toMillis();
         long max = options.maxBackoff().toMillis();
@@ -263,7 +266,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
             Instant.ofEpochMilli(record.timestamp()), headers);
     }
 
-    /** Sin commits en el rebalanceo: cada registro ya se confirmó al resolverse. Solo se olvida su backoff. */
+    /** No commits on rebalance: each record was already committed when resolved. Only its backoff is forgotten. */
     private final class Listener implements ConsumerRebalanceListener {
         @Override
         public void onPartitionsRevoked(Collection<TopicPartition> partitions) {
@@ -282,8 +285,9 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
     }
 
     /**
-     * Deja de pedir registros y espera a que termine el registro en curso. No interrumpe al handler: si no
-     * termina en {@code closeTimeout + pollTimeout}, se registra y se devuelve el control sin confirmar nada más.
+     * Stops requesting records and waits for the record in progress to finish. It does not interrupt the handler:
+     * if it does not finish within {@code closeTimeout + pollTimeout}, that is logged and control returns without
+     * committing anything else.
      */
     @Override
     public void close() {

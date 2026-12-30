@@ -35,8 +35,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * RBAC contra PostgreSQL real, usando los componentes internos (sin endpoints de prueba).
- * Usuario A: OWNER en 1, CASHIER en 2, VIEWER suspendido en 3. Usuario B: ADMIN en 1. Usuario C: sin membresías.
+ * RBAC against a real PostgreSQL, using the internal components (without test endpoints).
+ * User A: OWNER in 1, CASHIER in 2, suspended VIEWER in 3. User B: ADMIN in 1. User C: no memberships.
  */
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
@@ -134,20 +134,20 @@ class CompanyAuthorizationIntegrationTest {
 
     @Test
     void companyCreationStillRequiresNoPriorRole() {
-        // C no tiene membresías; A tiene una membresía suspendida en la empresa 3.
+        // C has no memberships; A has a suspended membership in company 3.
         var ofC = companies.create(request("Empresa de C"), C).getId();
         var ofA = companies.create(request("Otra de A"), A).getId();
 
         assertTrue(authorization.hasPermission(ofC, C, COMPANY_OWNERSHIP_TRANSFER));
         assertTrue(authorization.hasPermission(ofA, A, COMPANY_OWNERSHIP_TRANSFER));
-        // Ser OWNER de su nueva empresa no amplía nada en las demás.
+        // Being OWNER of their new company extends nothing in the others.
         assertFalse(authorization.hasPermission(company1, C, COMPANY_READ));
         assertFalse(authorization.hasPermission(company3, A, COMPANY_READ));
         assertFalse(authorization.hasPermission(company2, A, MEMBERS_INVITE));
     }
 
     private void setStatus(long companyId, UUID userId, MembershipStatus status) {
-        // No hay todavía casos de uso para cambiar el estado; se ajusta directamente en la base de prueba.
+        // There are no use cases to change the status yet; it is adjusted directly in the test database.
         jdbc.update("UPDATE company_memberships SET status = ? WHERE company_id = ? AND user_id = ?",
             status.name(), companyId, userId);
     }

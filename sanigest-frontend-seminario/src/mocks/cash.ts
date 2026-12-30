@@ -15,43 +15,44 @@ import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import { companyOf, dateParam, enumParam, maskedConflict, MOCK_LATENCY_MS, queryInt, respond } from './support'
 
 /**
- * Backend simulado de caja y cobros (docs/cash-api.md del backend): para los tests (MSW en Node) y, con VITE_MOCK_CASH,
- * en el navegador.
+ * Simulated cash register and collections backend (the backend's docs/cash-api.md): for the tests (MSW in Node) and, with
+ * VITE_MOCK_CASH, in the browser.
  *
- * Solo simula los turnos: **no** responde `/receivables`. Las facturas son las de cuentas por cobrar (billing-service real
- * o su mock) y cada cobro se registra como el backend: un `POST /invoices/{id}/payments` por medio con importe
- * aplicado, con el cambio descontado del **último** efectivo, reenviando el token. Los turnos son por usuario (el token
- * de la petición) y empresa; cada usuario empieza con un turno cerrado previo con diferencia negativa, y la empresa con
- * uno de otra cajera. Sin `readAll` (`CASH_SESSIONS_READ`), el listado y el detalle se limitan a los turnos propios,
- * `cashierId` se ignora y un turno ajeno responde 404. Aplica todas las reglas del contrato: un turno abierto por
- * usuario, excedente frente al efectivo, referencias, propiedades desconocidas (400), 409 enmascarado e idempotencia
- * por `Idempotency-Key`. La hora sale de `now` (inyectable).
+ * It only simulates the shifts: it does **not** answer `/receivables`. The invoices are those of accounts receivable (the
+ * real billing-service or its mock) and each collection is recorded like the backend does: one
+ * `POST /invoices/{id}/payments` per payment method with an applied amount, with the change deducted from the **last**
+ * cash one, forwarding the token. The shifts are per user (the request's token) and company; each user starts with a
+ * previous closed shift with a negative difference, and the company with one of another cashier. Without `readAll`
+ * (`CASH_SESSIONS_READ`), the list and the detail are limited to one's own shifts, `cashierId` is ignored and someone
+ * else's shift answers 404. It applies all the contract's rules: one open shift per user, excess against the cash,
+ * references, unknown properties (400), masked 409 and idempotency by `Idempotency-Key`. The time comes from `now`
+ * (injectable).
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const MOCK_CASHIER = 'Usuario de prueba'
-/** La cajera del turno ajeno sembrado en cada empresa. */
+/** The cashier of the other person's shift seeded in each company. */
 export const OTHER_CASHIER = 'Luisa Gómez'
 export const OTHER_CASHIER_ID = '00000000-0000-4000-e000-000000000001'
 export const NO_OPEN_SESSION = 'No tienes un turno de caja abierto'
 export const SESSION_NOT_FOUND = 'El turno de caja no existe en la empresa'
 
-/** `expired` y los totales se derivan al responder. */
+/** `expired` and the totals are derived when answering. */
 type Session = Omit<CashSession, 'totals' | 'expired'> & { collections: Collection[] }
 type CompanyStore = {
   sessions: Session[]
-  /** Usuarios ya sembrados (con su turno cerrado previo). */
+  /** Users already seeded (with their previous closed shift). */
   seeded: Set<string>
-  /** Token → id del usuario (UUID). */
+  /** Token → id of the user (UUID). */
   users: Map<string, string>
   nextSession: number
   nextCollection: number
-  /** `método:clave` → respuesta del primer intento con ella. */
+  /** `method:key` → response of the first attempt with it. */
   idempotency: Map<string, { status: number; data: unknown }>
 }
 
 const store = new Map<number, CompanyStore>()
-/** Claves de cobro en curso. */
+/** Collection keys in progress. */
 const inflight = new Set<string>()
 const pad = (n: number, width: number) => String(n).padStart(width, '0')
 
@@ -64,7 +65,7 @@ function companyStore(companyId: number): CompanyStore {
   return current
 }
 
-/** Turno abierto de otra cajera (para los tests). `expiresAt: null` = abierto antes de pedir la duración. */
+/** Another cashier's open shift (for the tests). `expiresAt: null` = opened before the duration was requested. */
 export function addOtherOpenSession(companyId: number, openedAt: Date, expiresAt: Date | null): string {
   const current = companyStore(companyId)
   const id = crypto.randomUUID()
@@ -76,12 +77,12 @@ export function addOtherOpenSession(companyId: number, openedAt: Date, expiresAt
   return id
 }
 
-/** Vacía la memoria (entre tests). */
+/** Empties the memory (between tests). */
 export function resetCashMock(): void {
   store.clear()
 }
 
-// === Derivados ===
+// === Derived ===
 
 function totalsOf(s: Session): SessionTotals {
   const tenders = s.collections.flatMap((c) => c.tenders)
@@ -104,7 +105,7 @@ const toDetail = (s: Session, now: Date): CashSessionDetail => ({ ...toSession(s
 
 const sessionNumber = (n: number) => `CAJ-${pad(n, 6)}`
 
-/** Turno cerrado previo del usuario: un cobro en efectivo y un faltante de RD$ 150.00. */
+/** The user's previous closed shift: a cash collection and a shortage of RD$ 150.00. */
 function seedUser(current: CompanyStore, userKey: string, user: string, now: Date) {
   if (current.seeded.has(userKey)) return
   const first = current.seeded.size === 0
@@ -126,7 +127,7 @@ function seedUser(current: CompanyStore, userKey: string, user: string, now: Dat
   if (first) seedOther(current, now)
 }
 
-/** Turno cerrado de otra cajera, de hace dos días, que cuadró. */
+/** Another cashier's closed shift, from two days ago, which balanced. */
 function seedOther(current: CompanyStore, now: Date) {
   current.sessions.push({
     id: crypto.randomUUID(), number: sessionNumber(current.nextSession++), cashierId: OTHER_CASHIER_ID, openedBy: OTHER_CASHIER,
@@ -159,14 +160,14 @@ type Options = {
   latencyMs?: number
   now?: () => Date
   user?: string
-  /** El usuario tiene `CASH_SESSIONS_READ`: ve los turnos de todos. Por defecto, sí. */
+  /** The user has `CASH_SESSIONS_READ`: they see everyone's shifts. By default, yes. */
   readAll?: boolean | ((request: Request) => boolean)
 }
 
 export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_CASHIER, readAll = true }: Options = {}) {
   const base = `${apiBaseUrl}/companies/:companyId`
 
-  /** Empresa, usuario (por su token) y almacén; o la respuesta de error. */
+  /** Company, user (by their token) and store; or the error response. */
   function context(request: Request, rawCompanyId: unknown) {
     const companyId = companyOf(request, rawCompanyId)
     if (typeof companyId !== 'number') return { error: companyId } as const
@@ -177,7 +178,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
     return { companyId, current, userKey, cashierId: userId(current, userKey), readAll: all } as const
   }
 
-  /** Mismo método y clave → la primera respuesta. */
+  /** Same method and key → the first response. */
   function remembered(current: CompanyStore, scope: string, key: string | null) {
     if (!key || !UUID.test(key)) return { error: invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID']) } as const
     const hit = current.idempotency.get(`${scope}:${key}`)
@@ -190,7 +191,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
   }
 
   return [
-    // --- Turnos ---
+    // --- Shifts ---
     http.get(`${base}/cash-sessions/current`, async ({ params, request }) => {
       await delay(latencyMs)
       const ctx = context(request, params.companyId)
@@ -208,7 +209,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const from = dateParam(url, 'from', errors)
       const to = dateParam(url, 'to', errors)
       if (from && to && from > to) errors.push('from: Debe ser anterior o igual a to')
-      // Sin CASH_SESSIONS_READ, solo los propios y `cashierId` se ignora.
+      // Without CASH_SESSIONS_READ, only one's own, and `cashierId` is ignored.
       const cashierId = ctx.readAll ? url.searchParams.get('cashierId') || undefined : ctx.cashierId
       const page = queryInt(url, 'page', 0, 10_000, 0, errors)
       const size = queryInt(url, 'size', 1, 100, 20, errors)
@@ -226,7 +227,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       await delay(latencyMs)
       const ctx = context(request, params.companyId)
       if ('error' in ctx) return ctx.error
-      // Uno ajeno, sin CASH_SESSIONS_READ, responde como uno inexistente.
+      // Someone else's, without CASH_SESSIONS_READ, answers like one that does not exist.
       const found = ctx.current.sessions.find((s) => s.id === params.sessionId && (ctx.readAll || s.cashierId === ctx.cashierId))
       return found ? respond(200, true, 'Turno de caja obtenido', toDetail(found, now())) : respond(404, false, SESSION_NOT_FOUND, null)
     }),
@@ -235,7 +236,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const ctx = context(request, params.companyId)
       if ('error' in ctx) return ctx.error
       const body = asObject(await request.json().catch(() => null))
-      // Desde aquí no hay `await`: dos peticiones con la misma clave no pueden cruzarse.
+      // From here on there is no `await`: two requests with the same key cannot interleave.
       const memo = remembered(ctx.current, 'open', request.headers.get('Idempotency-Key'))
       if ('error' in memo) return memo.error
       if ('replay' in memo) return memo.replay
@@ -255,7 +256,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       ctx.current.sessions.push(session)
       return store201(ctx.current, memo.id, 201, 'Caja abierta', toSession(session, now()))
     }),
-    // Sin Idempotency-Key: la versión impide sumar las horas dos veces.
+    // Without an Idempotency-Key: the version prevents adding the hours twice.
     http.post(`${base}/cash-sessions/:sessionId/extend`, async ({ params, request }) => {
       await delay(latencyMs)
       const ctx = context(request, params.companyId)
@@ -291,7 +292,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       if (notes !== undefined && notes !== null && (typeof notes !== 'string' || notes.trim().length > NOTES_MAX)) errors.push(`notes: No debe superar ${NOTES_MAX} caracteres`)
       if (!isVersion(version)) errors.push('version: Es obligatorio y debe ser un entero')
       if (errors.length > 0) return invalid(errors)
-      // El turno vigente de otro cajero puede estar cobrando.
+      // Another cashier's current shift may be collecting.
       const inUse = found.cashierId !== ctx.cashierId && found.expiresAt !== null && !isExpired(found, now())
       if (found.status !== 'OPEN' || inUse || version !== found.version) return maskedConflict()
       const expected = totalsOf(found).expectedCash
@@ -311,7 +312,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       const memo = remembered(ctx.current, 'collect', request.headers.get('Idempotency-Key'))
       if ('error' in memo) return memo.error
       if ('replay' in memo) return memo.replay
-      // Este alta espera a cuentas por cobrar: la misma clave en curso no registra otro cobro.
+      // This creation waits for accounts receivable: the same key in progress does not record another collection.
       if (inflight.has(memo.id)) return maskedConflict()
       inflight.add(memo.id)
       try {
@@ -348,7 +349,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
       if (read.status === 404) return respond(404, false, 'La cuenta por cobrar no existe en la empresa', null)
       if (!read.ok) return respond(read.status, false, 'No se pudo leer la cuenta por cobrar', null)
       const invoice = (await read.json() as { data: ReceivableDetail }).data
-      // El conflicto se decide antes que el saldo: con la factura ya pagada, el motivo es el 409, no el monto.
+      // The conflict is decided before the balance: with the invoice already paid, the reason is the 409, not the amount.
       if (session.status !== 'OPEN' || isExpired(session, now()) || body.sessionVersion !== session.version || toCents(invoice.balance) === 0n
         || body.invoiceVersion !== invoice.invoiceVersion) return maskedConflict()
       const check = validateCollection(invoice.balance, tenders, notes)
@@ -357,7 +358,7 @@ export function createCashHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => ne
         return invalid([...(check.errors.tenders ? [`tenders: ${check.errors.tenders}`] : []), ...lineErrors, ...(check.errors.notes ? [`notes: ${check.errors.notes}`] : [])])
       }
       const totals = collectionTotals(invoice.balance, tenders)
-      // Un pago de factura por medio con su importe aplicado: el cambio se descuenta del último efectivo.
+      // One invoice payment per payment method with its applied amount: the change is deducted from the last cash one.
       const applied = appliedByTender(invoice.balance, tenders)
       const sent = toTenders(tenders).map((t) => ({ ...t, reference: t.reference ?? null }))
       const payments = sent.map((t, i) => ({ ...t, applied: toCents(applied[i]) }))

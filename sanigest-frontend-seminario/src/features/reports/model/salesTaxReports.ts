@@ -5,15 +5,15 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('reports')
 
-/** Formatos 607 y 608 de un mes (docs/tax-report-607-608.md del backend). Solo comprobantes tradicionales. */
+/** Forms 607 and 608 of a month (the backend's docs/tax-report-607-608.md). Only traditional receipts. */
 
-/** Cómo se cobró, con ITBIS, propina y otros impuestos. */
+/** How it was collected, with ITBIS, tip and other taxes. */
 export type PaymentForms = { cash: string; transfer: string; card: string; credit: string }
 export type Row607 = {
-  /** Factura del mes, nota del mes, o factura de otro mes que se reenvía por lo que retuvo el cliente. */
+  /** Invoice of the month, note of the month, or invoice of another month that is resent because of what the customer withheld. */
   kind: 'INVOICE' | 'CREDIT_NOTE' | 'WITHHOLDING'
   invoiceId: string
-  /** De la factura o de la nota. */
+  /** Of the invoice or of the note. */
   number: string
   customerId: string
   customerName: string
@@ -22,9 +22,9 @@ export type Row607 = {
   modifiedNcf: string | null
   issueDate: string
   withheldOn: string | null
-  /** En una nota, el de su factura. */
+  /** In a note, that of its invoice. */
   incomeType: IncomeType
-  /** Sin ITBIS. */
+  /** Without ITBIS. */
   amount: string
   itbis: string
   itbisWithheld: string
@@ -36,16 +36,16 @@ export type Row607 = {
 export type Problem607 = 'TAX_ID' | 'AMOUNT' | 'MODIFIED_NCF'
 export type Report607 = {
   month: string
-  /** De la empresa; `null` si le falta o no es válido. */
+  /** The company's; `null` if it is missing or not valid. */
   taxId: string | null
   rows: Row607[]
   totals: { invoiced: string; itbis: string; itbisWithheld: string; isrWithheld: string; taxes: AddedTaxes }
-  /** Facturas de consumo menores de RD$250,000: no van en el archivo. */
+  /** Consumer invoices under RD$250,000: they do not go in the file. */
   consumer: { count: number; amount: string; itbis: string; taxes: AddedTaxes; paymentForms: PaymentForms }
-  /** e-CF del mes: la DGII ya los tiene. */
+  /** e-CFs of the month: the DGII already has them. */
   electronic: number
   drafts: number
-  /** Todo lo que retuvieron los clientes en el mes, también en e-CF. */
+  /** Everything customers withheld in the month, e-CFs included. */
   withheld: { itbis: string; isr: string }
 }
 
@@ -55,7 +55,7 @@ export type Range608 = {
   from: number
   to: number
   voidedOn: string
-  /** `null` en las anulaciones anteriores a pedirlo: no van en el archivo. */
+  /** `null` in the voided ones from before it was requested: they do not go in the file. */
   dgiiType: VoidType | null
   reason: string
 }
@@ -63,7 +63,7 @@ export type Report608 = {
   month: string
   taxId: string | null
   ranges: Range608[]
-  /** Líneas del archivo: una por número. */
+  /** Lines of the file: one per number. */
   records: number
 }
 
@@ -72,7 +72,7 @@ export const PROBLEM_607_LABELS: Readonly<Record<Problem607, string>> = {
   MODIFIED_NCF: t('problem607_MODIFIED_NCF'),
 }
 
-/** Las que tienen importe: `Efectivo 1,180.00 · Tarjeta 500.00`. */
+/** The ones that have an amount: `Efectivo 1,180.00 · Tarjeta 500.00`. */
 export const PAYMENT_FORM_LABELS: Readonly<Record<keyof PaymentForms, string>> = {
   cash: t('form607_cash'), transfer: t('form607_transfer'), card: t('form607_card'), credit: t('form607_credit'),
 }

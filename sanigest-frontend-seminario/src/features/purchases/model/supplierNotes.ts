@@ -20,8 +20,8 @@ const t = translator('purchases')
 const doc = translator('documents')
 
 /**
- * Notas de crédito y débito de un proveedor (docs/supplier-note-api.md del backend). Las reglas son las de
- * `SupplierNotePolicy` y `SupplierNoteService`, compartidas por el formulario y el mock.
+ * A supplier's credit and debit notes (the backend's docs/supplier-note-api.md). The rules are those of
+ * `SupplierNotePolicy` and `SupplierNoteService`, shared by the form and the mock.
  */
 
 export const NOTE_KINDS = ['CREDIT', 'DEBIT'] as const
@@ -39,10 +39,10 @@ export type SupplierNote = CashPaymentDetail & {
   goodsAmount: string
   servicesAmount: string
   itbis: string
-  /** Dentro del total. En 0 en las notas anteriores a separarlos. */
+  /** Inside the total. 0 in the notes from before they were separated. */
   taxes: AddedTaxes
   total: string
-  /** Dinero que movió; `"0.00"` si solo cambió el saldo. */
+  /** Money it moved; `"0.00"` if only the balance changed. */
   settled: string
   returned: ReceptionLine[]
   createdBy: string
@@ -54,7 +54,7 @@ export type SupplierNotes = {
   purchaseId: string
   purchaseVersion: number
   notes: SupplierNote[]
-  /** Lo recibido que aún se puede devolver; vacío en gastos y activos. */
+  /** What was received that can still be returned; empty in expenses and assets. */
   returnable: ReceptionLine[]
 }
 
@@ -80,7 +80,7 @@ export type SupplierNoteFormValues = {
   servicesAmount: string
   itbis: string
   taxes: AddedTaxesFormValues
-  /** Cantidad por producto. Vacía o 0: no se devolvió. */
+  /** Quantity per product. Empty or 0: it was not returned. */
   returned: Record<string, string>
   paymentMethod: PaymentMethod
   paymentAccount: string
@@ -88,19 +88,19 @@ export type SupplierNoteFormValues = {
 }
 
 export const REASON_MAX = 500
-/** El proveedor redondea el ITBIS por línea: su suma puede pasar del 18 % en centavos. */
+/** The supplier rounds the ITBIS per line: its sum may go over 18 % by cents. */
 const ITBIS_TOLERANCE = 100n
 const NCF: Readonly<Record<SupplierNoteKind, RegExp>> = { CREDIT: /^(?:B04\d{8}|E34\d{10})$/, DEBIT: /^(?:B03\d{8}|E33\d{10})$/ }
 export const NCF_MESSAGES: Readonly<Record<SupplierNoteKind, string>> = {
   CREDIT: t('noteNcf_CREDIT'), DEBIT: t('noteNcf_DEBIT'),
 }
-/** El ITBIS se calcula con la tasa; `OTHER` deja escribirlo cuando el documento trae otro monto. */
+/** The ITBIS is calculated with the rate; `OTHER` allows typing it when the document carries another amount. */
 export const NOTE_ITBIS_RATES = ['18', '16', '0', 'OTHER'] as const
 export type NoteItbisRate = (typeof NOTE_ITBIS_RATES)[number]
 export const NOTE_ITBIS_LABELS: Readonly<Record<NoteItbisRate, string>> = { 18: '18%', 16: '16%', 0: t('noItbis'), OTHER: t('otherAmount') }
 export const noteItbis = (goods: string, services: string, rate: Exclude<NoteItbisRate, 'OTHER'>) =>
   fromCents(percentOf(toCents(goods) + toCents(services), rate))
-/** La tasa de la compra, salvo centavos de redondeo; `OTHER` si mezcla varias. */
+/** The purchase's rate, except for rounding cents; `OTHER` if it mixes several. */
 export function itbisRateOf(p: Pick<PurchaseDetail, 'goodsAmount' | 'servicesAmount' | 'itbis'>): NoteItbisRate {
   const itbis = toCents(p.itbis)
   if (itbis === 0n) return '0'
@@ -115,10 +115,10 @@ export const overItbis = (left: string) => t('noteOverItbis', { amount: formatMo
 export const overTax = (left: string) => t('noteOverTax', { amount: formatMoney(left) })
 export const overReceived = (left: string) => t('overReceived', { quantity: formatQuantity(left) })
 
-/** Total de la operación con sus notas. */
+/** Total of the operation with its notes. */
 export const netTotal = (p: Pick<PurchaseDetail, 'total' | 'credited' | 'debited'>) => subtractMoney(addMoney(p.total, p.debited), p.credited)
 
-/** Lo que suman sus notas, para la ficha de la compra y la de la cuenta por pagar. Sin notas, nada. */
+/** What its notes add up to, for the purchase's record and the payable's. Without notes, nothing. */
 export const noteIndicators = (p: Pick<PurchaseDetail, 'credited' | 'debited'>, d: DocumentTranslator = doc) => [
   { label: d('creditNotes'), amount: p.credited, sign: '−' }, { label: d('debitNotes'), amount: p.debited, sign: '+' },
 ].filter((n) => toCents(n.amount) > 0n).map(({ label, amount, sign }) => ({ label, value: `${sign}${formatMoney(amount)}` }))
@@ -126,14 +126,14 @@ export const noteIndicators = (p: Pick<PurchaseDetail, 'credited' | 'debited'>, 
 type Balance = Pick<PurchaseDetail, 'balance' | 'paymentCondition' | 'total' | 'credited' | 'debited' | 'isrWithheld' | 'itbisWithheld'>
 type NoteAmounts = Pick<SupplierNoteFormValues, 'kind' | 'goodsAmount' | 'servicesAmount' | 'itbis'> & { taxes: AddedTaxes }
 
-/** Lo que haría la nota, como `Purchase.applyNote`: el servidor lo calcula igual. */
+/** What the note would do, like `Purchase.applyNote`: the server calculates it the same way. */
 export function notePreview(p: Balance, v: NoteAmounts) {
   const total = addMoney(v.goodsAmount, v.servicesAmount, v.itbis, addedTaxes(v.taxes))
   const toBalance = v.kind === 'CREDIT' ? (toCents(total) < toCents(p.balance) ? total : p.balance)
     : p.paymentCondition === 'CREDIT' ? total : '0.00'
   const balance = v.kind === 'CREDIT' ? subtractMoney(p.balance, toBalance) : addMoney(p.balance, toBalance)
   const over = subtractMoney(total, toBalance)
-  // El proveedor devuelve como mucho lo que recibió: lo retenido no le llegó.
+  // The supplier returns at most what they received: what was withheld did not reach them.
   return { total, balance, settled: v.kind === 'CREDIT' ? refundable(over, subtractMoney(netTotal(p), p.balance), p) : over }
 }
 
@@ -167,7 +167,7 @@ export const supplierNoteSchema = ({ purchase: p, data, quantityDecimals, today 
   const net = toCents(v.goodsAmount) + toCents(v.servicesAmount)
   const taxes = addedTaxesOf(v.taxes)
   const { total, settled } = notePreview(p, { ...v, taxes })
-  /** Lo de la compra con sus notas anteriores. */
+  /** What the purchase has with its earlier notes. */
   const left = (of: (from: Pick<PurchaseDetail, 'itbis'> & { taxes: AddedTaxes }) => string) =>
     data.notes.reduce((sum, n) => sum + (n.kind === 'DEBIT' ? toCents(of(n)) : -toCents(of(n))), toCents(of(p)))
   const itbisLeft = left((from) => from.itbis)
@@ -201,7 +201,7 @@ export const supplierNoteSchema = ({ purchase: p, data, quantityDecimals, today 
   }
 })
 
-/** Formulario validado → cuerpo del `POST`. Lo oculto (devolución, dinero) no se envía. */
+/** Validated form → body of the `POST`. What is hidden (return, money) is not sent. */
 export function toSupplierNoteRequest(
   v: SupplierNoteFormValues, purchase: Balance, returnable: readonly ReceptionLine[], purchaseVersion: number,
 ): CreateSupplierNoteRequest {

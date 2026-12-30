@@ -8,20 +8,21 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Pago a proveedor registrado ({@code PAG-000001}). Purchasing Service lo publica para que Billing Service lo muestre
- * como egreso en "Ingresos y egresos" (docs/movement-api.md). Un pago es inmutable, así que produce un único evento.
+ * Recorded supplier payment ({@code PAG-000001}). Purchasing Service publishes it so that Billing Service shows it as an
+ * expense in "Ingresos y egresos" (docs/movement-api.md). A payment is immutable, so it produces a single event.
  *
- * <p>Una compra registrada de contado ({@code CMP-000001}) también se publica aquí: es un egreso sin pago aparte. En ese
- * caso {@code paymentId} es el id de la compra ({@link Data#ofCashPurchase()}).
+ * <p>A purchase recorded as cash ({@code CMP-000001}) is also published here: it is an expense without a separate
+ * payment. In that case {@code paymentId} is the purchase's id ({@link Data#ofCashPurchase()}).
  *
- * <p>El dinero que mueve una nota de proveedor ({@code NPR-000001}) va igual, con {@link #NOTE_EVENT_TYPE} y
- * {@link Data#noteKind}: {@code paymentId} es el id de la nota.
+ * <p>The money moved by a supplier note ({@code NPR-000001}) goes the same way, with {@link #NOTE_EVENT_TYPE} and
+ * {@link Data#noteKind}: {@code paymentId} is the note's id.
  *
- * <p>Se publica en {@value #DEFAULT_TOPIC} con la empresa como clave de partición. El {@code eventId} se deriva del
- * pago ({@link #eventIdFor}) y el consumidor deduplica por {@code paymentId}.
+ * <p>It is published to {@value #DEFAULT_TOPIC} with the company as the partition key. The {@code eventId} is derived
+ * from the payment ({@link #eventIdFor}) and the consumer deduplicates by {@code paymentId}.
  *
- * <p><b>Sensible</b>: lleva el nombre del proveedor y del autor, la referencia bancaria y las notas. El topic tiene
- * retención corta y {@link #toString()} no los incluye. Fechas {@code yyyy-MM-dd} e importe como texto con 2 decimales.
+ * <p><b>Sensitive</b>: it carries the supplier's and the author's names, the bank reference and the notes. The topic has
+ * short retention and {@link #toString()} does not include them. Dates {@code yyyy-MM-dd} and amount as text with 2
+ * decimals.
  */
 public record SupplierPaymentRegisteredEvent(
     UUID eventId,
@@ -41,8 +42,8 @@ public record SupplierPaymentRegisteredEvent(
     public static final String DEFAULT_TOPIC = "purchasing.supplier-payments.v1";
 
     /**
-     * Dinero movido por una nota de proveedor: mismo sobre y topic, otro tipo. Así un consumidor que no la conoce la aparta
-     * en lugar de contar una devolución como un pago.
+     * Money moved by a supplier note: same envelope and topic, another type. That way a consumer that does not know it sets
+     * it aside instead of counting a refund as a payment.
      */
     public static final String NOTE_EVENT_TYPE = "purchasing.supplier-note.settled";
     public static final String NOTE_AGGREGATE_TYPE = "SUPPLIER_NOTE";
@@ -52,18 +53,18 @@ public record SupplierPaymentRegisteredEvent(
     public enum NoteKind { CREDIT, DEBIT }
 
     /**
-     * @param purchaseType    tipo del documento pagado
-     * @param concept         concepto del documento (gasto o primera línea); puede estar vacío
-     * @param expenseCategory nombre de la categoría del gasto; {@code null} fuera de {@code EXPENSE}
-     * @param assetCategory   nombre de la categoría del activo; {@code null} fuera de {@code ASSET}
-     * @param reference       obligatoria con {@code TRANSFER} y {@code CHECK}
-     * @param createdByName   nombre visible del autor al registrar; {@code null} en una compra de contado
-     * @param method          {@code null} solo en una compra de contado que no lo registró
-     * @param accountId       cuenta de dinero de Billing Service de la que salió, sin comprobar; {@code null} si no se
-     *                        registró
-     * @param createdAt       instante del registro (no el de publicación)
-     * @param noteKind        nota de proveedor que movió el dinero; {@code null} en los pagos y las compras de contado. Con
-     *                        {@code CREDIT} el dinero <b>entra</b>
+     * @param purchaseType    type of the document paid
+     * @param concept         concept of the document (expense or first line); may be empty
+     * @param expenseCategory name of the expense category; {@code null} outside {@code EXPENSE}
+     * @param assetCategory   name of the asset category; {@code null} outside {@code ASSET}
+     * @param reference       required with {@code TRANSFER} and {@code CHECK}
+     * @param createdByName   author's display name when recording; {@code null} in a cash purchase
+     * @param method          {@code null} only in a cash purchase that did not record it
+     * @param accountId       Billing Service money account it came out of, unchecked; {@code null} if it was not
+     *                        recorded
+     * @param createdAt       instant of the recording (not of the publication)
+     * @param noteKind        supplier note that moved the money; {@code null} in payments and cash purchases. With
+     *                        {@code CREDIT} the money <b>comes in</b>
      */
     public record Data(
         UUID paymentId,
@@ -105,7 +106,7 @@ public record SupplierPaymentRegisteredEvent(
             }
         }
 
-        /** Compra registrada de contado, no un pago a crédito. */
+        /** Purchase recorded as cash, not a payment on credit. */
         public boolean ofCashPurchase() {
             return paymentId.equals(purchaseId);
         }
@@ -132,12 +133,12 @@ public record SupplierPaymentRegisteredEvent(
                 : data.ofCashPurchase() ? CASH_PURCHASE_AGGREGATE_TYPE : AGGREGATE_TYPE, data.paymentId().toString(), data);
     }
 
-    /** Identificador estable: el mismo pago siempre produce el mismo id. */
+    /** Stable identifier: the same payment always produces the same id. */
     public static UUID eventIdFor(UUID paymentId) {
         return UUID.nameUUIDFromBytes((LOGICAL_NAME + ":" + paymentId).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Clave de partición: la empresa. */
+    /** Partition key: the company. */
     public String partitionKey() {
         return Long.toString(data.companyId());
     }

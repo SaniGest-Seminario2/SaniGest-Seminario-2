@@ -33,9 +33,9 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Suscripción de la empresa a SaniGest (docs/subscriptions.md). Company Service autoriza: {@code SUBSCRIPTION_READ}
- * para consultar y {@code SUBSCRIPTION_MANAGE} (solo el propietario) para pagar o cambiar la renovación. Ningún cuerpo
- * acepta datos de tarjeta.
+ * The company's subscription to SaniGest (docs/subscriptions.md). Company Service authorizes:
+ * {@code SUBSCRIPTION_READ} to query and {@code SUBSCRIPTION_MANAGE} (owner only) to pay or change the renewal. No
+ * body accepts card data.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/subscription")
@@ -63,7 +63,7 @@ public class SubscriptionGatewayController {
             HttpStatus.OK, "Suscripción obtenida", SubscriptionRestMapper::subscription);
     }
 
-    /** Cuerpo: {@code {plan}}. */
+    /** Body: {@code {plan}}. */
     @PostMapping("/checkouts")
     public Mono<ResponseEntity<ApiResponse<?>>> startCheckout(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -79,7 +79,7 @@ public class SubscriptionGatewayController {
         });
     }
 
-    /** Cuerpo: {@code {result}}. Un pago rechazado es 200 con {@code approved: false}. */
+    /** Body: {@code {result}}. A declined payment is 200 with {@code approved: false}. */
     @PostMapping("/checkouts/{checkoutId}/confirm")
     public Mono<ResponseEntity<ApiResponse<?>>> confirmCheckout(@PathVariable("companyId") String companyId,
             @PathVariable("checkoutId") String checkoutId,
@@ -97,7 +97,7 @@ public class SubscriptionGatewayController {
         });
     }
 
-    /** Cuerpo: {@code {autoRenew, plan}}. */
+    /** Body: {@code {autoRenew, plan}}. */
     @PutMapping("/renewal")
     public Mono<ResponseEntity<ApiResponse<?>>> updateRenewal(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -114,7 +114,7 @@ public class SubscriptionGatewayController {
         });
     }
 
-    /** Mensaje para SaniGest, que lo recibe por correo. Cuerpo: {@code {message}}. */
+    /** Message to SaniGest, which receives it by email. Body: {@code {message}}. */
     @PostMapping("/support")
     public Mono<ResponseEntity<ApiResponse<?>>> contactSupport(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

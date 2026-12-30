@@ -53,7 +53,7 @@ button, input, select, textarea { font: inherit; }
 .sg-remember-email input { width: 13px; height: 13px; margin: 0; accent-color: #153c5d; }
 .pf-v5-c-button.pf-m-primary { min-height: 46px; padding: 12px 17px; border-radius: 6px; background: #153c5d; color: #fff; font-size: 14px; font-weight: 600; }
 .pf-v5-c-button.pf-m-primary:hover { background: #245a80; }
-/* Sin selector: el idioma lo elige el usuario en la aplicación (Mi perfil), que lo pide en cada login. */
+/* No selector: the user chooses the language in the application (Mi perfil), which requests it on every login. */
 .pf-v5-c-login__main-header-utilities { display: none; }
 .pf-v5-c-login__main-footer-band { margin: 16px 0 0; padding: 0; border: 0; background: transparent; text-align: left; }
 .pf-v5-c-login__main-footer-band-item { text-align: left; }

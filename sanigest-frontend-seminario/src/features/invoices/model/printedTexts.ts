@@ -1,8 +1,8 @@
 import type { InvoiceDetail, ReceiptType } from './types'
 
-/** Textos que solo salen en el papel. No se traducen: son los del comprobante. */
+/** Texts that only come out on paper. They are not translated: they are the receipt's. */
 
-/** La DGII exige el tipo de comprobante en palabras. */
+/** The DGII requires the type of receipt in words. */
 const DOCUMENT_TITLES: Readonly<Record<ReceiptType, string>> = {
   CREDITO_FISCAL: 'Factura de Crédito Fiscal', CONSUMIDOR_FINAL: 'Factura de Consumo',
   REGIMEN_ESPECIAL: 'Factura para Regímenes Especiales', GUBERNAMENTAL: 'Factura Gubernamental',

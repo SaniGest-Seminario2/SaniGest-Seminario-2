@@ -1,6 +1,6 @@
-/** Errores del servidor, por código: los mismos de `error-messages.properties` (libraries/http-response del backend). */
+/** Server errors, by code: the same ones as `error-messages.properties` (the backend's libraries/http-response). */
 export default {
-  // Formato y obligatoriedad
+  // Format and required fields
   required: 'Es obligatorio',
   requiredForReceiptType: 'Es obligatorio con este tipo de comprobante',
   requiredForSeries: 'Es obligatorio para el comprobante {{series}}',
@@ -80,7 +80,7 @@ export default {
   statusActiveOrPaused: 'Debe ser ACTIVE o PAUSED',
   contactRequiredForCredit: 'Con crédito, indica un teléfono o un correo',
 
-  // Fechas y períodos
+  // Dates and periods
   fromAfterTo: 'Debe ser anterior o igual a to',
   rangeFromAfterTo: 'No puede ser posterior a to',
   periodTooLong: 'El período no puede superar {{months}} meses',
@@ -99,7 +99,7 @@ export default {
   onlyFinishedMonthFile: 'Solo se declara un mes ya terminado',
   filingDateInvalid: 'Debe ser posterior al mes declarado y no puede ser futura',
 
-  // Importes, líneas e impuestos
+  // Amounts, lines and taxes
   amountTooLarge: 'El importe es demasiado grande',
   overMaximum: 'Excede el máximo permitido',
   amountOverMaximum: 'El importe excede el máximo permitido',
@@ -132,19 +132,19 @@ export default {
   withholdingNoRate: 'No hay una tasa para esa fecha',
   withholdingWrongTax: 'No es un concepto de este impuesto',
 
-  // Importación y archivos
+  // Import and files
   fileTypes: 'Debe ser un PDF, PNG o JPEG',
   fileMismatch: 'El contenido no corresponde a un PDF, PNG o JPEG válido',
   fileEmpty: 'El archivo está vacío',
   fileTooLarge: 'El archivo supera el máximo de {{max}} MB',
   exportTooLarge: 'Hay {{total}} movimientos y el máximo para exportar es {{max}}. Acota el período.',
 
-  // Caja
+  // Cash register
   shiftTooLong: 'El turno no puede vencer a más de {{max}} horas de ahora',
   excessOverCash: 'El excedente no puede superar el efectivo recibido',
   cashDifferenceNotes: 'Explica la diferencia del arqueo',
 
-  // Facturas, cotizaciones y notas de crédito
+  // Invoices, quotes and credit notes
   invoicesExhausted: 'La empresa ya emitió las {{max}} facturas que incluye su plan este mes. Guárdela como borrador y emítala al ampliar el plan o el próximo mes',
   customerTaxIdRequired: 'Este comprobante exige que el cliente tenga RNC o cédula',
   buyerRequired: 'Una factura de RD$ 250,000 o más exige el RNC o la cédula del cliente',
@@ -162,7 +162,7 @@ export default {
   creditNoteNoAmount: 'El importe de la nota debe ser mayor que 0',
   creditNoteNoRefund: 'No aplica: la nota solo baja el saldo pendiente',
 
-  // Comprobantes fiscales
+  // Tax receipts
   rangeRequired: 'Carga el rango {{series}} autorizado por la DGII en Empresa y equipo, Comprobantes, para emitir este comprobante',
   rangeAlreadyUsed: 'Debe ser mayor que el último número emitido ({{number}})',
   sequenceExhausted: 'La secuencia de NCF autorizada para este comprobante está agotada',
@@ -178,7 +178,7 @@ export default {
   onlyTraditionalSeries: 'Solo se indica en una serie tradicional',
   electronicUnavailable: 'La facturación electrónica no está disponible',
 
-  // Cobros, recordatorios y saldos iniciales
+  // Collections, reminders and opening balances
   remindersNotInPlan: 'Los recordatorios de cobro por correo son del plan Pro',
   customerWithoutEmail: 'El cliente no tiene correo. Agrégalo en su ficha',
   reminderAlreadySent: 'Ya se envió un recordatorio de esta cuenta hoy',
@@ -192,7 +192,7 @@ export default {
   unknownSupplierName: 'No hay un proveedor con este nombre. Regístralo antes',
   ambiguousSupplierName: 'Hay varios proveedores con este nombre. Indica su cédula o RNC',
 
-  // Ingresos y egresos, cuentas y conciliación
+  // Income and expenses, accounts and reconciliation
   notApplicableToType: 'No aplica a este tipo',
   sameAccount: 'Selecciona una cuenta diferente.',
   accountNotFound: 'La cuenta no existe',
@@ -204,14 +204,14 @@ export default {
   reconciliationUnknownMovement: 'Hay movimientos que no son de esta cuenta o están anulados',
   reconciliationDifferentTotal: 'Los movimientos deben sumar exactamente el importe de la línea',
 
-  // Declaraciones
+  // Tax returns
   companyWithoutTaxId: 'La empresa no tiene un RNC o cédula válido en su configuración',
   reportWithoutRows: 'No hay registros que enviar en el archivo',
   report606WithoutRows: 'No hay registros que enviar; si no hubo compras, declara el 606 en cero',
   reportTooManyRows: 'La DGII admite hasta {{max}} registros por envío',
   taxForm: 'Debe ser 606, 607, 608 o IT1',
 
-  // Productos y existencias
+  // Products and stock
   invalidSku: 'Solo admite letras, números, punto, guion, guion bajo y /',
   invalidBarcode: 'Solo admite letras, números y guiones',
   categoryTypeMismatch: 'No corresponde al tipo de artículo',
@@ -227,7 +227,7 @@ export default {
   stockPendingSale: 'Hay una factura de este producto en proceso; espera unos segundos y vuelve a intentarlo',
   stockChanged: 'Las existencias cambiaron a {{stock}} mientras contabas; vuelve a contar',
 
-  // Compras y proveedores
+  // Purchases and suppliers
   supplierNotFound: 'El proveedor no existe en la empresa',
   supplierInactive: 'El proveedor está inactivo',
   supplierWithoutTaxId: 'El proveedor no tiene RNC ni cédula',
@@ -255,7 +255,7 @@ export default {
   reasonOnlyWhenRejecting: 'Solo se admite al rechazar',
   receivedInvoiceRecorded: 'Ya está registrada como {{number}}: no se puede rechazar',
 
-  // Empresa, equipo e invitaciones
+  // Company, team and invitations
   invalidCompanyId: 'Identificador de empresa inválido',
   languageNotSupported: 'Idioma no soportado. Valores: {{values}}',
   timezoneNotSupported: 'Zona horaria no soportada. Valores: {{values}}',
@@ -277,7 +277,7 @@ export default {
   seatsFull: 'El plan de la empresa incluye hasta {{max}} usuarios activos y ya están ocupados',
   seatsFullWithInvitations: 'Su plan incluye hasta {{max}} usuarios, contando las invitaciones pendientes. Amplíe el plan, suspenda a alguien o revoque una invitación',
 
-  // Suscripción, plataforma y asistente
+  // Subscription, platform and assistant
   checkoutExpired: 'El pago venció; inícielo de nuevo',
   simulatedCardUnknown: 'Tarjeta simulada desconocida',
   supportMessageLength: 'Escribe el mensaje, de {{min}} a {{max}} caracteres',
@@ -291,7 +291,7 @@ export default {
   planLimitReached: 'Se alcanzó el límite del plan',
   invalidConversation: 'Conversación no válida',
 
-  // Cuenta de usuario y límites
+  // User account and limits
   wrongPassword: 'La contraseña actual no es correcta',
   passwordRejected: 'No cumple los requisitos de seguridad',
   passwordUnchanged: 'Debe ser distinta de la actual',

@@ -43,7 +43,7 @@ import com.sanigest.notification.enums.DecryptionFailure;
 import com.sanigest.notification.exceptions.InvitationDecryptionException;
 import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 
-/** §32. Tiempo con {@code Clock.fixed}; sin esperas. Material producido con el cifrado compartido de Company Service. */
+/** §32. Time with {@code Clock.fixed}; without waits. Material produced with Company Service's shared encryption. */
 class NotificationSecretResolverTest {
 
     static final Instant NOW = Instant.parse("2026-12-13T15:00:00Z");
@@ -73,7 +73,7 @@ class NotificationSecretResolverTest {
         ((Logger) LoggerFactory.getLogger(NotificationSecretResolver.class)).detachAppender(logs);
     }
 
-    // ---------- 1-6: caso válido y correspondencias ----------
+    // ---------- 1-6: valid case and matches ----------
 
     @Test
     void tc01ValidNotificationYieldsTheOriginalToken() {
@@ -113,7 +113,7 @@ class NotificationSecretResolverTest {
         }
     }
 
-    // ---------- 7-9: payload y tipo ----------
+    // ---------- 7-9: payload and type ----------
 
     @Test
     void tc07MissingPayloadOrClearedProtectedData() {
@@ -124,7 +124,7 @@ class NotificationSecretResolverTest {
 
     @Test
     void tc08Tc09UnsupportedTypeOrChannelIsNotEligible() {
-        // Hoy solo existen COMPANY_INVITATION y EMAIL: otro tipo/canal se simula con un valor ausente en el snapshot.
+        // Today only COMPANY_INVITATION and EMAIL exist: another type/channel is simulated with a missing value in the snapshot.
         var n = consumed.notification();
         var base = snapshot(n, consumed.payload());
         var noType = new NotificationSecretResolver.Snapshot(base.notificationId(), base.sourceEventId(), base.sourceService(),
@@ -139,7 +139,7 @@ class NotificationSecretResolverTest {
         }
     }
 
-    // ---------- 10-13: vigencia y estados ----------
+    // ---------- 10-13: validity and statuses ----------
 
     @Test
     void tc10Tc11ExpiredIncludingExactlyAtExpiresAt() {
@@ -187,7 +187,7 @@ class NotificationSecretResolverTest {
         assertEquals(DecryptionFailure.NOTIFICATION_NOT_FOUND, e.failure());
     }
 
-    // ---------- 14-17: payload ajeno, material inválido, clave, autenticación ----------
+    // ---------- 14-17: someone else's payload, invalid material, key, authentication ----------
 
     @Test
     void tc14PayloadOfAnotherNotificationIsRejected() {
@@ -196,20 +196,20 @@ class NotificationSecretResolverTest {
         var otherConsumed = ConsumedInvitations.consume(other.json(), NOW);
         var n = consumed.notification();
 
-        // Material y plantilla de otra notificación bajo el id de esta.
+        // Another notification's material and template under this one's id.
         var swapped = NotificationPayload.create(n.getId(), otherConsumed.payload().getTemplateData(),
             otherConsumed.payload().getProtectedData(), NOW);
         assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, n, swapped, clock(NOW), null);
 
-        // Solo el material cifrado de otra (plantilla propia).
+        // Only another one's encrypted material (own template).
         var onlyCipher = NotificationPayload.create(n.getId(), consumed.payload().getTemplateData(),
             otherConsumed.payload().getProtectedData(), NOW);
         assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, n, onlyCipher, clock(NOW), null);
 
-        // Fila de payload que pertenece a otra notificación.
+        // Payload row that belongs to another notification.
         assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, n, otherConsumed.payload(), clock(NOW), null);
 
-        // Plantilla que no corresponde a la invitación protegida.
+        // Template that does not correspond to the protected invitation.
         var template = mutate(consumed.payload().getTemplateData(), t -> t.put("role", "ADMIN"));
         var badTemplate = NotificationPayload.create(n.getId(), template, consumed.payload().getProtectedData(), NOW);
         assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, n, badTemplate, clock(NOW), null);
@@ -230,7 +230,7 @@ class NotificationSecretResolverTest {
             p -> aad(p).put("expiresAt", aad(p).get("expiresAt").stringValue().replace("Z", "+00:00")));
         assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, p -> aad(p).put("companyId", "42"));
         assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, p -> aad(p).put("eventVersion", 2));
-        // Un payload con versión distinta del formato actual.
+        // A payload with a version other than the current format.
         var n = consumed.notification();
         var payload = NotificationPayload.create(n.getId(), consumed.payload().getTemplateData(), consumed.payload().getProtectedData(), NOW);
         ReflectionTestUtils.setField(payload, "payloadVersion", 2);
@@ -249,7 +249,7 @@ class NotificationSecretResolverTest {
 
     @Test
     void tc17AuthenticatedValueChangedConsistentlyStillFailsTheTag() {
-        // role no está en Notification: se cambia en aad y plantilla a la vez; la consistencia pasa, GCM no.
+        // role is not in Notification: it is changed in aad and template at once; the consistency passes, GCM does not.
         var n = consumed.notification();
         var protectedData = mutate(consumed.payload().getProtectedData(), p -> aad(p).put("role", "ADMIN"));
         var template = mutate(consumed.payload().getTemplateData(), t -> t.put("role", "ADMIN"));
@@ -261,7 +261,7 @@ class NotificationSecretResolverTest {
         assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, n, tampered, clock(NOW), null);
     }
 
-    // ---------- 18-22: sin efectos laterales ----------
+    // ---------- 18-22: without side effects ----------
 
     @Test
     void tc18ToTc22OnlyReadsAndNeverPersistsSendsOrTouchesOtherServices() {
@@ -285,8 +285,8 @@ class NotificationSecretResolverTest {
         assertFalse(p.getTemplateData().contains(fixture.rawToken()));
         assertFalse(p.getProtectedData().contains(fixture.rawToken()));
 
-        // Dependencias de producción: solo repositorios locales, transacción, descifrado y reloj. Sin SMTP, Kafka,
-        // clientes de Company/User Service ni acceso a otras bases.
+        // Production dependencies: only local repositories, transaction, decryption and clock. Without SMTP,
+        // Kafka, Company/User Service clients or access to other databases.
         var ctor = Arrays.stream(NotificationSecretResolver.class.getConstructors()).findFirst().orElseThrow();
         assertEquals(Set.of(NotificationRepository.class, NotificationPayloadRepository.class, PlatformTransactionManager.class,
             InvitationTokenDecryptionService.class, Clock.class), Set.of(ctor.getParameterTypes()));
@@ -314,7 +314,7 @@ class NotificationSecretResolverTest {
         assertNull(logs.list.getFirst().getThrowableProxy(), "sin stack trace en el log");
     }
 
-    // ---------- apoyo ----------
+    // ---------- helpers ----------
 
     private DecryptedInvitationToken resolve(Consumed c, Clock clock, UUID claimId) {
         var repos = ConsumedInvitations.repositories(c.notification(), c.payload());

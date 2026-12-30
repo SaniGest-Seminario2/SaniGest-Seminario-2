@@ -5,8 +5,8 @@ const t = translator('company')
 const doc = translator('documents')
 
 /**
- * Contrato **propuesto** de la configuración de empresa (aún sin backend). Ver docs/api/company-settings.md: si el
- * backend lo cambia, se actualizan este archivo y ese documento juntos.
+ * **Proposed** contract of the company settings (still without a backend). See docs/api/company-settings.md: if
+ * the backend changes it, this file and that document are updated together.
  */
 
 export const FISCAL_YEAR_START_MONTHS = [1, 4, 7, 10] as const
@@ -23,42 +23,42 @@ export const COMPANY_LANGUAGES = ['es-DO', 'en-US'] as const
 export type GeneralSettings = {
   language: (typeof COMPANY_LANGUAGES)[number]
   timezone: 'America/Santo_Domingo'
-  /** Período "Ejercicio fiscal" de los reportes. */
+  /** "Ejercicio fiscal" period of the reports. */
   fiscalYearStartMonth: (typeof FISCAL_YEAR_START_MONTHS)[number]
-  /** El dinero siempre usa 2 decimales; esto aplica solo a cantidades (inventario, ventas). */
+  /** Money always uses 2 decimals; this applies only to quantities (inventory, sales). */
   quantityDecimals: (typeof QUANTITY_DECIMALS)[number]
 }
 
 export type FiscalSettings = {
-  /** Tasa general en %; los exentos se marcan en el catálogo. */
+  /** General rate in %; the exempt ones are marked in the catalog. */
   itbisRate: TaxRate
   invoicingMode: (typeof INVOICING_MODES)[number]
-  /** Los que se ofrecen al facturar; vacío, todos. La nota de crédito no se elige. */
+  /** The ones offered when invoicing; empty, all of them. The credit note is not chosen. */
   enabledReceiptTypes: ReceiptType[]
 }
 
 export type FinanceSettings = {
-  /** Días, entero 1–365. */
+  /** Days, integer 1–365. */
   defaultCreditTermDays: number
 }
 
 export type InventorySettings = {
-  /** La tarjeta "Stock bajo" del inicio. */
+  /** The "Stock bajo" card on the home page. */
   lowStockAlert: boolean
 }
 
 export type DocumentSettings = {
-  /** Vacío = se usa el nombre comercial de la empresa. */
+  /** Empty = the company's trade name is used. */
   invoiceDisplayName: string
   invoiceFooter: string
   quotePrefix: string
   receiptPrefix: string
-  /** El correo de la empresa en los documentos impresos. */
+  /** The company's email on the printed documents. */
   showContact: boolean
   emailInvoiceOnIssue: boolean
 }
 
-/** Las 5 secciones: lo que edita el formulario y lo que se envía en el PUT. */
+/** The 5 sections: what the form edits and what is sent in the PUT. */
 export type CompanySettingsSections = {
   general: GeneralSettings
   fiscal: FiscalSettings
@@ -69,10 +69,10 @@ export type CompanySettingsSections = {
 
 export type CompanySettingsBody = CompanySettingsSections & {
   companyId: number
-  /** Concurrencia optimista: el PUT la devuelve y el servidor responde 409 si ya cambió. */
+  /** Optimistic concurrency: the PUT returns it and the server answers 409 if it already changed. */
   version: number
   updatedAt: string | null
-  /** UUID interno del usuario que guardó por última vez. */
+  /** Internal UUID of the user who last saved. */
   updatedBy: string | null
 }
 
@@ -80,7 +80,7 @@ export type UpdateCompanySettingsRequest = CompanySettingsSections & { version: 
 
 export type SettingsSection = keyof CompanySettingsSections
 
-/** Orden de las subpestañas (el de la maqueta). */
+/** Order of the subtabs (the mockup's). */
 export const SETTINGS_SECTIONS = ['general', 'fiscal', 'finance', 'inventory', 'documents'] as const satisfies readonly SettingsSection[]
 
 export const SECTION_LABELS: Readonly<Record<SettingsSection, string>> = {

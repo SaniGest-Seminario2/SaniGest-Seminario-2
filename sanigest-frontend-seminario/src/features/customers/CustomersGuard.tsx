@@ -5,8 +5,8 @@ import { Spinner } from '@/shared/ui'
 import { useCustomersAccess } from './model/customersAccess'
 
 /**
- * Listado, ficha y edición de clientes: detrás de VITE_FEATURE_CUSTOMERS (apagado responde "Página no encontrada") y
- * del permiso que pide la pantalla.
+ * List, record and edit of customers: behind VITE_FEATURE_CUSTOMERS (off, it answers "Página no encontrada") and the
+ * permission the screen asks for.
  */
 export function CustomersGuard({ need, children }: { need: 'read' | 'update'; children: ReactNode }) {
   const { canRead, canUpdate, isLoading } = useCustomersAccess()

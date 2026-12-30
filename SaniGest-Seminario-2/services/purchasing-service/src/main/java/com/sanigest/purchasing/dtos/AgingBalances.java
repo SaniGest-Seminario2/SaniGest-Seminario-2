@@ -2,7 +2,7 @@ package com.sanigest.purchasing.dtos;
 
 import java.math.BigDecimal;
 
-/** Saldo pendiente por tramo de antigüedad. */
+/** Outstanding balance by aging bucket. */
 public record AgingBalances(
     BigDecimal outstanding,
     BigDecimal current,

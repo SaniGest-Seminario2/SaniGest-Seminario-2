@@ -1,4 +1,4 @@
-"""Proyección de notas de proveedores: ver ``app.projections.common``."""
+"""Supplier note projection: see ``app.projections.common``."""
 
 from decimal import Decimal
 
@@ -9,7 +9,7 @@ from app.projections.common import claim
 
 
 async def apply_supplier_note(conn: AsyncConnection, event: SupplierNoteRecordedEvent) -> bool:
-    """Devuelve ``False`` si el evento ya se había aplicado."""
+    """Returns ``False`` if the event had already been applied."""
     d = event.data
     sign = -1 if d.kind == "CREDIT" else 1
     async with conn.transaction():

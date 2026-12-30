@@ -2,6 +2,6 @@ package com.sanigest.gateway.dtos;
 
 import java.time.Instant;
 
-/** Invitación pendiente dirigida al usuario autenticado. Aceptarla sigue exigiendo el enlace (token) del correo. */
+/** Pending invitation addressed to the authenticated user. Accepting it still requires the email's link (token). */
 public record MyInvitationBody(String invitationId, long companyId, String companyName, String role,
                                Instant createdAt, Instant expiresAt) {}

@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
 
-/** Traduce el 606 y las compras del IT-1 entre el contrato gRPC y el dominio. Un dato ausente es una cadena vacía. */
+/** Translates the 606 and the IT-1's purchases between the gRPC contract and the domain. A missing value is an empty string. */
 @Component
 public class TaxReportGrpcMapper {
 

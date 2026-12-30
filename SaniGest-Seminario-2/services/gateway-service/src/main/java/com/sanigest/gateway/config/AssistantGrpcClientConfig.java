@@ -15,9 +15,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 /**
- * Canal gRPC hacia Assistant Service (chat). Cada llamada lleva la credencial client credentials del Gateway (su
- * token incluye la audiencia {@code sanigest-assistant-service}) y el header {@code authorization} original del
- * usuario. El canal conecta bajo demanda: una caída de Assistant Service no impide arrancar al Gateway.
+ * gRPC channel to Assistant Service (chat). Each call carries the Gateway's client credentials (its token
+ * includes the audience {@code sanigest-assistant-service}) and the user's original {@code authorization}
+ * header. The channel connects on demand: Assistant Service being down does not prevent the Gateway from
+ * starting.
  */
 @Configuration
 public class AssistantGrpcClientConfig {

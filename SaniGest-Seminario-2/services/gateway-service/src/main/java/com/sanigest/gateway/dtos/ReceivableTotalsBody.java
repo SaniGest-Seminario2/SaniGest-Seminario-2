@@ -1,8 +1,8 @@
 package com.sanigest.gateway.dtos;
 
 /**
- * Totales de todas las cuentas del filtro (no solo la página). Los nombres {@code d1_30}... son los del contrato REST
- * (docs/receivable-api.md).
+ * Totals of all the receivables in the filter (not only the page). The names {@code d1_30}... are those of the REST
+ * contract (docs/receivable-api.md).
  */
 public record ReceivableTotalsBody(
     String outstanding,

@@ -6,8 +6,8 @@ import com.sanigest.validation.ValidationErrors;
 import java.util.HashSet;
 
 /**
- * Reglas de forma de una nota de crédito. Lo que depende de la factura (líneas, cantidades restantes, devolución) lo
- * comprueba {@code CreditNoteService} con la fila bloqueada.
+ * Form rules of a credit note. What depends on the invoice (lines, remaining quantities, refund) is checked by
+ * {@code CreditNoteService} with the row locked.
  */
 public final class CreditNotePolicy {
 

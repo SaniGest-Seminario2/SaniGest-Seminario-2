@@ -25,8 +25,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Cobro en caja ({@code RCJ-000001}): lo recibido en un turno por una factura, con sus medios de pago. Inmutable. Cada
- * medio que aplicó importe apunta al cobro de factura ({@link Payment}) que creó en la misma transacción.
+ * Register collection ({@code RCJ-000001}): what was received in a shift for an invoice, with its payment methods.
+ * Immutable. Each method that applied an amount points to the invoice payment ({@link Payment}) it created in the same
+ * transaction.
  */
 @Entity
 @Table(name = "cash_collections")
@@ -47,7 +48,7 @@ public class CashCollection {
     @Column(name = "invoice_id", nullable = false, updatable = false)
     private UUID invoiceId;
 
-    /** Copias al cobrar (como el cliente en la factura). */
+    /** Copies at collection time (like the customer on the invoice). */
     @Column(name = "invoice_number", nullable = false, updatable = false, length = 20)
     private String invoiceNumber;
 
@@ -124,13 +125,13 @@ public class CashCollection {
     public Instant getCreatedAt() { return createdAt; }
     public List<Tender> getTenders() { return List.copyOf(tenders); }
 
-    /** Sin importes ni notas. */
+    /** No amounts or notes. */
     @Override
     public String toString() {
         return "CashCollection[id=" + id + ", companyId=" + companyId + ", sessionId=" + sessionId + "]";
     }
 
-    /** Un medio de pago: lo recibido y, si aplicó importe, el cobro de factura que creó. */
+    /** A payment method: what was received and, if it applied an amount, the invoice payment it created. */
     @Embeddable
     public static class Tender {
 

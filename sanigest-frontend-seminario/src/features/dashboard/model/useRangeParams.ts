@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { dashboardPeriodOf, dashboardRange, rangeError, type DashboardPeriod, type Range } from './period'
 
-/** Período de un reporte en la URL (`from` y `to`). Sin ninguno, `fallback`; con uno inválido, `error` y sin `range`. */
+/** A report's period in the URL (`from` and `to`). Without either, `fallback`; with an invalid one, `error` and without `range`. */
 export function useRangeParams(fallback: DashboardPeriod) {
   const [params, setParams] = useSearchParams()
   const now = new Date()

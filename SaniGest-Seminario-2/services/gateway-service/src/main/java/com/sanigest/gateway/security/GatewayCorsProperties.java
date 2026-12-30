@@ -7,12 +7,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Orígenes de navegador autorizados a llamar al gateway. No admite comodines: un {@code *} junto con un token en
- * {@code Authorization} permitiría a cualquier sitio usar la API desde el navegador de un usuario autenticado si el
- * token llegara a exponerse en la página.
+ * Browser origins authorized to call the gateway. It does not accept wildcards: a {@code *} together with a token
+ * in {@code Authorization} would allow any site to use the API from an authenticated user's browser if the token
+ * ever became exposed on the page.
  *
- * @param allowedOrigins orígenes exactos ({@code esquema://host[:puerto]})
- * @param maxAge         caché de la respuesta preflight en el navegador
+ * @param allowedOrigins exact origins ({@code scheme://host[:port]})
+ * @param maxAge         cache of the preflight response in the browser
  */
 @ConfigurationProperties("gateway.cors")
 public record GatewayCorsProperties(

@@ -7,9 +7,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Correlativo de notas de proveedor por empresa ({@code NPR-000001}) en {@code supplier_note_sequences}
- * (db/supplier-notes.sql). Mismo mecanismo atómico que {@link PurchaseNumberSequence}. El índice único
- * {@code uk_supplier_notes_company_number} es la garantía final.
+ * Sequence of supplier notes per company ({@code NPR-000001}) in {@code supplier_note_sequences}
+ * (db/supplier-notes.sql). Same atomic mechanism as {@link PurchaseNumberSequence}. The unique index
+ * {@code uk_supplier_notes_company_number} is the final guarantee.
  */
 @Repository
 public class SupplierNoteNumberSequence {
@@ -22,7 +22,7 @@ public class SupplierNoteNumberSequence {
         this.entityManager = entityManager;
     }
 
-    /** Debe ejecutarse en la transacción de la nota. */
+    /** It must run in the note's transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public String next(long companyId) {
         Number value = (Number) entityManager.createNativeQuery("""

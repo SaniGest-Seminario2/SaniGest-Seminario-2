@@ -62,7 +62,7 @@ public class User {
     private String avatarUrl;
     @Column(name = "email_verified", nullable = false)
     private Boolean emailVerified;
-    /** Idioma de la interfaz ({@code es-DO} o {@code en-US}). Nulo si aún no eligió. Es de SaniGest, no de Keycloak. */
+    /** Interface language ({@code es-DO} or {@code en-US}). Null if they have not chosen yet. It belongs to SaniGest, not to Keycloak. */
     @Column(length = 10)
     private String locale;
     @Enumerated(EnumType.STRING)
@@ -74,9 +74,9 @@ public class User {
     private Instant updatedAt;
 
     /**
-     * {@code iat} del último access token cuyos datos de identidad se aplicaron (o con el que se creó el perfil). Un
-     * token emitido en ese instante o antes no puede modificar el perfil: así un JWT antiguo nunca revierte un cambio
-     * ya sincronizado. Nulo en perfiles creados antes de la sincronización.
+     * {@code iat} of the last access token whose identity data was applied (or with which the profile was created). A
+     * token issued at that instant or earlier cannot modify the profile: that way an old JWT never reverts an already
+     * synchronized change. Null in profiles created before the synchronization.
      */
     @Column(name = "identity_synced_at")
     private Instant identitySyncedAt;
@@ -115,18 +115,19 @@ public class User {
     }
 
     /**
-     * {@code true} si un token emitido en {@code issuedAt} es anterior o igual al último aplicado y, por tanto, no
-     * puede modificar el perfil. Sin {@code issuedAt} no hay forma de ordenar el cambio: se trata como obsoleto.
+     * {@code true} if a token issued at {@code issuedAt} is earlier than or equal to the last one applied and,
+     * therefore, cannot modify the profile. Without {@code issuedAt} there is no way to order the change: it is
+     * treated as stale.
      */
     public boolean isStaleIdentity(Instant issuedAt) {
         return issuedAt == null || (identitySyncedAt != null && !issuedAt.isAfter(identitySyncedAt));
     }
 
     /**
-     * Aplica los campos cuya fuente de verdad es Keycloak (nombre, apellido, correo y verificación) y devuelve los
-     * nombres de los campos que cambiaron. Los valores ausentes o en blanco no sobrescriben los existentes. No toca
-     * los campos propios de SaniGest (UUID, identidad externa, estado, teléfono, avatar, creación). Solo si hubo
-     * cambios avanza {@code identitySyncedAt}, de modo que {@code updatedAt} cambia únicamente con una modificación real.
+     * Applies the fields whose source of truth is Keycloak (first name, last name, email and verification) and returns
+     * the names of the fields that changed. Missing or blank values do not overwrite the existing ones. It does not touch
+     * SaniGest's own fields (UUID, external identity, status, phone number, avatar, creation). Only if there were changes
+     * does it advance {@code identitySyncedAt}, so that {@code updatedAt} changes only with a real modification.
      */
     public Set<String> synchronizeIdentity(String newFirstName, String newLastName, String newEmail,
             boolean newEmailVerified, Instant issuedAt) {
@@ -157,7 +158,7 @@ public class User {
         return java.util.Collections.unmodifiableSet(changed);
     }
 
-    /** Cambia el teléfono, que es de SaniGest y no de Keycloak. En blanco o nulo lo quita. */
+    /** Changes the phone number, which belongs to SaniGest and not to Keycloak. Blank or null removes it. */
     public void changePhone(String newPhone) {
         phone = hasText(newPhone) ? newPhone.strip() : null;
     }
@@ -166,7 +167,7 @@ public class User {
         locale = newLocale;
     }
 
-    /** Correo normalizado como lo compara el resto de SaniGest (strip + minúsculas, {@code Locale.ROOT}). */
+    /** Email normalized as the rest of SaniGest compares it (strip + lowercase, {@code Locale.ROOT}). */
     public static String canonicalEmail(String value) {
         return value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
     }

@@ -4,8 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * @param enabled   sin Redis (tests, desarrollo mínimo) se usa {@link NoOpCacheService}
- * @param keyPrefix espacio de nombres del servicio; evita colisiones si varios servicios comparten la instancia
+ * @param enabled   without Redis (tests, minimal development) {@link NoOpCacheService} is used
+ * @param keyPrefix the service's namespace; avoids collisions if several services share the instance
  */
 @ConfigurationProperties("sanigest.cache")
 public record CacheProperties(

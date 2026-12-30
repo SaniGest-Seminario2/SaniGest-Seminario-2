@@ -24,9 +24,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 /**
- * Canal gRPC hacia Billing Service (facturas, ventas, cuentas por cobrar, cobros, caja e ingresos y
- * egresos). Cada llamada lleva la credencial client credentials del Gateway (su token incluye la audiencia {@code sanigest-billing-service}) y el header {@code authorization} original del usuario.
- * El canal conecta bajo demanda: una caída de Billing Service no impide arrancar al Gateway.
+ * gRPC channel to Billing Service (invoices, sales, accounts receivable, collections, cash register and income and
+ * expenses). Each call carries the Gateway's client credentials (its token includes the audience {@code sanigest-billing-service}) and the user's original {@code authorization} header.
+ * The channel connects on demand: Billing Service being down does not prevent the Gateway from starting.
  */
 @Configuration
 public class BillingGrpcClientConfig {

@@ -9,12 +9,12 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Recordatorio de cobro que un usuario envía por correo a un cliente. Lo publica Billing Service en
- * {@value #DEFAULT_TOPIC} con el id de la cuenta como clave de partición. El {@code eventId} se deriva de la cuenta y el día
- * ({@link #eventIdFor}): una cuenta produce como máximo un recordatorio al día.
+ * Payment reminder that a user sends to a customer by email. Billing Service publishes it to {@value #DEFAULT_TOPIC} with
+ * the receivable's id as the partition key. The {@code eventId} is derived from the receivable and the day
+ * ({@link #eventIdFor}): a receivable produces at most one reminder per day.
  *
- * <p>Es un snapshot de los saldos al enviarlo. Contiene datos personales: no se registra. Fechas en ISO-8601
- * ({@code yyyy-MM-dd}) e importes como texto decimal con dos decimales.
+ * <p>It is a snapshot of the balances when it is sent. It contains personal data: it is not logged. Dates in ISO-8601
+ * ({@code yyyy-MM-dd}) and amounts as decimal text with two decimals.
  */
 public record CollectionReminderEvent(
     UUID eventId,
@@ -31,10 +31,10 @@ public record CollectionReminderEvent(
     public static final String LOGICAL_NAME = EVENT_TYPE + ".v" + EVENT_VERSION;
     public static final String AGGREGATE_TYPE = "RECEIVABLE";
     public static final String DEFAULT_TOPIC = "billing.collection-reminders.v1";
-    /** Más cuentas no caben en un correo legible. */
+    /** More receivables do not fit in a readable email. */
     public static final int MAX_DOCUMENTS = 25;
 
-    /** Una cuenta por cobrar. @param number el de la factura o, en un saldo inicial, el que traía */
+    /** A receivable. @param number that of the invoice or, for an opening balance, the one it came with */
     public record Document(String number, String dueDate, String balance) {
         public Document {
             Objects.requireNonNull(number, "number");
@@ -44,12 +44,12 @@ public record CollectionReminderEvent(
     }
 
     /**
-     * @param invoiceId    la cuenta desde la que se envió; siempre está en {@code documents}
-     * @param sentOn       fecha de negocio del envío: decide qué cuentas están vencidas
-     * @param companyEmail correo de contacto de la empresa; {@code null} si no tiene
-     * @param companyTaxId RNC o cédula de la empresa; {@code null} si no se conoce
-     * @param documents    entre 1 y {@value #MAX_DOCUMENTS}, por vencimiento
-     * @param total        suma de los saldos de {@code documents}
+     * @param invoiceId    the receivable it was sent from; it is always in {@code documents}
+     * @param sentOn       business date it was sent: decides which receivables are overdue
+     * @param companyEmail the company's contact email; {@code null} if it has none
+     * @param companyTaxId the company's RNC or national ID; {@code null} if unknown
+     * @param documents    between 1 and {@value #MAX_DOCUMENTS}, by due date
+     * @param total        sum of the balances in {@code documents}
      */
     public record Data(
         UUID invoiceId,
@@ -79,7 +79,7 @@ public record CollectionReminderEvent(
             }
         }
 
-        /** Sin nombres, correos ni importes. */
+        /** No names, emails or amounts. */
         @Override
         public String toString() {
             return "Data[invoiceId=" + invoiceId + ", companyId=" + companyId + "]";
@@ -100,12 +100,12 @@ public record CollectionReminderEvent(
             AGGREGATE_TYPE, data.invoiceId().toString(), data);
     }
 
-    /** Identificador estable: la misma cuenta el mismo día siempre produce el mismo id. */
+    /** Stable identifier: the same receivable on the same day always produces the same id. */
     public static UUID eventIdFor(UUID invoiceId, String sentOn) {
         return UUID.nameUUIDFromBytes((LOGICAL_NAME + ":" + invoiceId + ":" + sentOn).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Clave de partición: la cuenta. */
+    /** Partition key: the receivable. */
     public String partitionKey() {
         return aggregateId;
     }
@@ -115,7 +115,7 @@ public record CollectionReminderEvent(
         return eventId.toString();
     }
 
-    /** Sin datos personales. */
+    /** No personal data. */
     @Override
     public String toString() {
         return "CollectionReminderEvent[eventId=" + eventId + ", aggregateId=" + aggregateId + "]";

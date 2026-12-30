@@ -26,9 +26,10 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Ventas de una empresa: consulta de las facturas emitidas, cobradas o no. No autentica ni autoriza: reenvía el header
- * {@code Authorization} a Billing Service, que valida el JWT y exige {@code SALES_READ}. Aquí solo se valida la forma
- * (enteros, enums, UUID, longitud de la búsqueda); fechas y rangos los valida el servicio. Ver docs/sale-api.md.
+ * A company's sales: query of the issued invoices, collected or not. It neither authenticates nor authorizes: it
+ * forwards the {@code Authorization} header to Billing Service, which validates the JWT and requires
+ * {@code SALES_READ}. Only the form is validated here (integers, enums, UUIDs, search length); the service validates
+ * dates and ranges. See docs/sale-api.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}")
@@ -45,10 +46,11 @@ public class SaleGatewayController {
     }
 
     /**
-     * Listado paginado con {@code summary} sobre todo el filtro. Filtros: {@code search}, {@code from}/{@code to}
-     * (AAAA-MM-DD sobre la emisión), {@code paymentCondition} (CASH, CREDIT), {@code paymentStatus} (PAID, PENDING,
-     * PARTIAL), {@code customerId} y {@code sort} ({@code -issueDate} por defecto, {@code issueDate} o {@code -total}).
-     * Lectura sin efectos: segura de reintentar.
+     * Paginated list with a {@code summary} over the whole filter. Filters: {@code search}, {@code from}/{@code to}
+     * (YYYY-MM-DD on the issue date), {@code paymentCondition} (CASH, CREDIT), {@code paymentStatus} (PAID, PENDING,
+     * PARTIAL), {@code customerId} and {@code sort} ({@code -issueDate} by default, {@code issueDate} or
+     * {@code -total}).
+     * Read without effects: safe to retry.
      */
     @GetMapping("/sales")
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -92,7 +94,7 @@ public class SaleGatewayController {
             HttpStatus.OK, LISTED_MESSAGE, SaleRestMapper::sales);
     }
 
-    /** Una venta. 404 si no existe, es un borrador, es de otra empresa o el id no es un UUID. Segura de reintentar. */
+    /** One sale. 404 if it does not exist, is a draft, belongs to another company or the id is not a UUID. Safe to retry. */
     @GetMapping("/sales/{invoiceId}")
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,

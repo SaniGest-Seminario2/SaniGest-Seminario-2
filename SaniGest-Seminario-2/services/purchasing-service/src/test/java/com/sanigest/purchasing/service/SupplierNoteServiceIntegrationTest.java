@@ -49,7 +49,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Notas de proveedor en PostgreSQL real: saldo, dinero, mercancía devuelta y eventos. La compra modelo suma 212.40. */
+/** Supplier notes in a real PostgreSQL: balance, money, returned goods and events. The model purchase adds up to 212.40. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -80,7 +80,7 @@ class SupplierNoteServiceIntegrationTest {
             ACTOR)).getId();
     }
 
-    /** Las notas y los pagos tienen FK a las compras: se borran antes, y también al terminar. */
+    /** Notes and payments have an FK to purchases: they are deleted before them, and also at the end. */
     @AfterEach
     void reset() {
         repository.deleteAll();
@@ -172,7 +172,7 @@ class SupplierNoteServiceIntegrationTest {
         assertEquals(SupplierNoteRecordedEvent.Kind.CREDIT, recorded.data().kind());
         assertEquals(PurchaseRecordedEvent.Type.PURCHASE, recorded.data().purchaseType());
 
-        // El resto se paga como siempre, y la compra queda pagada.
+        // The rest is paid as always, and the purchase ends up paid.
         pay(purchase, "153.40");
         assertEquals(PaymentStatus.PAID, reload(purchase).getPaymentStatus());
     }
@@ -260,7 +260,7 @@ class SupplierNoteServiceIntegrationTest {
         assertEquals(PaymentStatus.PAID, reload(purchase).getPaymentStatus());
     }
 
-    /** Van aparte del importe pero dentro del total, y una de crédito no devuelve más de lo que trajo la compra. */
+    /** They go apart from the amount but inside the total, and a credit one does not return more than what the purchase carried. */
     @Test
     void theAddedTaxesAreInTheTotalUpToWhatIsLeftOfEach() {
         var p = purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT, ReceptionStatus.COMPLETE);
@@ -277,14 +277,14 @@ class SupplierNoteServiceIntegrationTest {
         assertMoney("104.00", reload(purchase).getBalance());
         var read = service.list(10, purchase.getId()).notes().getFirst();
         assertMoney("10.00", read.getTaxes().selectiveTax());
-        // Los reportes restan lo mismo que cuando iban dentro del importe.
+        // The reports subtract the same as when they were inside the amount.
         assertEquals("12.00", events(SupplierNoteRecordedEvent.EVENT_TYPE, SupplierNoteRecordedEvent.class).getFirst()
             .data().extraCost());
 
         assertEquals("taxes.legalTip: " + SupplierNoteService.OVER_TAX + "0.00; taxes.selectiveTax: "
             + SupplierNoteService.OVER_TAX + "8.00", rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000002",
                 "10.00", "1.80", taxes("8.01", "1.60", "1"), NO_MONEY)));
-        // Una de débito puede traer lo que la factura no tenía, y deja más por devolver.
+        // A debit one may carry what the invoice did not have, and leaves more to be returned.
         register(note(purchase, SupplierNoteKind.DEBIT, "B0300000001", "10.00", "1.80", taxes("0", "0", "1.00"), NO_MONEY));
         register(note(purchase, SupplierNoteKind.CREDIT, "B0400000002", "90.00", "16.20", taxes("8", "1.60", "1"), NO_MONEY));
         assertMoney("0.00", reload(purchase).getNetTotal());

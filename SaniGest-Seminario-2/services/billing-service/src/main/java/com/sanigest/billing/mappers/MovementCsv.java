@@ -12,9 +12,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * CSV de ingresos y egresos con el formato común de la aplicación ({@code shared/lib/csv.ts} del frontend): separador
- * {@code ;}, BOM UTF-8 para Excel, CRLF, todo entre comillas y fórmulas neutralizadas. Los textos son los de la pantalla.
- * El importe va sin signo: lo da la columna Tipo.
+ * CSV of income and expenses with the application's common format (the frontend's {@code shared/lib/csv.ts}): {@code ;}
+ * separator, UTF-8 BOM for Excel, CRLF, everything quoted and formulas neutralized. The texts are those of the screen.
+ * The amount is unsigned: the Tipo column gives the sign.
  */
 public final class MovementCsv {
 
@@ -51,7 +51,7 @@ public final class MovementCsv {
         return value == null ? "" : value;
     }
 
-    /** Un texto que empiece como una fórmula lleva {@code '} delante: Excel la ejecutaría. Ningún importe es negativo. */
+    /** A text that starts like a formula gets a leading {@code '}: Excel would run it. No amount is negative. */
     static String escape(String value) {
         boolean formula = !value.isEmpty() && "=+-@\t\r".indexOf(value.charAt(0)) >= 0;
         return '"' + (formula ? "'" : "") + value.replace("\"", "\"\"") + '"';

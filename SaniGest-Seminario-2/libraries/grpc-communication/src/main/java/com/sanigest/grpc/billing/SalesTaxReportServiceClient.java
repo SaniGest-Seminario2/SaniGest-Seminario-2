@@ -19,13 +19,13 @@ import io.grpc.stub.StreamObserver;
 import java.time.Duration;
 import java.util.Objects;
 
-/** Cliente del contrato gRPC de los reportes fiscales de ventas (607, 608 e IT-1); mismas reglas que {@link SaleServiceClient}. No reintenta. */
+/** Client of the sales tax reports gRPC contract (607, 608 and IT-1); same rules as {@link SaleServiceClient}. It does not retry. */
 public class SalesTaxReportServiceClient {
 
     private static final Metadata.Key<String> AUTHORIZATION =
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
 
-    /** El 607 admite 65,000 registros: su archivo supera los 4 MiB que gRPC recibe por defecto. */
+    /** The 607 allows 65,000 records: its file exceeds the 4 MiB that gRPC receives by default. */
     private static final int MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
 
     private final GrpcClient client;

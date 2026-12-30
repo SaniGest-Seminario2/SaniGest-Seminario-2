@@ -7,52 +7,52 @@ import "google/protobuf/timestamp.proto";
 import "invoice.proto";
 import "movement.proto";
 
-// Conciliación bancaria: cruza las líneas del estado de cuenta de una cuenta de dinero (banco o tarjetas) con sus
-// ingresos y egresos. Conciliar no cambia ningún importe ni saldo. Una línea se concilia con uno o varios movimientos
-// que suman exactamente su importe. Consultar: FINANCE_READ. Lo demás: FINANCE_MANAGE; importar y conciliar exigen
-// además que el plan la incluya. Ver docs/bank-reconciliation.md.
+// Bank reconciliation: matches the statement lines of a money account (bank or cards) with its income and expenses.
+// Reconciling changes no amount or balance. A line is reconciled with one or more movements that add up exactly to
+// its amount. Viewing: FINANCE_READ. Everything else: FINANCE_MANAGE; importing and reconciling also require the plan
+// to include it. See docs/bank-reconciliation.md.
 //
-// Dinero como cadena decimal con 2 decimales y con signo: positivo, entra en la cuenta. Fechas AAAA-MM-DD.
-// NOT_FOUND si la cuenta no existe o es de otra empresa; INVALID_ARGUMENT si es una caja.
+// Money as a signed decimal string with 2 decimals: positive, it comes into the account. Dates YYYY-MM-DD.
+// NOT_FOUND if the account does not exist or belongs to another company; INVALID_ARGUMENT if it is a cash account.
 service ReconciliationService {
-  // Registra un lote del estado de cuenta, todo o nada. Omite las líneas que ya existen: repetirlo no duplica.
+  // Records a batch of the statement, all or nothing. It skips the lines that already exist: repeating it does not duplicate.
   rpc ImportStatement(ImportStatementRequest) returns (ImportStatementResponse);
-  // Líneas del período, de la más reciente a la más antigua, con lo conciliado o propuesto y el resumen.
+  // Lines of the period, from most recent to oldest, with what was reconciled or proposed and the summary.
   rpc GetReconciliation(GetReconciliationRequest) returns (ReconciliationResponse);
-  // Movimientos vigentes de la cuenta sin conciliar, del más reciente al más antiguo.
+  // Valid unreconciled movements of the account, from most recent to oldest.
   rpc ListUnreconciledMovements(ListUnreconciledMovementsRequest) returns (ListUnreconciledMovementsResponse);
-  // Concilia una línea. ALREADY_EXISTS si ella o algún movimiento ya lo estaban; INVALID_ARGUMENT si no suman lo mismo.
+  // Reconciles a line. ALREADY_EXISTS if it or any movement already was; INVALID_ARGUMENT if they do not add up to the same.
   rpc ReconcileLine(ReconcileLineRequest) returns (StatementLine);
-  // Concilia todas las propuestas del período.
+  // Reconciles all the proposals of the period.
   rpc ReconcileSuggested(ReconciliationPeriodRequest) returns (ReconciliationCount);
-  // Deja pendientes la línea y sus movimientos. Repetirla da el mismo resultado.
+  // Leaves the line and its movements pending. Repeating it gives the same result.
   rpc UndoReconciliation(UndoReconciliationRequest) returns (StatementLine);
-  // Elimina las líneas sin conciliar del período: para corregir una importación equivocada.
+  // Deletes the period's unreconciled lines: to correct a wrong import.
   rpc DeleteStatementLines(ReconciliationPeriodRequest) returns (ReconciliationCount);
 }
 
 message StatementRow {
   string date = 1;
   string description = 2;
-  string reference = 3;                       // opcional
-  string amount = 4;                          // con signo, distinto de 0
-  int32 occurrence = 5;                       // 1, 2… entre las líneas idénticas del mismo archivo; 0 = 1
+  string reference = 3;                       // optional
+  string amount = 4;                          // signed, other than 0
+  int32 occurrence = 5;                       // 1, 2… among the identical lines of the same file; 0 = 1
 }
 
 message ImportStatementRequest {
   int64 company_id = 1;
   string account_id = 2;
-  repeated StatementRow rows = 3;             // de 1 a 100
+  repeated StatementRow rows = 3;             // from 1 to 100
   bool validate_only = 4;
 }
 
 message ImportStatementResponse {
   int32 new_count = 1;
-  repeated int32 existing_rows = 2;           // posición (base 0) de las omitidas
+  repeated int32 existing_rows = 2;           // position (0-based) of the skipped ones
 }
 
 enum StatementLineStatus {
-  STATEMENT_LINE_STATUS_UNSPECIFIED = 0;      // todas
+  STATEMENT_LINE_STATUS_UNSPECIFIED = 0;      // all
   STATEMENT_LINE_STATUS_PENDING = 1;
   STATEMENT_LINE_STATUS_RECONCILED = 2;
 }
@@ -60,11 +60,11 @@ enum StatementLineStatus {
 message GetReconciliationRequest {
   int64 company_id = 1;
   string account_id = 2;
-  string from = 3;                            // obligatorias; como máximo 3 meses
+  string from = 3;                            // required; at most 3 months
   string to = 4;
   StatementLineStatus status = 5;
   int32 page = 6;
-  int32 size = 7;                             // 0 = 20; máximo 100
+  int32 size = 7;                             // 0 = 20; maximum 100
 }
 
 message AccountMovement {
@@ -74,7 +74,7 @@ message AccountMovement {
   string concept = 4;
   string party = 5;
   string reference = 6;
-  string amount = 7;                          // con signo, visto desde la cuenta
+  string amount = 7;                          // signed, from the account's point of view
   MovementOrigin origin = 8;
 }
 
@@ -84,27 +84,27 @@ message StatementLine {
   string description = 3;
   string reference = 4;
   string amount = 5;
-  repeated AccountMovement movements = 6;     // vacío = pendiente
-  AccountMovement suggestion = 7;             // solo en una pendiente con una única coincidencia
+  repeated AccountMovement movements = 6;     // empty = pending
+  AccountMovement suggestion = 7;             // only on a pending one with a single match
   string reconciled_by = 8;
   google.protobuf.Timestamp reconciled_at = 9;
 }
 
 message ReconciliationSummary {
-  int64 lines = 1;                            // del estado de cuenta en el período
+  int64 lines = 1;                            // of the statement in the period
   int64 pending_lines = 2;
-  int64 suggested_lines = 3;                  // pendientes con propuesta
+  int64 suggested_lines = 3;                  // pending ones with a proposal
   int64 pending_movements = 4;
-  string statement_net = 5;                   // entradas menos salidas del estado de cuenta
-  string movements_net = 6;                   // lo mismo, de los movimientos registrados
+  string statement_net = 5;                   // money in minus money out in the statement
+  string movements_net = 6;                   // the same, for the recorded movements
   string difference = 7;                      // statement_net - movements_net
 }
 
 message ReconciliationResponse {
   repeated StatementLine lines = 1;
   InvoicePageInfo page = 2;
-  ReconciliationSummary summary = 3;          // de todo el período, sin el filtro de estado
-  bool included = 4;                          // el plan permite importar y conciliar
+  ReconciliationSummary summary = 3;          // of the whole period, without the status filter
+  bool included = 4;                          // the plan allows importing and reconciling
 }
 
 message ListUnreconciledMovementsRequest {
@@ -112,7 +112,7 @@ message ListUnreconciledMovementsRequest {
   string account_id = 2;
   string from = 3;
   string to = 4;
-  string query = 5;                           // número, concepto o referencia
+  string query = 5;                           // number, concept or reference
   int32 page = 6;
   int32 size = 7;
 }
@@ -126,7 +126,7 @@ message ReconcileLineRequest {
   int64 company_id = 1;
   string account_id = 2;
   string line_id = 3;
-  repeated string movement_ids = 4;           // de 1 a 100
+  repeated string movement_ids = 4;           // from 1 to 100
 }
 
 message UndoReconciliationRequest {

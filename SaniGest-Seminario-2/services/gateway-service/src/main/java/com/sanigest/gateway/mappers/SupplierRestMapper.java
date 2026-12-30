@@ -21,8 +21,8 @@ import java.time.Instant;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de proveedores. En REST los enums van sin prefijo ({@code BOTH}); en el contrato, con él
- * ({@code SUPPLY_TYPE_BOTH}). Un valor desconocido en la respuesta indica contratos desalineados (INTERNAL).
+ * REST ↔ gRPC translation of suppliers. In REST enums have no prefix ({@code BOTH}); in the contract, they do
+ * ({@code SUPPLY_TYPE_BOTH}). An unknown value in the response means misaligned contracts (INTERNAL).
  */
 public final class SupplierRestMapper {
 
@@ -57,7 +57,7 @@ public final class SupplierRestMapper {
         return parse(value, STATUS, SupplierStatus.class, SupplierStatus.SUPPLIER_STATUS_UNSPECIFIED);
     }
 
-    /** Orden REST ({@code campo,dirección}) → contrato. Solo se admiten las combinaciones indexadas. */
+    /** REST order ({@code field,direction}) → contract. Only the indexed combinations are accepted. */
     public static SupplierSort parseSort(String value) {
         return switch (value) {
             case "name,asc" -> SupplierSort.SUPPLIER_SORT_NAME_ASC;
@@ -82,7 +82,7 @@ public final class SupplierRestMapper {
             s.getCategory() == SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED ? null : domainName(s.getCategory(), CATEGORY),
             domainName(s.getPaymentTerm(), PAYMENT_TERM),
             domainName(s.getStatus(), STATUS),
-            // Vacío ⇒ el usuario no puede ver cuentas por pagar.
+            // Empty ⇒ the user cannot see accounts payable.
             emptyToNull(s.getOutstandingBalance()));
     }
 
@@ -101,7 +101,7 @@ public final class SupplierRestMapper {
             emptyToNull(r.getEmail()),
             emptyToNull(r.getAddress()),
             domainName(r.getSupplyType(), SUPPLY_TYPE),
-            // La categoría es opcional: UNSPECIFIED significa "sin categoría", no un contrato desalineado.
+            // The category is optional: UNSPECIFIED means "no category", not a misaligned contract.
             r.getCategory() == SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED ? null : domainName(r.getCategory(), CATEGORY),
             domainName(r.getPaymentTerm(), PAYMENT_TERM),
             r.getCreditTermDays() == 0 ? null : r.getCreditTermDays(),

@@ -32,8 +32,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Autenticación de servicio entrante junto con la del usuario, sobre un servidor gRPC real en proceso. Las operaciones
- * son delegadas: exigen las dos identidades.
+ * Incoming service authentication together with the user's, on a real in-process gRPC server. The operations are
+ * delegated: they require both identities.
  */
 class ServiceAuthenticationInterceptorTest {
 
@@ -52,7 +52,7 @@ class ServiceAuthenticationInterceptorTest {
             .addMethod(method(GET_CURRENT_USER), ServerCalls.asyncUnaryCall(this::handle))
             .addMethod(method(BOOTSTRAP_USER), ServerCalls.asyncUnaryCall(this::handle))
             .build();
-        // El último interceptor es el más externo: el de servicio se evalúa primero.
+        // The last interceptor is the most external: the service one is evaluated first.
         server = InProcessServerBuilder.forName(name).directExecutor()
             .addService(ServerInterceptors.intercept(definition, new GrpcAuthenticationInterceptor(support.userDecoder()),
                 new ServiceAuthenticationInterceptor(support.serviceDecoder(), userServiceMatrix())))
@@ -90,7 +90,7 @@ class ServiceAuthenticationInterceptorTest {
 
     @Test
     void missingServiceCredentialsAreRejectedEvenWithAValidUserToken() {
-        // Acceso gRPC directo (sin pasar por un servicio autorizado) con un JWT de usuario válido.
+        // Direct gRPC access (without going through an authorized service) with a valid user JWT.
         assertStatus(Status.Code.UNAUTHENTICATED, () -> call(GET_CURRENT_USER, null, support.userToken("kc-user-1")));
         assertStatus(Status.Code.UNAUTHENTICATED, () -> call(GET_CURRENT_USER, "", support.userToken("kc-user-1")));
     }
@@ -159,12 +159,12 @@ class ServiceAuthenticationInterceptorTest {
         forged.put(Metadata.Key.of("x-service-name", Metadata.ASCII_STRING_MARSHALLER), GATEWAY);
         forged.put(Metadata.Key.of("x-user-id", Metadata.ASCII_STRING_MARSHALLER), UUID.randomUUID().toString());
         forged.put(Metadata.Key.of("x-forwarded-client", Metadata.ASCII_STRING_MARSHALLER), GATEWAY);
-        // Sin token de servicio: los metadatos no autentican.
+        // No service token: metadata does not authenticate.
         assertStatus(Status.Code.UNAUTHENTICATED, () -> call(GET_CURRENT_USER, null, null, forged));
-        // Con un token de servicio válido pero sin usuario: un userId en metadatos no lo sustituye.
+        // With a valid service token but no user: a userId in metadata does not replace it.
         assertStatus(Status.Code.UNAUTHENTICATED, () -> call(GET_CURRENT_USER,
             support.serviceToken(COMPANY, USER_SERVICE_AUDIENCE, USER_SCOPE), null, forged));
-        // Un servicio no adquiere los permisos de otro declarándose como él.
+        // A service does not acquire another's permissions by declaring itself to be it.
         assertStatus(Status.Code.PERMISSION_DENIED, () -> call(BOOTSTRAP_USER,
             support.serviceToken(COMPANY, USER_SERVICE_AUDIENCE, USER_SCOPE), support.userToken("kc-user-1"), forged));
         assertEquals(0, handled.get());

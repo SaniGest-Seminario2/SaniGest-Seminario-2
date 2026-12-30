@@ -12,9 +12,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Consumidor de movimientos de existencias. El {@link MessagingService} es solo consumidor y crea el consumidor en su
- * propio hilo con reintentos: un broker caído no impide arrancar ni servir el catálogo. Con
- * {@code catalog.kafka.enabled=false} no se crea ningún cliente Kafka.
+ * Stock movement consumer. The {@link MessagingService} is consumer-only and creates the consumer on its own thread
+ * with retries: a broker that is down prevents neither startup nor serving the catalog. With
+ * {@code catalog.kafka.enabled=false} no Kafka client is created.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(CatalogKafkaProperties.class)

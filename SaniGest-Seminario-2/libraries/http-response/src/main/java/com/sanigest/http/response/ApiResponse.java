@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;
 
-/** {@code errors} solo va en un error que el usuario puede corregir: lo mismo que {@code data}, con códigos. */
+/** {@code errors} only goes in an error the user can correct: the same as {@code data}, with codes. */
 public record ApiResponse<T>(boolean success, String message, T data,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<ErrorItem> errors) {
 
@@ -16,7 +16,7 @@ public record ApiResponse<T>(boolean success, String message, T data,
         return new ApiResponse<>(false, message, data, errors(message, data));
     }
 
-    /** Sin detalle, el propio mensaje puede ser el del catálogo (el límite de solicitudes). */
+    /** Without detail, the message itself may be the catalog one (the request limit). */
     private static List<ErrorItem> errors(String message, Object data) {
         if (data instanceof String details) return ErrorCatalog.describe(details);
         if (data != null || message == null) return null;

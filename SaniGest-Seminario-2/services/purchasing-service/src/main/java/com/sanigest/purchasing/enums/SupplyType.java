@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.enums;
 
-/** Qué suministra el proveedor; orienta las compras y, más adelante, qué artículos del catálogo se le asocian. */
+/** What the supplier supplies; it guides purchases and, later on, which catalog items are associated with them. */
 public enum SupplyType {
     PRODUCTS, SERVICES, BOTH
 }

@@ -17,8 +17,8 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code billing.collection.reminder} v1 → una {@link Notification} EMAIL de tipo COLLECTION_REMINDER, PENDING y sin
- * vencimiento, con el snapshot de los saldos como datos de plantilla.
+ * {@code billing.collection.reminder} v1 → one EMAIL {@link Notification} of type COLLECTION_REMINDER, PENDING and
+ * without an expiration, with the snapshot of the balances as template data.
  */
 @Component
 public class CollectionReminderEventHandler implements IncomingEventHandler {

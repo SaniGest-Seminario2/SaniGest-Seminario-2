@@ -1,11 +1,11 @@
 package com.sanigest.errors;
 
 /**
- * Errores que comparten todos los servicios, con un único texto por situación. Centralizarlos evita que dos
- * servicios respondan distinto ante el mismo caso (lo que permitiría deducir en qué servicio o paso falló la
- * identidad) y mantiene los mensajes aptos para el cliente en un solo lugar.
+ * Errors shared by all the services, with a single text per situation. Centralizing them prevents two
+ * services from answering differently to the same case (which would allow deducing in which service or step
+ * the identity failed) and keeps the client-facing messages in one place.
  * <p>
- * Los errores propios de un dominio (p. ej. el estado de una invitación) se quedan en su servicio.
+ * A domain's own errors (e.g. an invitation's status) stay in its service.
  */
 public final class CommonErrors {
 
@@ -14,7 +14,7 @@ public final class CommonErrors {
     public static final String EMAIL_NOT_VERIFIED = "Debes verificar tu correo electrónico";
     public static final String ACCOUNT_INACTIVE = "La cuenta no se encuentra activa";
     public static final String INVALID_COMPANY_ID = "Identificador de empresa inválido";
-    /** Mismo texto que enmascara {@link ErrorMapper#toGrpc} para {@link ErrorCode#INTERNAL}. */
+    /** Same text that {@link ErrorMapper#toGrpc} uses to mask {@link ErrorCode#INTERNAL}. */
     public static final String INTERNAL_ERROR = "Error interno del servidor";
 
     private CommonErrors() {}

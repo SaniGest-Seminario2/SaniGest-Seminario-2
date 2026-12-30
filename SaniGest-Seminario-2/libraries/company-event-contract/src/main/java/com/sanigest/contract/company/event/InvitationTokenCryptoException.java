@@ -3,35 +3,36 @@ package com.sanigest.contract.company.event;
 import java.util.Objects;
 
 /**
- * Fallo al cifrar o descifrar un token de invitación. El mensaje nunca contiene claves, tokens ni datos cifrados.
+ * Failure when encrypting or decrypting an invitation token. The message never contains keys, tokens or encrypted
+ * data.
  * <p>
- * {@link #reason()} clasifica el fallo con un valor acotado (apto para métricas y para decidir si reintentar),
- * sin revelar qué byte o campo concreto no coincidió.
+ * {@link #reason()} classifies the failure with a bounded value (suitable for metrics and for deciding whether to
+ * retry), without revealing which specific byte or field did not match.
  */
 public class InvitationTokenCryptoException extends RuntimeException {
 
-    /** Categoría del fallo. */
+    /** Failure category. */
     public enum Reason {
-        /** Sin clasificar (constructores históricos). */
+        /** Unclassified (legacy constructors). */
         UNSPECIFIED,
-        /** El algoritmo declarado no es {@value InvitationTokenCipher#ALGORITHM}. */
+        /** The declared algorithm is not {@value InvitationTokenCipher#ALGORITHM}. */
         UNSUPPORTED_ALGORITHM,
-        /** Clave nula, de otro algoritmo o de longitud distinta de 256 bits. */
+        /** Null key, for another algorithm or of a length other than 256 bits. */
         INVALID_KEY,
-        /** Identificador de clave vacío o inválido. */
+        /** Empty or invalid key identifier. */
         INVALID_KEY_ID,
-        /** Nonce ausente, no Base64 canónico o de longitud distinta de 12 bytes. */
+        /** Nonce missing, not canonical Base64 or of a length other than 12 bytes. */
         INVALID_NONCE,
-        /** Texto cifrado ausente, no Base64 canónico, truncado (menor que el tag) o demasiado largo. */
+        /** Ciphertext missing, not canonical Base64, truncated (shorter than the tag) or too long. */
         INVALID_CIPHERTEXT,
-        /** Token en claro ausente al cifrar. */
+        /** Cleartext token missing when encrypting. */
         INVALID_PLAINTEXT,
         /**
-         * El tag de autenticación no verifica: texto cifrado o nonce manipulados, clave distinta o AAD distinto.
-         * GCM no permite distinguir entre estas causas, y no debe intentarse.
+         * The authentication tag does not verify: tampered ciphertext or nonce, different key or different AAD.
+         * GCM does not allow telling these causes apart, and it must not be attempted.
          */
         AUTHENTICATION_FAILED,
-        /** El proveedor criptográfico del JDK falló (transformación no disponible u otro error de plataforma). */
+        /** The JDK's cryptographic provider failed (transformation unavailable or another platform error). */
         CRYPTO_PROVIDER_FAILURE
     }
 

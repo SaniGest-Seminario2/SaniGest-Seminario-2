@@ -24,14 +24,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Configuración de la empresa. Sin llamadas remotas: el actor llega resuelto por el facade.
+ * Company settings. No remote calls: the actor arrives resolved by the facade.
  * <ul>
- *   <li>Lectura: {@code COMPANY_READ} (todo miembro ACTIVE): los formularios de venta y compra usan el ITBIS, el plazo, los
- *       decimales y los comprobantes configurados. No contiene saldos. Si nunca se guardó, devuelve los valores por
- *       defecto con versión 0 (el nombre en facturas es el nombre comercial de la empresa).</li>
- *   <li>Escritura: autoriza con la membresía del actor bloqueada y modifica en la misma transacción; bloquea la fila de
- *       configuración ({@code FOR UPDATE}) y aplica concurrencia optimista con la versión que leyó el cliente. Un
- *       guardado sin cambios no escribe ni audita.</li>
+ *   <li>Reading: {@code COMPANY_READ} (every ACTIVE member): the sales and purchase forms use the configured ITBIS, credit
+ *   days,
+ *       decimals and receipts. It contains no balances. If it was never saved, it returns the default
+ *       values with version 0 (the name on invoices is the company's trade name).</li>
+ *   <li>Writing: it authorizes with the actor's membership locked and modifies in the same transaction; it locks the
+ *   settings
+ *       row ({@code FOR UPDATE}) and applies optimistic concurrency with the version the client read. Saving
+ *       without changes neither writes nor audits.</li>
  * </ul>
  */
 @Service
@@ -71,7 +73,7 @@ public class CompanySettingsService {
             if (command.expectedVersion() != 0) throw conflict();
             CompanySettings created;
             try {
-                // Flush inmediato: si otra transacción la creó a la vez, la clave primaria lo detecta aquí (409).
+                // Immediate flush: if another transaction created it at the same time, the primary key detects it here (409).
                 created = settings.saveAndFlush(CompanySettings.create(companyId, command.values(), actorId));
             } catch (DataIntegrityViolationException e) {
                 throw conflict();
@@ -92,13 +94,13 @@ public class CompanySettingsService {
     }
 
     /**
-     * Remitente de las facturas. Exige {@code COMPANY_READ} (todo miembro ACTIVE): expone solo lo que una
-     * factura muestra o necesita.
+     * Sender of the invoices. It requires {@code COMPANY_READ} (every ACTIVE member): it only exposes
+     * what an invoice shows or needs.
      */
     @Transactional(readOnly = true)
     public InvoiceSenderView invoiceSender(Long companyId, UUID actorId) {
         var access = authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
-        // La opción se conserva al bajar de plan, pero solo tiene efecto si el plan la incluye.
+        // The option is kept when downgrading, but it only has an effect if the plan includes it.
         boolean emailIncluded = access.plan() == null || access.plan().includesInvoiceEmail();
         var company = companies.findById(companyId)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
@@ -115,10 +117,10 @@ public class CompanySettingsService {
     }
 
     /**
-     * Para los recordatorios automáticos, que no tienen usuario: no autoriza a nadie, así que solo la usa
-     * {@code CompanyAutomationGrpcService}, cerrado a otros servicios.
+     * For the automatic reminders, which have no user: it authorizes nobody, so only
+     * {@code CompanyAutomationGrpcService}, closed to other services, uses it.
      *
-     * @return vacío si el plan no los incluye o la suscripción está en solo lectura
+     * @return empty if the plan does not include them or the subscription is read-only
      */
     @Transactional(readOnly = true)
     public Optional<ReminderSenderView> reminderSender(Long companyId) {
@@ -143,7 +145,7 @@ public class CompanySettingsService {
         return new CompanySettingsView(companyId, 0, CompanySettingsValues.defaults(name), null, null);
     }
 
-    /** Solo la versión: los valores (saldos, nombres) no van a la auditoría. */
+    /** Only the version: the values (balances, names) do not go to the audit. */
     private void audited(CompanySettings saved, UUID actorId) {
         audit.record(AuditAction.COMPANY_SETTINGS_UPDATED, actorId, saved.getCompanyId(), null, "COMPANY_SETTINGS",
             saved.getCompanyId(), "version=" + saved.getVersion());

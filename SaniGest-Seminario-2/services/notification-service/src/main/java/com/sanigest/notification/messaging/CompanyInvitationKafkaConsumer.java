@@ -27,37 +27,37 @@ import com.sanigest.notification.dtos.KafkaRecordMetadata;
 import com.sanigest.notification.service.RejectedMessageService;
 
 /**
- * Consumidor de un topic de notificaciones sobre {@link MessagingService#subscribeRecords}: el de invitaciones
- * ({@code company.invitation.delivery.v1}, {@link #CONSUMER_NAME}), el de facturas emitidas
- * ({@code billing.invoice-notifications.v1}, {@link #INVOICE_CONSUMER_NAME}), el de avisos de suscripción
- * ({@code company.subscription-notifications.v1}, {@link #SUBSCRIPTION_CONSUMER_NAME}) y el de recordatorios de cobro
- * ({@code billing.collection-reminders.v1}, {@link #REMINDER_CONSUMER_NAME}). Cada uno con su validador y su
- * nombre de consumidor en el Inbox.
+ * Consumer of a notifications topic on top of {@link MessagingService#subscribeRecords}: the invitations one
+ * ({@code company.invitation.delivery.v1}, {@link #CONSUMER_NAME}), the issued invoices one
+ * ({@code billing.invoice-notifications.v1}, {@link #INVOICE_CONSUMER_NAME}), the subscription notices one
+ * ({@code company.subscription-notifications.v1}, {@link #SUBSCRIPTION_CONSUMER_NAME}) and the payment reminders one
+ * ({@code billing.collection-reminders.v1}, {@link #REMINDER_CONSUMER_NAME}). Each with its own validator and its own
+ * consumer name in the Inbox.
  * <p>
- * {@link #onRecord} se ejecuta en el hilo del consumidor de kafka-messaging, de forma secuencial por partición.
- * Si devuelve normalmente, la librería confirma {@code offset + 1}; si lanza, no confirma, pausa la partición y
- * reintenta con backoff. Por eso:
+ * {@link #onRecord} runs on kafka-messaging's consumer thread, sequentially per partition.
+ * If it returns normally, the library commits {@code offset + 1}; if it throws, it does not commit, pauses the
+ * partition and retries with backoff. That is why:
  * <ul>
- *   <li>Evento válido → {@link InboxEventService#process} (transacción confirmada) → devuelve.</li>
- *   <li>Mensaje inválido (permanente) → cuarentena durable (Inbox REJECTED si es identificable) → devuelve.</li>
- *   <li>Error transitorio (PostgreSQL caído, timeout, deadlock…) o fallo al escribir la cuarentena → lanza: el
- *       offset no avanza y el registro se reintenta sin descartarse.</li>
+ *   <li>Valid event → {@link InboxEventService#process} (committed transaction) → it returns.</li>
+ *   <li>Invalid message (permanent) → durable quarantine (Inbox REJECTED if it is identifiable) → it returns.</li>
+ *   <li>Transient error (PostgreSQL down, timeout, deadlock…) or failure writing the quarantine → it throws: the
+ *       offset does not advance and the record is retried without being discarded.</li>
  * </ul>
- * Los logs contienen solo eventId, topic, partición, offset, resultado y códigos; nunca el payload, el correo
- * ni el material cifrado.
+ * The logs contain only eventId, topic, partition, offset, result and codes; never the payload, the email or the
+ * encrypted material.
  */
 public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
 
     private static final Logger LOG = LoggerFactory.getLogger(CompanyInvitationKafkaConsumer.class);
 
-    /** Consumidor lógico estable del Inbox. No cambiar: es parte de la clave de deduplicación. */
+    /** Stable logical consumer of the Inbox. Do not change: it is part of the deduplication key. */
     public static final String CONSUMER_NAME = "notification-service:company-invitation-delivery";
-    /** Consumidor lógico de las facturas emitidas. No cambiar: es parte de la clave de deduplicación. */
+    /** Logical consumer of issued invoices. Do not change: it is part of the deduplication key. */
     public static final String INVOICE_CONSUMER_NAME = "notification-service:invoice-issued";
-    /** Consumidor lógico de los avisos de suscripción. No cambiar: es parte de la clave de deduplicación. */
+    /** Logical consumer of subscription notices. Do not change: it is part of the deduplication key. */
     public static final String SUBSCRIPTION_CONSUMER_NAME = "notification-service:subscription-notice";
 
-    /** Consumidor lógico de los recordatorios de cobro. No cambiar: es parte de la clave de deduplicación. */
+    /** Logical consumer of payment reminders. Do not change: it is part of the deduplication key. */
     public static final String REMINDER_CONSUMER_NAME = "notification-service:collection-reminder";
 
     static final String PERSISTENCE_REJECTED = "PERSISTENCE_REJECTED";
@@ -82,8 +82,8 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
     }
 
     /**
-     * @param requiredEventType    tipo que debe tener handler al arrancar
-     * @param requiredEventVersion su versión
+     * @param requiredEventType    type that must have a handler on startup
+     * @param requiredEventVersion its version
      */
     public CompanyInvitationKafkaConsumer(String consumerName, String requiredEventType, int requiredEventVersion,
                                           MessagingService messaging, IncomingEventValidator validator,
@@ -105,8 +105,8 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
     }
 
     /**
-     * Procesa un registro. Devolver normalmente significa "resuelto de forma durable" (procesado, duplicado o en
-     * cuarentena): solo entonces se confirma el offset.
+     * Processes a record. Returning normally means "durably resolved" (processed, duplicate or in quarantine):
+     * only then is the offset committed.
      */
     public void onRecord(IncomingRecord record) {
         long start = System.nanoTime();
@@ -126,7 +126,7 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
             quarantined(metadata, NO_HANDLER, event, start);
             return;
         } catch (DataIntegrityViolationException e) {
-            // Restricción de la base incumplida de forma determinista: reintentar no la resolvería.
+            // Database constraint violated deterministically: retrying would not solve it.
             quarantined(metadata, PERSISTENCE_REJECTED, event, start);
             return;
         } catch (RuntimeException e) {
@@ -196,7 +196,7 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
         }
     }
 
-    /** Deja de recibir, espera (acotado) el registro en curso y cierra el consumidor. No confirma nada pendiente. */
+    /** Stops receiving, waits (bounded) for the record in progress and closes the consumer. It commits nothing pending. */
     @Override
     public synchronized void stop() {
         if (subscription != null) {

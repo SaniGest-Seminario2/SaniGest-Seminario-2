@@ -30,9 +30,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Nota de crédito o débito que un proveedor emitió sobre una compra, un gasto o un activo registrado. Inmutable: el registro
- * no se edita, y lo que cambia de él (saldo y total neto) lo mueve {@link Purchase#applyNote} en la misma transacción.
- * Pertenece a un único {@code companyId}: toda consulta filtra por él.
+ * Credit or debit note a supplier issued on a registered purchase, expense or asset. Immutable: the document is not edited,
+ * and what changes in it (balance and net total) is moved by {@link Purchase#applyNote} in the same transaction.
+ * It belongs to a single {@code companyId}: every query filters by it.
  */
 @Entity
 @Table(name = "supplier_notes")
@@ -50,7 +50,7 @@ public class SupplierNote {
     @Column(name = "supplier_id", nullable = false, updatable = false)
     private UUID supplierId;
 
-    /** Correlativo por empresa ({@code NPR-000001}), aparte del NCF del proveedor. */
+    /** Sequence per company ({@code NPR-000001}), apart from the supplier's NCF. */
     @Column(nullable = false, updatable = false, length = 20)
     private String number;
 
@@ -67,7 +67,7 @@ public class SupplierNote {
     @Column(nullable = false, updatable = false, length = 500)
     private String reason;
 
-    /** Bienes y servicios, sin ITBIS. */
+    /** Goods and services, without ITBIS. */
     @Column(name = "goods_amount", nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal goodsAmount;
 
@@ -77,14 +77,14 @@ public class SupplierNote {
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal itbis;
 
-    /** {@code null}: una nota anterior a separarlos, que los lleva dentro de bienes o servicios. */
+    /** {@code null}: a note from before they were separated, which carries them inside goods or services. */
     @Embedded
     private AddedTaxes taxes;
 
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal total;
 
-    /** Dinero que movió la nota: lo que devolvió el proveedor o, en una de débito de contado, lo que se le pagó. */
+    /** Money the note moved: what the supplier returned or, in a debit one of a cash document, what was paid to them. */
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal settled;
 
@@ -92,27 +92,27 @@ public class SupplierNote {
     @Column(name = "payment_method", updatable = false, length = 20)
     private SupplierPaymentMethod paymentMethod;
 
-    /** Cuenta de dinero de Billing Service: aquí no se comprueba. */
+    /** Billing Service money account: it is not checked here. */
     @Column(name = "payment_account_id", updatable = false)
     private UUID paymentAccountId;
 
     @Column(name = "payment_reference", updatable = false, length = 50)
     private String paymentReference;
 
-    /** Mercancía devuelta al proveedor; vacía si la nota no devuelve nada. */
+    /** Goods returned to the supplier; empty if the note returns nothing. */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "supplier_note_lines", joinColumns = @JoinColumn(name = "note_id"))
     @OrderColumn(name = "line_index")
     private List<PurchaseReceptionLine> returned = new ArrayList<>();
 
-    /** Clave del registro; única por empresa (índice en db/supplier-notes.sql). */
+    /** Record key; unique per company (index in db/supplier-notes.sql). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
     @Column(name = "created_by", nullable = false, updatable = false)
     private UUID createdBy;
 
-    /** Nombre visible del autor al registrar. */
+    /** Author's display name when recording. */
     @Column(name = "created_by_name", nullable = false, updatable = false, length = 200)
     private String createdByName;
 
@@ -121,7 +121,7 @@ public class SupplierNote {
 
     protected SupplierNote() {}
 
-    /** @param settled lo que devolvió {@link Purchase#applyNote} */
+    /** @param settled what {@link Purchase#applyNote} returned */
     public static SupplierNote create(RegisterSupplierNoteCommand command, Purchase purchase, String number,
             BigDecimal settled, List<PurchaseReceptionLine> returned, UUID createdBy, String createdByName) {
         var note = new SupplierNote();
@@ -154,7 +154,7 @@ public class SupplierNote {
 
     @PrePersist
     void onCreate() {
-        // PostgreSQL guarda microsegundos: así la respuesta del alta coincide con la de una lectura posterior.
+        // PostgreSQL stores microseconds: that way the creation's response matches that of a later read.
         createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
@@ -182,7 +182,7 @@ public class SupplierNote {
     public String getCreatedByName() { return createdByName; }
     public Instant getCreatedAt() { return createdAt; }
 
-    /** Sin NCF, motivo ni importes. */
+    /** Without NCF, reason or amounts. */
     @Override
     public String toString() {
         return "SupplierNote[id=" + id + ", companyId=" + companyId + ", purchaseId=" + purchaseId + ", kind=" + kind + "]";

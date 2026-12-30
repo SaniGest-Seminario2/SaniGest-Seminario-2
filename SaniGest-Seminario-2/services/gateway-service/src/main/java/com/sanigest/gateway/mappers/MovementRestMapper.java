@@ -29,8 +29,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de ingresos y egresos. En REST los enums van sin prefijo ({@code INCOME}); en el contrato, con
- * él. Un valor desconocido en la respuesta indica contratos desalineados (INTERNAL). Los campos vacíos van {@code null}.
+ * REST ↔ gRPC translation of income and expenses. In REST enums have no prefix ({@code INCOME}); in the contract, they
+ * do. An unknown value in the response means misaligned contracts (INTERNAL). Empty fields go as {@code null}.
  */
 public final class MovementRestMapper {
 

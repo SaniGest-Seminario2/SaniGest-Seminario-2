@@ -38,7 +38,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Recordatorios automáticos en PostgreSQL real: a quién le toca cada día, sin repetir y con reintento. */
+/** Automatic reminders on a real PostgreSQL: who is due for one each day, without repeats and with retries. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -87,7 +87,7 @@ class AutomaticRemindersIntegrationTest {
         settings.update(10, List.of(days), ACTOR, MONDAY);
     }
 
-    /** Los números de cada correo, en orden de envío. */
+    /** Each email's numbers, in sending order. */
     private List<List<String>> emails() {
         return jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE topic = ? ORDER BY created_at", String.class,
             CollectionReminderEvent.DEFAULT_TOPIC).stream().map(p -> JSON.readValue(p, CollectionReminderEvent.class))
@@ -108,7 +108,7 @@ class AutomaticRemindersIntegrationTest {
         assertEquals(2, emails().size());
         assertTrue(emails().containsAll(List.of(List.of("HOY", "ANTES"), List.of("SIETE"))));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM collection_reminders WHERE sent_by IS NOT NULL", Integer.class));
-        // El mismo día no se vuelve a procesar.
+        // The same day is not processed again.
         assertTrue(settings.pending(TUESDAY).isEmpty());
         automatic.process(10, TUESDAY);
         assertEquals(2, emails().size());
@@ -163,7 +163,7 @@ class AutomaticRemindersIntegrationTest {
         assertEquals(List.of(List.of("A-1")), emails());
         assertEquals(List.of(10L), settings.pending(TUESDAY));
 
-        // Se recupera al día siguiente: solo falta el que falló.
+        // It recovers the next day: only the one that failed is missing.
         reset(directory);
         when(directory.sender(10)).thenReturn(Optional.of(SENDER));
         when(directory.customerEmail(anyLong(), any())).thenReturn(Optional.of("cliente@example.com"));

@@ -3,21 +3,21 @@ import { NOT_XLSX, openZip, XlsxError } from './zip'
 
 const t = translator('imports')
 
-/** Fila con contenido: `number` es la que muestra Excel; `cells`, los textos por columna (A = 0), vacíos si no hay. */
+/** Row with content: `number` is the one Excel shows; `cells`, the texts per column (A = 0), empty if there are none. */
 export type SheetRow = { number: number; cells: string[] }
 
 export const PROTECTED_OR_OLD = t('oldOrProtected')
 const MAX_COLUMNS = 200
-/** Contenedor de los `.xls` y de los `.xlsx` cifrados. */
+/** Container of the `.xls` files and of the encrypted `.xlsx` ones. */
 const OLE_SIGNATURE = 0xd0cf11e0
 
 const all = (parent: Document | Element, name: string) => [...parent.getElementsByTagNameNS('*', name)]
 
 /**
- * Textos de la primera hoja visible. Los números llegan como los guarda Excel (`1250.5`), sin el formato de la celda;
- * de una fórmula se toma su último resultado.
+ * Texts of the first visible sheet. The numbers arrive as Excel stores them (`1250.5`), without the cell's format; of
+ * a formula its last result is taken.
  *
- * @throws XlsxError con un mensaje apto para mostrar
+ * @throws XlsxError with a message fit to be shown
  */
 export async function readXlsx(buffer: ArrayBuffer): Promise<SheetRow[]> {
   if (buffer.byteLength >= 4 && new DataView(buffer).getUint32(0) === OLE_SIGNATURE) throw new XlsxError(PROTECTED_OR_OLD)
@@ -31,7 +31,7 @@ export async function readXlsx(buffer: ArrayBuffer): Promise<SheetRow[]> {
   ])
   if (!workbook || !relations) throw new XlsxError(NOT_XLSX)
   const first = all(workbook, 'sheet').find((sheet) => (sheet.getAttribute('state') ?? 'visible') === 'visible')
-  // `r:id`: el prefijo lo elige quien escribe el archivo.
+  // `r:id`: whoever writes the file chooses the prefix.
   const relationId = first && [...first.attributes].find((a) => a.localName === 'id')?.value
   const target = all(relations, 'Relationship').find((r) => r.getAttribute('Id') === relationId)?.getAttribute('Target')
   const sheet = target && await xml(target.startsWith('/') ? target.slice(1) : `xl/${target}`)
@@ -45,7 +45,7 @@ function parse(text: string): Document {
   return doc
 }
 
-/** Texto de una celda, que puede venir en tramos con formato; sin las guías fonéticas (`rPh`). */
+/** Text of a cell, which may come in runs with format; without the phonetic guides (`rPh`). */
 const richText = (item: Element) => all(item, 't')
   .filter((t) => (t.parentNode as Element).localName !== 'rPh').map((t) => t.textContent ?? '').join('')
 
@@ -80,7 +80,7 @@ function cellText(cell: Element, strings: readonly string[]): string {
   return type === 'n' ? numberText(value) : value
 }
 
-/** Excel guarda 17 cifras (`1250.5500000000002`, `1.13918205E8`) y muestra 15: se usan las que muestra. */
+/** Excel stores 17 digits (`1250.5500000000002`, `1.13918205E8`) and shows 15: the ones it shows are used. */
 function numberText(value: string): string {
   const number = Number(value)
   if (value === '' || !Number.isFinite(number)) return value

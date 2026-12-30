@@ -85,20 +85,20 @@ describe('arqueo', () => {
   })
 })
 
-/** Ejemplos de docs/cash-api.md y casos de `CashPolicy.split` del servidor. */
+/** Examples from docs/cash-api.md and cases of the server's `CashPolicy.split`. */
 describe('paridad con el servidor', () => {
   it('ejemplo de la doc: 2000 en efectivo + 1000 con tarjeta sobre 2624 → aplicado 2624.00, cambio 376.00', () => {
     const tenders = [t('CASH', '2000.00'), t('CARD', '1000.00', '4412')]
     const r = validateCollection('2624.00', tenders, '')
     expect(r.valid).toBe(true)
     expect(r.totals).toMatchObject({ received: '3000.00', cash: '2000.00', applied: '2624.00', change: '376.00', newBalance: '0.00' })
-    // Lo que cada medio aplica: el cambio sale del efectivo.
+    // What each payment method applies: the change comes out of the cash.
     expect(appliedByTender('2624.00', tenders)).toEqual(['1624.00', '1000.00'])
   })
 
   it('el cambio se toma del último efectivo y, si no alcanza, de los anteriores', () => {
     expect(appliedByTender('2950.00', [t('CASH', '2000.00'), t('CARD', '500.00'), t('CASH', '600.00')])).toEqual(['2000.00', '500.00', '450.00'])
-    // Cambio 500: el último efectivo (100) no alcanza; el resto sale del anterior.
+    // Change 500: the last cash (100) is not enough; the rest comes out of the previous one.
     expect(appliedByTender('2000.00', [t('CASH', '1500.00'), t('CASH', '100.00'), t('CARD', '900.00')])).toEqual(['1100.00', '0.00', '900.00'])
   })
 

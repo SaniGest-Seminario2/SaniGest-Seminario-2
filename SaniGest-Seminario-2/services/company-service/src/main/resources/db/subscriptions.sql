@@ -1,13 +1,13 @@
--- Suscripciones (docs/subscriptions.md). Idempotente; se ejecuta en cada arranque despues de la DDL de Hibernate.
+-- Subscriptions (docs/subscriptions.md). Idempotent; it runs on each startup after Hibernate's DDL.
 
--- Una sola prueba gratis por RNC o cedula. Sin FK: borrar la empresa no devuelve la prueba.
+-- A single free trial per RNC or national ID. Without an FK: deleting the company does not give the trial back.
 CREATE TABLE IF NOT EXISTS subscription_trials (
     tax_id     varchar(11) PRIMARY KEY,
     company_id bigint      NOT NULL,
     started_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Preguntas al asistente por mes calendario.
+-- Questions to the assistant per calendar month.
 CREATE TABLE IF NOT EXISTS assistant_usage (
     company_id bigint  NOT NULL REFERENCES companies (id) ON DELETE CASCADE,
     month      date    NOT NULL,
@@ -25,7 +25,7 @@ ALTER TABLE company_subscriptions
         AND failed_renewals >= 0
         AND (next_charge_at IS NULL OR (paid AND auto_renew AND card_token IS NOT NULL)));
 
--- El CHECK que genera Hibernate no se amplia al anadir un aviso nuevo y lo rechazaria.
+-- The CHECK Hibernate generates is not extended when a new notice is added and would reject it.
 ALTER TABLE company_subscriptions DROP CONSTRAINT IF EXISTS company_subscriptions_last_notice_check;
 
 CREATE INDEX IF NOT EXISTS ix_company_subscriptions_next_charge

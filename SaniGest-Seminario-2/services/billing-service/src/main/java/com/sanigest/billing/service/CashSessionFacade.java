@@ -25,14 +25,14 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta caja: identidad del actor (User Service) y autorización (Company Service) <b>fuera</b> de la transacción;
- * después delega en {@link CashSessionService}.
+ * Orchestrates the cash register: actor identity (User Service) and authorization (Company Service) <b>outside</b> the transaction;
+ * then it delegates to {@link CashSessionService}.
  * <p>
- * <b>Permisos</b>: turno actual, abrir, cerrar y cobrar exigen {@code PAYMENTS_CREATE} (OWNER, ADMIN y CASHIER), y solo
- * sobre el turno propio, salvo el cierre de uno vencido, que también puede hacer quien tiene además
- * {@code CASH_SESSIONS_READ} (OWNER y ADMIN). Historial y ficha: {@code PAYMENTS_CREATE} (solo los propios) o {@code CASH_SESSIONS_READ}
- * (los de todos: OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que en
- * facturas y cobros).
+ * <b>Permissions</b>: current shift, opening, closing and collecting require {@code PAYMENTS_CREATE} (OWNER, ADMIN and CASHIER), and
+ * only on one's own shift, except closing an expired one, which can also be done by whoever also has
+ * {@code CASH_SESSIONS_READ} (OWNER and ADMIN). History and record: {@code PAYMENTS_CREATE} (only one's own) or
+ * {@code CASH_SESSIONS_READ} (everyone's: OWNER, ADMIN and ACCOUNTANT). The remote authorization is not atomic with the write (same as
+ * in invoices and collections).
  */
 @Component
 public class CashSessionFacade {
@@ -72,7 +72,7 @@ public class CashSessionFacade {
         return service.list(onlyCashier == null ? query : query.onlyCashier(onlyCashier), mapper);
     }
 
-    /** Una clave ya usada devuelve el turno abierto con ella; si dos aperturas compiten, la segunda recibe el de la primera. */
+    /** An already used key returns the shift opened with it; if two openings compete, the second one gets the first one's. */
     public CashSession open(OpenSessionCommand command, String authorization) {
         var actor = operator(command.companyId(), authorization);
         var existing = service.findOpenedWith(command.companyId(), command.idempotencyKey());
@@ -89,7 +89,7 @@ public class CashSessionFacade {
         return service.extend(command, operator(command.companyId(), authorization).userId());
     }
 
-    /** Quien además ve los turnos de todos (OWNER y ADMIN) puede cerrar el de otro cajero que venció. */
+    /** Whoever also sees everyone's shifts (OWNER and ADMIN) can close another cashier's expired one. */
     public CashSession close(CloseSessionCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
         var granted = permissions.grantedPermissions(command.companyId(), Set.of(OPERATE, READ_ALL), authorization);
@@ -104,7 +104,7 @@ public class CashSessionFacade {
         }
     }
 
-    /** Una clave ya usada devuelve el cobro registrado con ella, sin volver a validar. */
+    /** An already used key returns the collection recorded with it, without validating again. */
     public CollectionResult collect(RegisterCollectionCommand command, String authorization) {
         var actor = operator(command.companyId(), authorization);
         var existing = service.findCollectionWith(command.companyId(), command.idempotencyKey());
@@ -124,7 +124,7 @@ public class CashSessionFacade {
         return actor;
     }
 
-    /** {@code null} si ve los turnos de todos; el propio id si solo ve los suyos. Sin ninguno de los dos, 403. */
+    /** {@code null} if they see everyone's shifts; their own id if they only see theirs. Without either of the two, 403. */
     private UUID scope(long companyId, CurrentUserIdentity actor, String authorization) {
         var granted = permissions.grantedPermissions(companyId, Set.of(OPERATE, READ_ALL), authorization);
         if (granted.contains(READ_ALL)) return null;

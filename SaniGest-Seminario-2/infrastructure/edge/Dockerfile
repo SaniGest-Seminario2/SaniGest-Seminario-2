@@ -1,6 +1,6 @@
-# Imagen "edge": Caddy (TLS + proxy inverso) con el build del frontend.
-# Contexto = raíz del monorepo:  docker build -f SaniGest-Seminario-2/infrastructure/edge/Dockerfile .
-# Las URL públicas se fijan en el build: Vite las sustituye como literales.
+# "edge" image: Caddy (TLS + reverse proxy) with the frontend build.
+# Context = monorepo root:  docker build -f SaniGest-Seminario-2/infrastructure/edge/Dockerfile .
+# The public URLs are fixed at build time: Vite replaces them as literals.
 FROM node:22-alpine AS frontend
 
 WORKDIR /app

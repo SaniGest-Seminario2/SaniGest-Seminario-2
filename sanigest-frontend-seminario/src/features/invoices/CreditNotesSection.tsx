@@ -19,7 +19,7 @@ const COLUMNS: readonly Column<CreditNote>[] = [
   { key: 'total', header: doc('total'), align: 'end', render: (n) => formatMoney(n.totals.total) },
 ]
 
-/** Notas de crédito de una factura, de la primera a la última. */
+/** An invoice's credit notes, from first to last. */
 export function CreditNotesSection({ invoice: i }: { invoice: InvoiceDetail }) {
   const { data, error, isFetching, refetch } = useGetCreditNotesQuery({ companyId: i.companyId, id: i.id })
   return (

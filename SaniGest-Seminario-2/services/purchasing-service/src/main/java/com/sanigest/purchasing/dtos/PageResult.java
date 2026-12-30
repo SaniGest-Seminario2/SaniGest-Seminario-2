@@ -5,7 +5,7 @@ import java.util.function.Function;
 
 import org.springframework.data.domain.Page;
 
-/** Página ya resuelta (sin entidades JPA fuera de la transacción). {@code page} en base 0. */
+/** Page already resolved (no JPA entities outside the transaction). {@code page} is 0-based. */
 public record PageResult<T>(List<T> items, int page, int size, long totalElements, int totalPages) {
 
     public static <E, T> PageResult<T> of(Page<E> page, Function<E, T> mapper) {

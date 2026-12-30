@@ -6,7 +6,7 @@ import { useGetSubscriptionQuery } from './api/subscriptionApi'
 
 const t = translator('subscription')
 
-/** Con el plan Básico la opción se guarda, pero no envía nada: se dice junto a ella. */
+/** With the Básico plan the option is saved, but it sends nothing: it is said next to it. */
 export function InvoiceEmailPlanNote({ companyId }: { companyId: number }) {
   const canRead = usePermission('SUBSCRIPTION_READ')
   const { currentData } = useGetSubscriptionQuery(canRead ? companyId : skipToken)

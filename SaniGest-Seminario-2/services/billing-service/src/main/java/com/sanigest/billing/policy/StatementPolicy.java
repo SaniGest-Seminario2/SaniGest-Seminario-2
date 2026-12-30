@@ -7,20 +7,20 @@ import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
 
-/** Reglas de una línea de estado de cuenta que se importa. */
+/** Rules of a bank statement line being imported. */
 public final class StatementPolicy {
 
     public static final int MAX_DESCRIPTION = 200;
-    /** Más líneas idénticas que filas caben en un archivo es un error de quien llama. */
+    /** More identical lines than the rows that fit in a file is a caller error. */
     static final int MAX_OCCURRENCE = 2000;
     static final String NOT_ZERO = "Debe ser distinto de 0";
 
     private StatementPolicy() {}
 
     /**
-     * Normaliza y valida.
+     * Normalizes and validates.
      *
-     * @throws ServiceException INVALID_ARGUMENT con {@code campo: mensaje; ...}
+     * @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...}
      */
     public static StatementRow apply(StatementRow row, LocalDate today) {
         var errors = new ValidationErrors();
@@ -41,7 +41,7 @@ public final class StatementPolicy {
         return new StatementRow(row.date(), description, reference, InvoiceCalculator.round2(row.amount()), occurrence);
     }
 
-    /** Un mismo texto puede llegar con distinto relleno de espacios según cómo se descargó el archivo. */
+    /** The same text may arrive with different space padding depending on how the file was downloaded. */
     private static String collapse(String text) {
         return text == null ? "" : text.replaceAll("[\\s\\u00A0]+", " ").strip();
     }

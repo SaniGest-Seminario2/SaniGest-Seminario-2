@@ -31,12 +31,12 @@ type HeaderProps = {
   sidebarId: string
   menuOpen: boolean
   onToggleMenu: () => void
-  /** El layout devuelve el foco a este botón al cerrar el menú (Escape o fondo). */
+  /** The layout returns the focus to this button when the menu closes (Escape or backdrop). */
   menuButtonRef?: Ref<HTMLButtonElement>
   area?: LayoutArea
 }
 
-/** Barra superior de la maqueta (`components/header.js`), sin campana: no hay backend de notificaciones. */
+/** The mockup's top bar (`components/header.js`), without the bell: there is no notifications backend. */
 export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonRef, area = 'company' }: HeaderProps) {
   const { pathname } = useLocation()
   const current = modules.find((m) => pathname === m.to || pathname.startsWith(`${m.to}/`))
@@ -57,7 +57,7 @@ export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonR
   )
 }
 
-/** Módulo y pantalla actuales. También dan nombre a la pestaña del navegador. */
+/** Current module and screen. They also give the browser tab its name. */
 function Breadcrumbs({ module, pathname }: { module: AppModule | undefined; pathname: string }) {
   const crumbs = module ? breadcrumbsOf(pathname, module.to) : []
   const fallback = pathname === '/profile' ? t('profile') : 'SaniGest'
@@ -87,7 +87,7 @@ function Breadcrumbs({ module, pathname }: { module: AppModule | undefined; path
   )
 }
 
-/** Sin permiso para el módulo (p. ej. quien solo puede registrar clientes) es texto: el enlace llevaría a "Sin acceso". */
+/** Without permission for the module (e.g. whoever can only register customers) it is text: the link would lead to "Sin acceso". */
 function ModuleCrumb({ module }: { module: AppModule }) {
   return useCanSee(module) ? <Link to={module.to}>{module.label}</Link> : <span>{module.label}</span>
 }
@@ -106,9 +106,9 @@ function CompanySelector() {
       <select aria-label={t('company')} title={t('company')} value={companyId ?? ''} onChange={(event) => {
         const next = Number(event.target.value)
         if (Number.isInteger(next) && next > 0 && next !== companyId) {
-          // Cambiar de empresa vacía la caché (resetApiState): se vuelve al inicio para no quedar en una pantalla
-          // de la empresa anterior; desde una ficha o una edición, a su listado. Si hay cambios sin guardar se
-          // pregunta antes de cambiar, y cancelar deja la empresa como estaba.
+          // Changing company empties the cache (resetApiState): it returns to the home page so as not to stay on
+          // a screen of the previous company; from a record or an edit, to its list. If there are unsaved changes
+          // it asks before changing, and canceling leaves the company as it was.
           runAfterUnsavedCheck(() => {
             selectCompany(dispatch, next)
             navigate(recordListPath(pathname) ?? '/', { state: LEAVE_CONFIRMED })
@@ -131,7 +131,7 @@ function UserMenu({ area }: { area: LayoutArea }) {
   const { data: me } = useGetMeQuery()
   const role = useRole()
   const platform = usePlatformAccess() !== 'none'
-  // Una cuenta de SaniGest solo tiene empresas si la invitaron a alguna.
+  // A SaniGest account only has companies if it was invited to any.
   const { data: companies } = useGetMyCompaniesQuery(undefined, { skip: !platform })
   const showCompanies = !platform || (companies?.length ?? 0) > 0
   const hasClients = useHasClients()

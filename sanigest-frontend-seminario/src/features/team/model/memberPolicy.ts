@@ -3,9 +3,9 @@ import type { Role } from '@/shared/types/session'
 import type { MembershipBody } from './types'
 
 /**
- * Réplica de las reglas de administración de miembros de Company Service (MembershipManagementPolicy y
- * CompanyRoleDelegationPolicy), solo para decidir qué acciones mostrar. La UI solo oculta: el backend sigue siendo
- * la autoridad y rechaza lo que no corresponda.
+ * Replica of Company Service's member administration rules (MembershipManagementPolicy and
+ * CompanyRoleDelegationPolicy), only to decide which actions to show. The UI only hides: the backend is still the
+ * authority and rejects what does not correspond.
  */
 
 export const OPERATIONAL_ROLES = ['BILLER', 'CASHIER', 'SELLER', 'PURCHASING_MANAGER', 'ACCOUNTANT', 'VIEWER'] as const satisfies readonly Role[]
@@ -14,7 +14,7 @@ export type MemberAction = 'changeRole' | 'suspend' | 'reactivate' | 'remove' | 
 
 export type Actor = { userId: string; role: Role; permissions: readonly string[] }
 
-/** OWNER nunca se asigna por delegación (solo por transferencia). Solo el OWNER asigna ADMIN. */
+/** OWNER is never assigned by delegation (only by transfer). Only the OWNER assigns ADMIN. */
 export function getAssignableRoles(actorRole: Role | null | undefined): Role[] {
   switch (actorRole) {
     case 'OWNER': return ['ADMIN', ...OPERATIONAL_ROLES]
@@ -23,7 +23,7 @@ export function getAssignableRoles(actorRole: Role | null | undefined): Role[] {
   }
 }
 
-/** OWNER administra a todos (salvo a sí mismo); ADMIN, solo a roles operativos; los demás, a nadie. */
+/** OWNER manages everyone (except themselves); ADMIN, only operational roles; the others, nobody. */
 function canManage(actorRole: Role, targetRole: Role): boolean {
   if (targetRole === 'OWNER') return false
   if (actorRole === 'OWNER') return true
@@ -33,20 +33,20 @@ function canManage(actorRole: Role, targetRole: Role): boolean {
 
 export function getMemberActions(actor: Actor, target: MembershipBody): MemberAction[] {
   const has = (permission: Permission) => actor.permissions.includes(permission)
-  // 1. Nadie se administra a sí mismo. 6. Un miembro dado de baja no tiene acciones (vuelve con una invitación).
+  // 1. Nobody manages themselves. 6. A removed member has no actions (they come back with an invitation).
   if (target.userId === actor.userId || target.status === 'INACTIVE') return []
 
   const actions: MemberAction[] = []
-  // 2 y 3. El OWNER no es administrable; el resto depende del rol del actor frente al del destino.
+  // 2 and 3. The OWNER cannot be managed; the rest depends on the actor's role against the target's.
   if (canManage(actor.role, target.role)) {
-    // 4. Cambiar de rol solo si hay a qué rol llevarlo (distinto del actual).
+    // 4. Change role only if there is a role to move them to (different from the current one).
     if (has('MEMBERS_UPDATE_ROLE') && getAssignableRoles(actor.role).some((r) => r !== target.role)) {
       actions.push('changeRole')
     }
     if (has('MEMBERS_UPDATE_STATUS')) actions.push(target.status === 'ACTIVE' ? 'suspend' : 'reactivate')
     if (has('MEMBERS_REMOVE')) actions.push('remove')
   }
-  // 5. Transferir: actor OWNER con el permiso y destino ACTIVE.
+  // 5. Transfer: OWNER actor with the permission and ACTIVE target.
   if (actor.role === 'OWNER' && has('COMPANY_OWNERSHIP_TRANSFER') && target.status === 'ACTIVE') {
     actions.push('transferOwnership')
   }

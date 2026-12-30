@@ -20,8 +20,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Saldos iniciales de los clientes: autoriza ({@code RECEIVABLES_MANAGE}: OWNER, ADMIN y ACCOUNTANT) y encuentra a los
- * clientes en Customer Service <b>fuera</b> de la transacción; después delega en {@link OpeningReceivableService}.
+ * Customers' opening balances: it authorizes ({@code RECEIVABLES_MANAGE}: OWNER, ADMIN and ACCOUNTANT) and finds the
+ * customers in Customer Service <b>outside</b> the transaction; then it delegates to {@link OpeningReceivableService}.
  */
 @Component
 public class OpeningReceivableFacade {
@@ -46,7 +46,7 @@ public class OpeningReceivableFacade {
         this.calendar = calendar;
     }
 
-    /** Un cliente inactivo también puede deber: solo tiene que existir. */
+    /** An inactive customer can also owe money: they only have to exist. */
     public ImportResult importAll(long companyId, List<OpeningReceivable> rows, boolean validateOnly, String authorization) {
         var today = calendar.today();
         var valid = ImportRows.map(rows, row -> OpeningReceivablePolicy.apply(row, today));

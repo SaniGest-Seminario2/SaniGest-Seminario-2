@@ -33,7 +33,7 @@ class OutboxRetryPolicyTest {
             Duration.ofSeconds(15), maxAttempts, initial, max, Duration.ofSeconds(5));
     }
 
-    /** random = 1.0 → sin reducción por jitter: el retardo es exactamente la base. */
+    /** random = 1.0 → no reduction from jitter: the delay is exactly the base. */
     private final OutboxRetryPolicy noJitter =
         new OutboxRetryPolicy(props(10, Duration.ofSeconds(5), Duration.ofMinutes(30)), () -> 1.0);
 

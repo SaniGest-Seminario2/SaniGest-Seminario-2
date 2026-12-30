@@ -1,13 +1,13 @@
 package com.sanigest.billing.enums;
 
 /**
- * Comprobante fiscal de la factura. Decide la serie del NCF que se asigna al emitir, tradicional o electrónica. Todos menos
- * el de consumidor final exigen el RNC o la cédula del cliente.
+ * The invoice's fiscal receipt. It decides the NCF series assigned when issuing, traditional or electronic. All but the
+ * final consumer one require the customer's RNC or national ID.
  */
 public enum InvoiceReceiptType {
     CONSUMIDOR_FINAL("B02", "E32"),
     CREDITO_FISCAL("B01", "E31"),
-    /** Zonas francas, embajadas y demás acogidos a una ley de incentivo: se les factura sin ITBIS. */
+    /** Free zones, embassies and others covered by an incentive law: they are invoiced without ITBIS. */
     REGIMEN_ESPECIAL("B14", "E44"),
     GUBERNAMENTAL("B15", "E45");
 
@@ -19,7 +19,7 @@ public enum InvoiceReceiptType {
         this.electronicSeries = electronicSeries;
     }
 
-    /** Serie del e-CF si {@code electronic}; si no, la del NCF tradicional. */
+    /** e-CF series if {@code electronic}; otherwise, that of the traditional NCF. */
     public String series(boolean electronic) {
         return electronic ? electronicSeries : series;
     }

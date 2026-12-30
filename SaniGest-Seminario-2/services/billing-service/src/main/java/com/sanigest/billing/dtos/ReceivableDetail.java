@@ -6,8 +6,8 @@ import com.sanigest.billing.entity.Payment;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Ficha: la factura, sus cobros (vacíos sin {@code PAYMENTS_READ}) y el "hoy" con que se calcula el atraso lo que aún
- * puede retener el cliente y el último recordatorio de cobro ({@code null} si ninguno). */
+/** Record: the invoice, its collections (empty without {@code PAYMENTS_READ}), the "today" used to calculate the days
+ * overdue, what the customer can still withhold and the last payment reminder ({@code null} if none). */
 public record ReceivableDetail(Invoice invoice, List<Payment> payments, LocalDate today,
         Withholdable withholdable, LocalDate lastReminderOn) {
 

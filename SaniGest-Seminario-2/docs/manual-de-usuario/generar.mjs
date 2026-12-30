@@ -1,5 +1,6 @@
-// Genera ../manual-de-usuario.pdf a partir de manual.md.
-// Uso: npm i --no-save puppeteer-core marked pdfjs-dist && node generar.mjs   (CHROME=<ruta> si no está en la habitual)
+// Generates ../manual-de-usuario.pdf from manual.md.
+// Usage: npm i --no-save puppeteer-core marked pdfjs-dist && node generar.mjs (CHROME=<path> if it is not in the usual
+// one)
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -61,12 +62,12 @@ async function print(pages) {
     footerTemplate: '<div style="width:100%;font:8px Segoe UI;color:#5d6d7c;padding:0 17mm;display:flex;justify-content:space-between"><span>SaniGest · Manual de usuario</span><span class="pageNumber"></span></div>',
   })
 }
-/** Página de cada título, según los marcadores del propio PDF. */
+/** Page of each heading, according to the PDF's own bookmarks. */
 async function locate(pdf) {
   const doc = await getDocument({ data: new Uint8Array(pdf) }).promise
   const flat = (items) => items.flatMap((item) => [item, ...flat(item.items)])
   const marks = flat(await doc.getOutline())
-  // El texto de cada título, sin etiquetas ni entidades, tal como lo muestra la página que se acaba de imprimir.
+  // The text of each heading, without tags or entities, just as shown by the page that was just printed.
   const titles = await tab.$$eval('h1, h2', (elements) => elements.map((element) => element.textContent.trim()))
   if (marks.length !== headings.length) throw new Error(`Marcadores: ${marks.length}; títulos: ${headings.length}`)
   return Promise.all(marks.map(async (mark, i) => {

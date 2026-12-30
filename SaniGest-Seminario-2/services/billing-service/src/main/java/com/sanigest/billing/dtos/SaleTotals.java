@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * Sumas de todas las ventas del filtro: total, contado, crédito, cantidad, ticket promedio y saldo pendiente.
- * {@code averageTicket = total / count} con HALF_UP a 2 decimales; 0.00 sin ventas.
+ * Sums of all the sales in the filter: total, cash, credit, count, average ticket and outstanding balance.
+ * {@code averageTicket = total / count} with HALF_UP to 2 decimals; 0.00 without sales.
  */
 public record SaleTotals(
     BigDecimal total,

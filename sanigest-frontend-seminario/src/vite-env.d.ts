@@ -1,49 +1,49 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** URL del gateway REST; por defecto http://localhost:8082. */
+  /** URL of the REST gateway; by default http://localhost:8082. */
   readonly VITE_API_URL?: string
   readonly VITE_KEYCLOAK_URL?: string
   readonly VITE_KEYCLOAK_REALM?: string
   readonly VITE_KEYCLOAK_CLIENT_ID?: string
-  /** `"true"` muestra la pestaña Configuración de Empresa y equipo. */
+  /** `"true"` shows the Configuración tab of Empresa y equipo. */
   readonly VITE_FEATURE_COMPANY_SETTINGS?: string
-  /** `"false"` oculta el listado, la ficha y la edición de clientes (encendidos por defecto). El alta no depende del flag. */
+  /** `"false"` hides the list, the record and the edit of customers (on by default). The creation does not depend on the flag. */
   readonly VITE_FEATURE_CUSTOMERS?: string
-  /** `"true"` muestra proveedores (listado, alta, ficha y edición) y su menú. */
+  /** `"true"` shows suppliers (list, creation, record and edit) and their menu. */
   readonly VITE_FEATURE_SUPPLIERS?: string
-  /** `"true"` muestra productos y servicios (listado, alta, ficha y edición) y su menú. */
+  /** `"true"` shows products and services (list, creation, record and edit) and their menu. */
   readonly VITE_FEATURE_PRODUCTS?: string
-  /** `"true"` simula con MSW las lecturas y la edición de clientes (solo en desarrollo). */
+  /** `"true"` simulates with MSW the reads and the edit of customers (only in development). */
   readonly VITE_MOCK_CUSTOMERS?: string
-  /** `"true"` simula con MSW la API de proveedores (solo en desarrollo). */
+  /** `"true"` simulates with MSW the suppliers API (only in development). */
   readonly VITE_MOCK_SUPPLIERS?: string
-  /** `"true"` simula con MSW la API de productos y servicios (solo en desarrollo). */
+  /** `"true"` simulates with MSW the products and services API (only in development). */
   readonly VITE_MOCK_PRODUCTS?: string
-  /** `"true"` muestra compras y gastos (listado, alta, ficha y edición de borradores) y su menú. */
+  /** `"true"` shows purchases and expenses (list, creation, record and edit of drafts) and their menu. */
   readonly VITE_FEATURE_PURCHASES?: string
-  /** `"true"` simula con MSW la API de compras y gastos (solo en desarrollo). */
+  /** `"true"` simulates with MSW the purchases and expenses API (only in development). */
   readonly VITE_MOCK_PURCHASES?: string
-  /** `"true"` muestra facturación (listado, alta, ficha y edición de borradores) y su menú. */
+  /** `"true"` shows invoicing (list, creation, record and edit of drafts) and its menu. */
   readonly VITE_FEATURE_INVOICES?: string
-  /** `"true"` simula con MSW la API de facturas y, con ella, el listado de clientes (solo en desarrollo). */
+  /** `"true"` simulates with MSW the invoices API and, with it, the customer list (only in development). */
   readonly VITE_MOCK_INVOICES?: string
-  /** Cuentas por cobrar (contrato propuesto) y su mock autónomo. */
+  /** Accounts receivable (proposed contract) and its standalone mock. */
   readonly VITE_FEATURE_RECEIVABLES?: string
   readonly VITE_MOCK_RECEIVABLES?: string
   readonly VITE_FEATURE_PAYABLES?: string
   readonly VITE_MOCK_PAYABLES?: string
-  /** Ventas (contrato propuesto) y su mock autónomo. */
+  /** Sales (proposed contract) and its standalone mock. */
   readonly VITE_FEATURE_SALES?: string
   readonly VITE_MOCK_SALES?: string
   readonly VITE_FEATURE_DASHBOARD?: string
   readonly VITE_MOCK_DASHBOARD?: string
   readonly VITE_FEATURE_REPORTS?: string
   readonly VITE_MOCK_REPORTS?: string
-  /** Caja y cobros (contrato propuesto) y su mock autónomo. */
+  /** Cash register and collections (proposed contract) and its standalone mock. */
   readonly VITE_FEATURE_CASH?: string
   readonly VITE_MOCK_CASH?: string
-  /** Asistente de la barra superior y su mock. */
+  /** Assistant of the top bar and its mock. */
   readonly VITE_FEATURE_ASSISTANT?: string
   readonly VITE_MOCK_ASSISTANT?: string
 }

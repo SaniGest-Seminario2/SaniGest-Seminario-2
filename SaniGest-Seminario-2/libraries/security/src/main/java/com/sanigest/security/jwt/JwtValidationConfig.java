@@ -9,11 +9,11 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 
 /**
- * Registra {@link AccessTokenValidator} como bean. La autoconfiguración de Spring Boot (servlet y reactiva) agrega
- * todos los beans {@code OAuth2TokenValidator<Jwt>} a los validadores por defecto del {@code JwtDecoder} que crea
- * a partir de {@code issuer-uri}/{@code jwk-set-uri}: firma (solo {@code jws-algorithms}, RS256 por defecto),
- * {@code exp}/{@code nbf} con 60 s de tolerancia e issuer. El mismo decoder lo usa
- * {@code GrpcAuthenticationInterceptor}, de modo que HTTP y gRPC aplican exactamente las mismas reglas.
+ * Registers {@link AccessTokenValidator} as a bean. Spring Boot's autoconfiguration (servlet and reactive) adds
+ * every {@code OAuth2TokenValidator<Jwt>} bean to the default validators of the {@code JwtDecoder} it creates from
+ * {@code issuer-uri}/{@code jwk-set-uri}: signature (only {@code jws-algorithms}, RS256 by default),
+ * {@code exp}/{@code nbf} with 60 s of tolerance and issuer. {@code GrpcAuthenticationInterceptor} uses the same
+ * decoder, so HTTP and gRPC apply exactly the same rules.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(JwtSecurityProperties.class)
@@ -25,8 +25,8 @@ public class JwtValidationConfig {
     }
 
     /**
-     * Validador completo (issuer, vigencia y reglas SaniGest) para quien construya su propio decoder, por ejemplo
-     * en pruebas. Los servicios usan el decoder autoconfigurado.
+     * Full validator (issuer, validity and SaniGest rules) for whoever builds their own decoder, for example in
+     * tests. The services use the autoconfigured decoder.
      */
     public static OAuth2TokenValidator<Jwt> accessTokenValidator(String issuer, String audience) {
         return new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),

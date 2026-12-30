@@ -3,7 +3,7 @@ package com.sanigest.billing.dtos;
 import java.math.BigDecimal;
 
 /**
- * Sumas de las facturas <b>emitidas</b> que cumplen el filtro (no solo la página; nunca borradores): facturado,
- * cobrado ({@code facturado − pendiente}), pendiente y cantidad.
+ * Sums of the <b>issued</b> invoices that match the filter (not just the page; never drafts): invoiced,
+ * collected ({@code facturado − pendiente}), outstanding and count.
  */
 public record InvoiceTotals(BigDecimal invoiced, BigDecimal collected, BigDecimal outstanding, long count) {}

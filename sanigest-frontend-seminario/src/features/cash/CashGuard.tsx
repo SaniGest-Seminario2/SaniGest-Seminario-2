@@ -6,9 +6,9 @@ import { Spinner } from '@/shared/ui'
 import { useCashAccess } from './model/cashAccess'
 
 /**
- * Rutas de caja: detrás de VITE_FEATURE_CASH (apagado responde "Página no encontrada"). `/cash` exige operar
- * (`PAYMENTS_CREATE`); quien solo ve el historial (`CASH_SESSIONS_READ`, ACCOUNTANT) va a `/cash/sessions`.
- * `/cash/sessions` y su detalle, operar o ver el historial de todos.
+ * Cash register routes: behind VITE_FEATURE_CASH (off, it answers "Página no encontrada"). `/cash` requires
+ * operating (`PAYMENTS_CREATE`); whoever only sees the history (`CASH_SESSIONS_READ`, ACCOUNTANT) goes to
+ * `/cash/sessions`. `/cash/sessions` and its detail, operating or seeing everyone's history.
  */
 export function CashGuard({ need, children }: { need: 'operate' | 'see'; children: ReactNode }) {
   const access = useCashAccess()

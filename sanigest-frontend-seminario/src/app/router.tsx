@@ -79,18 +79,18 @@ import { AppLayout } from '@/layouts/AppLayout'
 import { NotFoundPage } from '@/pages/pages'
 import { CompanyAccountOnly, RequireAnyPermission, RequireCompany, RequirePermission, RootRedirect } from './guards'
 
-/** Exportadas para montarlas con `createMemoryRouter` en los tests. */
+/** Exported so that the tests can mount them with `createMemoryRouter`. */
 export const routes: RouteObject[] = [
   {
     element: <SessionGate><Outlet /></SessionGate>,
     children: [
       { index: true, element: <RootRedirect /> },
-      // Onboarding: OnboardingLayout, sin empresa activa.
+      // Onboarding: OnboardingLayout, without an active company.
       { path: 'welcome', element: <WelcomePage /> },
       { path: 'companies/new', element: <CompanyAccountOnly><RegisterCompanyPage /></CompanyAccountOnly> },
       { path: 'invitations', element: <MyInvitationsPage /> },
       { path: 'invitations/accept', element: <AcceptInvitationPage /> },
-      // Dueños de SaniGest: no depende de ninguna empresa. Sin el rol responde "Página no encontrada".
+      // SaniGest owners: it does not depend on any company. Without the role it answers "Página no encontrada".
       {
         path: 'platform',
         element: <PlatformArea />,
@@ -103,13 +103,14 @@ export const routes: RouteObject[] = [
           { path: 'accesses', element: <PlatformAccessesPage /> },
         ],
       },
-      // Contador de dos o más empresas: tampoco depende de la activa. Quien no lo es vuelve a la bienvenida.
+      // Accountant of two or more companies: it does not depend on the active one either. Whoever is not one goes back to the
+      // welcome page.
       { path: 'clients', element: <ClientsArea />, children: [{ index: true, element: <ClientsPage /> }] },
-      // Con empresa activa: AppLayout. (AuthLayout: solo lo previo a la sesión, en SessionGate.)
+      // With an active company: AppLayout. (AuthLayout: only what comes before the session, in SessionGate.)
       {
         element: <RequireCompany />,
         children: [
-          // Último paso del registro: con la empresa ya activa, pero aún fuera del menú.
+          // Last step of the registration: with the company already active, but still outside the menu.
           { path: 'companies/plan', element: <ChoosePlanPage /> },
           {
             element: <AppLayout />,
@@ -123,7 +124,7 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <TeamIndexRedirect /> },
                   { path: 'company', element: <RequirePermission permission="COMPANY_READ"><CompanyTab /></RequirePermission> },
-                  // Detrás de VITE_FEATURE_COMPANY_SETTINGS: con el flag apagado responde "Página no encontrada".
+                  // Behind VITE_FEATURE_COMPANY_SETTINGS: with the flag off it answers "Página no encontrada".
                   { path: 'settings', element: <CompanySettingsRoute /> },
                   { path: 'receipts', element: <RequirePermission permission="COMPANY_SETTINGS_READ"><FiscalSequencesTab /></RequirePermission> },
                   { path: 'subscription', element: <RequirePermission permission="SUBSCRIPTION_READ"><SubscriptionTab /></RequirePermission> },
@@ -131,38 +132,38 @@ export const routes: RouteObject[] = [
                   { path: 'invitations', element: <RequirePermission permission="INVITATIONS_READ"><InvitationsTab /></RequirePermission> },
                 ],
               },
-              // Detrás de VITE_FEATURE_CUSTOMERS, salvo el alta y la importación. `new` e `import` son segmentos fijos: ganan siempre a `:customerId`.
+              // Behind VITE_FEATURE_CUSTOMERS, except creation and import. `new` and `import` are fixed segments: they always win over `:customerId`.
               { path: 'customers', element: <CustomersListRoute /> },
               { path: 'customers/new', element: <RequirePermission permission="CUSTOMERS_CREATE"><NewCustomerPage /></RequirePermission> },
               { path: 'customers/import', element: <RequirePermission permission="CUSTOMERS_CREATE"><ImportCustomersPage /></RequirePermission> },
               { path: 'customers/:customerId', element: <CustomerDetailRoute /> },
               { path: 'customers/:customerId/edit', element: <EditCustomerRoute /> },
-              // Detrás de VITE_FEATURE_SUPPLIERS: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_SUPPLIERS: with the flag off it answers "Página no encontrada".
               { path: 'suppliers', element: <SuppliersListRoute /> },
               { path: 'suppliers/new', element: <SuppliersRoute /> },
               { path: 'suppliers/import', element: <ImportSuppliersRoute /> },
               { path: 'suppliers/:supplierId', element: <SupplierDetailRoute /> },
               { path: 'suppliers/:supplierId/edit', element: <EditSupplierRoute /> },
-              // Detrás de VITE_FEATURE_PRODUCTS: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_PRODUCTS: with the flag off it answers "Página no encontrada".
               { path: 'products', element: <ProductsListRoute /> },
               { path: 'products/new', element: <NewProductRoute /> },
               { path: 'products/count', element: <StockCountRoute /> },
               { path: 'products/import', element: <ImportProductsRoute /> },
               { path: 'products/:productId', element: <ProductDetailRoute /> },
               { path: 'products/:productId/edit', element: <EditProductRoute /> },
-              // Detrás de VITE_FEATURE_PURCHASES: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_PURCHASES: with the flag off it answers "Página no encontrada".
               { path: 'purchases', element: <PurchasesListRoute /> },
               { path: 'purchases/new', element: <NewPurchaseRoute /> },
               { path: 'purchases/received', element: <ReceivedInvoicesRoute /> },
               { path: 'purchases/received/:receivedId', element: <ReceivedInvoiceRoute /> },
               { path: 'purchases/:purchaseId', element: <PurchaseDetailRoute /> },
               { path: 'purchases/:purchaseId/edit', element: <EditPurchaseRoute /> },
-              // Detrás de VITE_FEATURE_DASHBOARD y REPORTS_READ: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_DASHBOARD and REPORTS_READ: with the flag off it answers "Página no encontrada".
               { path: 'dashboard', element: <DashboardRoute /> },
-              // Detrás de VITE_FEATURE_SALES y SALES_READ: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_SALES and SALES_READ: with the flag off it answers "Página no encontrada".
               { path: 'sales', element: <SalesListRoute /> },
               { path: 'sales/:invoiceId', element: <SaleDetailRoute /> },
-              // Detrás de VITE_FEATURE_INVOICES: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_INVOICES: with the flag off it answers "Página no encontrada".
               { path: 'pos', element: <PointOfSaleRoute /> },
               { path: 'invoices', element: <InvoicesListRoute /> },
               { path: 'invoices/new', element: <NewInvoiceRoute /> },
@@ -177,33 +178,33 @@ export const routes: RouteObject[] = [
               { path: 'invoices/:invoiceId', element: <InvoiceDetailRoute /> },
               { path: 'invoices/:invoiceId/edit', element: <EditInvoiceRoute /> },
               { path: 'invoices/:invoiceId/credit-notes/:noteId', element: <CreditNoteRoute /> },
-              // Detrás de VITE_FEATURE_RECEIVABLES: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_RECEIVABLES: with the flag off it answers "Página no encontrada".
               { path: 'receivables', element: <ReceivablesListRoute /> },
               { path: 'receivables/by-customer', element: <ReceivablesAgingRoute /> },
               { path: 'receivables/import', element: <ImportReceivablesRoute /> },
               { path: 'receivables/:invoiceId', element: <ReceivableDetailRoute /> },
-              // Detrás de VITE_FEATURE_PAYABLES: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_PAYABLES: with the flag off it answers "Página no encontrada".
               { path: 'payables', element: <PayablesListRoute /> },
               { path: 'payables/by-supplier', element: <PayablesAgingRoute /> },
               { path: 'payables/import', element: <ImportPayablesRoute /> },
               { path: 'payables/:purchaseId', element: <PayableDetailRoute /> },
-              // Detrás de VITE_FEATURE_MOVEMENTS y FINANCE_READ: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_MOVEMENTS and FINANCE_READ: with the flag off it answers "Página no encontrada".
               { path: 'movements', element: <MovementsRoute /> },
               { path: 'movements/reconciliation', element: <ReconciliationRoute /> },
               { path: 'movements/reconciliation/import', element: <ImportStatementRoute /> },
-              // Detrás de VITE_FEATURE_REPORTS, REPORTS_READ y FINANCE_READ. Cada reporte tiene su URL.
+              // Behind VITE_FEATURE_REPORTS, REPORTS_READ and FINANCE_READ. Each report has its URL.
               { path: 'reports', element: <ReportsIndexRoute /> },
               { path: 'reports/income-statement', element: <ReportsRoute /> },
               { path: 'reports/cash-flow', element: <ReportsRoute /> },
               { path: 'reports/month-closing', element: <ReportsRoute /> },
-              // Además, PURCHASES_READ y EXPENSES_READ.
+              // Also PURCHASES_READ and EXPENSES_READ.
               { path: 'reports/606', element: <Report606Route /> },
-              // Además, INVOICES_READ y PAYMENTS_READ.
+              // Also INVOICES_READ and PAYMENTS_READ.
               { path: 'reports/607', element: <SalesFormatRoute /> },
               { path: 'reports/608', element: <SalesFormatRoute /> },
-              // Los permisos del 606 y del 607.
+              // The permissions of the 606 and the 607.
               { path: 'reports/it1', element: <It1Route /> },
-              // Detrás de VITE_FEATURE_CASH: con el flag apagado responde "Página no encontrada".
+              // Behind VITE_FEATURE_CASH: with the flag off it answers "Página no encontrada".
               { path: 'cash', element: <CashRoute /> },
               { path: 'cash/sessions', element: <CashSessionsRoute /> },
               { path: 'cash/sessions/:sessionId', element: <CashSessionDetailRoute /> },

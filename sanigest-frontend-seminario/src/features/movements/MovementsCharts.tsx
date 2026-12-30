@@ -12,8 +12,8 @@ const t = translator('movements')
 
 type Bar = { label: string; amount: string; tone: 'income' | 'expense' }
 
-/** Panel de barras de la maqueta. Sale del `summary` (todo el filtro), nunca de las filas de la página. Los
- * filtros están en el listado: si hay alguno, se avisa. */
+/** The mockup's bar panel. It comes from the `summary` (the whole filter), never from the page's rows. The
+ * filters are in the list: if there are any, it is reported. */
 export function MovementsCharts({ summary, filtered }: { summary: MovementsSummary; filtered: boolean }) {
   return (
     <Panel as="article" className={styles.charts}>
@@ -30,7 +30,7 @@ export function MovementsCharts({ summary, filtered }: { summary: MovementsSumma
   )
 }
 
-/** El dato está en el texto; la barra es decorativa. */
+/** The data is in the text; the bar is decorative. */
 function Bars({ label, bars }: { label: string; bars: readonly Bar[] }) {
   if (bars.length === 0) return <div className={styles.bar}>{NO_CHART_DATA}</div>
   const widths = barWidths(bars.map((b) => b.amount))

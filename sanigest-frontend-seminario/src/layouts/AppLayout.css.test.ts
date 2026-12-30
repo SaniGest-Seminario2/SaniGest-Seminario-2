@@ -1,9 +1,9 @@
 /// <reference types="node" />
-// Se lee el CSS como texto: los CSS Modules no se aplican en jsdom.
+// The CSS is read as text: CSS Modules are not applied in jsdom.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-/** Bug: el contenido aparecía centrado en vertical. `.main` debe empezar arriba (como `main` de la maqueta). */
+/** Bug: the content appeared vertically centered. `.main` must start at the top (like the mockup's `main`). */
 describe('AppLayout: área de contenido', () => {
   const css = readFileSync(new URL('./AppLayout.module.css', import.meta.url), 'utf8')
   const main = /\n\.main \{([^}]*)\}/.exec(css)?.[1] ?? ''

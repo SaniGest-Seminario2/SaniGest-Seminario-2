@@ -20,9 +20,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Movimiento registrado a mano ({@code MOV-000001}): dinero que no pasa por facturas ni compras. No se edita:
- * solo se puede anular, una vez. Pertenece a un único {@code companyId}. Se lee como
- * {@link Movement}, junto con los cobros y los pagos.
+ * Movement recorded by hand ({@code MOV-000001}): money that does not go through invoices or purchases. It is
+ * not edited: it can only be voided, once. It belongs to a single {@code companyId}. It is read as a
+ * {@link Movement}, together with collections and payments.
  */
 @Entity
 @Table(name = "manual_movements")
@@ -34,7 +34,7 @@ public class ManualMovement {
     @Column(name = "company_id", nullable = false, updatable = false)
     private long companyId;
 
-    /** Correlativo por empresa. */
+    /** Sequential per company. */
     @Column(nullable = false, updatable = false, length = 20)
     private String number;
 
@@ -55,7 +55,7 @@ public class ManualMovement {
     @Column(updatable = false, length = 20)
     private PaymentMethod method;
 
-    /** {@link MoneyAccount}. Su NOT NULL va en db/movements.sql, después de migrar las filas antiguas. */
+    /** {@link MoneyAccount}. Its NOT NULL is in db/movements.sql, after migrating the old rows. */
     @Column(name = "account_id", updatable = false)
     private UUID accountId;
 
@@ -74,21 +74,21 @@ public class ManualMovement {
     @Column(updatable = false, length = 500)
     private String notes;
 
-    /** Clave del registro; única por empresa (índice en db/movements.sql). */
+    /** Record key; unique per company (index in db/movements.sql). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
     @Column(name = "created_by", nullable = false, updatable = false)
     private UUID createdBy;
 
-    /** Nombre visible del autor al registrar. */
+    /** Author's display name when recording. */
     @Column(name = "created_by_name", nullable = false, updatable = false, length = 200)
     private String createdByName;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    /** Los cuatro, o ninguno. Anulado sigue en el listado, pero no cuenta en totales ni saldos. */
+    /** All four, or none. Voided, it stays in the list, but does not count in totals or balances. */
     @Column(name = "voided_at")
     private Instant voidedAt;
 
@@ -103,7 +103,7 @@ public class ManualMovement {
 
     protected ManualMovement() {}
 
-    /** A partir de un comando ya validado por {@code MovementPolicy}. */
+    /** From a command already validated by {@code MovementPolicy}. */
     public static ManualMovement create(RegisterMovementCommand c, String number, UUID createdBy, String createdByName) {
         var movement = new ManualMovement();
         movement.id = UUID.randomUUID();
@@ -145,7 +145,7 @@ public class ManualMovement {
     public long getCompanyId() { return companyId; }
     public String getNumber() { return number; }
 
-    /** Sin importe, concepto, terceros ni notas. */
+    /** No amount, concept, third parties or notes. */
     @Override
     public String toString() {
         return "ManualMovement[id=" + id + ", companyId=" + companyId + ", type=" + type + "]";

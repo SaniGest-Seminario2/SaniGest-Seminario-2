@@ -4,8 +4,8 @@ import { NO_ADDED_TAXES } from '@/features/shared-ledger/model/addedTaxes'
 import { taxReportHandler } from './report606'
 
 /**
- * Backend simulado del 607 y el 608 (docs/tax-report-607-608.md del backend), con los mismos criterios que el del 606. Los enlaces a
- * facturas no existen en los demás mocks.
+ * Simulated 607 and 608 backend (the backend's docs/tax-report-607-608.md), with the same criteria as the 606 one. The links to
+ * invoices do not exist in the other mocks.
  */
 
 const TAX_ID = '130862346'

@@ -30,9 +30,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Consultas y acciones de los dueños de SaniGest sobre las empresas (docs/platform-panel.md). Quien llama ya comprobó
- * {@code PlatformAccess}. Cada consulta anota quién la hizo en la misma transacción que la lee: si no se puede anotar, no
- * se devuelve nada.
+ * Queries and actions of SaniGest's owners on the companies (docs/platform-panel.md). The caller already checked
+ * {@code PlatformAccess}. Each query records who made it in the same transaction that reads it: if it cannot be recorded,
+ * nothing is returned.
  */
 @Service
 public class PlatformPanel {
@@ -47,7 +47,7 @@ public class PlatformPanel {
     private static final int MONTHS = 6;
     private static final int LAST_PAYMENTS = 12;
     static final Duration TRIAL_ENDING = Duration.ofDays(7);
-    /** Recargar o pasar de página no llena el registro: una anotación por persona, pantalla y hora. */
+    /** Reloading or changing page does not fill the log: one entry per person, screen and hour. */
     static final Duration REPEATED_VIEW = Duration.ofHours(1);
 
     private final PlatformRepository repository;
@@ -84,7 +84,7 @@ public class PlatformPanel {
         return repository.companies(filter, now, TRIAL_ENDING, SubscriptionProperties.month(now));
     }
 
-    /** Se anota siempre, con el motivo. */
+    /** It is always recorded, with the reason. */
     @Transactional
     public CompanyDetail open(CurrentUserIdentity actor, long companyId, String reason) {
         String why = requireReason(reason);
@@ -94,7 +94,8 @@ public class PlatformPanel {
     }
 
     /**
-     * Da o quita el plan Pro sin costo (p. ej. a las empresas de los propios dueños). Repetirlo no cambia ni anota nada.
+     * Grants or removes the Pro plan at no cost (e.g. to the owners' own companies). Repeating it neither changes nor
+     * records anything.
      */
     @Transactional
     public CompanyDetail setComplimentary(CurrentUserIdentity actor, long companyId, boolean complimentary, String reason) {
@@ -111,8 +112,8 @@ public class PlatformPanel {
     }
 
     /**
-     * Alarga la prueba hasta el final de {@code endsOn}, también si ya venció. Se pide la fecha y no los días a sumar para
-     * que repetirlo no la alargue dos veces.
+     * Extends the trial to the end of {@code endsOn}, even if it already expired. The date is asked for, not the days to
+     * add, so that repeating it does not extend it twice.
      */
     @Transactional
     public CompanyDetail extendTrial(CurrentUserIdentity actor, long companyId, LocalDate endsOn, String reason) {
@@ -134,7 +135,7 @@ public class PlatformPanel {
         return changed(actor, companyId, changes, PlatformAction.TRIAL_EXTENDED, why);
     }
 
-    /** Suspende (solo lectura, sin cobros) o reactiva una empresa. La empresa ve por qué se suspendió. Repetirlo no cambia ni anota nada. */
+    /** Suspends (read-only, without charges) or reactivates a company. The company sees why it was suspended. Repeating it neither changes nor records anything. */
     @Transactional
     public CompanyDetail setSuspended(CurrentUserIdentity actor, long companyId, boolean suspended, String reason) {
         String why = requireReason(reason);
@@ -149,7 +150,7 @@ public class PlatformPanel {
             suspended ? PlatformAction.COMPANY_SUSPENDED : PlatformAction.COMPANY_REACTIVATED, why);
     }
 
-    /** Bloqueada: un pago o una renovación a la vez se aplica antes o después, no a medias. */
+    /** Locked: a payment or a renewal at the same time is applied before or after, not halfway. */
     private CompanySubscription locked(long companyId) {
         return subscriptions.findByCompanyIdForUpdate(companyId).orElseThrow(PlatformPanel::notFound);
     }

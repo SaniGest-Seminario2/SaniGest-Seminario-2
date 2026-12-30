@@ -27,7 +27,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** CreateInvitation contra un servidor gRPC local: metadata, deadline, canal compartido y sin reintentos. */
+/** CreateInvitation against a local gRPC server: metadata, deadline, shared channel and no retries. */
 class CompanyServiceClientTest {
 
     private static final Metadata.Key<String> AUTHORIZATION =

@@ -1,17 +1,17 @@
 package com.sanigest.catalog.enums;
 
-/** Por qué se corrigen las existencias. */
+/** Why the stock is corrected. */
 public enum StockAdjustmentReason {
-    /** Conteo físico: puede confirmar que no hay diferencias. */
+    /** Physical count: it can confirm there are no differences. */
     COUNT,
-    /** Daño o vencimiento. */
+    /** Damage or expiry. */
     DAMAGE,
-    /** Pérdida o robo. */
+    /** Loss or theft. */
     LOSS,
-    /** Corrección de un error de registro. */
+    /** Correction of a recording error. */
     CORRECTION;
 
-    /** Mercancía que ya no está: nunca suma existencias. */
+    /** Goods that are no longer there: it never adds stock. */
     public boolean onlyDecreases() {
         return this == DAMAGE || this == LOSS;
     }

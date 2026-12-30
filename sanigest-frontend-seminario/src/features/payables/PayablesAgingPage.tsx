@@ -18,7 +18,7 @@ export function PayablesAgingRoute() {
   return <PayablesGuard><PayablesAgingPage /></PayablesGuard>
 }
 
-/** Antigüedad de saldos por proveedor. */
+/** Aging of balances per supplier. */
 function PayablesAgingPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const dispatch = useAppDispatch()

@@ -15,7 +15,7 @@ type Props = {
   onRevoke: (invitation: InvitationDetailBody) => void
 }
 
-/** "Reenviar" (con cuenta atrás o límite) y "Revocar invitación", según la política. */
+/** "Reenviar" (with a countdown or limit) and "Revocar invitación", according to the policy. */
 export function InvitationActionButtons({ invitation, actions, onResend, onRevoke }: Props) {
   return (
     <>

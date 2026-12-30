@@ -5,10 +5,10 @@ const doc = translator('documents')
 const t = translator('receivables')
 
 export { overdueText } from '@/features/shared-ledger/model/texts'
-/** Toast tras registrar un cobro. */
+/** Toast after recording a collection. */
 export const registeredToast = (number: string) => t('collectionRecorded', { number })
 
-/** A dónde va el efectivo de un cobro. */
+/** Where a collection's cash goes. */
 export const inShift = (number: string) => t('inShift', { number })
 export const NO_SHIFT = t('noShift')
 export const BEFORE_SHIFT = t('beforeShift')
@@ -17,7 +17,7 @@ export const MOCK_LINK_HINT = t('mockLink')
 export const NO_INVOICES_ACCESS = t('noInvoicesAccess')
 export const NO_PAYMENTS = t('noPayments')
 export const NO_PAYMENTS_ACCESS = t('noPaymentsAccess')
-/** 404 del backend: no existe, es borrador, de contado o de otra empresa. */
+/** 404 from the backend: it does not exist, is a draft, is in cash or belongs to another company. */
 export const NOT_A_RECEIVABLE = t('notAReceivable')
 export const HAS_COLLECTIONS = t('hasCollections')
 export const AGING_TITLE = t('agingByCustomer')

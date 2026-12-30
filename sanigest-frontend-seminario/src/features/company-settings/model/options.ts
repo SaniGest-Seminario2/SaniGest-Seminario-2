@@ -10,9 +10,9 @@ const doc = translator('documents')
 
 const common = translator('common')
 
-/** Textos de las opciones: los de la maqueta (pages/empresas.html, data-panel="configuracion"). */
+/** Texts of the options: those of the mockup (pages/empresas.html, data-panel="configuracion"). */
 
-/** El de los correos de invitación y de la suscripción; el de la interfaz lo elige cada usuario en Mi perfil. */
+/** The one for the invitation and subscription emails; each user chooses the interface's in Mi perfil. */
 export const LANGUAGE_OPTIONS: SelectOption[] = [
   { value: 'es-DO', label: t('spanish') },
   ...(featureFlags.english ? [{ value: 'en-US', label: t('english') }] : []),
@@ -32,15 +32,15 @@ export const RECEIPT_TYPE_LABELS: Record<ReceiptType, string> = {
   B01: doc('receiptType_CREDITO_FISCAL'), B02: t('consumer'), B14: doc('receiptType_REGIMEN_ESPECIAL'), B15: doc('receiptType_GUBERNAMENTAL'),
 }
 
-/** Decimales de las cantidades: los que admite el contrato (0–4). */
+/** Decimals of the quantities: the ones the contract accepts (0–4). */
 export const QUANTITY_DECIMALS_OPTIONS: SelectOption[] = [0, 1, 2, 3, 4].map((n) => ({
   value: String(n), label: n === 0 ? t('noDecimals') : t('nDecimals', { count: n }),
 }))
 
-/** Plazos de crédito habituales, los mismos de los proveedores. */
+/** Usual credit terms, the same as the suppliers'. */
 export const CREDIT_TERM_PRESETS = [15, 30, 45, 60, 90] as const
 
-/** Plazos habituales y, si la empresa guardó otro (el contrato admite 1–365), también ese, para no perderlo. */
+/** Usual terms and, if the company saved another one (the contract accepts 1–365), that one too, so as not to lose it. */
 export function creditTermOptions(current: number | null | undefined): SelectOption[] {
   const days: number[] = [...CREDIT_TERM_PRESETS]
   if (typeof current === 'number' && Number.isInteger(current) && !days.includes(current)) days.push(current)

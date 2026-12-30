@@ -4,10 +4,10 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Nota de crédito. {@code refunded} es la parte del total devuelta en dinero ({@code "0.00"} si solo bajó el saldo);
- * {@code refund*} son {@code null} sin devolución y {@code electronic}, si no es electrónica.
- * {@code itbisExcluded}: emitida a más de 30 días de la factura, no devuelve el ITBIS. {@code taxes} está dentro del
- * total.
+ * Credit note. {@code refunded} is the part of the total refunded in money ({@code "0.00"} if it only lowered the
+ * balance); {@code refund*} are {@code null} without a refund and {@code electronic}, if it is not electronic.
+ * {@code itbisExcluded}: issued more than 30 days after the invoice, it does not return the ITBIS. {@code taxes} is
+ * inside the total.
  */
 public record CreditNoteBody(
     String id,
@@ -37,12 +37,12 @@ public record CreditNoteBody(
     SaleTaxesBody taxes
 ) {
 
-    /** @param line posición de la línea en la factura, desde 0 */
+    /** @param line position of the line on the invoice, from 0 */
     public record Line(int line, String productName, String productType, String quantity, String unitPrice,
         String discountPercent, String itbisRate, boolean itbisExempt, String subtotal, String discount, String itbis,
         String total, String unit) {}
 
-    /** Sin datos fiscales. */
+    /** No fiscal data. */
     @Override
     public String toString() {
         return "CreditNoteBody[id=" + id + "]";

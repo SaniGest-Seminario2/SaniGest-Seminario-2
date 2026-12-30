@@ -2,21 +2,21 @@ import { normalizeMoney } from '@/shared/lib/money'
 import { quantityScale, quantityUnits } from '@/shared/lib/quantity'
 
 /**
- * Cálculos de precio en centavos con `BigInt` y redondeo HALF_UP, como el servidor. En el formulario son preliminares:
- * la ficha muestra los valores que devuelve la API.
+ * Price calculations in cents with `BigInt` and HALF_UP rounding, like the server. In the form they are preliminary:
+ * the record shows the values the API returns.
  */
 
-/** División con redondeo HALF_UP (la mitad se aleja de cero, como `RoundingMode.HALF_UP`). `divisor` > 0. */
+/** Division with HALF_UP rounding (half moves away from zero, like `RoundingMode.HALF_UP`). `divisor` > 0. */
 function divideHalfUp(dividend: bigint, divisor: bigint): bigint {
   const magnitude = dividend < 0n ? -dividend : dividend
   const rounded = (magnitude * 2n + divisor) / (divisor * 2n)
   return dividend < 0n ? -rounded : rounded
 }
 
-/** Monto (`"1234.5"`, `""` = 0) → centavos. Un texto inválido cuenta como 0: la validación es del esquema. */
+/** Amount (`"1234.5"`, `""` = 0) → cents. An invalid text counts as 0: the validation belongs to the schema. */
 const toCents = (amount: string) => BigInt((normalizeMoney(amount) ?? '0.00').replace('.', ''))
 
-/** Centésimas → `"-1234.50"`. */
+/** Hundredths → `"-1234.50"`. */
 function fromCents(cents: bigint): string {
   const digits = (cents < 0n ? -cents : cents).toString().padStart(3, '0')
   return `${cents < 0n ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`
@@ -24,7 +24,7 @@ function fromCents(cents: bigint): string {
 
 export type Pricing = { finalPrice: string; grossProfit: string; grossMargin: string | null }
 
-/** `taxRate` en %, con 2 decimales (`"18.00"`). El margen es `null` si el precio es 0. */
+/** `taxRate` in %, with 2 decimals (`"18.00"`). The margin is `null` if the price is 0. */
 export function calculatePricing({ cost, price, taxRate }: { cost: string; price: string; taxRate: string }): Pricing {
   const priceCents = toCents(price)
   const profit = priceCents - toCents(cost)
@@ -35,7 +35,7 @@ export function calculatePricing({ cost, price, taxRate }: { cost: string; price
   }
 }
 
-/** Valor de las existencias al costo. `quantity` ya normalizada. */
+/** Value of the stock at cost. `quantity` already normalized. */
 export function calculateStockValue(quantity: string, cost: string): string {
   const scale = quantityScale(quantity)
   return fromCents(divideHalfUp(quantityUnits(quantity, scale) * toCents(cost), 10n ** BigInt(scale)))
@@ -43,5 +43,5 @@ export function calculateStockValue(quantity: string, cost: string): string {
 
 export const isBelowCost = (price: string, cost: string) => toCents(price) < toCents(cost)
 
-/** `"27.45"` → `"27.45%"`; sin margen, "—". */
+/** `"27.45"` → `"27.45%"`; without a margin, "—". */
 export const formatMargin = (margin: string | null) => (margin === null ? '—' : `${margin}%`)

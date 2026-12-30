@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// Se lee el CSS como texto: los CSS Modules no se aplican en jsdom.
+// The CSS is read as text: CSS Modules are not applied in jsdom.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 

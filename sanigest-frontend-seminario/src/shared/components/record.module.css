@@ -1,4 +1,4 @@
-/* Ficha de un registro: `.factura-panel`, `.factura-seccion` y `.form-grid` de la maqueta (styles/main.css). */
+/* A record's page: `.factura-panel`, `.factura-seccion` and `.form-grid` of the mockup (styles/main.css). */
 .panel {
   padding: 24px 28px 28px;
 }
@@ -13,7 +13,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* Iniciales o icono junto al nombre. */
+/* Initials or icon next to the name. */
 .identity {
   display: flex;
   align-items: center;
@@ -45,7 +45,7 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-/* Se ve solo si la espera pasa de 200 ms: un esqueleto de un instante parece un parpadeo. */
+/* It is only seen if the wait goes over 200 ms: a skeleton that lasts an instant looks like a flicker. */
 .skeleton {
   display: grid;
   gap: 20px;
@@ -69,7 +69,7 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* Contenido a todo el ancho dentro de la rejilla de una pestaña. */
+/* Full-width content inside a tab's grid. */
 .wide {
   display: grid;
   gap: 16px;

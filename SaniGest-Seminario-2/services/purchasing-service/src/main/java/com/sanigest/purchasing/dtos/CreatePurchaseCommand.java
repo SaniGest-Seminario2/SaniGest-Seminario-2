@@ -3,7 +3,7 @@ package com.sanigest.purchasing.dtos;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Alta idempotente: la misma {@code idempotencyKey} en la empresa devuelve el registro creado la primera vez. */
+/** Idempotent creation: the same {@code idempotencyKey} in the company returns the record created the first time. */
 public record CreatePurchaseCommand(PurchaseCommand values, UUID idempotencyKey) {
 
     public CreatePurchaseCommand {

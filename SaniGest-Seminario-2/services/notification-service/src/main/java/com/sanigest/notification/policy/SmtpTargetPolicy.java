@@ -6,28 +6,29 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Destinos SMTP admitidos en modo {@code CAPTURE}: impide que una variable de entorno mal configurada convierta
- * Notification Service en un emisor hacia un proveedor real. Se aplica <b>al arrancar</b> ({@code MailConfiguration})
- * y <b>antes de cada envío</b> ({@link SmtpEmailSender}), siempre antes de abrir ninguna conexión.
+ * SMTP targets accepted in {@code CAPTURE} mode: it prevents a badly configured environment variable from turning
+ * Notification Service into a sender to a real provider. It is applied <b>on startup</b> ({@code MailConfiguration})
+ * and <b>before each send</b> ({@link SmtpEmailSender}), always before opening any connection.
  * <p>
- * Reglas del modo CAPTURE:
+ * Rules of CAPTURE mode:
  * <ul>
- *   <li>Cada host de {@code notification.mail.allowed-smtp-hosts} debe ser local: {@code localhost}, una dirección
- *       loopback literal ({@code 127.x.x.x}, {@code ::1}) o un nombre de servicio <b>sin dominio</b> (p. ej.
- *       {@code mailpit}), que solo resuelve la red interna (Docker Compose). Ampliar la lista con
- *       {@code smtp.gmail.com} o una IP pública se rechaza.</li>
- *   <li>{@code spring.mail.host} debe estar en esa lista; el protocolo debe ser {@code smtp} (no {@code smtps});
- *       sin {@code spring.mail.jndi-name} (una sesión JNDI decidiría el destino fuera de esta validación).</li>
- *   <li>Sin credenciales ({@code spring.mail.username}/{@code password}) ni {@code mail.smtp.auth=true}: el servidor de
- *       captura no las necesita y su presencia indica un proveedor real.</li>
- *   <li>Sin TLS ({@code starttls}/{@code ssl}) ni proxy ({@code proxy.host}/{@code socks.host}), que podría encaminar
- *       la conexión hacia otro destino.</li>
+ *   <li>Each host in {@code notification.mail.allowed-smtp-hosts} must be local: {@code localhost}, a literal
+ *       loopback address ({@code 127.x.x.x}, {@code ::1}) or a service name <b>without a domain</b> (e.g.
+ *       {@code mailpit}), which only the internal network (Docker Compose) resolves. Extending the list with
+ *       {@code smtp.gmail.com} or a public IP is rejected.</li>
+ *   <li>{@code spring.mail.host} must be in that list; the protocol must be {@code smtp} (not {@code smtps});
+ *       without {@code spring.mail.jndi-name} (a JNDI session would decide the target outside this validation).</li>
+ *   <li>Without credentials ({@code spring.mail.username}/{@code password}) or {@code mail.smtp.auth=true}: the capture
+ *       server does not need them and their presence indicates a real provider.</li>
+ *   <li>Without TLS ({@code starttls}/{@code ssl}) or a proxy ({@code proxy.host}/{@code socks.host}), which could
+ *   route
+ *       the connection to another target.</li>
  * </ul>
- * Los mensajes de error nombran la propiedad, nunca su valor.
+ * The error messages name the property, never its value.
  */
 public final class SmtpTargetPolicy {
 
-    /** Destino SMTP efectivo que se va a usar (de {@code JavaMailSenderImpl} o de {@code spring.mail.*}). */
+    /** Effective SMTP target that is going to be used (from {@code JavaMailSenderImpl} or from {@code spring.mail.*}). */
     public record SmtpTarget(String host, String protocol, String username, String password, String jndiName,
                              Map<String, String> properties) {
 
@@ -35,7 +36,7 @@ public final class SmtpTargetPolicy {
             properties = properties == null ? Map.of() : Map.copyOf(properties);
         }
 
-        /** Sin usuario ni contraseña. */
+        /** Without user or password. */
         @Override
         public String toString() {
             return "SmtpTarget[host=" + host + ", protocol=" + protocol + "]";
@@ -43,7 +44,7 @@ public final class SmtpTargetPolicy {
     }
 
     private static final Pattern IPV4_LOOPBACK = Pattern.compile("127\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})");
-    /** Una sola etiqueta DNS que empieza por letra: nunca es un literal IP (Java admite {@code 2130706433}). */
+    /** A single DNS label that starts with a letter: it is never an IP literal (Java accepts {@code 2130706433}). */
     private static final Pattern SERVICE_NAME = Pattern.compile("[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?");
 
     private static final List<String> FORBIDDEN_TRUE = List.of(
@@ -53,7 +54,7 @@ public final class SmtpTargetPolicy {
 
     private SmtpTargetPolicy() {}
 
-    /** @throws IllegalStateException si el destino no es un servidor de captura local autorizado */
+    /** @throws IllegalStateException if the target is not an authorized local capture server */
     public static void requireCaptureTarget(SmtpTarget target, List<String> allowedHosts) {
         if (allowedHosts == null || allowedHosts.isEmpty()
             || !allowedHosts.stream().allMatch(SmtpTargetPolicy::isLocalHost)) {
@@ -93,7 +94,7 @@ public final class SmtpTargetPolicy {
         }
     }
 
-    /** {@code localhost}, loopback literal o nombre de servicio de una sola etiqueta. */
+    /** {@code localhost}, literal loopback or a single-label service name. */
     public static boolean isLocalHost(String host) {
         String h = normalize(host);
         if (h.equals("localhost") || h.equals("::1") || h.equals("[::1]") || h.equals("0:0:0:0:0:0:0:1")) {

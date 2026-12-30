@@ -13,7 +13,7 @@ import jakarta.persistence.criteria.Root;
 
 import java.math.BigDecimal;
 
-/** Implementación del fragmento: {@code SELECT SUM(total − credited), SUM(balance), COUNT(*) ... WHERE status = 'ISSUED'}. */
+/** Fragment implementation: {@code SELECT SUM(total − credited), SUM(balance), COUNT(*) ... WHERE status = 'ISSUED'}. */
 class InvoiceTotalsRepositoryImpl implements InvoiceTotalsRepository {
 
     private final EntityManager entityManager;
@@ -40,7 +40,7 @@ class InvoiceTotalsRepositoryImpl implements InvoiceTotalsRepository {
         return new InvoiceTotals(invoiced, invoiced.subtract(outstanding), outstanding, count == null ? 0 : count);
     }
 
-    /** Total de la factura menos sus notas de crédito. */
+    /** The invoice's total minus its credit notes. */
     static Expression<BigDecimal> net(Root<Invoice> invoice, CriteriaBuilder cb) {
         return cb.diff(invoice.<BigDecimal>get("total"),
             cb.coalesce(invoice.<BigDecimal>get("credited"), BigDecimal.ZERO));

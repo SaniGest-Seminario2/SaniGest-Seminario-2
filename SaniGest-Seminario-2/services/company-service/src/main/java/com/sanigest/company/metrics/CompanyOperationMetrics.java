@@ -11,14 +11,14 @@ import java.time.Duration;
 import org.springframework.stereotype.Component;
 
 /**
- * Métricas de las operaciones de gestión (consultas, invitaciones, miembros, autorización distribuida).
+ * Metrics of the management operations (queries, invitations, members, distributed authorization).
  * <ul>
- *   <li>{@value #OPERATIONS}: contador con {@code operation} (nombre fijo del caso de uso) y {@code outcome}
- *       ({@code SUCCESS} o el {@link ErrorCode}). {@code outcome=PERMISSION_DENIED} mide las denegaciones de
- *       autorización.</li>
- *   <li>{@value #DURATION}: latencia por {@code operation} y {@code outcome} ({@code success}/{@code failure}).</li>
+ *   <li>{@value #OPERATIONS}: counter with {@code operation} (fixed name of the use case) and {@code outcome}
+ *       ({@code SUCCESS} or the {@link ErrorCode}). {@code outcome=PERMISSION_DENIED} measures the authorization
+ *       denials.</li>
+ *   <li>{@value #DURATION}: latency by {@code operation} and {@code outcome} ({@code success}/{@code failure}).</li>
  * </ul>
- * Solo etiquetas de baja cardinalidad: nunca IDs de empresa, usuario, invitación, correos ni tokens.
+ * Only low-cardinality tags: never company, user or invitation IDs, emails or tokens.
  */
 @Component
 public class CompanyOperationMetrics {

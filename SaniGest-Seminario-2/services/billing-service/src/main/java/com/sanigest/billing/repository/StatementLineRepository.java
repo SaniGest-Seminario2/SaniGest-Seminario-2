@@ -17,7 +17,7 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface StatementLineRepository extends JpaRepository<StatementLine, UUID> {
 
-    /** Hasta el final de la transacción: los cambios en la conciliación de una cuenta van uno detrás de otro. */
+    /** Until the end of the transaction: the changes to an account's reconciliation go one after the other. */
     @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtextextended(:key, 0)) AS text)", nativeQuery = true)
     String lock(String key);
 
@@ -25,7 +25,7 @@ public interface StatementLineRepository extends JpaRepository<StatementLine, UU
 
     List<StatementLine> findByCompanyIdAndAccountIdAndDateIn(long companyId, UUID accountId, Collection<LocalDate> dates);
 
-    /** @param reconciled {@code null} = todas */
+    /** @param reconciled {@code null} = all */
     @Query("""
         SELECT l FROM StatementLine l
         WHERE l.companyId = :companyId AND l.accountId = :accountId AND l.date BETWEEN :from AND :to
@@ -50,7 +50,7 @@ public interface StatementLineRepository extends JpaRepository<StatementLine, UU
     interface Totals {
         long getLines();
         long getPending();
-        /** {@code null} sin líneas. */
+        /** {@code null} without lines. */
         BigDecimal getNet();
     }
 

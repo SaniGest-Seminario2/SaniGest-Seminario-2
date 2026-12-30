@@ -4,8 +4,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Edición de un proveedor: reemplaza todos los campos editables. {@code values} son los mismos campos del alta (incluida
- * la empresa), con sus mismas validaciones y reglas; {@code expectedVersion} es la versión que leyó el cliente.
+ * Edit of a supplier: it replaces all the editable fields. {@code values} are the same fields as in the creation
+ * (including the company), with their same validations and rules; {@code expectedVersion} is the version the client
+ * read.
  */
 public record UpdateSupplierCommand(UUID supplierId, long expectedVersion, CreateSupplierCommand values) {
 
@@ -18,7 +19,7 @@ public record UpdateSupplierCommand(UUID supplierId, long expectedVersion, Creat
         return values.companyId();
     }
 
-    /** Sin datos de contacto. */
+    /** Without contact data. */
     @Override
     public String toString() {
         return "UpdateSupplierCommand[companyId=" + companyId() + ", supplierId=" + supplierId + ", expectedVersion="

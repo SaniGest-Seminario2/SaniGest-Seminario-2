@@ -36,7 +36,7 @@ function SalesDropAlert({ drop }: { drop: SalesDrop }) {
   )
 }
 
-/** Analítica solo conoce el id: el nombre se pide a clientes. Si no se puede leer, la alerta se muestra igual. */
+/** Analytics only knows the id: the name is requested from customers. If it cannot be read, the alert is shown anyway. */
 function InactiveCustomerAlert({ companyId, customer: c }: { companyId: number; customer: InactiveCustomer }) {
   const canReadName = usePermission('CUSTOMERS_READ')
   const { canRead: canOpen } = useCustomersAccess()
@@ -57,7 +57,7 @@ function InactiveCustomerAlert({ companyId, customer: c }: { companyId: number; 
   )
 }
 
-/** Alertas a hoy: no dependen del período elegido, y si fallan no afectan al resto del dashboard. */
+/** Alerts as of today: they do not depend on the chosen period, and if they fail they do not affect the rest of the dashboard. */
 export function AlertsCard({ companyId }: { companyId: number }) {
   const [showAll, setShowAll] = useState(false)
   const { currentData: alerts, error, refetch } = useGetAlertsQuery({ companyId }, { skip: !companyId })

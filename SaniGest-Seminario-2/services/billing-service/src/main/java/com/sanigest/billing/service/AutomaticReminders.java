@@ -13,14 +13,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Envía los recordatorios automáticos de una empresa: un correo por cliente con las cuentas a las que les toca. No tiene
- * usuario: consulta el remitente y el correo del cliente con {@link ReminderDirectoryClient}, fuera de la transacción.
+ * Sends a company's automatic reminders: one email per customer with the receivables that are due for one. It has no
+ * user: it queries the sender and the customer's email with {@link ReminderDirectoryClient}, outside the transaction.
  */
 @Component
 public class AutomaticReminders {
 
     private static final Logger log = LoggerFactory.getLogger(AutomaticReminders.class);
-    /** Si el servicio estuvo caído, se recuperan como máximo estos días: un aviso más viejo ya no tiene sentido. */
+    /** If the service was down, at most this many days are recovered: an older notice no longer makes sense. */
     static final int MAX_DAYS_BACK = 3;
 
     private final ReminderSettingsService settings;
@@ -34,7 +34,7 @@ public class AutomaticReminders {
         this.directory = directory;
     }
 
-    /** Un cliente que falla no detiene a los demás; el día queda pendiente y se reintenta sin repetir los ya enviados. */
+    /** A customer that fails does not stop the others; the day stays pending and is retried without repeating the ones already sent. */
     public void process(long companyId, LocalDate today) {
         var schedule = settings.schedule(companyId).orElse(null);
         if (schedule == null || !schedule.checkedOn().isBefore(today)) return;

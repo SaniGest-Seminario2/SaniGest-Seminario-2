@@ -8,8 +8,8 @@ import io.micrometer.core.instrument.Timer;
 import org.springframework.stereotype.Component;
 
 /**
- * Métricas del publicador. Solo etiquetas de baja cardinalidad ({@code reason}, {@code outcome}); nunca
- * eventId, correo, companyId ni invitationId.
+ * Publisher metrics. Only low-cardinality tags ({@code reason}, {@code outcome}); never eventId, email,
+ * companyId or invitationId.
  */
 @Component
 public class OutboxMetrics {
@@ -71,7 +71,7 @@ public class OutboxMetrics {
         Timer.builder(PUBLISH_DURATION).tag("outcome", outcome).register(registry).record(duration);
     }
 
-    /** Solo el código, sin el detalle tras ':' (nombre de clase), para acotar la cardinalidad. */
+    /** Only the code, without the detail after ':' (class name), to bound the cardinality. */
     public static String tag(String reason) {
         int separator = reason.indexOf(':');
         return separator < 0 ? reason : reason.substring(0, separator);

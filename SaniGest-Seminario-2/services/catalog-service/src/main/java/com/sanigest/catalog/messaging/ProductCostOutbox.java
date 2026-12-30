@@ -12,7 +12,7 @@ import java.math.BigDecimal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** Registra en el outbox el costo de un producto, en la transacción que lo guarda. Los servicios no llevan costo de ventas. */
+/** Records a product's cost in the outbox, in the transaction that saves it. Services carry no cost of sales. */
 @Component
 public class ProductCostOutbox {
 
@@ -27,7 +27,7 @@ public class ProductCostOutbox {
         this.topic = topic;
     }
 
-    /** Llamar después del flush: el evento se identifica por la versión del producto. */
+    /** Call it after the flush: the event is identified by the product's version. */
     public void recorded(Product product) {
         if (product.getType() != ProductType.PRODUCT) return;
         var event = ProductCostEvent.of(product.getUpdatedAt(), product.getVersion(), new ProductCostEvent.Data(

@@ -11,9 +11,9 @@ import java.time.Duration;
 import org.springframework.stereotype.Component;
 
 /**
- * {@value #OPERATIONS}: contador por {@code operation} (nombre fijo del RPC) y {@code outcome} ({@code SUCCESS} o el
- * {@link ErrorCode}; {@code PERMISSION_DENIED} mide las denegaciones). {@value #DURATION}: latencia por
- * {@code operation} y {@code outcome} ({@code success}/{@code failure}). Nunca IDs, documentos ni correos.
+ * {@value #OPERATIONS}: counter by {@code operation} (fixed name of the RPC) and {@code outcome} ({@code SUCCESS} or
+ * the {@link ErrorCode}; {@code PERMISSION_DENIED} measures the denials). {@value #DURATION}: latency by
+ * {@code operation} and {@code outcome} ({@code success}/{@code failure}). Never IDs, documents or emails.
  */
 @Component
 public class PurchasingOperationMetrics {

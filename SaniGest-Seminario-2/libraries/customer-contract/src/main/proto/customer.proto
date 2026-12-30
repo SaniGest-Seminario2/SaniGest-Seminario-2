@@ -5,52 +5,53 @@ option java_multiple_files = true;
 
 import "google/protobuf/timestamp.proto";
 
-// Clientes de una empresa. Toda operación es delegada: el actor sale del JWT reenviado y la autorización se evalúa
-// en Company Service (CheckPermissions) para company_id. Ver docs/customer-api.md.
+// A company's customers. Every operation is delegated: the actor comes from the forwarded JWT and authorization is
+// evaluated in Company Service (CheckPermissions) for company_id. See docs/customer-api.md.
 service CustomerService {
-  // Registra un cliente en la empresa. Exige CUSTOMERS_CREATE. El documento (cédula o RNC) es único por empresa:
-  // repetirlo devuelve ALREADY_EXISTS. Operación de escritura: el cliente no debe reintentarla automáticamente.
+  // Registers a customer in the company. Requires CUSTOMERS_CREATE. The document (national ID or RNC) is unique
+  // per company: repeating it returns ALREADY_EXISTS. Write operation: the client must not retry it
+  // automatically.
   rpc CreateCustomer(CreateCustomerRequest) returns (CustomerResponse);
-  // Ficha. Exige CUSTOMERS_READ. NOT_FOUND si no existe en la empresa o si el id no es un UUID. Solo lectura.
+  // Record. Requires CUSTOMERS_READ. NOT_FOUND if it does not exist in the company or the id is not a UUID. Read-only.
   rpc GetCustomer(GetCustomerRequest) returns (CustomerResponse);
-  // Listado paginado (selector de clientes de facturación y listado de clientes). Exige CUSTOMERS_READ. Solo lectura.
+  // Paginated list (invoicing's customer selector and customer list). Requires CUSTOMERS_READ. Read-only.
   rpc ListCustomers(ListCustomersRequest) returns (ListCustomersResponse);
-  // Edición. Exige CUSTOMERS_UPDATE. Reemplaza todos los campos editables. ALREADY_EXISTS si version no es la vigente o
-  // si el documento es de otro cliente de la empresa. El cliente no debe reintentarla automáticamente.
+  // Edit. Requires CUSTOMERS_UPDATE. Replaces all the editable fields. ALREADY_EXISTS if version is not the current one
+  // or if the document belongs to another customer of the company. The client must not retry it automatically.
   rpc UpdateCustomer(UpdateCustomerRequest) returns (CustomerResponse);
-  // Alta de varios clientes a la vez (importación desde Excel). Exige CUSTOMERS_CREATE. Todo o nada: con alguna fila
-  // inválida no registra ninguna. Omite los que ya existen (mismo documento o, sin documento, mismo nombre), así que
-  // repetirla no duplica.
+  // Creation of several customers at once (Excel import). Requires CUSTOMERS_CREATE. All or nothing: with any
+  // invalid row it registers none. It skips those that already exist (same document or, without a document, same
+  // name), so repeating it does not duplicate.
   rpc ImportCustomers(ImportCustomersRequest) returns (ImportCustomersResponse);
-  // Clientes con alguno de los documentos o nombres (los de un archivo importado en Billing Service). Exige
-  // CUSTOMERS_READ. Los que no existen no aparecen; con un nombre repetido llegan todos los que lo tienen. Solo lectura.
+  // Customers with any of the documents or names (those of a file imported in Billing Service). Requires CUSTOMERS_READ.
+  // Those that do not exist do not appear; with a repeated name, everyone who has it is returned. Read-only.
   rpc FindCustomers(FindCustomersRequest) returns (FindCustomersResponse);
 }
 
 enum CustomerType {
   CUSTOMER_TYPE_UNSPECIFIED = 0;
-  CUSTOMER_TYPE_INDIVIDUAL = 1;               // Persona física: cédula (11 dígitos) o RNC
-  CUSTOMER_TYPE_LEGAL_ENTITY = 2;             // Persona jurídica: RNC (9 dígitos)
+  CUSTOMER_TYPE_INDIVIDUAL = 1;               // Natural person: national ID (11 digits) or RNC
+  CUSTOMER_TYPE_LEGAL_ENTITY = 2;             // Legal entity: RNC (9 digits)
 }
 
-// Comprobante fiscal (NCF) que se emite habitualmente al cliente. Es una preferencia: la factura decide el definitivo.
+// Fiscal receipt (NCF) usually issued to the customer. It is a preference: the invoice decides the final one.
 enum FiscalReceiptType {
-  FISCAL_RECEIPT_TYPE_UNSPECIFIED = 0;        // El servicio asume FINAL_CONSUMER
+  FISCAL_RECEIPT_TYPE_UNSPECIFIED = 0;        // The service assumes FINAL_CONSUMER
   FISCAL_RECEIPT_TYPE_FINAL_CONSUMER = 1;     // B02
-  FISCAL_RECEIPT_TYPE_TAX_CREDIT = 2;         // B01 (exige documento)
-  FISCAL_RECEIPT_TYPE_SPECIAL_REGIME = 3;     // B14 (exige documento)
-  FISCAL_RECEIPT_TYPE_GOVERNMENTAL = 4;       // B15 (exige documento)
+  FISCAL_RECEIPT_TYPE_TAX_CREDIT = 2;         // B01 (requires a document)
+  FISCAL_RECEIPT_TYPE_SPECIAL_REGIME = 3;     // B14 (requires a document)
+  FISCAL_RECEIPT_TYPE_GOVERNMENTAL = 4;       // B15 (requires a document)
 }
 
 enum PaymentTerm {
-  PAYMENT_TERM_UNSPECIFIED = 0;               // El servicio asume CASH
+  PAYMENT_TERM_UNSPECIFIED = 0;               // The service assumes CASH
   PAYMENT_TERM_CASH = 1;
   PAYMENT_TERM_CREDIT = 2;
   PAYMENT_TERM_BOTH = 3;
 }
 
 enum CustomerCategory {
-  CUSTOMER_CATEGORY_UNSPECIFIED = 0;          // El servicio asume REGULAR
+  CUSTOMER_CATEGORY_UNSPECIFIED = 0;          // The service assumes REGULAR
   CUSTOMER_CATEGORY_REGULAR = 1;
   CUSTOMER_CATEGORY_FREQUENT = 2;
   CUSTOMER_CATEGORY_WHOLESALE = 3;
@@ -58,25 +59,25 @@ enum CustomerCategory {
 }
 
 enum CustomerStatus {
-  CUSTOMER_STATUS_UNSPECIFIED = 0;            // El servicio asume ACTIVE
+  CUSTOMER_STATUS_UNSPECIFIED = 0;            // The service assumes ACTIVE
   CUSTOMER_STATUS_ACTIVE = 1;
   CUSTOMER_STATUS_INACTIVE = 2;
 }
 
-// SENSIBLE: datos personales (documento, correo, teléfonos, dirección). No registrar ni usar su toString().
-// Los textos opcionales vacíos equivalen a "sin valor". El actor nunca viaja en el mensaje.
+// SENSITIVE: personal data (document, email, phone numbers, address). Do not log it or use its toString().
+// Empty optional texts mean "no value". The actor never travels in the message.
 message CreateCustomerRequest {
   int64 company_id = 1;
   CustomerType customer_type = 2;
   string full_name = 3;
-  string tax_id = 4;                          // Cédula o RNC, con o sin guiones
+  string tax_id = 4;                          // National ID or RNC, with or without dashes
   string primary_phone = 5;
   string email = 6;
   string secondary_phone = 7;
   string address = 8;
   string province = 9;
   string municipality = 10;
-  string country = 11;                        // Vacío => "República Dominicana"
+  string country = 11;                        // Empty => "República Dominicana"
   FiscalReceiptType fiscal_receipt_type = 12;
   PaymentTerm payment_term = 13;
   CustomerCategory category = 14;
@@ -84,13 +85,13 @@ message CreateCustomerRequest {
   string notes = 16;
 }
 
-// SENSIBLE: datos personales.
+// SENSITIVE: personal data.
 message CustomerResponse {
   string id = 1;                              // UUID
   int64 company_id = 2;
   CustomerType customer_type = 3;
   string full_name = 4;
-  string tax_id = 5;                          // Solo dígitos; vacío si no tiene
+  string tax_id = 5;                          // Digits only; empty if they have none
   string primary_phone = 6;
   string email = 7;
   string secondary_phone = 8;
@@ -103,42 +104,42 @@ message CustomerResponse {
   CustomerCategory category = 15;
   CustomerStatus status = 16;
   string notes = 17;
-  string created_by = 18;                     // UUID interno del usuario (User Service)
+  string created_by = 18;                     // Internal UUID of the user (User Service)
   google.protobuf.Timestamp created_at = 19;
   google.protobuf.Timestamp updated_at = 20;
-  int64 version = 21;                         // Se envía de vuelta en UpdateCustomerRequest.version
+  int64 version = 21;                         // Sent back in UpdateCustomerRequest.version
 }
 
-// SENSIBLE: datos personales.
+// SENSITIVE: personal data.
 message UpdateCustomerRequest {
   string customer_id = 1;                     // UUID
-  int64 version = 2;                          // La leída en CustomerResponse.version
-  CreateCustomerRequest customer = 3;         // Mismos campos, valores por defecto y reglas que el alta
+  int64 version = 2;                          // The one read in CustomerResponse.version
+  CreateCustomerRequest customer = 3;         // Same fields, default values and rules as creation
 }
 
-// SENSIBLE: datos personales.
+// SENSITIVE: personal data.
 message ImportCustomersRequest {
-  int64 company_id = 1;                       // Manda sobre el company_id de cada fila
-  repeated CreateCustomerRequest rows = 2;    // Entre 1 y 100
-  bool validate_only = 3;                     // Comprueba sin registrar nada
+  int64 company_id = 1;                       // Takes precedence over each row's company_id
+  repeated CreateCustomerRequest rows = 2;    // Between 1 and 100
+  bool validate_only = 3;                     // Checks without recording anything
 }
 
 message ImportCustomersResponse {
-  int32 new_count = 1;                        // Registradas; con validate_only, las que se registrarían
-  repeated int32 existing_rows = 2;           // Posición (base 0) de las omitidas porque ya existían
+  int32 new_count = 1;                        // Recorded; with validate_only, the ones that would be recorded
+  repeated int32 existing_rows = 2;           // Position (0-based) of the ones skipped because they already existed
 }
 
-// SENSIBLE: datos personales.
+// SENSITIVE: personal data.
 message FindCustomersRequest {
   int64 company_id = 1;
-  repeated string tax_ids = 2;                // Hasta 100, con o sin guiones
-  repeated string full_names = 3;             // Hasta 100; sin distinguir mayúsculas
+  repeated string tax_ids = 2;                // Up to 100, with or without dashes
+  repeated string full_names = 3;             // Up to 100; case-insensitive
 }
 
 message CustomerMatch {
   string id = 1;
   string full_name = 2;
-  string tax_id = 3;                          // Solo dígitos; vacío si no tiene
+  string tax_id = 3;                          // Digits only; empty if they have none
 }
 
 message FindCustomersResponse {
@@ -151,26 +152,26 @@ message GetCustomerRequest {
 }
 
 enum CustomerSort {
-  CUSTOMER_SORT_UNSPECIFIED = 0;              // El servicio asume NAME_ASC
+  CUSTOMER_SORT_UNSPECIFIED = 0;              // The service assumes NAME_ASC
   CUSTOMER_SORT_NAME_ASC = 1;
   CUSTOMER_SORT_CREATED_AT_DESC = 2;
 }
 
 message ListCustomersRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  string query = 4;                           // Opcional (máx. 100): nombre, teléfono, correo o documento
-  CustomerStatus status = 5;                  // UNSPECIFIED = todos
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Optional (max. 100): name, phone number, email or document
+  CustomerStatus status = 5;                  // UNSPECIFIED = all of them
   CustomerSort sort = 6;
 }
 
-// SENSIBLE: documento y teléfono.
+// SENSITIVE: document and phone number.
 message CustomerSummary {
   string id = 1;
   CustomerType customer_type = 2;
   string full_name = 3;
-  string tax_id = 4;                          // Vacío si no tiene
+  string tax_id = 4;                          // Empty if they have none
   string primary_phone = 5;
   PaymentTerm payment_term = 6;
   CustomerStatus status = 7;

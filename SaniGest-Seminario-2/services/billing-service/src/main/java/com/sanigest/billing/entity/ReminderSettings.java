@@ -12,23 +12,23 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/** Cuándo envía una empresa sus recordatorios de cobro automáticos. Una fila por empresa; sin fila o sin días, ninguno. */
+/** When a company sends its automatic payment reminders. One row per company; without a row or days, none. */
 @Entity
 @Table(name = "reminder_settings")
 public class ReminderSettings {
 
-    /** Días respecto del vencimiento que se pueden elegir: negativos, antes de vencer. */
+    /** Days relative to the due date that can be chosen: negative ones, before it is due. */
     public static final List<Integer> ALLOWED_DAYS = List.of(-3, 0, 3, 7, 15, 30);
 
     @Id
     @Column(name = "company_id")
     private long companyId;
 
-    /** Separados por coma y ordenados ({@code "-3,0,7"}); vacío = desactivados. */
+    /** Comma-separated and sorted ({@code "-3,0,7"}); empty = off. */
     @Column(nullable = false, length = 40)
     private String days;
 
-    /** Último día (fecha de negocio) ya procesado. */
+    /** Last day (business date) already processed. */
     @Column(name = "checked_on", nullable = false)
     private LocalDate checkedOn;
 
@@ -45,7 +45,7 @@ public class ReminderSettings {
         this.days = "";
     }
 
-    /** Al activarlos empiezan al día siguiente: guardar nunca envía correos en el acto. */
+    /** When turned on they start the next day: saving never sends emails on the spot. */
     public void change(List<Integer> newDays, UUID actorId, LocalDate today, Instant now) {
         if (days.isEmpty() || checkedOn == null) checkedOn = today;
         days = newDays.stream().distinct().sorted().map(String::valueOf).collect(Collectors.joining(","));

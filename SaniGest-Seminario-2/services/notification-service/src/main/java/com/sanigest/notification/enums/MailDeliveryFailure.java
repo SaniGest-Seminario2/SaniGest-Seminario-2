@@ -1,47 +1,48 @@
 package com.sanigest.notification.enums;
 
 /**
- * Motivo controlado por el que un correo no quedó aceptado por el servidor SMTP. Valores acotados: aptos como etiqueta
- * de métricas ({@code errorCategory}) y como futuro {@code last_error_code}.
+ * Controlled reason why an email was not accepted by the SMTP server. Bounded values: suitable as a metrics label
+ * ({@code errorCategory}) and as a future {@code last_error_code}.
  * <p>
- * {@link #disposition()} orienta al futuro worker; {@code EmailSender} nunca reintenta por sí mismo.
+ * {@link #disposition()} guides the future worker; {@code EmailSender} never retries on its own.
  */
 public enum MailDeliveryFailure {
 
-    /** {@code notification.mail.enabled=false}: no se abrió ninguna conexión. */
+    /** {@code notification.mail.enabled=false}: no connection was opened. */
     MAIL_DISABLED(Disposition.CONFIGURATION),
-    /** Destino SMTP no autorizado o configuración incoherente; rechazado antes de conectar. */
+    /** Unauthorized SMTP target or inconsistent configuration; rejected before connecting. */
     INVALID_MAIL_CONFIGURATION(Disposition.CONFIGURATION),
-    /** El servidor rechazó las credenciales (no aplica a Mailpit; previsto para proveedores futuros). */
+    /** The server rejected the credentials (it does not apply to Mailpit; intended for future providers). */
     MAIL_AUTHENTICATION_FAILED(Disposition.CONFIGURATION),
     INVALID_RECIPIENT(Disposition.PERMANENT),
     INVALID_SUBJECT(Disposition.PERMANENT),
     INVALID_EMAIL_CONTENT(Disposition.PERMANENT),
-    /** No se pudo construir el mensaje MIME. */
+    /** The MIME message could not be built. */
     MAIL_PREPARATION_FAILED(Disposition.PERMANENT),
-    /** Conexión rechazada, host no resoluble, saludo SMTP rechazado o red caída antes de transmitir. */
+    /** Connection refused, unresolvable host, SMTP greeting rejected or network down before transmitting. */
     MAIL_CONNECTION_FAILED(Disposition.TRANSIENT),
-    /** Tiempo agotado al conectar o esperando el saludo del servidor, antes de transmitir el mensaje. */
+    /** Timed out while connecting or waiting for the server's greeting, before transmitting the message. */
     MAIL_CONNECTION_TIMEOUT(Disposition.TRANSIENT),
-    /** Respuesta SMTP 4xx (p. ej. 421, 450, 451, 452): el servidor no aceptó el mensaje por ahora. */
+    /** SMTP 4xx response (e.g. 421, 450, 451, 452): the server did not accept the message for now. */
     MAIL_TEMPORARY_REJECTION(Disposition.TRANSIENT),
-    /** Respuesta SMTP 5xx (p. ej. 550, 553, 554) o dirección rechazada sin código. */
+    /** SMTP 5xx response (e.g. 550, 553, 554) or address rejected without a code. */
     MAIL_PERMANENT_REJECTION(Disposition.PERMANENT),
     /**
-     * Fallo después de empezar la transacción SMTP (timeout o corte leyendo la respuesta, cierre fallido tras enviar,
-     * error inesperado): el servidor <b>pudo</b> haber aceptado el mensaje. Reintentar puede duplicar el correo.
+     * Failure after starting the SMTP transaction (timeout or dropped connection while reading the response, failed
+     * close after sending, unexpected error): the server <b>may</b> have accepted the message. Retrying may duplicate
+     * the email.
      */
     MAIL_DELIVERY_UNKNOWN(Disposition.UNKNOWN);
 
-    /** Qué sabemos del mensaje tras el fallo. */
+    /** What we know about the message after the failure. */
     public enum Disposition {
-        /** No se envió. Corregir la configuración; no es un fallo del destinatario ni del contenido. */
+        /** It was not sent. Fix the configuration; it is not a failure of the recipient or the content. */
         CONFIGURATION,
-        /** No se envió y repetir con los mismos datos no cambiará el resultado. */
+        /** It was not sent and repeating with the same data will not change the result. */
         PERMANENT,
-        /** No se aceptó; un intento posterior puede tener éxito. */
+        /** It was not accepted; a later attempt may succeed. */
         TRANSIENT,
-        /** Pudo haberse aceptado: un nuevo intento puede producir un correo duplicado. */
+        /** It may have been accepted: a new attempt may produce a duplicate email. */
         UNKNOWN
     }
 
@@ -55,7 +56,7 @@ public enum MailDeliveryFailure {
         return disposition;
     }
 
-    /** {@code true} solo si un intento posterior puede funcionar sin riesgo conocido de duplicado. */
+    /** {@code true} only if a later attempt can work without a known risk of duplication. */
     public boolean retryable() {
         return disposition == Disposition.TRANSIENT;
     }

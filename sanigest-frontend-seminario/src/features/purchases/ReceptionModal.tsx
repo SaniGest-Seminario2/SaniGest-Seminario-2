@@ -25,14 +25,14 @@ type Props = {
   open: boolean
   companyId: number
   data: PurchaseReceptions
-  /** Relee lo pendiente tras un 409. */
+  /** Reads again what is pending after a 409. */
   refetch: () => PromiseLike<{ data?: PurchaseReceptions }>
   onClose: () => void
-  /** Tras el registro, con el número (`RCP-…`). */
+  /** After recording, with the number (`RCP-…`). */
   onRegistered: (number: string) => void
 }
 
-/** "Registrar recepción": cuánto llegó de cada producto pendiente. */
+/** "Registrar recepción": how much arrived of each pending product. */
 export function ReceptionModal({ open, data, onClose, ...rest }: Props) {
   const [busy, setBusy] = useState(false)
   const [changed, setChanged] = useState(false)
@@ -43,7 +43,7 @@ export function ReceptionModal({ open, data, onClose, ...rest }: Props) {
   return (
     <Modal open={open} title={RECEPTION_TITLE} onClose={close} busy={busy}>
       {changed && <Alert variant="info">{RECEPTION_CHANGED}</Alert>}
-      {/* Con otra versión el formulario se rehace: lo pendiente ya es distinto, y la clave también debe serlo. */}
+      {/* With another version the form is rebuilt: what is pending is already different, and the key must be too. */}
       <ReceptionForm key={data.purchaseVersion} data={data} onClose={close} onBusy={setBusy} onChanged={() => setChanged(true)} {...rest} />
     </Modal>
   )
@@ -89,7 +89,7 @@ function ReceptionForm({ companyId, data, refetch, onClose, onRegistered, onBusy
   }
   const [submit, saving] = useSingleSubmit(send)
 
-  /** `lines.N` cuenta solo los productos enviados: se busca su campo por el producto. `false` si algo queda sin campo. */
+  /** `lines.N` only counts the products sent: their field is found by the product. `false` if something is left without a field. */
   function showServerErrors(failure: unknown, body: CreateReceptionRequest): boolean {
     const fields = Object.entries(isApiError(failure) ? failure.fieldErrors : {})
     return fields.length > 0 && fields.map(([field, message]) => {

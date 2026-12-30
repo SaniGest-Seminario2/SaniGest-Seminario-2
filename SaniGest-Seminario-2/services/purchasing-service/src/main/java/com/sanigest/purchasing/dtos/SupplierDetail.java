@@ -4,5 +4,5 @@ import com.sanigest.purchasing.entity.Supplier;
 
 import java.math.BigDecimal;
 
-/** Proveedor con lo que se le debe. @param outstanding {@code null} si el usuario no puede ver cuentas por pagar */
+/** Supplier with what is owed to them. @param outstanding {@code null} if the user cannot see accounts payable */
 public record SupplierDetail(Supplier supplier, BigDecimal outstanding) {}

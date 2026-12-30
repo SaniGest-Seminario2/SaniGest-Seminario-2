@@ -26,9 +26,9 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 /**
- * Casos de uso de cotizaciones: autorización, cliente y catálogo <b>fuera</b> de la transacción, y después
- * {@link QuoteService}. Lectura {@code INVOICES_READ}; escritura {@code INVOICES_CREATE}: quien factura es quien cotiza.
- * El límite de facturas del plan no se aplica: se cuenta al emitir.
+ * Quote use cases: authorization, customer and catalog <b>outside</b> the transaction, and then {@link QuoteService}.
+ * Reading {@code INVOICES_READ}; writing {@code INVOICES_CREATE}: whoever invoices is whoever quotes.
+ * The plan's invoice limit does not apply: it is counted when issuing.
  */
 @Component
 public class QuoteFacade {
@@ -73,7 +73,7 @@ public class QuoteFacade {
         }
     }
 
-    /** Una cotización que ya no se edita se rechaza antes de consultar el cliente y el catálogo. */
+    /** A quote that can no longer be edited is rejected before querying the customer and the catalog. */
     public Quote update(UUID quoteId, long expectedVersion, QuoteCommand command, String authorization) {
         requireCreate(command.companyId(), authorization);
         QuoteService.requireOpen(service.get(command.companyId(), quoteId));
@@ -88,8 +88,8 @@ public class QuoteFacade {
     }
 
     /**
-     * No vuelve a consultar el cliente ni el catálogo: el borrador se puede corregir, y emitirlo comprueba que sigan
-     * activos y que haya existencias.
+     * It does not query the customer or the catalog again: the draft can be corrected, and issuing it checks that
+     * they are still active and that there is stock.
      */
     public Quote convert(long companyId, UUID quoteId, long expectedVersion, String authorization) {
         var actor = currentUser.resolve(authorization);
@@ -111,7 +111,7 @@ public class QuoteFacade {
         permissions.requirePermission(companyId, BillingPermission.INVOICES_CREATE.name(), authorization);
     }
 
-    /** @param values la cotización con el precio del catálogo en cada línea */
+    /** @param values the quote with the catalog's price on each line */
     private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> items, QuoteCommand values) {}
 
     private References references(QuoteCommand values, String authorization) {
@@ -121,7 +121,7 @@ public class QuoteFacade {
         if (values.validUntil().isBefore(calendar.today())) errors.reject("validUntil", PAST_DATE);
         SaleReferences.throwIfInvalid(errors);
 
-        // Como en la factura: el precio no lo decide quien cotiza; para rebajar está el descuento.
+        // As in the invoice: whoever quotes does not decide the price; the discount is there to lower it.
         var priced = values.withLines(InvoiceLineCommand.withUnitPrices(values.lines(), SaleReferences.prices(items)));
         QuotePolicy.validate(priced, errors);
         SaleReferences.throwIfInvalid(errors);

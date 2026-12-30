@@ -14,7 +14,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Todas las consultas reciben {@code companyId}: autorizar no sustituye el filtro por empresa. */
+/** Every query takes {@code companyId}: authorizing does not replace the company filter. */
 public interface CashSessionRepository extends JpaRepository<CashSession, UUID>, JpaSpecificationExecutor<CashSession> {
 
     Optional<CashSession> findByCompanyIdAndId(long companyId, UUID id);
@@ -25,12 +25,12 @@ public interface CashSessionRepository extends JpaRepository<CashSession, UUID>,
 
     Optional<CashSession> findByCompanyIdAndCloseIdempotencyKey(long companyId, UUID key);
 
-    /** {@code FOR UPDATE}: los cobros y el cierre del turno se serializan y el segundo ve la versión nueva (409). */
+    /** {@code FOR UPDATE}: the shift's collections and closing are serialized and the second one sees the new version (409). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM CashSession s WHERE s.companyId = :companyId AND s.id = :id")
     Optional<CashSession> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);
 
-    /** {@code FOR UPDATE}: el turno abierto del cajero, para sumarle una venta o una devolución en efectivo. */
+    /** {@code FOR UPDATE}: the cashier's open shift, to add a cash sale or refund to it. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT s FROM CashSession s WHERE s.companyId = :companyId AND s.cashierId = :cashierId

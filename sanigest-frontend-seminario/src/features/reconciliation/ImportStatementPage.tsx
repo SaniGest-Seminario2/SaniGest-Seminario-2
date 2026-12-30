@@ -21,7 +21,7 @@ export function ImportStatementRoute() {
   return <MovementsGuard><ImportStatementPage /></MovementsGuard>
 }
 
-/** La cuenta va en la URL (`?account=`): cada estado de cuenta es de una. */
+/** The account goes in the URL (`?account=`): each bank statement belongs to one. */
 function ImportStatementPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canCreate } = useMovementsAccess()
@@ -34,7 +34,7 @@ function ImportStatementPage() {
   if (isLoading) return <Spinner />
   if (!account) return <NotFoundPage />
 
-  // Al terminar se vuelve al período del archivo, que suele ser el mes anterior.
+  // On finishing it returns to the file's period, which is usually the previous month.
   const listPath = `/movements/reconciliation?${new URLSearchParams({ account: account.id, ...periodOf(imported) })}`
   return (
     <ImportPage title={t('importTitle', { account: account.name })} noun={NOUN} listPath={listPath} spec={statementImport}

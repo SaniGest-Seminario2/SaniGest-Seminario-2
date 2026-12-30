@@ -26,9 +26,9 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Formatos 607 y 608 de la DGII. No autentica ni autoriza: reenvía el header {@code Authorization} a Billing Service, que exige
- * {@code REPORTS_READ}, {@code INVOICES_READ} y {@code PAYMENTS_READ}, y {@code REPORTS_EXPORT} para los archivos. El mes lo
- * valida el servicio. Solo lecturas. Ver docs/tax-report-607-608.md.
+ * DGII forms 607 and 608. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to Billing
+ * Service, which requires {@code REPORTS_READ}, {@code INVOICES_READ} and {@code PAYMENTS_READ}, and {@code REPORTS_EXPORT} for
+ * the files. The service validates the month. Reads only. See docs/tax-report-607-608.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/reports")
@@ -48,7 +48,7 @@ public class SalesTaxReportGatewayController {
             SalesTaxReportRestMapper::report607);
     }
 
-    /** El TXT, dentro de la respuesta: {@code fileName}, {@code content} y {@code records}. */
+    /** The TXT, inside the response: {@code fileName}, {@code content} and {@code records}. */
     @GetMapping("/607/file")
     public Mono<ResponseEntity<ApiResponse<?>>> salesFile(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -65,7 +65,7 @@ public class SalesTaxReportGatewayController {
             SalesTaxReportRestMapper::report608);
     }
 
-    /** El TXT, dentro de la respuesta: {@code fileName}, {@code content} y {@code records}. */
+    /** The TXT, inside the response: {@code fileName}, {@code content} and {@code records}. */
     @GetMapping("/608/file")
     public Mono<ResponseEntity<ApiResponse<?>>> voidedFile(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

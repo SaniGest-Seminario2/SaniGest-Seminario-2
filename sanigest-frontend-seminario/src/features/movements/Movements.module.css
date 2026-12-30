@@ -1,4 +1,4 @@
-/* Ingresos y egresos: `.modal-movimiento`, `.mov-*` y `#datos-movimiento` de la maqueta (styles/main.css). */
+/* Income and expenses: `.modal-movimiento`, `.mov-*` and `#datos-movimiento` of the mockup (styles/main.css). */
 
 .notice {
   margin-top: 12px;
@@ -13,7 +13,7 @@
   text-decoration: line-through;
 }
 
-/* === Botón que alterna listado y flujo: tono azul suave, para no competir con "Nuevo movimiento" === */
+/* === Button that toggles list and flow: soft blue tone, so as not to compete with "Nuevo movimiento" === */
 button.viewToggle {
   border-color: var(--color-focus);
   background: var(--color-info-bg);
@@ -28,7 +28,7 @@ button.viewToggle:hover:not(:disabled) {
   color: var(--color-white);
 }
 
-/* === Gráficos (`.factura-panel`, `.mov-barra`) === */
+/* === Charts (`.factura-panel`, `.mov-barra`) === */
 .charts {
   padding: 28px;
 }
@@ -52,7 +52,7 @@ button.viewToggle:hover:not(:disabled) {
   background: #b54c4c;
 }
 
-/* === Nuevo movimiento === */
+/* === New movement === */
 dialog.formModal {
   width: min(760px, 94vw);
 }
@@ -65,7 +65,7 @@ dialog.formModal {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  /* Reinicio del <fieldset>. */
+  /* Reset of the <fieldset>. */
   border: 0;
   margin: 0 0 16px;
   padding: 0;
@@ -75,7 +75,7 @@ dialog.formModal {
   margin: 16px 0;
 }
 
-/* === Cuentas de dinero === */
+/* === Money accounts === */
 .accounts {
   list-style: none;
   margin: 0 0 16px;
@@ -103,7 +103,7 @@ dialog.formModal {
   color: var(--color-text-muted);
 }
 
-/* === Detalle: el importe arriba y los demás datos en dos columnas === */
+/* === Detail: the amount on top and the other data in two columns === */
 dialog.detailModal {
   width: min(580px, 94vw);
 }
@@ -165,7 +165,7 @@ dialog.detailModal {
 .details dl {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-/* Observaciones y "Registrado por", que pueden ser largos. */
+/* Notes and "Registrado por", which can be long. */
 .details dl > div:nth-last-child(-n + 2) {
   grid-column: 1 / -1;
 }
@@ -173,7 +173,7 @@ dialog.detailModal {
   margin-top: 20px;
 }
 
-/* Soporte de un movimiento manual: el archivo a la izquierda y sus botones a la derecha. */
+/* Supporting document of a manual movement: the file on the left and its buttons on the right. */
 .support {
   display: flex;
   flex-wrap: wrap;
@@ -190,7 +190,7 @@ dialog.detailModal {
   flex: 1 1 220px;
   margin: 0;
 }
-/* El aviso de un archivo inválido, en su propia fila. */
+/* The notice of an invalid file, in its own row. */
 .support > [role='alert'] {
   order: 1;
   flex-basis: 100%;
@@ -220,7 +220,7 @@ dialog.detailModal {
   }
 }
 
-/* Imprimir: la ficha ocupa la página; el listado que queda detrás no debe dejar páginas en blanco. */
+/* Printing: the record takes up the page; the list that stays behind must not leave blank pages. */
 @media print {
   dialog.detailModal[data-printing] {
     width: 100%;

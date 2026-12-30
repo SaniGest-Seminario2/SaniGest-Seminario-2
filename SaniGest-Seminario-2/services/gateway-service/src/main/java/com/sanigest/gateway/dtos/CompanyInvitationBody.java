@@ -3,8 +3,8 @@ package com.sanigest.gateway.dtos;
 import java.time.Instant;
 
 /**
- * Representación REST de una invitación recién registrada. Solo metadatos: nunca el token, su hash, material
- * cifrado ni el enlace de invitación. {@code status} es el estado de la invitación, no el de la entrega del correo.
+ * REST representation of a freshly recorded invitation. Metadata only: never the token, its hash, encrypted
+ * material or the invitation link. {@code status} is the invitation's status, not that of the email's delivery.
  */
 public record CompanyInvitationBody(
     String id,

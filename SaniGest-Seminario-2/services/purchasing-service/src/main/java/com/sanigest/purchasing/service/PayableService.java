@@ -34,16 +34,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Persistencia de cuentas por pagar y pagos a proveedores. Sin llamadas remotas: identidad y autorización las resuelve
- * {@link PayableFacade} antes de abrir la transacción. El pago, su número de comprobante y el nuevo saldo del registro
- * se escriben juntos, con su evento para "Ingresos y egresos" ({@link SupplierPaymentOutbox}): si algo falla, no queda
- * nada a medias. Purchasing es el único dueño de {@code balance} y
+ * Persistence of accounts payable and supplier payments. Without remote calls: {@link PayableFacade} resolves identity
+ * and authorization before opening the transaction. The payment, its receipt number and the document's new balance are
+ * written together, with its event for "Ingresos y egresos" ({@link SupplierPaymentOutbox}): if something fails,
+ * nothing is left half done. Purchasing is the sole owner of {@code balance} and
  * {@code paymentStatus}.
  */
 @Service
 public class PayableService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa, si es un borrador o de contado, o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company, if it is a draft or cash, or if the id is not a UUID. */
     public static final String NOT_FOUND = "La cuenta por pagar no existe en la empresa";
     static final String ALREADY_PAID = "La compra ya está pagada";
     static final String VERSION_CONFLICT = "La compra cambió; revisa el saldo antes de registrar el pago";
@@ -66,7 +66,7 @@ public class PayableService {
         this.withholdings = withholdings;
     }
 
-    /** Página ya convertida dentro de la transacción, más los totales del filtro completo. Orden estable. */
+    /** Page already converted within the transaction, plus the totals of the full filter. Stable order. */
     @Transactional(readOnly = true)
     public <T> PayablePage<T> list(PayableQuery query, Function<Purchase, T> mapper) {
         Sort sort = switch (query.sort()) {
@@ -79,7 +79,7 @@ public class PayableService {
         return new PayablePage<>(PageResult.of(page, mapper), totals.totals(query));
     }
 
-    /** Antigüedad de saldos por proveedor: la página y el total de todos. */
+    /** Aging of balances per supplier: the page and the total of all of them. */
     @Transactional(readOnly = true)
     public SupplierAgingPage bySupplier(PayableQuery query) {
         return new SupplierAgingPage(totals.bySupplier(query), totals.balances(query), query.today());
@@ -101,10 +101,10 @@ public class PayableService {
     }
 
     /**
-     * Registra el pago con el registro bloqueado ({@code FOR UPDATE}): dos pagos simultáneos se serializan y el segundo
-     * ve el saldo y la versión nuevos. Orden de las comprobaciones: la cuenta existe; el usuario puede leer su tipo
-     * ({@code visibleTypes}); luego el conflicto (pagada o versión vieja, 409), porque con un registro ya pagado el
-     * motivo no es el monto; después saldo y fechas (400).
+     * Records the payment with the document locked ({@code FOR UPDATE}): two simultaneous payments are serialized and
+     * the second one sees the new balance and version. Order of the checks: the payable exists; the user can read its
+     * type ({@code visibleTypes}); then the conflict (paid or old version, 409), because with an already paid document
+     * the reason is not the amount; then balance and dates (400).
      */
     @Transactional
     public SupplierPaymentResult register(RegisterSupplierPaymentCommand command, Set<PurchaseType> visibleTypes,
@@ -147,7 +147,7 @@ public class PayableService {
         purchase.applyPayment(command.amount(), withholding);
         SupplierPaymentResult result;
         try {
-            // La instancia guardada es la que lleva createdAt.
+            // The saved instance is the one that carries createdAt.
             result = result(payments.saveAndFlush(payment), purchases.saveAndFlush(purchase));
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateIdempotencyKeyException(e);
@@ -160,7 +160,7 @@ public class PayableService {
         return new SupplierPaymentResult(payment, purchase, withholdings.withholdable(purchase));
     }
 
-    /** Solo un registro a crédito es una cuenta por pagar; cualquier otro responde como inexistente. */
+    /** Only a document on credit is a payable; any other responds as nonexistent. */
     private static Purchase payable(Optional<Purchase> purchase) {
         return purchase.filter(Purchase::isPayable).orElseThrow(PayableService::notFound);
     }

@@ -15,24 +15,24 @@ import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
 /**
- * Propone qué movimiento corresponde a cada línea del estado de cuenta. Solo empareja importes idénticos y solo cuando no
- * hay duda: la línea tiene un único candidato y ese candidato, una única línea. Lo ambiguo queda para una persona.
+ * Proposes which movement corresponds to each statement line. It only matches identical amounts and only when there is no
+ * doubt: the line has a single candidate and that candidate, a single line. What is ambiguous is left for a person.
  */
 public final class ReconciliationMatcher {
 
-    /** Un cheque o una transferencia pueden tardar en aparecer en el banco. */
+    /** A check or a transfer may take a while to appear at the bank. */
     public static final int DAYS_BEFORE = 30;
-    /** El movimiento puede registrarse unos días después de que ocurra en el banco. */
+    /** The movement may be recorded a few days after it happens at the bank. */
     public static final int DAYS_AFTER = 5;
     private static final int CLOSE_DAYS = 3;
     private static final int MIN_REFERENCE = 4;
 
     private ReconciliationMatcher() {}
 
-    /** Una línea o un movimiento. {@code amount}: con signo, visto desde la cuenta. {@code reference} puede ser {@code null}. */
+    /** A line or a movement. {@code amount}: signed, from the account's point of view. {@code reference} may be {@code null}. */
     public record Item(UUID id, LocalDate date, BigDecimal amount, String reference) {}
 
-    /** @return id de línea → id de movimiento. De la coincidencia más segura a la menos: referencia, mismo día, cerca, plazo */
+    /** @return line id → movement id. From the safest match to the least safe: reference, same day, near, window */
     public static Map<UUID, UUID> suggest(List<Item> lines, List<Item> movements) {
         Map<BigDecimal, List<Item>> byAmount = movements.stream()
             .collect(Collectors.groupingBy(m -> InvoiceCalculator.round2(m.amount())));
@@ -75,7 +75,7 @@ public final class ReconciliationMatcher {
         return reference != null && reference.equals(referenceKey(movement.reference()));
     }
 
-    /** {@code "TRF-000451823"} y {@code "451823"} son la misma. {@code null} si es demasiado corta para distinguir nada. */
+    /** {@code "TRF-000451823"} and {@code "451823"} are the same. {@code null} if it is too short to distinguish anything. */
     private static String referenceKey(String reference) {
         if (reference == null) return null;
         String digits = reference.replaceAll("[^0-9]", "").replaceFirst("^0+", "");

@@ -22,9 +22,9 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Formato 606 de la DGII. No autentica ni autoriza: reenvía el header {@code Authorization} a Purchasing Service, que exige
- * {@code REPORTS_READ}, {@code PURCHASES_READ} y {@code EXPENSES_READ}, y {@code REPORTS_EXPORT} para el archivo. El mes
- * lo valida el servicio. Solo lecturas. Ver docs/tax-report-606.md.
+ * DGII form 606. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to Purchasing
+ * Service, which requires {@code REPORTS_READ}, {@code PURCHASES_READ} and {@code EXPENSES_READ}, and
+ * {@code REPORTS_EXPORT} for the file. The service validates the month. Reads only. See docs/tax-report-606.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/reports/606")
@@ -51,7 +51,7 @@ public class TaxReportGatewayController {
             HttpStatus.OK, READ_MESSAGE, TaxReportRestMapper::report606);
     }
 
-    /** El TXT, dentro de la respuesta: {@code fileName}, {@code content} y {@code records}. */
+    /** The TXT, inside the response: {@code fileName}, {@code content} and {@code records}. */
     @GetMapping("/file")
     public Mono<ResponseEntity<ApiResponse<?>>> file(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

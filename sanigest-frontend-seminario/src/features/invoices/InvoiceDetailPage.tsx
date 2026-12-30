@@ -42,11 +42,11 @@ export function InvoiceDetailRoute() {
   return <InvoicesGuard need="read"><InvoiceDetailPage key={invoiceId} id={invoiceId} /></InvoicesGuard>
 }
 
-/** Ficha de una factura. Los importes son los que devuelve el servidor. */
+/** An invoice's record. The amounts are the ones the server returns. */
 function InvoiceDetailPage({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { state } = useLocation()
-  // Desde Ventas se vuelve a ese listado, con sus filtros.
+  // From Ventas it returns to that list, with its filters.
   const salesPath = listPathFrom(state, '/sales')
   const fromSales = salesPath !== '/sales' || (state as Partial<FromList> | null)?.from === '/sales'
   const listPath = fromSales ? salesPath : listPathFrom(state, '/invoices')
@@ -67,8 +67,8 @@ function InvoiceDetailPage({ id }: { id: string }) {
 }
 
 /**
- * Quién emite la factura, solo en la impresa. Las que no lo guardaron (borradores y emitidas antes de guardarlo)
- * muestran los datos actuales de la empresa.
+ * Who issues the invoice, only on the printed one. Those that did not store it (drafts and those issued before
+ * it was stored) show the company's current data.
  */
 function Issuer({ invoice: i }: { invoice: InvoiceDetail }) {
   const { data: company } = useGetCompanyQuery(i.companyId, { skip: i.issuerName !== null })

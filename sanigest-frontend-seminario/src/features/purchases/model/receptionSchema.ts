@@ -8,7 +8,7 @@ import type { CreateReceptionRequest, PurchaseReceptions, ReceptionProduct } fro
 
 const t = translator('purchases')
 
-/** Reglas de `ReceptionPolicy` y `ReceptionService`, compartidas por el formulario y el mock. */
+/** Rules of `ReceptionPolicy` and `ReceptionService`, shared by the form and the mock. */
 
 export const RECEPTION_NOTES_MAX = 500
 export const QUANTITY_INVALID = t('quantityInvalid')
@@ -17,12 +17,12 @@ export const overPending = (pending: string) => t('overPending', { quantity: for
 
 export type ReceptionFormValues = {
   receptionDate: string
-  /** Una por producto pendiente, en el mismo orden. Vacía o 0: no llegó. */
+  /** One per pending product, in the same order. Empty or 0: it did not arrive. */
   quantities: { value: string }[]
   notes: string
 }
 
-/** Lo pendiente puede tener más decimales que la configuración actual (si cambió): esos se admiten. */
+/** What is pending may have more decimals than the current settings (if they changed): those are accepted. */
 export const receptionSchema = (pending: readonly ReceptionProduct[], quantityDecimals: number, today: string) => z.object({
   receptionDate: z.string(),
   quantities: z.array(z.object({ value: z.string() })),
@@ -51,12 +51,12 @@ export const receptionSchema = (pending: readonly ReceptionProduct[], quantityDe
 
 export const pendingProducts = (data: PurchaseReceptions) => data.products.filter((p) => p.pending !== '0')
 
-/** Se propone todo lo pendiente: lo habitual es que la entrega venga completa. */
+/** Everything pending is proposed: the usual case is that the delivery comes complete. */
 export const receptionDefaults = (pending: readonly ReceptionProduct[], today: string): ReceptionFormValues => ({
   receptionDate: today, quantities: pending.map((p) => ({ value: p.pending })), notes: '',
 })
 
-/** Formulario validado → cuerpo del `POST`: solo los productos que llegaron. */
+/** Validated form → body of the `POST`: only the products that arrived. */
 export function toReceptionRequest(
   values: ReceptionFormValues, pending: readonly ReceptionProduct[], purchaseVersion: number,
 ): CreateReceptionRequest {

@@ -4,8 +4,8 @@ import { usePermission } from '@/features/company/usePermission'
 import { DEFAULT_QUANTITY_DECIMALS } from '@/shared/lib/quantity'
 
 /**
- * Decimales de las cantidades según la configuración de la empresa, que lee cualquier miembro. Con error o mientras carga,
- * se usa el valor por defecto.
+ * Decimals of the quantities according to the company settings, which any member reads. With an error or while loading,
+ * the default value is used.
  */
 export function useQuantityDecimals(companyId: number): number {
   const canRead = usePermission('COMPANY_READ')

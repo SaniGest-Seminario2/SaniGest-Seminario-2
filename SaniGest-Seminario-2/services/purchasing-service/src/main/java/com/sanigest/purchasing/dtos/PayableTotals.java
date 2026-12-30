@@ -3,9 +3,9 @@ package com.sanigest.purchasing.dtos;
 import java.math.BigDecimal;
 
 /**
- * Sumas de saldo de todas las cuentas del filtro, por tramo de antigüedad. {@code overdue = outstanding − current}.
- * {@code paidInRange}: pagos con fecha entre {@code from} y {@code to} de las cuentas que cumplen búsqueda, tipo y
- * proveedor.
+ * Balance sums of all the payables in the filter, by aging bucket. {@code overdue = outstanding − current}.
+ * {@code paidInRange}: payments dated between {@code from} and {@code to} of the payables that match search, type
+ * and supplier.
  */
 public record PayableTotals(
     BigDecimal outstanding,

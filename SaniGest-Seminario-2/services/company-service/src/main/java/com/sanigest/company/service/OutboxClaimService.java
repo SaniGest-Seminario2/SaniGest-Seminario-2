@@ -20,10 +20,11 @@ import com.sanigest.company.metrics.OutboxMetrics;
 import com.sanigest.company.policy.OutboxRetryPolicy;
 
 /**
- * Reclama eventos en una transacción corta que termina antes de publicar en Kafka. Solo reclama; no publica.
+ * Claims events in a short transaction that ends before publishing to Kafka. It only claims; it does not
+ * publish.
  * <p>
- * En la misma transacción pasa a FAILED los eventos vencidos que ya agotaron sus intentos (incluidos los
- * PROCESSING con lease expirado), para que ninguno quede bloqueado indefinidamente.
+ * In the same transaction it moves to FAILED the due events that already ran out of attempts (including
+ * PROCESSING ones with an expired lease), so that none gets stuck indefinitely.
  */
 @Service
 public class OutboxClaimService {
@@ -55,8 +56,8 @@ public class OutboxClaimService {
     }
 
     /**
-     * Reclama hasta {@code limit} eventos. Al volver, la transacción ya está confirmada: los eventos están en
-     * PROCESSING con lease, {@code claimId} nuevo y {@code attempts} incrementado.
+     * Claims up to {@code limit} events. On return, the transaction is already committed: the events are
+     * PROCESSING with a lease, a new {@code claimId} and {@code attempts} incremented.
      */
     @Transactional
     public List<OutboxClaimedEvent> claimAvailableEvents(int limit) {
@@ -96,7 +97,7 @@ public class OutboxClaimService {
         return workerId;
     }
 
-    /** Único por ejecución del proceso: host (o contenedor), PID y un sufijo aleatorio. */
+    /** Unique per process run: host (or container), PID and a random suffix. */
     public static String newWorkerId() {
         String host = System.getenv().getOrDefault("HOSTNAME", "local").replaceAll("[^A-Za-z0-9._-]", "");
         if (host.isEmpty()) {

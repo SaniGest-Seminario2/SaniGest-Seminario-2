@@ -16,9 +16,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Productos de las líneas de compra, que viven en Catalog Service. Se consultan con el JWT del usuario, así que
- * Catalog Service aplica su propio permiso ({@code PRODUCTS_READ}) y el filtro por empresa. Llamada remota con
- * deadline: invocarla fuera de la transacción. Fail-closed: si no se puede comprobar, la compra no se guarda.
+ * Products of the purchase lines, which live in Catalog Service. They are queried with the user's JWT, so
+ * Catalog Service applies its own permission ({@code PRODUCTS_READ}) and the filter by company. Remote call
+ * with a
+ * deadline: invoke it outside the transaction. Fail-closed: if it cannot be checked, the purchase is not saved.
  */
 @Component
 public class CatalogProductClient {
@@ -30,8 +31,9 @@ public class CatalogProductClient {
     }
 
     /**
-     * @return vacío si el producto no existe en la empresa
-     * @throws com.sanigest.errors.ServiceException si Catalog Service deniega, no responde o falla
+     * @return empty if the product does not exist in the company
+     * @throws com.sanigest.errors.ServiceException if Catalog Service denies, does not respond or
+     * fails
      */
     public Optional<CatalogProduct> find(long companyId, UUID productId, String authorization) {
         try {

@@ -6,7 +6,7 @@ import com.sanigest.billing.enums.PaymentCondition;
 
 import java.time.LocalDate;
 
-/** Filtros del listado. {@code text} ya viene sin espacios en los extremos; no se registra. */
+/** List filters. {@code text} already comes trimmed; it is not logged. */
 public record InvoiceQuery(
     long companyId,
     int page,

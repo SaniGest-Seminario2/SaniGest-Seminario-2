@@ -3,7 +3,7 @@ import { MAX_QUESTION, type AssistantAnswer, type AssistantCapabilities, type Su
 import { apiBaseUrl } from '@/shared/config/env'
 import { companyOf, MOCK_LATENCY_MS, respond } from './support'
 
-/** Asistente simulado, con los temas de un cajero: responde siempre lo mismo y no permite preguntar por ventas. */
+/** Simulated assistant, with a cashier's topics: it always answers the same and does not allow asking about sales. */
 
 const OVERDUE: Suggestion = { label: '¿Qué facturas están vencidas?', prompt: '¿Qué facturas están vencidas?', complete: true }
 const FIND: Suggestion = { label: 'Buscar una factura', prompt: 'Busca la factura FAC-', complete: false }

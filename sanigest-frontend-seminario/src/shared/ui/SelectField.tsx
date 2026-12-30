@@ -2,7 +2,7 @@ import type { Ref, SelectHTMLAttributes } from 'react'
 import { FormField } from './FormField'
 import styles from './ui.module.css'
 
-/** `disabled`: se ve pero no se puede elegir (explica el motivo en el `hint` del campo). */
+/** `disabled`: it is seen but cannot be chosen (explain the reason in the field's `hint`). */
 export type SelectOption = { value: string; label: string; disabled?: boolean }
 
 type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id' | 'children'> & {

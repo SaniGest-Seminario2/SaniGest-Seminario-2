@@ -3,9 +3,9 @@ package com.sanigest.gateway.dtos;
 import java.util.List;
 
 /**
- * Resultado de importar un lote de clientes, artículos o saldos iniciales.
+ * Result of importing a batch of customers, items or opening balances.
  *
- * @param newCount     filas registradas; con {@code validateOnly}, las que se registrarían
- * @param existingRows posición (base 0) de las filas omitidas porque ya existían
+ * @param newCount     rows recorded; with {@code validateOnly}, the ones that would be recorded
+ * @param existingRows position (0-based) of the rows skipped because they already existed
  */
 public record ImportResultBody(int newCount, List<Integer> existingRows) {}

@@ -6,47 +6,48 @@ option java_multiple_files = true;
 import "google/protobuf/timestamp.proto";
 import "invoice.proto";
 
-// Cotizaciones de una empresa. Operaciones delegadas, con los permisos de facturas: INVOICES_READ (lectura) e
-// INVOICES_CREATE (escritura). Ver docs/quote-api.md.
+// A company's quotes. Delegated operations, with the invoice permissions: INVOICES_READ (reading) and
+// INVOICES_CREATE (writing). See docs/quote-api.md.
 //
-// Una cotización no tiene NCF, no mueve existencias ni dinero y no cuenta para el límite del plan. Importes y fechas
-// viajan como en invoice.proto.
+// A quote has no NCF, moves neither stock nor money and does not count towards the plan limit. Amounts and dates
+// travel as in invoice.proto.
 service QuoteService {
-  // Listado paginado. Solo lectura.
+  // Paginated list. Read-only.
   rpc ListQuotes(ListQuotesRequest) returns (ListQuotesResponse);
-  // Ficha. NOT_FOUND si no existe en la empresa o si el id no es un UUID.
+  // Record. NOT_FOUND if it does not exist in the company or the id is not a UUID.
   rpc GetQuote(GetQuoteRequest) returns (QuoteResponse);
-  // Alta. Idempotente por idempotency_key.
+  // Creation. Idempotent by idempotency_key.
   rpc CreateQuote(CreateQuoteRequest) returns (QuoteResponse);
-  // Edición: vuelve a tomar los precios del catálogo y la fecha de hoy. ALREADY_EXISTS si version no es la vigente o si
-  // está rechazada o facturada.
+  // Edit: it takes the catalog prices and today's date again. ALREADY_EXISTS if version is not the current one or if it
+  // is rejected or invoiced.
   rpc UpdateQuote(UpdateQuoteRequest) returns (QuoteResponse);
-  // Marca que el cliente la rechazó (REJECTED) o la reabre (OPEN).
+  // Marks that the customer rejected it (REJECTED) or reopens it (OPEN).
   rpc ChangeQuoteStatus(ChangeQuoteStatusRequest) returns (QuoteResponse);
-  // Crea un borrador de factura con los precios cotizados y marca la cotización como INVOICED. Repetirla devuelve la
-  // misma cotización, con la factura ya creada. ALREADY_EXISTS si version no es la vigente, venció o fue rechazada.
+  // Creates an invoice draft with the quoted prices and marks the quote as INVOICED. Repeating it returns the same
+  // quote, with the invoice already created. ALREADY_EXISTS if version is not the current one, or it expired or was
+  // rejected.
   rpc ConvertQuote(ConvertQuoteRequest) returns (QuoteResponse);
 }
 
 enum QuoteStatus {
-  QUOTE_STATUS_UNSPECIFIED = 0;               // "Todas" en el listado
+  QUOTE_STATUS_UNSPECIFIED = 0;               // "All" in the list
   QUOTE_STATUS_OPEN = 1;
-  QUOTE_STATUS_EXPIRED = 2;                   // Abierta cuya validez terminó: se calcula al leer
+  QUOTE_STATUS_EXPIRED = 2;                   // Open one whose validity ended: calculated on read
   QUOTE_STATUS_REJECTED = 3;
   QUOTE_STATUS_INVOICED = 4;
 }
 
 message QuoteInput {
   int64 company_id = 1;
-  string customer_id = 2;                     // UUID de un cliente ACTIVE
-  string valid_until = 3;                     // AAAA-MM-DD, último día de validez; hoy o después
-  string notes = 4;                           // Opcional (máx. 1000)
-  repeated InvoiceLineInput lines = 5;        // 1..200; el precio es siempre el del catálogo
+  string customer_id = 2;                     // UUID of an ACTIVE customer
+  string valid_until = 3;                     // YYYY-MM-DD, last day of validity; today or later
+  string notes = 4;                           // Optional (max. 1000)
+  repeated InvoiceLineInput lines = 5;        // 1..200; the price is always the catalog's
 }
 
 message CreateQuoteRequest {
   QuoteInput quote = 1;
-  string idempotency_key = 2;                 // UUID obligatorio, uno por intento de formulario
+  string idempotency_key = 2;                 // Required UUID, one per form attempt
 }
 
 message UpdateQuoteRequest {
@@ -64,7 +65,7 @@ message ChangeQuoteStatusRequest {
   int64 company_id = 1;
   string quote_id = 2;
   int64 version = 3;
-  QuoteStatus status = 4;                     // OPEN o REJECTED
+  QuoteStatus status = 4;                     // OPEN or REJECTED
 }
 
 message ConvertQuoteRequest {
@@ -75,22 +76,22 @@ message ConvertQuoteRequest {
 
 message ListQuotesRequest {
   int64 company_id = 1;
-  int32 page = 2;                             // base 0
-  int32 size = 3;                             // 0 = 20; máximo 100
-  string query = 4;                           // Opcional (máx. 100): número o cliente; sin acentos
+  int32 page = 2;                             // 0-based
+  int32 size = 3;                             // 0 = 20; maximum 100
+  string query = 4;                           // Optional (max. 100): number or customer; accent-insensitive
   QuoteStatus status = 5;
 }
 
-// SENSIBLE: datos del cliente e importes.
+// SENSITIVE: customer data and amounts.
 message QuoteResponse {
   string id = 1;
   int64 company_id = 2;
-  string number = 3;                          // Prefijo de la configuración + correlativo: COT-000001
+  string number = 3;                          // Prefix from the settings + sequence number: COT-000001
   QuoteStatus status = 4;
   string customer_id = 5;
-  string customer_name = 6;                   // Los del cliente al guardar
-  string customer_tax_id = 7;                 // Vacío si no tiene
-  string issue_date = 8;                      // Día en que se guardó por última vez
+  string customer_name = 6;                   // Those of the customer when saved
+  string customer_tax_id = 7;                 // Empty if they have none
+  string issue_date = 8;                      // Day it was last saved
   string valid_until = 9;
   string notes = 10;
   repeated InvoiceLine lines = 11;
@@ -98,7 +99,7 @@ message QuoteResponse {
   string discount = 13;
   string itbis = 14;
   string total = 15;
-  string invoice_id = 16;                     // Factura en que se convirtió; vacío si no
+  string invoice_id = 16;                     // Invoice it was converted into; empty if none
   string invoice_number = 17;
   int64 version = 18;
   google.protobuf.Timestamp created_at = 19;

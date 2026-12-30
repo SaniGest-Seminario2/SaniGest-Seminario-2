@@ -8,11 +8,11 @@ spring:
   jpa:
     hibernate:
       ddl-auto: ${COMPANY_DDL_AUTO:update}
-    # Ejecuta los scripts SQL despues de que Hibernate actualice el esquema.
+    # Runs the SQL scripts after Hibernate updates the schema.
     defer-datasource-initialization: true
   sql:
     init:
-      # Indices parciales y CHECK de company_invitations y outbox_events (idempotentes).
+      # Partial indexes and CHECKs for company_invitations and outbox_events (idempotent).
       mode: always
       schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql,classpath:db/company-settings.sql,classpath:db/subscriptions.sql,classpath:db/platform.sql,classpath:db/month-closings.sql,classpath:db/tax-filings.sql
   security:
@@ -21,17 +21,18 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/sanigest}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/certs}
-          # Solo RS256 (firma asimetrica de Keycloak). Un token HS256/none se rechaza antes de validar claims.
+          # RS256 only (Keycloak's asymmetric signature). An HS256/none token is rejected before validating claims.
           jws-algorithms: RS256
 eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
 
-# Sin JWT solo GET /actuator/health, /health/liveness y /health/readiness (libraries/security).
-# Liveness: solo el estado interno. Readiness: PostgreSQL (invitaciones y Outbox se escriben en la misma transaccion).
-# Kafka queda fuera a proposito: con el broker caido el Transactional Outbox acumula eventos y los publica despues,
-# asi que el servicio sigue aceptando operaciones. Tampoco Keycloak, User Service, Eureka ni Config Server.
+# Without a JWT only GET /actuator/health, /health/liveness and /health/readiness (libraries/security).
+# Liveness: only the internal state. Readiness: PostgreSQL (invitations and Outbox are written in the same
+# transaction).
+# Kafka is left out on purpose: with the broker down the Transactional Outbox accumulates events and publishes them
+# later, so the service keeps accepting operations. Neither are Keycloak, User Service, Eureka or Config Server.
 management:
   endpoints:
     web:
@@ -52,37 +53,38 @@ company:
     port: ${COMPANY_GRPC_PORT:50051}
   invitation:
     ttl: ${COMPANY_INVITATION_TTL:48h}
-    # Reenvio (rotacion del token): espera minima entre envios y maximo de reenvios por invitacion.
+    # Resend (token rotation): minimum wait between sends and maximum resends per invitation.
     resend-cooldown: ${COMPANY_INVITATION_RESEND_COOLDOWN:60s}
     max-resends: ${COMPANY_INVITATION_MAX_RESENDS:5}
-    # Cifrado del token de invitacion. La clave (Base64 de 32 bytes) llega SOLO por variable de entorno
-    # o secreto; aqui no hay material criptografico. Sin clave valida el servicio no arranca.
+    # Invitation token encryption. The key (Base64 of 32 bytes) comes ONLY from an environment variable
+    # or secret; there is no cryptographic material here. Without a valid key the service does not
+    # start.
     encryption:
       key-id: ${INVITATION_ENCRYPTION_KEY_ID:invitation-key-v1}
       key: ${INVITATION_ENCRYPTION_KEY:}
-  # Suscripciones (docs/subscriptions.md). Con gateway "none" nadie puede pagar, asi que tampoco se bloquea a nadie.
-  # "simulated" es solo para desarrollo (compose.override.yml).
+  # Subscriptions (docs/subscriptions.md). With gateway "none" nobody can pay, so nobody is blocked either.
+  # "simulated" is for development only (compose.override.yml).
   subscription:
     gateway: ${COMPANY_PAYMENT_GATEWAY:none}
     trial: ${SUBSCRIPTION_TRIAL_DURATION:30d}
     grace: ${SUBSCRIPTION_GRACE_DURATION:5d}
-    # Mes calendario (P1M) o una duracion corta para probar renovaciones (10m).
+    # Calendar month (P1M) or a short duration to test renewals (10m).
     period: ${SUBSCRIPTION_PERIOD:P1M}
     retry-interval: ${SUBSCRIPTION_RETRY_INTERVAL:1d}
     check-interval: ${SUBSCRIPTION_CHECK_INTERVAL:1m}
-    # Antelacion del correo "tu prueba (o tu plan cancelado) termina pronto".
+    # How far ahead the "your trial (or your cancelled plan) ends soon" email goes out.
     reminder: ${SUBSCRIPTION_REMINDER:3d}
-    # Quien recibe los mensajes de "Contactar a SaniGest".
+    # Who receives the messages from "Contactar a SaniGest".
     support-email: ${SUPPORT_EMAIL:soporte@sanigest.local}
-    # Precios PROVISIONALES en DOP: decidir antes de cobrar.
+    # PROVISIONAL prices in DOP: decide before charging.
     basic-price: ${SUBSCRIPTION_BASIC_PRICE:1500.00}
     pro-price: ${SUBSCRIPTION_PRO_PRICE:3500.00}
   outbox:
     topics:
       invitation-delivery: ${COMPANY_INVITATION_DELIVERY_TOPIC:company.invitation.delivery.v1}
       subscription-notifications: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:company.subscription-notifications.v1}
-    # Outbox Publisher (at-least-once). lease-duration >= 2 x publish-timeout y
-    # publish-timeout > kafka.producer.max-block + delivery-timeout; se valida al arrancar.
+    # Outbox Publisher (at-least-once). lease-duration >= 2 x publish-timeout and publish-timeout >
+    # kafka.producer.max-block + delivery-timeout; validated at startup.
     publisher:
       enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
       poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
@@ -94,8 +96,9 @@ company:
       initial-backoff: ${OUTBOX_INITIAL_BACKOFF:5s}
       max-backoff: ${OUTBOX_MAX_BACKOFF:30m}
       shutdown-timeout: ${OUTBOX_SHUTDOWN_TIMEOUT:5s}
-  # Productor Kafka (kafka-messaging). acks=all y enable.idempotence=true son fijos en el codigo.
-  # Desarrollo: PLAINTEXT sin autenticacion. Produccion: TLS/SASL via company.kafka.properties con secretos.
+  # Kafka producer (kafka-messaging). acks=all and enable.idempotence=true are fixed in the code.
+  # Development: PLAINTEXT without authentication. Production: TLS/SASL through company.kafka.properties
+  # with secrets.
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     client-id: ${KAFKA_CLIENT_ID:company-service}
@@ -112,13 +115,13 @@ user:
     target: ${USER_GRPC_TARGET:localhost:50052}
     timeout: ${USER_GRPC_TIMEOUT:10s}
 
-# Audiencia obligatoria (claim aud) de los access tokens de usuario, en HTTP y en gRPC (libraries/security).
+# Required audience (aud claim) of the user access tokens, over HTTP and gRPC (libraries/security).
 sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Servicios que pueden llamar a este por gRPC y a qué métodos (docs/service-to-service-auth.md). Deniega por
-    # defecto; todas las operaciones son delegadas (exigen además el JWT del usuario), salvo las de *AutomationService.
+    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by default;
+    # every operation is delegated (it also requires the user's JWT), except those of *AutomationService.
     service-auth:
       audience: ${COMPANY_SERVICE_AUDIENCE:sanigest-company-service}
       required-scope: sanigest.company.delegated
@@ -127,47 +130,47 @@ sanigest:
           methods:
             - sanigest.company.v1.CompanyService/*
             - sanigest.company.v1.PlatformService/*
-        # Autorizacion distribuida: customer-service solo puede preguntar por permisos del usuario delegado.
+        # Distributed authorization: customer-service may only ask about the delegated user's permissions.
         - client-id: sanigest-customer-service
           methods:
             - sanigest.company.v1.CompanyService/CheckPermissions
-        # Igual para purchasing-service (proveedores), mas el RNC de la empresa para el 606.
+        # Same for purchasing-service (suppliers), plus the company's RNC for the 606.
         - client-id: sanigest-purchasing-service
           methods:
             - sanigest.company.v1.CompanyService/CheckPermissions
-            # Exige COMPANY_READ del usuario delegado.
+            # Requires the delegated user's COMPANY_READ.
             - sanigest.company.v1.CompanyService/GetCompany
-        # Igual para catalog-service (productos y servicios).
+        # Same for catalog-service (products and services).
         - client-id: sanigest-catalog-service
           methods:
             - sanigest.company.v1.CompanyService/CheckPermissions
-        # Igual para billing-service (facturas), mas el remitente de la factura.
+        # Same for billing-service (invoices), plus the invoice sender.
         - client-id: sanigest-billing-service
           methods:
             - sanigest.company.v1.CompanyService/CheckPermissions
-            # Remitente de la factura (nombre, correo, envio al emitir): exige COMPANY_READ del usuario delegado.
+            # Invoice sender (name, email, sending on issue): requires the delegated user's COMPANY_READ.
             - sanigest.company.v1.CompanyService/GetInvoiceSender
-            # Recordatorios de cobro automaticos: sin usuario, solo este servicio.
+            # Automatic payment reminders: no user, only this service.
             - sanigest.company.v1.CompanyAutomationService/GetReminderSender
-        # Analytics Service (Python): solo consulta REPORTS_READ del usuario delegado.
+        # Analytics Service (Python): only checks the delegated user's REPORTS_READ.
         - client-id: sanigest-analytics-service
           methods:
             - sanigest.company.v1.CompanyService/CheckPermissions
-        # Assistant Service (Python): consulta los permisos de quien pregunta y cuenta la pregunta contra el plan.
+        # Assistant Service (Python): checks the permissions of the person asking and counts the question against the plan.
         - client-id: sanigest-assistant-service
           methods:
             - sanigest.company.v1.CompanyService/CheckPermissions
             - sanigest.company.v1.CompanyService/UseAssistantQuestion
             - sanigest.company.v1.CompanyService/ReturnAssistantQuestion
-    # Credencial client credentials propia de este servicio (cliente confidencial de Keycloak, no compartido).
-    # El secreto no tiene valor por defecto: sin COMPANY_SERVICE_CLIENT_SECRET el servicio no arranca.
+    # This service's own client credentials (confidential Keycloak client, not shared).
+    # The secret has no default value: without COMPANY_SERVICE_CLIENT_SECRET the service does not start.
     service-client:
       client-id: ${COMPANY_SERVICE_CLIENT_ID:sanigest-company-service}
       client-secret: ${COMPANY_SERVICE_CLIENT_SECRET}
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
-# Transporte gRPC (OBS-SEC-001). PLAINTEXT solo en la red local de Docker; con el perfil prod el servicio no arranca
-# sin TLS. Certificados PEM montados como secretos (docs/grpc-tls.md); nunca en el repositorio.
+# gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
+# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}
@@ -175,8 +178,8 @@ sanigest:
       private-key: ${GRPC_TLS_PRIVATE_KEY:}
       trust-certificates: ${GRPC_TLS_TRUST_CERTIFICATES:}
 
-# Caché Redis (libraries/cache). Solo optimización y fail-open: si Redis cae, se consulta la fuente real; por eso
-# Redis no forma parte de readiness. Timeout corto para que un Redis lento no frene la solicitud.
+# Redis cache (libraries/cache). Optimization only and fail-open: if Redis goes down, the real source is queried;
+# that is why Redis is not part of readiness. Short timeout so that a slow Redis does not hold up the request.
 sanigest.cache:
   enabled: ${CACHE_ENABLED:false}
   key-prefix: company
@@ -188,6 +191,6 @@ spring.data.redis:
 
 management.health.redis.enabled: false
 
-# Identidad del actor (issuer, sub) -> UUID interno. El TTL es lo que tarda una suspension en surtir efecto aqui.
+# Actor identity (issuer, sub) -> internal UUID. The TTL is how long a suspension takes to have effect here.
 company.current-user-cache:
   ttl: ${COMPANY_CURRENT_USER_CACHE_TTL:60s}

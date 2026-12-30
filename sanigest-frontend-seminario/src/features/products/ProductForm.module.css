@@ -1,4 +1,4 @@
-/* Lo propio de un artículo; el resto del formulario está en `shared/ui/form.module.css`. */
+/* What is specific to an item; the rest of the form is in `shared/ui/form.module.css`. */
 .finalPrice {
   display: block;
   min-height: var(--control-height);
@@ -8,7 +8,7 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-/* Siempre presente, para que un lector de pantalla anuncie el aviso al aparecer. */
+/* Always present, so that a screen reader announces the notice when it appears. */
 .warning {
   margin: 0;
   color: var(--color-warning-text);

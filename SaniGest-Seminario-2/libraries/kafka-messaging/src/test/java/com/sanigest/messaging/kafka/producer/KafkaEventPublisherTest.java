@@ -16,7 +16,7 @@ import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Test;
 
-/** Publicación sin broker: {@link MockProducer} con confirmaciones manuales. */
+/** Publishing without a broker: {@link MockProducer} with manual confirmations. */
 class KafkaEventPublisherTest {
 
     record SampleEvent(String id, String name) implements DomainEvent {}

@@ -3,7 +3,7 @@ package com.sanigest.purchasing.dtos;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Edición de un borrador con concurrencia optimista: {@code expectedVersion} es la que leyó el cliente. */
+/** Edit of a draft with optimistic concurrency: {@code expectedVersion} is the one the client read. */
 public record UpdatePurchaseCommand(UUID purchaseId, long expectedVersion, PurchaseCommand values) {
 
     public UpdatePurchaseCommand {

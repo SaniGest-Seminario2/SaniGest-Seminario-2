@@ -10,9 +10,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Proxy TCP local (127.0.0.1) hacia el SMTP de Mailpit de la prueba, para simular su caída y su recuperación sin detener
- * el contenedor. Con {@link #down()} acepta y cierra cada conexión de inmediato: el cliente SMTP falla al leer el saludo,
- * antes de transmitir nada (fase de conexión). Nunca reenvía a otro destino que el indicado.
+ * Local TCP proxy (127.0.0.1) to the test's Mailpit SMTP, to simulate it going down and recovering without stopping the
+ * container. With {@link #down()} it accepts and closes each connection immediately: the SMTP client fails when reading
+ * the greeting, before transmitting anything (connection phase). It never forwards to a target other than the given one.
  */
 public final class SmtpOutageProxy implements AutoCloseable {
 
@@ -57,7 +57,7 @@ public final class SmtpOutageProxy implements AutoCloseable {
                 pool.execute(() -> pump(client, target));
                 pool.execute(() -> pump(target, client));
             } catch (IOException e) {
-                // servidor cerrado o conexión fallida: el cliente lo verá como fallo de conexión
+                // server closed or connection failed: the client will see it as a connection failure
             }
         }
     }
@@ -66,7 +66,7 @@ public final class SmtpOutageProxy implements AutoCloseable {
         try (InputStream in = from.getInputStream(); OutputStream out = to.getOutputStream()) {
             in.transferTo(out);
         } catch (IOException e) {
-            // fin de la conexión
+            // end of the connection
         } finally {
             closeQuietly(from);
             closeQuietly(to);
@@ -77,7 +77,7 @@ public final class SmtpOutageProxy implements AutoCloseable {
         try {
             socket.close();
         } catch (IOException e) {
-            // ya cerrado
+            // already closed
         }
     }
 

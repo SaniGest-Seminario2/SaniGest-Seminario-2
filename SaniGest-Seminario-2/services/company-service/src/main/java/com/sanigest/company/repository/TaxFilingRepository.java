@@ -14,11 +14,11 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** {@code tax_filings}: solo se insertan filas y la última de cada empresa, mes y formato es la vigente. */
+/** {@code tax_filings}: rows are only inserted and the last one of each company, month and form is the current one. */
 @Repository
 public class TaxFilingRepository {
 
-    /** Sin el nombre de quien lo hizo. */
+    /** Without the name of whoever did it. */
     private static final RowMapper<TaxFilings.Event> EVENT = (rs, n) -> new TaxFilings.Event(
         TaxForm.ofCode(rs.getString("form")), rs.getObject("filed_on", LocalDate.class),
         rs.getObject("actor_user_id", UUID.class), null, rs.getObject("occurred_at", OffsetDateTime.class).toInstant());
@@ -29,7 +29,7 @@ public class TaxFilingRepository {
         this.jdbc = jdbc;
     }
 
-    /** Los formatos marcados como presentados, por su código. */
+    /** The forms marked as filed, by their code. */
     public List<TaxFilings.Event> current(Long companyId, YearMonth month) {
         return jdbc.sql("""
                 SELECT * FROM (
@@ -39,7 +39,7 @@ public class TaxFilingRepository {
             .param("company", companyId).param("month", month.atDay(1)).query(EVENT).list();
     }
 
-    /** Los más recientes primero. */
+    /** The most recent first. */
     public List<TaxFilings.Event> latest(Long companyId, YearMonth month, int limit) {
         return jdbc.sql("""
                 SELECT form, filed_on, actor_user_id, occurred_at FROM tax_filings

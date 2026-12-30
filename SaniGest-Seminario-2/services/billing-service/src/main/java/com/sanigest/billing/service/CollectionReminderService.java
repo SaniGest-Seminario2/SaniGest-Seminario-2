@@ -35,8 +35,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Recordatorios de cobro: anota qué cuentas se recordaron y deja el correo en el outbox, en la misma transacción. Sin
- * llamadas remotas (las hacen antes {@link CollectionReminderFacade} y {@link AutomaticReminders}).
+ * Payment reminders: it records which receivables were reminded and leaves the email in the outbox, in the same
+ * transaction. No remote calls ({@link CollectionReminderFacade} and {@link AutomaticReminders} make them first).
  */
 @Service
 public class CollectionReminderService {
@@ -60,17 +60,17 @@ public class CollectionReminderService {
         this.clock = clock;
     }
 
-    /** El cliente de una cuenta por cobrar. @throws ServiceException NOT_FOUND como la ficha de la cuenta */
+    /** The customer of a receivable. @throws ServiceException NOT_FOUND like the receivable's record */
     @Transactional(readOnly = true)
     public UUID customerOf(long companyId, UUID invoiceId) {
         return receivable(companyId, invoiceId).getCustomerId();
     }
 
     /**
-     * Los envíos al mismo cliente se serializan: dos clics producen un solo correo. Las cuentas que ya se recordaron hoy
-     * pueden acompañar a otra, pero no originar un segundo correo.
+     * Submissions to the same customer are serialized: two clicks produce a single email. The receivables already
+     * reminded today can go along with another one, but not cause a second email.
      *
-     * @param includeOverdue añade las demás cuentas vencidas del cliente, de la más antigua a la más reciente
+     * @param includeOverdue adds the customer's other overdue receivables, from oldest to most recent
      */
     @Transactional
     public SentReminder send(long companyId, UUID invoiceId, boolean includeOverdue, InvoiceMailing mailing, UUID actorId,
@@ -92,10 +92,10 @@ public class CollectionReminderService {
         return register(invoiceId, documents, reminded, mailing, actorId, today);
     }
 
-    /** Las cuentas a las que les tocó un recordatorio en esos días y aún no lo tienen, por cliente. */
+    /** The receivables due for a reminder on those days that do not have it yet, by customer. */
     @Transactional(readOnly = true)
     public List<DueReminder> due(long companyId, List<Integer> offsets, List<LocalDate> days) {
-        // Vencimiento → el último de esos días en que le tocaba.
+        // Due date → the last of those days on which it was due for one.
         var scheduled = new HashMap<LocalDate, LocalDate>();
         for (var day : days) {
             for (int offset : offsets) scheduled.merge(day.minusDays(offset), day, (a, b) -> a.isAfter(b) ? a : b);
@@ -113,10 +113,10 @@ public class CollectionReminderService {
     }
 
     /**
-     * Envía un solo correo con las cuentas de {@code due} que siguen con saldo y sin recordar; si no queda ninguna, nada. Si no
-     * caben, van las más antiguas.
+     * Sends a single email with the receivables in {@code due} that still have a balance and have not been reminded; if none is
+     * left, nothing. If they do not fit, the oldest ones go.
      *
-     * @return cuántas cuentas lleva el correo
+     * @return how many receivables the email covers
      */
     @Transactional
     public int sendAutomatic(long companyId, DueReminder due, InvoiceMailing mailing, LocalDate today) {
@@ -129,7 +129,7 @@ public class CollectionReminderService {
         return register(documents.getFirst().getId(), documents, Set.of(), mailing, null, today).documents();
     }
 
-    /** Las que ya se recordaron el día que les tocaba o después, a mano o de forma automática. */
+    /** The ones already reminded on the day they were due for it or later, by hand or automatically. */
     private Set<UUID> remindedSince(long companyId, Map<UUID, LocalDate> accounts) {
         if (accounts.isEmpty()) return Set.of();
         return reminders.findByCompanyIdAndInvoiceIdInAndSentOnGreaterThanEqual(companyId, accounts.keySet(),

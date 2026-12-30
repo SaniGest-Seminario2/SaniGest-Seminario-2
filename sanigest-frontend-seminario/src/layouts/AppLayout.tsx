@@ -13,31 +13,31 @@ export type LayoutArea = 'company' | 'platform' | 'clients'
 
 type AppLayoutProps = {
   modules?: readonly AppModule[]
-  /** `platform` (dueños de SaniGest) y `clients` (contador de varias empresas): sin nada de la empresa activa (selector, asistente, avisos). */
+  /** `platform` (SaniGest's owners) and `clients` (accountant of several companies): with nothing of the active company (selector, assistant, notices). */
   area?: LayoutArea
 }
 
-/** Layout de las pantallas de la aplicación (las de onboarding usan OnboardingLayout). */
+/** Layout of the application's screens (the onboarding ones use OnboardingLayout). */
 export function AppLayout({ modules = APP_MODULES, area = 'company' }: AppLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const sidebarId = useId()
   const menuButtonRef = useRef<HTMLButtonElement>(null)
-  // Cerrar con Escape o con el fondo devuelve el foco al botón que abrió el menú.
+  // Closing with Escape or with the backdrop returns the focus to the button that opened the menu.
   const closeMenu = () => {
     setMenuOpen(false)
     menuButtonRef.current?.focus()
   }
   const { pathname } = useLocation()
 
-  // Cada pantalla empieza arriba. Al volver atrás no se toca: el navegador recupera la posición del listado.
+  // Each screen starts at the top. When going back it is not touched: the browser restores the list's position.
   const navigationType = useNavigationType()
   useEffect(() => {
     if (navigationType !== 'POP' && window.scrollY > 0) window.scrollTo(0, 0)
-    // Solo al cambiar de pantalla: los filtros y las pestañas cambian la búsqueda, no la ruta.
+    // Only when the screen changes: the filters and the tabs change the search, not the route.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
 
-  // En móvil el menú se cierra al navegar (ajuste durante el render, sin efecto) y con Escape.
+  // On mobile the menu closes when navigating (adjustment during render, without an effect) and with Escape.
   const [lastPathname, setLastPathname] = useState(pathname)
   if (pathname !== lastPathname) {
     setLastPathname(pathname)

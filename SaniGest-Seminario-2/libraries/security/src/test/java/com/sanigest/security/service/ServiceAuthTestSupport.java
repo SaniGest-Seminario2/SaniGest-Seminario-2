@@ -23,7 +23,7 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
-/** Claves RSA efímeras y tokens firmados para probar la autenticación de servicio sin Keycloak. */
+/** Ephemeral RSA keys and signed tokens to test service authentication without Keycloak. */
 final class ServiceAuthTestSupport {
 
     static final String ISSUER = "http://localhost:8080/realms/sanigest";
@@ -48,13 +48,13 @@ final class ServiceAuthTestSupport {
         return decoder;
     }
 
-    /** Token client credentials como lo emite Keycloak para un cliente confidencial. */
+    /** Client credentials token as Keycloak issues it for a confidential client. */
     String serviceToken(String clientId, String audience, String scope) {
         return sign(keys, c -> c.subject("service-account-" + clientId).claim("azp", clientId)
             .audience(List.of(audience)).claim("scope", scope).claim("typ", "Bearer"));
     }
 
-    /** Access token de usuario del cliente público ({@code aud=sanigest-api}). */
+    /** User access token of the public client ({@code aud=sanigest-api}). */
     String userToken(String subject) {
         return sign(keys, c -> c.subject(subject).claim("azp", "sanigest-local").audience(List.of(USER_AUDIENCE))
             .claim("scope", "openid email profile").claim("typ", "Bearer"));

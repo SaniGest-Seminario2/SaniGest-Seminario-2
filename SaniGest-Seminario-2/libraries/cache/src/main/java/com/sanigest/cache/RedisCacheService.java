@@ -14,11 +14,11 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Implementación sobre Redis (Lettuce). El timeout de comando ({@code spring.data.redis.timeout}) acota cada
- * operación: es lo que hace que un Redis lento o caído no frene la solicitud.
+ * Implementation on Redis (Lettuce). The command timeout ({@code spring.data.redis.timeout}) bounds each
+ * operation: it is what keeps a slow or down Redis from holding up the request.
  * <p>
- * Los valores se guardan como JSON. Un valor ilegible (cambio de esquema del record) se trata como fallo de caché y
- * se borra, para que la siguiente escritura lo reemplace.
+ * Values are stored as JSON. An unreadable value (the record's schema changed) is treated as a cache miss and
+ * deleted, so that the next write replaces it.
  */
 public class RedisCacheService implements CacheService {
 
@@ -98,7 +98,7 @@ public class RedisCacheService implements CacheService {
         }
     }
 
-    /** Solo el tipo de la excepción: el mensaje puede incluir la clave o el valor. */
+    /** Only the exception type: the message may include the key or the value. */
     private void failure(String operation, RuntimeException e) {
         meters.counter("sanigest.cache.error", "operation", operation).increment();
         log.warn("Operación de caché fallida (se continúa sin caché): operation={}, error={}",

@@ -5,8 +5,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Cuentas de un cliente a las que les toca un recordatorio automático.
+ * A customer's receivables due for an automatic reminder.
  *
- * @param accounts cuenta → el día en que le tocaba. Si ya se recordó ese día o después, no se repite
+ * @param accounts receivable → the day it was due. If it was already reminded on that day or later,
+ * it is not repeated
  */
 public record DueReminder(UUID customerId, Map<UUID, LocalDate> accounts) {}

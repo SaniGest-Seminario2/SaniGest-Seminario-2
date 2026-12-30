@@ -1,5 +1,5 @@
-/* Ficha de una factura, con las clases de `#ficha-compra` de la maqueta: `.factura-panel`, `.factura-seccion`,
-   `.factura-totales` y `.modal-acciones` (styles/main.css), y su CSS de impresión. */
+/* An invoice's record, with the mockup's `#ficha-compra` classes: `.factura-panel`, `.factura-seccion`,
+   `.factura-totales` and `.modal-acciones` (styles/main.css), and its print CSS. */
 .panel {
   padding: 24px 28px 28px;
 }
@@ -16,7 +16,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* Solo en la impresa: en pantalla ya se sabe en qué empresa se está. */
+/* Only on the printed one: on screen it is already known which company one is in. */
 .issuer {
   display: none;
 }
@@ -37,7 +37,7 @@
   justify-items: start;
   gap: 12px;
 }
-/* También en la impresa: nadie debe confundirla con una factura real. */
+/* Also on the printed one: nobody must mistake it for a real invoice. */
 .simulated {
   margin: 0 0 12px;
   padding: 8px 12px;
@@ -110,7 +110,7 @@
     padding: 16px;
   }
 }
-/* Al imprimir: sin encabezado de página ni botones (el menú y la barra los oculta AppLayout). */
+/* When printing: without page header or buttons (AppLayout hides the menu and the bar). */
 @media print {
   .screenOnly {
     display: none !important;
@@ -135,7 +135,7 @@
     box-shadow: none;
     padding: 0;
   }
-  /* La DGII pide el QR abajo a la izquierda; el aviso de prueba sigue arriba. */
+  /* The DGII asks for the QR at the bottom left; the test notice stays at the top. */
   .electronic {
     display: contents;
   }

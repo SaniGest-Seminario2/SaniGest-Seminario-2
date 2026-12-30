@@ -38,8 +38,9 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Facturas recurrentes de una empresa: como {@link InvoiceGatewayController}, solo valida la forma y reenvía a Billing
- * Service, que exige {@code INVOICES_READ} (lectura) o {@code INVOICES_CREATE} (escritura). Ver docs/recurring-invoice-api.md.
+ * A company's recurring invoices: like {@link InvoiceGatewayController}, it only validates the form and forwards to Billing
+ * Service, which requires {@code INVOICES_READ} (reading) or {@code INVOICES_CREATE} (writing). See
+ * docs/recurring-invoice-api.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/recurring-invoices")
@@ -55,7 +56,7 @@ public class RecurringInvoiceGatewayController {
         this.client = client;
     }
 
-    /** Listado paginado. Filtros: {@code search} (cliente) y {@code status} (ACTIVE, PAUSED, FINISHED). */
+    /** Paginated list. Filters: {@code search} (customer) and {@code status} (ACTIVE, PAUSED, FINISHED). */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -103,7 +104,7 @@ public class RecurringInvoiceGatewayController {
             HttpStatus.OK, "Factura recurrente obtenida", RecurringInvoiceRestMapper::detail);
     }
 
-    /** Exige {@code Idempotency-Key}: repetirla con la misma clave devuelve la ya creada. */
+    /** It requires {@code Idempotency-Key}: repeating it with the same key returns the already created one. */
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -130,7 +131,7 @@ public class RecurringInvoiceGatewayController {
         });
     }
 
-    /** El cuerpo del alta más {@code version}. 409 si no es la vigente. */
+    /** The creation body plus {@code version}. 409 if it is not the current one. */
     @PutMapping("/{recurringInvoiceId}")
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("recurringInvoiceId") String recurringInvoiceId,
@@ -155,7 +156,7 @@ public class RecurringInvoiceGatewayController {
         });
     }
 
-    /** {@code status: PAUSED} para dejar de facturar, {@code ACTIVE} para reanudar; más {@code version}. */
+    /** {@code status: PAUSED} to stop invoicing, {@code ACTIVE} to resume; plus {@code version}. */
     @PutMapping("/{recurringInvoiceId}/status")
     public Mono<ResponseEntity<ApiResponse<?>>> changeStatus(@PathVariable("companyId") String companyId,
             @PathVariable("recurringInvoiceId") String recurringInvoiceId,

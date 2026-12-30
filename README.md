@@ -98,5 +98,5 @@ Antes del primer `docker compose up` hay que rellenar los secretos obligatorios 
 ## Contribuir
 
 - Ramas `feat/<area>`, `fix/<area>`, `docs/<area>`; PR contra `main`. La CI compila y ejecuta las pruebas del backend y el lint del frontend.
-- Código, comentarios y endpoints en inglés; mensajes al usuario, documentación y commits en español. Quedan comentarios antiguos en español: los nuevos y los que se modifiquen van en inglés.
+- Código, comentarios y endpoints en inglés; mensajes al usuario, documentación y commits en español. Las migraciones ya aplicadas de analytics-service conservan sus comentarios en español: no se modifican.
 - No commitear `.env`, `target/`, `node_modules/`, `.maven-cache/` ni secretos.

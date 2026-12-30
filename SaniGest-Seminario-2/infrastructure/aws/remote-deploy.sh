@@ -1,11 +1,12 @@
 #!/bin/bash
-# Despliegue en la EC2. Lo ejecuta GitHub Actions por SSM Run Command (.github/workflows/deploy.yml) desde el
-# checkout del commit a desplegar, con la sesión de GHCR ya abierta:
-#   remote-deploy.sh <registry> <image-tag> <dominio> <region> <dev|prod>
+# Deployment on the EC2. GitHub Actions runs it over SSM Run Command (.github/workflows/deploy.yml) from the
+# checkout of the commit to deploy, already logged in to GHCR:
+#   remote-deploy.sh <registry> <image-tag> <domain> <region> <dev|prod>
 #
-# Secretos: se generan aquí la primera vez y viven solo en /opt/sanigest/state/secrets.env (disco cifrado) y en el
-# parámetro SecureString /sanigest/prod/secrets (copia de consulta). No pasan por GitHub ni por Terraform.
-# No regenerarlos: las bases de datos ya existentes conservan las contraseñas con que se crearon.
+# Secrets: generated here the first time, they live only in /opt/sanigest/state/secrets.env (encrypted disk) and
+# in the SecureString parameter /sanigest/prod/secrets (reference copy). They go through neither GitHub nor
+# Terraform.
+# Do not regenerate them: existing databases keep the passwords they were created with.
 set -euo pipefail
 umask 077
 
@@ -18,7 +19,7 @@ ENVIRONMENT=${5:?ambiente}
 [[ "$DOMAIN" =~ ^[a-z0-9.-]+$ ]] || { echo "Dominio invalido" >&2; exit 1; }
 [[ "$IMAGE_TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Tag invalido" >&2; exit 1; }
 
-# Los simuladores (compose.dev.yml) solo existen en dev; un ambiente desconocido no despliega.
+# The simulators (compose.dev.yml) only exist in dev; an unknown environment does not deploy.
 case "$ENVIRONMENT" in
   dev) COMPOSE_FILES=compose.yml:compose.prod.yml:compose.dev.yml ;;
   prod) COMPOSE_FILES=compose.yml:compose.prod.yml ;;
@@ -56,7 +57,7 @@ EOF
   SECRETS_CHANGED=true
 fi
 
-# Un servicio incorporado después del primer despliegue: añade solo los secretos que falten, sin tocar los existentes.
+# A service added after the first deployment: adds only the missing secrets, without touching the existing ones.
 ensure_secret() {
   grep -q "^$1=" "$SECRETS" && return 0
   echo "Generando secreto nuevo: $1"
@@ -73,13 +74,14 @@ ensure_secret ASSISTANT_SERVICE_CLIENT_SECRET 32
 ensure_secret USER_SERVICE_CLIENT_SECRET 32
 
 if [ "$SECRETS_CHANGED" = "true" ]; then
-  # Copia de consulta. Si falla (permisos, red), el despliegue sigue: el original está en el disco.
+  # Reference copy. If it fails (permissions, network), the deployment goes on: the original is on disk.
   aws ssm put-parameter --region "$REGION" --name /sanigest/prod/secrets --type SecureString --overwrite \
     --value "file://$SECRETS" >/dev/null || echo "AVISO: no se pudo guardar la copia en SSM" >&2
 fi
 
-# .env = secretos + valores que dependen del ambiente, el dominio y el commit. Se reescribe en cada despliegue.
-# COMPOSE_FILE: cualquier "docker compose" en esta carpeta, también a mano, usa los archivos de este ambiente.
+# .env = secrets + values that depend on the environment, the domain and the commit. Rewritten on every
+# deployment.
+# COMPOSE_FILE: any "docker compose" in this folder, also by hand, uses this environment's files.
 {
   cat "$SECRETS"
   cat <<EOF
@@ -98,7 +100,7 @@ cd "$BACKEND_DIR"
 docker compose pull --quiet
 docker compose up -d --no-build --remove-orphans
 
-# Espera a que el gateway esté listo (implica config, eureka y Keycloak aprovisionado). Hasta 15 minutos.
+# Waits for the gateway to be ready (implies config, eureka and a provisioned Keycloak). Up to 15 minutes.
 echo "Esperando al gateway..."
 for _ in $(seq 1 90); do
   cid=$(docker compose ps -q gateway-service || true)

@@ -15,8 +15,8 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Cliente del consumo de facturas para el panel de plataforma (billing-service). El canal pertenece al llamador; cada llamada lleva el
- * deadline configurado, el header {@code authorization} del usuario y el identificador de correlación. No reintenta.
+ * Client of the invoice usage for the platform panel (billing-service). The channel belongs to the caller; each call carries the
+ * configured deadline, the user's {@code authorization} header and the correlation identifier. It does not retry.
  */
 public class PlatformUsageServiceClient {
 

@@ -10,8 +10,8 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 /**
- * Consulta del listado. {@code text} vacío ⇒ sin búsqueda; {@code status} {@code null} ⇒ todos. El texto puede ser
- * un teléfono o un documento: {@code toString()} no lo incluye.
+ * Query of the list. Empty {@code text} ⇒ without a search; {@code status} {@code null} ⇒ all. The text may be a
+ * phone number or a document: {@code toString()} does not include it.
  */
 public record SupplierQuery(
     @Positive(message = "Debe ser un identificador positivo")

@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
-/** Intento de cobro, aprobado o rechazado. Solo se inserta. {@code reference} es única: un cobro se aplica una vez. */
+/** Charge attempt, approved or declined. It is only inserted. {@code reference} is unique: a charge is applied once. */
 @Entity
 @Table(name = "subscription_payments")
 public class SubscriptionPayment {

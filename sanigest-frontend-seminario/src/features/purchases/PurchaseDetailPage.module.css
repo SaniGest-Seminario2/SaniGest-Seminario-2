@@ -1,5 +1,5 @@
-/* `#ficha-compra` de la maqueta: `.factura-panel`, `.factura-seccion`, `.cliente-pestanas`, `#contenido-compra`,
-   `.factura-totales` y `.modal-acciones` (styles/main.css). */
+/* `#ficha-compra` of the mockup: `.factura-panel`, `.factura-seccion`, `.cliente-pestanas`, `#contenido-compra`,
+   `.factura-totales` and `.modal-acciones` (styles/main.css). */
 .panel {
   padding: 24px 28px 28px;
 }
@@ -73,7 +73,7 @@
     padding: 16px;
   }
 }
-/* Al imprimir: sin encabezado de página, pestañas ni botones (el menú y la barra los oculta AppLayout). */
+/* When printing: without page header, tabs or buttons (AppLayout hides the menu and the bar). */
 @media print {
   .screenOnly {
     display: none !important;

@@ -1,4 +1,4 @@
-/* Réplica de `.sg-onboard` y afines (maqueta: styles/auth.css). */
+/* Replica of `.sg-onboard` and related ones (mockup: styles/auth.css). */
 .page {
   max-width: 640px;
   margin: auto;
@@ -15,7 +15,7 @@
   font-size: 26px;
   line-height: normal;
 }
-/* `.sg-muted` solo fija el margen inferior: el superior es el de un <p> (1em). */
+/* `.sg-muted` only sets the bottom margin: the top one is that of a <p> (1em). */
 .muted {
   color: var(--color-text-muted);
   margin: 1em 0 24px;
@@ -24,7 +24,7 @@
 .panel {
   margin: 12px 0;
 }
-/* Empresa: nombre y rol a la izquierda, acceso a la derecha. */
+/* Company: name and role on the left, access on the right. */
 .company {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

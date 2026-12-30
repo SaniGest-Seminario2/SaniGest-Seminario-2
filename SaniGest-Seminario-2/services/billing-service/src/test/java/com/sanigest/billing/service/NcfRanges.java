@@ -2,7 +2,7 @@ package com.sanigest.billing.service;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Carga en las empresas de los tests el rango de las series tradicionales: sin él no se emite. */
+/** Loads the range of the traditional series in the tests' companies: without it nothing is issued. */
 final class NcfRanges {
 
     private NcfRanges() {}

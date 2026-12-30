@@ -26,12 +26,12 @@ import com.sanigest.notification.dtos.TemplateIdentifier;
 import com.sanigest.notification.policy.EmailSubjectPolicy;
 
 /**
- * §33. Datos no confiables sintéticos. Estas pruebas no sustituyen una auditoría de seguridad completa. Las pruebas de
- * logs y excepciones del flujo completo están en {@code CompanyInvitationEmailRendererTest}.
+ * §33. Synthetic untrusted data. These tests do not replace a full security audit. The log and exception tests of the
+ * full flow are in {@code CompanyInvitationEmailRendererTest}.
  */
 class TemplateSecurityTest {
 
-    /** Etiquetas HTML que la plantilla genera por sí misma (su número no puede cambiar con los datos). */
+    /** HTML tags the template generates by itself (their number cannot change with the data). */
     static final Pattern TAG = Pattern.compile("<(a|img|script|form|iframe|style|link|input|button|meta)\\b", Pattern.CASE_INSENSITIVE);
 
     NotificationTemplateEngine engine;
@@ -75,7 +75,7 @@ class TemplateSecurityTest {
         String html = engine.renderHtml(COMPANY_INVITATION_V1, variables(name));
         assertSameStructure(html);
         assertFalse(html.contains("onmouseover=\"") || html.contains("onclick='") || html.contains("href=\"javascript"));
-        // Los únicos href son los dos del enlace de invitación (botón y alternativa).
+        // The only hrefs are the two of the invitation link (button and alternative).
         assertEquals(2, html.split("href=\"", -1).length - 1);
     }
 
@@ -135,7 +135,7 @@ class TemplateSecurityTest {
         assertTrue(s.contains("REDACTED"));
         assertFalse(java.io.Serializable.class.isAssignableFrom(RenderedEmail.class));
         assertFalse(RenderedEmail.class.isAnnotationPresent(jakarta.persistence.Entity.class));
-        // Un serializador JSON no encuentra propiedades (sin getters JavaBean).
+        // A JSON serializer finds no properties (without JavaBean getters).
         assertNoContentInJson(email, secretLink);
 
         var data = new CompanyInvitationTemplateData("SaniGest", "Empresa", "demo@example.com", "ACCOUNTANT", "Contador",

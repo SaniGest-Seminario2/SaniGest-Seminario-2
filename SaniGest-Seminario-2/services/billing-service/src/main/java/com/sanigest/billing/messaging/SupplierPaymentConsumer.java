@@ -19,10 +19,10 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Consumidor de {@code purchasing.supplier-payments.v1}, con las mismas reglas que el de existencias de Catalog Service:
- * devolver normalmente confirma el offset; un mensaje inválido va a cuarentena ({@code rejected_movement_messages}) y
- * un error transitorio se lanza para que la librería lo reintente. Los logs llevan eventId, coordenadas y códigos;
- * nunca el payload.
+ * Consumer of {@code purchasing.supplier-payments.v1}, with the same rules as Catalog Service's stock one: returning
+ * normally commits the offset; an invalid message goes to quarantine ({@code rejected_movement_messages}) and a
+ * transient error is thrown so that the library retries it. The logs carry eventId, coordinates and codes; never the
+ * payload.
  */
 public class SupplierPaymentConsumer implements SmartLifecycle {
 
@@ -57,7 +57,7 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
             log.info("Pago a proveedor {}: eventId={} en {}", applied ? "registrado como egreso" : "duplicado, ignorado",
                 event.eventId(), coordinates(record));
         } catch (DataIntegrityViolationException e) {
-            // Restricción de la base incumplida de forma determinista: reintentar no la resolvería.
+            // Database constraint violated deterministically: retrying would not solve it.
             quarantine(record, event.id(), "PERSISTENCE_REJECTED");
         } catch (DateTimeException | NumberFormatException e) {
             quarantine(record, event.id(), "INVALID_PAYLOAD");
@@ -76,7 +76,7 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
         } catch (JacksonException e) {
             throw new InvalidMessage("INVALID_PAYLOAD");
         }
-        // El dinero de una nota de proveedor lleva su propio tipo, y tiene que decir su sentido: entra o sale.
+        // A supplier note's money has its own type, and has to state its direction: in or out.
         String expected = event.data().noteKind() == null ? SupplierPaymentRegisteredEvent.EVENT_TYPE
             : SupplierPaymentRegisteredEvent.NOTE_EVENT_TYPE;
         if (!expected.equals(event.eventType())) {

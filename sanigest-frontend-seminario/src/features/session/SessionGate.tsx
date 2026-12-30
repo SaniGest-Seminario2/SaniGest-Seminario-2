@@ -21,7 +21,7 @@ import { translator } from '@/shared/i18n'
 const common = translator('common')
 const t = translator('layout')
 
-/** Rutas usables con sesión pero sin empresa activa: el arranque no redirige desde ellas. */
+/** Routes usable with a session but without an active company: startup does not redirect from them. */
 const COMPANY_FREE_PATHS = new Set(['/welcome', '/clients', '/companies/new', '/invitations', '/invitations/accept', '/profile'])
 
 const isCompanyFree = (path: string) => COMPANY_FREE_PATHS.has(path) || path.startsWith('/platform')
@@ -31,8 +31,8 @@ const BOOTSTRAP_CONFLICT = t('emailInUse')
 type BootState = { status: 'idle' | 'pending' | 'done' } | { status: 'error'; error: unknown }
 
 /**
- * Arranque de sesión: Keycloak → bootstrap del perfil → empresas → empresa activa → permisos. Cada error tiene un
- * mensaje y una acción (reintentar o cerrar sesión); no hay esperas infinitas.
+ * Session startup: Keycloak → profile bootstrap → companies → active company → permissions. Each error has a
+ * message and an action (retry or log out); there are no endless waits.
  */
 export function SessionGate({ children }: { children: ReactNode }) {
   const store = useAppStore()
@@ -41,11 +41,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const authStatus = useAppSelector(selectAuthStatus)
   const companyId = useAppSelector(selectActiveCompanyId)
 
-  // 0. Recién abierto el enlace de una invitación: primero elige entre crear cuenta e iniciar sesión. Keycloak vuelve
-  // siempre a `/`, así que tras el login no se repite.
+  // 0. An invitation's link was just opened: first they choose between creating an account and logging in. Keycloak
+  //    always returns to `/`, so after the login it does not repeat.
   const [landing] = useState(() => location.pathname === ACCEPT_PATH && hasPendingInvitation())
 
-  // 1. Keycloak (initAuth está memorizado: el doble montaje de StrictMode no inicializa dos veces).
+  // 1. Keycloak (initAuth is memoized: StrictMode's double mount does not initialize it twice).
   const [auth, setAuth] = useState<'pending' | 'done' | 'failed'>('pending')
   useEffect(() => {
     if (landing) return
@@ -57,7 +57,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     return () => { active = false }
   }, [store, landing])
 
-  // 2. Bootstrap. Su estado es local: resetApiState (al elegir empresa) borra los resultados de mutaciones.
+  // 2. Bootstrap. Its state is local: resetApiState (when choosing a company) deletes the mutations' results.
   const [bootstrapMe] = useBootstrapMeMutation()
   const [boot, setBoot] = useState<BootState>({ status: 'idle' })
   const bootStarted = useRef(false)
@@ -66,7 +66,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
     setBoot({ status: 'pending' })
     bootstrapMe().unwrap().then(
       (me) => {
-        // Otro dispositivo pudo cambiar el idioma. Al volver de Keycloak no se recarga: se perdería el resultado de la acción.
+        // Another device may have changed the language. On return from Keycloak it is not reloaded: the action's result would be
+        // lost.
         if (peekAccountAction() === null && switchLanguage(me.locale)) return
         setBoot({ status: 'done' })
       },
@@ -79,26 +80,28 @@ export function SessionGate({ children }: { children: ReactNode }) {
 
   const platform = usePlatformAccess() !== 'none'
 
-  // 3. Empresas y elección de la activa, una sola vez por arranque.
+  // 3. Companies and choice of the active one, only once per startup.
   const companies = useGetMyCompaniesQuery(undefined, { skip: boot.status !== 'done' })
   const [decided, setDecided] = useState(false)
-  // Destino decidido en el arranque. Se renderiza como <Navigate> desde aquí (y no con navigate() en el efecto): así las
-  // rutas hijas no llegan a montarse en la ruta original, donde su propia redirección (p. ej. la de `/`) ganaría.
+  // Destination decided at startup. It is rendered as <Navigate> from here (and not with navigate() in the effect): that
+  // way the child routes never get to mount on the original route, where their own redirect (e.g. that of `/`) would
+  // win.
   const [redirectTo, setRedirectTo] = useState<string | null>(null)
-  // Al llegar al destino se olvida (ajuste durante el render, sin efecto).
+  // On reaching the destination it is forgotten (adjustment during render, without an effect).
   if (redirectTo !== null && location.pathname.startsWith(redirectTo)) setRedirectTo(null)
-  // Efecto legítimo: la decisión lee almacenamiento externo (empresa de la pestaña, invitación pendiente) y despacha a Redux,
-  // así que no puede calcularse durante el render. Se ejecuta una sola vez por arranque (`decided`).
+  // Legitimate effect: the decision reads external storage (the tab's company, pending invitation) and dispatches to Redux,
+  // so it cannot be calculated during render. It runs only once per startup (`decided`).
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (decided || companies.data === undefined) return
     const active = companies.data.filter((c) => c.membershipStatus === 'ACTIVE')
     const isActive = (id: number | null) => id !== null && active.some((c) => c.companyId === id)
-    // Invitación capturada antes del login (Keycloak siempre vuelve a `/`): se va a aceptarla sin pedir empresa.
+    // Invitation captured before the login (Keycloak always returns to `/`): it goes to accept it without asking for a company.
     const pendingInvitation = hasPendingInvitation()
     if (!isActive(companyId)) {
       const remembered = readLastCompanyId()
-      // Ni siquiera con una sola empresa se entra directo: tras iniciar sesión se elige en la bienvenida, o en "Mis clientes".
+      // Not even with a single company is it entered directly: after logging in it is chosen on the welcome page, or in "Mis
+      // clientes".
       if (isActive(remembered)) {
         selectCompany(dispatch, remembered as number)
       } else if (!pendingInvitation && !isCompanyFree(location.pathname)) {
@@ -108,7 +111,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
     if (pendingInvitation && location.pathname !== ACCEPT_PATH) {
       setRedirectTo(ACCEPT_PATH)
     } else if (peekAccountAction() !== null) {
-      // Vuelve de cambiar el nombre o la contraseña en Keycloak. Sin empresa activa, el perfil lleva a la bienvenida.
+      // Returns from changing the name or the password in Keycloak. Without an active company, the profile leads to the welcome
+      // page.
       setRedirectTo('/profile')
     } else if (platform && isInPlatform() && !location.pathname.startsWith('/platform')) {
       setRedirectTo('/platform')
@@ -117,10 +121,10 @@ export function SessionGate({ children }: { children: ReactNode }) {
   }, [decided, companies.data, companyId, dispatch, location.pathname, platform])
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // 4. Permisos de la empresa activa.
+  // 4. Permissions of the active company.
   const permissions = useGetMyPermissionsQuery(decided && companyId !== null ? companyId : skipToken)
 
-  // Sesión expirada y errores del arranque: pantalla dividida de login.html (AuthLayout), no la de onboarding.
+  // Expired session and startup errors: the split screen of login.html (AuthLayout), not the onboarding one.
   const logoutButton = <Button variant="secondary" onClick={() => void logout()}>{t('signOut')}</Button>
 
   if (landing) return <InvitationLanding />

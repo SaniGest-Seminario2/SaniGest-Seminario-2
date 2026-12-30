@@ -44,7 +44,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** El 607 y el 608 con PostgreSQL real, hasta las líneas del archivo. */
+/** The 607 and the 608 with a real PostgreSQL, down to the file's lines. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -84,13 +84,13 @@ class SalesTaxReportIntegrationTest {
         NcfRanges.load(jdbc);
     }
 
-    /** Las demás clases borran las facturas: una nota las retendría. */
+    /** The other classes delete the invoices: a note would hold them back. */
     @AfterEach
     void removeNotes() {
         clean();
     }
 
-    /** Un producto a {@code price} con 18 % de ITBIS. Pagada con {@code method}, o a crédito si es {@code null}. */
+    /** A product at {@code price} with 18% ITBIS. Paid with {@code method}, or on credit if it is {@code null}. */
     private Invoice issue(InvoiceReceiptType type, InvoiceCustomer customer, String date, String price, PaymentMethod method,
             InvoiceIssuer issuer) {
         return issue(type, customer, date, price, method, issuer, null, null);
@@ -116,7 +116,7 @@ class SalesTaxReportIntegrationTest {
         return issue(InvoiceReceiptType.CONSUMIDOR_FINAL, WITHOUT_TAX_ID, date, price, method, TRADITIONAL);
     }
 
-    /** Acredita la factura entera. */
+    /** Credits the whole invoice. */
     private void credit(Invoice invoice, CashPayment refund) {
         notes.create(new CreateCreditNoteCommand(10, invoice.getId(), invoice.getVersion(), "Devolución", false,
             List.of(new CreateCreditNoteCommand.Line(0, BigDecimal.ONE)), refund, UUID.randomUUID()), TRADITIONAL, ACTOR,
@@ -167,7 +167,7 @@ class SalesTaxReportIntegrationTest {
         var large = issue(InvoiceReceiptType.CONSUMIDOR_FINAL, WITH_TAX_ID, "2026-12-07", "211864.41", PaymentMethod.TRANSFER,
             TRADITIONAL);
         assertTrue(reports.sales(10, DECEMBER, RNC).rows().getFirst().problems().isEmpty());
-        // Emitida antes de exigirlo.
+        // Issued before it was required.
         jdbc.update("UPDATE invoices SET customer_tax_id = NULL WHERE id = ?", large.getId());
 
         var report = reports.sales(10, DECEMBER, RNC);
@@ -214,7 +214,7 @@ class SalesTaxReportIntegrationTest {
             "131000001|1|B0100000002||5|20261202||500.00|90.00|||||||50.00|640.00||||||",
             "131000001|1|B0400000001|B0100000001|4|20261225||1000.00|180.00|||||10.00|20.00|100.00||||1310.00|||"),
             lines(report));
-        // La nota resta la primera factura entera.
+        // The note subtracts the whole first invoice.
         assertMoney("500", report.totals().invoiced());
         assertMoney("0", report.totals().taxes().otherTaxes());
         assertMoney("50", report.totals().taxes().legalTip());
@@ -272,7 +272,7 @@ class SalesTaxReportIntegrationTest {
         voids.create(10, "B02", 3, 9, "Sin tipo", null, null, ACTOR, "Ana");
         voids.create(10, "B02", 10, 10, "Del mes siguiente", VoidType.SEQUENCE_ERROR, null, ACTOR, "Ana");
         voids.create(10, "E31", 91, 100, "Electrónicos", null, RNC, ACTOR, "Ana");
-        // 30 de noviembre a las 23:30 en Santo Domingo; el tercero, 1 de diciembre a las 00:00.
+        // November 30 at 23:30 in Santo Domingo; the third one, December 1 at 00:00.
         jdbc.update("UPDATE ncf_voids SET created_at = '2026-12-01T03:30:00Z'");
         jdbc.update("UPDATE ncf_voids SET created_at = '2026-12-01T04:00:00Z' WHERE from_number = 10");
 

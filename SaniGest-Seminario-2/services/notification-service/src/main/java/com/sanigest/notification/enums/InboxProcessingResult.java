@@ -1,16 +1,16 @@
 package com.sanigest.notification.enums;
 
 /**
- * Resultado de procesar un evento, solo tras una transacción confirmada. Un error transitorio no es un
- * resultado: se propaga como excepción y el offset no se confirma.
+ * Result of processing an event, only after a committed transaction. A transient error is not a
+ * result: it is propagated as an exception and the offset is not committed.
  */
 public enum InboxProcessingResult {
-    /** Evento nuevo: Inbox PROCESSED y efectos de negocio persistidos. */
+    /** New event: Inbox PROCESSED and business effects persisted. */
     PROCESSED,
-    /** Ya procesado con el mismo contenido: no se repiten efectos. */
+    /** Already processed with the same content: effects are not repeated. */
     DUPLICATE,
-    /** Rechazo permanente registrado (Inbox REJECTED y cuarentena). */
+    /** Permanent rejection recorded (Inbox REJECTED and quarantine). */
     REJECTED,
-    /** Mismo eventId con contenido distinto: no se toca nada y se registra en cuarentena. */
+    /** Same eventId with different content: nothing is touched and it is recorded in quarantine. */
     CONFLICT
 }

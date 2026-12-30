@@ -24,7 +24,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-/** Quién consulta las cuentas de dinero: también quien solo factura, cobra, compra o paga. */
+/** Who queries the money accounts: also whoever only invoices, collects, purchases or pays. */
 class MovementFacadeTest {
 
     private final CompanyServiceClient company = mock(CompanyServiceClient.class);
@@ -55,7 +55,7 @@ class MovementFacadeTest {
             assertEquals(List.of(), facade.accounts(10, "Bearer t"));
         }
         grant("INVOICES_CREATE");
-        // Elegir una cuenta no da a ver cuánto tiene.
+        // Choosing an account does not let them see how much it has.
         assertEquals(ErrorCode.PERMISSION_DENIED,
             assertThrows(ServiceException.class, () -> facade.balances(10, null, null, "Bearer t")).getCode());
         assertEquals(ErrorCode.PERMISSION_DENIED,
@@ -95,7 +95,7 @@ class MovementFacadeTest {
             new com.sanigest.billing.dtos.VoidMovementCommand(10, id, "x"), "Bearer t")).getCode());
         verify(service, never()).voidMovement(any(), any(), any());
 
-        // Una fecha que no se entiende nunca equivale a "nada cerrado".
+        // A date that cannot be understood never means "nothing closed".
         closedThrough = "30/11/2026";
         assertEquals(ErrorCode.INTERNAL,
             assertThrows(ServiceException.class, () -> facade.startWith(command, "Bearer t")).getCode());

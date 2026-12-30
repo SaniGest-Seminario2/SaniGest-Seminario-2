@@ -43,10 +43,10 @@ function NewInvoicePage() {
     const body = toInvoiceRequest(input.values, input.status)
     try {
       const created = await createInvoice({ companyId, body, idempotencyKey: idempotency.keyFor(body) }).unwrap()
-      // Reemplaza el alta: "atrás" desde la ficha no vuelve a un formulario ya guardado.
+      // Replaces the creation: "back" from the record does not return to an already saved form.
       void navigate(`/invoices/${created.id}`, { replace: true, state: { from: listPath, ...LEAVE_CONFIRMED, saved: true } })
     } catch (error) {
-      // Sin reintentos automáticos: tras un 504 pudo haberse guardado. El manual usa la misma clave.
+      // Without automatic retries: after a 504 it may have been saved. The manual one uses the same key.
       if (isUncertainWrite(error)) {
         setNotice(
           <Alert variant="error">

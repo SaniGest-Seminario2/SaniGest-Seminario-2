@@ -7,23 +7,24 @@ import { METHODS_WITH_REFERENCE, PAYMENT_METHODS, takesReference, type PaymentMe
 const doc = translator('documents')
 
 /**
- * Medio de pago y cuenta de una venta o compra de contado. Son obligatorios al emitir o registrar; un borrador puede
- * dejarlos para después. Con crédito no se envían: el dinero se mueve con los cobros o los pagos.
+ * Payment method and account of a sale or purchase paid on the spot. They are required when issuing or registering;
+ * a draft can leave them for later. With credit they are not sent: the money moves with the collections or the
+ * payments.
  */
 
 export type CashPaymentValues = {
   paymentMethod: PaymentMethod
-  /** Id de la cuenta, o vacío. */
+  /** Id of the account, or empty. */
   paymentAccount: string
   paymentReference: string
 }
-/** Como viajan en el cuerpo: solo lo que tiene valor. */
+/** As they travel in the body: only what has a value. */
 export type CashPaymentInput = { paymentMethod?: PaymentMethod; paymentAccount?: string; paymentReference?: string }
-/** En las respuestas. `null` con crédito, en un borrador sin completar y en lo anterior a que se pidieran. */
+/** In the responses. `null` with credit, in an incomplete draft and in what is from before they were requested. */
 export type CashPaymentDetail = { paymentMethod: PaymentMethod | null; paymentAccount: string | null; paymentReference: string | null }
 
 export const CASH_PAYMENT_FIELDS = ['paymentMethod', 'paymentAccount', 'paymentReference'] as const satisfies readonly (keyof CashPaymentValues)[]
-/** Mismo texto que el 400 del servidor. */
+/** Same text as the server's 400. */
 export const ONLY_CASH = doc('onlyCash')
 
 export const cashPaymentShape = {
@@ -38,7 +39,7 @@ export const cashPaymentValues = (detail?: CashPaymentDetail): CashPaymentValues
 
 type WithCondition = CashPaymentValues & { paymentCondition: 'CASH' | 'CREDIT' }
 
-/** Lo que falta para emitir o registrar de contado. */
+/** What is missing to issue or register in cash. */
 export function cashPaymentIssues(values: WithCondition): { path: keyof CashPaymentValues; message: string }[] {
   if (values.paymentCondition !== 'CASH') return []
   const issues: { path: keyof CashPaymentValues; message: string }[] = []

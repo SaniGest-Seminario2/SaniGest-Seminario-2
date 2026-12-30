@@ -29,22 +29,22 @@ import reactor.core.publisher.Mono;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Límite de solicitudes por usuario. Corre después de la cadena de seguridad, así que solo cuenta solicitudes con un
- * token ya validado: las anónimas (health, preflight CORS) pasan sin tocar Redis, y un token inválido recibe 401 sin
- * gastar cupo de nadie.
+ * Request limit per user. It runs after the security chain, so it only counts requests with an already validated
+ * token: anonymous ones (health, CORS preflight) pass without touching Redis, and an invalid token gets 401 without
+ * spending anyone's quota.
  * <p>
- * Dos contadores por usuario y ventana fija: uno para todas las solicitudes y otro solo para escrituras. Superar
- * cualquiera devuelve 429 con {@code Retry-After} (segundos hasta que empieza la ventana siguiente).
+ * Two counters per user and fixed window: one for all the requests and another only for writes. Exceeding either
+ * returns 429 with {@code Retry-After} (seconds until the next window starts).
  * <p>
- * <b>Fail-open</b>: si Redis falla o tarda más que {@code timeout}, la solicitud sigue. Es una protección contra
- * abuso, no una regla de negocio, y una caída de Redis no debe tumbar el gateway. Cada fallo suma
+ * <b>Fail-open</b>: if Redis fails or takes longer than {@code timeout}, the request goes on. It is a protection
+ * against abuse, not a business rule, and Redis being down must not take down the gateway. Each failure adds to
  * {@code gateway.rate_limit.errors}.
  * <p>
- * La clave guarda el SHA-256 del {@code sub}, no el identificador en claro.
+ * The key stores the SHA-256 of the {@code sub}, not the identifier in clear text.
  */
 public class RateLimitWebFilter implements WebFilter, Ordered {
 
-    /** Después de {@code WebFilterChainProxy} de Spring Security (orden -100). */
+    /** After Spring Security's {@code WebFilterChainProxy} (order -100). */
     public static final int ORDER = 0;
 
     static final String MESSAGE = "Demasiadas solicitudes. Intenta de nuevo en unos segundos";
@@ -85,13 +85,13 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
                 : tooManyRequests(exchange, retryAfter));
     }
 
-    /** @return segundos de espera si se superó el límite; vacío si la solicitud puede seguir */
+    /** @return seconds to wait if the limit was exceeded; empty if the request can go on */
     private Mono<Long> check(ServerWebExchange exchange, String subject) {
         long windowMillis = properties.window().toMillis();
         long now = clock.millis();
         long window = now / windowMillis;
         long retryAfter = Math.max(1, Duration.ofMillis((window + 1) * windowMillis - now).toSeconds());
-        // TTL algo mayor que la ventana: la clave incluye el número de ventana, así que no hay solapamiento.
+        // TTL somewhat longer than the window: the key includes the window's number, so there is no overlap.
         Duration ttl = properties.window().plusSeconds(5);
         String base = "gateway:rl:" + hash(subject) + ":" + window;
         boolean write = WRITES.contains(exchange.getRequest().getMethod());

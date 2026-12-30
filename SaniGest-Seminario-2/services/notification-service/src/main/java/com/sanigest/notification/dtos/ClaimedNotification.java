@@ -8,16 +8,16 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Notificación reclamada por el Delivery Worker: copia inmutable de la fila tras confirmar la reclamación, sin
- * entidades JPA ni proxies de Hibernate, para usarla fuera de cualquier transacción mientras se descifra, renderiza y
- * envía. No contiene destinatario, token, enlace ni contenido renderizado.
+ * Notification claimed by the Delivery Worker: an immutable copy of the row after committing the claim, without JPA
+ * entities or Hibernate proxies, to use it outside any transaction while it is decrypted, rendered and sent. It does
+ * not contain recipient, token, link or rendered content.
  *
- * @param notificationId            identificador estable de la entrega
- * @param claimId                   identificador de esta reclamación; fencing token de todas las actualizaciones
- * @param attempts                  reclamaciones contadas, incluida la actual
- * @param lockedUntil               fin del lease
- * @param expiresAt                 vigencia original de la invitación ({@code null} si el tipo no expira)
- * @param reclaimedAfterLeaseExpiry {@code true} si estaba PROCESSING con lease vencido (sin envío iniciado)
+ * @param notificationId            the delivery's stable identifier
+ * @param claimId                   identifier of this claim; fencing token of all the updates
+ * @param attempts                  claims counted, including the current one
+ * @param lockedUntil               end of the lease
+ * @param expiresAt                 the invitation's original validity ({@code null} if the type does not expire)
+ * @param reclaimedAfterLeaseExpiry {@code true} if it was PROCESSING with an expired lease (sending not started)
  */
 public record ClaimedNotification(
     UUID notificationId,
@@ -41,12 +41,12 @@ public record ClaimedNotification(
         }
     }
 
-    /** Vence exactamente en {@code expiresAt}: {@code now >= expiresAt}. */
+    /** It expires exactly at {@code expiresAt}: {@code now >= expiresAt}. */
     public boolean isExpired(Instant now) {
         return expiresAt != null && !now.isBefore(expiresAt);
     }
 
-    /** Solo identificadores técnicos y estado (el registro no tiene datos sensibles, pero se fija el formato). */
+    /** Only technical identifiers and status (the record has no sensitive data, but the format is fixed). */
     @Override
     public String toString() {
         return "ClaimedNotification[notificationId=" + notificationId + ", claimId=" + claimId + ", type=" + type

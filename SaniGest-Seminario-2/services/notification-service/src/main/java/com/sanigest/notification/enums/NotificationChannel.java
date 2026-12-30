@@ -1,8 +1,9 @@
 package com.sanigest.notification.enums;
 
 /**
- * Canal de entrega. Solo se declaran canales que el servicio podrá procesar; SMS, PUSH o IN_APP se
- * añadirán cuando exista su integración. Se persiste como texto ({@code EnumType.STRING}).
+ * Delivery channel. Only channels the service will be able to process are declared; SMS, PUSH or
+ * IN_APP will be added when their integration exists. It is persisted as text
+ * ({@code EnumType.STRING}).
  */
 public enum NotificationChannel {
     EMAIL

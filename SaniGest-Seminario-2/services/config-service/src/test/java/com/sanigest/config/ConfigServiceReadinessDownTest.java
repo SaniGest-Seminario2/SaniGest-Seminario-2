@@ -13,8 +13,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Indicador configServer: sin configuración legible para los clientes (config-data vacío o mal montado) la
- * readiness es DOWN (503) y la liveness sigue UP, para no provocar reinicios por un problema de datos.
+ * configServer indicator: without a readable configuration for the clients (config-data empty or badly
+ * mounted) readiness is DOWN (503) and liveness is still UP, so as not to cause restarts because of a data
+ * problem.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ConfigServiceReadinessDownTest {

@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-/** Saldo pendiente por días de atraso, de todas las filas (no solo la página). */
+/** Outstanding balance by days overdue, of all the rows (not only the page). */
 public record AgingTotalsBody(
     String outstanding,
     String overdue,

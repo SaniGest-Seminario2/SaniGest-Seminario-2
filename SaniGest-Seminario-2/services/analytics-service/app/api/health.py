@@ -1,4 +1,4 @@
-"""Salud del servicio (equivalente a ``/actuator/health`` de los servicios Spring)."""
+"""Health of the service (equivalent to the Spring services' ``/actuator/health``)."""
 
 from fastapi import APIRouter, Request, Response, status
 
@@ -10,7 +10,7 @@ async def liveness():
     return {"status": "UP"}
 
 
-# Readiness = PostgreSQL. Kafka no cuenta: sin broker los eventos esperan y se consumen después.
+# Readiness = PostgreSQL. Kafka does not count: without a broker the events wait and are consumed later.
 @router.get("/readiness")
 async def readiness(request: Request, response: Response):
     state = request.app.state

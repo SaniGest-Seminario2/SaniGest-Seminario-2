@@ -18,15 +18,15 @@ import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Filtros del listado. Siempre por {@code companyId}: autorizar no sustituye el filtro por empresa.
+ * List filters. Always by {@code companyId}: authorizing does not replace the company filter.
  * <p>
- * El texto busca, sin distinguir mayúsculas ni tildes, en el nombre, el SKU, el código de barras y la categoría por su nombre en
- * español. Los comodines {@code %} y {@code _} del usuario se escapan: buscan el carácter literal.
+ * The text searches, ignoring case and accents, the name, the SKU, the barcode and the category by its Spanish name. The user's
+ * {@code %} and {@code _} wildcards are escaped: they search for the literal character.
  */
 public final class ProductSpecifications {
 
     private static final char ESCAPE = '\\';
-    /** Equivalente en SQL de {@link Texts#fold} para el español, sin depender de la extensión unaccent. */
+    /** SQL equivalent of {@link Texts#fold} for Spanish, without depending on the unaccent extension. */
     private static final String ACCENTED = "áéíóúüñÁÉÍÓÚÜÑ";
     private static final String PLAIN = "aeiouunaeiouun";
 
@@ -66,7 +66,7 @@ public final class ProductSpecifications {
         };
     }
 
-    /** Misma regla que {@link StockStatus#of}. Sin control de existencias, {@code currentStock} es NULL y no cumple. */
+    /** Same rule as {@link StockStatus#of}. Without stock tracking, {@code currentStock} is NULL and does not match. */
     private static Predicate stockStatus(Root<Product> root, CriteriaBuilder cb, StockStatus status) {
         Expression<BigDecimal> stock = root.get("currentStock");
         Expression<BigDecimal> minimum = cb.coalesce(root.<BigDecimal>get("minStock"), BigDecimal.ZERO);

@@ -5,11 +5,11 @@ import com.sanigest.catalog.entity.Product;
 import java.util.Objects;
 
 /**
- * Ficha de un artículo. {@code mainSupplierName} viene de Purchasing Service: {@code null} si no tiene proveedor o si
- * no se pudo consultar (por ejemplo, un rol sin {@code SUPPLIERS_READ}).
+ * An item's record. {@code mainSupplierName} comes from Purchasing Service: {@code null} if it has no supplier or if
+ * it could not be queried (for example, a role without {@code SUPPLIERS_READ}).
  * <p>
- * {@code costVisible}: si el usuario tiene {@code PRODUCTS_COST_READ}. Sin él la respuesta va sin costo, beneficio,
- * margen ni valor de las existencias.
+ * {@code costVisible}: whether the user has {@code PRODUCTS_COST_READ}. Without it the response goes without cost,
+ * profit, margin or stock value.
  */
 public record ProductDetail(Product product, String mainSupplierName, boolean costVisible) {
 

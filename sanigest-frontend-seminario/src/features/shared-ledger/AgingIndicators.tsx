@@ -12,7 +12,7 @@ const money = (value: string | undefined) => value && formatMoney(value)
 
 type Props = {
   summary: AgingTotals | undefined
-  /** Último indicador: "Cobrado en el período" o "Pagado en el período". */
+  /** Last indicator: "Cobrado en el período" or "Pagado en el período". */
   paidLabel: string
   paidInRange: string | undefined
   aging: AgingBucket | undefined
@@ -20,8 +20,8 @@ type Props = {
 }
 
 /**
- * Indicadores de **todas** las cuentas del filtro (no solo la página). Los tramos de antigüedad son botones: aplican
- * ese filtro (y lo quitan si ya estaba).
+ * Indicators of **all** the accounts in the filter (not only the page). The aging buckets are buttons: they apply
+ * that filter (and remove it if it was already there).
  */
 export function AgingIndicators({ summary, paidLabel, paidInRange, aging, onAging }: Props) {
   const overdue = summary && hasBalance(summary.overdue)

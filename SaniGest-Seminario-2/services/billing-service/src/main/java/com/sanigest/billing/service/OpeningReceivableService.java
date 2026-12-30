@@ -19,9 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Saldos iniciales: lo que los clientes ya debían al empezar a usar SaniGest. Se guardan junto a las facturas
- * ({@link InvoiceStatus#OPENING_BALANCE}) para que se cobren igual, pero no son ventas: no usan NCF ni el límite del plan,
- * ni publican eventos.
+ * Opening balances: what customers already owed when starting to use SaniGest. They are stored with the invoices
+ * ({@link InvoiceStatus#OPENING_BALANCE}) so that they are collected the same way, but they are not sales: they use
+ * neither an NCF nor the plan's limit, and publish no events.
  */
 @Service
 public class OpeningReceivableService {
@@ -36,11 +36,12 @@ public class OpeningReceivableService {
     }
 
     /**
-     * Registra las filas en una transacción, omitiendo las que ya existen: el mismo número del mismo cliente. Las
-     * importaciones de una empresa se serializan: repetir una que aún no terminó tampoco duplica.
+     * Records the rows in one transaction, skipping those that already exist: the same number for the same
+     * customer. A company's imports are serialized: repeating one that has not finished yet does not duplicate
+     * either.
      *
-     * @param customers    el de cada fila, en el mismo orden
-     * @param validateOnly comprueba sin registrar nada
+     * @param customers    each row's, in the same order
+     * @param validateOnly checks without recording anything
      */
     @Transactional
     public ImportResult importAll(long companyId, List<OpeningReceivable> rows, List<InvoiceCustomer> customers, UUID actorId,
@@ -62,7 +63,7 @@ public class OpeningReceivableService {
         return new ImportResult(added.size(), existing);
     }
 
-    /** Con la fila bloqueada: un cobro simultáneo la impide o, si llega después, ya no la encuentra. */
+    /** With the row locked: a simultaneous collection prevents it or, if it arrives later, no longer finds it. */
     @Transactional
     public void delete(long companyId, UUID invoiceId) {
         var invoice = invoices.findByCompanyIdAndIdForUpdate(companyId, invoiceId).filter(Invoice::isOpeningBalance)

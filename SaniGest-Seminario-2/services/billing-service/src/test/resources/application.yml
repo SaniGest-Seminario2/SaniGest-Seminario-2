@@ -1,11 +1,11 @@
-# Configuración de pruebas: reemplaza src/main/resources/application.yml para no depender de Config Server.
+# Test configuration: it replaces src/main/resources/application.yml so as not to depend on Config Server.
 spring:
   application:
     name: billing-service
   cloud:
     config:
       enabled: false
-  # Igual que config-data/billing-service.yml: restricciones SQL tras la DDL de Hibernate.
+  # Same as config-data/billing-service.yml: SQL constraints after Hibernate's DDL.
   jpa:
     open-in-view: false
     defer-datasource-initialization: true
@@ -22,22 +22,22 @@ eureka:
 billing:
   grpc:
     port: 0
-  # Sin broker: los registros se entregan directamente a SupplierPaymentConsumer.
+  # No broker: the records are delivered directly to SupplierPaymentConsumer.
   kafka:
     enabled: false
-  # Las pruebas llaman a ElectronicInvoiceSender directamente.
+  # The tests call ElectronicInvoiceSender directly.
   electronic:
     provider: simulated
     sender-enabled: false
-  # Las pruebas llaman a AutomaticReminders directamente.
+  # The tests call AutomaticReminders directly.
   reminders:
     enabled: false
-  # Las pruebas llaman a RecurringInvoiceService directamente.
+  # The tests call RecurringInvoiceService directly.
   recurring:
     enabled: false
 
-# Matriz de servicios y credencial saliente de prueba (valor ficticio: el endpoint de tokens no existe en las pruebas,
-# y los canales solo piden token al hacer una llamada).
+# Test service matrix and outgoing credential (dummy value: the token endpoint does not exist in the tests, and the
+# channels only request a token when making a call).
 sanigest:
   security:
     service-auth:
@@ -51,6 +51,6 @@ sanigest:
       client-secret: test-only-not-a-secret
       token-uri: http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/token
 
-# Las pruebas no publican: los eventos quedan en outbox_events para comprobarlos.
+# The tests do not publish: the events stay in outbox_events so they can be checked.
 sanigest.outbox:
   enabled: false

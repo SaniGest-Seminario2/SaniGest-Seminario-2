@@ -1,13 +1,15 @@
 package com.sanigest.notification.enums;
 
 /**
- * Estado de un evento en el Inbox. Se persiste como texto.
+ * Status of an event in the Inbox. It is persisted as text.
  * <ul>
- *   <li>{@link #RECEIVED}: registrado dentro de la transacción de procesamiento. Pasa a PROCESSED en la misma
- *       transacción, así que no es visible tras un commit; si la transacción se revierte, no queda fila.</li>
- *   <li>{@link #PROCESSED}: efectos de negocio persistidos (la notificación existe). No implica envío.</li>
- *   <li>{@link #REJECTED}: evento identificable rechazado de forma definitiva (contrato inválido). Nunca se usa
- *       para errores transitorios.</li>
+ *   <li>{@link #RECEIVED}: recorded within the processing transaction. It moves to PROCESSED in the same
+ *       transaction, so it is not visible after a commit; if the transaction is rolled back, no row
+ *       remains.</li>
+ *   <li>{@link #PROCESSED}: business effects persisted (the notification exists). It does not imply
+ *   sending.</li>
+ *   <li>{@link #REJECTED}: identifiable event definitively rejected (invalid contract). It is never used
+ *       for transient errors.</li>
  * </ul>
  */
 public enum InboxStatus {

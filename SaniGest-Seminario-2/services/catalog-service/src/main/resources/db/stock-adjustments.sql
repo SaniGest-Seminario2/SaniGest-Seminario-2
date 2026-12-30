@@ -1,5 +1,5 @@
--- Ajustes de existencias (AJU-000001): correcciones manuales y conteos fisicos. Inmutables: un error se corrige con otro
--- ajuste. Idempotente: se ejecuta en cada arranque.
+-- Stock adjustments (AJU-000001): manual corrections and physical counts. Immutable: a mistake is corrected with another
+-- adjustment. Idempotent: it runs on each startup.
 CREATE TABLE IF NOT EXISTS stock_adjustment_sequences (
     company_id BIGINT PRIMARY KEY CHECK (company_id > 0),
     last_value BIGINT NOT NULL CHECK (last_value > 0)
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS stock_adjustments (
     CONSTRAINT ck_stock_adjustments_notes CHECK (reason = 'COUNT' OR notes IS NOT NULL)
 );
 
--- Todo lo contado, tambien lo que coincidia: es la constancia del conteo.
+-- Everything counted, also what matched: it is the evidence of the count.
 CREATE TABLE IF NOT EXISTS stock_adjustment_lines (
     adjustment_id  UUID NOT NULL REFERENCES stock_adjustments (id),
     product_id     UUID NOT NULL,

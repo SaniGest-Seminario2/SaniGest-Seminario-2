@@ -11,8 +11,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Documento de soporte de un {@link ManualMovement}: uno por movimiento, reemplazable mientras no esté anulado. El
- * contenido solo se lee al descargarlo; sus datos se muestran a través de {@link Movement}.
+ * Supporting document of a {@link ManualMovement}: one per movement, replaceable as long as it is not voided. The
+ * content is only read when downloading it; its data are shown through {@link Movement}.
  */
 @Entity
 @Table(name = "movement_supports")
@@ -55,7 +55,7 @@ public class MovementSupport {
         return support;
     }
 
-    /** Archivo ya validado por {@code SupportPolicy}. */
+    /** File already validated by {@code SupportPolicy}. */
     public void replace(String fileName, String contentType, byte[] content, UUID actorId, String actorName, Instant now) {
         this.fileName = Objects.requireNonNull(fileName, "fileName");
         this.contentType = Objects.requireNonNull(contentType, "contentType");
@@ -70,7 +70,7 @@ public class MovementSupport {
     public String getContentType() { return contentType; }
     public byte[] getContent() { return content; }
 
-    /** Sin el nombre del archivo ni su contenido. */
+    /** Without the file's name or content. */
     @Override
     public String toString() {
         return "MovementSupport[movementId=" + movementId + ", size=" + size + "]";

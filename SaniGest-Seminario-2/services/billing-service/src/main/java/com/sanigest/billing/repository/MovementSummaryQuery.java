@@ -26,9 +26,9 @@ import java.util.Locale;
 import org.springframework.stereotype.Repository;
 
 /**
- * Resumen de ingresos y egresos en tres consultas: flujo por día (los totales son su suma), egresos por categoría y
- * opciones del filtro Categoría. Las transferencias internas y lo
- * anulado no suman.
+ * Income and expense summary in three queries: flow per day (the totals are its sum), expenses by category and
+ * options of the Categoría filter. Internal transfers and what is
+ * voided do not add up.
  */
 @Repository
 public class MovementSummaryQuery {
@@ -47,7 +47,7 @@ public class MovementSummaryQuery {
             byDay, expensesByCategory(query), categories(query.withoutCategory()));
     }
 
-    /** Las mismas entradas y salidas que {@link #summary}, por categoría y sección, en el orden en que se presentan. */
+    /** The same money in and out as {@link #summary}, by category and section, in the order in which they are presented. */
     public List<CashFlow.Line> cashFlow(long companyId, LocalDate from, LocalDate to) {
         var query = new MovementQuery(companyId, 0, 1, "", from, to, null, null, null, null);
         var cb = entityManager.getCriteriaBuilder();
@@ -108,7 +108,7 @@ public class MovementSummaryQuery {
         criteria.select(root.get("category")).distinct(true)
             .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
                 cb.isNotNull(root.get("category")));
-        // Orden alfabético en español, sin depender de la intercalación de la base.
+        // Spanish alphabetical order, without depending on the database's collation.
         return entityManager.createQuery(criteria).getResultList().stream()
             .sorted(Collator.getInstance(Locale.of("es", "DO"))).toList();
     }

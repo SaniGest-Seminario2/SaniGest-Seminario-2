@@ -13,16 +13,17 @@ import java.util.Locale;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 
 /**
- * Política de identidad de correo de SaniGest: los correos se comparan sin distinguir mayúsculas.
+ * SaniGest's email identity policy: emails are compared ignoring case.
  * <p>
- * Normalizar = recortar espacios exteriores y pasar a minúsculas con {@link Locale#ROOT}, que es coherente
- * con Keycloak (almacena el correo en minúsculas) y, por tanto, con el correo que User Service recibe del
- * token. No se eliminan puntos ni sufijos "+" ni se aplican reglas propias de ningún proveedor.
- * El formato se valida con la misma restricción compartida {@link ValidEmail} que usan las demás entradas.
+ * Normalizing = trimming outer spaces and converting to lowercase with {@link Locale#ROOT}, which is
+ * consistent with Keycloak (it stores the email in lowercase) and, therefore, with the email User Service
+ * gets from the token. Neither dots nor "+" suffixes are removed, nor are any provider's own rules
+ * applied.
+ * The format is validated with the same shared constraint {@link ValidEmail} that the other inputs use.
  */
 public final class EmailNormalizer {
 
-    /** Longitud máxima práctica de una dirección de correo (RFC 5321). */
+    /** Practical maximum length of an email address (RFC 5321). */
     public static final int MAX_LENGTH = 254;
 
     private static final Validator VALIDATOR;
@@ -40,9 +41,10 @@ public final class EmailNormalizer {
     private EmailNormalizer() {}
 
     /**
-     * Devuelve el correo normalizado.
+     * Returns the normalized email.
      *
-     * @throws ServiceException INVALID_ARGUMENT si está vacío, excede {@link #MAX_LENGTH} o no es válido
+     * @throws ServiceException INVALID_ARGUMENT if it is empty, exceeds {@link #MAX_LENGTH} or is not
+     * valid
      */
     public static String normalize(String email) {
         if (email == null || email.isBlank()) {
@@ -59,9 +61,9 @@ public final class EmailNormalizer {
     }
 
     /**
-     * Forma canónica sin validar el formato: espacios exteriores recortados y minúsculas con {@link Locale#ROOT}.
-     * Sirve para comparar con correos que ya vienen validados de otra fuente (por ejemplo, el correo
-     * verificado del usuario autenticado).
+     * Canonical form without validating the format: outer spaces trimmed and lowercase with {@link Locale#ROOT}.
+     * It is for comparing with emails that come already validated from another source (for example, the
+     * authenticated user's verified email).
      */
     public static String canonical(String email) {
         return email.strip().toLowerCase(Locale.ROOT);

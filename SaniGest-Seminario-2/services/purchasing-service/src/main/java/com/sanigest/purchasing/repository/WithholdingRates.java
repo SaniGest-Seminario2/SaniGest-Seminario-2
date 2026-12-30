@@ -10,7 +10,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Tasas de retención con su fecha de vigencia (db/withholdings.sql): las mismas para todas las empresas. */
+/** Withholding rates with their effective date (db/withholdings.sql): the same for all companies. */
 @Repository
 public class WithholdingRates {
 
@@ -20,7 +20,7 @@ public class WithholdingRates {
         this.jdbc = jdbc;
     }
 
-    /** Todas, también las anteriores: un pago puede registrarse con una fecha pasada. */
+    /** All of them, the earlier ones too: a payment can be recorded with a past date. */
     public List<WithholdingRate> all() {
         return jdbc.sql("SELECT concept, valid_from, rate FROM withholding_rates ORDER BY concept, valid_from")
             .query((rs, n) -> new WithholdingRate(WithholdingConcept.valueOf(rs.getString("concept")),
@@ -28,7 +28,7 @@ public class WithholdingRates {
             .list();
     }
 
-    /** La vigente ese día. */
+    /** The one in effect that day. */
     public Optional<WithholdingRate> on(WithholdingConcept concept, LocalDate date) {
         return all().stream().filter(r -> r.concept() == concept && !r.validFrom().isAfter(date))
             .reduce((earlier, later) -> later);

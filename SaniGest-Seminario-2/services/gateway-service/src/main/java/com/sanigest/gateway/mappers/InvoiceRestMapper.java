@@ -41,8 +41,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Traducción REST ↔ gRPC de facturas. En REST los enums van sin prefijo ({@code ISSUED}); en el contrato, con él
- * ({@code INVOICE_STATUS_ISSUED}). Un valor desconocido en la respuesta indica contratos desalineados (INTERNAL).
+ * REST ↔ gRPC translation of invoices. In REST enums have no prefix ({@code ISSUED}); in the contract, they do
+ * ({@code INVOICE_STATUS_ISSUED}). An unknown value in the response means misaligned contracts (INTERNAL).
  */
 public final class InvoiceRestMapper {
 
@@ -97,7 +97,7 @@ public final class InvoiceRestMapper {
         return new SaleTaxesBody(t.getSelectiveTax(), t.getOtherTaxes(), t.getLegalTip());
     }
 
-    /** {@code -issueDate} (más recientes primero, por defecto) o {@code issueDate}. */
+    /** {@code -issueDate} (most recent first, default) or {@code issueDate}. */
     public static InvoiceSort parseSort(String value) {
         return switch (value) {
             case "-issueDate" -> InvoiceSort.INVOICE_SORT_ISSUE_DATE_DESC;
@@ -225,7 +225,7 @@ public final class InvoiceRestMapper {
             l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal(), emptyToNull(l.getUnit()));
     }
 
-    /** Los borradores no tienen estado de cobro. */
+    /** Drafts have no collection status. */
     private static String paymentStatus(InvoicePaymentStatus value) {
         return value == InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_UNSPECIFIED ? null
             : domainName(value, PAYMENT_STATUS);

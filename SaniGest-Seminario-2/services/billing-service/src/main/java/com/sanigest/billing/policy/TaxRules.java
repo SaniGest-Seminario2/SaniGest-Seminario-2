@@ -4,14 +4,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Reglas de ITBIS de la DGII (República Dominicana) que aplica la facturación, en un solo lugar. */
+/** DGII (Dominican Republic) ITBIS rules that invoicing applies, in a single place. */
 public final class TaxRules {
 
-    /** En %. Lo exento lleva tasa 0 y su propia marca: no es lo mismo que gravado al 0 % (exportaciones). */
+    /** In %. Exempt items carry rate 0 and their own flag: it is not the same as taxed at 0% (exports). */
     public static final List<BigDecimal> ITBIS_RATES =
         List.of(new BigDecimal("18"), new BigDecimal("16"), BigDecimal.ZERO);
 
-    /** Días calendario desde la factura en que una nota de crédito aún devuelve el ITBIS. */
+    /** Calendar days from the invoice in which a credit note still returns the ITBIS. */
     public static final int CREDIT_NOTE_ITBIS_DAYS = 30;
 
     private TaxRules() {}
@@ -21,8 +21,8 @@ public final class TaxRules {
     }
 
     /**
-     * Pasados los 30 días, la nota restituye solo el precio, sin el ITBIS (Reglamento 293-11, arts. 8 y 28). Es el
-     * {@code IndicadorNotaCredito} 1 del e-CF. Vale para devoluciones, descuentos y anulaciones.
+     * After the 30 days, the note only returns the price, without the ITBIS (Reglamento 293-11, arts. 8 and 28).
+     * It is the e-CF's {@code IndicadorNotaCredito} 1. It applies to returns, discounts and cancellations.
      */
     public static boolean creditNoteExcludesItbis(LocalDate invoiceDate, LocalDate noteDate) {
         return noteDate.isAfter(invoiceDate.plusDays(CREDIT_NOTE_ITBIS_DAYS));

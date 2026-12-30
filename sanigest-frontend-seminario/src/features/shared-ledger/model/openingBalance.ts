@@ -9,7 +9,7 @@ import { NORMALIZED_MONEY } from '@/shared/lib/money'
 const t = translator('ledger')
 const common = translator('common')
 
-/** Lo que ya se debía al empezar a usar SaniGest: se cobra o se paga igual, pero no es una venta ni una compra. */
+/** What was already owed when SaniGest started being used: it is collected or paid the same, but it is not a sale or a purchase. */
 export const OPENING_BALANCE = t('openingBalance')
 export const IMPORT_OPENING = t('importOpening')
 
@@ -26,7 +26,7 @@ export type OpeningValues = { number: string; date: string; dueDate: string | nu
 
 const showDate = (text: string) => formatBusinessDate(dateOf(text)) === '—' ? text : formatBusinessDate(dateOf(text))
 
-/** Columnas comunes a lo que deben los clientes y lo que se debe a los proveedores. */
+/** Columns common to what customers owe and what is owed to suppliers. */
 export const OPENING_COLUMNS: readonly ImportColumn<OpeningField>[] = [
   { field: 'number', ...columnTexts('invoiceNumber'), required: true, width: 20, text: true, example: '2026-0415' },
   { field: 'date', ...columnTexts('invoiceDate'), required: true, width: 18, example: '15/11/2026', show: showDate },
@@ -35,7 +35,7 @@ export const OPENING_COLUMNS: readonly ImportColumn<OpeningField>[] = [
   { field: 'itbis', ...columnTexts('includedItbis'), width: 24, example: '1800.00' },
 ]
 
-/** Los mismos textos que el servidor. Los errores van con el nombre de la columna del archivo. */
+/** The same texts as the server. The errors go with the name of the file's column. */
 export function readOpening(values: Record<OpeningField, string>, today = todayIso()): { values: OpeningValues } | { errors: Partial<Record<OpeningField, string>> } {
   const errors: Partial<Record<OpeningField, string>> = {}
   if (!values.number) errors.number = REQUIRED
@@ -63,8 +63,8 @@ export function readOpening(values: Record<OpeningField, string>, today = todayI
   return { values: { number: values.number, date, dueDate, balance, itbis: itbis || null } }
 }
 
-/** Documento y nombre con los que se busca al cliente o al proveedor; el documento manda. */
+/** Document and name the customer or the supplier is searched with; the document rules. */
 export const partyOf = (taxId: string, name: string) => ({ taxId: normalizeTaxId(restoreZeros(taxId)) || null, name: name || null })
 
-/** El servidor reconoce un saldo por la persona y el número, sin distinguir mayúsculas. */
+/** The server recognizes a balance by the person and the number, ignoring case. */
 export const openingKey = (taxId: string | null, name: string | null, number: string) => `${taxId ?? name}|${number}`.toLowerCase()

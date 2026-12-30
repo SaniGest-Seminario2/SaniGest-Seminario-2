@@ -11,16 +11,16 @@ import java.util.Locale;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 
 /**
- * Valida y normaliza el destinatario según el canal. Las reglas de correo solo se aplican a
- * {@link NotificationChannel#EMAIL}; un canal futuro definirá las suyas.
+ * Validates and normalizes the recipient according to the channel. The email rules only apply to
+ * {@link NotificationChannel#EMAIL}; a future channel will define its own.
  * <p>
- * EMAIL sigue la política de identidad de correo de SaniGest (la misma que Company Service usa para las
- * invitaciones): espacios exteriores recortados, minúsculas con {@link Locale#ROOT} y formato validado con
- * la restricción compartida {@link ValidEmail}. Así la restricción de unicidad compara direcciones canónicas.
+ * EMAIL follows SaniGest's email identity policy (the same one Company Service uses for invitations): outer
+ * spaces trimmed, lowercase with {@link Locale#ROOT} and format validated with the shared constraint
+ * {@link ValidEmail}. That way the uniqueness constraint compares canonical addresses.
  */
 public final class RecipientPolicy {
 
-    /** Longitud máxima práctica de una dirección de correo (RFC 5321). */
+    /** Practical maximum length of an email address (RFC 5321). */
     public static final int EMAIL_MAX_LENGTH = 254;
 
     private static final Validator VALIDATOR = Validation.byDefaultProvider()
@@ -33,7 +33,7 @@ public final class RecipientPolicy {
 
     private RecipientPolicy() {}
 
-    /** @throws IllegalArgumentException con un mensaje que no incluye el valor recibido */
+    /** @throws IllegalArgumentException with a message that does not include the received value */
     public static String normalize(NotificationChannel channel, String recipient) {
         if (recipient == null || recipient.isBlank()) {
             throw new IllegalArgumentException("recipient es obligatorio");

@@ -1,4 +1,4 @@
-"""Preguntas al mes que incluye el plan de la empresa. Las cuenta Company Service, de forma atómica."""
+"""Questions per month that the company's plan includes. Company Service counts them, atomically."""
 
 import logging
 from contextlib import asynccontextmanager
@@ -15,7 +15,7 @@ class QuestionQuota:
 
     @asynccontextmanager
     async def question(self, caller: Caller):
-        """Cuenta la pregunta (``BackendExhausted`` si no quedan) y la devuelve si no se pudo responder."""
+        """Counts the question (``BackendExhausted`` if none are left) and returns it if it could not be answered."""
         await self._backends.call("use_question", pb.UseAssistantQuestionRequest(), caller)
         try:
             yield

@@ -26,7 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Emitir con correo registra el evento del correo en el outbox, en la misma transacción que la emisión. */
+/** Issuing with email records the email's event in the outbox, in the same transaction as the issue. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -60,7 +60,7 @@ class InvoiceMailOutboxIntegrationTest {
         var key = UUID.randomUUID();
         var invoice = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS,
             ACTOR, MAILING);
-        // Reintento idempotente: no registra otro correo.
+        // Idempotent retry: it does not record another email.
         service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), key), WITH_TAX_ID, ITEMS, ACTOR,
             MAILING);
 

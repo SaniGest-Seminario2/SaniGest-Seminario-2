@@ -3,17 +3,17 @@ import { translator } from '@/shared/i18n'
 const t = translator('imports')
 
 /**
- * Lo mínimo de ZIP para leer y escribir un `.xlsx` sin dependencias: descomprime con el `DecompressionStream` del
- * navegador y escribe sin comprimir (las plantillas ocupan pocos KB).
+ * The minimum of ZIP to read and write an `.xlsx` without dependencies: it decompresses with the browser's
+ * `DecompressionStream` and writes uncompressed (the templates take up a few KB).
  */
 
-/** Un archivo que no es un `.xlsx` legible. `message` es apto para mostrar. */
+/** A file that is not a readable `.xlsx`. `message` is fit to be shown. */
 export class XlsxError extends Error {}
 
 export const NOT_XLSX = t('notXlsx')
 export const TOO_BIG = t('tooMuchContent')
 
-/** Por parte descomprimida: un ZIP pequeño puede ocupar gigas al abrirlo. */
+/** Per decompressed part: a small ZIP can take up gigabytes when opened. */
 const MAX_INFLATED_BYTES = 30 * 1024 * 1024
 const LOCAL_HEADER = 0x04034b50
 const CENTRAL_HEADER = 0x02014b50
@@ -25,7 +25,7 @@ const encoder = new TextEncoder()
 
 type ZipEntry = { method: number; compressedSize: number; offset: number }
 
-/** Lee el texto de una parte del ZIP; `null` si no existe. */
+/** Reads the text of a part of the ZIP; `null` if it does not exist. */
 export type ZipReader = (name: string) => Promise<string | null>
 
 export function openZip(buffer: ArrayBuffer): ZipReader {
@@ -34,7 +34,7 @@ export function openZip(buffer: ArrayBuffer): ZipReader {
   try {
     entries = readDirectory(view)
   } catch (error) {
-    // Un desplazamiento fuera del archivo: está truncado o no es un ZIP.
+    // An offset outside the file: it is truncated or is not a ZIP.
     throw error instanceof XlsxError ? error : new XlsxError(NOT_XLSX)
   }
   return async (name) => {
@@ -75,7 +75,7 @@ function readDirectory(view: DataView): Map<string, ZipEntry> {
 async function inflate(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   const stream = new DecompressionStream('deflate-raw')
   const writer = stream.writable.getWriter()
-  // Un dato corrupto también rechaza la lectura, que es donde se atiende.
+  // Corrupt data also rejects the read, which is where it is handled.
   writer.write(data).catch(() => {})
   writer.close().catch(() => {})
   const reader = stream.readable.getReader()
@@ -112,7 +112,7 @@ function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0
 }
 
-/** Nombres (ASCII) y contenido → el archivo ZIP. */
+/** Names (ASCII) and content → the ZIP file. */
 export function createZip(files: Readonly<Record<string, string>>): Uint8Array<ArrayBuffer> {
   const local: Uint8Array[] = []
   const central: Uint8Array[] = []
@@ -120,7 +120,7 @@ export function createZip(files: Readonly<Record<string, string>>): Uint8Array<A
   for (const [path, content] of Object.entries(files)) {
     const name = encoder.encode(path)
     const data = encoder.encode(content)
-    // Campos comunes de ambas cabeceras: versión, UTF-8, sin comprimir, 1 de enero de 1980, CRC, tamaños y nombre.
+    // Fields common to both headers: version, UTF-8, uncompressed, January 1, 1980, CRC, sizes and name.
     const common = new DataView(new ArrayBuffer(26))
     common.setUint16(0, 20, true)
     common.setUint16(2, 0x0800, true)

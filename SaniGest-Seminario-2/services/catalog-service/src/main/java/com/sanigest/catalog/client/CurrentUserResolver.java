@@ -27,14 +27,14 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
 /**
- * Resuelve el UUID interno del usuario del JWT con {@code GetCurrentUser} de User Service, que exige correo verificado
- * y estado {@code ACTIVE}. Nunca usa el {@code sub} de Keycloak como identificador.
+ * Resolves the internal UUID of the JWT's user with User Service's {@code GetCurrentUser}, which requires a verified
+ * email and {@code ACTIVE} status. It never uses Keycloak's {@code sub} as an identifier.
  * <p>
- * Llamada remota bloqueante con deadline: invocarla antes de abrir una transacción.
+ * Blocking remote call with a deadline: call it before opening a transaction.
  * <p>
- * La identidad ya validada se cachea por {@code (issuer, sub)} del JWT del contexto gRPC durante
- * {@code catalog.current-user-cache.ttl}; una suspensión tarda como máximo ese TTL en surtir efecto aquí. Solo se usa
- * la caché si ese JWT es el mismo del header recibido. Los errores nunca se cachean.
+ * The already validated identity is cached by the {@code (issuer, sub)} of the gRPC context's JWT for
+ * {@code catalog.current-user-cache.ttl}; a suspension takes at most that TTL to have effect here. The cache is only
+ * used if that JWT is the same one in the received header. Errors are never cached.
  */
 @Component
 public class CurrentUserResolver {
@@ -51,7 +51,7 @@ public class CurrentUserResolver {
         this(client, GrpcSecurityContext::getJwt, cache, cacheProperties.ttl());
     }
 
-    /** Sin caché (pruebas). */
+    /** No cache (tests). */
     public CurrentUserResolver(UserServiceClient client) {
         this(client, () -> null, new NoOpCacheService(), Duration.ofMinutes(1));
     }
@@ -63,7 +63,7 @@ public class CurrentUserResolver {
         this.cacheTtl = Objects.requireNonNull(cacheTtl, "cacheTtl");
     }
 
-    /** @param authorization header {@code Bearer <jwt>} ya validado por el interceptor gRPC */
+    /** @param authorization {@code Bearer <jwt>} header already validated by the gRPC interceptor */
     public CurrentUserIdentity resolve(String authorization) {
         Optional<String> key = cacheKey(authorization);
         if (key.isPresent()) {
@@ -76,8 +76,8 @@ public class CurrentUserResolver {
     }
 
     /**
-     * Hash de (issuer, sub) del JWT validado del contexto, solo si es el del header: el header lo arma el llamador y
-     * no se confía en él para elegir la entrada. Sin contexto o sin claims no se cachea.
+     * Hash of (issuer, sub) of the context's validated JWT, only if it is the header's: the caller builds the header
+     * and is not trusted to choose the entry. Without a context or claims nothing is cached.
      */
     private Optional<String> cacheKey(String authorization) {
         Jwt jwt;
@@ -112,10 +112,10 @@ public class CurrentUserResolver {
     private static UUID parseUserId(String id) {
         try {
             UUID userId = UUID.fromString(id);
-            // UUID.fromString acepta formas abreviadas; se exige la canónica.
+            // UUID.fromString accepts abbreviated forms; the canonical one is required.
             if (userId.toString().equalsIgnoreCase(id)) return userId;
         } catch (IllegalArgumentException ignored) {
-            // se trata abajo
+            // handled below
         }
         log.warn("User Service devolvió un identificador de usuario inválido");
         throw CommonErrors.internal();

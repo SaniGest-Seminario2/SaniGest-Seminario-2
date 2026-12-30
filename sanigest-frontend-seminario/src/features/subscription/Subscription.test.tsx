@@ -28,7 +28,7 @@ const TRIAL: SubscriptionBody = {
 }
 const ACTIVE: SubscriptionBody = { ...TRIAL, status: 'ACTIVE', autoRenew: true, card: { brand: 'Visa', last4: '4242' } }
 
-/** Backend mínimo con estado: rechaza `DECLINED` y activa con cualquier otra tarjeta. */
+/** Minimal stateful backend: it rejects `DECLINED` and activates with any other card. */
 function mockSubscription(initial: SubscriptionBody) {
   let current = initial
   server.use(

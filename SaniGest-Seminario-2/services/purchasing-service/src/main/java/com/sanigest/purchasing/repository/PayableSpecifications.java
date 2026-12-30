@@ -21,16 +21,16 @@ import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Filtros de cuentas por pagar sobre los registros de compras. Siempre por {@code companyId}, por los tipos que el
- * usuario puede leer y solo registrados a crédito y saldos iniciales. Vencida y antigüedad se expresan como rangos de {@code due_date}
- * respecto de {@code query.today()} (sin aritmética de fechas en SQL, así usan el índice). Misma semántica que
- * {@code ReceivableSpecifications} de billing-service.
+ * Accounts payable filters over the purchase records. Always by {@code companyId}, by the types the user can read and only those
+ * registered on credit and opening balances. Overdue and aging are expressed as ranges of {@code due_date} relative to
+ * {@code query.today()} (without date arithmetic in SQL, so they use the index). Same semantics as billing-service's
+ * {@code ReceivableSpecifications}.
  */
 public final class PayableSpecifications {
 
     private PayableSpecifications() {}
 
-    /** Las filas del listado: alcance más estado, antigüedad y rango de vencimiento. */
+    /** The list's rows: scope plus status, aging and due date range. */
     public static Specification<Purchase> matching(PayableQuery query) {
         return (root, criteria, cb) -> {
             var predicates = scopePredicates(query, root, cb);
@@ -57,17 +57,17 @@ public final class PayableSpecifications {
     }
 
     /**
-     * Alcance de "Pagado en el período": empresa, tipos visibles, registrados a crédito, tipo, proveedor y búsqueda.
-     * Estado, antigüedad y vencimiento no lo acotan.
+     * Scope of "Pagado en el período": company, visible types, registered on credit, type, supplier and search.
+     * Status, aging and due date do not narrow it.
      */
     public static Specification<Purchase> scope(PayableQuery query) {
         return (root, criteria, cb) -> cb.and(scopePredicates(query, root, cb).toArray(Predicate[]::new));
     }
 
-    /** {@code dueDate} en el tramo: días de atraso = hoy − vencimiento. */
+    /** {@code dueDate} in the bucket: days overdue = today − due date. */
     public static Predicate inAging(PayableAging aging, Path<LocalDate> dueDate, LocalDate today, CriteriaBuilder cb) {
         var bounds = new ArrayList<Predicate>();
-        // Más días de atraso = vencimiento más antiguo: maxDays da el límite inferior del vencimiento.
+        // More days overdue = older due date: maxDays gives the lower limit of the due date.
         if (aging.maxDays() != Integer.MAX_VALUE) {
             bounds.add(cb.greaterThanOrEqualTo(dueDate, today.minusDays(aging.maxDays())));
         }

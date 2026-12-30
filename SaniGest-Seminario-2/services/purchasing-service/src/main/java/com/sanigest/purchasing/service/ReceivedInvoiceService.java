@@ -32,11 +32,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Facturas electrónicas recibidas. Cada método es una transacción corta; la respuesta se envía fuera, en
+ * Received electronic invoices. Each method is a short transaction; the response is sent outside, in
  * {@link ReceivedInvoiceResponder}.
  * <p>
- * La compra no guarda de qué factura viene: se reconoce por el RNC del proveedor y el e-NCF. Así también cuenta la que se
- * registró a mano.
+ * The purchase does not store which invoice it comes from: it is recognized by the supplier's RNC and the e-NCF. That way
+ * one registered by hand also counts.
  */
 @Service
 public class ReceivedInvoiceService {
@@ -46,7 +46,7 @@ public class ReceivedInvoiceService {
     static final String HAS_PURCHASE = "decision: Ya está registrada como %s: no se puede rechazar";
     static final String SUPPLIER_NOT_FOUND = "supplierId: El proveedor no existe en la empresa";
     static final String SUPPLIER_WITHOUT_TAX_ID = "supplierId: El proveedor no tiene RNC ni cédula";
-    /** Más que el tiempo máximo de un envío. */
+    /** More than the maximum time of a send. */
     private static final Duration LEASE = Duration.ofMinutes(2);
     private static final Duration RETRY = Duration.ofMinutes(1);
 
@@ -60,7 +60,7 @@ public class ReceivedInvoiceService {
         this.clock = clock;
     }
 
-    /** Guarda una factura que llegó. Repetirla (mismo emisor y e-NCF) devuelve la que ya estaba. */
+    /** Saves an invoice that arrived. Repeating it (same issuer and e-NCF) returns the one that was already there. */
     @Transactional
     public ReceivedInvoiceView receive(long companyId, IncomingInvoice document) {
         var invoice = repository.findByCompanyIdAndIssuerTaxIdAndNcf(companyId, document.issuerTaxId(), document.ncf())
@@ -68,7 +68,7 @@ public class ReceivedInvoiceService {
         return view(invoice);
     }
 
-    /** Proveedor que hace de emisor en una simulación. */
+    /** Supplier that acts as the issuer in a simulation. */
     @Transactional(readOnly = true)
     public Supplier issuer(long companyId, UUID supplierId) {
         var supplier = suppliers.findByCompanyIdAndId(companyId, supplierId)
@@ -79,7 +79,7 @@ public class ReceivedInvoiceService {
         return supplier;
     }
 
-    /** Las más recientes primero. No carga las líneas. */
+    /** The most recent first. It does not load the lines. */
     @Transactional(readOnly = true)
     public <T> PageResult<T> list(ReceivedInvoiceQuery query, Function<ReceivedInvoiceView, T> mapper) {
         var page = repository.findAll(ReceivedInvoiceSpecifications.matching(query), PageRequest.of(query.page(),
@@ -93,7 +93,7 @@ public class ReceivedInvoiceService {
         return view(repository.findByCompanyIdAndId(companyId, id).orElseThrow(ReceivedInvoiceService::notFound));
     }
 
-    /** @param rejection motivo del rechazo; {@code null} si se aprueba */
+    /** @param rejection reason for the rejection; {@code null} if it is approved */
     @Transactional
     public ReceivedInvoiceView respond(long companyId, UUID id, String rejection, UUID actorId, String actorName) {
         var invoice = repository.findForUpdate(id).filter(r -> r.getCompanyId() == companyId)
@@ -114,7 +114,7 @@ public class ReceivedInvoiceService {
         return repository.findDue(now(), Limit.of(limit));
     }
 
-    /** Toma el envío si sigue pendiente; vacío si otro proceso se adelantó. */
+    /** Takes the submission if it is still pending; empty if another process got there first. */
     @Transactional
     public Optional<ReceivedInvoice> claimResponse(UUID id) {
         var row = repository.findForUpdate(id)
@@ -138,11 +138,11 @@ public class ReceivedInvoiceService {
         return views(invoice.getCompanyId(), List.of(invoice)).get(invoice.getId());
     }
 
-    /** Proveedor y compra de cada factura, en dos consultas para toda la página. */
+    /** Supplier and purchase of each invoice, in two queries for the whole page. */
     private Map<UUID, ReceivedInvoiceView> views(long companyId, List<ReceivedInvoice> invoices) {
         if (invoices.isEmpty()) return Map.of();
         var taxIds = invoices.stream().map(ReceivedInvoice::getIssuerTaxId).distinct().toList();
-        // El índice único (company_id, tax_id) garantiza uno por documento.
+        // The unique index (company_id, tax_id) guarantees one per document.
         Map<String, UUID> supplierIds = suppliers.findByCompanyIdAndTaxIdIn(companyId, taxIds).stream()
             .collect(Collectors.toMap(Supplier::getTaxId, Supplier::getId));
         List<PurchaseLink> purchases = supplierIds.isEmpty() ? List.of() : repository.findPurchases(companyId,
@@ -156,7 +156,7 @@ public class ReceivedInvoiceService {
     }
 
     private Instant now() {
-        // PostgreSQL guarda microsegundos.
+        // PostgreSQL stores microseconds.
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 

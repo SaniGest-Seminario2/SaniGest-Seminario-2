@@ -1,8 +1,8 @@
 import type { PaymentCondition, PaymentStatus, ReceiptType } from '@/features/invoices/model/types'
 
 /**
- * Contrato de ventas: `docs/sale-api.md` del backend (notas en ../api/contract.md). Si cambia algo, se actualizan este
- * archivo, el mock (src/mocks/sales.ts) y esas notas en el mismo PR.
+ * Sales contract: the backend's `docs/sale-api.md` (notes in ../api/contract.md). If something changes, this file, the
+ * mock (src/mocks/sales.ts) and those notes are updated in the same PR.
  */
 
 export type { PaymentCondition, PaymentStatus, ReceiptType }
@@ -11,7 +11,7 @@ export { PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, PAYMENT_STATUS_LABELS, PA
 export const SALES_SORTS = ['-issueDate', 'issueDate', '-total'] as const
 export type SalesSort = (typeof SALES_SORTS)[number]
 
-/** Una venta es una factura **emitida** (nunca un borrador), cobrada o no. Dinero: string con 2 decimales. */
+/** A sale is an **issued** invoice (never a draft), collected or not. Money: string with 2 decimals. */
 export type Sale = {
   invoiceId: string
   number: string
@@ -22,20 +22,20 @@ export type Sale = {
   issueDate: string
   paymentCondition: PaymentCondition
   total: string
-  /** Suma de sus notas de crédito. */
+  /** Sum of its credit notes. */
   credited: string
   collected: string
   balance: string
   paymentStatus: PaymentStatus
 }
 
-/** Indicadores sobre **todo** el filtro (no solo la página), netos de notas de crédito. El cliente no los recalcula. */
+/** Indicators over the **whole** filter (not only the page), net of credit notes. The client does not recalculate them. */
 export type SalesSummary = {
   total: string
   cash: string
   credit: string
   count: number
-  /** `total / count`, HALF_UP a 2 decimales; `"0.00"` sin ventas. */
+  /** `total / count`, HALF_UP to 2 decimals; `"0.00"` without sales. */
   averageTicket: string
   outstanding: string
 }
@@ -54,7 +54,7 @@ export type SalesListParams = {
   page?: number
   size?: number
   search?: string
-  /** Sobre `issueDate`, ambos incluidos. */
+  /** On `issueDate`, both included. */
   from?: string
   to?: string
   paymentCondition?: PaymentCondition

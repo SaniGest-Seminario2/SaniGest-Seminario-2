@@ -19,15 +19,15 @@ import { todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { NO_PAYMENTS, NO_TYPE_ACCESS, NOT_A_PAYABLE, INCLUDE_PAID, MOCK_BADGE, MOCK_LINK_HINT, ALREADY_PAID, CHANGED, UNCERTAIN } from './model/texts'
 
-/** Pantallas de cuentas por pagar sobre las rutas reales, con el menú y los mocks de proveedores y cuentas por pagar. */
+/** Accounts payable screens on the real routes, with the menu and the supplier and accounts payable mocks. */
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   vi.stubEnv('VITE_FEATURE_PAYABLES', 'true')
-  // Los enlaces a compras exigen el módulo de compras activo; no depender de .env.local.
+  // The links to purchases require the purchases module to be active; do not depend on .env.local.
   vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
   vi.stubEnv('VITE_MOCK_PAYABLES', 'false')
-  // El filtro Proveedor usa el listado real de proveedores.
+  // The Supplier filter uses the real supplier list.
   vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
 })
 afterEach(() => {
@@ -43,11 +43,11 @@ const ACCOUNTANT = ['PAYABLES_READ', 'PAYABLES_MANAGE', 'PURCHASES_READ', 'EXPEN
 const PURCHASING_MANAGER = ['PAYABLES_READ', 'PURCHASES_READ', 'SUPPLIERS_READ', 'PRODUCTS_READ']
 const VIEWER = ['PAYABLES_READ', 'PURCHASES_READ', 'EXPENSES_READ', 'SUPPLIERS_READ']
 const idOf = (i: number) => payableIdOf(1, i)
-/** CMP-900001: OfiCentro Dominicana, RD$ 21,450.00 pendientes, vence en 20 días, 3 líneas. */
+/** CMP-900001: OfiCentro Dominicana, RD$ 21,450.00 outstanding, due in 20 days, 3 lines. */
 const FIRST = idOf(0)
-/** CMP-900003: Comercial La Duarte, parcial, vence hoy. */
+/** CMP-900003: Comercial La Duarte, partial, due today. */
 const PARTIAL = idOf(2)
-/** CMP-900002: gasto de Servicios Técnicos del Este. */
+/** CMP-900002: expense of Servicios Técnicos del Este. */
 const EXPENSE = idOf(1)
 const PAYMENTS_URL = apiUrl(`/companies/1/purchases/${FIRST}/payments`)
 
@@ -70,7 +70,7 @@ function setup(entry: string, { permissions = ACCOUNTANT } = {}) {
   return { router, store, user: userEvent.setup() }
 }
 
-/** Otra sesión registra un pago directamente en la API. */
+/** Another session records a payment directly in the API. */
 async function payElsewhere(purchaseId: string, amount: string) {
   const headers = { Authorization: 'Bearer otro', 'Content-Type': 'application/json' }
   const d = await (await fetch(apiUrl(`/companies/1/payables/${purchaseId}`), { headers })).json() as { data: { purchaseVersion: number } }
@@ -87,7 +87,7 @@ const indicator = (label: string) => screen.getByText(label, { selector: 'small'
 const search = (router: ReturnType<typeof setup>['router']) => new URLSearchParams(router.state.location.search)
 const dialog = () => screen.getByRole('dialog', { name: 'Registrar pago' })
 const ACCOUNT = accountIdOf(1, 'GENERAL_CASH')
-/** Espera el formulario y elige la cuenta: con dos cajas, no se propone ninguna. */
+/** Waits for the form and chooses the account: with two cash accounts, none is suggested. */
 async function formReady(user: ReturnType<typeof userEvent.setup>) {
   await within(dialog()).findByRole('option', { name: 'Caja general' })
   await user.selectOptions(within(dialog()).getByLabelText(/^Cuenta/), ACCOUNT)
@@ -347,7 +347,7 @@ describe('registrar pago', () => {
     expect(indicator('Pagado')).toBe('RD$ 4,130.00')
     expect(within(screen.getByRole('region', { name: 'Historial de pagos' })).getByText('RD$ 3,416.00')).toBeTruthy()
 
-    // El segundo pago no puede cambiar de concepto.
+    // The second payment cannot change the concept.
     await user.click(screen.getByRole('button', { name: 'Registrar pago' }))
     await formReady(user)
     await user.click(within(dialog()).getByLabelText('Retener impuestos al proveedor'))

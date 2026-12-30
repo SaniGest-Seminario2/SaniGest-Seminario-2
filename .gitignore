@@ -1,9 +1,9 @@
-# Secretos y entornos locales (backend y frontend)
+# Secrets and local environments (backend and frontend)
 .env
 .env.*
 !.env.example
 
-# Artefactos de build
+# Build artifacts
 target/
 .maven-cache/
 .mvn-cache/
@@ -13,7 +13,7 @@ dist/
 .idea/
 .DS_Store
 
-# Terraform (estado y configuración local; el estado real vive en S3)
+# Terraform (local state and configuration; the real state lives in S3)
 .terraform/
 *.tfstate
 *.tfstate.*
@@ -27,6 +27,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
-# Código gRPC generado (scripts/generate_grpc.py)
+# Generated gRPC code (scripts/generate_grpc.py)
 SaniGest-Seminario-2/services/analytics-service/app/grpc/generated/
 SaniGest-Seminario-2/services/assistant-service/app/grpc/generated/

@@ -7,31 +7,32 @@ import com.sanigest.company.dtos.OutboxClaimedEvent;
 import com.sanigest.company.enums.OutboxStatus;
 
 /**
- * Operaciones del publicador sobre {@code outbox_events}, con SQL condicional. Todas incrementan
- * {@code version} para no romper el bloqueo optimista de la entidad. Deben ejecutarse dentro de una
- * transacción (las abren {@link OutboxClaimService} y {@link OutboxStateService}).
+ * Publisher operations on {@code outbox_events}, with conditional SQL. They all increment
+ * {@code version} so as not to break the entity's optimistic locking. They must run within a
+ * transaction ({@link OutboxClaimService} and {@link OutboxStateService} open them).
  */
 public interface OutboxEventRepositoryCustom {
 
     /**
-     * Reclama hasta {@code limit} eventos elegibles con {@code FOR UPDATE SKIP LOCKED}: PENDING vencidos y
-     * PROCESSING con lease expirado, con {@code attempts < maxAttempts}. Les asigna PROCESSING, un
-     * {@code claim_id} nuevo, {@code workerId}, el lease e incrementa {@code attempts}.
+     * Claims up to {@code limit} eligible events with {@code FOR UPDATE SKIP LOCKED}: PENDING ones that
+     * are due and PROCESSING ones with an expired lease, with {@code attempts < maxAttempts}. It assigns
+     * them PROCESSING, a new {@code claim_id}, {@code workerId}, the lease and increments
+     * {@code attempts}.
      */
     List<OutboxClaimedEvent> claim(String workerId, Instant now, Instant leaseUntil, int maxAttempts, int limit);
 
     /**
-     * Pasa a FAILED hasta {@code limit} eventos elegibles que ya agotaron sus intentos (incluidos los
-     * PROCESSING con lease vencido), para que ninguno quede bloqueado. Devuelve el estado previo de cada uno.
+     * Moves to FAILED up to {@code limit} eligible events that already ran out of attempts (including
+     * PROCESSING ones with an expired lease), so that none gets stuck. It returns each one's previous status.
      */
     List<OutboxStatus> failExhausted(Instant now, int maxAttempts, int limit);
 
-    /** PROCESSING → PUBLISHED, solo si {@code claimId} es la reclamación vigente. */
+    /** PROCESSING → PUBLISHED, only if {@code claimId} is the current claim. */
     boolean markPublished(UUID eventId, UUID claimId, Instant now);
 
-    /** PROCESSING → PENDING con {@code nextAttemptAt}, solo si {@code claimId} es la reclamación vigente. */
+    /** PROCESSING → PENDING with {@code nextAttemptAt}, only if {@code claimId} is the current claim. */
     boolean scheduleRetry(UUID eventId, UUID claimId, Instant nextAttemptAt, String error, Instant now);
 
-    /** PROCESSING → FAILED, solo si {@code claimId} es la reclamación vigente. */
+    /** PROCESSING → FAILED, only if {@code claimId} is the current claim. */
     boolean markFailed(UUID eventId, UUID claimId, String error, Instant now);
 }

@@ -16,7 +16,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** Registra en el outbox, dentro de la transacción, el correo de un recordatorio de cobro ({@link CollectionReminderEvent}). */
+/** Records in the outbox, within the transaction, the email of a payment reminder ({@link CollectionReminderEvent}). */
 @Component
 public class CollectionReminderOutbox {
 
@@ -31,7 +31,7 @@ public class CollectionReminderOutbox {
         this.topic = topic;
     }
 
-    /** @param invoiceId la cuenta desde la que se envía, incluida en {@code documents} */
+    /** @param invoiceId the receivable it is sent from, included in {@code documents} */
     public void reminded(UUID invoiceId, List<Invoice> documents, BigDecimal total, InvoiceMailing mailing, LocalDate today) {
         var sender = mailing.sender();
         var first = documents.getFirst();
@@ -42,7 +42,7 @@ public class CollectionReminderOutbox {
             CollectionReminderEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
     }
 
-    /** El número de un saldo inicial es texto libre de un Excel: sin caracteres de control. */
+    /** An opening balance's number is free text from an Excel file: without control characters. */
     private static CollectionReminderEvent.Document document(Invoice invoice) {
         return new CollectionReminderEvent.Document(invoice.getNumber().replaceAll("[\\s\\p{Cntrl}]+", " ").strip(),
             invoice.getDueDate().toString(), amount(invoice.getBalance()));

@@ -1,6 +1,6 @@
 package com.sanigest.user.enums;
 
-/** Acciones auditadas sobre la identidad de un usuario. Solo códigos: nunca valores de campos. */
+/** Audited actions on a user's identity. Only codes: never field values. */
 public enum IdentityAuditAction {
     USER_PROVISIONED,
     PROFILE_SYNCHRONIZED,

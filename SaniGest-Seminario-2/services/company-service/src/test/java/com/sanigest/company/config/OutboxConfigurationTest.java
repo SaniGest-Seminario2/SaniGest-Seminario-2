@@ -15,7 +15,7 @@ import com.sanigest.company.utils.OutboxLogThrottle;
 import com.sanigest.company.service.OutboxStateService;
 import com.sanigest.company.support.MutableClock;
 
-/** Validación de arranque del publicador y del productor Kafka, y limitación de logs. */
+/** Startup validation of the publisher and the Kafka producer, and log throttling. */
 class OutboxConfigurationTest {
 
     static final Duration S5 = Duration.ofSeconds(5);
@@ -36,7 +36,7 @@ class OutboxConfigurationTest {
         assertThrows(IllegalArgumentException.class, () -> publisher(501, 5, Duration.ofMinutes(2), Duration.ofSeconds(15)));
         assertThrows(IllegalArgumentException.class, () -> publisher(50, 0, Duration.ofMinutes(2), Duration.ofSeconds(15)));
         assertThrows(IllegalArgumentException.class, () -> publisher(50, 65, Duration.ofMinutes(2), Duration.ofSeconds(15)));
-        // El lease debe cubrir la publicación y el registro del resultado.
+        // The lease must cover the publication and recording the result.
         assertThrows(IllegalArgumentException.class, () -> publisher(50, 5, Duration.ofSeconds(20), Duration.ofSeconds(15)));
         assertThrows(IllegalArgumentException.class, () -> publisher(50, 5, Duration.ofMinutes(2), Duration.ZERO));
         assertThrows(IllegalArgumentException.class, () -> new OutboxPublisherProperties(true, Duration.ZERO, 50, 5,
@@ -68,7 +68,7 @@ class OutboxConfigurationTest {
                 assertEquals(Duration.ofMinutes(30), props.maxBackoff());
                 var kafka = context.getBean(CompanyKafkaProperties.class);
                 assertEquals("localhost:9092", kafka.bootstrapServers());
-                // El productor es perezoso: no se crea (ni conecta) al arrancar.
+                // The producer is lazy: it is neither created nor connected on startup.
                 assertTrue(props.publishTimeout().compareTo(kafka.producer().worstCaseCompletion()) > 0);
             });
     }

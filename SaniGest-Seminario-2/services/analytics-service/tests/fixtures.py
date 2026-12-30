@@ -1,4 +1,4 @@
-"""Payloads de ejemplo con la misma forma JSON que serializa Jackson desde los records de Java."""
+"""Sample payloads with the same JSON shape that Jackson serializes from the Java records."""
 
 import json
 import uuid
@@ -47,7 +47,7 @@ def sale(sale_id: str | None = None, *, event_id: str | None = None, issue_date:
 
 
 def credit(sale_id: str, quantity: str = "1", *, number: str = "NC-000001") -> dict:
-    """Devuelve ``quantity`` de las 2 resmas de :func:`sale`; con ``"all"``, la venta entera."""
+    """Returns ``quantity`` of the 2 reams in :func:`sale`; with ``"all"``, the whole sale."""
     note_id = str(uuid.uuid4())
     part = {"1": ("1000.00", "100.00", "162.00", "1062.00"), "2": ("2000.00", "200.00", "324.00", "2124.00")}
     keys = ("subtotal", "discount", "itbis", "total")
@@ -111,7 +111,7 @@ def purchase(kind: str = "PURCHASE", purchase_id: str | None = None, *, document
 
 def supplier_note(purchase_id: str, kind: str = "CREDIT", *, purchase_type: str = "EXPENSE",
                   note_date: str = "2026-12-22") -> dict:
-    """Nota de un proveedor por 100.00 + 18.00 de ITBIS."""
+    """A supplier's note for 100.00 + 18.00 of ITBIS."""
     note_id = str(uuid.uuid4())
     return {
         "eventId": str(uuid.uuid5(uuid.NAMESPACE_URL, "supplier-note:" + note_id)),

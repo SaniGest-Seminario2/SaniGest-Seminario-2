@@ -7,8 +7,8 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Cobro ya validado en su forma ({@code PaymentPolicy}). Saldo, fechas y versión los comprueba el servicio. {@code amount}
- * es lo que baja el saldo, con lo que retuvo el cliente; el dinero que entra es el resto.
+ * Collection with its form already validated ({@code PaymentPolicy}). The service checks balance, dates and version.
+ * {@code amount} is what lowers the balance, including what the customer withheld; the money that comes in is the rest.
  */
 public record RegisterPaymentCommand(
     long companyId,
@@ -30,7 +30,7 @@ public record RegisterPaymentCommand(
         itbisWithheld = itbisWithheld == null ? BigDecimal.ZERO : itbisWithheld;
     }
 
-    /** Sin retenciones. */
+    /** Without withholdings. */
     public RegisterPaymentCommand(long companyId, UUID invoiceId, BigDecimal amount, LocalDate paymentDate,
             PaymentMethod method, UUID accountId, String reference, String notes, long invoiceVersion,
             UUID idempotencyKey) {
@@ -42,12 +42,12 @@ public record RegisterPaymentCommand(
         return isrWithheld.add(itbisWithheld);
     }
 
-    /** El cliente entregó solo la constancia de lo que retuvo: no entra dinero, así que no hay medio ni cuenta. */
+    /** The customer only handed over the certificate of what they withheld: no money comes in, so there is no method or account. */
     public boolean onlyWithheld() {
         return amount != null && withheld().signum() > 0 && withheld().compareTo(amount) == 0;
     }
 
-    /** Sin importe, referencia ni notas. */
+    /** No amount, reference or notes. */
     @Override
     public String toString() {
         return "RegisterPaymentCommand[companyId=" + companyId + ", invoiceId=" + invoiceId + ", method=" + method + "]";

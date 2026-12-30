@@ -3,21 +3,21 @@ import { featureFlags } from '@/shared/config/env'
 import { PURCHASE_TYPES, type PurchaseType } from './types'
 
 export type PurchasesAccess = {
-  /** Tipos que la membresía puede ver, crear y editar (vacío si el flag está apagado). */
+  /** Types the membership can see, create and edit (empty if the flag is off). */
   readableTypes: readonly PurchaseType[]
   creatableTypes: readonly PurchaseType[]
   updatableTypes: readonly PurchaseType[]
-  /** Puede ver, crear o editar al menos un tipo. */
+  /** Can see, create or edit at least one type. */
   canRead: boolean
   canCreate: boolean
   canUpdate: boolean
-  /** Permisos aún cargando: no mostrar "Sin acceso" todavía. */
+  /** Permissions still loading: do not show "Sin acceso" yet. */
   isLoading: boolean
 }
 
 /**
- * Único lugar que decide el acceso a compras y gastos. Igual que el backend (docs/purchase-api.md): compras y activos
- * usan `PURCHASES_*`; gastos, `EXPENSES_*`. Solo oculta: purchasing-service autoriza cada operación.
+ * Only place that decides the access to purchases and expenses. Same as the backend (docs/purchase-api.md): purchases
+ * and assets use `PURCHASES_*`; expenses, `EXPENSES_*`. It only hides: purchasing-service authorizes each operation.
  */
 export function usePurchasesAccess(): PurchasesAccess {
   const purchases = {
@@ -26,7 +26,7 @@ export function usePurchasesAccess(): PurchasesAccess {
   const expenses = {
     read: usePermission('EXPENSES_READ'), create: usePermission('EXPENSES_CREATE'), update: usePermission('EXPENSES_UPDATE'),
   }
-  // Una compra lee cada producto en Catalog Service: sin PRODUCTS_READ no se puede crear ni editar.
+  // A purchase reads each product in Catalog Service: without PRODUCTS_READ it can be neither created nor edited.
   const products = usePermission('PRODUCTS_READ')
   const { isLoading } = useActivePermissions()
   const types = (action: 'read' | 'create' | 'update') => (featureFlags.purchases

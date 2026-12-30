@@ -2,5 +2,5 @@ package com.sanigest.purchasing.dtos;
 
 import com.sanigest.purchasing.entity.PurchaseReception;
 
-/** La recepción registrada y cómo queda la compra. */
+/** The recorded receipt of goods and how the purchase stands. */
 public record ReceptionResult(PurchaseReception reception, PurchaseReceptions detail) {}

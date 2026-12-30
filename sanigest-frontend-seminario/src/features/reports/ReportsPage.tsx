@@ -37,7 +37,7 @@ const REPORT_608_PATH = '/reports/608'
 const REPORT_IT1_PATH = '/reports/it1'
 const FRESH = { refetchOnMountOrArgChange: true } as const
 
-/** Detrás de VITE_FEATURE_REPORTS ("Página no encontrada") y de `REPORTS_READ` y `FINANCE_READ` ("Sin acceso"). */
+/** Behind VITE_FEATURE_REPORTS ("Página no encontrada") and `REPORTS_READ` and `FINANCE_READ` ("Sin acceso"). */
 function ReportsGuard({ children }: { children: ReactNode }) {
   const { canRead, isLoading } = useReportsAccess()
   if (!featureFlags.reports) return <NotFoundPage />
@@ -52,7 +52,7 @@ type Report = {
   rows?: readonly StatementRow[]
   indicators: readonly { label: string; value?: string }[]
   query: { error?: unknown; isFetching: boolean; refetch: () => unknown }
-  /** Avisos y criterios del reporte, bajo la tabla. */
+  /** The report's notices and criteria, below the table. */
   children?: ReactNode
 }
 
@@ -66,8 +66,8 @@ function ReportView({ title, fileName, range, rows, indicators, query, children 
       </Alert>
     )
   }
-  // Al cambiar de período se espera al nuevo (`currentData`): un reporte nunca muestra cifras de otras fechas. Al volver al mismo
-  // período se ve lo último mientras se actualiza, en vez de vaciar la pantalla.
+  // When the period changes it waits for the new one (`currentData`): a report never shows figures from other dates. On returning
+  // to the same period the last thing is seen while it updates, instead of emptying the screen.
   if (!rows) return <Spinner />
   return (
     <>
@@ -161,7 +161,7 @@ function ReportsPage() {
     <div className={styles.page}>
       <PageHeader title={REPORTS_TITLE} description={t('pageDescription')} />
       {hasRange && <RangeToolbar {...params} fiscalYearStartMonth={fiscalYearStartMonth} />}
-      {/* Las pestañas conservan el período. */}
+      {/* The tabs keep the period. */}
       <Tabs label={REPORTS_TITLE} items={[
         { to: `${INCOME_PATH}${search}`, label: INCOME_STATEMENT, active: hasRange && !isCashFlow },
         { to: `${CASH_FLOW_PATH}${search}`, label: CASH_FLOW, active: isCashFlow },
@@ -190,25 +190,25 @@ export function ReportsRoute() {
   return <ReportsGuard><ReportsPage /></ReportsGuard>
 }
 
-/** El 606 usa además las compras y los gastos: `PURCHASES_READ` y `EXPENSES_READ`. */
+/** The 606 also uses purchases and expenses: `PURCHASES_READ` and `EXPENSES_READ`. */
 export function Report606Route() {
   const { canRead, canRead606 } = useReportsAccess()
   return <ReportsGuard>{canRead && !canRead606 ? <NoAccessPage /> : <ReportsPage />}</ReportsGuard>
 }
 
-/** El 607 y el 608 usan además las ventas y los cobros: `INVOICES_READ` y `PAYMENTS_READ`. */
+/** The 607 and the 608 also use sales and collections: `INVOICES_READ` and `PAYMENTS_READ`. */
 export function SalesFormatRoute() {
   const { canRead, canReadSalesFormats } = useReportsAccess()
   return <ReportsGuard>{canRead && !canReadSalesFormats ? <NoAccessPage /> : <ReportsPage />}</ReportsGuard>
 }
 
-/** El IT-1 junta las ventas y las compras: los permisos del 606 y del 607. */
+/** The IT-1 puts sales and purchases together: the permissions of the 606 and of the 607. */
 export function It1Route() {
   const { canRead, canReadIt1 } = useReportsAccess()
   return <ReportsGuard>{canRead && !canReadIt1 ? <NoAccessPage /> : <ReportsPage />}</ReportsGuard>
 }
 
 export function ReportsIndexRoute() {
-  // Sin nada debajo, la pantalla quedaría en blanco hasta que termina la redirección.
+  // With nothing below, the screen would stay blank until the redirect finishes.
   return <><Navigate to={INCOME_PATH} replace /><ReportsRoute /></>
 }

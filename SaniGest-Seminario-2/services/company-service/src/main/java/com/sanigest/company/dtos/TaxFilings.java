@@ -10,16 +10,16 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 /**
- * Lo que la empresa marcó como presentado a la DGII en un mes.
+ * What the company marked as filed with the DGII in a month.
  *
- * @param filings los vigentes, a lo sumo uno por formato
- * @param events  historial del mes, los más recientes primero
+ * @param filings the current ones, at most one per form
+ * @param events  the month's history, the most recent first
  */
 public record TaxFilings(Long companyId, YearMonth month, List<Event> filings, List<Event> events) {
 
     /**
-     * @param filedOn   {@code null} si se quitó la marca
-     * @param actorName {@code null} si no se pudo obtener de User Service
+     * @param filedOn   {@code null} if the mark was removed
+     * @param actorName {@code null} if it could not be obtained from User Service
      */
     public record Event(TaxForm form, LocalDate filedOn, UUID actorId, String actorName, Instant occurredAt) {
 

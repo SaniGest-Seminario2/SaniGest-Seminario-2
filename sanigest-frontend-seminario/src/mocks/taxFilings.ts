@@ -4,10 +4,10 @@ import { apiBaseUrl } from '@/shared/config/env'
 import { todayIso } from '@/shared/lib/businessDate'
 import { companyOf, maskedConflict, MOCK_LATENCY_MS, respond } from './support'
 
-/** Backend simulado de las declaraciones presentadas (docs/tax-filings.md del backend). */
+/** Simulated filed returns backend (the backend's docs/tax-filings.md). */
 export function createTaxFilingHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
   const base = `${apiBaseUrl}/companies/:companyId/tax-filings`
-  /** Los más recientes primero, por empresa y mes. */
+  /** The most recent first, per company and month. */
   const states = new Map<string, TaxFilingEvent[]>()
   const eventsOf = (companyId: number, month: string) => states.get(`${companyId}/${month}`) ?? []
   const view = (companyId: number, month: string): TaxFilings => {

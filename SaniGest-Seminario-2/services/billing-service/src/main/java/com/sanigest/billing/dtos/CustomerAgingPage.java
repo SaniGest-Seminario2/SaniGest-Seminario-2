@@ -2,5 +2,5 @@ package com.sanigest.billing.dtos;
 
 import java.time.LocalDate;
 
-/** Página de la antigüedad de saldos por cliente, más el total de todos y el "hoy" con que se calculó. */
+/** Page of the aging of balances per customer, plus the total of all of them and the "today" it was calculated with. */
 public record CustomerAgingPage(PageResult<CustomerAging> page, AgingBalances totals, LocalDate asOf) {}

@@ -21,14 +21,14 @@ type InvitationItemProps = {
   onResult: (notice: InvitationNotice) => void
 }
 
-/** Una invitación pendiente con sus acciones. La usan "Mis invitaciones" y la bienvenida. */
+/** A pending invitation with its actions. "Mis invitaciones" and the welcome page use it. */
 export function InvitationItem({ invitation, onResult }: InvitationItemProps) {
   const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)
   const [decline, { isLoading }] = useDeclineInvitationMutation()
 
-  // Aceptar pasa por la misma página que el enlace del correo (consentimiento, errores y resultado), pero sin token: el
-  // backend autoriza con el correo verificado.
+  // Accepting goes through the same page as the email's link (consent, errors and result), but without a token: the
+  // backend authorizes with the verified email.
   function accept() {
     navigate(ACCEPT_PATH, { state: { invitation: { invitationId: invitation.invitationId } } })
   }

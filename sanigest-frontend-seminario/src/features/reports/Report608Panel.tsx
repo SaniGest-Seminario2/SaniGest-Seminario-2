@@ -38,7 +38,7 @@ const COLUMNS: readonly Column<Range608>[] = [
   { key: 'reason', header: doc('reason'), render: (r) => r.reason },
 ]
 
-/** Requiere también `INVOICES_READ` y `PAYMENTS_READ`. */
+/** It also requires `INVOICES_READ` and `PAYMENTS_READ`. */
 export function Report608Panel({ companyId }: { companyId: number }) {
   const [month, selectMonth] = useReportMonth()
   const query = useGetReport608Query({ companyId, month }, { refetchOnMountOrArgChange: true })

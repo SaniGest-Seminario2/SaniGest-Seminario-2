@@ -9,7 +9,7 @@ const t = translator('invoices')
 
 const WARN_FROM = 0.8
 
-/** Avisa antes de llegar al límite de facturas del plan, para que no sorprenda a mitad de una venta. */
+/** Gives notice before reaching the plan's invoice limit, so that it does not come as a surprise in the middle of a sale. */
 export function InvoiceQuotaNotice({ companyId }: { companyId: number }) {
   const canRead = usePermission('SALES_READ')
   const canSeePlans = usePermission('SUBSCRIPTION_READ')

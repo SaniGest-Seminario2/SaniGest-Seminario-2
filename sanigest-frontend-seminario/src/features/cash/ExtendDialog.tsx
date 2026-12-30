@@ -16,16 +16,16 @@ import { translator } from '@/shared/i18n'
 const common = translator('common')
 const t = translator('cash')
 
-/** Un turno con vencimiento. */
+/** A shift with an expiry. */
 export type ExpiringSession = CashSession & { expiresAt: string }
 type Props = {
-  /** `null` = cerrado. */
+  /** `null` = closed. */
   session: ExpiringSession | null
   onClose: () => void
   onExtended: (session: CashSession) => void
 }
 
-/** Suma horas al turno antes de que venza. */
+/** Adds hours to the shift before it expires. */
 export function ExtendDialog({ session, onClose, onExtended }: Props) {
   const [busy, setBusy] = useState(false)
   return (
@@ -54,7 +54,7 @@ function ExtendForm({ session, onClose, onExtended, onBusy }: FormProps) {
       if (result.data) onExtended(result.data)
       else if (isUncertainWrite(result.error)) setNotice(EXTEND_UNCERTAIN)
       else if (isApiError(result.error) && result.error.status === 409) {
-        // Si ya venció o se cerró, la relectura cierra este diálogo y la página lo explica.
+        // If it already expired or was closed, reading it again closes this dialog and the page explains it.
         setNotice(SESSION_CHANGED)
         await refetch()
       } else setNotice(getErrorMessage(result.error))

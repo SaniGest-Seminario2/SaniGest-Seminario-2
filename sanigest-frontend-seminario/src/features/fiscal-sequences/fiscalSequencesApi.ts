@@ -13,14 +13,14 @@ export const fiscalSequencesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['FiscalSequence'],
     }),
-    /** Anula números sin usar. No se deshace. */
+    /** Voids unused numbers. It cannot be undone. */
     voidFiscalRange: build.mutation<FiscalSequences, { companyId: number; series: FiscalSeries; body: VoidRequest }>({
       query: ({ companyId, series, body }) => ({
         url: companyPath(companyId, `/fiscal-sequences/${series}/voids`), method: 'POST', body,
       }),
       invalidatesTags: ['FiscalSequence'],
     }),
-    /** Solo una anulación rechazada por la DGII (409 si no). */
+    /** Only a void rejected by the DGII (409 otherwise). */
     resendFiscalVoid: build.mutation<FiscalSequences, { companyId: number; id: string }>({
       query: ({ companyId, id }) => ({
         url: companyPath(companyId, `/fiscal-sequences/voids/${encodeURIComponent(id)}/resend`), method: 'POST',

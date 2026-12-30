@@ -92,13 +92,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * §38: flujo completo Company Service → Outbox → Kafka → Inbox → Notification → Delivery Worker → Mailpit, sin
- * endpoints de prueba. Company corre en esta JVM con su caso de uso y su Outbox Publisher reales; Notification Service
- * corre desde su imagen Docker real con {@code config-data/notification-service.yml}, el worker habilitado y como único
- * SMTP un Mailpit efímero de la red de la prueba (alias {@code mailpit}, sin relay, sin puertos SMTP publicados).
- * Destinatario ficticio de example.com; clave de cifrado SOLO DE PRUEBA.
+ * §38: full flow Company Service → Outbox → Kafka → Inbox → Notification → Delivery Worker → Mailpit, without test
+ * endpoints. Company runs in this JVM with its real use case and Outbox Publisher; Notification Service runs from its
+ * real Docker image with {@code config-data/notification-service.yml}, the worker enabled and, as its only SMTP, an
+ * ephemeral Mailpit on the test's network (alias {@code mailpit}, no relay, no published SMTP ports).
+ * Dummy recipient at example.com; encryption key for TESTS ONLY.
  * <p>
- * Requiere la imagen construida: {@code docker compose build notification-service} y ejecutar con
+ * It requires the built image: {@code docker compose build notification-service} and running with
  * {@code -Dsanigest.e2e.notification-image=sanigest-seminario-2-notification-service:latest}.
  */
 @Testcontainers
@@ -130,7 +130,7 @@ class CompanyInvitationDeliveryE2ETest {
         InvitationOutboxTestSupport.TEST_KEY_PROPERTY.indexOf('=') + 1);
     static final String TEST_KEY_ID = InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY.substring(
         InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY.indexOf('=') + 1);
-    /** Generada en cada ejecución: no hay credenciales versionadas. */
+    /** Generated on each run: there are no versioned credentials. */
     static final String NOTIFICATION_DB_PASSWORD = UUID.randomUUID().toString();
 
     static final Network NETWORK = Network.newNetwork();
@@ -149,7 +149,7 @@ class CompanyInvitationDeliveryE2ETest {
         .withDatabaseName("sanigest_notification").withUsername("notification_service")
         .withPassword(NOTIFICATION_DB_PASSWORD);
 
-    /** Solo se publica al host la API/UI (8025) para inspeccionar; el SMTP (1025) solo es accesible en la red. */
+    /** Only the API/UI (8025) is published to the host for inspection; the SMTP (1025) is only reachable on the network. */
     @Container
     static final GenericContainer<?> MAILPIT = new GenericContainer<>("axllent/mailpit:latest")
         .withNetwork(NETWORK).withNetworkAliases("mailpit")
@@ -184,7 +184,7 @@ class CompanyInvitationDeliveryE2ETest {
             .withEnv("NOTIFICATION_DB_PASSWORD", NOTIFICATION_DB_PASSWORD)
             .withEnv("KAFKA_BOOTSTRAP_SERVERS", "kafka:19092")
             .withEnv("COMPANY_INVITATION_DELIVERY_TOPIC", TOPIC)
-            // Único SMTP: el Mailpit efímero de esta red (permitido por allowed-smtp-hosts en modo CAPTURE).
+            // Only SMTP: this network's ephemeral Mailpit (allowed by allowed-smtp-hosts in CAPTURE mode).
             .withEnv("NOTIFICATION_MAIL_ENABLED", "true")
             .withEnv("NOTIFICATION_SMTP_HOST", "mailpit")
             .withEnv("NOTIFICATION_DELIVERY_ENABLED", "true")
@@ -229,7 +229,7 @@ class CompanyInvitationDeliveryE2ETest {
     @Autowired private com.sanigest.company.service.InvitationDeliveryOutbox deliveryOutbox;
     @Autowired private org.springframework.transaction.support.TransactionTemplate tx;
 
-    // Primero: comprueba offsets absolutos del topic.
+    // First: it checks absolute offsets of the topic.
     @Test
     @org.junit.jupiter.api.Order(1)
     void invitationIsDeliveredFromCompanyServiceToMailpitExactlyOnce() throws Exception {
@@ -240,13 +240,13 @@ class CompanyInvitationDeliveryE2ETest {
             "Santo Domingo Este", "DOP", "Calle principal 1", UUID.randomUUID()));
         memberships.saveAndFlush(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
 
-        // 1. Caso de uso real de Company Service: invitación + OutboxEvent en la misma transacción.
+        // 1. Company Service's real use case: invitation + OutboxEvent in the same transaction.
         CreatedCompanyInvitation invitation = invitations.createInvitation(
             new CreateCompanyInvitationCommand(company.getId(), RECIPIENT, CompanyRole.CASHIER), owner);
         UUID eventId = jdbc.queryForObject("SELECT id FROM outbox_events WHERE aggregate_id = ?", UUID.class,
             invitation.invitationId().toString());
 
-        // 2. Outbox Publisher real → Kafka.
+        // 2. Real Outbox Publisher → Kafka.
         publisher.publishAvailableEvents();
         await("OutboxEvent PUBLISHED", () -> "PUBLISHED".equals(
             jdbc.queryForObject("SELECT status FROM outbox_events WHERE id = ?", String.class, eventId))
@@ -266,7 +266,7 @@ class CompanyInvitationDeliveryE2ETest {
         assertEquals("0", notificationQuery("SELECT count(*) FROM notification_payloads WHERE protected_data IS NOT NULL"),
             "material cifrado eliminado tras la aceptación SMTP");
 
-        // 5. Mailpit capturó exactamente un correo para el destinatario, con el Message-ID registrado.
+        // 5. Mailpit captured exactly one email for the recipient, with the recorded Message-ID.
         List<JsonNode> captured = awaitMessages(1);
         JsonNode summary = captured.get(0);
         assertEquals(smtpMessageId, "<" + summary.get("MessageID").asText() + ">");
@@ -279,7 +279,7 @@ class CompanyInvitationDeliveryE2ETest {
         assertTrue(text.contains("Cajero") && html.contains("Cajero"));
         assertTrue(text.contains("invitationId=" + invitation.invitationId()), "enlace con la invitación");
 
-        // 6. El token del enlace corresponde al hash guardado por Company Service.
+        // 6. The link's token corresponds to the hash stored by Company Service.
         var matcher = TOKEN_IN_LINK.matcher(text);
         assertTrue(matcher.find(), "enlace con token");
         String linkToken = URLDecoder.decode(matcher.group(1), StandardCharsets.US_ASCII);
@@ -287,21 +287,21 @@ class CompanyInvitationDeliveryE2ETest {
             invitation.invitationId());
         assertTrue(tokens.matches(linkToken, storedHash), "el enlace enviado valida contra el tokenHash");
 
-        // 7. Company Service intacto: la invitación sigue PENDING (SENT ≠ aceptada) y no hay membresías nuevas.
+        // 7. Company Service intact: the invitation is still PENDING (SENT ≠ accepted) and there are no new memberships.
         assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM company_invitations WHERE id = ?", String.class,
             invitation.invitationId()));
         assertEquals(1, memberships.count(), "solo la membresía OWNER previa");
 
-        // 8. Reentrega del mismo registro Kafka (clave, valor y cabeceras idénticos): DUPLICATE, sin otro correo.
+        // 8. Redelivery of the same Kafka record (identical key, value and headers): DUPLICATE, without another email.
         replayPublishedRecord(eventId);
         await("reentrega consumida por Notification Service", () -> committedOffsets() >= 2);
-        TimeUnit.SECONDS.sleep(3); // varias rondas del worker
+        TimeUnit.SECONDS.sleep(3); // several worker rounds
         assertEquals("1", notificationQuery("SELECT count(*) FROM notifications"));
         assertEquals("1", notificationQuery("SELECT count(*) FROM inbox_events"));
         assertEquals("SENT", notificationQuery("SELECT status" + where));
         assertEquals(1, messagesTo(RECIPIENT).size(), "un único correo capturado");
 
-        // 9. Secretos fuera de la base de Notification y de sus logs.
+        // 9. Secrets absent from Notification's database and logs.
         assertEquals("0", notificationQuery("""
             SELECT (SELECT count(*) FROM inbox_events t WHERE t::text LIKE '%%%1$s%%')
                  + (SELECT count(*) FROM notifications t WHERE t::text LIKE '%%%1$s%%')
@@ -314,7 +314,7 @@ class CompanyInvitationDeliveryE2ETest {
         assertFalse(logs.contains("DEBUG SMTP"), "sin depuración de Jakarta Mail");
     }
 
-    /** Lee el registro publicado por el Outbox y lo vuelve a producir idéntico (simula una reentrega de Kafka). */
+    /** Reads the record published by the Outbox and produces it again identically (it simulates a Kafka redelivery). */
     private void replayPublishedRecord(UUID eventId) throws Exception {
         Map<String, Object> consumerProps = Map.of(
             ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers(),
@@ -344,9 +344,9 @@ class CompanyInvitationDeliveryE2ETest {
     }
 
     /**
-     * Obsolescencia de punta a punta y fuera de orden: la invitación se revoca (estado terminal + cierre en el outbox,
-     * como InvitationManagementService.revoke) y el cierre llega a Notification Service ANTES que el evento de entrega.
-     * La entrega nace CANCELLED, sin guardar el token, y ningún correo llega a Mailpit.
+     * End-to-end, out-of-order obsolescence: the invitation is revoked (terminal status + closing in the outbox, like
+     * InvitationManagementService.revoke) and the closing reaches Notification Service BEFORE the delivery event.
+     * The delivery is born CANCELLED, without storing the token, and no email reaches Mailpit.
      */
     @Test
     @org.junit.jupiter.api.Order(2)
@@ -369,7 +369,7 @@ class CompanyInvitationDeliveryE2ETest {
                 com.sanigest.contract.company.event.CompanyInvitationClosedEvent.Reason.REVOKED, now);
         });
 
-        // Orden inverso forzado: se retiene la entrega y se publica primero el cierre.
+        // Forced reverse order: the delivery is held back and the closing is published first.
         String delivery = "WHERE aggregate_id = ? AND event_type = 'company.invitation.created'";
         jdbc.update("UPDATE outbox_events SET next_attempt_at = now() + interval '1 hour' " + delivery,
             invitationId.toString());
@@ -386,11 +386,11 @@ class CompanyInvitationDeliveryE2ETest {
         assertEquals("INVITATION_CLOSED", notificationQuery("SELECT last_error_code" + byInvitation));
         assertEquals("0", notificationQuery("SELECT count(*) FROM notification_payloads p JOIN notifications n "
             + "ON n.id = p.notification_id WHERE n.reference_id = '" + invitationId + "'"), "sin token guardado");
-        Thread.sleep(3_000); // varios ciclos del worker (poll 500 ms)
+        Thread.sleep(3_000); // several worker cycles (poll 500 ms)
         assertTrue(messagesTo(recipient).isEmpty(), "ningún correo para una invitación cerrada");
     }
 
-    /** Suma de offsets confirmados por el grupo de Notification Service (el topic solo recibe los 2 registros). */
+    /** Sum of offsets committed by Notification Service's group (the topic only receives the 2 records). */
     private static long committedOffsets() throws Exception {
         try (var admin = AdminClient.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers()))) {
             return admin.listConsumerGroupOffsets(NOTIFICATION_GROUP).partitionsToOffsetAndMetadata().get(30, TimeUnit.SECONDS)

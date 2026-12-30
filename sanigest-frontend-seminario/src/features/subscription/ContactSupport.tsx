@@ -12,7 +12,7 @@ const common = translator('common')
 const MESSAGE_MIN = 10
 const MESSAGE_MAX = 1000
 
-/** Botón y formulario para escribir a SaniGest, que responde al correo de quien escribe. */
+/** Button and form to write to SaniGest, which replies to the email of whoever writes. */
 export function ContactSupport({ companyId }: { companyId: number }) {
   const { data: me } = useGetMeQuery()
   const [send, { error, isLoading, isSuccess, reset }] = useContactSupportMutation()

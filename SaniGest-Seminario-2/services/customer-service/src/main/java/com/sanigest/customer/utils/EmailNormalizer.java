@@ -2,7 +2,7 @@ package com.sanigest.customer.utils;
 
 import java.util.Locale;
 
-/** Forma canónica de un correo para guardarlo y compararlo (strip + minúsculas con {@link Locale#ROOT}). */
+/** Canonical form of an email for storing and comparing it (strip + lowercase with {@link Locale#ROOT}). */
 public final class EmailNormalizer {
 
     private EmailNormalizer() {}

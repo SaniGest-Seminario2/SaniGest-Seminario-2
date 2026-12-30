@@ -48,8 +48,8 @@ import com.sanigest.notification.dtos.KafkaRecordMetadata;
 import com.sanigest.notification.service.RejectedMessageService;
 
 /**
- * Consumidor con {@link InboxEventService} y cuarentena simulados. Los casos de confirmación de offsets usan la
- * suscripción real de kafka-messaging sobre un {@link MockConsumer}.
+ * Consumer with a mock {@link InboxEventService} and quarantine. The offset commit cases use kafka-messaging's
+ * real subscription on top of a {@link MockConsumer}.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class CompanyInvitationKafkaConsumerTest {
@@ -87,7 +87,7 @@ class CompanyInvitationKafkaConsumerTest {
         return registry.find(name).counters().stream().mapToDouble(c -> c.count()).sum();
     }
 
-    // ---------- Contrato del handler: devolver = resuelto de forma durable; lanzar = sin commit ----------
+    // ---------- Handler's contract: return = durably resolved; throw = no commit ----------
 
     // 1, 12
     @Test
@@ -208,7 +208,7 @@ class CompanyInvitationKafkaConsumerTest {
         }
     }
 
-    // ---------- Ciclo de vida ----------
+    // ---------- Life cycle ----------
 
     // 11
     @Test
@@ -232,9 +232,9 @@ class CompanyInvitationKafkaConsumerTest {
             new InboxMetrics(registry), TOPIC, FAST, Clock.systemUTC()));
     }
 
-    // ---------- Confirmación real de offsets (kafka-messaging + MockConsumer) ----------
+    // ---------- Real offset commits (kafka-messaging + MockConsumer) ----------
 
-    /** MockConsumer que registra cada commit y, en el momento del commit, si la transacción ya había terminado. */
+    /** MockConsumer that records each commit and, at the time of the commit, whether the transaction had already finished. */
     static final class RecordingConsumer extends MockConsumer<String, String> {
         final List<Long> commits = new CopyOnWriteArrayList<>();
         volatile boolean transactionFinished;
@@ -313,7 +313,7 @@ class CompanyInvitationKafkaConsumerTest {
         verifyNoInteractions(quarantine);
     }
 
-    // 6 (durabilidad antes del commit), 15
+    // 6 (durability before the commit), 15
     @Test
     void invalidMessageIsCommittedOnlyAfterQuarantineAndLaterOffsetWaitsForEarlierOne() throws Exception {
         var mock = startReal();

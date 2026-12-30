@@ -19,8 +19,9 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 /**
- * Identidad y autorización, fuera de la transacción. Ver exige {@code PURCHASES_READ}; responder y simular,
- * {@code PURCHASES_CREATE}. Registrar la compra es un alta normal ({@link PurchaseFacade}), con el permiso de su tipo.
+ * Identity and authorization, outside the transaction. Viewing requires {@code PURCHASES_READ}; responding and
+ * simulating, {@code PURCHASES_CREATE}. Registering the purchase is a normal creation ({@link PurchaseFacade}), with
+ * its type's permission.
  */
 @Component
 public class ReceivedInvoiceFacade {
@@ -52,7 +53,7 @@ public class ReceivedInvoiceFacade {
         return service.get(companyId, id);
     }
 
-    /** @param rejection motivo del rechazo; {@code null} si se aprueba */
+    /** @param rejection reason for the rejection; {@code null} if it is approved */
     public ReceivedInvoiceView respond(long companyId, UUID id, String rejection, String authorization) {
         var actor = currentUser.resolve(authorization);
         permissions.requirePermission(companyId, PurchasingPermission.PURCHASES_CREATE.name(), authorization);
@@ -61,9 +62,9 @@ public class ReceivedInvoiceFacade {
     }
 
     /**
-     * Hace llegar una factura inventada. Solo con el proveedor simulado.
+     * Makes a made-up invoice arrive. Only with the simulated provider.
      *
-     * @param supplierId quien la emite; {@code null} para un emisor que no está registrado
+     * @param supplierId who issues it; {@code null} for an issuer that is not registered
      */
     public ReceivedInvoiceView simulate(long companyId, UUID supplierId, SimulatedInvoiceKind kind,
             String authorization) {

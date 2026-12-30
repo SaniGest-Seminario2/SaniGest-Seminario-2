@@ -1,6 +1,6 @@
 name: CI
 
-# Compila y prueba lo que cambia. Los demás workflows están descritos en SaniGest-Seminario-2/docs/ci.md.
+# Compiles and tests what changes. The other workflows are described in SaniGest-Seminario-2/docs/ci.md.
 on:
   pull_request:
     branches: [main, release-dev]
@@ -20,11 +20,11 @@ env:
   PY_COLORS: "1"
   MAVEN_ARGS: -B -ntp -Dstyle.color=always
 
-# La protección de la rama main exige nombres exactos de job ("Syntax and compilation", "Unit tests"...): no
-# renombrarlos ni moverlos a un workflow reutilizable (GitHub les antepondría el nombre del job que lo llama).
+# The protection of the main branch requires exact job names ("Syntax and compilation", "Unit tests"...): do
+# not rename them or move them to a reusable workflow (GitHub would prepend the name of the calling job).
 #
-# Un job omitido cuenta como superado para la protección de rama. Por eso las condiciones son "!= 'false'": si
-# "Changes" falla, su salida está vacía y se ejecuta todo.
+# A skipped job counts as passed for branch protection. That is why the conditions are "!= 'false'": if
+# "Changes" fails, its output is empty and everything runs.
 jobs:
   changes:
     name: Changes
@@ -65,8 +65,8 @@ jobs:
         working-directory: SaniGest-Seminario-2
         run: mvn -U test-compile
 
-  # Las pruebas de Java se reparten en grupos paralelos: los tres servicios más lentos y todo lo demás. El último grupo
-  # se define por exclusión, así que un módulo nuevo del pom.xml queda incluido sin tocar este archivo.
+  # The Java tests are split into parallel groups: the three slowest services and everything else. The last group is
+  # defined by exclusion, so a new module in pom.xml is included without touching this file.
   test-group:
     name: Tests (${{ matrix.name }})
     needs: [changes, syntax]
@@ -76,8 +76,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # images: las que usan las pruebas de cada grupo, con la versión fijada en ellas. Si falta alguna,
-        # Testcontainers la descarga por su cuenta (sin reintentos).
+        # images: the ones each group's tests use, with the version pinned in them. If one is missing,
+        # Testcontainers downloads it on its own (without retries).
         include:
           - name: company
             modules: services/company-service
@@ -113,7 +113,7 @@ jobs:
           read -ra images <<< "$IMAGES"
           bash ../.github/scripts/pull-images.sh testcontainers/ryuk:0.14.0 "${images[@]}"
 
-      # Las librerías del repositorio se instalan sin repetir sus pruebas: las ejecuta el grupo "rest".
+      # The repository's libraries are installed without repeating their tests: the "rest" group runs them.
       - name: Preparar las librerías internas
         if: ${{ !startsWith(matrix.modules, '!') }}
         run: mvn -U -T1C install -DskipTests -pl "$MODULES" -am
@@ -136,7 +136,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Resultado único de los grupos anteriores, con el nombre que exige la protección de rama.
+  # Single result for the groups above, with the name that branch protection requires.
   unit-tests:
     name: Unit tests
     needs: [changes, syntax, test-group]
@@ -195,7 +195,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Sin clave de la API de IA: el modelo se simula.
+      # No AI API key: the model is simulated.
       - name: Revisar y probar
         uses: ./.github/actions/python-service
         with:
@@ -229,7 +229,7 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # --pretty: tsc no usa color por su cuenta fuera de una terminal.
+      # --pretty: tsc does not use color on its own outside a terminal.
       - name: Comprobar los tipos
         run: npm run typecheck -- --pretty
 

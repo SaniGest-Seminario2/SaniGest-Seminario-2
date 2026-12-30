@@ -31,16 +31,16 @@ const options = <T extends string>(values: readonly T[], labels: Readonly<Record
 
 type ProductFormProps = {
   companyId: number
-  /** Artículo que se edita; sin él, es un alta. */
+  /** Item being edited; without it, it is a creation. */
   product?: ProductDetail
-  /** Guarda y resuelve sus errores: los de campo con `setError` y los generales en `notice`. */
+  /** Saves and resolves its errors: the field ones with `setError` and the general ones in `notice`. */
   onSubmit: (values: ProductFormOutput, setError: UseFormSetError<ProductFormInput>) => Promise<void>
-  /** Sale del formulario; si hay cambios, `UnsavedChangesDialog` intercepta la navegación y pide confirmación. */
+  /** Leaves the form; if there are changes, `UnsavedChangesDialog` intercepts the navigation and asks for confirmation. */
   onCancel: () => void
   notice?: ReactNode
 }
 
-/** `#editor-articulo` de la maqueta: los mismos campos y reglas para el alta y la edición. */
+/** `#editor-articulo` of the mockup: the same fields and rules for creation and edit. */
 export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: ProductFormProps) {
   const quantityDecimals = useQuantityDecimals(companyId)
   const resolver = useMemo(() => zodResolver(productSchema(quantityDecimals)), [quantityDecimals])
@@ -59,7 +59,7 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
   const currentStock = formatQuantity(product?.currentStock ?? '0')
   const hasStock = currentStock !== '0'
 
-  /** Solo en el alta: cada tipo tiene sus categorías y unidades, y un servicio no lleva código de barras ni inventario. */
+  /** Only on creation: each type has its categories and units, and a service has no barcode or inventory. */
   function changeType(next: ProductType) {
     const current = getValues('category')
     const changes: Partial<ProductFormInput> = {
@@ -67,7 +67,7 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
       trackInventory: next === 'PRODUCT',
       barcode: '',
       unit: unitsOf(next)[0],
-      // "Otros" vale para ambos tipos.
+      // "Otros" works for both types.
       category: current !== '' && categoriesOf(next).includes(current) ? current : '',
     }
     for (const [field, value] of Object.entries(changes)) {
@@ -84,14 +84,14 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
 
         <h3>{doc('generalInfo')}</h3>
         <div className={form.grid}>
-          {/* En la edición no se registra: react-hook-form descarta el valor de un control deshabilitado. */}
+          {/* In the edit it is not registered: react-hook-form discards the value of a disabled control. */}
           <SelectField label={t('itemType')} required options={options(PRODUCT_TYPES, PRODUCT_TYPE_LABELS)} error={errors.type?.message}
             {...(product ? { value: type, disabled: true }
               : register('type', { onChange: (event: { target: { value: ProductType } }) => changeType(event.target.value) }))} />
           <TextField label={t('name')} placeholder={t('nameExample')} required autoComplete="off" {...register('name')} error={errors.name?.message} />
           <TextField label="SKU" placeholder={t('skuExample')} autoComplete="off" hint={t('skuHint')} {...register('sku')}
             error={errors.sku?.message} />
-          {/* Con `value`: las opciones cambian con el tipo y el navegador elegiría otra por su cuenta. */}
+          {/* With `value`: the options change with the type and the browser would choose another one on its own. */}
           <SelectField label={common('category')} required {...register('category')} value={category} error={errors.category?.message}
             options={[{ value: '', label: common('selectCategory') }, ...options(categoriesOf(type), PRODUCT_CATEGORY_LABELS)]} />
           {isProduct && (

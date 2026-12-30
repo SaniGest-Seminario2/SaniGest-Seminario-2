@@ -50,14 +50,15 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Cuentas por cobrar y cobros de una empresa. No autentica ni autoriza: reenvía el header {@code Authorization} a
- * Billing Service, que valida el JWT y exige {@code RECEIVABLES_READ} (listado y ficha; el historial de cobros, además
- * {@code PAYMENTS_READ}) o {@code PAYMENTS_CREATE} (registrar un cobro). Aquí solo se valida la forma: tipos JSON,
- * obligatorios, valores de enums y propiedades permitidas. Importes, fechas, saldo y versión los valida el servicio.
- * Ver docs/receivable-api.md.
+ * A company's accounts receivable and collections. It neither authenticates nor authorizes: it forwards the
+ * {@code Authorization} header to Billing Service, which validates the JWT and requires {@code RECEIVABLES_READ} (list
+ * and record; the collection history, also {@code PAYMENTS_READ}) or {@code PAYMENTS_CREATE} (recording a collection).
+ * Only the form is validated here: JSON types, required fields, enum values and allowed properties. The service
+ * validates amounts, dates, balance and version.
+ * See docs/receivable-api.md.
  * <p>
- * El cobro exige {@code Idempotency-Key} (UUID): tras un 504 el cliente puede repetirlo con la misma clave y recibe el
- * cobro ya registrado, sin duplicarlo.
+ * The collection requires {@code Idempotency-Key} (UUID): after a 504 the client can repeat it with the same key and
+ * gets the already recorded collection, without duplicating it.
  */
 @RestController
 @RequestMapping("/companies/{companyId}")
@@ -87,11 +88,11 @@ public class ReceivableGatewayController {
     }
 
     /**
-     * Listado paginado con {@code summary}; exige {@code RECEIVABLES_READ}. Filtros: {@code search}, {@code status}
+     * Paginated list with {@code summary}; it requires {@code RECEIVABLES_READ}. Filters: {@code search}, {@code status}
      * (PENDING, PARTIAL, PAID, OVERDUE), {@code aging} (CURRENT, D1_30, D31_60, D61_90, D90_PLUS), {@code customerId},
-     * {@code from}/{@code to} (AAAA-MM-DD sobre el vencimiento), {@code includePaid} y {@code sort} ({@code dueDate} por
-     * defecto, {@code -dueDate} o {@code -balance}). Sin {@code status}, las pagadas se excluyen salvo con
-     * {@code includePaid=true}. Lectura sin efectos: segura de reintentar.
+     * {@code from}/{@code to} (YYYY-MM-DD on the due date), {@code includePaid} and {@code sort} ({@code dueDate} by
+     * default, {@code -dueDate} or {@code -balance}). Without {@code status}, paid ones are excluded unless
+     * {@code includePaid=true}. Read without effects: safe to retry.
      */
     @GetMapping("/receivables")
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -139,8 +140,8 @@ public class ReceivableGatewayController {
     }
 
     /**
-     * Antigüedad de saldos: una fila por cliente con saldo, de mayor a menor, y el total en {@code summary}; exige
-     * {@code RECEIVABLES_READ}. Segura de reintentar.
+     * Aging of balances: one row per customer with a balance, from highest to lowest, and the total in
+     * {@code summary}; it requires {@code RECEIVABLES_READ}. Safe to retry.
      */
     @GetMapping("/receivables/by-customer")
     public Mono<ResponseEntity<ApiResponse<?>>> byCustomer(@PathVariable("companyId") String companyId,
@@ -165,9 +166,10 @@ public class ReceivableGatewayController {
     }
 
     /**
-     * Saldo pendiente de los clientes de {@code customerIds} (UUID separados por comas, entre 1 y 100); exige
-     * {@code RECEIVABLES_READ}. Es la columna "Balance pendiente" del listado de clientes: Customer Service no conoce las
-     * facturas. Un cliente sin deuda, o que no existe en la empresa, llega con {@code "0.00"}. Segura de reintentar.
+     * Outstanding balance of the customers in {@code customerIds} (UUIDs separated by commas, between 1 and 100); it
+     * requires {@code RECEIVABLES_READ}. It is the "Balance pendiente" column of the customer list: Customer Service does
+     * not know the invoices. A customer without debt, or who does not exist in the company, comes with {@code "0.00"}.
+     * Safe to retry.
      */
     @GetMapping("/receivables/customer-balances")
     public Mono<ResponseEntity<ApiResponse<?>>> customerBalances(@PathVariable("companyId") String companyId,
@@ -192,8 +194,8 @@ public class ReceivableGatewayController {
     }
 
     /**
-     * Ficha con {@code invoiceVersion} y el historial de cobros; exige {@code RECEIVABLES_READ}. 404 si la factura no
-     * existe, es un borrador, es de contado o el id no es un UUID. Segura de reintentar.
+     * Record with {@code invoiceVersion} and the collection history; it requires {@code RECEIVABLES_READ}. 404 if the
+     * invoice does not exist, is a draft, is cash or the id is not a UUID. Safe to retry.
      */
     @GetMapping("/receivables/{invoiceId}")
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
@@ -215,10 +217,11 @@ public class ReceivableGatewayController {
     }
 
     /**
-     * Registra un cobro de la factura; exige {@code PAYMENTS_CREATE}. Responde 201 con el recibo y el nuevo saldo,
-     * también cuando la clave ya se había usado (es el mismo cobro). 409 si la factura ya está pagada o si
-     * {@code invoiceVersion} no es la vigente. {@code isrWithheld} e {@code itbisWithheld} son lo que retuvo el cliente,
-     * dentro de {@code amount}; si es todo el importe, van sin {@code method} ni {@code account}.
+     * Records a collection of the invoice; it requires {@code PAYMENTS_CREATE}. It answers 201 with the receipt and the
+     * new balance, also when the key had already been used (it is the same collection). 409 if the invoice is already
+     * paid or if {@code invoiceVersion} is not the current one. {@code isrWithheld} and {@code itbisWithheld} are what
+     * the customer withheld, inside {@code amount}; if it is the whole amount, they go without {@code method} or
+     * {@code account}.
      */
     @PostMapping("/invoices/{invoiceId}/payments")
     public Mono<ResponseEntity<ApiResponse<?>>> registerPayment(@PathVariable("companyId") String companyId,
@@ -242,7 +245,8 @@ public class ReceivableGatewayController {
             String paymentDate = shape.requiredText(json, "paymentDate");
             String isrWithheld = shape.optionalText(json, "isrWithheld");
             String itbisWithheld = shape.optionalText(json, "itbisWithheld");
-            // Con retención el cobro puede ser solo la constancia, sin dinero: que falten método y cuenta lo juzga Billing
+            // With a withholding the collection may be only the certificate, without money: Billing judges whether method and
+            // account are missing
             boolean withheld = !isrWithheld.isEmpty() || !itbisWithheld.isEmpty();
             String method = withheld ? shape.optionalText(json, "method") : shape.requiredText(json, "method");
             var request = RegisterPaymentRequest.newBuilder()
@@ -270,9 +274,10 @@ public class ReceivableGatewayController {
     }
 
     /**
-     * Importa un lote de saldos iniciales (Excel leído en el navegador): {@code rows}, entre 1 y 100. Todo o nada; omite
-     * los que ya existen (mismo cliente y número), así que repetirla no duplica. Con {@code validateOnly} solo comprueba.
-     * Exige {@code RECEIVABLES_MANAGE}.
+     * Imports a batch of opening balances (Excel read in the browser): {@code rows}, between 1 and 100. All or nothing;
+     * it skips those that already exist (same customer and number), so repeating it does not duplicate. With
+     * {@code validateOnly} it only checks.
+     * It requires {@code RECEIVABLES_MANAGE}.
      */
     @PostMapping("/receivables/opening-balances/import")
     public Mono<ResponseEntity<ApiResponse<?>>> importOpeningBalances(@PathVariable("companyId") String companyId,
@@ -298,7 +303,7 @@ public class ReceivableGatewayController {
         });
     }
 
-    /** La obligatoriedad la juzga el servicio: así un archivo recibe todos sus errores juntos. */
+    /** The service judges what is required: that way a file gets all its errors together. */
     private static OpeningReceivable openingReceivable(Map<String, Object> row, RequestShape shape) {
         return OpeningReceivable.newBuilder()
             .setCustomerTaxId(shape.optionalText(row, "customerTaxId"))
@@ -312,7 +317,8 @@ public class ReceivableGatewayController {
     }
 
     /**
-     * Borra un saldo inicial sin cobros; exige {@code RECEIVABLES_MANAGE}. 404 si no es un saldo inicial; 409 si ya tiene cobros.
+     * Deletes an opening balance without collections; it requires {@code RECEIVABLES_MANAGE}. 404 if it is not an opening
+     * balance; 409 if it already has collections.
      */
     @DeleteMapping("/receivables/opening-balances/{invoiceId}")
     public Mono<ResponseEntity<ApiResponse<?>>> deleteOpeningBalance(@PathVariable("companyId") String companyId,
@@ -332,9 +338,9 @@ public class ReceivableGatewayController {
     }
 
     /**
-     * Envía al cliente un recordatorio de pago por correo; exige {@code RECEIVABLES_MANAGE} y el plan Pro. Cuerpo:
-     * {@code includeOverdue} (opcional) añade sus demás cuentas vencidas. Uno al día por cuenta: tras un 504, repetirlo no
-     * envía otro correo.
+     * Emails the customer a payment reminder; it requires {@code RECEIVABLES_MANAGE} and the Pro plan. Body:
+     * {@code includeOverdue} (optional) adds their other overdue receivables. One a day per receivable: after a 504,
+     * repeating it does not send another email.
      */
     @PostMapping("/receivables/{invoiceId}/reminders")
     public Mono<ResponseEntity<ApiResponse<?>>> remind(@PathVariable("companyId") String companyId,
@@ -357,7 +363,7 @@ public class ReceivableGatewayController {
         });
     }
 
-    /** Recordatorios de cobro automáticos de la empresa. Exige {@code RECEIVABLES_MANAGE}. */
+    /** The company's automatic payment reminders. It requires {@code RECEIVABLES_MANAGE}. */
     @GetMapping("/receivables/reminder-schedule")
     public Mono<ResponseEntity<ApiResponse<?>>> reminderSchedule(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -373,7 +379,7 @@ public class ReceivableGatewayController {
             HttpStatus.OK, "Recordatorios automáticos obtenidos", ReceivableRestMapper::schedule);
     }
 
-    /** Cuerpo: {@code days}, la lista completa (vacía los desactiva). Activarlos exige el plan Pro. */
+    /** Body: {@code days}, the full list (empty turns them off). Turning them on requires the Pro plan. */
     @PutMapping("/receivables/reminder-schedule")
     public Mono<ResponseEntity<ApiResponse<?>>> updateReminderSchedule(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

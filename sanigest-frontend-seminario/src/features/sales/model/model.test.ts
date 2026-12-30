@@ -4,7 +4,7 @@ import { BOM, collectSales, CSV_MAX_ROWS, escapeCsv, salesCsv } from './csv'
 import { periodOf, periodRange } from './period'
 import type { Sale, SalesPage } from './types'
 
-/** Miércoles 23/12/2026, 11:00 en Santo Domingo. */
+/** Wednesday 23/12/2026, 11:00 in Santo Domingo. */
 const NOW = new Date('2026-12-23T15:00:00Z')
 
 describe('selector rápido de período (America/Santo_Domingo)', () => {

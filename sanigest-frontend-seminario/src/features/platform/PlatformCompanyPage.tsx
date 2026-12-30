@@ -27,12 +27,12 @@ export function PlatformCompanyRoute() {
   return /^[1-9]\d{0,14}$/.test(companyId) ? <PlatformCompanyPage key={companyId} companyId={Number(companyId)} /> : <NotFoundPage />
 }
 
-/** Pide el motivo cada vez que se entra: cada apertura queda en el registro de accesos. */
+/** Asks for the reason each time it is entered: each opening stays in the access log. */
 function PlatformCompanyPage({ companyId }: { companyId: number }) {
   const listPath = listPathFrom(useLocation().state, LIST)
   const [open, { data, error, isLoading }] = useOpenPlatformCompanyMutation()
   const [reason, setReason] = useState('')
-  // Cada acción devuelve la ficha ya cambiada.
+  // Each action returns the record already changed.
   const [changed, setChanged] = useState<PlatformCompanyDetail | null>(null)
   const detail = changed ?? data
   const valid = reason.trim().length >= REASON_MIN

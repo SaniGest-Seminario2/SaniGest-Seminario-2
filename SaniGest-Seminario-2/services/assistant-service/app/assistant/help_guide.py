@@ -1,6 +1,8 @@
-"""Guía corta de uso. Cada artículo exige los permisos de la acción que explica: no se enseña lo que no se puede hacer.
+"""Short user guide. Each article requires the permissions of the action it explains: what cannot be done is not
+taught.
 
-Los nombres de pantallas y botones son los del frontend: al cambiarlos allí, actualizar aquí y en ``english.py``.
+The names of screens and buttons are the frontend's: when changing them there, update them here and in
+``english.py``.
 """
 
 from dataclasses import dataclass

@@ -1,6 +1,6 @@
-"""Espejo de ``ProductCostEvent`` (``catalog.product.cost`` v1).
+"""Mirror of ``ProductCostEvent`` (``catalog.product.cost`` v1).
 
-Contrato Java: ``libraries/inventory-event-contract``.
+Java contract: ``libraries/inventory-event-contract``.
 """
 
 from datetime import datetime

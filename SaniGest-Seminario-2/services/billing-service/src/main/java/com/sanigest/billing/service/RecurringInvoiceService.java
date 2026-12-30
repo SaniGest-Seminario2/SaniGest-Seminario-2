@@ -26,13 +26,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Persistencia de facturas recurrentes y creación de sus borradores; sin llamadas remotas (las hace
- * {@link RecurringInvoiceFacade} antes). Las entidades devueltas llevan las líneas ya cargadas.
+ * Persistence of recurring invoices and creation of their drafts; no remote calls
+ * ({@link RecurringInvoiceFacade} makes them first). The returned entities have their lines already
+ * loaded.
  */
 @Service
 public class RecurringInvoiceService {
 
-    /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
     public static final String NOT_FOUND = "La factura recurrente no existe en la empresa";
     static final String VERSION_CONFLICT =
         "La factura recurrente fue modificada por otro usuario; recárgala antes de continuar";
@@ -46,7 +47,7 @@ public class RecurringInvoiceService {
         this.invoices = invoices;
     }
 
-    /** @throws DuplicateIdempotencyKeyException si otro envío simultáneo con la misma clave ganó */
+    /** @throws DuplicateIdempotencyKeyException if another simultaneous submission with the same key won */
     @Transactional
     public RecurringInvoice create(RecurringInvoiceCommand values, InvoiceCustomer customer, Map<UUID, CatalogItem> products,
             UUID idempotencyKey, UUID actorId) {
@@ -67,7 +68,7 @@ public class RecurringInvoiceService {
         return loaded(repository.findByCompanyIdAndId(companyId, id).orElseThrow(RecurringInvoiceService::notFound));
     }
 
-    /** De la más reciente a la más antigua; {@code mapper} se aplica dentro de la transacción. */
+    /** From most recent to oldest; {@code mapper} is applied within the transaction. */
     @Transactional(readOnly = true)
     public <T> PageResult<T> list(RecurringInvoiceQuery query, Function<RecurringInvoice, T> mapper) {
         var sort = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"));
@@ -83,7 +84,7 @@ public class RecurringInvoiceService {
         return loaded(repository.saveAndFlush(recurring));
     }
 
-    /** @param paused {@code true} para dejar de facturar; {@code false} para reanudar desde hoy */
+    /** @param paused {@code true} to stop invoicing; {@code false} to resume from today */
     @Transactional
     public RecurringInvoice changeStatus(long companyId, UUID id, long expectedVersion, boolean paused, LocalDate today) {
         var recurring = locked(companyId, id, expectedVersion);
@@ -95,17 +96,17 @@ public class RecurringInvoiceService {
         return loaded(repository.saveAndFlush(recurring));
     }
 
-    /** Las activas, de cualquier empresa, cuya fecha llegó. */
+    /** The active ones, of any company, whose date has come. */
     @Transactional(readOnly = true)
     public List<UUID> dueIds(LocalDate today, int max) {
         return repository.findDueIds(today, Limit.of(max));
     }
 
     /**
-     * Crea el borrador de la próxima fecha y avanza, en la misma transacción. Tras una caída del servicio quedan varias
-     * fechas pendientes: cada llamada crea una, con su propia fecha.
+     * Creates the draft for the next date and moves forward, in the same transaction. After the service has been down
+     * several dates are pending: each call creates one, with its own date.
      *
-     * @return {@code false} si ya no hay nada que crear (otra instancia lo hizo, o la pausaron)
+     * @return {@code false} if there is nothing left to create (another instance did it, or it was paused)
      */
     @Transactional
     public boolean createDueDraft(UUID id, LocalDate today) {

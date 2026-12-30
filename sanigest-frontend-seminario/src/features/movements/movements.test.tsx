@@ -21,7 +21,7 @@ import { BEFORE_BALANCES, NO_STARTING_BALANCES, ONLY_DATES, VOIDED } from './mod
 import { SAME_ACCOUNT } from './model/schemas'
 import { MANUAL_CATEGORIES, type MovementDetail, type MovementsPageData } from './model/types'
 
-/** Ingresos y egresos sobre las rutas reales, con el menú y el mock. Hoy: miércoles 23/12/2026 en Santo Domingo. */
+/** Income and expenses on the real routes, with the menu and the mock. Today: Wednesday 23/12/2026 in Santo Domingo. */
 
 const NOW = new Date('2026-12-23T15:00:00Z')
 const LIST_URL = apiUrl('/companies/1/movements')
@@ -30,7 +30,7 @@ const ACCOUNTANT = [...VIEWER, 'FINANCE_MANAGE', 'REPORTS_EXPORT']
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
-  // Solo `Date`: los temporizadores (debounce, MSW) siguen siendo reales.
+  // Only `Date`: the timers (debounce, MSW) are still real.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   vi.stubEnv('VITE_FEATURE_MOVEMENTS', 'true')
@@ -63,7 +63,7 @@ function setup(entry = '/movements', { permissions = ACCOUNTANT, extra = 0 } = {
   return { router, user: userEvent.setup() }
 }
 
-/** Registra las URL pedidas al listado sin responder: el mock de `setup` sigue respondiendo. */
+/** Records the URLs requested from the list without answering: `setup`'s mock still answers. */
 function captureRequests(): URL[] {
   const urls: URL[] = []
   server.use(http.get(LIST_URL, ({ request }) => { urls.push(new URL(request.url)) }))
@@ -134,7 +134,7 @@ describe('listado', () => {
     const { router, user } = setup()
     const urls = captureRequests()
     const query = () => Object.fromEntries(new URLSearchParams(router.state.location.search))
-    // La URL cambia antes que la pantalla: sin esperar a que se repinte, el filtro siguiente partiría de la anterior.
+    // The URL changes before the screen: without waiting for it to repaint, the next filter would start from the previous one.
     const resetToPage1 = async () => {
       await router.navigate('/movements?page=1')
       await waitFor(() => expect(['Tipo', 'Origen', 'Medio', 'Categoría'].map((l) => select(l).value)).toEqual(['', '', '', '']))
@@ -272,7 +272,7 @@ describe('nuevo movimiento', () => {
     await within(dialog()).findByRole('option', { name: 'Caja general' })
     return view
   }
-  /** Registra clave y cuerpo de cada POST; `reply` puede responder en lugar del mock. */
+  /** Records the key and body of each POST; `reply` can answer instead of the mock. */
   function capturePosts(reply?: (attempt: number) => Response | undefined) {
     const posts: { key: string | null; body: unknown }[] = []
     server.use(http.post(LIST_URL, async ({ request }) => {
@@ -459,13 +459,13 @@ describe('cuentas de dinero', () => {
     fireEvent.change(field(/^Fecha/), { target: { value: '2026-01-01' } })
     await user.click(within(dialog()).getByRole('button', { name: 'Guardar saldo' }))
 
-    // Tres reposiciones de caja chica en los datos del mock: 5,000.00 + 5,125.75 + 5,251.50.
+    // Three petty cash replenishments in the mock's data: 5,000.00 + 5,125.75 + 5,251.50.
     expect(await within(dialog()).findByText('Saldo: RD$ 16,377.25')).toBeTruthy()
     expect(bodies).toStrictEqual([{ amount: '1000.00', date: '2026-01-01' }])
     await waitFor(() => expect([card('Saldo inicial'), card('Saldo final')]).toEqual(['RD$ 1,000.00', 'RD$ 16,377.25']))
     expect(await screen.findByText(/^Los saldos no incluyen: Banco Popular, Banreservas, Caja general, Tarjetas por liquidar/)).toBeTruthy()
     expect(screen.queryByText(ONLY_DATES)).toBeNull()
-    // Corregirlo parte del valor guardado.
+    // Correcting it starts from the stored value.
     await user.click(within(dialog()).getByRole('button', { name: 'Saldo de partida de Caja chica' }))
     expect(field(/^Fecha/).value).toBe('2026-01-01')
     await user.click(within(dialog()).getByRole('button', { name: 'Volver' }))
@@ -492,7 +492,7 @@ describe('cuentas de dinero', () => {
 })
 
 describe('detalle', () => {
-  // Posición en el listado, la misma que en el mock (0 = el más reciente).
+  // Position in the list, the same as in the mock (0 = the most recent).
   const COLLECTION = 0
   const PAYMENT = 1
   const MANUAL = 2
@@ -622,7 +622,7 @@ describe('anular y soporte', () => {
     return view
   }
   const button = (name: string) => within(dialog()).queryByRole('button', { name }) as HTMLButtonElement | null
-  // El `File` de jsdom no se puede enviar con el `fetch` de Node.
+  // jsdom's `File` cannot be sent with Node's `fetch`.
   const PDF = new NodeFile(['%PDF-1.7 prueba'], 'recibo ñ.pdf', { type: 'application/pdf' }) as File
 
   async function confirmVoid(user: ReturnType<typeof userEvent.setup>, reason = 'Importe equivocado') {
@@ -674,7 +674,7 @@ describe('anular y soporte', () => {
 
   it('cancelar la elección del archivo no cierra el detalle; Escape sí', async () => {
     await open()
-    // Lo que emite el navegador al cancelar el selector: sube desde el campo hasta el diálogo.
+    // What the browser emits when the picker is canceled: it bubbles from the field up to the dialog.
     fireEvent(field(FILE_LABEL), new Event('cancel', { bubbles: true }))
     expect(within(dialog()).getByText(NO_SUPPORT)).toBeTruthy()
     fireEvent(dialog(), new Event('cancel', { cancelable: true }))
@@ -714,7 +714,7 @@ describe('exportar CSV', () => {
     await user.click(screen.getByRole('button', { name: EXPORT_LABEL }))
     await waitFor(() => expect(names).toEqual([CSV_FILE]))
     expect(urls.map((u) => u.search)).toEqual(['?origin=COLLECTION'])
-    // 424 movimientos, 3 de cada 8 son cobros: 159.
+    // 424 movements, 3 out of every 8 are collections: 159.
     const lines = (await blobs[0].text()).split('\r\n')
     expect(lines).toHaveLength(160)
     expect(lines.slice(1).every((l) => l.includes('"Ingreso";"Cobros de clientes"'))).toBe(true)

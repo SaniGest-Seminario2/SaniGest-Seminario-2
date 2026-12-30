@@ -1,6 +1,6 @@
 /*
- * Dashboard. Paleta categórica validada (slots 1 y 2): contado azul #257de0, crédito naranja #f47230. Los textos
- * usan las tintas de texto, nunca el color de la serie; la serie única de las barras horizontales es el slot 1.
+ * Dashboard. Validated categorical palette (slots 1 and 2): cash blue #257de0, credit orange #f47230. The texts
+ * use the text inks, never the series' color; the single series of the horizontal bars is slot 1.
  */
 .dashboard {
   --series-1: #257de0;
@@ -9,10 +9,10 @@
   gap: var(--space-5);
 }
 
-/* El espacio entre bloques lo da `gap`. */
+/* `gap` gives the space between blocks. */
 .dashboard > header { margin-bottom: 0; }
 
-/* Filtros: mismos controles que `.filters` de los listados. */
+/* Filters: same controls as the lists' `.filters`. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -21,7 +21,7 @@
   padding: 14px 16px;
   container-type: inline-size;
 }
-/* El rango elegido a la izquierda, los controles a la derecha. */
+/* The chosen range on the left, the controls on the right. */
 .rangeSummary {
   display: flex;
   align-items: center;
@@ -92,7 +92,7 @@
   font-size: var(--font-size-sm);
 }
 .dates input[aria-invalid='true'] { border-color: var(--color-error); }
-/* Si no cabe en una fila, los períodos bajan a una propia y la llenan. Con "Ejercicio fiscal" (6 botones) hace falta más ancho. */
+/* If they do not fit in one row, the periods move down to their own and fill it. With "Ejercicio fiscal" (6 buttons) more width is needed. */
 @container (max-width: 1060px) {
   .periods { order: 1; flex: 1 0 100%; min-width: 0; overflow-x: auto; }
   .period { flex: 1 0 auto; }
@@ -103,7 +103,7 @@
 }
 .fieldError { margin: 0; font-size: var(--font-size-xs); color: var(--color-error-text); }
 
-/* Indicadores. */
+/* Indicators. */
 .kpis { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 .kpi {
   display: grid;
@@ -122,14 +122,14 @@
 .changeDown { color: var(--color-error-text); }
 .changeNone { color: var(--color-text-muted); }
 
-/* Tarjetas. */
+/* Cards. */
 .card { display: flex; flex-direction: column; padding: 20px 22px; min-width: 0; }
 .cardHead { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-4); }
 .cardHead h2 { margin: 0; font-size: var(--font-size-subtitle); color: var(--color-text); }
 .subtitle { margin: 4px 0 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .columns { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
 .empty {
-  /* Centrado en lo que sobra: la tarjeta de al lado puede ser más alta. */
+  /* Centered in what is left over: the card next to it may be taller. */
   margin: auto;
   padding: 40px 16px;
   text-align: center;
@@ -138,7 +138,7 @@
 }
 .note { color: var(--color-text-muted); font-size: var(--font-size-xs); margin: 0; }
 
-/* Leyenda y gráfico. */
+/* Legend and chart. */
 .legend { display: flex; gap: var(--space-4); list-style: none; margin: 0 0 var(--space-2); padding: 0; font-size: var(--font-size-sm); color: var(--color-text); }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
 .swatch1, .swatch2 { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
@@ -173,14 +173,14 @@
 .tooltip dt { color: var(--color-text-muted); }
 .tooltip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* Tabla del gráfico: con alto máximo y encabezado fijo. */
+/* The chart's table: with a maximum height and a fixed header. */
 .tableWrap { max-height: 320px; overflow: auto; border: 1px solid var(--color-border-soft); border-radius: var(--radius); }
 .table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; }
 .table th, .table td { padding: 9px 12px; border-bottom: 1px solid var(--color-border-soft); text-align: right; white-space: nowrap; }
 .table th:first-child, .table td:first-child { text-align: left; }
 .table thead th { position: sticky; top: 0; background: var(--color-bg-subtle); color: var(--color-text-muted); font-weight: 600; }
 
-/* Barras horizontales (ranking). */
+/* Horizontal bars (ranking). */
 .hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: rank; }
 .hbars li { display: grid; gap: 6px; }
 .hbarHead { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--font-size-sm); }
@@ -190,7 +190,7 @@
 .track { display: block; height: 8px; background: var(--color-bg); border-radius: 4px; overflow: hidden; }
 .fill { display: block; height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 3px; }
 
-/* Cuentas por cobrar y stock bajo. */
+/* Accounts receivable and low stock. */
 .figures { display: flex; flex-wrap: wrap; gap: var(--space-3) 36px; margin: 0 0 var(--space-4); }
 .figures dt { color: var(--color-text-muted); font-size: var(--font-size-sm); }
 .figures dd { margin: 4px 0 0; font-size: 22px; font-weight: 700; color: var(--color-text); font-variant-numeric: tabular-nums; }
@@ -202,22 +202,22 @@
 .rowEnd { display: grid; gap: 4px; justify-items: end; flex-shrink: 0; }
 .sectionTitle { margin: var(--space-3) 0 0; font-size: var(--font-size-subtitle); color: var(--color-text); }
 
-/* Alertas. */
+/* Alerts. */
 .alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
 .alerts li + li { border-top: 1px solid var(--color-border-soft); padding-top: var(--space-4); }
 .alerts p { margin: 6px 0 0; font-size: var(--font-size-sm); color: var(--color-text-soft); }
 .alertHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-3); color: var(--color-text); }
 .alerts + .note { margin-top: var(--space-4); }
 
-/* Proyección del mes. */
+/* Projection of the month. */
 .projection { display: grid; gap: var(--space-4); }
 .projectionTotal { display: grid; gap: 6px; }
 .projectionTotal small { color: var(--color-text-muted); font-size: var(--font-size-sm); }
 .projectionTotal strong { font-size: 26px; color: var(--color-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .projection .hbarHead { margin-bottom: 6px; }
 
-/* Cargando. */
-/* Se ve solo si la espera pasa de 200 ms: un esqueleto de un instante parece un parpadeo. */
+/* Loading. */
+/* It is only seen if the wait goes over 200 ms: a skeleton that lasts an instant looks like a flicker. */
 .skeleton, .chartSkeleton, .listSkeleton {
   display: block;
   background: linear-gradient(90deg, var(--color-bg) 25%, var(--color-border-soft) 50%, var(--color-bg) 75%);

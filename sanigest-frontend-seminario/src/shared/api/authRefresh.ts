@@ -1,6 +1,6 @@
 /**
- * Devuelve un access token nuevo, o `null` si la sesión terminó. Lo registra la capa de Keycloak; así la capa de API
- * no depende de ella y los tests pueden simularla.
+ * Returns a new access token, or `null` if the session ended. The Keycloak layer registers it; that way the API
+ * layer does not depend on it and the tests can simulate it.
  */
 export type RefreshHandler = () => Promise<string | null>
 
@@ -10,7 +10,7 @@ export function setRefreshHandler(fn: RefreshHandler | null): void {
   handler = fn
 }
 
-/** Sin handler configurado un 401 equivale a sesión terminada. Si el handler lanza, también. */
+/** Without a configured handler a 401 is the same as an ended session. If the handler throws, too. */
 export async function refreshAccessToken(): Promise<string | null> {
   if (handler === null) {
     return null

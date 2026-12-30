@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/** El borrador del IT-1 contra Billing y Purchasing gRPC simulados: forma, traducción y errores. */
+/** The IT-1 draft against simulated gRPC Billing and Purchasing: form, translation and errors. */
 class It1GatewayControllerTest {
 
     private final AtomicReference<SaveIt1DraftRequest> saved = new AtomicReference<>();

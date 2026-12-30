@@ -20,9 +20,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Salud de Config Service con el config-data/ real del repositorio: /actuator/health* lo atiende Actuator (no el
- * controlador /{application}/{profile}) y se siguen sirviendo las configuraciones de los clientes con bloques de
- * monitorización seguros. El caso de fallo (readiness DOWN) está en {@link ConfigServiceReadinessDownTest}.
+ * Health of Config Service with the repository's real config-data/: Actuator answers /actuator/health* (not the
+ * /{application}/{profile} controller) and the clients' configurations are still served with safe monitoring
+ * blocks. The failure case (readiness DOWN) is in {@link ConfigServiceReadinessDownTest}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ConfigServiceHealthTest {
@@ -45,7 +45,7 @@ class ConfigServiceHealthTest {
         assertEquals(200, response.statusCode());
         assertTrue(contentType(response).startsWith(ACTUATOR_MEDIA_TYPE), contentType(response));
         assertTrue(response.body().contains("\"status\":\"UP\""), response.body());
-        // Firma del falso positivo anterior: un Environment de Spring Cloud Config para la app "actuator".
+        // Signature of the earlier false positive: a Spring Cloud Config Environment for the "actuator" app.
         assertFalse(response.body().contains("propertySources"), response.body());
         assertFalse(response.body().contains("\"name\":\"actuator\""), response.body());
         assertFalse(response.body().contains("components"), "show-components=never");
@@ -71,16 +71,17 @@ class ConfigServiceHealthTest {
 
     @Test
     void administrativeActuatorEndpointsAreNotExposed() throws Exception {
-        // Config Server no usa Spring Security (red interna, puerto publicado solo en 127.0.0.1): la protección es
-        // no exponerlos. Una ruta no expuesta de dos segmentos puede resolverse como /{application}/{profile}
-        // (configuración vacía de una aplicación "actuator" inexistente), pero nunca la atiende Actuator.
+        // Config Server does not use Spring Security (internal network, port published only on 127.0.0.1): the
+        // protection is not exposing them. A two-segment unexposed route may resolve as /{application}/{profile}
+        // (empty configuration of a nonexistent "actuator" application), but Actuator never answers it.
         for (String path : List.of("/actuator/env", "/actuator/beans", "/actuator/configprops", "/actuator/heapdump",
                                    "/actuator/threaddump", "/actuator/loggers", "/actuator/mappings",
                                    "/actuator/info")) {
             var response = get(port, path);
             assertFalse(contentType(response).startsWith(ACTUATOR_MEDIA_TYPE), path + " servido por Actuator");
-            // Firmas de las respuestas reales de Actuator (env, beans/configprops/mappings, threaddump). No se busca el
-            // id del endpoint: Config Server lo devuelve como perfil ("profiles":["beans"]) en su Environment vacío.
+            // Signatures of Actuator's real responses (env, beans/configprops/mappings, threaddump). The endpoint's id
+            // is not searched for: Config Server returns it as a profile ("profiles":["beans"]) in its empty
+            // Environment.
             assertFalse(response.body().contains("activeProfiles"), path + " -> " + response.body());
             assertFalse(response.body().contains("\"contexts\""), path + " -> " + response.body());
             assertFalse(response.body().contains("\"threads\""), path + " -> " + response.body());
@@ -113,7 +114,7 @@ class ConfigServiceHealthTest {
 
     @Test
     void readinessGroupsOnlyIncludeTheirCriticalDependencies() throws Exception {
-        // Kafka, Keycloak, Eureka, Config Server, SMTP y otros microservicios no forman parte de ninguna readiness.
+        // Kafka, Keycloak, Eureka, Config Server, SMTP and other microservices are not part of any readiness.
         var include = Pattern.compile("\"management\\.endpoint\\.health\\.group\\.readiness\\.include\":\"([^\"]*)\"");
         var expected = Map.of(
             "gateway-service", Set.of("readinessState"),
@@ -127,7 +128,7 @@ class ConfigServiceHealthTest {
         }
     }
 
-    /** Busca config-data/ del repositorio subiendo desde el directorio de trabajo (Maven o IDE). */
+    /** Looks for the repository's config-data/ going up from the working directory (Maven or IDE). */
     static Path repositoryConfigData() {
         for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
             Path candidate = dir.resolve("config-data");

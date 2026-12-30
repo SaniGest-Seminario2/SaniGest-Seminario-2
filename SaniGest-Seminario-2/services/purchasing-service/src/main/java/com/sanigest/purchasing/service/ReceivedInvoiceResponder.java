@@ -8,7 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Comunica las aprobaciones y rechazos pendientes. Un fallo no detiene a los demás: se reintenta al minuto. */
+/** Communicates the pending approvals and rejections. One failure does not stop the others: it is retried after a minute. */
 @Component
 public class ReceivedInvoiceResponder {
 
@@ -44,7 +44,7 @@ public class ReceivedInvoiceResponder {
         try {
             service.postponeResponse(id);
         } catch (RuntimeException e) {
-            // La reserva del intento caduca sola y se reintenta.
+            // The attempt's reservation expires on its own and it is retried.
             log.warn("No se pudo reprogramar la respuesta {}: {}", id, e.getClass().getSimpleName());
         }
     }

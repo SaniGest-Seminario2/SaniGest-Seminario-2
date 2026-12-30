@@ -6,8 +6,8 @@ import type { PurchaseType } from '../model/types'
 import type { ReceivedInvoice } from './types'
 
 /**
- * Factura recibida → valores del formulario. En una compra falta elegir el producto de cada línea: la descripción es la
- * del proveedor. En un gasto las líneas se resumen en un importe; con tasas de ITBIS distintas, el usuario lo ajusta.
+ * Received invoice → form values. In a purchase each line's product is still to be chosen: the description is the
+ * supplier's. In an expense the lines are summed up in one amount; with different ITBIS rates, the user adjusts it.
  */
 export function receivedToForm(invoice: ReceivedInvoice, type: PurchaseType, itbisRate: string): PurchaseFormValues {
   const defaults = purchaseFormDefaults({ documentDate: invoice.issueDate, itbisRate, type })

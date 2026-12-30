@@ -1,6 +1,6 @@
-"""Espejo de ``SupplierNoteRecordedEvent`` (``purchasing.supplier-note.recorded`` v1).
+"""Mirror of ``SupplierNoteRecordedEvent`` (``purchasing.supplier-note.recorded`` v1).
 
-Contrato Java: ``libraries/purchasing-event-contract``. Va por el topic de compras.
+Java contract: ``libraries/purchasing-event-contract``. It goes through the purchases topic.
 """
 
 from datetime import date, datetime
@@ -27,7 +27,7 @@ class SupplierNoteData(EventModel):
     net: Decimal
     itbis: Decimal
     total: Decimal
-    # Parte del ITBIS que la compra había llevado al costo. Falta en los eventos anteriores.
+    # Part of the ITBIS that the purchase had taken to cost. Missing in earlier events.
     extra_cost: Decimal | None = Field(default=None, alias="extraCost")
 
 

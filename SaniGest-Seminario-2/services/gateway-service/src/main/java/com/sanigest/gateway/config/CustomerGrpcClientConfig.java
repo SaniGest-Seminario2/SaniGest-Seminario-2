@@ -15,9 +15,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 /**
- * Canal gRPC hacia Customer Service. Cada llamada lleva la credencial client credentials del Gateway (su token incluye
- * la audiencia {@code sanigest-customer-service}) y el header {@code authorization} original del usuario. El canal
- * conecta bajo demanda: una caída de Customer Service no impide arrancar al Gateway.
+ * gRPC channel to Customer Service. Each call carries the Gateway's client credentials (its token includes the
+ * audience {@code sanigest-customer-service}) and the user's original {@code authorization} header. The channel
+ * connects on demand: Customer Service being down does not prevent the Gateway from starting.
  */
 @Configuration
 public class CustomerGrpcClientConfig {

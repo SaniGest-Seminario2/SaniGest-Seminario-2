@@ -29,7 +29,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Quién ve y quién descarga el 606, y cuándo no hay archivo. */
+/** Who sees and who downloads the 606, and when there is no file. */
 class Report606FacadeTest {
 
     private static final String TOKEN = "Bearer t";
@@ -38,7 +38,7 @@ class Report606FacadeTest {
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
     private final CompanyTaxIdClient companies = mock(CompanyTaxIdClient.class);
     private final Report606Service service = mock(Report606Service.class);
-    /** 31 de diciembre a las 22:00 en Santo Domingo: en UTC ya es enero. */
+    /** December 31 at 22:00 in Santo Domingo: in UTC it is already January. */
     private final Report606Facade facade = new Report606Facade(permissions, companies, service,
         new BusinessCalendar(Clock.fixed(Instant.parse("2027-01-01T02:00:00Z"), ZoneOffset.UTC)));
 

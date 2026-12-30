@@ -31,9 +31,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Nota de crédito sobre una factura emitida: la reduce en todo o en parte. Inmutable, salvo el e-NCF de una que la DGII
- * rechazó. Pertenece a un único {@code companyId}: toda consulta filtra por él. El saldo de la factura lo mueve
- * {@link Invoice#applyCredit} en la misma transacción.
+ * Credit note on an issued invoice: it reduces it in whole or in part. Immutable, except for the e-NCF of one the DGII
+ * rejected. It belongs to a single {@code companyId}: every query filters by it. {@link Invoice#applyCredit} moves the
+ * invoice's balance in the same transaction.
  */
 @Entity
 @Table(name = "credit_notes")
@@ -45,11 +45,11 @@ public class CreditNote implements FiscalDocument {
     @Column(name = "company_id", nullable = false, updatable = false)
     private long companyId;
 
-    /** Correlativo por empresa ({@code NC-000001}). */
+    /** Sequential per company ({@code NC-000001}). */
     @Column(nullable = false, updatable = false, length = 20)
     private String number;
 
-    /** {@code B04} + 8 dígitos; electrónica, {@code E34} + 10. */
+    /** {@code B04} + 8 digits; electronic, {@code E34} + 10. */
     @Column(nullable = false, length = 13)
     private String ncf;
 
@@ -59,7 +59,7 @@ public class CreditNote implements FiscalDocument {
     @Column(name = "invoice_number", nullable = false, updatable = false, length = 20)
     private String invoiceNumber;
 
-    /** NCF de la factura que modifica. */
+    /** NCF of the invoice it modifies. */
     @Column(name = "invoice_ncf", nullable = false, updatable = false, length = 13)
     private String invoiceNcf;
 
@@ -78,7 +78,7 @@ public class CreditNote implements FiscalDocument {
     @Column(name = "issuer_tax_id", nullable = false, updatable = false, length = 11)
     private String issuerTaxId;
 
-    /** {@code null} en las anteriores a guardarlos. */
+    /** {@code null} in those from before they were stored. */
     @Embedded
     private IssuerDetails issuerDetails;
 
@@ -88,7 +88,7 @@ public class CreditNote implements FiscalDocument {
     @Column(nullable = false, updatable = false, length = 500)
     private String reason;
 
-    /** Si los productos volvieron al inventario. */
+    /** Whether the products returned to inventory. */
     @Column(nullable = false, updatable = false)
     private boolean restocked;
 
@@ -106,27 +106,27 @@ public class CreditNote implements FiscalDocument {
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal itbis;
 
-    /** Los de la factura en proporción a lo acreditado, sumados en {@code total}. */
+    /** Those of the invoice in proportion to what was credited, added into {@code total}. */
     @Embedded
     private SaleTaxes taxes;
 
-    /** El de la factura; {@code null} en las anteriores a pedirlo. */
+    /** That of the invoice; {@code null} in those from before it was requested. */
     @Enumerated(EnumType.STRING)
     @Column(name = "income_type", updatable = false, length = 20)
     private IncomeType incomeType;
 
-    /** Emitida a más de 30 días de la factura: no devuelve el ITBIS. {@code null} en las anteriores a esta regla. */
+    /** Issued more than 30 days after the invoice: it does not return the ITBIS. {@code null} in those from before this rule. */
     @Column(name = "itbis_excluded", updatable = false)
     private Boolean itbisExcluded;
 
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal total;
 
-    /** Parte del total que se devolvió en dinero; el resto bajó el saldo pendiente. */
+    /** Part of the total refunded in money; the rest lowered the outstanding balance. */
     @Column(nullable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal refunded;
 
-    /** Cómo y de qué cuenta salió la devolución; {@code null} si no hubo. */
+    /** How and from which account the refund went out; {@code null} if there was none. */
     @Enumerated(EnumType.STRING)
     @Column(name = "refund_method", updatable = false, length = 20)
     private PaymentMethod refundMethod;
@@ -137,18 +137,18 @@ public class CreditNote implements FiscalDocument {
     @Column(name = "refund_reference", updatable = false, length = 50)
     private String refundReference;
 
-    /** Turno de caja del que salió el efectivo devuelto; {@code null} si no salió de ninguno. */
+    /** Cash register shift the refunded cash came out of; {@code null} if it did not come out of any. */
     @Column(name = "cash_session_id", updatable = false)
     private UUID cashSessionId;
 
-    /** Clave del registro; única por empresa (índice en db/credit-notes.sql). */
+    /** Record key; unique per company (index in db/credit-notes.sql). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
     @Column(name = "created_by", nullable = false, updatable = false)
     private UUID createdBy;
 
-    /** Nombre visible del autor al registrar. */
+    /** Author's display name when recording. */
     @Column(name = "created_by_name", nullable = false, updatable = false, length = 200)
     private String createdByName;
 
@@ -158,10 +158,10 @@ public class CreditNote implements FiscalDocument {
     protected CreditNote() {}
 
     /**
-     * A partir de un comando ya validado contra la factura. Falta aplicarla ({@link #refund}) y numerarla
-     * ({@link #number}).
+     * From a command already validated against the invoice. It still has to be applied ({@link #refund})
+     * and numbered ({@link #number}).
      *
-     * @param before importe sin ITBIS que acreditaron las notas anteriores
+     * @param before amount without ITBIS that the earlier notes credited
      */
     public static CreditNote create(CreateCreditNoteCommand c, Invoice invoice, List<CreditNoteLine> lines,
             InvoiceIssuer issuer, LocalDate issueDate, boolean itbisExcluded, BigDecimal before, UUID createdBy,
@@ -214,7 +214,7 @@ public class CreditNote implements FiscalDocument {
         cashSessionId = session.getId();
     }
 
-    /** Otro e-NCF para una que la DGII rechazó: nunca tuvo validez fiscal. */
+    /** Another e-NCF for one the DGII rejected: it never had fiscal validity. */
     public void replaceRejectedNcf(String ncf) {
         this.ncf = Objects.requireNonNull(ncf, "ncf");
     }
@@ -247,7 +247,7 @@ public class CreditNote implements FiscalDocument {
     public BigDecimal getItbis() { return itbis; }
     public SaleTaxes getTaxes() { return taxes == null ? SaleTaxes.NONE : taxes; }
     public IncomeType getIncomeType() { return incomeType == null ? IncomeType.OPERATIONS : incomeType; }
-    /** Importe sin ITBIS, propina ni otros impuestos. */
+    /** Amount without ITBIS, tip or other taxes. */
     public BigDecimal getNet() { return subtotal.subtract(discount); }
     @Override public BigDecimal getTotal() { return total; }
     public UUID getCashSessionId() { return cashSessionId; }
@@ -258,7 +258,7 @@ public class CreditNote implements FiscalDocument {
     public String getCreatedByName() { return createdByName; }
     public Instant getCreatedAt() { return createdAt; }
 
-    /** Sin NCF, cliente, motivo ni importes. */
+    /** Without NCF, customer, reason or amounts. */
     @Override
     public String toString() {
         return "CreditNote[id=" + id + ", companyId=" + companyId + ", invoiceId=" + invoiceId + "]";

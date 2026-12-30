@@ -5,14 +5,14 @@ import java.math.RoundingMode;
 import java.util.List;
 
 /**
- * Importes de facturas en aritmética decimal exacta. Redondeo HALF_UP a 2 decimales <b>por línea</b>; los totales son
- * la suma de los importes ya redondeados (la misma regla que compras y que la vista previa del frontend,
+ * Invoice amounts in exact decimal arithmetic. HALF_UP rounding to 2 decimals <b>per line</b>; the totals are the sum
+ * of the already rounded amounts (the same rule as purchases and as the frontend preview,
  * {@code src/shared/lib/decimal.ts}):
  * <pre>
- * subtotal  = round2(cantidad × precio)
- * descuento = round2(subtotal × %descuento / 100)
- * itbis     = round2((subtotal − descuento) × tasa / 100)
- * total     = subtotal − descuento + itbis
+ * subtotal  = round2(quantity × price)
+ * discount  = round2(subtotal × discount% / 100)
+ * itbis     = round2((subtotal − discount) × rate / 100)
+ * total     = subtotal − discount + itbis
  * </pre>
  */
 public final class InvoiceCalculator {
@@ -43,7 +43,7 @@ public final class InvoiceCalculator {
         return amounts.stream().reduce(Amounts.NONE, Amounts::plus);
     }
 
-    /** División exacta entre 100: mover el punto decimal no redondea. */
+    /** Exact division by 100: moving the decimal point does not round. */
     private static BigDecimal percent(BigDecimal value, BigDecimal rate) {
         return value.multiply(rate).movePointLeft(2);
     }

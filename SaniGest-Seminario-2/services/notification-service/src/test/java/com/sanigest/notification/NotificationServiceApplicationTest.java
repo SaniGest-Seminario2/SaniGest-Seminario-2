@@ -38,9 +38,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Arranque completo del servicio con PostgreSQL real, sin Config Server ni Eureka (perfil de pruebas en
- * src/test/resources/application.yml). SMTP apunta a un puerto local que no se usa: la prueba verifica que
- * no se envía nada.
+ * Full startup of the service with a real PostgreSQL, without Config Server or Eureka (test profile in
+ * src/test/resources/application.yml). SMTP points to a local port that is not used: the test verifies
+ * that nothing is sent.
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -91,7 +91,7 @@ class NotificationServiceApplicationTest {
 
     @Test
     void disabledConsumerCreatesNoKafkaBeansAndNoScheduling() {
-        // notification.kafka.consumer.enabled=false en el perfil de pruebas.
+        // notification.kafka.consumer.enabled=false in the test profile.
         assertEquals(0, context.getBeanNamesForType(CompanyInvitationKafkaConsumer.class).length);
         assertEquals(0, context.getBeanNamesForType(MessagingService.class).length);
         assertFalse(ClassUtils.isPresent("org.springframework.kafka.annotation.KafkaListener", null),

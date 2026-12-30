@@ -1,6 +1,6 @@
-/* Variables de diseño extraídas de la maqueta (sanigest-frontend: styles/main.css y styles/auth.css). */
+/* Design variables extracted from the mockup (sanigest-frontend: styles/main.css and styles/auth.css). */
 :root {
-  /* Marca */
+  /* Brand */
   --color-primary: #153c5d;
   --color-primary-hover: #245a80;
   --color-sidebar: #112b44;
@@ -8,7 +8,7 @@
   --color-bg: #f3f6fa;
   --color-bg-subtle: #f7f9fb;
 
-  /* Texto */
+  /* Text */
   --color-text: #17324b;
   --color-text-muted: #7b8998;
   --color-text-soft: #8795a3;
@@ -16,11 +16,11 @@
   --color-hero-text: #dce8f2;
   --color-hero-muted: #c9d7e4;
 
-  /* Bordes */
+  /* Borders */
   --color-border: #e2eaf0;
   --color-border-soft: #edf1f5;
 
-  /* Estados */
+  /* States */
   --color-success: #209968;
   --color-success-text: #176743;
   --color-success-bg: #e1f5ed;
@@ -34,7 +34,7 @@
   --color-info-bg: #e6f3ff;
   --color-focus: #3e8ec6;
 
-  /* Tipografía */
+  /* Typography */
   --font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-size-base: 16px;
   --font-size-sm: 14px;
@@ -42,13 +42,13 @@
   --font-size-title: 26px;
   --font-size-subtitle: 18px;
 
-  /* Radios */
+  /* Radii */
   --radius-sm: 8px;
   --radius: 12px;
   --radius-lg: 16px;
   --radius-pill: 20px;
 
-  /* Espacios */
+  /* Spacing */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -56,12 +56,12 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  /* Sombras */
+  /* Shadows */
   --shadow-card: 0 1px 2px #1831490a, 0 4px 14px #18314908;
   --shadow-control: 0 1px 2px #1831490d;
   --shadow-dialog: 0 18px 50px #112b4433;
 
-  /* Controles */
+  /* Controls */
   --control-height: 42px;
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-focus) 22%, transparent);
 }

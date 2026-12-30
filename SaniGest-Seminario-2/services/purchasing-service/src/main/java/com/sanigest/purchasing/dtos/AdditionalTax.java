@@ -6,22 +6,22 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Un {@code ImpuestoAdicional} de un e-CF.
+ * An {@code ImpuestoAdicional} of an e-CF.
  *
- * @param code   {@code TipoImpuesto}: tabla I del formato e-CF de la DGII, {@code 001} a {@code 039}
- * @param amount lo que suma al total del documento
+ * @param code   {@code TipoImpuesto}: table I of the DGII's e-CF format, {@code 001} to {@code 039}
+ * @param amount what it adds to the document's total
  */
 public record AdditionalTax(String code, BigDecimal amount) {
 
     public static final String LEGAL_TIP = "001";
-    /** Contribución al Desarrollo de las Telecomunicaciones. */
+    /** Contribution to the Development of Telecommunications. */
     public static final String CDT = "002";
-    /** Selectivo sobre los servicios de telecomunicaciones. */
+    /** Selective tax on telecommunications services. */
     public static final String SELECTIVE_TELECOM = "004";
-    /** Primer registro de vehículos: el único del rango del selectivo que no lo es. */
+    /** First registration of vehicles: the only one in the selective tax's range that is not one. */
     static final String FIRST_PLATE = "005";
 
-    /** Cada código en su columna del 606. Uno que la tabla no tenga hoy va a otros impuestos: no se pierde. */
+    /** Each code in its column of the 606. One the table does not have today goes to other taxes: it is not lost. */
     public static AddedTaxes classify(List<AdditionalTax> taxes) {
         return taxes.stream().map(AdditionalTax::classified).reduce(AddedTaxes.NONE, AddedTaxes::plus);
     }

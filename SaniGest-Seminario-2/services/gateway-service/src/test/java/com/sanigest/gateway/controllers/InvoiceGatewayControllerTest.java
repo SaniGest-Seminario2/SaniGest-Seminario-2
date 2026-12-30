@@ -26,8 +26,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * {@code /companies/{companyId}/invoices} contra un Billing Service gRPC simulado: forma de la solicitud, cabecera
- * Idempotency-Key, {@code ncf} no admitido, reenvío del header Authorization y mapeo de la respuesta y de los errores.
+ * {@code /companies/{companyId}/invoices} against a simulated gRPC Billing Service: form of the request,
+ * Idempotency-Key header, {@code ncf} not accepted, forwarding of the Authorization header and mapping of the response
+ * and of the errors.
  */
 class InvoiceGatewayControllerTest {
 

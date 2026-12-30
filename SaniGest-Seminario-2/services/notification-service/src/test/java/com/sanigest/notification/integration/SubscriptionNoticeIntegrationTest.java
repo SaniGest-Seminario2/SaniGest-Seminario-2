@@ -36,7 +36,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** {@code company.subscription.notice} v1 por el camino del consumidor hasta el correo, contra PostgreSQL real. */
+/** {@code company.subscription.notice} v1 through the consumer's path up to the email, against a real PostgreSQL. */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class SubscriptionNoticeIntegrationTest {

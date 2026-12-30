@@ -2,9 +2,9 @@ import { useAppSelector } from '@/app/hooks'
 import { selectAccessToken, type AuthState } from '@/features/auth/authSlice'
 
 /**
- * Acceso al panel de plataforma, solo para los dueños de SaniGest. Se lee del token para decidir qué se muestra; quien
- * autoriza es el backend (docs/platform-panel.md), con las mismas dos condiciones.
- * - `code-required`: tiene el rol, pero esta sesión no pasó por el código de verificación.
+ * Access to the platform panel, only for SaniGest's owners. It is read from the token to decide what is shown; the
+ * backend is the one that authorizes (docs/platform-panel.md), with the same two conditions.
+ * - `code-required`: has the role, but this session did not go through the verification code.
  */
 export type PlatformAccess = 'none' | 'code-required' | 'granted'
 
@@ -29,8 +29,8 @@ export const selectPlatformAccess = (state: { auth: AuthState }) => platformAcce
 export const usePlatformAccess = () => useAppSelector(selectPlatformAccess)
 
 /**
- * La pestaña está en el panel. Keycloak siempre vuelve a `/`: con esto, recargar o iniciar sesión de nuevo regresa al
- * panel y no a la bienvenida.
+ * The tab is in the panel. Keycloak always returns to `/`: with this, reloading or logging in again goes back to the
+ * panel and not to the welcome page.
  */
 const KEY = 'sanigest.platform'
 
@@ -47,6 +47,6 @@ export function setInPlatform(inside: boolean): void {
     if (inside) globalThis.sessionStorage?.setItem(KEY, '1')
     else globalThis.sessionStorage?.removeItem(KEY)
   } catch {
-    // Sin storage (modo privado): solo se pierde la comodidad.
+    // Without storage (private mode): only the convenience is lost.
   }
 }

@@ -8,7 +8,7 @@ import io.grpc.StatusRuntimeException;
 
 import org.springframework.stereotype.Component;
 
-/** RNC o cédula de la empresa, de Company Service (exige {@code COMPANY_READ} del usuario). Llamar fuera de la transacción. */
+/** The company's RNC or national ID, from Company Service (it requires the user's {@code COMPANY_READ}). Call outside the transaction. */
 @Component
 public class CompanyTaxIdClient {
 
@@ -18,7 +18,7 @@ public class CompanyTaxIdClient {
         this.client = client;
     }
 
-    /** Solo dígitos; {@code null} si no tiene. */
+    /** Digits only; {@code null} if it has none. */
     public String taxId(long companyId, String authorization) {
         try {
             return DominicanTaxId.normalize(client.getCompanyBlocking(GetCompanyRequest.newBuilder().setCompanyId(companyId).build(),

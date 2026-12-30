@@ -7,17 +7,17 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Autenticación de servicio <b>entrante</b> de un servidor gRPC: qué servicios pueden llamarlo y a qué métodos.
+ * <b>Incoming</b> service authentication of a gRPC server: which services can call it and which methods.
  * <p>
- * Cada llamada debe traer, además del JWT del usuario en {@code authorization}, un token client credentials en
- * {@code x-service-authorization} con {@code aud} = {@link #audience()}, el scope {@link #requiredScope()} y un
- * {@code azp} presente en {@link #callers()} con permiso para el método. No hay modo "deshabilitado": un servidor sin
- * esta configuración no arranca.
+ * Besides the user's JWT in {@code authorization}, each call must bring a client credentials token in
+ * {@code x-service-authorization} with {@code aud} = {@link #audience()}, the scope {@link #requiredScope()} and an
+ * {@code azp} present in {@link #callers()} with permission for the method. There is no "disabled" mode: a server
+ * without this configuration does not start.
  *
- * @param audience      audiencia de este servicio (p. ej. {@code sanigest-user-service})
- * @param requiredScope scope que el cliente confidencial recibe solo si se le asignó este destino
- * @param callers       matriz llamador → métodos gRPC completos ({@code paquete.Servicio/Metodo}); {@code Servicio/*}
- *                      permite todos los métodos de ese servicio
+ * @param audience      audience of this service (e.g. {@code sanigest-user-service})
+ * @param requiredScope scope the confidential client receives only if this target was assigned to it
+ * @param callers       caller → full gRPC methods matrix ({@code paquete.Servicio/Metodo}); {@code Servicio/*}
+ *                      allows all the methods of that service
  */
 @ConfigurationProperties("sanigest.security.service-auth")
 public record ServiceAuthenticationProperties(String audience, String requiredScope,
@@ -35,7 +35,7 @@ public record ServiceAuthenticationProperties(String audience, String requiredSc
         }
     }
 
-    /** {@code true} si {@code clientId} puede invocar {@code fullMethodName}. Deniega por defecto. */
+    /** {@code true} if {@code clientId} can call {@code fullMethodName}. Denies by default. */
     public boolean allows(String clientId, String fullMethodName) {
         if (clientId == null || fullMethodName == null) {
             return false;
@@ -44,7 +44,7 @@ public record ServiceAuthenticationProperties(String audience, String requiredSc
             .anyMatch(c -> c.allows(fullMethodName));
     }
 
-    /** Un servicio llamador y los métodos que puede invocar. */
+    /** A calling service and the methods it can call. */
     public record Caller(String clientId, List<String> methods) {
 
         public Caller {

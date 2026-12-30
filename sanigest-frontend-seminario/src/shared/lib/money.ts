@@ -1,16 +1,16 @@
 /**
- * Dinero en el frontend: siempre como string decimal con 2 decimales (`"1234.56"`), igual que lo recibe el backend
- * (`BigDecimal`, escala 2, HALF_UP). Ninguna función pasa por `parseFloat`/`Number`: un `double` no representa
- * exactamente montos como 0.1 y redondearía distinto que el servidor.
+ * Money in the frontend: always as a decimal string with 2 decimals (`"1234.56"`), the same as the backend
+ * receives it (`BigDecimal`, scale 2, HALF_UP). No function goes through `parseFloat`/`Number`: a `double` does
+ * not represent amounts like 0.1 exactly and would round differently from the server.
  */
 
-/** Dígitos enteros admitidos: cabe en un `NUMERIC(15,2)`. */
+/** Integer digits accepted: it fits in a `NUMERIC(15,2)`. */
 export const MONEY_MAX_INTEGER_DIGITS = 13
 
-/** Forma normalizada que viaja al backend. */
+/** Normalized form that travels to the backend. */
 export const NORMALIZED_MONEY = new RegExp(`^\\d{1,${MONEY_MAX_INTEGER_DIGITS}}\\.\\d{2}$`)
 
-/** Suma 1 a un número escrito como cadena de dígitos (`"199"` → `"200"`). */
+/** Adds 1 to a number written as a string of digits (`"199"` → `"200"`). */
 function incrementDigits(digits: string): string {
   const chars = digits.split('')
   for (let i = chars.length - 1; i >= 0; i--) {
@@ -25,9 +25,9 @@ function incrementDigits(digits: string): string {
 }
 
 /**
- * Convierte lo que escribe o pega el usuario (`"1,234.5"`, `"RD$ 10"`, `""`) en `"1234.50"`. Vacío es `"0.00"`.
- * Más de 2 decimales se redondean HALF_UP, como en el servidor. Devuelve null si no es un monto no negativo válido
- * (letras, signo, varios puntos).
+ * Turns what the user types or pastes (`"1,234.5"`, `"RD$ 10"`, `""`) into `"1234.50"`. Empty is `"0.00"`.
+ * More than 2 decimals are rounded HALF_UP, as on the server. It returns null if it is not a valid non-negative
+ * amount (letters, sign, several points).
  */
 export function normalizeMoney(input: string): string | null {
   const cleaned = input.replace(/RD\$/gi, '').replace(/[\s,]/g, '')
@@ -39,7 +39,7 @@ export function normalizeMoney(input: string): string | null {
   if (fraction.length <= 2) {
     return `${integer}.${fraction.padEnd(2, '0')}`
   }
-  // Redondeo HALF_UP sobre la cadena: se decide con el tercer decimal y se acarrea sobre los dígitos.
+  // HALF_UP rounding on the string: it is decided with the third decimal and carried over the digits.
   let cents = `${integer}${fraction.slice(0, 2)}`
   if (fraction[2] >= '5') cents = incrementDigits(cents)
   const whole = cents.slice(0, -2).replace(/^0+(?=\d)/, '') || '0'
@@ -47,8 +47,8 @@ export function normalizeMoney(input: string): string | null {
 }
 
 /**
- * `"1234.5"` → `"1,234.50"` (formato es-DO: coma de miles y punto decimal). Acepta negativos (una pérdida calculada,
- * `"-50"` → `"-50.00"`). Si no es válido, lo devuelve tal cual.
+ * `"1234.5"` → `"1,234.50"` (es-DO format: thousands comma and decimal point). It accepts negatives (a calculated
+ * loss, `"-50"` → `"-50.00"`). If it is not valid, it returns it as is.
  */
 export function formatMoneyAmount(value: string): string {
   if (/^-\d/.test(value)) return `-${formatMoneyAmount(value.slice(1))}`
@@ -64,9 +64,10 @@ export function formatMoney(value: string): string {
 }
 
 /**
- * Limpia el texto mientras se escribe: solo dígitos y un punto, sin signo (no hay montos negativos), hasta 2
- * decimales (el tercero se descarta: no se puede escribir) y como máximo {@link MONEY_MAX_INTEGER_DIGITS} enteros.
- * Las comas se quitan, para aceptar montos pegados con separador de miles.
+ * Cleans the text while it is typed: only digits and one point, without a sign (there are no negative amounts), up
+ * to 2 decimals (the third one is discarded: it cannot be typed) and at most {@link MONEY_MAX_INTEGER_DIGITS}
+ * integer digits.
+ * The commas are removed, to accept amounts pasted with a thousands separator.
  */
 export function sanitizeMoneyDraft(text: string): string {
   const kept = text.replace(/[^\d.]/g, '')

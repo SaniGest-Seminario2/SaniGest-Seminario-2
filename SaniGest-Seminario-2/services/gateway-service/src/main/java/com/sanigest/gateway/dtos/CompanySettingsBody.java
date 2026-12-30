@@ -4,9 +4,9 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Configuración de una empresa en las respuestas REST. La tasa de ITBIS va como texto decimal con 2 decimales
- * ({@code "18.00"}), nunca como número. {@code version = 0} indica valores por defecto aún no guardados;
- * entonces {@code updatedAt} y {@code updatedBy} son nulos.
+ * A company's settings in REST responses. The ITBIS rate goes as decimal text with 2 decimals
+ * ({@code "18.00"}), never as a number. {@code version = 0} means default values not saved yet; then
+ * {@code updatedAt} and {@code updatedBy} are null.
  */
 public record CompanySettingsBody(
     long companyId,
@@ -30,7 +30,7 @@ public record CompanySettingsBody(
     public record Documents(String invoiceDisplayName, String invoiceFooter, String quotePrefix, String receiptPrefix,
         boolean showContact, boolean emailInvoiceOnIssue) {}
 
-    /** Sin nombres ni textos de la empresa. */
+    /** Without the company's names or texts. */
     @Override
     public String toString() {
         return "CompanySettingsBody[companyId=" + companyId + ", version=" + version + "]";

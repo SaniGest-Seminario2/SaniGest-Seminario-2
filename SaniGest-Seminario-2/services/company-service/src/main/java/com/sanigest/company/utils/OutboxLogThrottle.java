@@ -9,9 +9,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 
 /**
- * Limita los logs repetitivos del publicador: durante una caída prolongada del broker, cada clave se registra
- * como mucho una vez por intervalo, indicando cuántas repeticiones se omitieron. Las métricas siguen contando
- * todas las ocurrencias.
+ * Limits the publisher's repetitive logs: during a prolonged broker outage, each key is logged at most once
+ * per interval, stating how many repetitions were skipped. The metrics keep counting every occurrence.
  */
 public final class OutboxLogThrottle {
 
@@ -38,7 +37,7 @@ public final class OutboxLogThrottle {
         }
     }
 
-    /** {@code null} si debe omitirse; si no, cuántas repeticiones se omitieron desde el último registro. */
+    /** {@code null} if it must be skipped; otherwise, how many repetitions were skipped since the last log. */
     public Integer admit(String key) {
         Instant now = clock.instant();
         int[] result = {-1};

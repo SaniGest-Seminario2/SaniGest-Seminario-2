@@ -35,15 +35,15 @@ const CONFIG: PaymentModalConfig<PayableDetail, CreateSupplierPaymentRequest> = 
 }
 
 type Props = {
-  /** `null` = cerrado. */
+  /** `null` = closed. */
   purchaseId: string | null
   onClose: () => void
-  /** Tras el registro, con el número del comprobante (`PAG-…`). */
+  /** After recording, with the receipt's number (`PAG-…`). */
   onRegistered: (number: string) => void
   onAlreadyPaid: () => void
 }
 
-/** "Registrar pago": el mismo modal que el cobro (`features/shared-ledger`), con los textos y la API de pagos. */
+/** "Registrar pago": the same modal as the collection (`features/shared-ledger`), with the texts and the API of payments. */
 export function RegisterSupplierPaymentModal({ purchaseId, ...rest }: Props) {
   return <PaymentModal config={CONFIG} accountId={purchaseId} {...rest} />
 }

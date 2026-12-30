@@ -14,13 +14,13 @@ import {
 const t = translator('ledger')
 const doc = translator('documents')
 
-/** Reglas comunes del cobro y del pago a proveedores; los textos que cambian los pone cada módulo. */
+/** Common rules of the collection and the supplier payment; each module sets the texts that change. */
 
 export const REFERENCE_MAX = 50
 export const NOTES_MAX = 500
 
 export { AMOUNT_POSITIVE, DATE_IN_FUTURE }
-/** Mismo texto que el 400 del servidor (`amount: Supera el saldo pendiente`). */
+/** Same text as the server's 400 (`amount: Supera el saldo pendiente`). */
 export const AMOUNT_OVER_BALANCE = t('overBalance')
 export const REFERENCE_REQUIRED = doc('referenceRequired')
 
@@ -28,33 +28,33 @@ export const WITHHELD_REQUIRED = t('withheldRequired')
 export const WITHHELD_OVER_AMOUNT = t('withheldOverAmount')
 
 export type PaymentFormValues = WithholdingValues & {
-  /** Normalizado (`"1234.50"`) o vacío. */
+  /** Normalized (`"1234.50"`) or empty. */
   amount: string
   paymentDate: string
   method: PaymentMethod
-  /** Id de la cuenta, o vacío. */
+  /** Id of the account, or empty. */
   account: string
   reference: string
   notes: string
-  /** Lo que retuvo el cliente; solo cuentan en un cobro con `withholds`. */
+  /** What the customer withheld; it only counts in a collection with `withholds`. */
   isrWithheld: string
   itbisWithheld: string
 }
 
-/** Quién retiene: el cliente en un cobro (se escribe el importe) o la empresa en un pago (se elige concepto y base). */
+/** Who withholds: the customer in a collection (the amount is typed) or the company in a payment (concept and base are chosen). */
 export type WithholdingLimits = Bases & { by: 'customer' | 'company' }
-/** Lo que el pago necesita saber del documento y del día: el saldo, la fecha mínima y hoy (`AAAA-MM-DD`). */
+/** What the payment needs to know about the document and the day: the balance, the minimum date and today (`YYYY-MM-DD`). */
 export type LedgerPaymentContext = { balance: string; minDate: string; today: string; withholding: WithholdingLimits }
-/** Textos propios de cada módulo. */
+/** Each module's own texts. */
 export type LedgerPaymentMessages = { amountRequired: string; dateBeforeMin: string }
 
 type WithheldByCustomer = Pick<PaymentFormValues, 'withholds' | 'isrWithheld' | 'itbisWithheld'>
 export const withheldByCustomer = (v: WithheldByCustomer) => (v.withholds ? addMoney(v.isrWithheld, v.itbisWithheld) : '0.00')
-/** El cliente entregó solo la constancia: el cobro no lleva método ni cuenta. */
+/** The customer handed over only the certificate: the collection carries no method or account. */
 export const isOnlyWithheld = (v: WithheldByCustomer & { amount: string }) =>
   toCents(v.amount) > 0n && toCents(withheldByCustomer(v)) === toCents(v.amount)
 
-/** Reglas del contrato, compartidas por el formulario y los mocks. */
+/** Contract rules, shared by the form and the mocks. */
 export const ledgerPaymentSchema = ({ balance, minDate, today, withholding: limits }: LedgerPaymentContext, messages: LedgerPaymentMessages) => z.object({
   amount: z.string(),
   paymentDate: z.string(),
@@ -97,14 +97,14 @@ export const paymentFormDefaults = ({ balance, today }: { balance: string; today
   ...withholdingDefaults(),
 })
 
-/** Formulario validado → campos del `POST` (sin la versión): la referencia y las notas vacías van `null`. */
+/** Validated form → fields of the `POST` (without the version): empty reference and notes go as `null`. */
 export function toLedgerPaymentFields(values: PaymentFormOutput): LedgerPaymentFields {
   const withholding = toWithholding(values)
   const onlyWithheld = isOnlyWithheld(values)
   return {
     amount: values.amount, paymentDate: values.paymentDate,
     ...(onlyWithheld ? {} : { method: values.method, account: values.account }),
-    // Solo con la constancia, la referencia es su número.
+    // With only the certificate, the reference is its number.
     reference: ((onlyWithheld || takesReference(values.method)) && values.reference) || null,
     notes: values.notes || null,
     ...(toCents(withheldByCustomer(values)) > 0n ? { isrWithheld: values.isrWithheld || '0.00', itbisWithheld: values.itbisWithheld || '0.00' } : {}),
@@ -112,10 +112,10 @@ export function toLedgerPaymentFields(values: PaymentFormOutput): LedgerPaymentF
   }
 }
 
-/** El dinero que entra con el cobro: el monto menos lo que retuvo el cliente. */
+/** The money that comes in with the collection: the amount minus what the customer withheld. */
 export const receivedOf = (v: WithheldByCustomer & { amount: string }) => subtractMoney(v.amount, withheldByCustomer(v))
 
-/** Saldo después del pago, exacto en centavos. `null` si el monto aún no es válido. */
+/** Balance after the payment, exact in cents. `null` if the amount is not valid yet. */
 export function balanceAfter(balance: string, amount: string): { value: string; negative: boolean } | null {
   if (!NORMALIZED_MONEY.test(amount)) return null
   const cents = toCents(balance) - toCents(amount)

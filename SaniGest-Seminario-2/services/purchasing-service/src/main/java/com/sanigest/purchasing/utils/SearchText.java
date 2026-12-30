@@ -8,8 +8,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Clave de búsqueda sin acentos ni mayúsculas ("Café" → "cafe"). Se aplica igual al texto guardado y al buscado, de
- * modo que la búsqueda no depende de extensiones de PostgreSQL como {@code unaccent}.
+ * Search key without accents or uppercase ("Café" → "cafe"). It is applied equally to the stored text and to the
+ * searched one, so that the search does not depend on PostgreSQL extensions like {@code unaccent}.
  */
 public final class SearchText {
 
@@ -23,7 +23,7 @@ public final class SearchText {
             .toLowerCase(Locale.ROOT).strip();
     }
 
-    /** Une las partes no vacías, cada una normalizada, separadas por un salto de línea (no aparece en las búsquedas). */
+    /** Joins the non-empty parts, each one normalized, separated by a line break (it does not appear in searches). */
     public static String join(Stream<String> parts) {
         return parts.filter(Objects::nonNull).map(SearchText::key).filter(s -> !s.isEmpty())
             .collect(Collectors.joining("\n"));

@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * PKI efímera para pruebas: una CA y certificados firmados por ella, generados con {@code keytool} del JDK en un
- * directorio temporal y exportados a PEM. Validez de un día; nada se guarda en el repositorio.
+ * Ephemeral PKI for tests: a CA and certificates signed by it, generated with the JDK's {@code keytool} in a
+ * temporary directory and exported to PEM. Valid for one day; nothing is stored in the repository.
  */
 final class EphemeralPki {
 
@@ -37,7 +37,7 @@ final class EphemeralPki {
         return dir.resolve(caAlias + "-ca.pem");
     }
 
-    /** Certificado de hoja firmado por esta CA, con los SAN dados; devuelve {cadena PEM, clave PEM}. */
+    /** Leaf certificate signed by this CA, with the given SANs; returns {PEM chain, PEM key}. */
     Path[] issue(String name, String subjectAltNames) throws Exception {
         Path keystore = store(name);
         keytool("-genkeypair", "-alias", name, "-keyalg", "RSA", "-keysize", "2048", "-dname", "CN=" + name,

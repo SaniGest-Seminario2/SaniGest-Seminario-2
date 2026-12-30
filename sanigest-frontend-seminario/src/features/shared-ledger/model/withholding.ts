@@ -8,8 +8,8 @@ import { formatMoney } from '@/shared/lib/money'
 const t = translator('ledger')
 
 /**
- * Retenciones de ISR e ITBIS que la empresa hace a un proveedor al pagarle. Se envían el concepto y la base; los importes
- * los calcula el servidor con la tasa de la fecha del pago (`WithholdingService`): aquí son una vista previa.
+ * ISR and ITBIS withholdings the company makes from a supplier when paying them. The concept and the base are sent; the
+ * server calculates the amounts with the rate of the payment date (`WithholdingService`): here they are a preview.
  */
 
 export const ISR_CONCEPTS = ['ISR_FEES', 'ISR_RENT', 'ISR_TECHNICAL', 'ISR_OTHER'] as const
@@ -25,16 +25,16 @@ export const CONCEPT_LABELS: Readonly<Record<WithholdingConcept, string>> = {
   ITBIS_SECURITY: t('concept_ITBIS_SECURITY'),
 }
 
-/** Tasa desde `validFrom`; rige hasta la siguiente del mismo concepto. */
+/** Rate from `validFrom` on; it applies until the next one of the same concept. */
 export type WithholdingRate = { concept: WithholdingConcept; validFrom: string; rate: string }
 
-/** Lo que se retuvo en un pago. */
+/** What was withheld in a payment. */
 export type WithheldTax = { concept: WithholdingConcept; rate: string; base: string; amount: string }
 export type Withholding = { isr: WithheldTax | null; itbis: WithheldTax | null }
-/** Como viaja en el cuerpo: solo los impuestos que se retienen. */
+/** As it travels in the body: only the taxes that are withheld. */
 export type WithholdingInput = { isrConcept?: IsrConcept; isrBase?: string; itbisConcept?: ItbisConcept; itbisBase?: string }
 
-/** Lo que falta por retener: servicios sin ITBIS e ITBIS facturado. */
+/** What is left to withhold: services without ITBIS and ITBIS invoiced. */
 export type Bases = { isr: string; itbis: string }
 
 export type WithholdingValues = {
@@ -58,7 +58,7 @@ export const WITHHOLDING_FIELDS = [
 export const CHOOSE_TAX = t('chooseTax')
 export const overBase = (left: string) => t('overBase', { amount: formatMoney(left) })
 
-/** Problemas de la retención de un proveedor; los límites que dependen de la tasa los comprueba el servidor. */
+/** Problems of a supplier's withholding; the server checks the limits that depend on the rate. */
 export function withholdingIssues({ withholds, withholding: w }: WithholdingValues, available: Bases): { path: (typeof WITHHOLDING_FIELDS)[number]; message: string }[] {
   if (!withholds) return []
   if (w.isrConcept === '' && w.itbisConcept === '') return [{ path: 'withholding.isrConcept', message: CHOOSE_TAX }]
@@ -72,7 +72,7 @@ export function withholdingIssues({ withholds, withholding: w }: WithholdingValu
   ]
 }
 
-/** `undefined` si no se retiene nada: no se envía. */
+/** `undefined` if nothing is withheld: it is not sent. */
 export function toWithholding({ withholds, withholding: w }: WithholdingValues): WithholdingInput | undefined {
   if (!withholds || (w.isrConcept === '' && w.itbisConcept === '')) return undefined
   return {
@@ -81,11 +81,11 @@ export function toWithholding({ withholds, withholding: w }: WithholdingValues):
   }
 }
 
-/** La tasa que rige en una fecha; `null` si no hay. */
+/** The rate that applies on a date; `null` if there is none. */
 export const rateOn = (rates: readonly WithholdingRate[], concept: WithholdingConcept, date: string): string | null =>
   rates.filter((r) => r.concept === concept && r.validFrom <= date).sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0]?.rate ?? null
 
-/** Importes con la tasa de la fecha del pago. */
+/** Amounts with the rate of the payment date. */
 export function calculateWithholding(input: WithholdingInput | undefined, rates: readonly WithholdingRate[], date: string): Withholding {
   const tax = (concept: WithholdingConcept | undefined, base = '0.00'): WithheldTax | null => {
     if (concept === undefined) return null
@@ -95,7 +95,7 @@ export function calculateWithholding(input: WithholdingInput | undefined, rates:
   return { isr: tax(input?.isrConcept, input?.isrBase), itbis: tax(input?.itbisConcept, input?.itbisBase) }
 }
 
-/** Norma General 02-2026: desde esta fecha no se retiene lo de la Norma 02-05 a una empresa que facturó con e-CF. */
+/** Norma General 02-2026: from this date on, what Norma 02-05 sets is not withheld from a company that invoiced with an e-CF. */
 export const ELECTRONIC_EXEMPTION = '2026-09-16'
 const EXEMPT: readonly WithholdingConcept[] = ['ITBIS_PROFESSIONAL', 'ITBIS_SECURITY']
 type Supplier = { taxId: string | null; ncf: string | null; date: string }
@@ -106,14 +106,14 @@ export const itbisConceptsFor = (supplier: Supplier) =>
 
 type Withheld = { isrWithheld: string; itbisWithheld: string }
 export const hasWithheld = (w: Withheld) => toCents(w.isrWithheld) + toCents(w.itbisWithheld) > 0n
-/** Para las fichas: lo retenido está dentro de lo pagado o cobrado. Sin retenciones, nada. */
+/** For the records: what was withheld is inside what was paid or collected. Without withholdings, nothing. */
 export const withheldIndicators = (w: Withheld, doc: DocumentTranslator = translator('documents')) => [
   { label: doc('isrWithheld'), amount: w.isrWithheld }, { label: doc('itbisWithheld'), amount: w.itbisWithheld },
 ].filter((i) => toCents(i.amount) > 0n).map(({ label, amount }) => ({ label, value: formatMoney(amount) }))
 
 /**
- * El dinero que se devuelve cuando una nota supera el saldo: nunca más de lo que se movió, porque lo retenido no llegó a
- * la otra parte.
+ * The money that is returned when a note exceeds the balance: never more than what moved, because what was withheld did
+ * not reach the other party.
  */
 export function refundable(over: string, settled: string, w: Withheld): string {
   const moved = toCents(settled) - toCents(w.isrWithheld) - toCents(w.itbisWithheld)

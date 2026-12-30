@@ -13,7 +13,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** {@code month_closings}: solo se insertan filas y la última de la empresa es la vigente. */
+/** {@code month_closings}: rows are only inserted and the company's last one is the current one. */
 @Repository
 public class MonthClosingRepository {
 
@@ -28,7 +28,7 @@ public class MonthClosingRepository {
             .param("company", companyId).query(LocalDate.class).optional();
     }
 
-    /** Los más recientes primero, sin el nombre de quien lo hizo. */
+    /** The most recent first, without the name of whoever did it. */
     public List<MonthClosing.Event> latest(Long companyId, int limit) {
         return jdbc.sql("""
                 SELECT closed, month, reason, actor_user_id, occurred_at FROM month_closings

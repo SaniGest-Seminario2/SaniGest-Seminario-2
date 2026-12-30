@@ -28,7 +28,7 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (mon
 
 type Query<T> = { currentData?: T; error?: unknown; isFetching: boolean; refetch: () => unknown }
 
-/** Al cambiar de mes se espera a lo nuevo (`currentData`): nunca se muestra lo de otro mes. Al volver al mismo se ve lo último mientras se actualiza. */
+/** When the month changes it waits for the new data (`currentData`): another month's is never shown. On returning to the same one the last thing is seen while it updates. */
 export function TaxReportResult<T>({ format, query, children }: { format: string; query: Query<T>; children: (report: T) => ReactNode }) {
   if (query.error && !query.isFetching) {
     return (
@@ -53,14 +53,14 @@ export function MissingTaxId({ taxId }: { taxId: string | null }) {
 type FileProps = TaxReportParams & {
   format: string
   taxId: string | null
-  /** Registros que van en el archivo. */
+  /** Records that go in the file. */
   ready: number
   fetchFile: (params: TaxReportParams) => PromiseLike<{ data?: TaxReportFile; error?: unknown }>
-  /** Qué se envía y hasta cuándo. */
+  /** What is submitted and by when. */
   children: (due: string) => string
 }
 
-/** Descargar requiere `REPORTS_EXPORT`. */
+/** Downloading requires `REPORTS_EXPORT`. */
 export function TaxReportFilePanel({ companyId, month, format, taxId, ready, fetchFile, children }: FileProps) {
   const { canExport } = useReportsAccess()
   const [failure, setFailure] = useState<string | null>(null)

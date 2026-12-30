@@ -11,7 +11,7 @@ import com.sanigest.contract.catalog.v1.ProductUnit;
 
 import org.junit.jupiter.api.Test;
 
-/** Lo que un servicio omite por permisos llega al navegador como {@code null}: nunca como "" ni como cero. */
+/** What a service omits because of permissions reaches the browser as {@code null}: never as "" or as zero. */
 class RestrictedFieldsMapperTest {
 
     @Test

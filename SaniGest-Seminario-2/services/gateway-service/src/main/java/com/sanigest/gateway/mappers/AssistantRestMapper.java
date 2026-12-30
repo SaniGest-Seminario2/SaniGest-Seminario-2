@@ -10,7 +10,7 @@ import io.grpc.Status;
 
 import java.util.List;
 
-/** Traduce el contrato gRPC del asistente al JSON público, sin prefijos de protobuf. */
+/** Translates the assistant's gRPC contract to the public JSON, without protobuf prefixes. */
 public final class AssistantRestMapper {
 
     private AssistantRestMapper() {}

@@ -1,12 +1,12 @@
-"""Consumidor de Kafka: ventas, compras y costos de productos → proyecciones.
+"""Kafka consumer: sales, purchases and product costs → projections.
 
-Entrega at-least-once: el offset se confirma solo después de aplicar el lote en la base. Si el servicio cae entre la
-escritura y la confirmación, los mensajes se vuelven a leer y ``processed_events`` los descarta.
+At-least-once delivery: the offset is committed only after applying the batch to the database. If the service dies
+between the write and the commit, the messages are read again and ``processed_events`` discards them.
 
-- Mensaje inválido (JSON roto, contrato desconocido): se registra y se salta. No hay nada que reintentar y bloquearía
-  la partición para siempre.
-- Error de base de datos: se reintenta el mismo mensaje con espera creciente, sin avanzar el offset (una caída de la
-  base no debe perder eventos).
+- Invalid message (broken JSON, unknown contract): it is logged and skipped. There is nothing to retry and it would
+  block the partition forever.
+- Database error: the same message is retried with a growing wait, without advancing the offset (a database outage
+  must not lose events).
 """
 
 import asyncio
@@ -39,7 +39,7 @@ Handler = Callable[[AsyncConnection, bytes], Awaitable[bool]]
 
 
 def _event_type(payload: bytes) -> str | None:
-    """Cada documento comparte topic con sus notas. Un JSON roto lo informa después la validación."""
+    """Each document shares a topic with its notes. Validation reports broken JSON later."""
     try:
         body = json.loads(payload)
     except ValueError:
@@ -72,7 +72,7 @@ def handlers(settings: Settings) -> dict[str, Handler]:
 
 
 async def process(pool: AsyncConnectionPool, handler: Handler, topic: str, payload: bytes | None) -> None:
-    """Aplica un mensaje. Solo propaga errores reintentables (base de datos)."""
+    """Applies a message. It only propagates retryable errors (database)."""
     if payload is None:
         log.warning("Mensaje vacío en %s: se ignora", topic)
         return
@@ -80,7 +80,7 @@ async def process(pool: AsyncConnectionPool, handler: Handler, topic: str, paylo
         async with pool.connection() as conn:
             applied = await handler(conn, payload)
     except ValidationError as e:
-        # Sin el payload en el log: puede ser grande. El error de validación dice qué campo falló.
+        # Without the payload in the log: it may be large. The validation error says which field failed.
         log.error("Evento inválido en %s: se salta (%d errores: %s)", topic, e.error_count(), e.errors()[:3])
         return
     if not applied:
@@ -107,7 +107,7 @@ class EventConsumer:
                 pass
 
     async def _run(self) -> None:
-        # Kafka no es necesario para arrancar ni para readiness: si no está, se reintenta en segundo plano.
+        # Kafka is not needed to start or for readiness: if it is not there, it is retried in the background.
         delay = 1.0
         while True:
             consumer = AIOKafkaConsumer(

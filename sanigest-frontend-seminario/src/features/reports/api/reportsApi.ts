@@ -2,8 +2,8 @@ import { baseApi, companyPath } from '@/shared/api'
 import type { CashFlow, IncomeStatement, ReportParams } from '../model/types'
 
 /**
- * Reportes financieros (docs/report-api.md del backend). Las ventas, compras y pagos llegan por eventos: además de las
- * etiquetas, la página vuelve a pedirlos cada vez que se abre.
+ * Financial reports (the backend's docs/report-api.md). Sales, purchases and payments arrive through events: besides
+ * the tags, the page requests them again each time it is opened.
  */
 export const reportsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({

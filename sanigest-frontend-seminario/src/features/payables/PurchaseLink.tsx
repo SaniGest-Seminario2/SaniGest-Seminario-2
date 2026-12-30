@@ -12,8 +12,8 @@ import { MOCK_LINK_HINT, NO_PURCHASES_ACCESS } from './model/texts'
 const t = translator('payables')
 
 /**
- * ¿Se puede abrir `/purchases/:id`? Con el mock autónomo no (sus compras `CMP-9xxxxx` no existen en purchasing-service);
- * con el backend real, si el módulo de compras está activo y se puede leer ese tipo.
+ * Can `/purchases/:id` be opened? With the standalone mock it cannot (its `CMP-9xxxxx` purchases do not exist in
+ * purchasing-service); with the real backend, if the purchases module is active and that type can be read.
  */
 function usePurchaseLinkState(type: PurchaseType): 'mock' | 'denied' | 'ok' {
   const canReadType = usePermission(readPermissionOf(type))
@@ -21,7 +21,7 @@ function usePurchaseLinkState(type: PurchaseType): 'mock' | 'denied' | 'ok' {
   return featureFlags.purchases && canReadType ? 'ok' : 'denied'
 }
 
-/** El número de la compra, con enlace a su ficha si se puede abrir. */
+/** The purchase's number, with a link to its record if it can be opened. */
 export function PurchaseLink({ purchaseId, type, children, state }: { purchaseId: string; type: PurchaseType; children: string; state?: FromList }) {
   const link = usePurchaseLinkState(type)
   if (link === 'mock') return <span className={styles.disabledLink} aria-disabled="true" title={MOCK_LINK_HINT}>{children}</span>
@@ -29,7 +29,7 @@ export function PurchaseLink({ purchaseId, type, children, state }: { purchaseId
   return <Link to={`/purchases/${purchaseId}`} state={state}>{children}</Link>
 }
 
-/** "Ver compra" de la ficha: deshabilitado con el mock o sin permiso del tipo. */
+/** "Ver compra" of the record: disabled with the mock or without the type's permission. */
 export function ViewPurchaseButton({ purchaseId, type, state }: { purchaseId: string; type: PurchaseType; state?: FromList }) {
   const link = usePurchaseLinkState(type)
   if (link !== 'ok') {

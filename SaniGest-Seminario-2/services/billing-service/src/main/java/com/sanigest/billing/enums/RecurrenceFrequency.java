@@ -3,7 +3,7 @@ package com.sanigest.billing.enums;
 import java.time.LocalDate;
 import java.time.YearMonth;
 
-/** Cada cuánto factura una factura recurrente. */
+/** How often a recurring invoice bills. */
 public enum RecurrenceFrequency {
     MONTHLY(1), BIMONTHLY(2), QUARTERLY(3), SEMIANNUAL(6), ANNUAL(12);
 
@@ -14,9 +14,10 @@ public enum RecurrenceFrequency {
     }
 
     /**
-     * La fecha siguiente a {@code date}.
+     * The date following {@code date}.
      *
-     * @param dayOfMonth día acordado: en un mes que no lo tiene se usa el último, y en el siguiente vuelve al acordado
+     * @param dayOfMonth agreed day: a month without it uses the last one, and the next month goes back to the agreed
+     * one
      */
     public LocalDate next(LocalDate date, int dayOfMonth) {
         var month = YearMonth.from(date).plusMonths(months);

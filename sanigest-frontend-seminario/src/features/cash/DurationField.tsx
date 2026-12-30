@@ -7,17 +7,17 @@ const t = translator('cash')
 
 type Props = {
   label: string
-  /** Lo escrito: puede no ser una duración válida. */
+  /** What was typed: it may not be a valid duration. */
   value: string
   max: number
-  /** Instante al que se suman las horas. */
+  /** Instant the hours are added to. */
   from: number
   now: number
   error?: string
   onChange: (value: string) => void
 }
 
-/** Horas con un control deslizante y una casilla sincronizados, y la hora a la que vencerá el turno. */
+/** Hours with a slider and an input box in sync, and the time at which the shift will expire. */
 export function DurationField({ label, value, max, from, now, error, onChange }: Props) {
   const hours = parseHours(value, max)
   return (

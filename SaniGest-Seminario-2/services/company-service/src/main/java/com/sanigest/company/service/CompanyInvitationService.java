@@ -33,18 +33,17 @@ import com.sanigest.company.security.InvitationTokenGenerator;
 import com.sanigest.company.utils.EmailNormalizer;
 
 /**
- * Caso de uso: crear una invitación empresarial. Todo ocurre en una única transacción local de PostgreSQL
- * y sin llamadas remotas: la identidad del actor llega ya resuelta por {@code CurrentUserResolver}
- * (ver {@link CompanyInvitationFacade}).
+ * Use case: creating a company invitation. Everything happens in a single local PostgreSQL transaction and without remote
+ * calls: the actor's identity arrives already resolved by {@code CurrentUserResolver} (see {@link CompanyInvitationFacade}).
  * <p>
- * Orden: validar la solicitud → autorizar (membresía activa + MEMBERS_INVITE en <b>esta</b> empresa) →
- * política de delegación → autoinvitación → invitación pendiente previa → plaza en el plan → token → persistir la invitación →
- * cifrar el token → registrar {@code company.invitation.created.v1} en el outbox. No se consulta nada de las
- * invitaciones antes de autorizar, y el token solo se genera cuando todo lo anterior pasó.
+ * Order: validate the request → authorize (active membership + MEMBERS_INVITE in <b>this</b> company) → delegation policy →
+ * self-invitation → previous pending invitation → seat in the plan → token → persist the invitation → encrypt the token →
+ * record {@code company.invitation.created.v1} in the outbox. Nothing about the invitations is queried before authorizing, and
+ * the token is only generated once everything before it passed.
  * <p>
- * La invitación y su evento se guardan en la misma transacción: si falla cualquiera de los dos (o el cifrado,
- * o la serialización), se revierte todo, incluida la expiración de una invitación anterior. No crea usuarios
- * ni membresías, no habla con Kafka y no envía correos.
+ * The invitation and its event are saved in the same transaction: if either of them fails (or the encryption, or the
+ * serialization), everything is rolled back, including the expiry of a previous invitation. It creates no users or
+ * memberships, does not talk to Kafka and sends no emails.
  */
 @Service
 public class CompanyInvitationService {
@@ -91,7 +90,7 @@ public class CompanyInvitationService {
     }
 
     /**
-     * @param currentUser identidad resuelta y validada por {@code CurrentUserResolver}; nunca un dato del cliente
+     * @param currentUser identity resolved and validated by {@code CurrentUserResolver}; never client data
      */
     @Transactional
     public CreatedCompanyInvitation createInvitation(CreateCompanyInvitationCommand command, CurrentUserIdentity currentUser) {
@@ -103,7 +102,8 @@ public class CompanyInvitationService {
         String email = EmailNormalizer.normalize(command.email());
         CompanyRole role = requireRequestableRole(command.role());
 
-        // Una sola consulta: membresía ACTIVA en esta empresa + permiso. Devuelve el rol con el que se evalúa la delegación.
+        // A single query: ACTIVE membership in this company + permission. It returns the role with which the delegation is
+        // evaluated.
         CompanyAccess access = authorization.requirePermission(command.companyId(), currentUser.userId(),
             CompanyPermission.MEMBERS_INVITE);
         delegationPolicy.requireDelegableRole(access.role(), role);
@@ -133,32 +133,32 @@ public class CompanyInvitationService {
         return result(saved, company.getId());
     }
 
-    /** Pendiente vigente → conflicto. Pendiente vencida → EXPIRED, escrita antes del INSERT nuevo. */
+    /** Valid pending one → conflict. Expired pending one → EXPIRED, written before the new INSERT. */
     private void expireOrReject(CompanyInvitation pending, Instant now) {
         if (!pending.isExpired(now)) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, PENDING_EXISTS);
         }
         pending.markExpired(now);
         try {
-            // Hibernate ejecuta los INSERT antes que los UPDATE al hacer flush: sin este flush, el INSERT de la
-            // nueva invitación chocaría con el índice parcial que todavía ve la anterior como PENDING.
+            // Hibernate runs INSERTs before UPDATEs when flushing: without this flush, the new invitation's
+            // INSERT would clash with the partial index that still sees the previous one as PENDING.
             invitations.saveAndFlush(pending);
         } catch (OptimisticLockingFailureException e) {
-            // Otra transacción modificó la misma invitación (p. ej. otra creación concurrente que ya la expiró).
+            // Another transaction modified the same invitation (e.g. another concurrent creation that already expired it).
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
         }
     }
 
     /**
-     * Flush explícito para que una violación ocurra aquí y no al confirmar. Tras la excepción la transacción
-     * queda marcada para rollback y no se vuelve a usar: solo se traduce el error y se propaga.
+     * Explicit flush so that a violation happens here and not when committing. After the exception the
+     * transaction is marked for rollback and is not used again: the error is only translated and propagated.
      */
     private CompanyInvitation insert(CompanyInvitation invitation) {
         try {
             return invitations.saveAndFlush(invitation);
         } catch (DataIntegrityViolationException e) {
             if (violates(e, CompanyInvitation.PENDING_EMAIL_UNIQUE_INDEX)) {
-                // Otra solicitud concurrente creó la invitación pendiente entre la comprobación y el INSERT.
+                // Another concurrent request created the pending invitation between the check and the INSERT.
                 throw new ServiceException(ErrorCode.ALREADY_EXISTS, PENDING_EXISTS);
             }
             throw e;
@@ -179,7 +179,7 @@ public class CompanyInvitationService {
         if (currentUser == null) {
             throw CommonErrors.authenticationRequired();
         }
-        // CurrentUserResolver ya lo rechaza; se repite por si el servicio se invoca desde otro componente interno.
+        // CurrentUserResolver already rejects it; it is repeated in case the service is invoked from another internal component.
         if (!currentUser.emailVerified()) {
             throw CommonErrors.emailNotVerified();
         }

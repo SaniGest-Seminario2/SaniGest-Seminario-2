@@ -7,7 +7,7 @@ type VersionedKey = QuoteKey & { version: number }
 
 const quotePath = ({ companyId, id }: QuoteKey) => companyPath(companyId, `/quotes/${encodeURIComponent(id)}`)
 
-/** billing-service (docs/quote-api.md del backend). Las escrituras no se reintentan solas. */
+/** billing-service (the backend's docs/quote-api.md). The writes are not retried on their own. */
 export const quotesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getQuotes: build.query<QuotesPage, QuoteListParams>({
@@ -30,12 +30,12 @@ export const quotesApi = baseApi.injectEndpoints({
       transformErrorResponse: toFormFieldErrors,
       invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Quote']),
     }),
-    /** `REJECTED` si el cliente la rechazó, `OPEN` para reabrirla. También refresca tras un 409: alguien la cambió. */
+    /** `REJECTED` if the customer rejected it, `OPEN` to reopen it. It also refreshes after a 409: someone changed it. */
     changeQuoteStatus: build.mutation<QuoteDetail, VersionedKey & { status: 'OPEN' | 'REJECTED' }>({
       query: ({ version, status, ...key }) => ({ url: `${quotePath(key)}/status`, method: 'PUT', body: { status, version } }),
       invalidatesTags: ['Quote'],
     }),
-    /** Crea el borrador de factura. Repetirla devuelve la misma: es segura tras un 504. */
+    /** Creates the invoice draft. Repeating it returns the same one: it is safe after a 504. */
     convertQuote: build.mutation<QuoteDetail, VersionedKey>({
       query: ({ version, ...key }) => ({ url: `${quotePath(key)}/invoice`, method: 'POST', body: { version } }),
       invalidatesTags: ['Quote', 'Invoice'],

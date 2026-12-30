@@ -30,7 +30,7 @@ const END_DATE_HINT = t('endDateHint')
 
 type Props = {
   companyId: number
-  /** La que se edita; sin ella, es un alta. */
+  /** The one being edited; without it, it is a creation. */
   recurring?: RecurringDetail
   onSubmit: (values: RecurringFormOutput, setError: UseFormSetError<RecurringFormValues>) => Promise<void>
   onCancel: () => void

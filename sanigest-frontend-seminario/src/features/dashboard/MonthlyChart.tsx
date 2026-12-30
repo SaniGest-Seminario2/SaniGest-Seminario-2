@@ -16,8 +16,8 @@ const GAP = 2
 const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })
 
 /**
- * Dos columnas por mes: ventas y compras + gastos. Tooltip con el desglose al pasar el mouse o con el teclado (Tab y
- * flechas). La tabla equivalente la ofrece la tarjeta.
+ * Two columns per month: sales and purchases + expenses. Tooltip with the breakdown on hover or with the keyboard
+ * (Tab and arrows). The card offers the equivalent table.
  */
 export function MonthlyChart({ months }: { months: readonly MonthBalance[] }) {
   const [ref, W] = useWidth<HTMLDivElement>(720)

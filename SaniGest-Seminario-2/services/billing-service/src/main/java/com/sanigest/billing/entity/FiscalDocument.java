@@ -3,7 +3,7 @@ package com.sanigest.billing.entity;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/** Comprobante fiscal que se envía a la DGII: una factura o una nota de crédito. */
+/** Fiscal receipt sent to the DGII: an invoice or a credit note. */
 public interface FiscalDocument {
     UUID getId();
     long getCompanyId();

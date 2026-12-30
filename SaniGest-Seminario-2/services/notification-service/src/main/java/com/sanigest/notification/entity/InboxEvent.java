@@ -12,16 +12,16 @@ import java.util.UUID;
 import com.sanigest.notification.enums.InboxStatus;
 
 /**
- * Registro Inbox de un evento consumido ({@code inbox_events}). Solo metadatos para deduplicación, auditoría y
- * diagnóstico: <b>no</b> guarda el payload (correo, datos de empresa, token cifrado).
+ * Inbox record of a consumed event ({@code inbox_events}). Only metadata for deduplication, auditing and
+ * diagnosis: it does <b>not</b> store the payload (email, company data, encrypted token).
  * <ul>
- *   <li>Identidad: {@code (consumer_name, event_id)} es único. {@code topic/partition/offset} son solo la
- *       primera ubicación observada.</li>
- *   <li>{@code payloadFingerprint}: SHA-256 de la forma canónica del evento (ver
- *       {@link com.sanigest.notification.security.EventFingerprint}); detecta un {@code eventId} reutilizado con
- *       otro contenido.</li>
- *   <li>Las filas se insertan con {@code INSERT … ON CONFLICT DO NOTHING} y las transiciones se hacen con SQL
- *       condicional ({@link InboxEventRepositoryCustom}); la entidad no expone setters.</li>
+ *   <li>Identity: {@code (consumer_name, event_id)} is unique. {@code topic/partition/offset} are only the
+ *       first observed location.</li>
+ *   <li>{@code payloadFingerprint}: SHA-256 of the event's canonical form (see
+ *       {@link com.sanigest.notification.security.EventFingerprint}); it detects an {@code eventId} reused with
+ *       other content.</li>
+ *   <li>Rows are inserted with {@code INSERT … ON CONFLICT DO NOTHING} and transitions are made with conditional
+ *       SQL ({@link InboxEventRepositoryCustom}); the entity exposes no setters.</li>
  * </ul>
  */
 @Entity
@@ -100,14 +100,14 @@ public class InboxEvent {
 
     protected InboxEvent() {}
 
-    /** Fila RECEIVED para un evento válido; pasará a PROCESSED en la misma transacción. */
+    /** RECEIVED row for a valid event; it will move to PROCESSED in the same transaction. */
     public static InboxEvent received(ValidatedEvent event, KafkaRecordMetadata metadata, Instant now) {
         return build(event.eventId(), event.eventType(), event.eventVersion(), event.sourceService(),
             event.aggregateType(), event.aggregateId(), event.fingerprint(), event.occurredAt(), metadata, now,
             InboxStatus.RECEIVED, null);
     }
 
-    /** Fila REJECTED para un evento identificable que no cumple el contrato. */
+    /** REJECTED row for an identifiable event that does not meet the contract. */
     public static InboxEvent rejected(UUID eventId, String eventType, int eventVersion, String sourceService,
                                       String aggregateType, String aggregateId, String fingerprint,
                                       Instant occurredAt, KafkaRecordMetadata metadata, Instant now, String errorCode) {

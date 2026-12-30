@@ -12,20 +12,22 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Pertenencia de un usuario a una empresa con un único rol empresarial.
+ * A user's membership in a company with a single company role.
  * <p>
- * {@code userId} es una referencia lógica al UUID interno de User Service:
- * no existe relación JPA ni foreign key hacia otra base de datos.
+ * {@code userId} is a logical reference to User Service's internal UUID:
+ * there is no JPA relationship or foreign key to another database.
  * <p>
- * Máquina de estados (las transiciones no autorizan; eso lo hacen los casos de uso):
+ * State machine (transitions do not authorize; the use cases do that):
  * <pre>
  *   ACTIVE ──suspend──▶ SUSPENDED ──reactivate──▶ ACTIVE
- *   ACTIVE | SUSPENDED ──remove──▶ INACTIVE ──rejoin (invitación aceptada)──▶ ACTIVE
+ *   ACTIVE | SUSPENDED ──remove──▶ INACTIVE ──rejoin (accepted invitation)──▶ ACTIVE
  * </pre>
- * La fila nunca se borra: INACTIVE conserva el historial y mantiene la unicidad {@code (company_id, user_id)}.
- * Suspender o dar de baja aquí no afecta a la cuenta global del usuario ni a sus membresías en otras empresas.
- * Un único OWNER por empresa (índice parcial {@code uk_company_memberships_single_owner}); cambia solo con
- * {@link #promoteToOwner()} / {@link #demoteFromOwner()} dentro de una transferencia.
+ * The row is never deleted: INACTIVE keeps the history and maintains the uniqueness of
+ * {@code (company_id, user_id)}.
+ * Suspending or removing here does not affect the user's global account or their memberships in other
+ * companies.
+ * A single OWNER per company (partial index {@code uk_company_memberships_single_owner}); it only changes with
+ * {@link #promoteToOwner()} / {@link #demoteFromOwner()} within a transfer.
  */
 @Entity
 @Table(
@@ -41,7 +43,7 @@ import java.util.UUID;
 )
 public class CompanyMembership {
 
-    /** Restricción única: un usuario tiene como máximo una membresía por empresa. */
+    /** Unique constraint: a user has at most one membership per company. */
     public static final String COMPANY_USER_UNIQUE_CONSTRAINT = "uk_company_memberships_company_user";
 
     @Id
@@ -83,7 +85,7 @@ public class CompanyMembership {
         this.status = MembershipStatus.ACTIVE;
     }
 
-    /** Cambia el rol de una membresía no INACTIVE. OWNER no se asigna ni se retira por aquí. */
+    /** Changes the role of a membership that is not INACTIVE. OWNER is neither assigned nor removed here. */
     public void changeRole(CompanyRole newRole) {
         Objects.requireNonNull(newRole, "newRole");
         requireNot(MembershipStatus.INACTIVE, "La membresía no está activa en la empresa");
@@ -110,14 +112,14 @@ public class CompanyMembership {
         this.status = MembershipStatus.ACTIVE;
     }
 
-    /** ACTIVE | SUSPENDED → INACTIVE (baja lógica). */
+    /** ACTIVE | SUSPENDED → INACTIVE (soft removal). */
     public void remove() {
         requireNot(MembershipStatus.INACTIVE, "La membresía ya fue dada de baja");
         requireNotOwner();
         this.status = MembershipStatus.INACTIVE;
     }
 
-    /** INACTIVE → ACTIVE con el rol de la invitación aceptada (reincorporación). */
+    /** INACTIVE → ACTIVE with the accepted invitation's role (rejoining). */
     public void rejoin(CompanyRole invitationRole) {
         Objects.requireNonNull(invitationRole, "invitationRole");
         if (status != MembershipStatus.INACTIVE) {
@@ -130,7 +132,7 @@ public class CompanyMembership {
         this.status = MembershipStatus.ACTIVE;
     }
 
-    /** Transferencia de propiedad: el OWNER saliente pasa a ADMIN. */
+    /** Ownership transfer: the outgoing OWNER becomes ADMIN. */
     public void demoteFromOwner() {
         if (role != CompanyRole.OWNER || status != MembershipStatus.ACTIVE) {
             throw new IllegalStateException("Solo el OWNER activo puede ceder la propiedad");
@@ -138,7 +140,7 @@ public class CompanyMembership {
         this.role = CompanyRole.ADMIN;
     }
 
-    /** Transferencia de propiedad: un miembro ACTIVE (no OWNER) pasa a OWNER. */
+    /** Ownership transfer: an ACTIVE member (not OWNER) becomes OWNER. */
     public void promoteToOwner() {
         if (status != MembershipStatus.ACTIVE) {
             throw invalidTransition("El nuevo propietario debe tener una membresía activa");
@@ -185,7 +187,7 @@ public class CompanyMembership {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
-    /** Sin datos personales. */
+    /** No personal data. */
     @Override
     public String toString() {
         return "CompanyMembership[id=" + id + ", role=" + role + ", status=" + status + "]";

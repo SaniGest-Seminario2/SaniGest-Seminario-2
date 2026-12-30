@@ -16,16 +16,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Proveedor principal de un artículo, que vive en Purchasing Service. Se consulta con el JWT del usuario, así que
- * Purchasing Service aplica su propio permiso ({@code SUPPLIERS_READ}) y el filtro por empresa. Llamada remota con
- * deadline: invocarla fuera de la transacción.
+ * An item's main supplier, who lives in Purchasing Service. It is queried with the user's JWT, so Purchasing
+ * Service applies its own permission ({@code SUPPLIERS_READ}) and the company filter. Remote call with a
+ * deadline: call it outside the transaction.
  */
 @Component
 public class SupplierClient {
 
     private static final Logger log = LoggerFactory.getLogger(SupplierClient.class);
 
-    /** Mismo mensaje si no existe, si es de otra empresa o si el id no es un UUID. */
+    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
     public static final String NOT_FOUND = "El proveedor no existe en la empresa";
 
     private final SupplierServiceClient client;
@@ -35,9 +35,10 @@ public class SupplierClient {
     }
 
     /**
-     * Nombre de un proveedor que se va a asignar. Fail-closed: si no se puede comprobar, no se guarda.
+     * Name of a supplier about to be assigned. Fail-closed: if it cannot be checked, it is not saved.
      *
-     * @throws ServiceException INVALID_ARGUMENT en {@code mainSupplierId} si no existe en la empresa
+     * @throws ServiceException INVALID_ARGUMENT in {@code mainSupplierId} if it does not exist in the
+     * company
      */
     public String requireName(long companyId, UUID supplierId, String authorization) {
         try {
@@ -51,8 +52,8 @@ public class SupplierClient {
     }
 
     /**
-     * Nombre para mostrar en la ficha; {@code null} si no se puede obtener. Es un dato complementario: ni un rol sin
-     * {@code SUPPLIERS_READ} ni una caída de Purchasing Service impiden ver el artículo.
+     * Name to show on the record; {@code null} if it cannot be obtained. It is supplementary data: neither a role
+     * without {@code SUPPLIERS_READ} nor Purchasing Service being down prevents seeing the item.
      */
     public String findName(long companyId, UUID supplierId, String authorization) {
         try {

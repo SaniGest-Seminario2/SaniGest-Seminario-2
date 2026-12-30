@@ -11,7 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface ReminderSettingsRepository extends JpaRepository<ReminderSettings, Long> {
 
-    /** Empresas con recordatorios automáticos que aún no se procesaron ese día. */
+    /** Companies with automatic reminders not yet processed that day. */
     @Query("SELECT s.companyId FROM ReminderSettings s WHERE s.days <> '' AND s.checkedOn < :today ORDER BY s.companyId")
     List<Long> findPending(@Param("today") LocalDate today);
 }

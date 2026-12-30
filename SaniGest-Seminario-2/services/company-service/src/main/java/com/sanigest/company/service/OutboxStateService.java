@@ -12,15 +12,15 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sanigest.company.repository.OutboxEventRepository;
 
 /**
- * Registra el resultado de una publicación, cada uno en su propia transacción corta. Todas las
- * actualizaciones exigen {@code status = PROCESSING} y el {@code claimId} vigente (fencing token): si devuelven
- * {@code false}, la reclamación ya no era la vigente (lease recuperado por otro worker, o evento ya cerrado) y
- * el estado actual no se modifica.
+ * Records the result of a publication, each one in its own short transaction. All the updates require
+ * {@code status = PROCESSING} and the current {@code claimId} (fencing token): if they return {@code false},
+ * the claim was no longer the current one (lease recovered by another worker, or event already closed) and the
+ * current status is not modified.
  */
 @Service
 public class OutboxStateService {
 
-    /** Códigos permitidos en {@code last_error}: sin espacios libres ni texto arbitrario de excepciones. */
+    /** Codes allowed in {@code last_error}: no free spaces or arbitrary exception text. */
     private static final Pattern SAFE_ERROR = Pattern.compile("[A-Za-z0-9_.:=$ -]{1,200}");
     static final String UNKNOWN_ERROR = "UNKNOWN";
 
@@ -48,7 +48,7 @@ public class OutboxStateService {
         return repository.markFailed(id(eventId), claim(claimId), sanitize(errorCode), now());
     }
 
-    /** Solo códigos con caracteres seguros; cualquier otra cosa se sustituye, nunca se guarda tal cual. */
+    /** Only codes with safe characters; anything else is replaced, never stored as is. */
     public static String sanitize(String errorCode) {
         if (errorCode == null || !SAFE_ERROR.matcher(errorCode).matches()) {
             return UNKNOWN_ERROR;

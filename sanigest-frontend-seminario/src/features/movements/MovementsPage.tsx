@@ -39,7 +39,7 @@ const PAGE_SIZE = 20
 const CATEGORY_MAX = 100
 
 type Filters = { type: MovementType; origin: MovementOrigin; method: PaymentMethod }
-/** Medios en el orden del filtro de la maqueta. */
+/** Payment methods in the order of the mockup's filter. */
 const METHOD_FILTERS = ['CASH', 'CARD', 'TRANSFER', 'CHECK'] as const satisfies readonly PaymentMethod[]
 const FILTERS = { type: MOVEMENT_TYPES, origin: MOVEMENT_ORIGINS, method: METHOD_FILTERS } as const
 const DATES = ['from', 'to'] as const
@@ -65,7 +65,7 @@ export function MovementsRoute() {
   return <MovementsGuard><MovementsPage /></MovementsGuard>
 }
 
-/** La categoría no es una lista cerrada (sale del `summary`), así que no cabe en los filtros de `useListQueryParams`. */
+/** The category is not a closed list (it comes from the `summary`), so it does not fit in the filters of `useListQueryParams`. */
 function useCategoryParam(): [string | undefined, (value: string | undefined) => void] {
   const [params, setParams] = useSearchParams()
   const value = params.get('category')?.trim().slice(0, CATEGORY_MAX) || undefined
@@ -78,7 +78,7 @@ function useCategoryParam(): [string | undefined, (value: string | undefined) =>
   })]
 }
 
-/** Vista en la URL (`view=flow`), como los filtros: sobrevive al recargar y a atrás/adelante. Alternarla los conserva. */
+/** View in the URL (`view=flow`), like the filters: it survives reloading and back/forward. Toggling it keeps them. */
 function useFlowView(): [boolean, () => void] {
   const [params, setParams] = useSearchParams()
   const showFlow = params.get('view') === 'flow'
@@ -90,10 +90,10 @@ function useFlowView(): [boolean, () => void] {
   })]
 }
 
-/** Un saldo que el servidor no puede calcular (`null`) se dice; no se calcula aquí. */
+/** A balance the server cannot calculate (`null`) is said so; it is not calculated here. */
 const balanceText = (value: string | null) => (value === null ? NO_BALANCE : formatMoney(value))
 
-/** `#movimientos` de la maqueta (pages/movimientos.html). Filtros en la URL; indicadores y gráficos, del `summary`. */
+/** `#movimientos` of the mockup (pages/movimientos.html). Filters in the URL; indicators and charts, from the `summary`. */
 function MovementsPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canCreate, canExport } = useMovementsAccess()
@@ -111,15 +111,15 @@ function MovementsPage() {
   const { type, origin, method } = list.filters
   const rangeError = from && to && from > to ? RANGE_ERROR : null
   const params: Omit<MovementListParams, 'page' | 'size'> = { companyId, search: list.q || undefined, from, to, type, origin, method, category }
-  // Los cobros y pagos se registran en otras pantallas: al entrar siempre se relee.
+  // Collections and payments are recorded on other screens: it is always read again on entering.
   const { data, error, isFetching, refetch } = useGetMovementsQuery(
     rangeError ? skipToken : { ...params, page: list.page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
-  // Solo explica qué incluyen los saldos: si falla, los importes del `summary` siguen siendo válidos.
+  // It only explains what the balances include: if it fails, the `summary`'s amounts are still valid.
   const { data: balances } = useGetAccountBalancesQuery(rangeError ? skipToken : { companyId, from, to }, { refetchOnMountOrArgChange: true })
   const shown = rangeError ? undefined : data
   const summary = shown?.summary
   const filtered = list.hasFilters || category !== undefined
-  // La elegida se ofrece siempre, aunque el resto del filtro ya no la incluya.
+  // The chosen one is always offered, even if the rest of the filter no longer includes it.
   const categories = [...new Set([...(summary?.categories ?? []), ...(category ? [category] : [])])]
 
   async function exportCsv() {
@@ -133,7 +133,7 @@ function MovementsPage() {
       <PageHeader title={MOVEMENTS_TITLE} description={MOVEMENTS_DESCRIPTION}
         actions={(
           <>
-            {/* El texto es la vista a la que lleva. */}
+            {/* The text is the view it leads to. */}
             <Button variant="secondary" className={styles.viewToggle} onClick={toggleFlow}>
               <FontAwesomeIcon icon={showFlow ? faRightLeft : faChartColumn} aria-hidden="true" />
               {showFlow ? MOVEMENTS_TITLE : FLOW_TITLE}

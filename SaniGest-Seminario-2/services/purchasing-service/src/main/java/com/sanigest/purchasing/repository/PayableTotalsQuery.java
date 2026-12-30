@@ -28,8 +28,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
 /**
- * Totales del listado de cuentas por pagar: los saldos por tramo en una sola consulta
- * ({@code SUM(CASE WHEN ... THEN balance ELSE 0 END)}) y "Pagado en el período" en otra, sobre los pagos.
+ * Totals of the accounts payable list: the balances by bucket in a single query
+ * ({@code SUM(CASE WHEN ... THEN balance ELSE 0 END)}) and "Pagado en el período" in another one, over
+ * the payments.
  */
 @Repository
 public class PayableTotalsQuery {
@@ -46,7 +47,7 @@ public class PayableTotalsQuery {
             b.d90Plus(), paidInRange(query));
     }
 
-    /** Saldo de todo el filtro, por tramo. */
+    /** Balance of the whole filter, by bucket. */
     public AgingBalances balances(PayableQuery query) {
         var cb = entityManager.getCriteriaBuilder();
         var criteria = cb.createTupleQuery();
@@ -57,8 +58,8 @@ public class PayableTotalsQuery {
     }
 
     /**
-     * Los mismos saldos agrupados por proveedor, de mayor a menor saldo. Se agrupa por id: si el nombre cambió entre
-     * documentos, sigue siendo una sola fila.
+     * The same balances grouped by supplier, from highest to lowest balance. They are grouped by id: if the name
+     * changed between documents, it is still a single row.
      */
     public PageResult<SupplierAging> bySupplier(PayableQuery query) {
         var cb = entityManager.getCriteriaBuilder();
@@ -88,7 +89,7 @@ public class PayableTotalsQuery {
         return new PageResult<>(items, query.page(), query.size(), total, (int) Math.ceilDiv(total, query.size()));
     }
 
-    /** Saldo total y uno por tramo, en el orden de {@link PayableAging}. */
+    /** Total balance and one per bucket, in the order of {@link PayableAging}. */
     private static List<Expression<BigDecimal>> balanceSums(PayableQuery query, Root<Purchase> root,
             CriteriaBuilder cb) {
         Path<BigDecimal> balance = root.get("balance");
@@ -101,14 +102,14 @@ public class PayableTotalsQuery {
         return sums;
     }
 
-    /** Lee {@link #balanceSums} a partir de la columna {@code first}. */
+    /** Reads {@link #balanceSums} starting at column {@code first}. */
     private static AgingBalances balances(Tuple row, int first) {
         return new AgingBalances(money(row.get(first, BigDecimal.class)), money(row.get(first + 1, BigDecimal.class)),
             money(row.get(first + 2, BigDecimal.class)), money(row.get(first + 3, BigDecimal.class)),
             money(row.get(first + 4, BigDecimal.class)), money(row.get(first + 5, BigDecimal.class)));
     }
 
-    /** Pagos con fecha en [from, to] (sin límite si faltan) de los registros del alcance. */
+    /** Payments dated in [from, to] (without a limit if they are missing) of the records in scope. */
     private BigDecimal paidInRange(PayableQuery query) {
         var cb = entityManager.getCriteriaBuilder();
         var criteria = cb.createQuery(BigDecimal.class);

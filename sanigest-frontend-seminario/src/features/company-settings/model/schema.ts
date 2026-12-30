@@ -11,11 +11,11 @@ const t = translator('company')
 const common = translator('common')
 
 /**
- * Reglas del contrato propuesto (docs/api/company-settings.md). El backend será la autoridad; estos esquemas solo
- * evitan un viaje con datos que seguro rechazaría.
+ * Rules of the proposed contract (docs/api/company-settings.md). The backend will be the authority; these schemas only
+ * save a trip with data it would surely reject.
  *
- * `companySettingsSchema` es el cuerpo del PUT tal como viaja: lo que edita la pantalla y lo que usa el mock de MSW para
- * responder 400 como el servidor.
+ * `companySettingsSchema` is the body of the PUT exactly as it travels: what the screen edits and what the MSW mock uses
+ * to answer 400 like the server.
  */
 const OPTION = common('invalidOption')
 
@@ -26,7 +26,7 @@ const ITBIS_MESSAGE = t('itbisInvalid')
 const DECIMALS_MESSAGE = t('decimalsInvalid')
 const CREDIT_TERM_MESSAGE = t('termInvalid')
 
-// Vacío solo informa "Es obligatorio", no también el patrón.
+// Empty only reports "Es obligatorio", not the pattern as well.
 const prefix = z.string().min(1, REQUIRED).max(10, max(10))
   .refine((v) => v === '' || PREFIX_PATTERN.test(v), PREFIX_MESSAGE)
 
@@ -34,7 +34,7 @@ const general = z.object({
   language: z.literal(COMPANY_LANGUAGES, { error: OPTION }),
   timezone: z.literal('America/Santo_Domingo', { error: OPTION }),
   fiscalYearStartMonth: z.literal(FISCAL_YEAR_START_MONTHS, { error: OPTION }),
-  // Un input numérico vacío llega como NaN: también es "fuera de rango".
+  // An empty numeric input arrives as NaN: it is also "out of range".
   quantityDecimals: z.literal(QUANTITY_DECIMALS, { error: DECIMALS_MESSAGE }),
 })
 
@@ -54,7 +54,7 @@ const documents = z.object({
   emailInvoiceOnIssue: z.boolean(),
 })
 
-/** Cuerpo del PUT (sin `version`), tal como viaja. */
+/** Body of the PUT (without `version`), exactly as it travels. */
 export const companySettingsSchema = z.object({
   general,
   fiscal: z.object({
@@ -71,7 +71,7 @@ export const companySettingsSchema = z.object({
 export type CompanySettingsForm = z.input<typeof companySettingsSchema>
 export type CompanySettingsFormOutput = z.output<typeof companySettingsSchema>
 
-/** Datos del servidor → valores del formulario. */
+/** Server data → form values. */
 export function toFormValues(settings: CompanySettingsBody): CompanySettingsForm {
   const { general: g, fiscal, finance: f, inventory: i, documents: d } = settings
   return {
@@ -84,8 +84,8 @@ export function toFormValues(settings: CompanySettingsBody): CompanySettingsForm
 }
 
 /**
- * Campos del formulario en el orden en que aparecen (subpestaña y posición): decide qué error se enfoca primero y
- * qué errores del servidor se pueden asignar a un campo.
+ * Form fields in the order they appear (subtab and position): it decides which error is focused first and which
+ * server errors can be assigned to a field.
  */
 export const SETTINGS_FIELDS = [
   'general.language', 'general.timezone', 'general.fiscalYearStartMonth', 'general.quantityDecimals',
@@ -104,8 +104,8 @@ export function sectionOf(field: string): SettingsSection {
 }
 
 /**
- * Errores en el formato del backend (`"finance.defaultCreditTermDays: mensaje; ..."`): lo usa el mock para responder 400 como
- * lo haría el servidor. Un error en un elemento de lista (`enabledReceiptTypes.0`) se informa en la lista.
+ * Errors in the backend's format (`"finance.defaultCreditTermDays: mensaje; ..."`): the mock uses it to answer 400 as the
+ * server would. An error in a list item (`enabledReceiptTypes.0`) is reported on the list.
  */
 export function toValidationDetail(error: z.ZodError): string {
   const seen = new Set<string>()

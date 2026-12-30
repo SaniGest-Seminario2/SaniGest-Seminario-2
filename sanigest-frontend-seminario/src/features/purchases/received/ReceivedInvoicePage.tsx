@@ -42,7 +42,7 @@ function ReceivedInvoicePage({ id }: { id: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const listPath = listPathFrom(useLocation().state, LIST)
   const { currentData } = useGetReceivedInvoiceQuery({ companyId, id })
-  // La respuesta se envía en segundo plano.
+  // The response is sent in the background.
   const waiting = currentData !== undefined && currentData.status !== 'PENDING' && !currentData.responseSent
   const { data, error, isFetching, refetch } = useGetReceivedInvoiceQuery({ companyId, id },
     { refetchOnMountOrArgChange: true, pollingInterval: waiting ? POLL_MS : 0 })

@@ -30,10 +30,10 @@ import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 /**
- * Comprueba el cableado real: el {@code JwtDecoder} que autoconfigura Spring Boot (el mismo que usan los servicios
- * y {@code GrpcAuthenticationInterceptor}) incorpora {@link AccessTokenValidator}. Se configura con
- * {@code public-key-location} para no depender de red; la ruta de {@code jwk-set-uri} usa el mismo
- * {@code getValidator()} de la autoconfiguración.
+ * Checks the real wiring: the {@code JwtDecoder} that Spring Boot autoconfigures (the same one the services and
+ * {@code GrpcAuthenticationInterceptor} use) includes {@link AccessTokenValidator}. It is configured with
+ * {@code public-key-location} so as not to depend on the network; the {@code jwk-set-uri} path uses the same
+ * autoconfiguration {@code getValidator()}.
  */
 class JwtValidationAutoConfigurationTest {
 

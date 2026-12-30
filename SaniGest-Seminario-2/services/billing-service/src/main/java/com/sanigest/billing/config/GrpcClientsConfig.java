@@ -22,10 +22,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 /**
- * Canales gRPC salientes: User Service (identidad del actor), Company Service (autorización con
- * {@code CheckPermissions}), Catalog Service (productos y servicios de las líneas) y Customer Service (cliente de la
- * factura). Uno por destino, cerrados al apagar. Cada llamada lleva la credencial client credentials
- * de Billing Service ({@code x-service-authorization}) y, salvo las de los recordatorios automáticos, el JWT del usuario. Deadline obligatorio; sin reintentos.
+ * Outgoing gRPC channels: User Service (actor identity), Company Service (authorization with
+ * {@code CheckPermissions}), Catalog Service (products and services on the lines) and Customer Service (invoice
+ * customer). One per target, closed on shutdown. Each call carries Billing Service's client credentials
+ * ({@code x-service-authorization}) and, except for the automatic reminders' calls, the user's JWT. Mandatory deadline; no retries.
  */
 @Configuration
 @Import(ServiceClientCredentialsConfig.class)
@@ -69,7 +69,7 @@ public class GrpcClientsConfig {
         return new CompanyServiceClient(client, timeout);
     }
 
-    /** Sin usuario: solo para los recordatorios automáticos. */
+    /** No user: only for the automatic reminders. */
     @Bean
     CompanyAutomationClient companyAutomationClient(
         @Qualifier("companyGrpcClient") GrpcClient client,
@@ -116,7 +116,7 @@ public class GrpcClientsConfig {
         return new CustomerServiceClient(client, timeout);
     }
 
-    /** Sin usuario: solo para los recordatorios automáticos. */
+    /** No user: only for the automatic reminders. */
     @Bean
     CustomerAutomationClient customerAutomationClient(
         @Qualifier("customerGrpcClient") GrpcClient client,

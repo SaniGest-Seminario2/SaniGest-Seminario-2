@@ -2,7 +2,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('company')
 
-/** Textos de la pestaña Configuración (los tests los reutilizan). */
+/** Texts of the settings tab (the tests reuse them). */
 export const MESSAGES = {
   notAvailable: t('unavailable'),
   saved: t('saved'),

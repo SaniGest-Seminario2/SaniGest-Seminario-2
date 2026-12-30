@@ -29,13 +29,13 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 /**
- * Orquesta ingresos y egresos: identidad del actor (User Service) y autorización (Company Service) <b>fuera</b> de la
- * transacción; después delega en {@link MovementService}.
+ * Orchestrates income and expenses: actor identity (User Service) and authorization (Company Service) <b>outside</b> the
+ * transaction; then it delegates to {@link MovementService}.
  * <p>
- * <b>Permisos</b>: listado, detalle y saldos {@code FINANCE_READ} (OWNER, ADMIN, ACCOUNTANT y VIEWER); la lista de cuentas,
- * además quien factura, cobra, compra o paga, porque tiene que elegir una ({@link #ACCOUNT_READERS}); registrar,
- * anular, adjuntar y gestionar cuentas {@code FINANCE_MANAGE}, y exportar {@code REPORTS_EXPORT} (OWNER, ADMIN y ACCOUNTANT). La autorización remota no es atómica con la escritura (igual que
- * en facturas y cobros).
+ * <b>Permissions</b>: list, detail and balances {@code FINANCE_READ} (OWNER, ADMIN, ACCOUNTANT and VIEWER); the list of accounts,
+ * also whoever invoices, collects, purchases or pays, because they have to choose one ({@link #ACCOUNT_READERS}); recording,
+ * voiding, attaching and managing accounts {@code FINANCE_MANAGE}, and exporting {@code REPORTS_EXPORT} (OWNER, ADMIN and ACCOUNTANT). The remote authorization is not atomic with the write
+ * (same as in invoices and collections).
  */
 @Component
 public class MovementFacade {
@@ -44,7 +44,7 @@ public class MovementFacade {
     private static final String READ = BillingPermission.FINANCE_READ.name();
     private static final String EXPORT = BillingPermission.REPORTS_EXPORT.name();
     private static final String MANAGE = BillingPermission.FINANCE_MANAGE.name();
-    /** Basta uno. */
+    /** One is enough. */
     static final Set<String> ACCOUNT_READERS = Set.of(READ, BillingPermission.INVOICES_CREATE.name(),
         BillingPermission.PAYMENTS_CREATE.name(), BillingPermission.PURCHASES_CREATE.name(),
         BillingPermission.EXPENSES_CREATE.name(), BillingPermission.PAYABLES_MANAGE.name());
@@ -69,13 +69,13 @@ public class MovementFacade {
         return accounts.list(companyId);
     }
 
-    /** Alta sin {@code accountId}; edición con él. */
+    /** Creation without {@code accountId}; edit with it. */
     public MoneyAccount saveAccount(SaveMoneyAccountCommand command, String authorization) {
         permissions.requirePermission(command.companyId(), MANAGE, authorization);
         return command.accountId() == null ? accounts.create(command) : accounts.update(command);
     }
 
-    /** Exige {@code FINANCE_READ}: quien solo elige una cuenta para cobrar o pagar no ve cuánto tiene. */
+    /** It requires {@code FINANCE_READ}: whoever only chooses an account to collect or pay does not see how much it has. */
     public List<AccountBalance> balances(long companyId, LocalDate from, LocalDate to, String authorization) {
         permissions.requirePermission(companyId, READ, authorization);
         return accounts.balances(companyId, from, to);
@@ -83,7 +83,7 @@ public class MovementFacade {
 
     public AccountBalance startWith(StartingBalanceCommand command, String authorization) {
         var closedMonths = permissions.requirePermission(command.companyId(), MANAGE, authorization);
-        // Desde esa fecha se calculan los saldos: ni la nueva ni la que reemplaza pueden caer en un mes cerrado.
+        // The balances are calculated from that date: neither the new one nor the one it replaces can fall in a closed month.
         closedMonths.requireOpen("date", command.date());
         accounts.startingDate(command.companyId(), command.accountId())
             .ifPresent(current -> closedMonths.requireOpen("date", current));
@@ -106,8 +106,8 @@ public class MovementFacade {
     }
 
     /**
-     * Registra un movimiento manual. Una clave ya usada devuelve el movimiento existente. Si dos envíos con la misma
-     * clave compiten, el segundo devuelve el del primero.
+     * Records a manual movement. An already used key returns the existing movement. If two submissions with the same
+     * key compete, the second one returns the first one's.
      */
     public Movement register(RegisterMovementCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
@@ -126,7 +126,7 @@ public class MovementFacade {
     public Movement voidMovement(VoidMovementCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
         var closedMonths = permissions.requirePermission(command.companyId(), MANAGE, authorization);
-        // La fecha de un movimiento no cambia: puede leerse antes de bloquearlo.
+        // A movement's date does not change: it can be read before locking it.
         closedMonths.requireOpen("date", service.get(command.companyId(), command.movementId()).getDate());
         return service.voidMovement(command, actor.userId(), author(actor));
     }
@@ -142,7 +142,7 @@ public class MovementFacade {
         return service.support(companyId, movementId);
     }
 
-    /** Exige los dos: {@code FINANCE_READ} para ver los datos y {@code REPORTS_EXPORT} para llevárselos. */
+    /** It requires both: {@code FINANCE_READ} to see the data and {@code REPORTS_EXPORT} to take them away. */
     public <T> T export(MovementQuery query, String authorization, Function<List<Movement>, T> mapper) {
         var granted = permissions.grantedPermissions(query.companyId(), Set.of(READ, EXPORT), authorization);
         CompanyPermissionClient.require(granted, READ);

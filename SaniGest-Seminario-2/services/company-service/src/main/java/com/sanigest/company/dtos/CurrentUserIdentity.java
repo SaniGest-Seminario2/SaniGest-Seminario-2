@@ -4,8 +4,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Identidad interna del usuario autenticado, resuelta por User Service.
- * {@code userId} es el UUID interno de SaniGest, no el {@code sub} de Keycloak. No se persiste.
+ * Internal identity of the authenticated user, resolved by User Service.
+ * {@code userId} is SaniGest's internal UUID, not Keycloak's {@code sub}. It is not persisted.
  */
 public record CurrentUserIdentity(UUID userId, String email, boolean emailVerified) {
 

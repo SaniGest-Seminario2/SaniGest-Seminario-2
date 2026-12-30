@@ -63,7 +63,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Panel de plataforma por gRPC con PostgreSQL real: quién entra, qué ve y qué queda registrado. */
+/** Platform panel over gRPC with a real PostgreSQL: who gets in, what they see and what is recorded. */
 @Testcontainers
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "company.subscription.gateway=simulated"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -140,7 +140,7 @@ class PlatformGrpcIntegrationTest {
         server.close();
     }
 
-    /** El "token" de la prueba dice qué claims lleva: {@code admin-otp}, {@code admin} o {@code owner-otp}. */
+    /** The test's "token" says which claims it carries: {@code admin-otp}, {@code admin} or {@code owner-otp}. */
     private static Jwt jwt(String token) {
         var jwt = Jwt.withTokenValue(token).header("alg", "RS256").subject("s").issuer("http://keycloak.test");
         if (token.startsWith("admin")) jwt.claim("realm_access", ADMIN);
@@ -224,7 +224,7 @@ class PlatformGrpcIntegrationTest {
         assertEquals(3, accesses());
     }
 
-    /** El estado se calcula en SQL y en la entidad: deben coincidir en toda combinación de fechas y banderas. */
+    /** The status is calculated in SQL and in the entity: they must match for every combination of dates and flags. */
     @Test
     void theStatusMatchesTheOneTheCompanySees() {
         long id = company("Comercial Uno");
@@ -294,7 +294,7 @@ class PlatformGrpcIntegrationTest {
         pay(pays, "PRO", "APPROVED");
         pay(cancels, "BASIC", "APPROVED");
         billing.updateRenewal(cancels, OWNER, false, SubscriptionPlan.BASIC);
-        // Cambiar el plan siguiente con la renovación ya desactivada no es otra cancelación.
+        // Changing the next plan with renewal already off is not another cancellation.
         billing.updateRenewal(cancels, OWNER, false, SubscriptionPlan.PRO);
         pay(fails, "BASIC", "APPROVED");
         jdbc.update("UPDATE company_subscriptions SET failed_renewals = 1 WHERE company_id = ?", fails);

@@ -1,17 +1,17 @@
 /**
- * Invitación que sobrevive al login.
+ * Invitation that survives the login.
  *
- * El realm solo acepta `http://localhost:3000/` como redirect, así que al volver de Keycloak se pierde
- * `/invitations/accept#invitationId=…&token=…`. Antes de iniciar Keycloak se guarda la invitación en sessionStorage
- * y se borran el fragmento y el query de la URL (así el token tampoco viaja a Keycloak dentro del redirect_uri ni
- * queda en el historial).
+ * The realm only accepts `http://localhost:3000/` as a redirect, so `/invitations/accept#invitationId=…&token=…` is
+ * lost on return from Keycloak. Before starting Keycloak the invitation is kept in sessionStorage and the URL's
+ * fragment and query are removed (that way the token neither travels to Keycloak inside the redirect_uri nor stays
+ * in the history).
  *
- * Es la única excepción a "nada en storage": el token de invitación es de un solo uso, se guarda por pestaña
- * (sessionStorage), vence a los 10 minutos y se borra al leerlo. Los tokens de Keycloak siguen solo en memoria.
- * Nunca registrar el token en logs.
+ * It is the only exception to "nothing in storage": the invitation token is single-use, is kept per tab
+ * (sessionStorage), expires after 10 minutes and is deleted when read. Keycloak's tokens still live only in memory.
+ * Never log the token.
  */
 
-/** Sin `token` cuando se acepta desde "mis invitaciones": autoriza el correo verificado. Con enlace siempre lo lleva. */
+/** Without `token` when accepting from "mis invitaciones": the verified email authorizes. With a link it always carries it. */
 export type PendingInvitation = { invitationId: string; token?: string }
 
 const KEY = 'sanigest.pendingInvitation'
@@ -36,9 +36,9 @@ function isValid(invitationId: unknown, token: unknown): boolean {
 }
 
 /**
- * Los datos del enlace van en el fragmento (`#invitationId=…&token=…`, formato de `InvitationLinkBuilder` en
- * notification-service): el navegador no lo envía al servidor y el token no queda en sus logs. También se acepta el
- * query, por si el enlace viene en ese formato.
+ * The link's data goes in the fragment (`#invitationId=…&token=…`, the format of notification-service's
+ * `InvitationLinkBuilder`): the browser does not send it to the server and the token does not stay in its logs. The
+ * query is also accepted, in case the link comes in that format.
  */
 function linkParams({ hash, search }: { hash: string; search: string }): URLSearchParams {
   const fragment = new URLSearchParams(hash.replace(/^#/, ''))
@@ -46,8 +46,8 @@ function linkParams({ hash, search }: { hash: string; search: string }): URLSear
 }
 
 /**
- * Enlace del correo pegado por el usuario (`…/invitations/accept#invitationId=…&token=…`), con las mismas reglas de
- * forma que la captura. Se acepta cualquier origen: el enlace puede venir de otro entorno (local, producción).
+ * Email link pasted by the user (`…/invitations/accept#invitationId=…&token=…`), with the same form rules as the
+ * capture. Any origin is accepted: the link may come from another environment (local, production).
  */
 export function parseInvitationLink(text: string): PendingInvitation | null {
   let url: URL
@@ -64,8 +64,8 @@ export function parseInvitationLink(text: string): PendingInvitation | null {
 }
 
 /**
- * Para leer la invitación del state de navegación, que el historial del navegador puede devolver con cualquier forma. El
- * token puede faltar, pero si está debe ser válido.
+ * To read the invitation from the navigation state, which the browser's history may return in any form. The token may be
+ * missing, but if it is there it must be valid.
  */
 export function asPendingInvitation(value: unknown): PendingInvitation | null {
   if (typeof value !== 'object' || value === null) return null
@@ -75,8 +75,8 @@ export function asPendingInvitation(value: unknown): PendingInvitation | null {
 }
 
 /**
- * Se llama en `main.tsx` antes de `initAuth`. Solo actúa en `/invitations/accept`; con una forma inválida no guarda
- * nada (la página dirá que el enlace no es válido), pero igual limpia la URL.
+ * It is called in `main.tsx` before `initAuth`. It only acts on `/invitations/accept`; with an invalid form it
+ * stores nothing (the page will say that the link is not valid), but it cleans the URL anyway.
  */
 export function capturePendingInvitation(now: number = Date.now()): void {
   const { pathname, search, hash } = window.location
@@ -91,7 +91,7 @@ export function capturePendingInvitation(now: number = Date.now()): void {
     try {
       storage()?.setItem(KEY, JSON.stringify(value))
     } catch {
-      // Sin storage la invitación no sobrevive al login; la página mostrará el enlace como no válido.
+      // Without storage the invitation does not survive the login; the page will show the link as not valid.
     }
   }
   window.history.replaceState(window.history.state, '', pathname)
@@ -112,18 +112,18 @@ function read(now: number): PendingInvitation | null {
   }
 }
 
-/** Para el arranque: saber si hay que ir a aceptar, sin consumirla. */
+/** For startup: knowing whether to go and accept, without consuming it. */
 export function hasPendingInvitation(now: number = Date.now()): boolean {
   return read(now) !== null
 }
 
-/** Lee y **borra siempre**: la invitación solo se puede tomar una vez. Vencida o dañada → null. */
+/** Reads and **always deletes**: the invitation can only be taken once. Expired or damaged → null. */
 export function takePendingInvitation(now: number = Date.now()): PendingInvitation | null {
   const value = read(now)
   try {
     storage()?.removeItem(KEY)
   } catch {
-    // Nada que limpiar.
+    // Nothing to clean.
   }
   return value
 }

@@ -14,7 +14,7 @@ import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { BARCODE_MESSAGE, PRICE_POSITIVE, SKU_MESSAGE } from './model/schemas'
 
-/** Pantallas de productos y servicios sobre las rutas reales, con el menú (todo menos SessionGate). */
+/** Products and services screens on the real routes, with the menu (everything but SessionGate). */
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
@@ -34,7 +34,7 @@ const productPath = (index: number) => `/products/00000000-0000-4000-a000-0001${
 const supplierId = (index: number) => `00000000-0000-4000-8000-0001${String(index).padStart(8, '0')}`
 const SERVICE = productPath(0)
 const PAPER = productPath(3)
-/** Agotado: 0 existencias, con control. */
+/** Out of stock: 0 in stock, with tracking. */
 const LAPTOP = productPath(5)
 
 type Json = Record<string, unknown>
@@ -63,7 +63,7 @@ function setup(entry: InitialEntry, { permissions = ALL, latencyMs = 0 } = {}) {
   return { router, writes, searches }
 }
 
-/** Otra sesión escribe directamente en la API. */
+/** Another session writes directly to the API. */
 async function callApi(method: string, path: string, body?: Json): Promise<Json> {
   const response = await fetch(apiUrl(`/companies/1${path}`), {
     method, headers: { Authorization: 'Bearer otro', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body),
@@ -87,7 +87,7 @@ const retype = async (label: RegExp, text: string) => {
   await userEvent.clear(field(label))
   if (text) await userEvent.type(field(label), text)
 }
-/** Valor de una tarjeta o de un campo de la ficha. */
+/** Value of a card or of a field in the record. */
 const valueOf = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
 const openNew = async (options?: Parameters<typeof setup>[1]) => {
   const view = setup('/products/new', options)
@@ -220,7 +220,7 @@ describe('alta', () => {
     expect([select(/^Categoría\*?$/).value, select(/^Unidad de medida/).value]).toEqual(['', 'SERVICE'])
     expect(screen.queryByLabelText('Código de barras')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Control de inventario' })).toBeNull()
-    // "Otros" vale para ambos tipos.
+    // "Otros" works for both types.
     await userEvent.selectOptions(select(/^Categoría\*?$/), 'Otros')
     await userEvent.selectOptions(select(/^Tipo de artículo/), 'Producto')
     expect(select(/^Categoría\*?$/).selectedOptions[0].text).toBe('Otros')
@@ -263,7 +263,7 @@ describe('alta', () => {
     expect(await screen.findByText('Debe ser mayor o igual que el stock mínimo')).toBeTruthy()
     expect(screen.getAllByText('Es obligatorio')).toHaveLength(3)
     expect(writes).toHaveLength(0)
-    // Precio de regalo y códigos con caracteres que no se pueden buscar ni imprimir.
+    // Giveaway price and codes with characters that cannot be searched or printed.
     await userEvent.type(field(/^Precio de venta/), '0')
     await userEvent.type(field('SKU'), 'PAP A4')
     await userEvent.type(field('Código de barras'), '746#')
@@ -392,7 +392,7 @@ describe('proveedor principal', () => {
     let down = true
     const { writes } = await openNew()
     server.use(http.get(apiUrl('/companies/1/suppliers'), () => (down ? fail(503) : undefined)))
-    // La primera carga pudo completarse antes: se vuelve a buscar con el servicio caído.
+    // The first load may have completed earlier: it is searched again with the service down.
     await userEvent.type(await screen.findByRole('searchbox', { name: 'Buscar proveedor' }), 'ofi')
     expect(await screen.findByText(/No pudimos cargar los proveedores/)).toBeTruthy()
     down = false

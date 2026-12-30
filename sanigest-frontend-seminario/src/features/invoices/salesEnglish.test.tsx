@@ -22,9 +22,9 @@ import { createSalesHandlers } from '@/mocks/sales'
 import { english, leftInSpanish } from '@/test/english'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 
-/** El bloque de ventas en inglés: ninguna pantalla deja textos suyos en español, y lo impreso sigue en español. */
+/** The sales block in English: no screen leaves its own texts in Spanish, and what is printed is still in Spanish. */
 
-// El idioma se fija al cargar los módulos: se elige antes de los `import`.
+// The language is set when the modules load: it is chosen before the `import`s.
 vi.hoisted(() => {
   vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
   vi.stubEnv('VITE_FEATURE_INVOICES', 'true')
@@ -97,7 +97,7 @@ it('la factura se ve en inglés y se imprime en español', async () => {
 
   vi.spyOn(window, 'print').mockImplementation(() => {
     window.dispatchEvent(new Event('beforeprint'))
-    // Lo que el navegador captura: ya está en español, sin esperar a otro ciclo.
+    // What the browser captures: it is already in Spanish, without waiting for another cycle.
     expect(labels()).toEqual(expect.arrayContaining(['Tipo de comprobante', 'Condición de pago', 'Producto o servicio', 'Total de la factura']))
     expect(labels().filter((label) => english.has(label ?? ''))).toEqual([])
     expect(screen.getByText('Parcial')).toBeTruthy()

@@ -26,7 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Adquisición, caché y renovación del token client credentials contra un endpoint de tokens local. */
+/** Acquisition, caching and renewal of the client credentials token against a local token endpoint. */
 class ServiceTokenProviderTest {
 
     private static final String SECRET = "s3cr3t:con&caracteres";
@@ -137,10 +137,10 @@ class ServiceTokenProviderTest {
         assertEquals("token-1", provider.token());
 
         status.set(503);
-        clock.advance(Duration.ofSeconds(250)); // dentro del margen de renovación, token aún vigente
+        clock.advance(Duration.ofSeconds(250)); // within the renewal margin, token still valid
         assertEquals("token-1", provider.token());
 
-        clock.advance(Duration.ofSeconds(48)); // a 2 s de exp: ya no se usa
+        clock.advance(Duration.ofSeconds(48)); // 2 s before exp: no longer used
         assertThrows(ServiceTokenException.class, provider::token);
 
         status.set(200);

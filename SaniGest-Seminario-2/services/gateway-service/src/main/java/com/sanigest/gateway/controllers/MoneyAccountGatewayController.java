@@ -35,9 +35,9 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * API REST de las cuentas de dinero ({@code /companies/{companyId}/money-accounts}): cajas, bancos y tarjetas por
- * liquidar. Billing Service autoriza: {@code FINANCE_READ} para consultar y {@code FINANCE_MANAGE} para crear y editar.
- * Aquí solo se valida la forma. Ver docs/movement-api.md.
+ * REST API of the money accounts ({@code /companies/{companyId}/money-accounts}): cash, banks and cards to be settled.
+ * Billing Service authorizes: {@code FINANCE_READ} to query and {@code FINANCE_MANAGE} to create and edit.
+ * Only the form is validated here. See docs/movement-api.md.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/money-accounts")
@@ -53,7 +53,7 @@ public class MoneyAccountGatewayController {
         this.client = client;
     }
 
-    /** Todas, activas e inactivas, por nombre. */
+    /** All of them, active and inactive, by name. */
     @GetMapping
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -65,7 +65,7 @@ public class MoneyAccountGatewayController {
             HttpStatus.OK, "Cuentas obtenidas", MovementRestMapper::accounts);
     }
 
-    /** 201 con la cuenta, activa; 409 si el nombre ya existe. */
+    /** 201 with the account, active; 409 if the name already exists. */
     @PostMapping
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -82,7 +82,7 @@ public class MoneyAccountGatewayController {
         });
     }
 
-    /** Reemplaza nombre, tipo y estado. No se borra: {@code active: false} la retira de los movimientos nuevos. */
+    /** Replaces name, type and status. It is not deleted: {@code active: false} withdraws it from new movements. */
     @PutMapping("/{accountId}")
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
@@ -101,7 +101,7 @@ public class MoneyAccountGatewayController {
         });
     }
 
-    /** Todas las cuentas con sus saldos entre {@code from} y {@code to}, ambos opcionales e incluidos. */
+    /** All the accounts with their balances between {@code from} and {@code to}, both optional and inclusive. */
     @GetMapping("/balances")
     public Mono<ResponseEntity<ApiResponse<?>>> balances(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -116,7 +116,7 @@ public class MoneyAccountGatewayController {
             HttpStatus.OK, "Saldos obtenidos", MovementRestMapper::balances);
     }
 
-    /** Fija o corrige el saldo de partida. Repetirla da el mismo resultado. */
+    /** Sets or corrects the opening balance. Repeating it gives the same result. */
     @PutMapping("/{accountId}/starting-balance")
     public Mono<ResponseEntity<ApiResponse<?>>> startWith(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,

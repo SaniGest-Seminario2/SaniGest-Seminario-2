@@ -35,11 +35,11 @@ type DetailProps = {
   onResend: (invitation: InvitationDetailBody) => void
   onRevoke: (invitation: InvitationDetailBody) => void
   onClose: () => void
-  /** 404: la invitación desapareció; se cierra y se avisa en la pestaña. */
+  /** 404: the invitation disappeared; it is closed and the tab gives notice. */
   onGone: () => void
 }
 
-/** Detalle con los datos más recientes (`getInvitation`); solo se listan los campos con valor. */
+/** Detail with the most recent data (`getInvitation`); only the fields with a value are listed. */
 export function InvitationDetailModal({ companyId, invitation, actor, onResend, onRevoke, onClose, onGone }: DetailProps) {
   const { data, error, isFetching, refetch } = useGetInvitationQuery({ companyId, invitationId: invitation.id })
   const { data: me } = useGetMeQuery()
@@ -49,13 +49,13 @@ export function InvitationDetailModal({ companyId, invitation, actor, onResend, 
   const gone = isApiError(error) && error.status === 404
   const who = (userId: string) => memberDisplayName({ userId }, me?.id).name
 
-  // 404: se cierra, se refresca la lista (quita la invitación desaparecida) y la pestaña avisa.
+  // 404: it is closed, the list is refreshed (it removes the invitation that disappeared) and the tab gives notice.
   useEffect(() => {
     if (gone) {
       refresh()
       onGone()
     }
-  }, [gone]) // eslint-disable-line react-hooks/exhaustive-deps -- solo al pasar a 404
+  }, [gone]) // eslint-disable-line react-hooks/exhaustive-deps -- only when it becomes 404
 
   const outcome = (at: string | null, by: string | null): ReactNode =>
     at ? `${formatDateTime(at)}${by ? ` · ${who(by)}` : ''}` : null
@@ -96,11 +96,11 @@ type ActionDialogProps = {
   companyId: number
   invitation: InvitationDetailBody
   onClose: () => void
-  /** Cierra el diálogo y muestra el aviso en la pestaña. */
+  /** Closes the dialog and shows the notice in the tab. */
   onDone: (notice: Notice) => void
 }
 
-/** Revocar es idempotente: tras un 504 se ofrece "Reintentar" (sin hacerlo solo). */
+/** Revoking is idempotent: after a 504 "Reintentar" is offered (without doing it on its own). */
 export function RevokeInvitationDialog({ companyId, invitation, onClose, onDone }: ActionDialogProps) {
   const [revoke, { isLoading }] = useRevokeInvitationMutation()
   const refresh = useRefreshInvitations()
@@ -137,17 +137,17 @@ export function RevokeInvitationDialog({ companyId, invitation, onClose, onDone 
   )
 }
 
-/** El de la espera entre reenvíos también es 429, con otro código. */
+/** The one for the wait between resends is also a 429, with another code. */
 function isMaxResendsError(error: unknown): boolean {
   return isApiError(error) && error.status === 429 && (error.codes?.includes('resendLimit') ?? false)
 }
 
 /**
- * Reenviar nunca se reintenta solo: cada envío rota el token y gasta uno de los 5 reenvíos. Si se agotaron, se ofrece
- * revocar y crear una invitación nueva con el mismo correo y rol.
+ * Resending is never retried on its own: each send rotates the token and uses up one of the 5 resends. If they ran
+ * out, revoking and creating a new invitation with the same email and role is offered.
  */
 export function ResendInvitationDialog({ companyId, invitation, onClose, onDone, onReplace }: ActionDialogProps & {
-  /** Tras revocar por agotar los reenvíos: abre "Invitar usuario" prellenado. */
+  /** After revoking because the resends ran out: it opens "Invitar usuario" prefilled. */
   onReplace: (invitation: InvitationDetailBody) => void
 }) {
   const [resend, resendState] = useResendInvitationMutation()
@@ -169,7 +169,7 @@ export function ResendInvitationDialog({ companyId, invitation, onClose, onDone,
         setMaxReached(true)
         setError(getErrorMessage(caught))
       } else if (isApiError(caught) && caught.status === 429) {
-        // Espera: se refresca la invitación para recalcular cuándo vuelve a estar disponible.
+        // Wait: the invitation is refreshed to recalculate when it becomes available again.
         refresh()
         onDone({ variant: 'error', text: getErrorMessage(caught) })
       } else if (isApiError(caught) && caught.status === 400) {

@@ -9,12 +9,12 @@ import java.util.UUID;
 import com.sanigest.notification.dtos.KafkaRecordMetadata;
 
 /**
- * Cuarentena durable de un registro Kafka rechazado de forma permanente ({@code rejected_kafka_messages}).
+ * Durable quarantine of a permanently rejected Kafka record ({@code rejected_kafka_messages}).
  * <p>
- * Solo metadatos: ubicación (topic/partición/offset), {@code eventId} si se pudo leer con seguridad, código de
- * error, fingerprint semántico (si el evento era tipable) y SHA-256 de los bytes originales. <b>No</b> guarda el
- * payload, tokens, correos ni contenido: el registro permite diagnosticar y localizar el mensaje en Kafka
- * mientras dure la retención del topic, no reprocesarlo por sí solo.
+ * Only metadata: location (topic/partition/offset), {@code eventId} if it could be read safely, error code,
+ * semantic fingerprint (if the event could be typed) and SHA-256 of the original bytes. It does <b>not</b> store
+ * the payload, tokens, emails or content: the record makes it possible to diagnose and locate the message in
+ * Kafka while the topic's retention lasts, not to reprocess it on its own.
  */
 @Entity
 @Table(name = "rejected_kafka_messages")

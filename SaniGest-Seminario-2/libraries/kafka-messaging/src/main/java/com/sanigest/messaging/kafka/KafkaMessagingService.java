@@ -26,12 +26,12 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 /** Facade coordinating the publisher and independent subscriptions. */
 public final class KafkaMessagingService implements MessagingService {
     private final KafkaMessagingConfig config;
-    /** {@code null} en una instancia creada con {@link #forConsumers}: no hay productor. */
+    /** {@code null} in an instance created with {@link #forConsumers}: there is no producer. */
     private final KafkaEventPublisher publisher;
     private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
     private final Set<Subscription> subscriptions = ConcurrentHashMap.newKeySet();
-    // volatile: publish no se sincroniza, para que una espera de metadatos (max.block.ms) en un envío no
-    // bloquee los envíos concurrentes de otros hilos. KafkaProducer es thread-safe.
+    // volatile: publish is not synchronized, so that a wait for metadata (max.block.ms) in one send does
+    // not block other threads' concurrent sends. KafkaProducer is thread-safe.
     private volatile boolean closed;
 
     public KafkaMessagingService(String bootstrapServers, String groupId, Properties extraProperties) {
@@ -39,7 +39,7 @@ public final class KafkaMessagingService implements MessagingService {
     }
 
     /**
-     * @param closeTimeout espera máxima del productor al cerrar; {@code null} usa el valor por defecto de Kafka
+     * @param closeTimeout maximum wait of the producer when closing; {@code null} uses Kafka's default value
      */
     public KafkaMessagingService(String bootstrapServers, String groupId, Properties extraProperties, Duration closeTimeout) {
         config = new KafkaMessagingConfig(bootstrapServers, groupId, extraProperties);
@@ -56,8 +56,9 @@ public final class KafkaMessagingService implements MessagingService {
     }
 
     /**
-     * Instancia solo para consumir: no crea productor ni abre conexiones al construirse. Las operaciones
-     * {@code publish*} fallan con {@link IllegalStateException}. Los consumidores se crean al suscribirse.
+     * Consume-only instance: it neither creates a producer nor opens connections when built. The
+     * {@code publish*} operations fail with {@link IllegalStateException}. Consumers are created on
+     * subscribing.
      */
     public static KafkaMessagingService forConsumers(String bootstrapServers, String groupId, Properties extraProperties) {
         return new KafkaMessagingService(new KafkaMessagingConfig(bootstrapServers, groupId, extraProperties));

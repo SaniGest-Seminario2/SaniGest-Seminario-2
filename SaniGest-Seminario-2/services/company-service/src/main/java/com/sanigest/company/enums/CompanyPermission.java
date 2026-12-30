@@ -1,111 +1,111 @@
 package com.sanigest.company.enums;
 
 /**
- * Catálogo de permisos que se evalúan dentro de una empresa concreta. Declarar permisos de módulos futuros
- * no implica que sus operaciones existan. Crear una empresa no es un permiso empresarial: es una operación
- * de plataforma que no requiere membresía previa.
+ * Catalog of permissions evaluated within a specific company. Declaring permissions of future modules does
+ * not mean their operations exist. Creating a company is not a company permission: it is a platform
+ * operation that requires no prior membership.
  * <p>
- * Al agregar un permiso, asignarlo explícitamente en {@code CompanyRolePermissions}: ningún rol lo recibe
- * de forma implícita.
+ * When adding a permission, assign it explicitly in {@code CompanyRolePermissions}: no role gets it
+ * implicitly.
  */
 public enum CompanyPermission {
 
-    // Empresa
+    // Company
     COMPANY_READ,
-    /** Transferir la propiedad. Exclusivo del OWNER (no delegable). */
+    /** Transferring ownership. Exclusive to the OWNER (cannot be delegated). */
     COMPANY_OWNERSHIP_TRANSFER,
-    /** Abrir la pantalla de configuración y los rangos de comprobantes. Sus valores los lee cualquier miembro. */
+    /** Opening the settings screen and the receipt ranges. Any member reads their values. */
     COMPANY_SETTINGS_READ,
-    /** Cambiar la configuración. */
+    /** Changing the settings. */
     COMPANY_SETTINGS_UPDATE,
 
-    // Suscripción a SaniGest
+    // SaniGest subscription
     SUBSCRIPTION_READ,
-    /** Pagar, cancelar o cambiar el plan. Exclusivo del OWNER. */
+    /** Paying, canceling or changing the plan. Exclusive to the OWNER. */
     SUBSCRIPTION_MANAGE,
 
-    // Miembros
+    // Members
     MEMBERS_READ,
     MEMBERS_INVITE,
     MEMBERS_UPDATE_ROLE,
-    /** Suspender y reactivar membresías. */
+    /** Suspending and reactivating memberships. */
     MEMBERS_UPDATE_STATUS,
-    /** Dar de baja (INACTIVE) una membresía. */
+    /** Removing (INACTIVE) a membership. */
     MEMBERS_REMOVE,
 
-    // Invitaciones
+    // Invitations
     INVITATIONS_READ,
     INVITATIONS_RESEND,
     INVITATIONS_REVOKE,
 
-    // Clientes
+    // Customers
     CUSTOMERS_READ,
     CUSTOMERS_CREATE,
     CUSTOMERS_UPDATE,
 
-    // Productos
+    // Products
     PRODUCTS_READ,
-    /** Ver costo, beneficio, margen y valor de las existencias. Sin él, la ficha llega sin esos importes. */
+    /** Seeing cost, profit, margin and stock value. Without it, the record comes without those amounts. */
     PRODUCTS_COST_READ,
     PRODUCTS_CREATE,
     PRODUCTS_UPDATE,
 
-    // Proveedores
+    // Suppliers
     SUPPLIERS_READ,
     SUPPLIERS_CREATE,
     SUPPLIERS_UPDATE,
 
-    // Ventas
+    // Sales
     SALES_READ,
 
-    // Facturación
+    // Invoicing
     INVOICES_READ,
     INVOICES_CREATE,
     INVOICES_CANCEL,
-    /** Reenviar a la DGII una factura electrónica rechazada. Aparte de INVOICES_CREATE: se conserva en solo lectura. */
+    /** Resending a rejected electronic invoice to the DGII. Separate from INVOICES_CREATE: it is kept in read-only. */
     INVOICES_RESEND,
 
-    // Pagos
+    // Payments
     PAYMENTS_READ,
     PAYMENTS_CREATE,
 
-    // Compras
+    // Purchases
     PURCHASES_READ,
     PURCHASES_CREATE,
     PURCHASES_UPDATE,
 
-    // Gastos
+    // Expenses
     EXPENSES_READ,
     EXPENSES_CREATE,
     EXPENSES_UPDATE,
 
-    // Inventario
+    // Inventory
     INVENTORY_READ,
     INVENTORY_MANAGE,
 
-    // Finanzas
+    // Finance
     FINANCE_READ,
     FINANCE_MANAGE,
-    /** Cerrar un mes: nadie registra, edita ni anula nada con fecha en él (docs/month-close.md). */
+    /** Closing a month: nobody records, edits or voids anything dated in it (docs/month-close.md). */
     MONTHS_CLOSE,
-    /** Reabrir un mes cerrado, con motivo. */
+    /** Reopening a closed month, with a reason. */
     MONTHS_REOPEN,
 
-    // Cuentas por cobrar
+    // Accounts receivable
     RECEIVABLES_READ,
     RECEIVABLES_MANAGE,
 
-    // Cuentas por pagar
+    // Accounts payable
     PAYABLES_READ,
     PAYABLES_MANAGE,
 
-    // Caja
-    /** Ver los turnos de caja de todos los cajeros. Operar el turno propio exige PAYMENTS_CREATE. */
+    // Cash register
+    /** Seeing every cashier's cash register shifts. Operating one's own shift requires PAYMENTS_CREATE. */
     CASH_SESSIONS_READ,
 
-    // Reportes
+    // Reports
     REPORTS_READ,
-    /** Proyección de ventas y alertas. Además del rol, exige el plan Pro ({@code SubscriptionPlan.includes}). */
+    /** Sales forecast and alerts. Besides the role, it requires the Pro plan ({@code SubscriptionPlan.includes}). */
     INSIGHTS_READ,
     REPORTS_EXPORT
 }

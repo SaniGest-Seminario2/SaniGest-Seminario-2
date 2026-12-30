@@ -1,6 +1,6 @@
 package com.sanigest.billing.enums;
 
-/** Estado de una factura recurrente. {@code FINISHED}: la siguiente fecha pasa de la de fin. */
+/** Status of a recurring invoice. {@code FINISHED}: the next date is past the end date. */
 public enum RecurringInvoiceStatus {
     ACTIVE, PAUSED, FINISHED
 }

@@ -6,7 +6,7 @@ import styles from './Dashboard.module.css'
 
 const t = translator('dashboard')
 
-/** En lugar de la proyección y las alertas cuando el plan no las incluye. En solo lectura ya avisa el banner. */
+/** Instead of the projection and the alerts when the plan does not include them. In read-only mode the banner already says so. */
 export function ProInsightsCard() {
   const { permissions } = useActivePermissions()
   const canSeePlans = usePermission('SUBSCRIPTION_READ')

@@ -38,16 +38,16 @@ const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_LA
 type Props = {
   open: boolean
   onClose: () => void
-  /** Valores con los que se abre, si ya se conocen. */
+  /** Values it opens with, if they are already known. */
   initial?: Partial<MovementFormValues>
-  /** Tras el registro, con el número (`MOV-…`) y el id. */
+  /** After recording, with the number (`MOV-…`) and the id. */
   onRegistered: (number: string, id: string) => void
 }
 
 /**
- * `#modal-movimiento` de la maqueta. El formulario se monta en cada apertura: una `Idempotency-Key` por apertura. El
- * aviso de cambios sin guardar cubre cerrar el modal, salir de la ruta y cambiar de empresa; va fuera del modal para que
- * su Escape no llegue también a este.
+ * `#modal-movimiento` of the mockup. The form is mounted on each opening: one `Idempotency-Key` per opening. The unsaved
+ * changes notice covers closing the modal, leaving the route and changing company; it goes outside the modal so that its
+ * Escape does not reach it too.
  */
 export function NewMovementModal({ open, onClose, initial, onRegistered }: Props) {
   const [busy, setBusy] = useState(false)
@@ -88,7 +88,7 @@ function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps
     { value: '', label: accounts.isLoading ? common('loadingAccounts') : common('selectAccount') },
     ...(accounts.data ?? []).filter((a) => a.active).map((a) => ({ value: a.id, label: a.name })),
   ]
-  /** Con `retry` no se sabe si se registró: solo cabe repetir ese mismo cuerpo. */
+  /** With `retry` it is not known whether it was recorded: only that same body can be repeated. */
   const [notice, setNotice] = useState<{ text: string; retry?: CreateMovementRequest } | null>(null)
   const uncertain = notice?.retry !== undefined
 
@@ -100,7 +100,7 @@ function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps
   function changeType(next: MovementType) {
     setValue('type', next, { shouldDirty: true })
     setValue('category', MANUAL_CATEGORIES[next][0] ?? '', { shouldDirty: true })
-    // Las reglas cambian con el tipo: los avisos del anterior ya no valen.
+    // The rules change with the type: the previous one's notices are no longer valid.
     clearErrors()
   }
 
@@ -113,7 +113,7 @@ function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps
         return
       }
       const rejected = isApiError(error) && (error.status === 400 || error.status === 403)
-      // Tras un 504, otro fallo del reintento (503, red) tampoco aclara si el primero se registró.
+      // After a 504, another failure of the retry (503, network) does not clarify either whether the first one was recorded.
       if (isUncertainWrite(error) || (uncertain && !rejected)) {
         setNotice({ text: UNCERTAIN, retry: body })
         return
@@ -164,7 +164,7 @@ function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps
         )}
         <SelectField label={type === 'INCOME' ? t('targetAccount') : t('sourceAccount')} required options={accountOptions}
           error={errors.account?.message}
-          // Cambiar el origen puede resolver el "Selecciona una cuenta diferente." del destino.
+          // Changing the source may resolve the destination's "Selecciona una cuenta diferente."
           {...register('account', { onChange: () => clearErrors('destinationAccount') })} />
         {transfer && (
           <SelectField label={t('targetAccount')} required options={accountOptions} error={errors.destinationAccount?.message}
