@@ -10,7 +10,8 @@ import { compareQuantities, formatQuantity, normalizeQuantity } from '@/shared/l
 import { Actions, Alert, Button, DataTable, Modal, TextAreaField, type Column } from '@/shared/ui'
 import { useActOnTransferMutation, type StockTransfer, type StockTransferLine, type TransferAction, type TransferQuantity } from './api/transfersApi'
 import styles from './Inventory.module.css'
-import { arrivedProblem, pendingOf, TRANSFER_NOTES_MAX } from './model/transfers'
+import { SerialsField } from './SerialsField'
+import { arrivedProblem, pendingOf, pendingSerials, TRANSFER_NOTES_MAX } from './model/transfers'
 
 const t = translator('transfers')
 const common = translator('common')
@@ -108,13 +109,16 @@ function ReceiveForm({ companyId, transfer, toName, rejected, onSubmit, ...form 
   const lines = missingLines(transfer)
   const all = () => Object.fromEntries(lines.map((l) => [l.productId, pendingOf(l)]))
   const [arrived, setArrived] = useState<Readonly<Record<string, string>>>(all)
+  const allSerials = () => Object.fromEntries(lines.map((l) => [l.productId, pendingSerials(l)]))
+  const [serials, setSerials] = useState<Readonly<Record<string, readonly string[]>>>(allSerials)
   const [empty, setEmpty] = useState(false)
   const problemOf = (l: StockTransferLine) => arrivedProblem(arrived[l.productId], pendingOf(l), decimals)
   const setAll = (next: Readonly<Record<string, string>>) => { setEmpty(false); setArrived(next) }
 
   function submit() {
     if (lines.some((l) => problemOf(l) !== null)) return
-    const body = lines.map((l) => ({ productId: l.productId, quantity: normalizeQuantity(arrived[l.productId]) ?? '0' }))
+    const body = lines.map((l) => ({ productId: l.productId, quantity: normalizeQuantity(arrived[l.productId]) ?? '0',
+      ...(l.serials.length > 0 && { serials: [...serials[l.productId]] }) }))
       .filter((l) => compareQuantities(l.quantity, '0') > 0)
     if (body.length === 0) return setEmpty(true)
     onSubmit(body)
@@ -125,25 +129,37 @@ function ReceiveForm({ companyId, transfer, toName, rejected, onSubmit, ...form 
       key: 'name', header: products('product'),
       render: (l) => {
         const problem = problemOf(l) ?? rejected[l.productId]
-        return <>{l.sku} · {l.productName}{problem && <p className={counting.error}>{problem}</p>}</>
+        return (
+          <>
+            {l.sku} · {l.productName}
+            {l.serials.length > 0 && (
+              <SerialsField label={t('arrivedSerialsOf', { name: l.productName })} value={serials[l.productId]} options={pendingSerials(l)} quantity={pendingOf(l)}
+                disabled={form.saving} onChange={(next) => {
+                  setSerials((current) => ({ ...current, [l.productId]: next }))
+                  setAll({ ...arrived, [l.productId]: String(next.length) })
+                }} />
+            )}
+            {problem && <p className={counting.error}>{problem}</p>}
+          </>
+        )
       },
     },
     { key: 'pending', header: t('pending'), align: 'end', render: (l) => formatQuantity(pendingOf(l)) },
     {
       key: 'arrived', header: t('arrived'), align: 'end',
-      render: (l) => (
+      render: (l) => (l.serials.length > 0 ? arrived[l.productId] || '0' : (
         <input className={counting.counted} inputMode="decimal" autoComplete="off" aria-label={t('arrivedOf', { name: l.productName })}
           disabled={form.saving} aria-invalid={problemOf(l) ? true : undefined} value={arrived[l.productId]}
           onChange={(e) => setAll({ ...arrived, [l.productId]: e.target.value })} />
-      ),
+      )),
     },
   ]
   return (
     <DialogForm {...form} label={t('recordReception')} onSubmit={submit}>
       <p><StrongText>{t('receiveText', { to: toName })}</StrongText></p>
       <div className={styles.fill}>
-        <Button variant="link" disabled={form.saving} onClick={() => setAll(all())}>{t('allArrived')}</Button>
-        <Button variant="link" disabled={form.saving} onClick={() => setAll(Object.fromEntries(lines.map((l) => [l.productId, ''])))}>{t('clear')}</Button>
+        <Button variant="link" disabled={form.saving} onClick={() => { setAll(all()); setSerials(allSerials()) }}>{t('allArrived')}</Button>
+        <Button variant="link" disabled={form.saving} onClick={() => { setAll(Object.fromEntries(lines.map((l) => [l.productId, '']))); setSerials(Object.fromEntries(lines.map((l) => [l.productId, []]))) }}>{t('clear')}</Button>
       </div>
       <DataTable bare caption={t('arrived')} columns={columns} rows={lines} rowKey={(l) => l.productId} />
       {empty && <Alert variant="error">{t('nothingArrived')}</Alert>}

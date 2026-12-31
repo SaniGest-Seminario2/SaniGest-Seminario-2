@@ -115,4 +115,5 @@ export default {
   issueNote: 'Issue credit note',
   nothingToCredit: 'Enter the quantity to credit on at least one line',
   onlyLeft: 'Only {{quantity}} left to credit',
+  creditedSerials: 'Serial numbers of {{name}} that come back',
 } satisfies Translation<typeof es>

@@ -17,7 +17,7 @@ import {
 } from './model/schemas'
 import {
   categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_STATUSES, PRODUCT_TYPE_LABELS, PRODUCT_TYPES,
-  PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, TAX_OPTIONS, taxRateOf, unitsOf, type ProductDetail, type ProductType,
+  PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, TAX_OPTIONS, taxRateOf, TRACKING_LABELS, TRACKINGS, unitsOf, type ProductDetail, type ProductType,
 } from './model/types'
 import { useQuantityDecimals } from './model/useQuantityDecimals'
 import { SupplierPicker } from './SupplierPicker'
@@ -26,6 +26,8 @@ import styles from './ProductForm.module.css'
 const t = translator('products')
 const common = translator('common')
 const doc = translator('documents')
+
+const TRACKING_HINTS = { NONE: t('trackingHint_NONE'), LOT: t('trackingHint_LOT'), SERIAL: t('trackingHint_SERIAL') } as const
 
 const options = <T extends string>(values: readonly T[], labels: Readonly<Record<T, string>>) =>
   values.map((value) => ({ value, label: labels[value] }))
@@ -138,20 +140,19 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
                 : <CheckboxField label={t('trackStock')} {...register('trackInventory')} error={errors.trackInventory?.message} />}
             </div>
             {trackInventory && (
-              <div className={styles.check}>
-                <Controller control={control} name="tracking" render={({ field }) => (
-                  <CheckboxField label={t('trackByLot')} checked={field.value === 'LOT'} disabled={hasStock} ref={field.ref} onBlur={field.onBlur}
-                    onChange={(event) => field.onChange(event.target.checked ? 'LOT' : 'NONE')} error={errors.tracking?.message}
-                    hint={hasStock ? t('trackByLotLocked') : t('trackByLotHint')} />
-                )} />
-              </div>
-            )}
-            {trackInventory && (
               <div className={form.grid}>
+                <Controller control={control} name="tracking" render={({ field }) => (
+                  <SelectField label={t('tracking')} options={options(TRACKINGS, TRACKING_LABELS)} {...field} disabled={hasStock}
+                    error={errors.tracking?.message} hint={hasStock ? t('trackingLocked') : TRACKING_HINTS[field.value]} />
+                )} />
+                {tracking === 'SERIAL' && (
+                  <TextField label={t('warrantyMonths')} placeholder={t('stockExample', { quantity: 12 })} inputMode="numeric" autoComplete="off" hint={t('warrantyHint')}
+                    {...register('warrantyMonths')} error={errors.warrantyMonths?.message} />
+                )}
                 {product
                   ? <TextField label={t('stockOnHand')} value={currentStock} readOnly
                       hint={t('stockOnHandHint')} />
-                  : tracking === 'LOT' ? <TextField label={t('openingStock')} value="0" readOnly hint={t('lotOpening')} />
+                  : tracking !== 'NONE' ? <TextField label={t('openingStock')} value="0" readOnly hint={t(tracking === 'LOT' ? 'lotOpening' : 'serialOpening')} />
                   : <TextField label={t('openingStock')} placeholder={t('stockExample', { quantity: 100 })} inputMode="decimal" autoComplete="off" {...register('initialStock')}
                       error={errors.initialStock?.message} />}
                 {!product && tracking === 'NONE' && (

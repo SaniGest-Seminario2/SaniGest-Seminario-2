@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
+import { SerialsField } from '@/features/inventory/SerialsField'
 import { AccountField } from '@/features/shared-ledger/AccountField'
 import { addedTaxes, hasAddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import { REFERENCE_MAX } from '@/features/shared-ledger/model/schemas'
@@ -16,7 +17,7 @@ import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, CheckboxField, Modal, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
 import { useCreateCreditNoteMutation, useGetCreditNotesQuery, useGetInvoiceQuery } from './api/invoicesApi'
 import {
-  creditNoteSchema, creditPreview, excludesItbis, hasItbis, NOTHING_TO_CREDIT, quantitiesLeft, REASON_MAX, toCreditNoteRequest,
+  creditNoteSchema, creditPreview, excludesItbis, hasItbis, NOTHING_TO_CREDIT, quantitiesLeft, REASON_MAX, serialsLeft, toCreditNoteRequest,
   type CreateCreditNoteRequest, type CreditNote, type CreditNoteFormValues,
 } from './model/creditNotes'
 import type { InvoiceDetail } from './model/types'
@@ -62,14 +63,15 @@ const NO_NOTES: readonly CreditNote[] = []
 function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes: readonly CreditNote[] }) {
   const key = { companyId: invoice.companyId, id: invoice.id }
   const left = useMemo(() => quantitiesLeft(invoice.lines, notes), [invoice.lines, notes])
+  const serials = useMemo(() => serialsLeft(invoice.lines, notes), [invoice.lines, notes])
   const { refetch } = useGetInvoiceQuery(key)
   const [create] = useCreateCreditNoteMutation()
   const idempotency = useIdempotencyKey()
   const [notice, setNotice] = useState<{ text: string; retry?: CreateCreditNoteRequest } | null>(null)
-  const { control, register, handleSubmit, setError, setValue, formState: { errors } } = useForm<CreditNoteFormValues>({
+  const { control, register, handleSubmit, setError, setValue, clearErrors, formState: { errors } } = useForm<CreditNoteFormValues>({
     resolver: zodResolver(creditNoteSchema(invoice, left)),
     defaultValues: {
-      lines: invoice.lines.map(() => ({ quantity: '' })), reason: '', restock: true,
+      lines: invoice.lines.map(() => ({ quantity: '', serials: [] })), reason: '', restock: true,
       refundMethod: 'CASH', refundAccount: '', refundReference: '',
     },
     mode: 'onTouched',
@@ -105,7 +107,7 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
             field.replace(/^lines\.(\d+)\./, (all, n: string) => (body.lines[Number(n)] ? `lines.${body.lines[Number(n)].line}.` : all)), message])),
         } : failure
         const other = applyServerErrors(mapped, setError, [
-          ...invoice.lines.map((_, i) => `lines.${i}.quantity` as const), 'reason', 'refundMethod', 'refundAccount', 'refundReference',
+          ...invoice.lines.flatMap((_, i) => [`lines.${i}.quantity`, `lines.${i}.serials`] as const), 'reason', 'refundMethod', 'refundAccount', 'refundReference',
         ])
         setNotice(other ? { text: other } : null)
       }
@@ -139,14 +141,24 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
       {excludesItbis(invoice) && hasItbis(invoice.lines) && <Alert variant="info">{WITHOUT_ITBIS}</Alert>}
       <div className={styles.linesHeader}>
         <p>{t('creditPrompt')}</p>
-        <Button variant="link" onClick={() => left.forEach((quantity, i) =>
-          setValue(`lines.${i}.quantity`, quantity === '0' ? '' : quantity, { shouldValidate: true, shouldDirty: true }))}>{t('creditAll')}</Button>
+        <Button variant="link" onClick={() => left.forEach((quantity, i) => {
+          setValue(`lines.${i}.serials`, serials[i])
+          setValue(`lines.${i}.quantity`, quantity === '0' ? '' : quantity, { shouldValidate: true, shouldDirty: true })
+        })}>{t('creditAll')}</Button>
       </div>
-      {invoice.lines.map((line, i) => (
+      {invoice.lines.map((line, i) => (serials[i].length > 0 ? (
+        <SerialsField key={i} label={t('creditedSerials', { name: line.productName })} value={lines[i].serials} options={serials[i]} quantity={left[i]}
+          error={errors.lines?.[i]?.serials?.message ?? errors.lines?.[i]?.quantity?.message}
+          onChange={(chosen) => {
+            clearErrors(`lines.${i}`)
+            setValue(`lines.${i}.serials`, chosen)
+            setValue(`lines.${i}.quantity`, chosen.length === 0 ? '' : String(chosen.length), { shouldValidate: true, shouldDirty: true })
+          }} />
+      ) : (
         <TextField key={i} label={line.productName} inputMode="decimal" autoComplete="off" disabled={left[i] === '0'} placeholder="0"
           hint={left[i] === '0' ? t('fullyCredited') : t('leftToCredit', { left: formatQuantity(left[i]), total: formatQuantity(line.quantity), price: formatMoney(line.unitPrice) })}
           error={errors.lines?.[i]?.quantity?.message} {...register(`lines.${i}.quantity`)} />
-      ))}
+      )))}
       <TextAreaField label={doc('reason')} required maxLength={REASON_MAX} rows={2} placeholder={t('reasonPlaceholder')}
         error={errors.reason?.message} {...register('reason')} />
       {hasProducts && <CheckboxField label={RESTOCK_LABEL} {...register('restock')} />}

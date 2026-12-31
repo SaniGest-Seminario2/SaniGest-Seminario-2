@@ -108,7 +108,7 @@ it('the tip is credited in proportion to what is returned', async () => {
   const taxes = { ...NO_ADDED_TAXES, legalTip: '100.00' }
   const lines = [{
     productId: 'p1', productName: 'Cena', productType: 'SERVICE', unit: null, quantity: '3', unitPrice: '100.00', discountPercent: '0.00',
-    itbisRate: '18.00', itbisExempt: false, subtotal: '300.00', discount: '0.00', itbis: '54.00', total: '354.00',
+    itbisRate: '18.00', itbisExempt: false, subtotal: '300.00', discount: '0.00', itbis: '54.00', total: '354.00', lot: null, serials: [],
   }]
   server.use(http.get(apiUrl(`/companies/1/invoices/${idOf(1)}`), () => ok({
     id: idOf(1), companyId: 1, number: 'FAC-000002', status: 'ISSUED', receiptType: 'CREDITO_FISCAL', ncf: 'B0100000002', customerId: 'c1',

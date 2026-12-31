@@ -7,8 +7,11 @@ import { useGetCurrentSessionQuery } from '@/features/cash/api/cashApi'
 import { useCashAccess } from '@/features/cash/model/cashAccess'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
+import { useLazyGetStockSerialsQuery } from '@/features/inventory/api/inventoryApi'
+import { isSerial } from '@/features/inventory/model/serials'
 import { useWarehouses } from '@/features/inventory/model/useWarehouses'
 import { StockReader } from '@/features/inventory/StockReader'
+import { StockSerialsField } from '@/features/inventory/StockSerialsField'
 import { WarehouseField } from '@/features/inventory/WarehouseField'
 import type { StockByProduct } from '@/features/invoices/model/stock'
 import { useLazyGetCustomerQuery } from '@/features/customers/api/customersApi'
@@ -22,6 +25,7 @@ import { RECEIPT_TYPE_LABELS, RECEIPT_TYPE_OF_CUSTOMER, type CreateInvoiceReques
 import type { CashGiven } from '@/features/invoices/PrintedReceipt'
 import { ReceiptPrinter } from '@/features/invoices/Receipt'
 import { useLazyGetProductQuery, useLazyGetProductsQuery } from '@/features/products/api/productsApi'
+import { useProductsAccess } from '@/features/products/model/productsAccess'
 import type { ProductListItem } from '@/features/products/model/types'
 import { useGetCustomerBalancesQuery } from '@/features/receivables/api/receivablesApi'
 import { CashPaymentFields } from '@/features/shared-ledger/CashPaymentFields'
@@ -37,7 +41,7 @@ import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, DataTable, MoneyInput, PageHeader, Panel, SelectField, TextField, type Column } from '@/shared/ui'
 import { CreditSaleDialog } from './CreditSaleDialog'
-import { addToCart, cartTotals, changeOf, lineAmounts, lineProblems, toLines, type CartLine } from './model/cart'
+import { addToCart, cartTotals, changeOf, lineAmounts, lineProblems, toLines, withSerials, type CartLine } from './model/cart'
 import { readLastAccounts, saveLastAccount } from './model/lastAccounts'
 import { readLastWarehouse, saveLastWarehouse } from './model/lastWarehouse'
 import { notFound } from './model/texts'
@@ -104,6 +108,8 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   const { data: session } = useGetCurrentSessionQuery(cash.canOperate ? { companyId } : skipToken)
   const [fetchProduct] = useLazyGetProductQuery()
   const [searchProducts] = useLazyGetProductsQuery()
+  const [searchSerials] = useLazyGetStockSerialsQuery()
+  const { canSeeHistory } = useProductsAccess()
   const [fetchCustomer] = useLazyGetCustomerQuery()
   const [createInvoice] = useCreateInvoiceMutation()
   const walkIn = useWalkInCustomer(companyId)
@@ -139,18 +145,29 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
 
   useEffect(() => scanInput.current?.focus(), [])
 
-  async function add(id: string) {
+  async function add(id: string, serial?: string) {
     const product = await fetchProduct({ companyId, id }).unwrap()
     if (!product.availableForSale || product.status !== 'ACTIVE') return setScanError(notForSale(product.name))
-    setCart((current) => addToCart(current, product))
+    setCart((current) => addToCart(current, product, serial))
   }
 
-  /** What the scanner sends, or what was typed: first as an exact code and, if it is not one, as a search. */
+  /** Product and serial number, if what was scanned is that of a unit in stock. Whoever cannot read the inventory types it in the line. */
+  async function findSerial(value: string) {
+    const serial = value.toUpperCase()
+    if (!canSeeHistory || !isSerial(serial)) return undefined
+    const { data } = await searchSerials({ companyId, query: serial, status: 'IN_STOCK', warehouseId: warehouseId || undefined, size: 20 })
+    const units = data?.items.filter((s) => s.serial === serial) ?? []
+    return units.length === 1 ? units[0] : undefined
+  }
+
+  /** What the scanner sends, or what was typed: first as an exact code, then as a serial number and, if it is neither, as a search. */
   async function lookUp(value: string) {
     setLookups((n) => n + 1)
     try {
       const exact = value.length <= SCAN_MAX
         ? (await searchProducts({ companyId, code: value, status: 'ACTIVE', size: 20 }).unwrap()).items : []
+      const unit = exact.length === 0 ? await findSerial(value) : undefined
+      if (unit) return await add(unit.productId, unit.serial)
       const found = exact.length > 0 ? exact : (await searchProducts({ companyId, q: value, status: 'ACTIVE', size: 20 }).unwrap()).items
       if (exact.length === 1) await add(exact[0].id)
       else if (found.length === 0) setScanError(notFound(value))
@@ -265,14 +282,17 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   const locked = saving || unconfirmed !== null
 
   const setQuantity = (id: string, quantity: string) =>
-    setCart((current) => current.map((l) => (l.product.id === id ? { product: l.product, quantity } : l)))
+    setCart((current) => current.map((l) => (l.product.id === id ? { product: l.product, quantity, ...(l.serials && { serials: l.serials }) } : l)))
+  const setSerials = (id: string, serials: string[]) =>
+    setCart((current) => current.map((l) => (l.product.id === id ? withSerials(l, serials) : l)))
 
   const columns: readonly Column<CartLine>[] = [
     {
       key: 'name', header: t('item'),
       render: (l) => {
         const problem = problems[cart.indexOf(l)]
-        return <>{l.product.name}<span className={styles.sku}>{t('itemDetail', { sku: l.product.sku, price: formatMoney(l.product.finalPrice) })}</span>{problem && <p className={styles.error} role="alert">{problem}</p>}</>
+        return <>{l.product.name}<span className={styles.sku}>{t('itemDetail', { sku: l.product.sku, price: formatMoney(l.product.finalPrice) })}</span>
+          {problem && <p className={styles.error} role="alert">{problem}</p>}</>
       },
     },
     {
@@ -310,6 +330,10 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
         {cart.length === 0
           ? <p className={styles.empty}>{EMPTY_CART}</p>
           : <DataTable bare caption={t('cart')} columns={columns} rows={cart} rowKey={(l) => l.product.id}
+              detail={(l) => l.product.tracking === 'SERIAL' && (
+                <StockSerialsField companyId={companyId} productId={l.product.id} warehouseId={warehouseId || undefined} label={inventory('serialsOf', { name: l.product.name })}
+                  value={l.serials ?? []} quantity={l.quantity} disabled={locked} onChange={(serials) => setSerials(l.product.id, serials)} />
+              )}
               actions={(l) => (
                 <Button variant="link" disabled={locked} aria-label={t('removeItem', { name: l.product.name })}
                   onClick={() => { setCart((current) => current.filter((x) => x.product.id !== l.product.id)); scanInput.current?.focus() }}>{t('remove')}</Button>

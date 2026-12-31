@@ -1,0 +1,89 @@
+import { skipToken } from '@reduxjs/toolkit/query'
+import { useAppSelector } from '@/app/hooks'
+import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useGetCustomerQuery } from '@/features/customers/api/customersApi'
+import { useCustomersAccess } from '@/features/customers/model/customersAccess'
+import { ProductsGuard } from '@/features/products/ProductsGuard'
+import { getErrorMessage } from '@/shared/api'
+import { ListPanel } from '@/shared/components/ListPanel'
+import { RecordLink } from '@/shared/components/RecordLink'
+import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { translator } from '@/shared/i18n'
+import { BackLink, PageHeader, type Column } from '@/shared/ui'
+import { useGetStockSerialsQuery, type StockSerial } from './api/inventoryApi'
+import { purchaseColumn, saleColumn, serialColumn, serialStatusColumn, warrantyColumn } from './model/serialColumns'
+import { SERIAL_STATUS_LABELS, SERIAL_STATUSES } from './model/serials'
+import { useWarehouses, warehouseName } from './model/useWarehouses'
+
+const t = translator('inventory')
+const common = translator('common')
+const doc = translator('documents')
+const products = translator('products')
+
+const PAGE_SIZE = 20
+const STATUS_OPTIONS = [{ value: '', label: t('allSerials') }, ...SERIAL_STATUSES.map((value) => ({ value, label: SERIAL_STATUS_LABELS[value] }))]
+const rowKey = (s: StockSerial) => `${s.productId}:${s.serial}`
+
+export function SerialsRoute() {
+  return <ProductsGuard need="inventory"><SerialsPage /></ProductsGuard>
+}
+
+/** Where each serial number is and where it came from, also those that were sold. */
+function SerialsPage() {
+  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const { warehouses, several, isLoading, nameOf } = useWarehouses(companyId)
+  const { canRead: canReadCustomers } = useCustomersAccess()
+  const list = useListQueryParams<never, { warehouse: string; status: StockSerial['status'] }>({
+    filters: { warehouse: warehouses.map((w) => w.id), status: SERIAL_STATUSES },
+  })
+  const { warehouse, status } = list.filters
+  // The warehouse in the URL is only known to be valid once they have loaded.
+  const { data, error, isFetching, refetch } = useGetStockSerialsQuery(isLoading ? skipToken : {
+    companyId, page: list.page, size: PAGE_SIZE, query: list.q, warehouseId: warehouse, status,
+  }, { refetchOnMountOrArgChange: true })
+
+  const columns: readonly Column<StockSerial>[] = [
+    serialColumn,
+    { key: 'name', header: products('product'), render: (s) => <RecordLink to={`/products/${s.productId}`}>{s.productName}</RecordLink> },
+    serialStatusColumn,
+    ...(several ? [{
+      key: 'warehouse', header: t('warehouse'),
+      render: (s: StockSerial) => (s.warehouseId ? nameOf(s.warehouseId) : s.status === 'IN_STOCK' ? t('serialInTransit') : '—'),
+    }] : []),
+    purchaseColumn,
+    saleColumn,
+    ...(canReadCustomers ? [{
+      key: 'customer', header: doc('customer'), render: (s: StockSerial) => (s.customerId ? <Customer companyId={companyId} id={s.customerId} /> : '—'),
+    }] : []),
+    warrantyColumn,
+  ]
+  const statusFilter = {
+    label: doc('status'), value: status ?? '', options: STATUS_OPTIONS,
+    onChange: (value: string) => list.setFilter('status', value === '' ? undefined : (value as StockSerial['status'])),
+  }
+  const warehouseFilter = {
+    label: t('warehouse'), value: warehouse ?? '',
+    options: [{ value: '', label: t('allWarehouses') }, ...warehouses.map((w) => ({ value: w.id, label: warehouseName(w) }))],
+    onChange: (value: string) => list.setFilter('warehouse', value || undefined),
+  }
+  return (
+    <>
+      <BackLink to="/inventory" />
+      <PageHeader title={t('serials')} description={t('serialsDescription')} />
+      <ListPanel
+        caption={t('serials')}
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: t('searchSerialPlaceholder'), label: t('searchSerial') }}
+        filter={several ? [warehouseFilter, statusFilter] : [statusFilter]}
+        columns={columns} rowKey={rowKey} data={data} loading={isFetching || isLoading}
+        errorMessage={error ? getErrorMessage(error) : null} onRetry={() => void refetch()} onPageChange={list.setPage}
+        emptyText={t('noSerials')} noResultsText={common('nothingFound')} filtered={list.hasFilters}
+      />
+    </>
+  )
+}
+
+/** The inventory only knows who bought it by their id: until the name arrives, the link leads to the record anyway. */
+function Customer({ companyId, id }: { companyId: number; id: string }) {
+  const { data } = useGetCustomerQuery({ companyId, id })
+  return <RecordLink to={`/customers/${id}`}>{data?.fullName ?? t('viewCustomer')}</RecordLink>
+}

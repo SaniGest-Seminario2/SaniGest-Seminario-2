@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse } from 'msw'
 import type { StockTransfer, StockTransferLine, StockTransferStatus, TransferDraft, TransferQuantity } from '@/features/inventory/api/transfersApi'
-import { pendingOf, TRANSFER_STATUSES } from '@/features/inventory/model/transfers'
+import { pendingOf, pendingSerials, TRANSFER_STATUSES } from '@/features/inventory/model/transfers'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addQuantities, compareQuantities } from '@/shared/lib/quantity'
 import { companyOf, enumParam, maskedConflict, NOT_FOUND, queryInt, respond } from './support'
@@ -11,6 +11,11 @@ export type TransferDocument = Pick<StockTransfer, 'id' | 'number'>
 export type StockOfTransfers = {
   /** Null if the product does not exist or its stock is not tracked. */
   product: (companyId: number, id: string) => Pick<StockTransferLine, 'productName' | 'sku' | 'unit'> | null
+  /** Null if the product has no serial numbers. In transit they are nowhere: `warehouseId` null. */
+  serials: (companyId: number, productId: string) => {
+    isIn: (warehouseId: string, serial: string) => boolean
+    place: (serials: readonly string[], warehouseId: string | null) => void
+  } | null
   isActive: (companyId: number, warehouseId: string) => boolean
   available: (companyId: number, warehouseId: string, productId: string) => string
   /** `quantity` with its sign. What is in transit has already been updated. */
@@ -61,8 +66,17 @@ export function createStockTransferHandlers(stock: StockOfTransfers, latencyMs: 
     return errors
   }
   const linesOf = (companyId: number, body: Body): StockTransferLine[] => (body.lines ?? []).map((l) => ({
-    ...l, received: '0', lot: l.lot ?? null, serials: [], receivedSerials: [], ...stock.product(companyId, l.productId) as Pick<StockTransferLine, 'productName' | 'sku' | 'unit'>,
+    ...l, received: '0', lot: l.lot ?? null, serials: l.serials ?? [], receivedSerials: [], ...stock.product(companyId, l.productId) as Pick<StockTransferLine, 'productName' | 'sku' | 'unit'>,
   }))
+  type Serials = NonNullable<ReturnType<StockOfTransfers['serials']>>
+  /** Of the line `i`: as many as units, and all of them must be usable. */
+  function serialsErrors(companyId: number, line: { productId: string }, i: number, quantity: string, serials: readonly string[], unusable: (serial: string, serials: Serials) => string | null) {
+    const product = stock.serials(companyId, line.productId)
+    if (!product) return []
+    if (String(serials.length) !== quantity) return [`lines[${i}].serials: serialsMustMatch(quantity=${quantity})`]
+    const wrong = serials.map((serial) => ({ serial, code: unusable(serial, product) })).find(({ code }) => code !== null)
+    return wrong ? [`lines[${i}].serials: ${wrong.code}(serial=${wrong.serial})`] : []
+  }
   const finished = (r: StockTransfer, now: string): StockTransfer =>
     (r.lines.every((l) => compareQuantities(pendingOf(l), '0') === 0) ? { ...r, status: 'RECEIVED', receivedAt: now } : r)
 
@@ -72,11 +86,15 @@ export function createStockTransferHandlers(stock: StockOfTransfers, latencyMs: 
       run: (companyId, r, _body, now) => {
         const errors = r.lines.flatMap((l, i) => {
           const available = stock.available(companyId, r.fromWarehouseId, l.productId)
-          return compareQuantities(l.quantity, available) > 0 ? [`lines[${i}].quantity: transferNotAvailable(available=${available})`] : []
+          return compareQuantities(l.quantity, available) > 0 ? [`lines[${i}].quantity: transferNotAvailable(available=${available})`]
+            : serialsErrors(companyId, l, i, l.quantity, l.serials, (serial, serials) => (serials.isIn(r.fromWarehouseId, serial) ? null : 'serialNotAvailable'))
         })
         if (errors.length > 0) return errors
         save(companyId, { ...r, status: 'IN_TRANSIT', sentAt: now })
-        r.lines.forEach((l) => stock.move(companyId, r.fromWarehouseId, l.productId, `-${l.quantity}`, r))
+        r.lines.forEach((l) => {
+          stock.move(companyId, r.fromWarehouseId, l.productId, `-${l.quantity}`, r)
+          stock.serials(companyId, l.productId)?.place(l.serials, null)
+        })
         return []
       },
     },
@@ -86,22 +104,32 @@ export function createStockTransferHandlers(stock: StockOfTransfers, latencyMs: 
         const errors = lines.flatMap((arrived, i) => {
           const line = r.lines.find((l) => l.productId === arrived.productId)
           if (!line) return [`lines[${i}].productId: transferWithoutProduct`]
-          return compareQuantities(arrived.quantity, pendingOf(line)) > 0 ? [`lines[${i}].quantity: transferNotPending(pending=${pendingOf(line)})`] : []
+          return compareQuantities(arrived.quantity, pendingOf(line)) > 0 ? [`lines[${i}].quantity: transferNotPending(pending=${pendingOf(line)})`]
+            : serialsErrors(companyId, line, i, arrived.quantity, arrived.serials ?? [], (serial) => (pendingSerials(line).includes(serial) ? null : 'serialNotInDocument'))
         })
         if (errors.length > 0) return errors
         const arrivedOf = (id: string) => lines.find((l) => l.productId === id)?.quantity ?? '0'
-        save(companyId, finished({ ...r, lines: r.lines.map((l) => ({ ...l, received: addQuantities(l.received, arrivedOf(l.productId)) })) }, now))
-        lines.forEach((l) => stock.move(companyId, r.toWarehouseId, l.productId, l.quantity, r))
+        const serialsOf = (id: string) => lines.find((l) => l.productId === id)?.serials ?? []
+        save(companyId, finished({ ...r, lines: r.lines.map((l) => ({
+          ...l, received: addQuantities(l.received, arrivedOf(l.productId)), receivedSerials: [...l.receivedSerials, ...serialsOf(l.productId)],
+        })) }, now))
+        lines.forEach((l) => {
+          stock.move(companyId, r.toWarehouseId, l.productId, l.quantity, r)
+          stock.serials(companyId, l.productId)?.place(l.serials ?? [], r.toWarehouseId)
+        })
         return []
       },
     },
     close: {
       from: 'IN_TRANSIT',
       run: (companyId, r, { reason = '' }, now) => {
-        const missing = r.lines.map((l) => ({ productId: l.productId, quantity: pendingOf(l) })).filter((l) => compareQuantities(l.quantity, '0') > 0)
+        const missing = r.lines.map((l) => ({ productId: l.productId, quantity: pendingOf(l), serials: pendingSerials(l) })).filter((l) => compareQuantities(l.quantity, '0') > 0)
         const closed: StockTransfer = { ...r, status: 'RECEIVED', closeReason: reason, receivedAt: now }
         save(companyId, closed)
-        missing.forEach((l) => stock.move(companyId, r.fromWarehouseId, l.productId, l.quantity, r))
+        missing.forEach((l) => {
+          stock.move(companyId, r.fromWarehouseId, l.productId, l.quantity, r)
+          stock.serials(companyId, l.productId)?.place(l.serials, r.fromWarehouseId)
+        })
         save(companyId, { ...closed, adjustmentNumber: stock.lose(companyId, r.fromWarehouseId, missing, reason) })
         return []
       },

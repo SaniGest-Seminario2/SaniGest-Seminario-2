@@ -279,4 +279,7 @@ export default {
   lotRequired: 'Escribe el lote',
   lotRepeated: 'Este lote ya está arriba',
   pendingLots: 'Pendiente: {{pending}} de {{ordered}}. Si llegó en varios lotes, añade una fila por cada uno.',
+  serialsOf: 'Números de serie de {{product}}',
+  pendingSerials: 'Pendiente: {{pending}} de {{ordered}}. Añade solo los que llegaron',
+  returnedSerialsHint: 'Se pueden devolver los que trajo esta compra y siguen en el almacén',
 } as const

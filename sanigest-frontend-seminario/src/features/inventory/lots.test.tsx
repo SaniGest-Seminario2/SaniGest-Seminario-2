@@ -167,7 +167,7 @@ describe('product', () => {
     await userEvent.selectOptions(screen.getByLabelText(/^Categoría/), 'FOOD_AND_BEVERAGES')
     await userEvent.type(screen.getByLabelText(/^Precio de venta/), '60')
     await retype(screen.getByLabelText('Existencia inicial'), '8')
-    await userEvent.click(screen.getByLabelText('Controlar por lote'))
+    await userEvent.selectOptions(screen.getByLabelText('Seguimiento'), 'Por lote y vencimiento')
     expect((screen.getByLabelText('Existencia inicial') as HTMLInputElement).readOnly).toBe(true)
     await click(main(), 'Guardar artículo')
     await screen.findByText('Artículo registrado correctamente')
@@ -178,7 +178,7 @@ describe('product', () => {
   it('with stock it cannot change, and its page shows its lots and what each movement moved', async () => {
     const { milk } = await backend()
     open(`/products/${milk.id}/edit`)
-    expect((await screen.findByLabelText<HTMLInputElement>('Controlar por lote')).disabled).toBe(true)
+    expect((await screen.findByLabelText<HTMLSelectElement>('Seguimiento')).disabled).toBe(true)
     cleanup()
     open(`/products/${milk.id}?tab=inventory`)
     await waitFor(() => expect(rows('Lotes').map((r) => r[0])).toEqual(['L-1', 'L-2', 'L-3']))

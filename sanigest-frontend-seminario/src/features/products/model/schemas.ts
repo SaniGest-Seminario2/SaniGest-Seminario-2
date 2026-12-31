@@ -17,6 +17,8 @@ export const SKU_MAX = 50
 export const BARCODE_MAX = 50
 export const DESCRIPTION_MAX = 1000
 export const LOCATION_MAX = 150
+/** Limit of `WarrantyMonths`. */
+export const WARRANTY_MAX = 120
 
 export const QUANTITY_MESSAGE = t('invalidStock')
 export const MAX_BELOW_MIN = t('maxBelowMin')
@@ -47,6 +49,8 @@ const fieldsSchema = z.object({
   taxRate: z.enum(TAX_OPTIONS, { error: t('invalidTax') }),
   trackInventory: z.boolean(),
   tracking: z.enum(TRACKINGS),
+  /** Whole months. Empty: no warranty. */
+  warrantyMonths: z.string().trim(),
   initialStock: z.string().trim(),
   /** Where the initial stock enters. Empty: the main one. */
   warehouseId: z.string(),
@@ -73,6 +77,9 @@ export const productSchema = (quantityDecimals: number) => fieldsSchema.superRef
   else if (v.barcode !== '' && !BARCODE_PATTERN.test(v.barcode)) fail('barcode', BARCODE_MESSAGE)
   if (!v.trackInventory) return
 
+  if (v.tracking === 'SERIAL' && v.warrantyMonths !== '' && !(/^\d{1,3}$/.test(v.warrantyMonths) && Number(v.warrantyMonths) >= 1 && Number(v.warrantyMonths) <= WARRANTY_MAX)) {
+    fail('warrantyMonths', t('warrantyInvalid', { max: WARRANTY_MAX }))
+  }
   if (v.location.length > LOCATION_MAX) fail('location', maxLengthMessage(LOCATION_MAX))
   const valid: { initialStock?: string; minStock?: string; maxStock?: string } = {}
   for (const field of ['initialStock', 'minStock', 'maxStock'] as const) {
@@ -95,8 +102,8 @@ export type ProductFormInput = z.input<typeof fieldsSchema>
 export type ProductFormOutput = z.output<typeof fieldsSchema>
 
 /** Inventory tracking of a new product, or of one that starts being tracked. */
-export const INVENTORY_DEFAULTS: Pick<ProductFormInput, 'trackInventory' | 'tracking' | 'initialStock' | 'warehouseId' | 'minStock' | 'maxStock' | 'location'> =
-  { trackInventory: true, tracking: 'NONE', initialStock: '0', warehouseId: '', minStock: '5', maxStock: '', location: '' }
+export const INVENTORY_DEFAULTS: Pick<ProductFormInput, 'trackInventory' | 'tracking' | 'warrantyMonths' | 'initialStock' | 'warehouseId' | 'minStock' | 'maxStock' | 'location'> =
+  { trackInventory: true, tracking: 'NONE', warrantyMonths: '', initialStock: '0', warehouseId: '', minStock: '5', maxStock: '', location: '' }
 
 export const PRODUCT_FORM_DEFAULTS: ProductFormInput = {
   type: 'PRODUCT', name: '', sku: '', category: '', barcode: '', unit: 'UNIT', description: '',

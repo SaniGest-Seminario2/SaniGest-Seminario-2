@@ -43,7 +43,7 @@ export type CreateSupplierNoteRequest = CashPaymentInput & {
   servicesAmount: string
   itbis: string
   taxes?: AddedTaxes
-  returned?: { productId: string; quantity: string }[]
+  returned?: { productId: string; quantity: string; serials?: string[] }[]
   /** The one the returned goods leave from. Without it, that of the purchase. */
   warehouseId?: string
   purchaseVersion: number
@@ -60,6 +60,8 @@ export type SupplierNoteFormValues = {
   taxes: AddedTaxesFormValues
   /** Quantity per product. Empty or 0: it was not returned. */
   returned: Record<string, string>
+  /** Per product, the ones that are returned: the quantity is how many there are. */
+  returnedSerials: Record<string, string[]>
   paymentMethod: PaymentMethod
   paymentAccount: string
   paymentReference: string
@@ -132,6 +134,7 @@ export const supplierNoteSchema = ({ purchase: p, data, quantityDecimals, today 
   itbis: moneyField(),
   taxes: z.object(addedTaxesShape),
   returned: z.record(z.string(), z.string()),
+  returnedSerials: z.record(z.string(), z.array(z.string())),
   ...cashPaymentShape,
 }).superRefine((v, ctx) => {
   const fail = (path: string | string[], message: string) => ctx.addIssue({ code: 'custom', path: [path].flat(), message })
@@ -181,11 +184,11 @@ export const supplierNoteSchema = ({ purchase: p, data, quantityDecimals, today 
 
 /** Validated form → body of the `POST`. What is hidden (return, money) is not sent. */
 export function toSupplierNoteRequest(
-  v: SupplierNoteFormValues, purchase: Balance, returnable: readonly ReceptionLine[], purchaseVersion: number,
+  v: SupplierNoteFormValues, purchase: Balance, returnable: readonly Pick<ReceptionLine, 'productId'>[], purchaseVersion: number,
 ): CreateSupplierNoteRequest {
   const returned = v.kind !== 'CREDIT' ? [] : returnable.flatMap(({ productId }) => {
     const quantity = normalizeQuantity(v.returned[productId] ?? '')
-    return quantity === null || quantity === '0' ? [] : [{ productId, quantity }]
+    return quantity === null || quantity === '0' ? [] : [{ productId, quantity, ...(v.returnedSerials[productId]?.length && { serials: v.returnedSerials[productId] }) }]
   })
   const { kind, ncf, noteDate, reason, goodsAmount, servicesAmount, itbis } = v
   const taxes = addedTaxesOf(v.taxes)

@@ -1,3 +1,4 @@
+import { quantityWith, serialsProblem } from '@/features/inventory/model/serials'
 import { rateOf, saleLinesField } from '@/features/invoices/model/schemas'
 import { itbisOfProduct, toLineInput } from '@/features/invoices/model/mappers'
 import { insufficientStock, linesOverStock, type StockByProduct } from '@/features/invoices/model/stock'
@@ -6,18 +7,30 @@ import type { ProductDetail } from '@/features/products/model/types'
 import { calculateLineAmounts, fromCents, sumAmounts, toCents, type Amounts } from '@/shared/lib/decimal'
 import { addQuantities, normalizeQuantity } from '@/shared/lib/quantity'
 
-export type SaleProduct = Pick<ProductDetail, 'id' | 'name' | 'sku' | 'type' | 'price' | 'finalPrice' | 'taxRate' | 'taxExempt' | 'currentStock'>
+export type SaleProduct = Pick<ProductDetail, 'id' | 'name' | 'sku' | 'type' | 'price' | 'finalPrice' | 'taxRate' | 'taxExempt' | 'currentStock' | 'tracking'>
 /** `serverError`: what the server rejected on this line; it is removed when the line changes. */
-export type CartLine = { product: SaleProduct; quantity: string; serverError?: string }
+export type CartLine = { product: SaleProduct; quantity: string; serials?: readonly string[]; serverError?: string }
 
-/** Scanning the same item again adds one. The catalog's new data replaces the previous data. */
-export function addToCart(cart: readonly CartLine[], product: SaleProduct): CartLine[] {
-  if (!cart.some((l) => l.product.id === product.id)) return [...cart, { product, quantity: '1' }]
-  return cart.map((l) => (l.product.id === product.id ? { product, quantity: addQuantities(normalizeQuantity(l.quantity) ?? '0', '1') } : l))
+/**
+ * Scanning the same item again adds one. The catalog's new data replaces the previous data. With `serial`, what was scanned was that
+ * unit: it is not added twice.
+ */
+export function addToCart(cart: readonly CartLine[], product: SaleProduct, serial?: string): CartLine[] {
+  if (!cart.some((l) => l.product.id === product.id)) return [...cart, { product, quantity: '1', ...(serial && { serials: [serial] }) }]
+  return cart.map((l) => {
+    if (l.product.id !== product.id) return l
+    if (serial) return l.serials?.includes(serial) ? l : withSerials({ ...l, product }, [...(l.serials ?? []), serial])
+    return { product, quantity: addQuantities(normalizeQuantity(l.quantity) ?? '0', '1'), ...(l.serials && { serials: l.serials }) }
+  })
 }
 
-const toFormLine = ({ product, quantity }: CartLine) => ({
+/** The quantity goes with the serial numbers. */
+export const withSerials = ({ product, quantity, serials = [] }: CartLine, next: readonly string[]): CartLine =>
+  ({ product, quantity: quantityWith(quantity, serials, next), serials: next })
+
+const toFormLine = ({ product, quantity, serials }: CartLine) => ({
   productId: product.id, quantity, unitPrice: product.price, discountPercent: '', itbis: itbisOfProduct(product, '0.00'),
+  ...(serials?.length && { serials: [...serials] }),
 })
 
 export const lineAmounts = (line: CartLine): Amounts => {
@@ -39,7 +52,8 @@ export function lineProblems(cart: readonly CartLine[], quantityDecimals: number
   return cart.map((line, index) => {
     const invalid = schema.safeParse([toFormLine(line)]).error?.issues[0]?.message
     const available = over.get(index)
-    return invalid ?? (available === undefined ? line.serverError ?? null : insufficientStock(available))
+    const serials = line.product.tracking === 'SERIAL' ? serialsProblem(line.serials ?? [], line.quantity) : null
+    return invalid ?? (available === undefined ? serials ?? line.serverError ?? null : insufficientStock(available))
   })
 }
 

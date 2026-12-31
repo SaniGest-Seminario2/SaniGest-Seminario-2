@@ -156,7 +156,7 @@ describe('payload', () => {
     const detail = {
       customerId: 'c1', customerTaxId: null, receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CREDIT', issueDate: '2026-12-01',
       dueDate: '2026-12-31', notes: null, incomeType: 'RENTAL', taxes: { ...NO_ADDED_TAXES, legalTip: '1.00' },
-      lines: [{ productId: 'p1', quantity: '2', unitPrice: '5.00', discountPercent: '10.00', itbisRate: '0.00', itbisExempt: true }],
+      lines: [{ productId: 'p1', quantity: '2', unitPrice: '5.00', discountPercent: '10.00', itbisRate: '0.00', itbisExempt: true, serials: [] }],
     } as unknown as InvoiceDetail
     expect(toInvoiceFormValues(detail, '18.00')).toEqual({
       customerId: 'c1', customerTaxId: '', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CREDIT', issueDate: '2026-12-01',

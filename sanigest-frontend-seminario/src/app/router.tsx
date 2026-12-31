@@ -95,6 +95,7 @@ export const routes: RouteObject[] = [
                 // Behind VITE_FEATURE_PRODUCTS: with the flag off it answers "Página no encontrada".
                 { path: 'inventory', lazy: page(() => import('@/features/inventory/StockLevelsPage'), 'StockLevelsRoute') },
                 { path: 'inventory/lots', lazy: page(() => import('@/features/inventory/LotsPage'), 'LotsRoute') },
+                { path: 'inventory/serials', lazy: page(() => import('@/features/inventory/SerialsPage'), 'SerialsRoute') },
                 { path: 'inventory/warehouses', lazy: page(() => import('@/features/inventory/WarehousesPage'), 'WarehousesRoute') },
                 { path: 'inventory/warehouses/:warehouseId', lazy: page(() => import('@/features/inventory/WarehousePage'), 'WarehouseRoute') },
                 { path: 'inventory/transfers', lazy: page(() => import('@/features/inventory/TransfersPage'), 'TransfersRoute') },

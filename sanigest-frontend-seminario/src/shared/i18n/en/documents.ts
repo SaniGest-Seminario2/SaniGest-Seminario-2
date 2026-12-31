@@ -158,4 +158,5 @@ export default {
   debitNotes: 'Debit notes',
   lot: 'Lot',
   lotNumber: 'Lot: {{lot}}',
+  serialNumbers: 'Serial numbers: {{serials}}',
 } satisfies Translation<typeof es>

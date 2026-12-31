@@ -35,6 +35,8 @@ export type InvoiceLineInput = {
   discountPercent?: string
   /** Of a product controlled by lot; without it, what expires first. Not in quotes nor recurring invoices. */
   lot?: string
+  /** Of a product with serial numbers, one for each unit; a draft may lack them. Not in quotes nor recurring invoices. */
+  serials?: string[]
   /** ITBIS in % (`"18.00"`). Exempt: `"0.00"` with `itbisExempt: true`. */
   itbisRate: string
   /** Exempt operation (not taxed), different from the one taxed at rate 0. It is only sent if it is `true`. */

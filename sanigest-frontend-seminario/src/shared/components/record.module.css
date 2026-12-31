@@ -73,6 +73,8 @@
 .wide {
   display: grid;
   gap: 16px;
+  /* Without the explicit column, a table would widen it instead of scrolling. */
+  grid-template-columns: minmax(0, 1fr);
   grid-column: 1 / -1;
   min-width: 0;
 }

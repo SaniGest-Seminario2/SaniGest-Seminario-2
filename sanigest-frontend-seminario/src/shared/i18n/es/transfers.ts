@@ -80,4 +80,6 @@ export default {
   changed: 'Otra persona cambió esta transferencia. Vuelve a abrirla para ver los datos actuales.',
   uncertain: 'No sabemos si se registró: la conexión tardó demasiado. Vuelve a intentarlo: no se registrará dos veces.',
   inTransit: 'En tránsito entre almacenes',
+  serialsLater: 'Puedes añadirlos después, antes de enviarla',
+  arrivedSerialsOf: 'Números de serie de {{name}} que llegaron',
 }

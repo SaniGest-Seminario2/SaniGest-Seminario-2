@@ -112,4 +112,5 @@ export default {
   issueNote: 'Emitir nota de crédito',
   nothingToCredit: 'Indica la cantidad a acreditar de al menos una línea',
   onlyLeft: 'Solo quedan por acreditar {{quantity}}',
+  creditedSerials: 'Números de serie que vuelven de {{name}}',
 } as const

@@ -81,6 +81,7 @@ it.each([
   ['/products/new', 'Products and services', 'Inventory control'],
   ['/products/count', 'Stock count', 'Counted'],
   ['/inventory', 'Stock', 'Left to sell'],
+  ['/inventory/serials', 'Serial numbers', /^There are no serial numbers yet/],
   ['/inventory/transfers', 'Transfers', /^To move goods/],
   ['/inventory/warehouses', 'Warehouses', 'Main warehouse'],
   ['/products/import', 'Import products and services', 'Prepare your file'],

@@ -75,6 +75,9 @@
 .lot {
   grid-column: span 2;
 }
+.serials {
+  grid-column: 1 / -1;
+}
 .error {
   margin: 8px 0 0;
   color: var(--color-error-text);

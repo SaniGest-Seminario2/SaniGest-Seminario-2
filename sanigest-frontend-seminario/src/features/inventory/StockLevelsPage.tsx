@@ -41,6 +41,7 @@ function StockLevelsPage() {
           <>
             {several && <LinkButton to="/inventory/transfers">{t('transfers')}</LinkButton>}
             <LinkButton to="/inventory/lots">{t('lots')}</LinkButton>
+            <LinkButton to="/inventory/serials">{t('serials')}</LinkButton>
             <LinkButton to="/inventory/warehouses">{t('warehouses')}</LinkButton>
             {canAdjustStock && <LinkButton to="/products/count">{products('stockCount')}</LinkButton>}
           </>

@@ -4,10 +4,12 @@ import {
   Controller, FormProvider, useForm, useWatch, type Control, type Resolver, type UseFormSetError, type UseFormSetValue,
 } from 'react-hook-form'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
+import { serialsProblem } from '@/features/inventory/model/serials'
 import { useWarehouses } from '@/features/inventory/model/useWarehouses'
 import { WarehouseField } from '@/features/inventory/WarehouseField'
 import { useLazyGetCustomerQuery } from '@/features/customers/api/customersApi'
 import { CustomerPicker, type PickedCustomer } from '@/features/customers/CustomerPicker'
+import { useLazyGetProductQuery } from '@/features/products/api/productsApi'
 import { AddedTaxesFields } from '@/features/shared-ledger/AddedTaxesFields'
 import { CashPaymentFields } from '@/features/shared-ledger/CashPaymentFields'
 import { addedTaxesOf, usedTaxes, withTaxes, type AddedTaxesFormValues } from '@/features/shared-ledger/model/addedTaxes'
@@ -77,6 +79,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
   const { control, register, handleSubmit, setError, setValue, getValues, clearErrors, formState: { errors, isDirty } } = form
   const [send, saving] = useSingleSubmit((submit: InvoiceSubmit) => onSubmit(submit, setError))
   const [fetchCustomer] = useLazyGetCustomerQuery()
+  const [fetchProduct] = useLazyGetProductQuery()
   const [toIssue, setToIssue] = useState<InvoiceFormOutput | null>(null)
   const [savingAs, setSavingAs] = useState<InvoiceStatus | null>(null)
 
@@ -98,6 +101,15 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
     const over = linesOverStock(values.lines, stocks, allowNegativeStock)
     over.forEach(({ index, available }) => setError(`lines.${index}.quantity`, { message: insufficientStock(available) }))
     return over.length > 0
+  }
+  /** Issuing requires the serial number of each unit. If the product cannot be read, the server decides. */
+  async function rejectMissingSerials(values: InvoiceFormOutput) {
+    const problems = await Promise.all(values.lines.map(async ({ productId, quantity, serials = [] }) => {
+      const { data } = await fetchProduct({ companyId, id: productId }, true)
+      return data?.tracking === 'SERIAL' ? serialsProblem(serials, quantity) : null
+    }))
+    problems.forEach((message, index) => { if (message) setError(`lines.${index}.serials`, { message }) })
+    return problems.some((message) => message !== null)
   }
   /** The NCF is assigned when issuing, with the issue date: it cannot be in the future. */
   function rejectFutureDate(values: InvoiceFormOutput) {
@@ -168,9 +180,9 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
     <Panel className={styles.panel}>
       <FormNotice>{notice}</FormNotice>
       {/* Enter or "Emitir factura" ask for confirmation; "Guardar borrador" saves directly. */}
-      <form onSubmit={(event) => void handleSubmit((values) => {
+      <form onSubmit={(event) => void handleSubmit(async (values) => {
         // All of them are evaluated so as to show all the errors at once.
-        const rejected = [rejectFutureDate(values), rejectMissingPayment(values), rejectOverStock(values)].includes(true)
+        const rejected = [rejectFutureDate(values), rejectMissingPayment(values), rejectOverStock(values), await rejectMissingSerials(values)].includes(true)
         if (!rejected) setToIssue(values)
       })(event)} noValidate>
         <div className={styles.heading}>

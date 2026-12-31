@@ -25,7 +25,7 @@ const COLUMNS: readonly Column<SupplierNote>[] = [
   { key: 'ncf', header: 'NCF', render: (n) => n.ncf },
   { key: 'date', header: doc('date'), render: (n) => formatBusinessDate(n.noteDate) },
   { key: 'reason', header: doc('reason'), render: (n) => n.reason },
-  { key: 'returned', header: t('returned'), render: (n) => n.returned.map((l) => `${formatQuantity(l.quantity)} × ${l.productName}`).join(', ') || '—' },
+  { key: 'returned', header: t('returned'), render: (n) => n.returned.map((l) => `${formatQuantity(l.quantity)} × ${l.productName}${l.serials.length > 0 ? ` (${l.serials.join(', ')})` : ''}`).join(', ') || '—' },
   { key: 'taxes', header: t('otherTaxes'), render: (n) => usedTaxes(n.taxes).map(({ name, short }) => `${short} ${formatMoney(n.taxes[name])}`).join(', ') || '—' },
   { key: 'total', header: doc('total'), align: 'end', render: (n) => formatMoney(n.total) },
   { key: 'settled', header: t('moneyMoved'), render: (n) => (toCents(n.settled) === 0n ? '—' : t(n.kind === 'CREDIT' ? 'moneyReceived' : 'moneyPaid', { amount: formatMoney(n.settled) })) },

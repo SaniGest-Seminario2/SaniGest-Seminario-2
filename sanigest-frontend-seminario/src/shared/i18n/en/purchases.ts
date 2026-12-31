@@ -282,4 +282,7 @@ export default {
   lotRequired: 'Enter the lot',
   lotRepeated: 'This lot is already above',
   pendingLots: 'Pending: {{pending}} of {{ordered}}. If it arrived in several lots, add a row for each one.',
+  serialsOf: 'Serial numbers of {{product}}',
+  pendingSerials: 'Pending: {{pending}} of {{ordered}}. Add only the ones that arrived',
+  returnedSerialsHint: 'The ones this purchase brought and are still in the warehouse can be returned',
 } satisfies Translation<typeof es>
