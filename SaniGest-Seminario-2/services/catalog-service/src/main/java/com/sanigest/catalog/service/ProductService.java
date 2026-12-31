@@ -77,7 +77,7 @@ public class ProductService {
         }
         var product = save(Product.create(command, sku, actorId));
         if (product.isTrackInventory()) {
-            inventory.productCreated(stockSettings(product), product.getCurrentStock(), product.getCreatedAt());
+            inventory.productCreated(stockSettings(product), command.warehouseId(), product.getCurrentStock(), product.getCreatedAt());
         }
         costs.recorded(product);
         return product;

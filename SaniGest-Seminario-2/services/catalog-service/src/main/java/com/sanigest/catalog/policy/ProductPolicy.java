@@ -93,6 +93,7 @@ public final class ProductPolicy {
             rejectIfPresent("minStock", command.minStock(), errors);
             rejectIfPresent("maxStock", command.maxStock(), errors);
             rejectIfPresent("location", command.location(), errors);
+            rejectIfPresent("warehouseId", command.warehouseId(), errors);
         } else if (command.minStock() == null && command.type() == ProductType.PRODUCT) {
             errors.reject("minStock", REQUIRED);
         } else if (command.minStock() != null && command.maxStock() != null

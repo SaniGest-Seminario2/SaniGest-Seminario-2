@@ -118,6 +118,7 @@ message CreateProductRequest {
   bool available_for_purchase = 20;
   bool tax_exempt = 21;                       // Exempt, different from taxed at 0%; only with tax_rate 0
   ProductTracking tracking = 22;              // LOT only with track_inventory. It does not change while there is stock
+  string warehouse_id = 23;                   // UUID. Where initial_stock enters; only on creation. Empty: the default one
 }
 
 message ImportProductsRequest {

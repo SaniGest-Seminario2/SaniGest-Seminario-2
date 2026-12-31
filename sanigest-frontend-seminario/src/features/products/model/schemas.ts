@@ -48,6 +48,8 @@ const fieldsSchema = z.object({
   trackInventory: z.boolean(),
   tracking: z.enum(TRACKINGS),
   initialStock: z.string().trim(),
+  /** Where the initial stock enters. Empty: the main one. */
+  warehouseId: z.string(),
   minStock: z.string().trim(),
   maxStock: z.string().trim(),
   location: z.string().trim(),
@@ -93,8 +95,8 @@ export type ProductFormInput = z.input<typeof fieldsSchema>
 export type ProductFormOutput = z.output<typeof fieldsSchema>
 
 /** Inventory tracking of a new product, or of one that starts being tracked. */
-export const INVENTORY_DEFAULTS: Pick<ProductFormInput, 'trackInventory' | 'tracking' | 'initialStock' | 'minStock' | 'maxStock' | 'location'> =
-  { trackInventory: true, tracking: 'NONE', initialStock: '0', minStock: '5', maxStock: '', location: '' }
+export const INVENTORY_DEFAULTS: Pick<ProductFormInput, 'trackInventory' | 'tracking' | 'initialStock' | 'warehouseId' | 'minStock' | 'maxStock' | 'location'> =
+  { trackInventory: true, tracking: 'NONE', initialStock: '0', warehouseId: '', minStock: '5', maxStock: '', location: '' }
 
 export const PRODUCT_FORM_DEFAULTS: ProductFormInput = {
   type: 'PRODUCT', name: '', sku: '', category: '', barcode: '', unit: 'UNIT', description: '',
@@ -106,7 +108,7 @@ export const PRODUCT_FORM_DEFAULTS: ProductFormInput = {
 
 export const PRODUCT_FORM_FIELDS = Object.keys(PRODUCT_FORM_DEFAULTS) as (keyof ProductFormInput)[]
 /** In the edit there is no initial stock: a server error on that field goes to the general notice. */
-export const PRODUCT_EDIT_FIELDS = PRODUCT_FORM_FIELDS.filter((field) => field !== 'initialStock')
+export const PRODUCT_EDIT_FIELDS = PRODUCT_FORM_FIELDS.filter((field) => field !== 'initialStock' && field !== 'warehouseId')
 
 /** 409 because of the only unique field; the server does not tell it apart from the version one. */
 export const DUPLICATE_SKU = t('duplicateSku')

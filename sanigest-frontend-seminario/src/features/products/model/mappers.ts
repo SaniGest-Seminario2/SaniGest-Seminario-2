@@ -38,7 +38,7 @@ export function toProductInput(values: ProductFormOutput): ProductInput {
 export function toCreateProductRequest(values: ProductFormOutput): CreateProductRequest {
   const input = toProductInput(values)
   const initialStock = input.trackInventory && values.tracking === 'NONE' ? normalizeQuantity(values.initialStock) : null
-  return initialStock === null ? input : { ...input, initialStock }
+  return initialStock === null ? input : { ...input, initialStock, ...(values.warehouseId && { warehouseId: values.warehouseId }) }
 }
 
 const quantityText = (value: string | null) => (value === null ? '' : normalizeQuantity(value) ?? value)
@@ -61,6 +61,7 @@ export function toProductFormValues(product: ProductDetail): ProductFormInput {
     tracking: product.tracking,
     // It is neither edited nor sent: see `toCreateProductRequest`.
     initialStock: '',
+    warehouseId: '',
     minStock: product.trackInventory ? quantityText(product.minStock) : INVENTORY_DEFAULTS.minStock,
     maxStock: quantityText(product.maxStock),
     location: product.location ?? '',

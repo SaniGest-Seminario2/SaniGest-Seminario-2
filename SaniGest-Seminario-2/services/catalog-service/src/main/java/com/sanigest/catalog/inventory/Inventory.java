@@ -10,8 +10,15 @@ import java.util.UUID;
  */
 public interface Inventory {
 
-    /** A new product that tracks stock: its {@code stock} units enter the default warehouse, as its first movement. */
-    void productCreated(StockSettings settings, BigDecimal stock, Instant createdAt);
+    /**
+     * A new product that tracks stock: its {@code stock} units enter the warehouse, as its first movement, and the
+     * record's limits and location are those of that warehouse.
+     *
+     * @param warehouseId {@code null}: the default one
+     * @throws com.sanigest.errors.ServiceException INVALID_ARGUMENT in {@code warehouseId} if it is not the company's or is
+     * inactive
+     */
+    void productCreated(StockSettings settings, UUID warehouseId, BigDecimal stock, Instant createdAt);
 
     /**
      * The record of a product that tracks stock was saved. If it did not track it before, it starts at 0. With a single

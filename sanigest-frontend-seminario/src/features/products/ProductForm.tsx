@@ -5,6 +5,7 @@ import { FormNotice } from '@/shared/components/FormNotice'
 import { Indicators } from '@/shared/components/Indicators'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
+import { WarehouseField } from '@/features/inventory/WarehouseField'
 import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
@@ -153,6 +154,12 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
                   : tracking === 'LOT' ? <TextField label={t('openingStock')} value="0" readOnly hint={t('lotOpening')} />
                   : <TextField label={t('openingStock')} placeholder={t('stockExample', { quantity: 100 })} inputMode="decimal" autoComplete="off" {...register('initialStock')}
                       error={errors.initialStock?.message} />}
+                {!product && tracking === 'NONE' && (
+                  <Controller control={control} name="warehouseId" render={({ field }) => (
+                    <WarehouseField companyId={companyId} label={t('openingWarehouse')} value={field.value} onChange={field.onChange}
+                      error={errors.warehouseId?.message} />
+                  )} />
+                )}
                 <TextField label={t('minStock')} required placeholder={t('stockExample', { quantity: 5 })} inputMode="decimal" autoComplete="off" {...register('minStock')}
                   error={errors.minStock?.message} />
                 <TextField label={t('maxStockOptional')} placeholder={t('stockExample', { quantity: 200 })} inputMode="decimal" autoComplete="off" {...register('maxStock')}

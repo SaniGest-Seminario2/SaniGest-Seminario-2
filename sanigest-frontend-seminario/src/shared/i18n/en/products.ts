@@ -71,6 +71,7 @@ export default {
   trackStockLocked: "It can't be turned off while there is stock.",
   stockOnHand: 'Stock on hand',
   stockOnHandHint: 'It only changes with inventory movements.',
+  openingWarehouse: 'Warehouse for the opening stock',
   openingStock: 'Opening stock',
   stockExample: 'E.g. {{quantity}}',
   locationExample: 'E.g. Aisle 1, shelf B',

@@ -1,5 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useGetStockLevelsQuery, type StockLevel } from '@/features/inventory/api/inventoryApi'
@@ -51,8 +52,8 @@ function StockCountPage() {
   const decimals = useQuantityDecimals(companyId)
   const list = useListQueryParams<never, { stockStatus: StockStatus }>({ filters: FILTERS })
   const warehouses = useWarehouses(companyId)
-  const [chosen, setChosen] = useState('')
-  const warehouseId = chosen || warehouses.defaultId
+  const [chosen, setChosen] = useState(useSearchParams()[0].get('warehouse') ?? '')
+  const warehouseId = warehouses.active.some((w) => w.id === chosen) ? chosen : warehouses.defaultId
   const { currentData: data, error, isFetching, refetch } = useGetStockLevelsQuery(
     warehouseId ? { companyId, warehouseId, page: list.page, size: PAGE_SIZE, query: list.q, allProducts: true, ...list.filters } : skipToken,
     { refetchOnMountOrArgChange: true })

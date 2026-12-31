@@ -77,7 +77,10 @@ public record CreateProductCommand(
 
     boolean availableForSale,
 
-    boolean availableForPurchase
+    boolean availableForPurchase,
+
+    /** Where {@code initialStock} enters; {@code null}: the default one. Only on creation. */
+    UUID warehouseId
 ) {
     /** No prices or costs: an accidental log must not reveal them. */
     @Override

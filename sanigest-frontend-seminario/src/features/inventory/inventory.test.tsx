@@ -54,7 +54,7 @@ const BRANCH = 'Sucursal Naco'
 
 type Json = Record<string, unknown>
 
-async function callApi<T>(method: string, path: string, body: Json): Promise<T> {
+async function callApi<T>(method: string, path: string, body?: Json): Promise<T> {
   const response = await fetch(apiUrl(`/companies/1${path}`), {
     method, headers: { Authorization: 'Bearer otro', 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(body),
   })
@@ -207,7 +207,89 @@ describe('warehouses', () => {
   })
 })
 
+describe('one warehouse', () => {
+  const hrefs = () => main().getAllByRole('link').map((a) => a.getAttribute('href')).filter((to) => to?.includes('?'))
+
+  it('is opened from the list, with only what it has and the three ways of adding to it', async () => {
+    const { branchId } = await setup('/inventory/warehouses', { branch: { [PAPER_ID]: '30' } })
+    await userEvent.click(await main().findByRole('link', { name: BRANCH }))
+    expect(await main().findByRole('heading', { level: 1, name: BRANCH })).toBeTruthy()
+    await waitFor(() => expect(rows('Existencias').map((r) => r.slice(1, 3))).toEqual([['Papel bond A4', '30']]))
+    expect(main().queryByLabelText('Almacén')).toBeNull()
+    expect(main().queryByRole('columnheader', { name: 'Almacén' })).toBeNull()
+    expect(hrefs()).toEqual([
+      `/purchases/new?warehouse=${branchId}`, `/inventory/transfers/new?to=${branchId}`, `/products/count?warehouse=${branchId}`,
+    ])
+  })
+
+  it('an empty one says how goods come in; an inactive one receives nothing; another one does not exist', async () => {
+    const { branchId, router } = await setup('/inventory/warehouses', { branch: {} })
+    await userEvent.click(await main().findByRole('link', { name: BRANCH }))
+    expect(await main().findByText(/^Este almacén todavía no tiene mercancía/)).toBeTruthy()
+    await callApi('PUT', `/warehouses/${branchId}`, { code: 'ALM-02', name: BRANCH, active: false, isDefault: false, version: 0 })
+    cleanup()
+    await setup(`/inventory/warehouses/${branchId}`)
+    expect(await main().findByText(/^Este almacén está inactivo/)).toBeTruthy()
+    expect(hrefs()).toEqual([])
+    cleanup()
+    await setup('/inventory/warehouses/otro')
+    expect(await main().findByText('No encontramos este almacén en la empresa.')).toBeTruthy()
+    expect(router).toBeTruthy()
+  })
+
+  it('whoever only reads sees the stock without the buttons', async () => {
+    const { branchId } = await setup('/inventory', { branch: { [PAPER_ID]: '30' } })
+    cleanup()
+    await setup(`/inventory/warehouses/${branchId}`, { permissions: ['PRODUCTS_READ', 'INVENTORY_READ', 'COMPANY_READ'] })
+    expect(await main().findByText('Papel bond A4')).toBeTruthy()
+    expect(hrefs()).toEqual([])
+  })
+
+  it('the count, the transfer and the purchase open with it', async () => {
+    const { branchId } = await setup('/inventory', { branch: { [PAPER_ID]: '30' } })
+    const chosen = (label: string | RegExp) => (main().getByLabelText<HTMLSelectElement>(label)).selectedOptions[0].text
+    cleanup()
+    await setup(`/products/count?warehouse=${branchId}`)
+    await main().findByLabelText('Almacén')
+    expect(chosen('Almacén')).toBe(BRANCH)
+    cleanup()
+    await setup(`/inventory/transfers/new?to=${branchId}`)
+    await main().findByLabelText(/^Almacén que recibe/)
+    expect([chosen(/^Almacén de donde sale/), chosen(/^Almacén que recibe/)]).toEqual([MAIN, BRANCH])
+    cleanup()
+    await setup(`/purchases/new?warehouse=${branchId}`)
+    await main().findByLabelText(/^Almacén que recibe/)
+    expect(chosen(/^Almacén que recibe/)).toBe(BRANCH)
+    expect((main().getByLabelText<HTMLSelectElement>(/^Recepción/)).value).toBe('COMPLETE')
+  })
+
+  it('to the main one, the goods come from another', async () => {
+    const { branchId } = await setup('/inventory', { branch: {} })
+    const warehouses = await callApi<Warehouse[]>('GET', '/warehouses')
+    cleanup()
+    await setup(`/inventory/transfers/new?to=${warehouses.find((w) => w.isDefault)?.id}`)
+    expect((await main().findByLabelText<HTMLSelectElement>(/^Almacén de donde sale/)).value).toBe(branchId)
+  })
+})
+
 describe('products', () => {
+  it('the opening stock enters the chosen warehouse; with a single one it is not asked', async () => {
+    const { sent, branchId } = await setup('/products/new', { branch: {}, permissions: [...ALL, 'PRODUCTS_CREATE'] })
+    await userEvent.selectOptions(await main().findByLabelText('Almacén de la existencia inicial'), BRANCH)
+    await userEvent.type(main().getByLabelText(/^Nombre/), 'Grapadora')
+    await userEvent.selectOptions(main().getByLabelText(/^Categoría/), 'OTHER')
+    await userEvent.type(main().getByLabelText(/^Precio de venta/), '100')
+    await retype(main().getByLabelText('Existencia inicial'), '7')
+    await userEvent.click(main().getByRole('button', { name: 'Guardar artículo' }))
+    await screen.findByText('Artículo registrado correctamente')
+    expect(sent[0].body).toMatchObject({ initialStock: '7', warehouseId: branchId })
+    cleanup()
+    resetProductsMock()
+    await setup('/products/new', { permissions: [...ALL, 'PRODUCTS_CREATE'] })
+    await main().findByLabelText('Existencia inicial')
+    expect(main().queryByLabelText('Almacén de la existencia inicial')).toBeNull()
+  })
+
   it('the record shows each warehouse, and the adjustment is made in the chosen one', async () => {
     const { sent, branchId } = await setup(`/products/${PAPER_ID}?tab=inventory`, { branch: { [PAPER_ID]: '30' } })
     await screen.findByRole('table', { name: 'Existencias por almacén' })

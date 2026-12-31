@@ -59,7 +59,7 @@ export type ProductInput = {
 }
 
 /** The initial stock only exists on creation; after that it changes with inventory movements. */
-export type CreateProductRequest = ProductInput & { initialStock?: string }
+export type CreateProductRequest = ProductInput & { initialStock?: string; /** Where it enters; without it, the main one. */ warehouseId?: string }
 /** Replaces all the editable fields; an optional one that is not sent becomes empty (the SKU is generated again). */
 export type UpdateProductRequest = ProductInput & { version: number }
 

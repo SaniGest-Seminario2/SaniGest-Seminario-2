@@ -3,6 +3,7 @@ import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
+import { RecordLink } from '@/shared/components/RecordLink'
 import { translator } from '@/shared/i18n'
 import { Alert, BackLink, Badge, Button, DataTable, PageHeader, type Column } from '@/shared/ui'
 import type { Warehouse } from './api/inventoryApi'
@@ -15,7 +16,7 @@ const doc = translator('documents')
 
 const COLUMNS: readonly Column<Warehouse>[] = [
   { key: 'code', header: t('code'), render: (w) => w.code },
-  { key: 'name', header: t('name'), render: warehouseName },
+  { key: 'name', header: t('name'), render: (w) => <RecordLink to={`/inventory/warehouses/${w.id}`}>{warehouseName(w)}</RecordLink> },
   { key: 'address', header: common('address'), render: (w) => w.address ?? '—' },
   {
     key: 'status', header: doc('status'),

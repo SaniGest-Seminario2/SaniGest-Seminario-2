@@ -52,7 +52,7 @@ type ProductInput = {
   availableForPurchase: boolean;
 };
 
-type CreateProductRequest = ProductInput & { initialStock?: string };  // "0" si falta
+type CreateProductRequest = ProductInput & { initialStock?: string; warehouseId?: string };  // "0" y el almacén principal si faltan
 type UpdateProductRequest = ProductInput & { version: number };
 
 type ProductDetail = ProductInput & {
@@ -104,7 +104,7 @@ indicador de la maqueta (`stock <= mínimo`).
   costo. Vender por debajo del costo se permite.
 - **Estado de stock**: 0 → `OUT_OF_STOCK`; menor que el mínimo → `LOW`; igual → `AT_MINIMUM`; mayor → `AVAILABLE`. Sin
   mínimo se compara con 0. Sin control de inventario, `currentStock`, `stockStatus` y `stockValue` son `null`.
-- **Existencias**: `initialStock` solo se acepta en el `POST`. Después solo cambian con movimientos de inventario. Al
+- **Existencias**: `initialStock` y `warehouseId`, el almacén donde entra, solo se aceptan en el `POST`. Después solo cambian con movimientos de inventario. Al
   activar el control en un artículo existente, parte de 0.
 - **Historial**: `GET /products/{id}/stock-movements?page&size` (`INVENTORY_READ`), del más reciente al más antiguo:
   `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt, reason, notes, lots}`. `quantity` lleva signo; `kind` es
@@ -154,7 +154,7 @@ indicador de la maqueta (`stock <= mínimo`).
 - **SKU**: único por empresa sin distinguir mayúsculas. Si falta, también en el `PUT`, lo genera el servidor
   (`PRO-007`, `SER-008`).
 - El `PUT` reemplaza **todos** los campos editables. `version` debe ser la del último detalle leído.
-- Se rechaza lo que no aplica: `barcode` en un servicio, o `initialStock`, `minStock`, `maxStock` y `location` sin
+- Se rechaza lo que no aplica: `barcode` en un servicio, o `initialStock`, `warehouseId`, `minStock`, `maxStock` y `location` sin
   control de inventario.
 - `mainSupplierId` es un proveedor de la misma empresa. Puede estar inactivo: se conserva al editar. Uno que no
   existe es 400 en `mainSupplierId`. `mainSupplierName` es `null` si el rol no tiene `SUPPLIERS_READ` o si

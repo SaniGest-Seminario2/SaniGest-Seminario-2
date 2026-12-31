@@ -31,7 +31,7 @@ class ProductPolicyTest {
     void serviceRejectsEverythingThatOnlyAppliesToProducts() {
         var command = new CreateProductCommand(10, ProductType.SERVICE, "X", null, ProductCategory.TECHNOLOGY, "746",
             ProductUnit.BOX, null, dec("1.00"), dec("1.00"), dec("18.00"), false, true, null, null, null, null, null, null,
-            ProductStatus.ACTIVE, true, true);
+            ProductStatus.ACTIVE, true, true, null);
         assertInvalid("barcode: onlyProducts; category: categoryTypeMismatch; trackInventory: onlyProducts; unit: categoryTypeMismatch",
             () -> ProductPolicy.check(command));
     }
@@ -40,7 +40,7 @@ class ProductPolicyTest {
     void inventoryDataRequiresTrackingAndMaxMustNotBeBelowMin() {
         var base = untracked(10, "Caja", null);
         var withData = new CreateProductCommand(10, base.type(), "X", null, base.category(), null, base.unit(), null, base.cost(),
-            base.price(), base.taxRate(), false, false, null, dec("0"), dec("1"), dec("2"), "A1", null, base.status(), true, true);
+            base.price(), base.taxRate(), false, false, null, dec("0"), dec("1"), dec("2"), "A1", null, base.status(), true, true, null);
         assertInvalid("initialStock: onlyTracked; location: onlyTracked; maxStock: onlyTracked; minStock: onlyTracked", () -> ProductPolicy.check(withData));
 
         assertInvalid("maxStock: maxBelowMin", () -> ProductPolicy.check(limits("5", "4.9")));
@@ -51,7 +51,7 @@ class ProductPolicyTest {
     void categoryPriceAndMinimumStockAreRequiredAndCodesHaveAFormat() {
         var command = new CreateProductCommand(10, ProductType.PRODUCT, "X", "SKU 1", null, "746 001", ProductUnit.UNIT,
             null, dec("1.00"), dec("0.00"), dec("18.00"), false, true, null, null, null, null, null, null, ProductStatus.ACTIVE, true,
-            true);
+            true, null);
         assertInvalid("barcode: invalidBarcode; category: required; minStock: required; price: greaterThan(min=0); sku: invalidSku", () -> ProductPolicy.check(command));
     }
 
@@ -81,7 +81,7 @@ class ProductPolicyTest {
     private static CreateProductCommand limits(String min, String max) {
         return new CreateProductCommand(10, ProductType.PRODUCT, "X", null, ProductCategory.OTHER, null, ProductUnit.UNIT, null,
             dec("1.00"), dec("1.00"), dec("18.00"), false, true, null, null, dec(min), dec(max), null, null, ProductStatus.ACTIVE,
-            true, true);
+            true, true, null);
     }
 
     @Test
@@ -95,7 +95,7 @@ class ProductPolicyTest {
     private static CreateProductCommand taxed(String rate, boolean exempt) {
         return new CreateProductCommand(10, ProductType.SERVICE, "X", null, ProductCategory.CONSULTING, null, ProductUnit.HOUR,
             null, dec("1.00"), dec("1.00"), dec(rate), exempt, false, null, null, null, null, null, null, ProductStatus.ACTIVE, true,
-            true);
+            true, null);
     }
 
     private static void assertInvalid(String message, Executable action) {

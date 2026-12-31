@@ -35,7 +35,7 @@ class ProductGrpcMapperTest {
     void normalizesTextsAndDecimals() {
         var command = mapper.toCommand(valid().setName("  Tinta ").setSku(" ").setCost("850").setPrice("1250.5")
             .setTrackInventory(true).setInitialStock("2.50000").setMinStock("5.0")
-            .setMainSupplierId(SUPPLIER.toString()).build());
+            .setMainSupplierId(SUPPLIER.toString()).setWarehouseId(ACTOR.toString()).build());
         assertEquals("Tinta", command.name());
         assertNull(command.sku());
         assertNull(command.category());
@@ -43,6 +43,9 @@ class ProductGrpcMapperTest {
         assertEquals(dec("1250.50"), command.price());
         assertEquals(0, command.initialStock().compareTo(dec("2.5")));
         assertEquals(SUPPLIER, command.mainSupplierId());
+        assertEquals(ACTOR, command.warehouseId());
+        assertNull(mapper.toCommand(valid().build()).warehouseId());
+        assertInvalid("warehouseId: warehouseNotFound", () -> mapper.toCommand(valid().setWarehouseId("ALM-02").build()));
     }
 
     @Test
@@ -73,6 +76,8 @@ class ProductGrpcMapperTest {
         assertEquals(3, mapper.toCommand(request).expectedVersion());
         assertInvalid("initialStock: fieldNotAllowed", () -> mapper.toCommand(request.toBuilder()
             .setProduct(valid().setTrackInventory(true).setInitialStock("5")).build()));
+        assertInvalid("warehouseId: fieldNotAllowed", () -> mapper.toCommand(request.toBuilder()
+            .setProduct(valid().setTrackInventory(true).setWarehouseId(ACTOR.toString())).build()));
         for (String id : new String[] {"", "abc", "1-1-1-1-1"}) {
             assertEquals(ErrorCode.NOT_FOUND,
                 assertThrows(ServiceException.class, () -> mapper.toProductId(id)).getCode());
