@@ -2649,6 +2649,7 @@ export interface components {
         };
         "CompanySettingsBody.Inventory": {
             lowStockAlert: boolean;
+            allowNegativeStock: boolean;
         };
         CreditNoteBody: {
             id: string;

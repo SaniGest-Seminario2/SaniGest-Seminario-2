@@ -56,8 +56,9 @@ export function addQuantities(...values: readonly string[]): string {
   return fromUnits(values.reduce((sum, v) => sum + quantityUnits(v, scale), 0n), scale)
 }
 
-/** `"1250.50"` → `"1,250.5"`. If it is not valid, it returns it as is. */
+/** `"1250.50"` → `"1,250.5"`; `"-3"` → `"−3"` (stock that is owed). If it is not valid, it returns it as is. */
 export function formatQuantity(value: string): string {
+  if (/^-\d/.test(value)) return `−${formatQuantity(value.slice(1))}`
   const normalized = normalizeQuantity(value)
   if (normalized === null) return value
   const [integer, fraction] = normalized.split('.')
@@ -67,4 +68,4 @@ export function formatQuantity(value: string): string {
 
 /** `"-2.5"` → `"−2.5"`; `"120"` → `"+120"`; `"0"` → `"0"`. */
 export const formatSignedQuantity = (value: string) =>
-  (value.startsWith('-') ? `−${formatQuantity(value.slice(1))}` : value === '0' ? value : `+${formatQuantity(value)}`)
+  (value.startsWith('-') || value === '0' ? formatQuantity(value) : `+${formatQuantity(value)}`)

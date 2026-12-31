@@ -13,6 +13,8 @@ export type DocumentDefaults = {
   /** The receipts the company issues on its invoices. */
   receiptTypes: readonly ReceiptType[]
   lowStockAlert: boolean
+  /** It can sell more than there is. Without the settings, no: the server decides again. */
+  allowNegativeStock: boolean
   fiscalYearStartMonth: number
 }
 
@@ -30,6 +32,7 @@ export function useDocumentDefaults(companyId: number): DocumentDefaults {
     quantityDecimals: data?.general.quantityDecimals ?? DEFAULT_QUANTITY_DECIMALS,
     receiptTypes: enabled.length === 0 ? RECEIPT_TYPES : RECEIPT_TYPES.filter((type) => enabled.some((series) => series === NCF_SERIES[type])),
     lowStockAlert: data?.inventory.lowStockAlert ?? true,
+    allowNegativeStock: data?.inventory.allowNegativeStock ?? false,
     fiscalYearStartMonth: data?.general.fiscalYearStartMonth ?? 1,
   }
 }

@@ -289,6 +289,25 @@ final class BusinessFlow {
         });
     }
 
+    /** The company sells what it has not recorded yet, and the purchase covers it. */
+    void sellingWithoutStock() {
+        step("Selling without stock", () -> {
+            String scanner = goods("Scanner", "5000.00", "8000.00", "2");
+            var rejected = call("POST", company + "/invoices", from(null, scanner, 5));
+            assertEquals(400, rejected.statusCode(), () -> "selling 5 scanners with 2 in stock: " + rejected.body());
+
+            var settings = (ObjectNode) send("GET", company + "/settings", null);
+            settings.remove(List.of("companyId", "updatedAt", "updatedBy"));
+            ((ObjectNode) settings.get("inventory")).put("allowNegativeStock", true);
+            send("PUT", company + "/settings", settings);
+
+            send("POST", company + "/invoices", from(null, scanner, 5));
+            awaitStock("scanners", scanner, -3);
+            buy(scanner, 10, null, "B0100000045");
+            awaitStock("scanners", scanner, 7);
+        });
+    }
+
     private void buy(String product, int units, String warehouse, String ncf) throws Exception {
         var body = fields("type", "PURCHASE", "supplierId", supplier, "status", "REGISTERED",
             "documentDate", today.toString(), "receiptType", "CREDITO_FISCAL", "ncf", ncf, "paymentCondition", "CREDIT",

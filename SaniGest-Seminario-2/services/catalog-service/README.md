@@ -19,6 +19,10 @@ otherwise.
 
 Stock is kept by warehouse (`stock_levels`) and `products.current_stock` is the sum. Only `StockLevels` changes units. Every
 company has one default warehouse, created as `ALM-01` with its first product: it is that of whatever does not say which one.
+Stock does not go below zero: a sale that exceeds it is rejected when reserving. If the company sets
+`inventory.allowNegativeStock` (Company Service), nothing is rejected and the movement, which carries that setting in
+`allowNegative`, leaves the stock negative until something comes in.
+
 A movement event with a warehouse of another company is rejected (`rejected_stock_messages`).
 
 ## Database

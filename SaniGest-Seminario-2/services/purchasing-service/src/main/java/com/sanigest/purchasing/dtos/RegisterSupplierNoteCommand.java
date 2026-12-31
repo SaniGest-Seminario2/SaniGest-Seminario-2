@@ -28,16 +28,19 @@ public record RegisterSupplierNoteCommand(
     List<ReceptionLineCommand> returned,
     CashPayment settlement,
     UUID idempotencyKey,
-    UUID warehouseId
+    UUID warehouseId,
+    boolean allowNegativeStock
 ) {
 
     public RegisterSupplierNoteCommand {
         returned = List.copyOf(returned);
     }
 
-    public RegisterSupplierNoteCommand withWarehouse(UUID id) {
+    /** What the facade finds out for the returned goods. */
+    public RegisterSupplierNoteCommand withStock(UUID warehouse, boolean allowNegative) {
         return new RegisterSupplierNoteCommand(companyId, purchaseId, purchaseVersion, kind, ncf, noteDate, reason,
-            goodsAmount, servicesAmount, itbis, taxes, returned, settlement, idempotencyKey, id);
+            goodsAmount, servicesAmount, itbis, taxes, returned, settlement, idempotencyKey,
+            warehouse, allowNegative);
     }
 
     public BigDecimal net() {

@@ -92,6 +92,8 @@ class InventoryFacadeTest {
     void reservingStockRequiresPermissionToInvoice() {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
             .when(permissions).requirePermission(10, "INVOICES_CREATE", TOKEN);
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
+            .when(permissions).requirePermissionToSell(10, "INVOICES_CREATE", TOKEN);
         var reservation = new StockReservation(10, null, ID,
             Map.of(ID, BigDecimal.ONE));
 

@@ -152,7 +152,7 @@ public class InvoiceService {
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateIdempotencyKeyException(e);
         }
-        issued(saved, mailing, command.electronicIssuer());
+        issued(saved, mailing, command.electronicIssuer(), command.allowNegativeStock());
         return loaded(saved);
     }
 
@@ -238,7 +238,7 @@ public class InvoiceService {
         requireBuyerIfLarge(invoice);
         session.ifPresent(s -> cash.cashSale(s, invoice));
         var saved = repository.saveAndFlush(invoice);
-        issued(saved, mailing, command.electronicIssuer());
+        issued(saved, mailing, command.electronicIssuer(), command.allowNegativeStock());
         return loaded(saved);
     }
 
@@ -275,11 +275,11 @@ public class InvoiceService {
         return new InvoicePage<>(PageResult.of(page, mapper), withTotals ? repository.totals(query) : null);
     }
 
-    private void issued(Invoice saved, InvoiceMailing mailing, String electronicIssuer) {
+    private void issued(Invoice saved, InvoiceMailing mailing, String electronicIssuer, boolean allowNegativeStock) {
         if (saved.getStatus() != InvoiceStatus.ISSUED) {
             return;
         }
-        stockOutbox.issued(saved);
+        stockOutbox.issued(saved, allowNegativeStock);
         saleOutbox.issued(saved);
         if (electronicIssuer != null) {
             // The email goes out when the DGII accepts it.

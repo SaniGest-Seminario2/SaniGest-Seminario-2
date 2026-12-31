@@ -135,7 +135,7 @@ class Report606IntegrationTest {
     private void note(Purchase p, SupplierNoteKind kind, String ncf, String date, AddedTaxes taxes, CashPayment settlement) {
         long version = purchases.get(10, p.getId()).getVersion();
         notes.register(new RegisterSupplierNoteCommand(10, p.getId(), version, kind, ncf, LocalDate.parse(date), "Ajuste",
-            BigDecimal.ZERO, new BigDecimal("100.00"), new BigDecimal("18.00"), taxes, List.of(), settlement, UUID.randomUUID(), null),
+            BigDecimal.ZERO, new BigDecimal("100.00"), new BigDecimal("18.00"), taxes, List.of(), settlement, UUID.randomUUID(), null, false),
             ACTOR, "Ana", TODAY);
     }
 

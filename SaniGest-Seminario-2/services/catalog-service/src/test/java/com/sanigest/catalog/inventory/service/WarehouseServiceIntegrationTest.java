@@ -3,6 +3,7 @@ package com.sanigest.catalog.inventory.service;
 import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
 import com.sanigest.catalog.enums.StockStatus;
 import com.sanigest.catalog.inventory.StockSettings;
@@ -117,6 +118,42 @@ class WarehouseServiceIntegrationTest {
         }
     }
 
+    /** Only the company that allows it owes units; what comes in later covers them. */
+    @Test
+    void stockGoesBelowZeroOnlyIfTheCompanyAllowsIt() {
+        var b = create("ALM-02", "Sucursal");
+        var sale = move(SourceType.SALES_INVOICE, Direction.OUT, "5", b.id());
+        assertFalse(reserve(sale.eventId(), b.id(), "5").isEmpty());
+        assertTrue(reservations.reserve(new StockReservation(10, b.id(), sale.eventId(), Map.of(laptop, dec("5"))), true)
+            .isEmpty());
+        movements.apply(sale.allowingNegative(true));
+        assertStock("30", b, "-5", "25");
+        assertEquals(StockStatus.OUT_OF_STOCK, level(b.id()).status());
+        assertEquals(0, level(b.id()).available().signum());
+        assertEquals(List.of("LAP-1 -5 0 OUT_OF_STOCK"), show(null, "", StockStatus.OUT_OF_STOCK));
+        assertTrue(show(null, "", StockStatus.LOW).isEmpty());
+
+        // Without the permission, what goes out neither lowers it further nor forgives what is owed.
+        movements.apply(move(SourceType.PURCHASE, Direction.OUT, "1", b.id()));
+        assertStock("30", b, "-5", "25");
+        movements.apply(move(SourceType.PURCHASE, Direction.IN, "3", b.id()));
+        assertStock("30", b, "-2", "28");
+        count(b.id(), "-2", "4");
+        assertStock("30", b, "4", "34");
+    }
+
+    /** A warehouse that owes what another has adds up to zero, and there are still units to look after. */
+    @Test
+    void trackingCannotStopWhileAWarehouseHasUnits() {
+        var b = create("ALM-02", "Sucursal");
+        movements.apply(move(SourceType.SALES_INVOICE, Direction.OUT, "30", b.id()).allowingNegative(true));
+        assertStock("30", b, "-30", "0");
+        var current = products.get(10, laptop);
+        var e = assertThrows(ServiceException.class, () -> products.update(new UpdateProductCommand(
+            laptop, current.getVersion(), untracked(10, "Laptop", "LAP-1"))));
+        assertTrue(e.getMessage().startsWith("trackInventory: "), e.getMessage());
+    }
+
     /** An event from before there were several warehouses carries none. */
     @Test
     void aMovementWithoutWarehouseGoesToTheDefaultOne() {
@@ -227,7 +264,7 @@ class WarehouseServiceIntegrationTest {
         assertEquals(ErrorCode.ALREADY_EXISTS,
             assertThrows(ServiceException.class, () -> levels.update(settings("9", null, null), a.id(), 0)).getCode());
 
-        products.update(new com.sanigest.catalog.dtos.UpdateProductCommand(laptop, record.getVersion(),
+        products.update(new UpdateProductCommand(laptop, record.getVersion(),
             tracked(10, "Laptop", "LAP-1", null, "6")));
         assertEquals("6.0000", level(a.id()).minStock().toString());
 
@@ -235,7 +272,7 @@ class WarehouseServiceIntegrationTest {
         assertEquals(1, levels.update(settings("2", null, null), b.id(), 0).version());
         assertEquals("6.0000", products.get(10, laptop).getMinStock().toString());
         long version = products.get(10, laptop).getVersion();
-        products.update(new com.sanigest.catalog.dtos.UpdateProductCommand(laptop, version,
+        products.update(new UpdateProductCommand(laptop, version,
             tracked(10, "Laptop", "LAP-1", null, "20")));
         assertEquals("6.0000", level(a.id()).minStock().toString());
     }
@@ -270,7 +307,7 @@ class WarehouseServiceIntegrationTest {
     }
 
     private Map<UUID, BigDecimal> reserve(UUID id, UUID warehouse, String quantity) {
-        return reservations.reserve(new StockReservation(10, warehouse, id, Map.of(laptop, dec(quantity))));
+        return reservations.reserve(new StockReservation(10, warehouse, id, Map.of(laptop, dec(quantity))), false);
     }
 
     private StockMovementEvent move(SourceType type, Direction direction, String quantity, UUID warehouse) {

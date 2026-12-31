@@ -10,9 +10,10 @@ import java.util.UUID;
  *
  * @param invoicesPerMonth invoices per month that the company's plan includes; 0 = no limit
  * @param issuer           issuing company; {@code null} in a draft
+ * @param allowNegativeStock the company sells what it does not have
  */
 public record CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey, int invoicesPerMonth,
-        InvoiceIssuer issuer) {
+        InvoiceIssuer issuer, boolean allowNegativeStock) {
 
     public CreateInvoiceCommand {
         Objects.requireNonNull(values, "values");
@@ -25,6 +26,12 @@ public record CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey, i
 
     public CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey, int invoicesPerMonth) {
         this(values, idempotencyKey, invoicesPerMonth, null);
+    }
+
+    /** Without selling what it does not have. */
+    public CreateInvoiceCommand(InvoiceCommand values, UUID idempotencyKey, int invoicesPerMonth,
+            InvoiceIssuer issuer) {
+        this(values, idempotencyKey, invoicesPerMonth, issuer, false);
     }
 
     /**

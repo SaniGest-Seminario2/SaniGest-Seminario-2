@@ -61,7 +61,7 @@ class PayableFacadeTest {
 
     private void grant(String... granted) {
         when(permissions.grant(eq(10L), anyCollection(), eq(TOKEN)))
-            .thenReturn(new CompanyPermissionClient.Grant(Set.of(granted), closed));
+            .thenReturn(new CompanyPermissionClient.Grant(Set.of(granted), closed, false));
     }
 
     private static PayableQuery query(PurchaseType type) {

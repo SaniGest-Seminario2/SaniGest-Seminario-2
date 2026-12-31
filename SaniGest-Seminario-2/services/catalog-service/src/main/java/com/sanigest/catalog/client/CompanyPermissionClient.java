@@ -37,6 +37,17 @@ public class CompanyPermissionClient {
         require(grantedPermissions(companyId, Set.of(permission), authorization), permission);
     }
 
+    /**
+     * Like {@link #requirePermission}.
+     *
+     * @return whether the company lets its stock go below zero
+     */
+    public boolean requirePermissionToSell(long companyId, String permission, String authorization) {
+        var response = check(companyId, Set.of(permission), authorization);
+        require(granted(response, Set.of(permission)), permission);
+        return response.getAllowNegativeStock();
+    }
+
     /** On the result of {@link #grantedPermissions}: generic PERMISSION_DENIED if {@code permission} is missing. */
     public static void require(Set<String> granted, String permission) {
         if (!granted.contains(permission)) {
@@ -49,13 +60,19 @@ public class CompanyPermissionClient {
      * {@code allowed} decision counts.
      */
     public Set<String> grantedPermissions(long companyId, Collection<String> permissions, String authorization) {
-        CheckPermissionsResponse response;
+        return granted(check(companyId, permissions, authorization), permissions);
+    }
+
+    private CheckPermissionsResponse check(long companyId, Collection<String> permissions, String authorization) {
         try {
-            response = client.checkPermissions(CheckPermissionsRequest.newBuilder()
+            return client.checkPermissions(CheckPermissionsRequest.newBuilder()
                 .setCompanyId(companyId).addAllPermissions(Set.copyOf(permissions)).build(), authorization);
         } catch (StatusRuntimeException e) {
             throw RemoteErrors.translate(e.getStatus(), "empresas");
         }
+    }
+
+    private static Set<String> granted(CheckPermissionsResponse response, Collection<String> permissions) {
         return response.getDecisionsList().stream()
             .filter(d -> d.getAllowed() && permissions.contains(d.getPermission()))
             .map(d -> d.getPermission())

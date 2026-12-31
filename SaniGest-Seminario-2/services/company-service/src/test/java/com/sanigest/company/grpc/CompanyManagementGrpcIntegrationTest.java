@@ -464,6 +464,23 @@ class CompanyManagementGrpcIntegrationTest {
     }
 
     @Test
+    void negativeStockIsOffUntilTheCompanyTurnsItOnAndTravelsWithThePermissions() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+        var check = CheckPermissionsRequest.newBuilder().setCompanyId(company).addPermissions("INVOICES_CREATE").build();
+        assertFalse(call(owner, checkPermissions(), check).getAllowNegativeStock());
+
+        call(owner, client::updateCompanySettings, settingsRequest(company, 0).build());
+        assertFalse(call(owner, checkPermissions(), check).getAllowNegativeStock());
+
+        var saved = call(owner, client::updateCompanySettings, settingsRequest(company, 1)
+            .setInventory(InventorySettings.newBuilder().setAllowNegativeStock(true)).build());
+        assertTrue(saved.getInventory().getAllowNegativeStock());
+        assertTrue(call(owner, checkPermissions(), check).getAllowNegativeStock());
+        assertFalse(call(user("stranger"), checkPermissions(), check).getAllowNegativeStock());
+    }
+
+    @Test
     void aMonthIsClosedAndReopenedOverGrpcAndTravelsWithThePermissions() throws Exception {
         var owner = user("owner");
         long company = companyOwnedBy(owner).getId();

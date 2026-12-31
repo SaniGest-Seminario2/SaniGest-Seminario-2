@@ -20,4 +20,9 @@ describe('linesOverStock', () => {
     expect(linesOverStock(lines, { a: '3.5' })).toEqual([])
     expect(linesOverStock([{ productId: 'a', quantity: 'x' }], { a: '0' })).toEqual([])
   })
+
+  it('negative stock leaves nothing available, and does not stop the company that allows it', () => {
+    expect(linesOverStock([{ productId: 'a', quantity: '1' }], { a: '-3' })).toEqual([{ index: 0, available: '0' }])
+    expect(linesOverStock(lines, { a: '-3', b: null }, true)).toEqual([])
+  })
 })

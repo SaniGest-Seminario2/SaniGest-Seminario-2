@@ -2,6 +2,7 @@ import { skipToken } from '@reduxjs/toolkit/query'
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
+import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { useGetProductQuery, useGetProductsQuery, useLazyGetProductQuery } from '@/features/products/api/productsApi'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductPicker } from '@/features/products/ProductPicker'
@@ -59,6 +60,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
   const { control, register, setValue, getValues, formState: { errors } } = useFormContext<{ lines: InvoiceLineFormValues[] }>()
   const lines = useFieldArray({ control, name: 'lines' })
   const watchedLines = useWatch({ control, name: 'lines' })
+  const { allowNegativeStock } = useDocumentDefaults(companyId)
   const [fetchProduct] = useLazyGetProductQuery()
   const products = useProductsAccess()
   const catalog = useGetProductsQuery(products.canRead ? { companyId, status: 'ACTIVE', size: 1 } : skipToken)
@@ -74,7 +76,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
     })
   }, [fixedPrices, getValues, onStocks, setValue])
   const productIds = [...new Set(watchedLines.map((l) => l.productId).filter(Boolean))]
-  const overStock = new Map(linesOverStock(watchedLines, stocks).map((o) => [o.index, o.available]))
+  const overStock = new Map(linesOverStock(watchedLines, stocks, allowNegativeStock).map((o) => [o.index, o.available]))
 
   // The mockup's rates and, if the document stored another one, that one too.
   const allItbisOptions = [...ITBIS_OPTIONS, ...[...new Set((savedLines ?? []).filter((l) => !l.itbisExempt).map((l) => l.itbisRate))]

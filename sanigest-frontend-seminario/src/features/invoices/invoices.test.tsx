@@ -545,6 +545,19 @@ describe('form', () => {
     expect(writes).toHaveLength(0)
   })
 
+  it('stock: a company that sells without stock is not stopped', async () => {
+    const settings = initialCompanySettings(1, 'Empresa 1')
+    server.use(http.get(apiUrl('/companies/1/settings'),
+      () => ok({ ...settings, inventory: { ...settings.inventory, allowNegativeStock: true } })))
+    await openNew()
+    await fillMinimal()
+    await userEvent.clear(within(line(1)).getByLabelText(/^Cantidad/))
+    await userEvent.type(within(line(1)).getByLabelText(/^Cantidad/), '5')
+    expect(await within(line(1)).findByText(availableHint('3'))).toBeTruthy()
+    await userEvent.click(button('Emitir factura'))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
   it('stock: a draft does allow more than available', async () => {
     const { writes } = await openNew()
     await fillMinimal()

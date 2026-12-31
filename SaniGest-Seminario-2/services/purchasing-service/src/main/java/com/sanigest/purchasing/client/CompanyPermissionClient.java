@@ -33,8 +33,12 @@ public class CompanyPermissionClient {
         this.client = Objects.requireNonNull(client, "client");
     }
 
-    /** Permissions granted and closed months: whoever writes something dated checks them. */
-    public record Grant(Set<String> permissions, ClosedMonths closedMonths) {}
+    /**
+     * Permissions granted and closed months: whoever writes something dated checks them.
+     *
+     * @param allowNegativeStock the company lets its stock go below zero
+     */
+    public record Grant(Set<String> permissions, ClosedMonths closedMonths, boolean allowNegativeStock) {}
 
     /**
      * @return the closed months, which whoever writes something dated must check
@@ -57,7 +61,7 @@ public class CompanyPermissionClient {
         return grant(companyId, permissions, authorization).permissions();
     }
 
-    /** Like {@link #grantedPermissions}, plus the closed months. */
+    /** Like {@link #grantedPermissions}, plus the closed months and the stock setting. */
     public Grant grant(long companyId, Collection<String> permissions, String authorization) {
         CheckPermissionsResponse response;
         try {
@@ -70,6 +74,6 @@ public class CompanyPermissionClient {
             .filter(d -> d.getAllowed() && permissions.contains(d.getPermission()))
             .map(d -> d.getPermission())
             .collect(Collectors.toUnmodifiableSet());
-        return new Grant(granted, ClosedMonths.of(response));
+        return new Grant(granted, ClosedMonths.of(response), response.getAllowNegativeStock());
     }
 }

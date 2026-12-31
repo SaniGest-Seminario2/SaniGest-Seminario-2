@@ -41,8 +41,9 @@ import org.springframework.transaction.annotation.Transactional;
  *       nothing.</li>
  *   <li>Only products of the event's company that track inventory are moved; the others (services, products
  *       without tracking, unknown ids) are skipped and counted.</li>
- *   <li>One going out that exceeds the stock leaves it at 0 ({@code on_hand >= 0} is a constraint of
- *       {@link StockLevels}) and is recorded as {@code clamped}: the sale already happened and cannot be rejected here. It is a safety
+ *   <li>One going out that exceeds the stock leaves it below zero if the company allows it
+ *       ({@link StockMovementEvent#allowNegative}). Otherwise it leaves it at 0, or as it was if it was already below, and
+ *       is recorded as {@code clamped}: the sale already happened and cannot be rejected here. It is a safety
  *       net: issuing reserves the stock first ({@link StockReservationService}).</li>
  *   <li>The invoice's reservation, if any, is deleted in the same transaction.</li>
  *   <li>The products are locked in id order: no deadlocks between movements.</li>
@@ -110,9 +111,10 @@ public class StockMovementService {
             BigDecimal next = event.direction() == Direction.IN
                 ? current.get().add(line.quantity())
                 : current.get().subtract(line.quantity());
-            if (next.signum() < 0) {
+            // Coming in never stops at zero: it can cover only a part of what was owed.
+            if (event.direction() == Direction.OUT && !event.allowNegative() && next.signum() < 0) {
                 clamped++;
-                next = BigDecimal.ZERO;
+                next = current.get().min(BigDecimal.ZERO);
             }
             BigDecimal total = levels.set(event.companyId(), line.productId(), warehouseId, next, now);
             history.append(event.companyId(), line.productId(), warehouseId, kind(event.source().type()),
@@ -132,7 +134,7 @@ public class StockMovementService {
             .param("id", event.eventId())
             .update();
         if (clamped > 0) {
-            log.warn("Movement {} ({} {}): {} products with more units going out than in stock; left at 0",
+            log.warn("Movement {} ({} {}): {} products with more units going out than in stock; not left below zero",
                 event.eventId(), event.source().type(), event.source().documentId(), clamped);
         }
         log.info("Stock movement applied: eventId={} source={} {} direction={} applied={} skipped={}",

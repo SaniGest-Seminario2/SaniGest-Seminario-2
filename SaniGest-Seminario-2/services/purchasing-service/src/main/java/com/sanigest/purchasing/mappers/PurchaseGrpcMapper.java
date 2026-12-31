@@ -475,7 +475,7 @@ public class PurchaseGrpcMapper {
                 uuid(request.getPaymentAccountId(), "paymentAccount", errors),
                 blankToNull(request.getPaymentReference())),
             uuid(request.getIdempotencyKey(), "idempotencyKey", errors),
-            uuid(request.getWarehouseId(), "warehouseId", errors));
+            uuid(request.getWarehouseId(), "warehouseId", errors), false);
         SupplierNotePolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;

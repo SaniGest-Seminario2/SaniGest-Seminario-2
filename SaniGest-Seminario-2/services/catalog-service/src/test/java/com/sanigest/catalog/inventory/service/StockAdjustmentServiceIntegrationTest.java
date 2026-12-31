@@ -113,7 +113,7 @@ class StockAdjustmentServiceIntegrationTest {
     @Test
     void waitsForInvoicesInProgress() {
         UUID invoice = UUID.randomUUID();
-        reservations.reserve(new StockReservation(10, null, invoice, Map.of(ink, dec("1"))));
+        reservations.reserve(new StockReservation(10, null, invoice, Map.of(ink, dec("1"))), false);
         var e = assertThrows(ServiceException.class, () -> count(UUID.randomUUID(), line(ink, "3", "2")));
         assertEquals("lines[0].countedStock: " + StockAdjustmentService.PENDING_SALE, e.getMessage());
 

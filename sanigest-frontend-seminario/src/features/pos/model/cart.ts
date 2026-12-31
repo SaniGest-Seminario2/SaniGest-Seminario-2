@@ -28,10 +28,10 @@ export const cartTotals = (cart: readonly CartLine[]) => sumAmounts(cart.map(lin
 export const toLines = (cart: readonly CartLine[]): InvoiceLineInput[] => cart.map((l) => toLineInput(toFormLine(l)))
 
 /** Problem of each line, in order; `null` if it can be sold. The same rules as the invoice. */
-export function lineProblems(cart: readonly CartLine[], quantityDecimals: number): (string | null)[] {
+export function lineProblems(cart: readonly CartLine[], quantityDecimals: number, allowNegativeStock = false): (string | null)[] {
   const schema = saleLinesField(quantityDecimals)
   const stocks = Object.fromEntries(cart.map(({ product }) => [product.id, product.type === 'PRODUCT' ? product.currentStock : null]))
-  const over = new Map(linesOverStock(cart.map(toFormLine), stocks).map((o) => [o.index, o.available]))
+  const over = new Map(linesOverStock(cart.map(toFormLine), stocks, allowNegativeStock).map((o) => [o.index, o.available]))
   return cart.map((line, index) => {
     const invalid = schema.safeParse([toFormLine(line)]).error?.issues[0]?.message
     const available = over.get(index)

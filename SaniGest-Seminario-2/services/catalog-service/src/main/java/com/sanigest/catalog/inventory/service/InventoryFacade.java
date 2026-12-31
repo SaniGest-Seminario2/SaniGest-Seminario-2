@@ -63,8 +63,9 @@ public class InventoryFacade {
 
     /** @return what is available of each product that falls short; empty if it was reserved */
     public Map<UUID, BigDecimal> reserve(StockReservation reservation, String authorization) {
-        require(reservation.companyId(), CatalogPermission.INVOICES_CREATE, authorization);
-        return reservations.reserve(reservation);
+        boolean allowNegative = permissions.requirePermissionToSell(reservation.companyId(),
+            CatalogPermission.INVOICES_CREATE.name(), authorization);
+        return reservations.reserve(reservation, allowNegative);
     }
 
     public void release(long companyId, UUID reservationId, String authorization) {

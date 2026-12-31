@@ -53,14 +53,16 @@ public class CompanyPermissionClient {
 
     /**
      * @param invoicesPerMonth invoices per month that the company's plan includes; 0 = no limit
+     * @param allowNegativeStock the company sells what it does not have
      */
-    public record InvoicingTerms(int invoicesPerMonth, ClosedMonths closedMonths) {}
+    public record InvoicingTerms(int invoicesPerMonth, ClosedMonths closedMonths, boolean allowNegativeStock) {}
 
-    /** Like {@link #requirePermission}, plus the plan's invoice limit. */
+    /** Like {@link #requirePermission}, plus the plan's invoice limit and the stock setting. */
     public InvoicingTerms requirePermissionAndInvoiceLimit(long companyId, String permission, String authorization) {
         var response = check(companyId, Set.of(permission), authorization);
         require(granted(response, Set.of(permission)), permission);
-        return new InvoicingTerms(response.getMaxInvoicesPerMonth(), ClosedMonths.of(response));
+        return new InvoicingTerms(response.getMaxInvoicesPerMonth(), ClosedMonths.of(response),
+            response.getAllowNegativeStock());
     }
 
     /** On the result of {@link #grantedPermissions}: generic PERMISSION_DENIED if {@code permission} is missing. */

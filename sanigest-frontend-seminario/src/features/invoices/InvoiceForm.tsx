@@ -61,7 +61,7 @@ type InvoiceFormProps = {
 
 /** `#editor-factura` of the mockup (pages/facturacion.html): creation and edit of drafts. */
 export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agreed }: InvoiceFormProps) {
-  const { itbisRate, creditTermDays, quantityDecimals, receiptTypes } = useDocumentDefaults(companyId)
+  const { itbisRate, creditTermDays, quantityDecimals, receiptTypes, allowNegativeStock } = useDocumentDefaults(companyId)
   // They are set on opening: settings that arrive later do not change what is already on screen.
   const [initialValues] = useState(() => (draft
     ? toInvoiceFormValues(draft, itbisRate)
@@ -86,10 +86,11 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
 
   /**
    * Issuing requires stock for the sum of each product's lines. It is reported on the field before submitting; the
-   * server checks it again (the stock may change while editing). Drafts are not limited.
+   * server checks it again (the stock may change while editing). Drafts are not limited,
+   * nor is a company that sells what it does not have.
    */
   function rejectOverStock(values: InvoiceFormOutput) {
-    const over = linesOverStock(values.lines, stocks)
+    const over = linesOverStock(values.lines, stocks, allowNegativeStock)
     over.forEach(({ index, available }) => setError(`lines.${index}.quantity`, { message: insufficientStock(available) }))
     return over.length > 0
   }

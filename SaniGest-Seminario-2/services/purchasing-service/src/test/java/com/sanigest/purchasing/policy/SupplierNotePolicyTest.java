@@ -27,7 +27,7 @@ class SupplierNotePolicyTest {
         var errors = new ValidationErrors();
         SupplierNotePolicy.validate(new RegisterSupplierNoteCommand(10, ID, 0, kind, ncf, LocalDate.of(2026, 3, 10),
             "Dañada", new BigDecimal(goods), BigDecimal.ZERO, new BigDecimal(itbis), AddedTaxes.NONE, List.of(returned),
-            settlement, ID, null),
+            settlement, ID, null, false),
             errors);
         return errors.hasErrors() ? errors.details() : "";
     }

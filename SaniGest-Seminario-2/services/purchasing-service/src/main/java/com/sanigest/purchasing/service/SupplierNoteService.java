@@ -125,7 +125,7 @@ public class SupplierNoteService {
             throw new DuplicateIdempotencyKeyException(e);
         }
         purchases.saveAndFlush(purchase);
-        if (!returned.isEmpty()) stockOutbox.returned(purchase, saved);
+        if (!returned.isEmpty()) stockOutbox.returned(purchase, saved, command.allowNegativeStock());
         if (settled.signum() > 0) paymentOutbox.settled(saved, purchase);
         recordedOutbox.noted(saved, purchase, SupplierNotePolicy.itbisLeft(purchase, previous));
         return saved;
