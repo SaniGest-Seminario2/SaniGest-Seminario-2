@@ -3,6 +3,20 @@ import type { StockStatus } from '@/features/products/model/types'
 
 export type Warehouse = Schemas['WarehouseBody']
 export type StockLevel = Schemas['StockLevelBody']
+export type StockLot = Schemas['StockLotBody']
+/** Page size when all the lots of a product are needed: the maximum. */
+export const LOTS_TO_CHOOSE = 100
+export type StockLotParams = {
+  companyId: number
+  warehouseId?: string
+  productId?: string
+  /** Lot, name, SKU or barcode. */
+  query?: string
+  /** Last date, included: those that do not expire are left out. */
+  expiresUntil?: string
+  page?: number
+  size?: number
+}
 export type StockLevelParams = {
   companyId: number
   warehouseId?: string
@@ -41,6 +55,11 @@ export const inventoryApi = baseApi.injectEndpoints({
       query: ({ companyId, ...params }) => ({ url: companyPath(companyId, '/inventory/levels'), params: filled(params) }),
       providesTags: ['Product'],
     }),
+    /** By expiry date. */
+    getStockLots: build.query<Page<StockLot>, StockLotParams>({
+      query: ({ companyId, ...params }) => ({ url: companyPath(companyId, '/inventory/lots'), params: filled(params) }),
+      providesTags: ['Product'],
+    }),
     updateStockLevel: build.mutation<StockLevel, {
       companyId: number; productId: string; warehouseId: string; body: StockLimitsInput & { version: number }
     }>({
@@ -53,5 +72,5 @@ export const inventoryApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateWarehouseMutation, useGetStockLevelsQuery, useGetWarehousesQuery, useUpdateStockLevelMutation, useUpdateWarehouseMutation,
+  useCreateWarehouseMutation, useGetStockLevelsQuery, useGetStockLotsQuery, useGetWarehousesQuery, useUpdateStockLevelMutation, useUpdateWarehouseMutation,
 } = inventoryApi

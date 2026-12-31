@@ -16,7 +16,7 @@ export function StockByWarehouse({ companyId, productId }: { companyId: number; 
     several && canSeeHistory ? { companyId, productId, allProducts: true, size: 100 } : skipToken, { refetchOnMountOrArgChange: true })
   if (!several) return null
   return (
-    <DataTable caption={t('stockByWarehouse')} columns={[warehouseColumn(nameOf), ...quantityColumns]} rows={data?.items} rowKey={(l) => l.warehouseId}
+    <DataTable caption={t('stockByWarehouse')} columns={[warehouseColumn(nameOf), ...quantityColumns(data?.items)]} rows={data?.items} rowKey={(l) => l.warehouseId}
       loading={isFetching} error={error} onRetry={() => void refetch()} />
   )
 }

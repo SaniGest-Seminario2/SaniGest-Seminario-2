@@ -51,7 +51,7 @@ const NOT_ALLOWED = 'campo no permitido'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'lines', 'incomeType', 'taxes', 'warehouseId']
 const TEXT_FIELDS = FIELDS.filter((f) => f !== 'lines' && f !== 'taxes')
-const LINE_FIELDS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbisRate', 'itbisExempt']
+const LINE_FIELDS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbisRate', 'itbisExempt', 'lot']
 
 type Stored = {
   id: string
@@ -214,7 +214,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
       productId: line.productId, productName: s.products[i]?.name ?? UNKNOWN_PRODUCT, productType: s.products[i]?.type ?? 'PRODUCT',
       unit: s.products[i]?.unit ?? null,
       quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: line.itbisRate,
-      itbisExempt: line.itbisExempt === true, lot: null,
+      itbisExempt: line.itbisExempt === true, lot: line.lot ?? null,
       ...calculateLineAmounts(line),
     }
   })
@@ -315,7 +315,7 @@ export function validateInvoice(companyId: number, raw: unknown):
     lines: rawLines.map((l) => ({
       productId: text(l.productId), quantity: text(l.quantity), unitPrice: text(l.unitPrice),
       discountPercent: l.discountPercent === undefined ? '0' : text(l.discountPercent),
-      itbis: l.itbisExempt === true ? EXEMPT : text(l.itbisRate),
+      itbis: l.itbisExempt === true ? EXEMPT : text(l.itbisRate), lot: text(l.lot),
     })),
   }
   const parsed = invoiceSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
@@ -325,6 +325,7 @@ export function validateInvoice(companyId: number, raw: unknown):
   input.lines.forEach((line, i) => {
     const product = findMockProduct(companyId, line.productId)
     if (product && product.status !== 'ACTIVE') add(`lines[${i}].productId`, 'Debe ser un producto o servicio activo del catálogo')
+    if (line.lot && product?.tracking !== 'LOT') add(`lines[${i}].lot`, 'Este producto no se controla por lote')
   })
   // Like Billing Service: issuing requires stock for the sum of each product's lines.
   if (parsed.success && body.status === 'ISSUED') {

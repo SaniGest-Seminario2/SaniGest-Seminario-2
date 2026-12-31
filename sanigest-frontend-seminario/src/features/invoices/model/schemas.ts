@@ -53,6 +53,8 @@ export type InvoiceLineFormValues = {
   discountPercent: string
   /** `"18.00"`, `"16.00"`, `"0.00"` or {@link EXEMPT}. */
   itbis: string
+  /** One the goods leave from. Empty: the server takes what expires first, or it is not controlled by lot. */
+  lot?: string
 }
 
 /**
@@ -82,6 +84,7 @@ export const saleLinesField = (quantityDecimals: number) => z.array(z.object({
   // Empty = without a discount: the payload omits it (the server takes it as 0).
   discountPercent: z.string().trim().refine((v) => v === '' || isPercent(v), PERCENT_MESSAGE),
   itbis: z.string().refine(isItbisOption, ITBIS_MESSAGE),
+  lot: z.string().optional(),
 }), { error: LINES_MIN }).min(1, LINES_MIN).max(MAX_LINES, LINES_MAX)
 
 /**
@@ -139,7 +142,7 @@ export function invoiceFormDefaults({ issueDate, itbisRate }: { issueDate: strin
   }
 }
 
-const LINE_KEYS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbis'] as const
+const LINE_KEYS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbis', 'lot'] as const
 
 export const LINE_FORM_FIELDS = [
   'lines', ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),

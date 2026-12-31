@@ -153,4 +153,6 @@ export default {
   debitNote: 'Nota de débito',
   creditNotes: 'Notas de crédito',
   debitNotes: 'Notas de débito',
+  lot: 'Lote',
+  lotNumber: 'Lote: {{lot}}',
 } as const

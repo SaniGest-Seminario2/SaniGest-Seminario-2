@@ -1,6 +1,7 @@
 package com.sanigest.catalog.inventory.repository;
 
 import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.enums.ProductTracking;
 import com.sanigest.catalog.enums.ProductUnit;
 import com.sanigest.catalog.enums.StockStatus;
 import com.sanigest.catalog.inventory.StockSettings;
@@ -39,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class StockLevels {
 
     private static final String SELECT = """
-        SELECT p.id AS product_id, p.name, p.sku, p.unit, w.id AS warehouse_id, COALESCE(l.on_hand, 0) AS on_hand,
+        SELECT p.id AS product_id, p.name, p.sku, p.unit, p.tracking, w.id AS warehouse_id, COALESCE(l.on_hand, 0) AS on_hand,
                l.min_stock, l.max_stock, l.location, COALESCE(l.version, 0) AS version,
                COALESCE((SELECT sum(r.quantity) FROM stock_reservations r
                          WHERE r.product_id = l.product_id AND r.warehouse_id = l.warehouse_id AND r.expires_at > :now), 0)
@@ -259,7 +260,7 @@ public class StockLevels {
 
     private static StockLevel map(ResultSet rs, int row) throws SQLException {
         return new StockLevel(rs.getObject("product_id", UUID.class), rs.getString("name"), rs.getString("sku"),
-            ProductUnit.valueOf(rs.getString("unit")), rs.getObject("warehouse_id", UUID.class),
+            ProductUnit.valueOf(rs.getString("unit")), ProductTracking.valueOf(rs.getString("tracking")), rs.getObject("warehouse_id", UUID.class),
             rs.getBigDecimal("on_hand"), rs.getBigDecimal("reserved"), rs.getBigDecimal("expired"), rs.getBigDecimal("min_stock"),
             rs.getBigDecimal("max_stock"), rs.getString("location"), rs.getLong("version"));
     }

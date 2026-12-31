@@ -20,7 +20,26 @@ export type AdjustStockRequest = {
   /** Without it, the default one. */
   warehouseId?: string
   /** `expectedStock`: the stock whoever counted saw. If it is already different, the server rejects the line. */
-  lines: { productId: string; expectedStock: string; countedStock: string }[]
+  lines: AdjustedLine[]
+}
+/** A product controlled by lot is counted lot by lot. `expiresOn` replaces the date of the lot in every warehouse. */
+export type AdjustedLine = { productId: string; lot?: string; expiresOn?: string; expectedStock: string; countedStock: string }
+
+/** What was typed in a count for a product, or for one of its lots. */
+export type CountEntry = {
+  key: string
+  productId: string
+  sku: string
+  name: string
+  /** `null`: the units without a lot of a product controlled by lot. Absent if it is not controlled by lot. */
+  lot?: string | null
+  expiresOn?: string
+  /** SaniGest did not have it in the warehouse. */
+  isNewLot?: boolean
+  /** The stock that was visible when typing started. */
+  expected: string
+  text: string
+  serverError?: string
 }
 export type StockAdjustment = Schemas['StockAdjustmentBody']
 

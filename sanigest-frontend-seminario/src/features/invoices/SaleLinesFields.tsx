@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } fr
 import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
+import { LotSelect } from '@/features/inventory/LotSelect'
 import { StockReader } from '@/features/inventory/StockReader'
 import { useGetProductsQuery, useLazyGetProductQuery } from '@/features/products/api/productsApi'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
@@ -39,6 +40,8 @@ type Props = {
   amounts: readonly (Amounts | undefined)[]
   /** The one the goods leave from, if there are several and the document says it: its stock is the one that counts. */
   warehouseId?: string
+  /** In the documents that take goods out: the lot of each line can be chosen. */
+  chooseLots?: boolean
   stocks: StockByProduct
   onStocks: Dispatch<SetStateAction<StockByProduct>>
   /** Price of the products that do not use the catalog's, and why. */
@@ -47,7 +50,7 @@ type Props = {
 }
 
 /** Items of an invoice or quote. It goes inside a `FormProvider` whose form has `lines`. */
-export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, savedLines, amounts, warehouseId, stocks, onStocks, fixedPrices, fixedPriceHint }: Props) {
+export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, savedLines, amounts, warehouseId, chooseLots = false, stocks, onStocks, fixedPrices, fixedPriceHint }: Props) {
   const { control, register, setValue, getValues, formState: { errors } } = useFormContext<{ lines: InvoiceLineFormValues[] }>()
   const lines = useFieldArray({ control, name: 'lines' })
   const watchedLines = useWatch({ control, name: 'lines' })
@@ -79,6 +82,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
   async function pickProduct(index: number, id: string, price: string | null) {
     setValue(`lines.${index}.unitPrice`, fixedPrices?.[id] ?? price ?? '0.00', { shouldDirty: true })
     setValue(`lines.${index}.itbis`, defaultItbis, { shouldDirty: true })
+    setValue(`lines.${index}.lot`, '', { shouldDirty: true })
     if (id) await loadItbis(index, id)
   }
 
@@ -164,6 +168,12 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
               <TextField label={t('discountField')} placeholder={t('discountPlaceholder')} inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
                 error={lineErrors?.discountPercent?.message} />
               <SelectField label="ITBIS" required options={itbisOptions} {...register(`lines.${index}.itbis`)} error={lineErrors?.itbis?.message} />
+              {chooseLots && (
+                <Controller control={control} name={`lines.${index}.lot`} render={({ field }) => (
+                  <LotSelect companyId={companyId} productId={productId} warehouseId={warehouseId} value={field.value ?? ''} onChange={field.onChange}
+                    error={lineErrors?.lot?.message} />
+                )} />
+              )}
             </div>
             <div className={styles.lineRow}>
               <span>{t('netAmount')}</span>

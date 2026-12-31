@@ -10,8 +10,9 @@ import {
   type KardexEntry, type KardexPage, type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockMovement,
   type RevalueStockRequest, type StockRevaluation, type StockStatus,
 } from '@/features/products/model/types'
-import type { StockLevel, Warehouse } from '@/features/inventory/api/inventoryApi'
+import type { StockLevel, StockLot, Warehouse } from '@/features/inventory/api/inventoryApi'
 import { apiBaseUrl } from '@/shared/config/env'
+import { todayIso } from '@/shared/lib/businessDate'
 import { subtractMoney } from '@/shared/lib/decimal'
 import { addQuantities, compareQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
 import {
@@ -35,6 +36,8 @@ const ONLY_PRODUCT = 'Solo aplica a productos'
 const ONLY_TRACKED = 'Solo aplica si se controlan existencias'
 const TYPE_LOCKED = 'No se puede cambiar el tipo de artículo'
 const HAS_STOCK = 'No se puede desactivar mientras haya existencias'
+const LOT_HAS_STOCK = 'No se puede cambiar mientras haya existencias'
+const LOT_INITIAL_STOCK = 'Con lotes, las existencias entran con una compra o un conteo, no aquí'
 
 const TEXT = ['type', 'name', 'sku', 'category', 'barcode', 'unit', 'description', 'cost', 'price', 'taxRate',
   'initialStock', 'minStock', 'maxStock', 'location', 'mainSupplierId', 'status'] as const
@@ -70,6 +73,11 @@ type StoredLevel = { onHand: string; minStock: string | null; maxStock: string |
 const warehouses = new Map<number, Warehouse[]>()
 /** Of the warehouses other than the first one: that one has the rest of the total, without what is in transit, and the limits of the product's record. */
 const levels = new Map<string, StoredLevel>()
+/** Of the products controlled by lot, by warehouse. Only the adjustments change them: a simulated transfer does not move them. */
+type StoredLot = Pick<StockLot, 'lot' | 'expiresOn' | 'onHand'>
+const lots = new Map<string, StoredLot[]>()
+const lotsOf = (companyId: number, warehouseId: string, productId: string) => lots.get(levelKey(companyId, warehouseId, productId)) ?? []
+const isExpired = ({ expiresOn }: StoredLot) => expiresOn !== null && expiresOn < todayIso()
 
 export function warehousesOf(companyId: number): Warehouse[] {
   let current = warehouses.get(companyId)
@@ -93,9 +101,11 @@ function levelOf(companyId: number, warehouseId: string, p: StoredProduct): Stor
 }
 const NEVER_THERE: StoredLevel = { onHand: '0', minStock: null, maxStock: null, location: null, version: 0 }
 
-function toLevel(p: StoredProduct, warehouseId: string, l: StoredLevel): StockLevel {
+function toLevel(companyId: number, p: StoredProduct, warehouseId: string, l: StoredLevel): StockLevel {
+  const expired = addQuantities('0', ...lotsOf(companyId, warehouseId, p.id).filter(isExpired).map((lot) => lot.onHand))
   return {
-    productId: p.id, productName: p.name, sku: p.sku, unit: p.unit, warehouseId, reserved: '0', expired: '0', available: l.onHand, ...l,
+    productId: p.id, productName: p.name, sku: p.sku, unit: p.unit, tracking: p.tracking ?? 'NONE', warehouseId, reserved: '0', expired,
+    available: subtractQuantities(l.onHand, expired), ...l,
     stockStatus: stockStatusOf(l.onHand, l.minStock),
   }
 }
@@ -146,7 +156,13 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
   const warehouseId = body.warehouseId ?? WAREHOUSE_ID
   body.lines.forEach((line, i) => {
     const product = products.find((p) => p.id === line.productId)
-    const stock = !product || product.currentStock === null ? null : (levelOf(companyId, warehouseId, product) ?? NEVER_THERE).onHand
+    const byLot = product?.tracking === 'LOT'
+    const lot = byLot ? lotsOf(companyId, warehouseId, product.id).find((l) => l.lot === (line.lot ?? null)) : undefined
+    if (byLot && !line.lot && compareQuantities(line.countedStock, line.expectedStock) > 0) errors.push(`lines[${i}].lot: Indica el lote`)
+    if (!byLot && line.lot) errors.push(`lines[${i}].lot: Este producto no se controla por lote`)
+    if (byLot && body.reason === 'EXPIRED' && !(lot && isExpired(lot))) errors.push(`lines[${i}].lot: Este lote no está vencido`)
+    const stock = !product || product.currentStock === null ? null
+      : byLot ? lot?.onHand ?? '0' : (levelOf(companyId, warehouseId, product) ?? NEVER_THERE).onHand
     const problem = stock === null ? 'El producto no existe o no controla existencias'
       : compareQuantities(stock, line.expectedStock) !== 0 ? `Las existencias cambiaron a ${stock} mientras contabas; vuelve a contar`
         : countedProblem(line.countedStock, stock, body.reason, QUANTITY_MAX_DECIMALS)
@@ -155,24 +171,36 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
   if (errors.length > 0) return { errors }
 
   const createdAt = new Date().toISOString()
+  for (const { productId, lot = null, expiresOn, countedStock } of body.lines) {
+    if (products.find((p) => p.id === productId)?.tracking !== 'LOT') continue
+    const others = lotsOf(companyId, warehouseId, productId).filter((l) => l.lot !== lot)
+    const before = lotsOf(companyId, warehouseId, productId).find((l) => l.lot === lot)
+    lots.set(levelKey(companyId, warehouseId, productId), [
+      ...others, { lot, expiresOn: expiresOn ?? before?.expiresOn ?? null, onHand: normalizeQuantity(countedStock) as string },
+    ])
+  }
   const changed = body.lines.filter((l) => compareQuantities(l.countedStock, l.expectedStock) !== 0)
   const result: StockAdjustment = {
     id: crypto.randomUUID(), number: `AJU-${String(current.byKey.size + 1).padStart(6, '0')}`,
-    countedProducts: body.lines.length, changedProducts: changed.length, createdAt,
+    countedProducts: new Set(body.lines.map((l) => l.productId)).size, changedProducts: new Set(changed.map((l) => l.productId)).size, createdAt,
   }
   current.byKey.set(key, result)
-  for (const { productId, expectedStock, countedStock } of changed) {
+  for (const { productId, lot = null, expectedStock, countedStock } of changed) {
     const counted = normalizeQuantity(countedStock) as string
     const product = productsOf(companyId).find((p) => p.id === productId) as StoredProduct
     // The total: what there is in the other warehouses plus what was counted.
     const stockAfter = addQuantities(subtractQuantities(product.currentStock as string, expectedStock), counted)
     if (warehouseId !== WAREHOUSE_ID) {
-      levels.set(levelKey(companyId, warehouseId, productId), { ...levelOf(companyId, warehouseId, product) ?? NEVER_THERE, onHand: counted })
+      const level = levelOf(companyId, warehouseId, product) ?? NEVER_THERE
+      levels.set(levelKey(companyId, warehouseId, productId), { ...level, onHand: addQuantities(subtractQuantities(level.onHand, expectedStock), counted) })
     }
     current.movements.push({
       id: crypto.randomUUID(), productId, before: product.currentStock as string, kind: 'ADJUSTMENT', quantity: stockDifference(counted, expectedStock),
       stockAfter, documentId: result.id, documentNumber: result.number, occurredAt: createdAt, reason: body.reason, notes: body.notes,
-      warehouseId, missing: null, lots: [],
+      warehouseId, missing: null,
+      lots: product.tracking !== 'LOT' ? [] : [{
+        lot, expiresOn: lotsOf(companyId, warehouseId, productId).find((l) => l.lot === lot)?.expiresOn ?? null, quantity: stockDifference(counted, expectedStock),
+      }],
     })
     store.set(companyId, productsOf(companyId).map((p) => (p.id === productId
       ? { ...p, currentStock: stockAfter, version: p.version + 1, updatedAt: createdAt } : p)))
@@ -298,12 +326,12 @@ function productsOf(companyId: number): StoredProduct[] {
 }
 
 /** For other mocks (purchases, invoices): the item of the simulated data with that id, if it exists. */
-export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'unit' | 'currentStock'> | null {
+export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'unit' | 'currentStock' | 'tracking'> | null {
   const product = productsOf(companyId).find((p) => p.id === id)
   return product
     ? { name: product.name, type: product.type, status: product.status, cost: product.cost, price: product.price, taxRate: product.taxRate,
         taxExempt: product.taxExempt, unit: product.unit,
-        currentStock: product.currentStock }
+        currentStock: product.currentStock, tracking: product.tracking }
     : null
 }
 
@@ -313,6 +341,7 @@ export function resetProductsMock(): void {
   adjustments.clear()
   warehouses.clear()
   levels.clear()
+  lots.clear()
   resetStockTransfersMock()
 }
 
@@ -322,7 +351,7 @@ function toDetail(companyId: number, p: StoredProduct): ProductDetail {
   return {
     id: p.id, companyId, type: p.type, name: p.name, sku: p.sku, category: p.category ?? null, barcode: p.barcode ?? null,
     unit: p.unit, description: p.description ?? null, cost: p.cost, price: p.price, taxRate: p.taxRate, taxExempt: p.taxExempt === true,
-    trackInventory: p.trackInventory, tracking: 'NONE', minStock: p.minStock ?? null, maxStock: p.maxStock ?? null, location: p.location ?? null,
+    trackInventory: p.trackInventory, tracking: p.tracking ?? 'NONE', minStock: p.minStock ?? null, maxStock: p.maxStock ?? null, location: p.location ?? null,
     mainSupplierId: p.mainSupplierId ?? null, mainSupplierName: null, status: p.status,
     availableForSale: p.availableForSale, availableForPurchase: p.availableForPurchase,
     ...calculatePricing(p),
@@ -354,14 +383,14 @@ function matches(p: ProductDetail, q: string): boolean {
 
 /** Errors `field: message` (one per field) or the normalized body. `current` is the item being edited. */
 export function validateProduct(
-  raw: unknown, current?: { type: ProductType; currentStock: string | null },
+  raw: unknown, current?: { type: ProductType; currentStock: string | null; tracking?: ProductDetail['tracking'] },
 ): { errors: string[] } | { request: CreateProductRequest } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
   const body = raw as Record<string, unknown>
   const errors = new Map<string, string>()
   const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
 
-  const allowed = new Set<string>([...TEXT, ...BOOLEANS, OPTIONAL_BOOLEAN])
+  const allowed = new Set<string>([...TEXT, ...BOOLEANS, OPTIONAL_BOOLEAN, 'tracking'])
   // The stock is only set on creation.
   if (current) allowed.delete('initialStock')
   for (const key of Object.keys(body)) if (!allowed.has(key)) add(key, 'campo no permitido')
@@ -373,6 +402,8 @@ export function validateProduct(
     ...TEXT.map((key) => [key, typeof body[key] === 'string' ? body[key] : '']),
     ...BOOLEANS.map((key) => [key, body[key] === true]),
   ]) as ProductFormInput
+  // Without it, the creation uses NONE and the edit keeps the one it had.
+  input.tracking = body.tracking === 'LOT' || body.tracking === 'NONE' ? body.tracking : current?.tracking ?? 'NONE'
   if (body.taxExempt === true) {
     if (body.taxRate === '0.00') input.taxRate = EXEMPT
     else add('taxRate', 'Un artículo exento debe tener tasa 0')
@@ -386,10 +417,12 @@ export function validateProduct(
     if (input.trackInventory) add('trackInventory', ONLY_PRODUCT)
   }
   if (!input.trackInventory) for (const key of TRACKED_FIELDS) if (body[key] !== undefined) add(key, ONLY_TRACKED)
+  if (input.tracking === 'LOT' && body.initialStock !== undefined) add('initialStock', LOT_INITIAL_STOCK)
   if (current) {
     if (input.type !== current.type) add('type', TYPE_LOCKED)
     const hasStock = current.currentStock !== null && compareQuantities(current.currentStock, '0') !== 0
     if (hasStock && !input.trackInventory) add('trackInventory', HAS_STOCK)
+    if (hasStock && input.trackInventory && input.tracking !== (current.tracking ?? 'NONE')) add('tracking', LOT_HAS_STOCK)
   }
   if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
   return { request: toCreateProductRequest(parsed.data) }
@@ -417,6 +450,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
   const collection = `${apiBaseUrl}/companies/:companyId/products`
   const detailsOf = (companyId: number) => productsOf(companyId).map((p) => toDetail(companyId, p))
   const warehousePath = `${apiBaseUrl}/companies/:companyId/warehouses`
+  const lotsPath = `${apiBaseUrl}/companies/:companyId/inventory/lots`
   const levelsPath = `${apiBaseUrl}/companies/:companyId/inventory/levels`
   const repeated = (companyId: number, body: Partial<Warehouse>, id?: string) => {
     const others = warehousesOf(companyId).filter((w) => w.id !== id)
@@ -477,10 +511,28 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
         .sort((a, b) => a.name.localeCompare(b.name, 'es'))
         .flatMap((p) => warehousesOf(companyId).filter((w) => !warehouseId || w.id === warehouseId).flatMap((w) => {
           const level = levelOf(companyId, w.id, p) ?? (all && w.active ? NEVER_THERE : undefined)
-          return level ? [toLevel(p, w.id, level)] : []
+          return level ? [toLevel(companyId, p, w.id, level)] : []
         }))
         .filter((l) => !status || l.stockStatus === status)
       return respond(200, true, 'Existencias obtenidas', {
+        items: rows.slice(page * size, (page + 1) * size), page, size, totalElements: rows.length, totalPages: Math.ceil(rows.length / size),
+      })
+    }),
+    http.get(lotsPath, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const url = new URL(request.url)
+      const [warehouseId, productId, q = '', until] = ['warehouseId', 'productId', 'query', 'expiresUntil'].map((name) => url.searchParams.get(name) ?? undefined)
+      const [page, size] = [Number(url.searchParams.get('page') ?? 0), Number(url.searchParams.get('size') ?? 20)]
+      const rows = productsOf(companyId).filter((p) => p.tracking === 'LOT' && (!productId || p.id === productId)).flatMap((p) => warehousesOf(companyId)
+        .filter((w) => !warehouseId || w.id === warehouseId)
+        .flatMap((w) => lotsOf(companyId, w.id, p.id).filter((l) => l.onHand !== '0').map((l): StockLot => ({
+          productId: p.id, productName: p.name, sku: p.sku, unit: p.unit, warehouseId: w.id, ...l, reserved: '0', available: l.onHand, expired: isExpired(l),
+        }))))
+        .filter((l) => [l.lot ?? '', l.productName, l.sku].some((text) => fold(text).includes(fold(q))) && (!until || (l.expiresOn !== null && l.expiresOn <= until)))
+        .sort((a, b) => (a.expiresOn ?? '9999').localeCompare(b.expiresOn ?? '9999') || (a.lot ?? '').localeCompare(b.lot ?? ''))
+      return respond(200, true, 'Lotes obtenidos', {
         items: rows.slice(page * size, (page + 1) * size), page, size, totalElements: rows.length, totalPages: Math.ceil(rows.length / size),
       })
     }),
@@ -499,7 +551,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
         store.set(companyId, productsOf(companyId).map((p) => (p === product
           ? { ...p, minStock: body.minStock, maxStock: body.maxStock, location: body.location, version: saved.version } : p)))
       } else levels.set(levelKey(companyId, warehouseId, product.id), saved)
-      return respond(200, true, 'Límites actualizados correctamente', toLevel(product, warehouseId, saved))
+      return respond(200, true, 'Límites actualizados correctamente', toLevel(companyId, product, warehouseId, saved))
     }),
     http.get(collection, async ({ params, request }) => {
       await delay(latencyMs)

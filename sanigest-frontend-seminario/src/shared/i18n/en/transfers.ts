@@ -30,6 +30,7 @@ export default {
   available: 'Available',
   toSend: 'To send',
   toSendOf: 'Quantity to send of {{name}}',
+  lotOf: 'Lot of {{name}}',
   onlyAvailable: 'Only {{quantity}} available right now',
   quantityInvalid: 'Enter a quantity greater than zero',
   summary: 'Transfer summary',

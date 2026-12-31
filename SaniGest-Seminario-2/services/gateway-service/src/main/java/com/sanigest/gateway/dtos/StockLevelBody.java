@@ -1,5 +1,6 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.gateway.openapi.Values;
@@ -16,6 +17,7 @@ public record StockLevelBody(
     String productName,
     String sku,
     @Values(of = ProductUnit.class) String unit,
+    @Values(of = ProductTracking.class) String tracking,
     String warehouseId,
     String onHand,
     String reserved,

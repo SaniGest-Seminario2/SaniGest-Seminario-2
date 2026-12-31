@@ -33,6 +33,8 @@ export type InvoiceLineInput = {
   unitPrice: string
   /** 0–100. Optional: it is not sent if empty. */
   discountPercent?: string
+  /** Of a product controlled by lot; without it, what expires first. Not in quotes nor recurring invoices. */
+  lot?: string
   /** ITBIS in % (`"18.00"`). Exempt: `"0.00"` with `itbisExempt: true`. */
   itbisRate: string
   /** Exempt operation (not taxed), different from the one taxed at rate 0. It is only sent if it is `true`. */

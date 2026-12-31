@@ -96,7 +96,8 @@ export type CreateReceptionRequest = {
   warehouseId?: string
   receptionDate: string
   notes: string | null
-  lines: { productId: string; quantity: string }[]
+  /** A product controlled by lot takes one line for each lot that arrived. */
+  lines: { productId: string; quantity: string; lot?: string; expiresOn?: string }[]
   purchaseVersion: number
 }
 export type CreateReceptionResponse = Schemas['RegisteredReceptionBody']

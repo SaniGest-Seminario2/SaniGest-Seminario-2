@@ -132,6 +132,7 @@ class StockLotIntegrationTest {
 
         var level = levels.page(new StockLevelQuery(10, a, milk, "", null, false, 0, 20)).items().getFirst();
         assertEquals("15 5 10", plain(level.onHand()) + " " + plain(level.expired()) + " " + plain(level.available()));
+        assertEquals(ProductTracking.LOT, level.tracking());
         // On the day it expires it can still be sold.
         jdbc.update("UPDATE product_lots SET expires_on = ? WHERE lot = 'MAR'", TODAY);
         assertEquals(Map.of(), reserve(UUID.randomUUID(), a, "11", false));

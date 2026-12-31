@@ -127,9 +127,16 @@ const parse = (overrides: Partial<ProductFormInput>) => productSchema(2).parse({
 describe('mappers', () => {
   it('product creation: only what has a value, with the initial stock', () => {
     expect(toCreateProductRequest(parse({ name: ' Papel ', initialStock: '1,200.50', minStock: '05', location: ' A1 ' }))).toEqual({
-      type: 'PRODUCT', name: 'Papel', category: 'OTHER', unit: 'UNIT', cost: '0.00', price: '350.00', taxRate: '18.00', trackInventory: true,
+      type: 'PRODUCT', name: 'Papel', category: 'OTHER', unit: 'UNIT', cost: '0.00', price: '350.00', taxRate: '18.00', trackInventory: true, tracking: 'NONE',
       status: 'ACTIVE', availableForSale: true, availableForPurchase: true, initialStock: '1200.5', minStock: '5', location: 'A1',
     })
+  })
+
+  it('by lot there is no initial stock: it enters with a purchase or a count', () => {
+    const body = toCreateProductRequest(parse({ tracking: 'LOT', initialStock: '10' }))
+    expect(body.tracking).toBe('LOT')
+    expect(body).not.toHaveProperty('initialStock')
+    expect(toCreateProductRequest(parse({ tracking: 'LOT', trackInventory: false }))).not.toHaveProperty('tracking')
   })
 
   it('`initialStock` only on creation', () => {
@@ -158,7 +165,7 @@ describe('mappers', () => {
     }
     expect(toProductInput(productSchema(2).parse(toProductFormValues(detail)))).toEqual({
       type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: 'OTHER', unit: 'BOX', cost: '1.00', price: '2.00', taxRate: '0.00', taxExempt: true,
-      trackInventory: true, minStock: '5', mainSupplierId: 's-1', status: 'INACTIVE', availableForSale: false, availableForPurchase: true,
+      trackInventory: true, tracking: 'NONE', minStock: '5', mainSupplierId: 's-1', status: 'INACTIVE', availableForSale: false, availableForPurchase: true,
     })
     const zeroRated = toProductInput(productSchema(2).parse(toProductFormValues({ ...detail, taxExempt: false })))
     expect(zeroRated.taxRate).toBe('0.00')

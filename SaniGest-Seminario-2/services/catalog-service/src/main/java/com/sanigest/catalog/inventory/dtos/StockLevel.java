@@ -1,5 +1,6 @@
 package com.sanigest.catalog.inventory.dtos;
 
+import com.sanigest.catalog.enums.ProductTracking;
 import com.sanigest.catalog.enums.ProductUnit;
 import com.sanigest.catalog.enums.StockStatus;
 
@@ -13,7 +14,7 @@ import java.util.UUID;
  * @param expired of the lots whose date has passed, what is not set aside
  * @param version of the limits and the location; the units do not change it
  */
-public record StockLevel(UUID productId, String productName, String sku, ProductUnit unit, UUID warehouseId,
+public record StockLevel(UUID productId, String productName, String sku, ProductUnit unit, ProductTracking tracking, UUID warehouseId,
         BigDecimal onHand, BigDecimal reserved, BigDecimal expired, BigDecimal minStock, BigDecimal maxStock, String location, long version) {
 
     public BigDecimal available() {

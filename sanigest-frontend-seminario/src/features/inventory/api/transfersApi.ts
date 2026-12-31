@@ -5,7 +5,8 @@ export type StockTransfer = Schemas['StockTransferBody']
 export type StockTransferLine = Schemas['StockTransferLineBody']
 export type StockTransferStatus = StockTransfer['status']
 export type TransferQuantity = { productId: string; quantity: string }
-export type TransferDraft = { fromWarehouseId: string; toWarehouseId: string; notes?: string; lines: TransferQuantity[] }
+/** Without the `lot` of a line, what expires first. */
+export type TransferDraft = { fromWarehouseId: string; toWarehouseId: string; notes?: string; lines: (TransferQuantity & { lot?: string })[] }
 /** `version`: that of the transfer whoever does it is seeing. */
 export type TransferAction =
   | { action: 'send' | 'cancel'; body: { version: number } }

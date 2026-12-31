@@ -148,6 +148,10 @@ public final class ProductRestMapper {
         return domainName(kind, MOVEMENT_KIND);
     }
 
+    static String tracking(ProductTracking tracking) {
+        return domainName(tracking, TRACKING);
+    }
+
     static String unit(ProductUnit unit) {
         return domainName(unit, UNIT);
     }
@@ -176,7 +180,7 @@ public final class ProductRestMapper {
             r.getTaxRate(),
             r.getTaxExempt(),
             r.getTrackInventory(),
-            domainName(r.getTracking(), TRACKING),
+            tracking(r.getTracking()),
             emptyToNull(r.getMinStock()),
             emptyToNull(r.getMaxStock()),
             emptyToNull(r.getLocation()),

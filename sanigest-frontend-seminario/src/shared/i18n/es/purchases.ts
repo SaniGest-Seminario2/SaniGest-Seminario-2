@@ -270,4 +270,13 @@ export default {
   test_SUPPLIES: 'Material de oficina',
   test_RESTAURANT: 'Restaurante, con propina legal',
   test_TELECOM: 'Internet y teléfono, con selectivo y CDT',
+  lotsOf: 'Lotes de {{product}}',
+  quantityOfLot: 'Cantidad del lote {{number}}',
+  lotOfNumber: 'Lote {{number}}',
+  expiryOfLot: 'Vencimiento del lote {{number}}',
+  anotherLot: '+ Otro lote',
+  removeLot: 'Quitar lote {{number}}',
+  lotRequired: 'Escribe el lote',
+  lotRepeated: 'Este lote ya está arriba',
+  pendingLots: 'Pendiente: {{pending}} de {{ordered}}. Si llegó en varios lotes, añade una fila por cada uno.',
 } as const

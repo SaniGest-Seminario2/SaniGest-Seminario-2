@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { faBox, faBriefcase } from '@fortawesome/free-solid-svg-icons'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { Link, useLocation, useParams } from 'react-router'
+import { ProductLots } from '@/features/inventory/ProductLots'
 import { StockByWarehouse } from '@/features/inventory/StockByWarehouse'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
@@ -121,8 +122,10 @@ function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: Pro
           <Field label={t('maxStock')} value={quantity(p.maxStock)} />
           <Field label={t('stockStatus')} value={p.stockStatus && STOCK_STATUS_LABELS[p.stockStatus]} />
           <Field label={t('location')} value={p.location} />
+          {p.tracking === 'LOT' && <Field label={t('trackByLot')} value={common('yes')} />}
           {canSeeCosts && <Field label={t('inventoryValue')} value={p.stockValue && formatMoney(p.stockValue)} />}
           <div className={record.wide}><StockByWarehouse companyId={p.companyId} productId={p.id} /></div>
+          {p.tracking === 'LOT' && <div className={record.wide}><ProductLots companyId={p.companyId} productId={p.id} /></div>}
         </>
       )
     case 'history':

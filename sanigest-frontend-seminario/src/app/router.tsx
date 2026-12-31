@@ -11,6 +11,7 @@ import { SuppliersRoute } from '@/features/suppliers/NewSupplierPage'
 import { ImportSuppliersRoute } from '@/features/suppliers/ImportSuppliersPage'
 import { SupplierDetailRoute } from '@/features/suppliers/SupplierDetailPage'
 import { SuppliersListRoute } from '@/features/suppliers/SuppliersListPage'
+import { LotsRoute } from '@/features/inventory/LotsPage'
 import { StockLevelsRoute } from '@/features/inventory/StockLevelsPage'
 import { TransferDetailRoute } from '@/features/inventory/TransferDetailPage'
 import { EditTransferRoute, NewTransferRoute } from '@/features/inventory/TransferFormPage'
@@ -151,6 +152,7 @@ export const routes: RouteObject[] = [
               { path: 'suppliers/:supplierId/edit', element: <EditSupplierRoute /> },
               // Behind VITE_FEATURE_PRODUCTS: with the flag off it answers "Página no encontrada".
               { path: 'inventory', element: <StockLevelsRoute /> },
+              { path: 'inventory/lots', element: <LotsRoute /> },
               { path: 'inventory/warehouses', element: <WarehousesRoute /> },
               { path: 'inventory/transfers', element: <TransfersRoute /> },
               { path: 'inventory/transfers/new', element: <NewTransferRoute /> },

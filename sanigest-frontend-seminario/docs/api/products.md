@@ -123,7 +123,8 @@ indicador de la maqueta (`stock <= mínimo`).
   - En el ajuste, cada línea cuenta un lote: `{productId, lot, expiresOn, expectedStock, countedStock}`, con las existencias de ese
     lote. `expiresOn` cambia la fecha del lote en todos los almacenes. Sin `lot` solo se puede restar. El motivo `EXPIRED` solo
     resta y, con lotes, solo de los vencidos.
-  - `lots` en el historial: qué lotes movió cada movimiento, con signo. En las existencias por almacén, `expired` es lo vencido.
+  - `lots` en el historial: qué lotes movió cada movimiento, con signo. En las existencias por almacén, `expired` es lo vencido y
+    `tracking` dice si el artículo se cuenta por lote.
   - Recepción de una compra: cada línea lleva `lot` y `expiresOn` (opcional), y un artículo que llega en dos lotes va en dos líneas.
     Con lotes, `lot` es obligatorio (`lotRequired`); sin lotes no se admite (`lotNotTracked`). Una compra con artículos por lote no se
     puede registrar como ya recibida (`receptionStatus: receptionNeedsLots`): se registra pendiente y se recibe con sus lotes.
