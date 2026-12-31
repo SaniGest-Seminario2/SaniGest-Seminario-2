@@ -77,12 +77,12 @@ public class PurchaseStockOutbox {
     }
 
     /** Stock going out for what was returned to the supplier with {@code note}. Call within its transaction. */
-    public void returned(Purchase purchase, SupplierNote note) {
+    public void returned(Purchase purchase, SupplierNote note, boolean allowNegative) {
         List<Line> lines = note.getReturned().stream()
             .map(line -> new Line(line.getProductId(), line.getQuantity(), note.getWarehouseId()))
             .toList();
         append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
-            note.getId(), Direction.OUT, lines));
+            note.getId(), Direction.OUT, lines).allowingNegative(allowNegative));
     }
 
     private static Source source(Purchase purchase) {

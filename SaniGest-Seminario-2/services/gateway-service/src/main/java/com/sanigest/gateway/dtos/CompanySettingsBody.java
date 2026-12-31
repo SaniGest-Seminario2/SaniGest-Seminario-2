@@ -38,7 +38,7 @@ public record CompanySettingsBody(
 
     public record Finance(int defaultCreditTermDays) {}
 
-    public record Inventory(boolean lowStockAlert) {}
+    public record Inventory(boolean lowStockAlert, boolean allowNegativeStock) {}
 
     public record Documents(String invoiceDisplayName, String invoiceFooter, String quotePrefix, String receiptPrefix,
         boolean showContact, boolean emailInvoiceOnIssue) {}

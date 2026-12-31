@@ -6,6 +6,9 @@ import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.inventory.repository.Warehouses;
+import com.sanigest.catalog.policy.ProductPolicy;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -53,6 +56,9 @@ public class ProductStockService implements Inventory {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void trackingStopped(long companyId, UUID productId) {
+        if (levels.hasUnits(productId)) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "trackInventory: " + ProductPolicy.HAS_STOCK);
+        }
         levels.delete(companyId, productId);
     }
 

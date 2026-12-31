@@ -11710,9 +11710,12 @@
         "properties" : {
           "lowStockAlert" : {
             "type" : "boolean"
+          },
+          "allowNegativeStock" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "lowStockAlert" ]
+        "required" : [ "lowStockAlert", "allowNegativeStock" ]
       },
       "CreditNoteBody" : {
         "type" : "object",

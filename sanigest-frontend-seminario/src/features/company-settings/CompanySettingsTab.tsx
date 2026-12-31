@@ -283,7 +283,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
     }
   })
 
-  const checkbox = (label: string, name: 'inventory.lowStockAlert' | 'documents.showContact' | 'documents.emailInvoiceOnIssue') => (
+  const checkbox = (label: string, name: 'inventory.lowStockAlert' | 'inventory.allowNegativeStock' | 'documents.showContact' | 'documents.emailInvoiceOnIssue') => (
     <label className={styles.checkLabel}>
       {label}
       <input type="checkbox" {...register(name)} />
@@ -339,6 +339,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
               <h3 className={styles.sectionTitle}>{doc('inventory')}</h3>
               <div className={styles.grid}>
                 {checkbox(t('lowStock'), 'inventory.lowStockAlert')}
+                {checkbox(t('negativeStock'), 'inventory.allowNegativeStock')}
               </div>
               <p className={styles.note}>{t('stockNote')}</p>
             </section>

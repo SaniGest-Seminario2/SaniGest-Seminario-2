@@ -64,6 +64,7 @@ it('with English off, the only language is Spanish', async () => {
   expect(within(screen.getByRole('combobox', { name: /Idioma/ })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Español'])
 })
 
+const NEGATIVE_STOCK = 'Permitir vender más de lo que hay en existencia'
 const LOW_STOCK = 'Avisar en el inicio cuando un producto llegue a su mínimo'
 const CONTACT = 'Mostrar el correo de la empresa en los documentos'
 const subtab = (name: RegExp) => screen.getByRole('tab', { name })
@@ -345,6 +346,22 @@ describe('CompanySettingsTab', () => {
     expect(puts[0].fiscal.enabledReceiptTypes).toEqual(['B01', 'B02'])
     expect(puts[0].fiscal.itbisRate).toBe('16.00')
     expect([field('B01 · Crédito fiscal').checked, field('B02 · Consumo').checked, field('B15 · Gubernamental').checked]).toEqual([true, true, false])
+  })
+
+  it('selling without stock is off until it is ticked, and is sent', async () => {
+    setup()
+    const puts: { inventory: unknown }[] = []
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'PUT') void request.clone().json().then((b) => puts.push(b))
+    })
+    renderSettings('/team/settings?section=inventory')
+    await loaded()
+    expect(field(NEGATIVE_STOCK).checked).toBe(false)
+    await userEvent.click(field(NEGATIVE_STOCK))
+    await save()
+    expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
+    server.events.removeAllListeners()
+    expect(puts[0].inventory).toEqual({ lowStockAlert: true, allowNegativeStock: true })
   })
 
   it('decimals and term are chosen from a list and sent as numbers', async () => {

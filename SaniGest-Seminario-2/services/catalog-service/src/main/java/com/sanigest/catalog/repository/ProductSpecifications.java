@@ -72,7 +72,7 @@ public final class ProductSpecifications {
         Expression<BigDecimal> minimum = cb.coalesce(root.<BigDecimal>get("minStock"), BigDecimal.ZERO);
         Predicate some = cb.greaterThan(stock, BigDecimal.ZERO);
         return switch (status) {
-            case OUT_OF_STOCK -> cb.equal(stock, BigDecimal.ZERO);
+            case OUT_OF_STOCK -> cb.lessThanOrEqualTo(stock, BigDecimal.ZERO);
             case LOW -> cb.and(some, cb.lessThan(stock, minimum));
             case AT_MINIMUM -> cb.and(some, cb.equal(stock, minimum));
             case AVAILABLE -> cb.greaterThan(stock, minimum);

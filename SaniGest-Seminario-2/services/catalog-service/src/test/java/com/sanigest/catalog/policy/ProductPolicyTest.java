@@ -77,6 +77,7 @@ class ProductPolicyTest {
     void stockStatusComparesWithTheMinimumOrZero() {
         assertEquals(StockStatus.OUT_OF_STOCK, StockStatus.of(dec("0.0000"), dec("5")));
         assertEquals(StockStatus.OUT_OF_STOCK, StockStatus.of(dec("0"), null));
+        assertEquals(StockStatus.OUT_OF_STOCK, StockStatus.of(dec("-3"), dec("5")));
         assertEquals(StockStatus.LOW, StockStatus.of(dec("4.9999"), dec("5")));
         assertEquals(StockStatus.AT_MINIMUM, StockStatus.of(dec("5.0000"), dec("5")));
         assertEquals(StockStatus.AVAILABLE, StockStatus.of(dec("5.1"), dec("5")));

@@ -191,7 +191,7 @@ class ProductServiceIntegrationTest {
             assertRejected(change, plain);
         }
         var tracked = service.create(tracked(10, "B", null, "1", "5"), ACTOR).getId();
-        for (String change : List.of("current_stock = NULL", "current_stock = -1", "max_stock = 4")) {
+        for (String change : List.of("current_stock = NULL", "max_stock = 4")) {
             assertRejected(change, tracked);
         }
     }

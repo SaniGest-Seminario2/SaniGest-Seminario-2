@@ -19,7 +19,7 @@ service InventoryService {
   // in lines[i].countedStock if the stock is no longer expected_stock: something was sold or bought during the count.
   rpc AdjustStock(AdjustStockRequest) returns (StockAdjustmentResponse);
   // Sets stock aside for an invoice about to be issued. Requires INVOICES_CREATE. All or nothing: if any product falls
-  // short, it sets nothing aside and returns the shortages. Idempotent by reservation_id: repeating it replaces the
+  // short, it sets nothing aside and returns the shortages, unless the company allows negative stock. Idempotent by reservation_id: repeating it replaces the
   // previous one. The stock movement with that same id consumes it; if it does not arrive, it expires.
   rpc ReserveStock(ReserveStockRequest) returns (ReserveStockResponse);
   // Returns what was set aside if the invoice was not issued. Requires INVOICES_CREATE. Idempotent.
@@ -78,7 +78,7 @@ message AdjustStockRequest {
 
 message StockAdjustmentLine {
   string product_id = 1;                      // UUID of a product that tracks stock
-  string expected_stock = 2;                  // The stock of the warehouse seen by whoever counted
+  string expected_stock = 2;                  // The stock of the warehouse seen by whoever counted; it can be negative
   string counted_stock = 3;                   // What there is: it becomes the stock of the warehouse. Equal, only for COUNT
 }
 

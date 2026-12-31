@@ -2,6 +2,7 @@ package com.sanigest.billing.service;
 
 import com.sanigest.billing.client.CatalogProductClient;
 import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.billing.client.CompanyPermissionClient.InvoicingTerms;
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.client.InvoiceSenderClient;
@@ -27,7 +28,6 @@ import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
-import com.sanigest.grpc.company.ClosedMonths;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -104,11 +104,11 @@ public class InvoiceFacade {
         if (existing.isPresent()) {
             return existing.get();
         }
-        var references = references(values, terms.closedMonths(), Map.of(), authorization);
+        var references = references(values, terms, Map.of(), authorization);
         var sender = sender(values, authorization);
         var mailing = mailing(sender, references.customer());
         var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey(), terms.invoicesPerMonth(),
-            issuer(sender));
+            issuer(sender), terms.allowNegativeStock());
         try {
             return withReservedStock(command.invoiceId(), references, authorization,
                 () -> service.create(priced, references.customer(), references.products(), actor.userId(), mailing),
@@ -156,12 +156,12 @@ public class InvoiceFacade {
         if (current.getStatus() != InvoiceStatus.DRAFT) {
             throw InvoiceService.alreadyIssued();
         }
-        var references = references(values, terms.closedMonths(), agreedPrices(values.companyId(), current),
+        var references = references(values, terms, agreedPrices(values.companyId(), current),
             authorization);
         var sender = sender(values, authorization);
         var mailing = mailing(sender, references.customer());
         var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values(),
-            terms.invoicesPerMonth(), issuer(sender));
+            terms.invoicesPerMonth(), issuer(sender), terms.allowNegativeStock());
         return withReservedStock(command.invoiceId(), references, authorization,
             () -> service.update(priced, references.customer(), references.products(), actor.userId(), mailing),
             () -> Optional.of(service.get(values.companyId(), command.invoiceId())));
@@ -279,7 +279,7 @@ public class InvoiceFacade {
      * Customer and products of the invoice, checked in their services. All the errors are reported together: the
      * customer in {@code customerId} or {@code receiptType}, each product on the lines that use it.
      */
-    private References references(InvoiceCommand values, ClosedMonths closedMonths, Map<UUID, BigDecimal> agreed,
+    private References references(InvoiceCommand values, InvoicingTerms terms, Map<UUID, BigDecimal> agreed,
             String authorization) {
         var errors = new ValidationErrors();
         var customer = lookups.customer(values.companyId(), values.customerId(), authorization, errors);
@@ -291,12 +291,15 @@ public class InvoiceFacade {
             // The NCF is assigned when issuing: it cannot have a future date or one in a closed month. A draft can be saved
             // with any date.
             if (values.issueDate().isAfter(calendar.today())) errors.reject("issueDate", FUTURE_DATE);
+            var closedMonths = terms.closedMonths();
             if (closedMonths.includes(values.issueDate())) errors.reject("issueDate", closedMonths.message());
             // Early notice, together with the other errors. The reservation (withReservedStock) is what decides.
             var shortages = new LinkedHashMap<UUID, BigDecimal>();
             stockDemand(values, items).forEach((productId, requested) -> {
                 var stock = items.get(productId).stock();
-                if (requested.compareTo(stock) > 0) shortages.put(productId, stock);
+                if (!terms.allowNegativeStock() && requested.compareTo(stock) > 0) {
+                    shortages.put(productId, stock.max(BigDecimal.ZERO));
+                }
             });
             rejectInsufficientStock(values, shortages, errors);
         }

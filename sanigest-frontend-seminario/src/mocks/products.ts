@@ -101,7 +101,7 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
 }
 
 export function stockStatusOf(currentStock: string, minStock: string | null | undefined): StockStatus {
-  if (compareQuantities(currentStock, '0') === 0) return 'OUT_OF_STOCK'
+  if (compareQuantities(currentStock, '0') <= 0) return 'OUT_OF_STOCK'
   const difference = compareQuantities(currentStock, minStock ?? '0')
   return difference < 0 ? 'LOW' : difference === 0 ? 'AT_MINIMUM' : 'AVAILABLE'
 }
@@ -268,7 +268,7 @@ export function validateProduct(
   if (!input.trackInventory) for (const key of TRACKED_FIELDS) if (body[key] !== undefined) add(key, ONLY_TRACKED)
   if (current) {
     if (input.type !== current.type) add('type', TYPE_LOCKED)
-    const hasStock = current.currentStock !== null && compareQuantities(current.currentStock, '0') > 0
+    const hasStock = current.currentStock !== null && compareQuantities(current.currentStock, '0') !== 0
     if (hasStock && !input.trackInventory) add('trackInventory', HAS_STOCK)
   }
   if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }

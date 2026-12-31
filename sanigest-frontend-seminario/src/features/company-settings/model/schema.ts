@@ -43,7 +43,7 @@ const finance = z.object({
     .min(1, CREDIT_TERM_MESSAGE).max(365, CREDIT_TERM_MESSAGE),
 })
 
-const inventory = z.object({ lowStockAlert: z.boolean() })
+const inventory = z.object({ lowStockAlert: z.boolean(), allowNegativeStock: z.boolean() })
 
 const documents = z.object({
   invoiceDisplayName: z.string().trim().max(150, max(150)),
@@ -91,7 +91,7 @@ export const SETTINGS_FIELDS = [
   'general.language', 'general.timezone', 'general.fiscalYearStartMonth', 'general.quantityDecimals',
   'fiscal.itbisRate', 'fiscal.invoicingMode', 'fiscal.enabledReceiptTypes',
   'finance.defaultCreditTermDays',
-  'inventory.lowStockAlert',
+  'inventory.lowStockAlert', 'inventory.allowNegativeStock',
   'documents.invoiceDisplayName', 'documents.invoiceFooter', 'documents.quotePrefix', 'documents.receiptPrefix',
   'documents.showContact', 'documents.emailInvoiceOnIssue',
 ] as const satisfies readonly Path<CompanySettingsForm>[]

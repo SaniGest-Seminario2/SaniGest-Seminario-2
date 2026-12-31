@@ -93,7 +93,7 @@ type EditorProps = { companyId: number; onSold: (sale: Sale) => void }
 type Notice = { variant: 'info' | 'error'; content: ReactNode }
 
 function SaleEditor({ companyId, onSold }: EditorProps) {
-  const { quantityDecimals, receiptTypes, creditTermDays } = useDocumentDefaults(companyId)
+  const { quantityDecimals, receiptTypes, creditTermDays, allowNegativeStock } = useDocumentDefaults(companyId)
   const cash = useCashAccess()
   const { data: session } = useGetCurrentSessionQuery(cash.canOperate ? { companyId } : skipToken)
   const [fetchProduct] = useLazyGetProductQuery()
@@ -182,7 +182,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     if (next) setReceiptType(await usualReceipt(next))
   }
 
-  const problems = lineProblems(cart, quantityDecimals)
+  const problems = lineProblems(cart, quantityDecimals, allowNegativeStock)
   const totals = cartTotals(cart)
   const isCash = method === 'CASH'
   const change = isCash ? changeOf(received, totals.total) : '0.00'

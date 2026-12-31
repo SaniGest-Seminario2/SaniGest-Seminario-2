@@ -49,10 +49,11 @@ public class StockReservationService {
      * All or nothing. Products that do not track stock or do not belong to the company are skipped, as in the
      * movement.
      *
+     * @param allowNegative the company sells what it does not have: nothing falls short
      * @return what is available of each product that falls short; empty if it was reserved
      */
     @Transactional
-    public Map<UUID, BigDecimal> reserve(StockReservation reservation) {
+    public Map<UUID, BigDecimal> reserve(StockReservation reservation, boolean allowNegative) {
         UUID warehouseId = warehouses.resolve(reservation.companyId(), reservation.warehouseId());
         var stocks = new LinkedHashMap<UUID, BigDecimal>();
         new TreeMap<>(reservation.quantities()).keySet().forEach(productId ->
@@ -74,7 +75,7 @@ public class StockReservationService {
                     """)
                 .param("id", productId).param("warehouseId", warehouseId).query(BigDecimal.class).single();
             BigDecimal available = stock.subtract(reserved).max(BigDecimal.ZERO);
-            if (reservation.quantities().get(productId).compareTo(available) > 0) {
+            if (!allowNegative && reservation.quantities().get(productId).compareTo(available) > 0) {
                 shortages.put(productId, available);
             }
         });

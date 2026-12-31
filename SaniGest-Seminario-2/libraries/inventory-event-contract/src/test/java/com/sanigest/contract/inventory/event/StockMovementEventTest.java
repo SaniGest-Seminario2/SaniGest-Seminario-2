@@ -69,6 +69,17 @@ class StockMovementEventTest {
     }
 
     @Test
+    void negativeStockIsOnlyAllowedIfItIsSaid() {
+        var event = event(new Source(SourceType.SALES_INVOICE, DOC, "FAC-1"));
+        assertFalse(event.allowNegative());
+        assertTrue(event.allowingNegative(true).allowNegative());
+        assertEquals(event, event.allowingNegative(true).allowingNegative(false));
+        // An event from before the setting does not carry it.
+        assertFalse(new StockMovementEvent(event.eventId(), event.eventType(), 1, NOW, 7, event.source(), event.direction(),
+            event.lines(), null).allowNegative());
+    }
+
+    @Test
     void eachLineKeepsItsWarehouseAndAProductCannotHaveTwo() {
         UUID product = UUID.randomUUID(), warehouse = UUID.randomUUID();
         var source = new Source(SourceType.SALES_INVOICE, UUID.randomUUID(), "FAC-1");

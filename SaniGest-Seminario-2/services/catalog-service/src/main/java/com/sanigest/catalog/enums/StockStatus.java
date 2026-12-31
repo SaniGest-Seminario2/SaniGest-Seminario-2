@@ -11,7 +11,7 @@ public enum StockStatus {
 
     /** @param minStock {@code null} is the same as 0 */
     public static StockStatus of(BigDecimal currentStock, BigDecimal minStock) {
-        if (currentStock.signum() == 0) return OUT_OF_STOCK;
+        if (currentStock.signum() <= 0) return OUT_OF_STOCK;
         int comparison = currentStock.compareTo(minStock == null ? BigDecimal.ZERO : minStock);
         return comparison < 0 ? LOW : comparison == 0 ? AT_MINIMUM : AVAILABLE;
     }

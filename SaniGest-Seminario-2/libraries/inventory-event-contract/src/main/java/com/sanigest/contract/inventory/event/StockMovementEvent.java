@@ -22,6 +22,9 @@ import java.util.UUID;
  * {@code eventId}, so a redelivery (at-least-once) never moves the stock twice.
  *
  * <p>It only carries identifiers and quantities: no prices, customers or suppliers.
+ *
+ * @param allowNegative the company let stock go below zero when the document was issued; absent, as in the events from
+ *                      before that setting, it is {@code false}
  */
 public record StockMovementEvent(
     UUID eventId,
@@ -31,7 +34,8 @@ public record StockMovementEvent(
     long companyId,
     Source source,
     Direction direction,
-    List<Line> lines
+    List<Line> lines,
+    Boolean allowNegative
 ) implements DomainEvent {
 
     public static final String EVENT_TYPE = "inventory.stock.movement";
@@ -89,6 +93,7 @@ public record StockMovementEvent(
         Objects.requireNonNull(occurredAt, "occurredAt");
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(direction, "direction");
+        allowNegative = Boolean.TRUE.equals(allowNegative);
         if (companyId <= 0) {
             throw new IllegalArgumentException("companyId must be positive");
         }
@@ -127,7 +132,13 @@ public record StockMovementEvent(
             totals.merge(line.productId(), line, Line::plus);
         }
         return new StockMovementEvent(eventId, EVENT_TYPE, EVENT_VERSION, occurredAt, companyId, source,
-            direction, List.copyOf(totals.values()));
+            direction, List.copyOf(totals.values()), false);
+    }
+
+    /** The same movement with the company's setting. It only matters going out. */
+    public StockMovementEvent allowingNegative(boolean allowed) {
+        return new StockMovementEvent(eventId, eventType, eventVersion, occurredAt, companyId, source, direction, lines,
+            allowed);
     }
 
     /** Stable identifier of a document's movement: the same document always produces the same id. */

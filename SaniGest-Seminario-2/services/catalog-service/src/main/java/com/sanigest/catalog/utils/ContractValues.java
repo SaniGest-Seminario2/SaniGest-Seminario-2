@@ -41,6 +41,14 @@ public final class ContractValues {
         return quantity(value, field, errors);
     }
 
+    /** Required; stock the system had, which can be negative. */
+    public static BigDecimal requiredStock(String value, String field, ValidationErrors errors) {
+        String text = value.strip();
+        if (!text.startsWith("-")) return requiredQuantity(value, field, errors);
+        var parsed = requiredQuantity(text.substring(1), field, errors);
+        return parsed == null ? null : parsed.negate();
+    }
+
     /** {@code UUID.fromString} accepts abbreviated forms; the canonical 36-character form is required. */
     public static UUID parseUuid(String value) {
         try {

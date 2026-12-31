@@ -47,7 +47,7 @@ public final class ProductPolicy {
     static final String MAX_BELOW_MIN = "Debe ser mayor o igual que el stock mínimo";
     static final String EXEMPT_RATE = "Un artículo exento debe tener tasa 0";
     static final String TYPE_LOCKED = "No se puede cambiar el tipo de artículo";
-    static final String HAS_STOCK = "No se puede desactivar mientras haya existencias";
+    public static final String HAS_STOCK = "No se puede desactivar mientras haya existencias";
 
     private ProductPolicy() {}
 
@@ -103,7 +103,7 @@ public final class ProductPolicy {
             errors.reject("type", TYPE_LOCKED);
         }
         BigDecimal stock = current.getCurrentStock();
-        if (!values.trackInventory() && stock != null && stock.signum() > 0) {
+        if (!values.trackInventory() && stock != null && stock.signum() != 0) {
             errors.reject("trackInventory", HAS_STOCK);
         }
         throwIfAny(errors);

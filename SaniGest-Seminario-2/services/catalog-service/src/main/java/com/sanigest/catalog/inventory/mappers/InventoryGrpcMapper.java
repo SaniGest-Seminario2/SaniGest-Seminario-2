@@ -6,6 +6,7 @@ import static com.sanigest.catalog.utils.ContractValues.orEmpty;
 import static com.sanigest.catalog.utils.ContractValues.parseUuid;
 import static com.sanigest.catalog.utils.ContractValues.quantity;
 import static com.sanigest.catalog.utils.ContractValues.requiredQuantity;
+import static com.sanigest.catalog.utils.ContractValues.requiredStock;
 import static com.sanigest.catalog.utils.ContractValues.timestamp;
 import static com.sanigest.catalog.utils.ContractValues.toDomain;
 import static com.sanigest.catalog.utils.Texts.blankToNull;
@@ -152,7 +153,7 @@ public class InventoryGrpcMapper {
             if (productId == null) errors.reject(path + "productId", "Debe ser un UUID");
             else if (!seen.add(productId)) errors.reject(path + "productId", "Está repetido");
             lines.add(new AdjustStockCommand.Line(productId,
-                requiredQuantity(line.getExpectedStock(), path + "expectedStock", errors),
+                requiredStock(line.getExpectedStock(), path + "expectedStock", errors),
                 requiredQuantity(line.getCountedStock(), path + "countedStock", errors)));
         }
         if (errors.hasErrors()) {

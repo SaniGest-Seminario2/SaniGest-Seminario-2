@@ -93,7 +93,7 @@ class StockReservationServiceIntegrationTest {
             boolean first = java.util.concurrent.ThreadLocalRandom.current().nextBoolean();
             quantities.put(first ? ink : paper, one);
             quantities.put(first ? paper : ink, one);
-            return reservations.reserve(new StockReservation(10, null, UUID.randomUUID(), quantities)).isEmpty();
+            return reservations.reserve(new StockReservation(10, null, UUID.randomUUID(), quantities), false).isEmpty();
         }));
     }
 
@@ -116,7 +116,7 @@ class StockReservationServiceIntegrationTest {
         reserve(UUID.randomUUID(), "2");
 
         var shortages = reservations.reserve(new StockReservation(10, null, UUID.randomUUID(),
-            Map.of(ink, new BigDecimal("2"), paper, BigDecimal.ONE)));
+            Map.of(ink, new BigDecimal("2"), paper, BigDecimal.ONE)), false);
 
         assertEquals(java.util.Set.of(ink), shortages.keySet());
         assertEquals(0, shortages.get(ink).compareTo(BigDecimal.ONE));
@@ -156,12 +156,12 @@ class StockReservationServiceIntegrationTest {
         UUID untracked = products.create(untracked(10, "Folleto", "FOL-1"), ACTOR).getId();
         UUID foreign = products.create(tracked(20, "Tinta", "TIN-1", "1", "1"), ACTOR).getId();
         assertTrue(reservations.reserve(new StockReservation(10, null, UUID.randomUUID(),
-            Map.of(untracked, BigDecimal.TEN, foreign, BigDecimal.TEN))).isEmpty());
+            Map.of(untracked, BigDecimal.TEN, foreign, BigDecimal.TEN)), false).isEmpty());
         assertEquals(0, count());
     }
 
     private Map<UUID, BigDecimal> reserve(UUID id, String quantity) {
-        return reservations.reserve(new StockReservation(10, null, id, Map.of(ink, new BigDecimal(quantity))));
+        return reservations.reserve(new StockReservation(10, null, id, Map.of(ink, new BigDecimal(quantity))), false);
     }
 
     private StockMovementEvent sale(String quantity) {

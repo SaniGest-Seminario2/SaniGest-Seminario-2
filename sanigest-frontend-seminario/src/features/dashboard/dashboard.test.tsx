@@ -135,7 +135,7 @@ describe('dashboard', () => {
 
   it('without the minimum stock alert it does not show low stock', async () => {
     const settings = initialCompanySettings(1)
-    server.use(http.get(apiUrl('/companies/1/settings'), () => ok({ ...settings, inventory: { lowStockAlert: false } })))
+    server.use(http.get(apiUrl('/companies/1/settings'), () => ok({ ...settings, inventory: { ...settings.inventory, lowStockAlert: false } })))
     setup('/dashboard', ['REPORTS_READ', 'PRODUCTS_READ', 'COMPANY_READ'])
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Stock bajo' })).toBeNull())
     cleanup()

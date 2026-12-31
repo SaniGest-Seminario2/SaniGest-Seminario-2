@@ -39,6 +39,7 @@ export function initialCompanySettings(companyId: number, companyName = ''): Com
     },
     inventory: {
       lowStockAlert: true,
+      allowNegativeStock: false,
     },
     documents: {
       invoiceDisplayName: companyName,

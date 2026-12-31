@@ -62,9 +62,9 @@ public class SupplierNoteFacade {
         var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         grant.closedMonths().requireOpen("noteDate", command.noteDate());
-        var complete = command.returned().isEmpty() ? command : command.withWarehouse(products.warehouse(
+        var complete = command.returned().isEmpty() ? command : command.withStock(products.warehouse(
             command.companyId(), command.warehouseId() != null ? command.warehouseId() : purchase.getWarehouseId(),
-            authorization));
+            authorization), grant.allowNegativeStock());
         String author = actor.displayName() == null ? PayableFacade.UNKNOWN_AUTHOR : actor.displayName();
         try {
             return service.register(complete, actor.userId(), author, calendar.today());

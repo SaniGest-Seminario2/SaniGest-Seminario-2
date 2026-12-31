@@ -30,7 +30,7 @@ public final class CompanySettingsRestMapper {
     static final Set<String> GENERAL = Set.of("language", "timezone", "fiscalYearStartMonth", "quantityDecimals");
     static final Set<String> FISCAL = Set.of("itbisRate", "invoicingMode", "enabledReceiptTypes");
     static final Set<String> FINANCE = Set.of("defaultCreditTermDays");
-    static final Set<String> INVENTORY = Set.of("lowStockAlert");
+    static final Set<String> INVENTORY = Set.of("lowStockAlert", "allowNegativeStock");
     static final Set<String> DOCUMENTS = Set.of("invoiceDisplayName", "invoiceFooter", "quotePrefix", "receiptPrefix",
         "showContact", "emailInvoiceOnIssue");
     static final int MAX_RECEIPT_TYPES = 10;
@@ -67,7 +67,9 @@ public final class CompanySettingsRestMapper {
         var i = body.section(json, "inventory", INVENTORY);
         if (i != null) {
             var s = new Json(shape, "inventory.");
-            builder.setInventory(InventorySettings.newBuilder().setLowStockAlert(s.bool(i, "lowStockAlert")));
+            builder.setInventory(InventorySettings.newBuilder().setLowStockAlert(s.bool(i, "lowStockAlert"))
+                // Optional: a client from before this field does not send it and stock never goes below zero.
+                .setAllowNegativeStock(s.optionalBool(i, "allowNegativeStock")));
         }
         var d = body.section(json, "documents", DOCUMENTS);
         if (d != null) {
@@ -92,7 +94,7 @@ public final class CompanySettingsRestMapper {
                 g.getQuantityDecimals()),
             new CompanySettingsBody.Fiscal(f.getItbisRate(), f.getInvoicingMode(), List.copyOf(f.getEnabledReceiptTypesList())),
             new CompanySettingsBody.Finance(r.getFinance().getDefaultCreditTermDays()),
-            new CompanySettingsBody.Inventory(r.getInventory().getLowStockAlert()),
+            new CompanySettingsBody.Inventory(r.getInventory().getLowStockAlert(), r.getInventory().getAllowNegativeStock()),
             new CompanySettingsBody.Documents(d.getInvoiceDisplayName(), d.getInvoiceFooter(), d.getQuotePrefix(),
                 d.getReceiptPrefix(), d.getShowContact(), d.getEmailInvoiceOnIssue()),
             r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,

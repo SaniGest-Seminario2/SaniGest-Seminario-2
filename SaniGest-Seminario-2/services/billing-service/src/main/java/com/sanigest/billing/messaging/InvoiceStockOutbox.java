@@ -48,8 +48,12 @@ public class InvoiceStockOutbox {
         return StockMovementEvent.eventIdFor(new Source(SourceType.SALES_INVOICE, invoiceId, null));
     }
 
-    /** Call it within the transaction in which {@code invoice} becomes issued, after the flush. */
-    public void issued(Invoice invoice) {
+    /**
+     * Call it within the transaction in which {@code invoice} becomes issued, after the flush.
+     *
+     * @param allowNegative the company sells what it does not have
+     */
+    public void issued(Invoice invoice, boolean allowNegative) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
             throw new IllegalStateException("Only an issued invoice moves stock");
         }
@@ -61,7 +65,8 @@ public class InvoiceStockOutbox {
             return;
         }
         var event = StockMovementEvent.of(clock.instant(), invoice.getCompanyId(),
-            new Source(SourceType.SALES_INVOICE, invoice.getId(), invoice.getNumber()), Direction.OUT, lines);
+            new Source(SourceType.SALES_INVOICE, invoice.getId(), invoice.getNumber()), Direction.OUT, lines)
+            .allowingNegative(allowNegative);
         append(event, invoice.getId());
     }
 

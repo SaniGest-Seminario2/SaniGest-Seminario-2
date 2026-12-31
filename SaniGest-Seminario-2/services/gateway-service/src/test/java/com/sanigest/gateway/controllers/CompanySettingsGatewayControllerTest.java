@@ -79,7 +79,7 @@ class CompanySettingsGatewayControllerTest {
             "quantityDecimals", 2));
         body.put("fiscal", Map.of("itbisRate", "18.00", "invoicingMode", "UNSET", "enabledReceiptTypes", List.of("B01", "B02")));
         body.put("finance", Map.of("defaultCreditTermDays", 30));
-        body.put("inventory", Map.of("lowStockAlert", true));
+        body.put("inventory", Map.of("lowStockAlert", true, "allowNegativeStock", true));
         body.put("documents", Map.of("invoiceDisplayName", "", "invoiceFooter", "Gracias por su compra.",
             "quotePrefix", "COT-", "receiptPrefix", "REC-", "showContact", true,
             "emailInvoiceOnIssue", true));
@@ -119,6 +119,7 @@ class CompanySettingsGatewayControllerTest {
         assertEquals(List.of("B01", "B02"), request.getFiscal().getEnabledReceiptTypesList());
         assertEquals(30, request.getFinance().getDefaultCreditTermDays());
         assertTrue(request.getInventory().getLowStockAlert());
+        assertTrue(request.getInventory().getAllowNegativeStock());
         assertTrue(request.getDocuments().getShowContact());
         assertEquals("REC-", request.getDocuments().getReceiptPrefix());
     }

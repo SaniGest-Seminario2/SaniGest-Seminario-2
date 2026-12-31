@@ -8,9 +8,10 @@ import java.util.UUID;
  *
  * @param invoicesPerMonth invoices per month that the company's plan includes; 0 = no limit
  * @param issuer           issuing company; {@code null} in a draft
+ * @param allowNegativeStock the company sells what it does not have
  */
 public record UpdateInvoiceCommand(UUID invoiceId, long expectedVersion, InvoiceCommand values, int invoicesPerMonth,
-        InvoiceIssuer issuer) {
+        InvoiceIssuer issuer, boolean allowNegativeStock) {
 
     public UpdateInvoiceCommand {
         Objects.requireNonNull(invoiceId, "invoiceId");
@@ -23,6 +24,12 @@ public record UpdateInvoiceCommand(UUID invoiceId, long expectedVersion, Invoice
 
     public UpdateInvoiceCommand(UUID invoiceId, long expectedVersion, InvoiceCommand values, int invoicesPerMonth) {
         this(invoiceId, expectedVersion, values, invoicesPerMonth, null);
+    }
+
+    /** Without selling what it does not have. */
+    public UpdateInvoiceCommand(UUID invoiceId, long expectedVersion, InvoiceCommand values, int invoicesPerMonth,
+            InvoiceIssuer issuer) {
+        this(invoiceId, expectedVersion, values, invoicesPerMonth, issuer, false);
     }
 
     /** The company's RNC if it invoices electronically; {@code null} with a traditional NCF. */

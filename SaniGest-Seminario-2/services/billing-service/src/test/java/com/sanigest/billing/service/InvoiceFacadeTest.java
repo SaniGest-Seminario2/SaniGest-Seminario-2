@@ -64,7 +64,7 @@ class InvoiceFacadeTest {
 
     private void closedThrough(java.time.LocalDate date) {
         when(permissions.requirePermissionAndInvoiceLimit(anyLong(), any(), any()))
-            .thenReturn(new CompanyPermissionClient.InvoicingTerms(0, new com.sanigest.grpc.company.ClosedMonths(date)));
+            .thenReturn(new CompanyPermissionClient.InvoicingTerms(0, new com.sanigest.grpc.company.ClosedMonths(date), false));
     }
 
     @Test

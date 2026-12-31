@@ -27,15 +27,22 @@ export function requestedByProduct(lines: readonly { productId: string; quantity
 /**
  * Indexes of the lines whose product is not enough to issue, with the available stock. As on the server, each line of
  * the product is marked. A product whose stock is not known yet is not marked: the server decides.
+ *
+ * @param allowNegative the company sells what it does not have: nothing is marked
  */
-export function linesOverStock(lines: readonly { productId: string; quantity: string }[], stocks: StockByProduct) {
-  const requested = requestedByProduct(lines)
+export function linesOverStock(
+  lines: readonly { productId: string; quantity: string }[], stocks: StockByProduct, allowNegative = false,
+) {
   const over: { index: number; available: string }[] = []
+  if (allowNegative) return over
+  const requested = requestedByProduct(lines)
   lines.forEach((line, index) => {
     const available = stocks[line.productId]
     const total = requested.get(line.productId)
     if (available == null || total === undefined) return
-    if (compareQuantities(total, normalizeQuantity(available) ?? '0') > 0) over.push({ index, available })
+    // What is owed (negative stock) is not available: there is none.
+    const left = normalizeQuantity(available) ?? '0'
+    if (compareQuantities(total, left) > 0) over.push({ index, available: left })
   })
   return over
 }

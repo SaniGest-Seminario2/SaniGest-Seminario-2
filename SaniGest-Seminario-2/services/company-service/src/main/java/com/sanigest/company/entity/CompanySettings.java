@@ -51,6 +51,7 @@ public class CompanySettings {
 
     // Inventory
     @Column(name = "low_stock_alert", nullable = false) private boolean lowStockAlert;
+    @Column(name = "allow_negative_stock", nullable = false) private boolean allowNegativeStock;
 
     // Documents
     @Column(name = "invoice_display_name", nullable = false, length = 150) private String invoiceDisplayName;
@@ -115,6 +116,7 @@ public class CompanySettings {
         defaultCreditTermDays = values.finance().defaultCreditTermDays();
 
         lowStockAlert = values.inventory().lowStockAlert();
+        allowNegativeStock = values.inventory().allowNegativeStock();
 
         var d = values.documents();
         invoiceDisplayName = d.invoiceDisplayName();
@@ -134,7 +136,7 @@ public class CompanySettings {
             new CompanySettingsValues.General(language, timezone, fiscalYearStartMonth, quantityDecimals),
             new CompanySettingsValues.Fiscal(itbisRate, invoicingMode, receipts),
             new CompanySettingsValues.Finance(defaultCreditTermDays),
-            new CompanySettingsValues.Inventory(lowStockAlert),
+            new CompanySettingsValues.Inventory(lowStockAlert, allowNegativeStock),
             new CompanySettingsValues.Documents(invoiceDisplayName, invoiceFooter, quotePrefix, receiptPrefix, showContact,
                 emailInvoiceOnIssue));
     }

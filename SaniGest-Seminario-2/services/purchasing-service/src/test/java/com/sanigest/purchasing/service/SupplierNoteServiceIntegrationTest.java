@@ -115,7 +115,7 @@ class SupplierNoteServiceIntegrationTest {
             AddedTaxes taxes, CashPayment settlement, ReceptionLineCommand... returned) {
         return new RegisterSupplierNoteCommand(p.getCompanyId(), p.getId(), reload(p).getVersion(), kind, ncf,
             DATE.plusDays(5), "Mercancía dañada", new BigDecimal(goods), new BigDecimal("0.00"), new BigDecimal(itbis),
-            taxes, List.of(returned), settlement, UUID.randomUUID(), null);
+            taxes, List.of(returned), settlement, UUID.randomUUID(), null, false);
     }
 
     private static AddedTaxes taxes(String selective, String other, String tip) {
@@ -225,7 +225,7 @@ class SupplierNoteServiceIntegrationTest {
         jdbc.update("TRUNCATE outbox_events");
 
         var note = register(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "50.00", "9.00", NO_MONEY,
-            new ReceptionLineCommand(PRODUCT, new BigDecimal("1.5"))).withWarehouse(PRODUCT));
+            new ReceptionLineCommand(PRODUCT, new BigDecimal("1.5"))).withStock(PRODUCT, true));
         assertEquals(PRODUCT, note.getWarehouseId());
         var movement = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).getFirst();
         assertEquals(StockMovementEvent.Direction.OUT, movement.direction());
@@ -301,7 +301,7 @@ class SupplierNoteServiceIntegrationTest {
 
         var stale = new RegisterSupplierNoteCommand(10, purchase.getId(), command.purchaseVersion(),
             SupplierNoteKind.CREDIT, "B0400000002", DATE, "Otra", BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO,
-            AddedTaxes.NONE, List.of(), NO_MONEY, UUID.randomUUID(), null);
+            AddedTaxes.NONE, List.of(), NO_MONEY, UUID.randomUUID(), null, false);
         assertEquals(ErrorCode.ALREADY_EXISTS,
             assertThrows(ServiceException.class, () -> register(stale)).getCode());
     }

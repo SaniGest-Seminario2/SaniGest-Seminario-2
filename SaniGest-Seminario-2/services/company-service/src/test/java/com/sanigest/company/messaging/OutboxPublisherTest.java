@@ -100,6 +100,13 @@ class OutboxPublisherTest {
         when(claims.claimAvailableEvents(anyInt())).thenReturn(Arrays.asList(events)).thenReturn(List.of());
     }
 
+    /** The publisher's thread counts after calling the mock: a {@code verify} that passes does not mean it has counted. */
+    private void awaitOne(String name) {
+        long deadline = System.nanoTime() + java.time.Duration.ofMillis(WAIT).toNanos();
+        while (count(name) < 1 && System.nanoTime() < deadline) Thread.onSpinWait();
+        assertEquals(1.0, count(name));
+    }
+
     private double count(String name) {
         return registry.find(name).counters().stream().mapToDouble(c -> c.count()).sum();
     }
@@ -121,7 +128,7 @@ class OutboxPublisherTest {
         // A DomainEvent is never reserialized (there is no double serialization).
         verify(messaging, never()).publish(anyString(), any(DomainEvent.class));
         verify(messaging, never()).publish(anyString(), anyString(), any(DomainEvent.class));
-        assertEquals(1.0, count(OutboxMetrics.PUBLISH_SUCCESS));
+        awaitOne(OutboxMetrics.PUBLISH_SUCCESS);
     }
 
     // 2
@@ -154,7 +161,7 @@ class OutboxPublisherTest {
         verify(state, timeout(WAIT)).scheduleRetry(event.eventId(), event.claimId(), NOW.plusSeconds(10),
             "KAFKA_RETRIABLE:NetworkException");
         verify(state, never()).markPublished(any(), any());
-        assertEquals(1.0, count(OutboxMetrics.PUBLISH_RETRY));
+        awaitOne(OutboxMetrics.PUBLISH_RETRY);
     }
 
     // 4, 20
@@ -200,7 +207,7 @@ class OutboxPublisherTest {
         publisher().publishAvailableEvents();
 
         verify(state, timeout(WAIT)).markFailed(event.eventId(), event.claimId(), "INVALID_PAYLOAD");
-        assertEquals(1.0, count(OutboxMetrics.PUBLISH_FAILURE));
+        awaitOne(OutboxMetrics.PUBLISH_FAILURE);
     }
 
     // 8
@@ -217,7 +224,7 @@ class OutboxPublisherTest {
         verify(state, never()).scheduleRetry(any(), any(), any(), anyString());
         verify(state, never()).markFailed(any(), any(), anyString());
         verify(state, timeout(WAIT).times(1)).markPublished(any(), any());
-        assertEquals(1.0, count(OutboxMetrics.CLAIM_STALE));
+        awaitOne(OutboxMetrics.CLAIM_STALE);
     }
 
     // 14

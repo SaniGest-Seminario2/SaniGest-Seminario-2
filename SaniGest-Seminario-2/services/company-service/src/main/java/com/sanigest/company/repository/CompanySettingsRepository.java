@@ -19,6 +19,10 @@ public interface CompanySettingsRepository extends JpaRepository<CompanySettings
     @Query("SELECT s FROM CompanySettings s WHERE s.companyId = :companyId")
     Optional<CompanySettings> findByCompanyIdForUpdate(@Param("companyId") Long companyId);
 
+    /** False if it never saved its settings. */
+    @Query("SELECT COUNT(s) > 0 FROM CompanySettings s WHERE s.companyId = :companyId AND s.allowNegativeStock")
+    boolean allowsNegativeStock(@Param("companyId") Long companyId);
+
     /** Language of the company's emails; the default one if it never saved its settings. */
     default String languageOf(Long companyId) {
         return findById(companyId).map(CompanySettings::getLanguage).orElse(CompanySettingsValues.DEFAULT_LANGUAGE);

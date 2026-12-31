@@ -42,7 +42,8 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
 
     public record Finance(int defaultCreditTermDays) {}
 
-    public record Inventory(boolean lowStockAlert) {}
+    /** {@code allowNegativeStock}: selling more than there is leaves the stock below zero instead of being rejected. */
+    public record Inventory(boolean lowStockAlert, boolean allowNegativeStock) {}
 
     /**
      * Empty {@code invoiceDisplayName} = the trade name is used. {@code emailInvoiceOnIssue}: Billing Service emails the
@@ -61,7 +62,7 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
             new General(DEFAULT_LANGUAGE, DEFAULT_TIMEZONE, 1, 2),
             new Fiscal(new BigDecimal("18"), InvoicingMode.UNSET, List.of()),
             new Finance(30),
-            new Inventory(true),
+            new Inventory(true, false),
             new Documents(companyName == null ? "" : companyName, "Gracias por su compra.", "COT-", "REC-", true, false));
     }
 

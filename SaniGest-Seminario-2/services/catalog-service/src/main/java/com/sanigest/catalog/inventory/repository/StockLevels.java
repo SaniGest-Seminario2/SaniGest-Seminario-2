@@ -183,9 +183,9 @@ public class StockLevels {
     /** Same rule as {@link StockStatus#of}. */
     private static String condition(StockStatus status) {
         return switch (status) {
-            case OUT_OF_STOCK -> "l.on_hand = 0";
-            case LOW -> "l.on_hand <> 0 AND l.on_hand < COALESCE(l.min_stock, 0)";
-            case AT_MINIMUM -> "l.on_hand <> 0 AND l.on_hand = COALESCE(l.min_stock, 0)";
+            case OUT_OF_STOCK -> "l.on_hand <= 0";
+            case LOW -> "l.on_hand > 0 AND l.on_hand < COALESCE(l.min_stock, 0)";
+            case AT_MINIMUM -> "l.on_hand > 0 AND l.on_hand = COALESCE(l.min_stock, 0)";
             case AVAILABLE -> "l.on_hand > COALESCE(l.min_stock, 0)";
         };
     }
@@ -195,6 +195,12 @@ public class StockLevels {
             ProductUnit.valueOf(rs.getString("unit")), rs.getObject("warehouse_id", UUID.class),
             rs.getBigDecimal("on_hand"), rs.getBigDecimal("reserved"), rs.getBigDecimal("min_stock"),
             rs.getBigDecimal("max_stock"), rs.getString("location"), rs.getLong("version"));
+    }
+
+    /** Also if the warehouses add up to zero: one can owe what another has. */
+    public boolean hasUnits(UUID productId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM stock_levels WHERE product_id = :productId AND on_hand <> 0)")
+            .param("productId", productId).query(Boolean.class).single();
     }
 
     public void delete(long companyId, UUID productId) {

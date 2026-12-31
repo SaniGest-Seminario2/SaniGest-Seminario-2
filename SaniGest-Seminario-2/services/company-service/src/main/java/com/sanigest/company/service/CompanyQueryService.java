@@ -12,6 +12,7 @@ import com.sanigest.company.enums.SubscriptionPlan;
 import com.sanigest.company.policy.CompanyRolePermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
+import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.company.repository.MonthClosingRepository;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
@@ -46,13 +47,16 @@ public class CompanyQueryService {
     private final CompanyMembershipRepository memberships;
     private final CompanyAuthorizationService authorization;
     private final MonthClosingRepository closings;
+    private final CompanySettingsRepository settings;
 
     public CompanyQueryService(CompanyRepository companies, CompanyMembershipRepository memberships,
-            CompanyAuthorizationService authorization, MonthClosingRepository closings) {
+            CompanyAuthorizationService authorization, MonthClosingRepository closings,
+            CompanySettingsRepository settings) {
         this.companies = companies;
         this.memberships = memberships;
         this.authorization = authorization;
         this.closings = closings;
+        this.settings = settings;
     }
 
     /** Company visible to an ACTIVE member with {@code COMPANY_READ}. */
@@ -116,7 +120,8 @@ public class CompanyQueryService {
         }
         return new PermissionCheck(access.map(CompanyAccess::role).orElse(null), decisions,
             access.map(CompanyAccess::plan).map(SubscriptionPlan::maxInvoicesPerMonth).orElse(0),
-            access.flatMap(a -> closings.closedThrough(companyId)).orElse(null));
+            access.flatMap(a -> closings.closedThrough(companyId)).orElse(null),
+            access.isPresent() && settings.allowsNegativeStock(companyId));
     }
 
     private static void requireIds(Long companyId, UUID userId) {

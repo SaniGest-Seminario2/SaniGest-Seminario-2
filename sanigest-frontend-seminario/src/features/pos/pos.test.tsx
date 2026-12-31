@@ -117,6 +117,7 @@ describe('sale rules', () => {
     expect(problems('2')).toBeNull()
     expect(problems('3')).toBe('Existencias insuficientes: disponibles 2')
     expect(problems('3', null)).toBeNull()
+    expect(lineProblems([{ product: { ...product, currentStock: '2' }, quantity: '3' }], 2, true)).toEqual([null])
     expect([problems('0'), problems(''), problems('1.234')].every((p) => p !== null)).toBe(true)
   })
 

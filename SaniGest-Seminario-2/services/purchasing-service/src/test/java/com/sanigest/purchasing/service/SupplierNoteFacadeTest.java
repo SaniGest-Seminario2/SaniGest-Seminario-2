@@ -37,7 +37,7 @@ class SupplierNoteFacadeTest {
     private static final RegisterSupplierNoteCommand COMMAND = new RegisterSupplierNoteCommand(10, ID, 0,
         SupplierNoteKind.CREDIT, "B0400000001", TODAY, "Dañada", BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO,
         AddedTaxes.NONE,
-        List.of(), new CashPayment(null, null, null), ID, null);
+        List.of(), new CashPayment(null, null, null), ID, null, false);
 
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
@@ -62,7 +62,7 @@ class SupplierNoteFacadeTest {
 
     private void granted(LocalDate closedThrough, String... names) {
         when(permissions.grant(anyLong(), any(), any())).thenReturn(
-            new CompanyPermissionClient.Grant(Set.of(names), new ClosedMonths(closedThrough)));
+            new CompanyPermissionClient.Grant(Set.of(names), new ClosedMonths(closedThrough), false));
     }
 
     private void denied() {
