@@ -5,7 +5,7 @@ import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel } from '@/shared/components/ListPanel'
 import { translator } from '@/shared/i18n'
-import { formatDate } from '@/shared/lib/formatDate'
+import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { compareQuantities, formatQuantity } from '@/shared/lib/quantity'
 import { Alert, Badge, Button, type Column } from '@/shared/ui'
@@ -16,6 +16,7 @@ import {
 } from './model/types'
 import { RevalueStockModal } from './RevalueStockModal'
 import { DocumentLink } from './StockHistory'
+import styles from './StockKardex.module.css'
 
 const t = translator('products')
 const common = translator('common')
@@ -25,14 +26,16 @@ const inventory = translator('inventory')
 const PAGE_SIZE = 20
 const EMPTY = '—'
 const money = (value: string | null) => (value === null ? EMPTY : formatMoney(value))
+const amount = (value: string | null) => <span className={styles.nowrap}>{money(value)}</span>
 const units = (value: string) => formatQuantity(value.replace('-', ''))
 
-function MovementCell({ entry: e }: { entry: KardexEntry }) {
+function MovementCell({ entry: e, warehouse }: { entry: KardexEntry; warehouse: string | null }) {
   return (
     <>
       {STOCK_MOVEMENT_LABELS[e.kind]}{e.partNumber && ` · ${e.partNumber}`}{e.notes && ` — ${e.notes}`}
       {e.missing !== null && <> <Badge tone="warning">{t('missingStock', { quantity: formatQuantity(e.missing) })}</Badge></>}
       {e.costDifference !== null && <> <Badge tone="info">{t('costDifference', { amount: formatMoney(e.costDifference) })}</Badge></>}
+      {warehouse && <span className={styles.warehouse}>{warehouse}</span>}
     </>
   )
 }
@@ -43,11 +46,11 @@ const QUANTITIES: readonly Column<KardexEntry>[] = [
   { key: 'balance', header: t('stock'), align: 'end', render: (e) => formatQuantity(e.balance.quantity) },
 ]
 const COSTS: readonly Column<KardexEntry>[] = [
-  { key: 'unitCost', header: t('unitCost'), align: 'end', render: (e) => money(e.unitCost) },
-  { key: 'value', header: t('kardexValue'), align: 'end', render: (e) => money(e.value) },
+  { key: 'unitCost', header: t('unitCost'), align: 'end', render: (e) => amount(e.unitCost) },
+  { key: 'value', header: t('kardexValue'), align: 'end', render: (e) => amount(e.value) },
 ]
 const BALANCE_VALUE: Column<KardexEntry> = {
-  key: 'balanceValue', header: t('stockValue'), align: 'end', render: (e) => money(e.balance.value),
+  key: 'balanceValue', header: t('stockValue'), align: 'end', render: (e) => amount(e.balance.value),
 }
 
 /** What went in and out by date of the document, with its cost, and what there was before and after. */
@@ -81,10 +84,9 @@ export function StockKardex({ product }: { product: ProductDetail }) {
   // The average is of the whole company: a warehouse has units, not a value of its own.
   const showValue = canSeeCosts && !warehouseId
   const columns: readonly Column<KardexEntry>[] = [
-    { key: 'date', header: doc('date'), render: (e) => formatDate(e.date) },
-    { key: 'kind', header: t('movement'), render: (e) => <MovementCell entry={e} /> },
-    { key: 'document', header: t('document'), render: (e) => <DocumentLink movement={e} /> },
-    ...(several ? [{ key: 'warehouse', header: inventory('warehouse'), render: (e: KardexEntry) => nameOf(e.warehouseId) ?? EMPTY }] : []),
+    { key: 'date', header: doc('date'), render: (e) => <span className={styles.nowrap}>{formatBusinessDate(e.date)}</span> },
+    { key: 'kind', header: t('movement'), render: (e) => <MovementCell entry={e} warehouse={several ? nameOf(e.warehouseId) ?? null : null} /> },
+    { key: 'document', header: t('document'), render: (e) => <span className={styles.nowrap}><DocumentLink movement={e} /></span> },
     ...QUANTITIES,
     ...(canSeeCosts ? COSTS : []),
     ...(showValue ? [BALANCE_VALUE] : []),

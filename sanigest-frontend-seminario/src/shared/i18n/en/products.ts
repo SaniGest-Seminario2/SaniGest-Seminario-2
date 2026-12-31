@@ -163,7 +163,7 @@ export default {
   kardexOut: 'Out',
   unitCost: 'Unit cost',
   kardexValue: 'Value',
-  stockValue: 'Stock value',
+  stockValue: 'Total value',
   costDifference: 'Cost difference: {{amount}}',
   allMovements: 'All movements',
   kardex: 'Kardex',

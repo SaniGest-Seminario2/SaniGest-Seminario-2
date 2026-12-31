@@ -74,10 +74,10 @@ it('shows what came in and went out, with its cost and its balance', async () =>
   ])
   await screen.findByRole('cell', { name: 'Venta facturada' })
   expect(headers(await table())).toEqual(
-    ['Fecha', 'Movimiento', 'Documento', 'Entrada', 'Salida', 'Existencias', 'Costo unitario', 'Valor', 'Valor de existencias'])
-  expect(cells(await table()).map((row) => row.slice(1))).toEqual([
-    ['Venta facturada', 'FAC-000001', '—', '1', '2', 'RD$ 33.33', 'RD$ -33.33', 'RD$ 66.67'],
-    ['Compra recibida · RCP-000001 Diferencia de costo: RD$ -5.00', 'CMP-000001', '1,000', '—', '1,002', 'RD$ 40.00', 'RD$ 40,000.00', 'RD$ 40,066.67'],
+    ['Fecha', 'Movimiento', 'Documento', 'Entrada', 'Salida', 'Existencias', 'Costo unitario', 'Valor', 'Valor total'])
+  expect(cells(await table())).toEqual([
+    ['02/03/2026', 'Venta facturada', 'FAC-000001', '—', '1', '2', 'RD$ 33.33', 'RD$ -33.33', 'RD$ 66.67'],
+    ['02/03/2026', 'Compra recibida · RCP-000001 Diferencia de costo: RD$ -5.00', 'CMP-000001', '1,000', '—', '1,002', 'RD$ 40.00', 'RD$ 40,000.00', 'RD$ 40,066.67'],
   ])
   expect(screen.getByRole('link', { name: 'FAC-000001' }).getAttribute('href')).toBe('/invoices/f1')
   for (const [label, value] of [['Existencia anterior', '3'], ['Existencia final', '2'], ['Valor anterior', 'RD$ 100.00'], ['Valor final', 'RD$ 66.67']]) {
