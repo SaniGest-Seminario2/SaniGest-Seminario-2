@@ -7,6 +7,7 @@ import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
 import com.sanigest.outbox.OutboxMessage;
 import com.sanigest.outbox.OutboxWriter;
+import com.sanigest.validation.Languages;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -53,7 +54,9 @@ public class InvoiceMailOutbox {
             sender.email(), oneLine(sender.invoiceFooter()), sender.taxId(), electronic == null ? null
                 : new InvoiceIssuedEvent.Electronic(electronic.getSecurityCode(), electronic.getQrUrl(),
                     electronic.getSignedAt(), electronic.isSimulated()),
-            invoice.getTaxes().added().signum() == 0 ? null : amount(invoice.getTaxes().added()));
+            invoice.getTaxes().added().signum() == 0 ? null : amount(invoice.getTaxes().added()),
+            // A tax document speaks the language of the tax authority.
+            invoice.getNcf() == null ? sender.language() : Languages.SPANISH);
         var event = InvoiceIssuedEvent.of(clock.instant(), data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             InvoiceIssuedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));

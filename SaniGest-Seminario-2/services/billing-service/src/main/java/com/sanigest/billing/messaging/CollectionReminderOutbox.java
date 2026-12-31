@@ -37,7 +37,8 @@ public class CollectionReminderOutbox {
         var first = documents.getFirst();
         var event = CollectionReminderEvent.of(clock.instant(), new CollectionReminderEvent.Data(invoiceId,
             first.getCompanyId(), today.toString(), first.getCustomerName(), mailing.recipientEmail(), sender.companyName(),
-            sender.email(), sender.taxId(), documents.stream().map(CollectionReminderOutbox::document).toList(), amount(total)));
+            sender.email(), sender.taxId(), documents.stream().map(CollectionReminderOutbox::document).toList(), amount(total),
+            sender.language()));
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             CollectionReminderEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
     }

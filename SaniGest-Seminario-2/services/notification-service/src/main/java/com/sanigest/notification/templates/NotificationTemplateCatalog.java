@@ -11,11 +11,13 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import com.sanigest.notification.dtos.TemplateIdentifier;
 import com.sanigest.notification.handlers.CollectionReminderEventHandler;
 import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
 import com.sanigest.notification.handlers.InvoiceIssuedEventHandler;
 import com.sanigest.notification.handlers.SubscriptionNoticeEventHandler;
+import com.sanigest.validation.Languages;
 
 /**
  * Closed catalog of templates: which template corresponds to each {@link NotificationType}, with which versions,
@@ -33,13 +35,17 @@ import com.sanigest.notification.handlers.SubscriptionNoticeEventHandler;
  * <p>
  * <b>Language</b>: the requested locale's language is looked up ({@code es-DO → es}, {@code en-US → en}). If the
  * template does not exist in that language, its default language is used (today {@code es} for all of them). The
- * effective locale keeps the requested region when the language matches ({@code es-DO}), to format dates. What a
- * company's customer receives (invoice and payment reminder) only exists in Spanish.
+ * effective locale keeps the requested region when the language matches ({@code es-DO}), to format dates. Every template
+ * exists in all the languages of the application ({@link Languages#SUPPORTED}).
  */
 public class NotificationTemplateCatalog {
 
     /** Root of the templates in the classpath. */
     public static final String ROOT = "templates/notifications/";
+
+    /** {@code es}, {@code en}: a new language of the application needs its templates to start. */
+    private static final Set<String> LANGUAGES = Languages.SUPPORTED.stream()
+        .map(tag -> Locale.forLanguageTag(tag).getLanguage()).collect(Collectors.toUnmodifiableSet());
 
     /** Variables of {@code company-invitation} v1 (all required, all text). */
     public static final Set<String> COMPANY_INVITATION_VARIABLES = Set.of(
@@ -108,16 +114,16 @@ public class NotificationTemplateCatalog {
     public NotificationTemplateCatalog() {
         this(Map.of(
             NotificationType.COMPANY_INVITATION, new Definition(NotificationType.COMPANY_INVITATION,
-                CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es", "en"), "es", COMPANY_INVITATION_VARIABLES,
+                CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), LANGUAGES, "es", COMPANY_INVITATION_VARIABLES,
                 Set.of()),
             NotificationType.INVOICE_ISSUED, new Definition(NotificationType.INVOICE_ISSUED,
-                InvoiceIssuedEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", INVOICE_ISSUED_VARIABLES,
+                InvoiceIssuedEventHandler.TEMPLATE_KEY, Set.of(1), LANGUAGES, "es", INVOICE_ISSUED_VARIABLES,
                 INVOICE_ISSUED_OPTIONAL),
             NotificationType.SUBSCRIPTION_NOTICE, new Definition(NotificationType.SUBSCRIPTION_NOTICE,
-                SubscriptionNoticeEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es", "en"), "es", SUBSCRIPTION_NOTICE_VARIABLES,
+                SubscriptionNoticeEventHandler.TEMPLATE_KEY, Set.of(1), LANGUAGES, "es", SUBSCRIPTION_NOTICE_VARIABLES,
                 SUBSCRIPTION_NOTICE_OPTIONAL),
             NotificationType.COLLECTION_REMINDER, new Definition(NotificationType.COLLECTION_REMINDER,
-                CollectionReminderEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", COLLECTION_REMINDER_VARIABLES,
+                CollectionReminderEventHandler.TEMPLATE_KEY, Set.of(1), LANGUAGES, "es", COLLECTION_REMINDER_VARIABLES,
                 COLLECTION_REMINDER_OPTIONAL)));
     }
 

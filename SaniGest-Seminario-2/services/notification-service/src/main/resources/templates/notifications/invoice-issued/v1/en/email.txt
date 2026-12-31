@@ -1,0 +1,32 @@
+/*[- invoice-issued v1 (en), plain text version. TEXT mode: no HTML escaping (it is not HTML).
+      Variables: applicationName, companyName, customerName, invoiceNumber, fiscalReceipt, issueDate, paymentTerms,
+      subtotal, discount, itbis, total, contact, footer. Optional: issuerTaxId, addedTaxes, testNotice, securityCode,
+      signedAt, qrUrl. -]*/Invoice [(${invoiceNumber})] from [(${companyName})][# th:if="${issuerTaxId}"] ([(${issuerTaxId})])[/][# th:if="${testNotice}"]
+
+[(${testNotice})][/]
+
+Hello [(${customerName})],
+
+[(${companyName})] has issued you invoice [(${invoiceNumber})].
+
+Tax receipt: [(${fiscalReceipt})]
+Issue date: [(${issueDate})]
+Payment terms: [(${paymentTerms})]
+
+Subtotal: [(${subtotal})]
+Discount: [(${discount})]
+ITBIS:    [(${itbis})][# th:if="${addedTaxes}"]
+Tip and other taxes: [(${addedTaxes})][/]
+Total:    [(${total})]
+[# th:if="${qrUrl}"]
+Verify with the DGII: [(${qrUrl})]
+[# th:if="${securityCode}"]Security code: [(${securityCode})]
+[/][# th:if="${signedAt}"]Signature date: [(${signedAt})]
+[/][/]
+[(${contact})]
+
+[(${footer})]
+
+--
+Sent by [(${applicationName})] on behalf of [(${companyName})].
+This is an automatic message; please do not reply to this email.

@@ -463,6 +463,7 @@ message InvoiceSenderResponse {
   string receipt_prefix = 15;                 // documents.receipt_prefix
   repeated string enabled_receipt_types = 16; // fiscal.enabled_receipt_types
   bool show_contact = 17;                     // documents.show_contact
+  string language = 18;                       // general.language: what its customers receive goes in it
 }
 
 message CompanySettingsResponse {

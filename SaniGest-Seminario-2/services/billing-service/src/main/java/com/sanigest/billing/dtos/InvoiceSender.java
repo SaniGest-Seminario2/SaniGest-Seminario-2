@@ -16,13 +16,15 @@ import java.util.Set;
  * @param electronicInvoicing whether the company's invoicing mode is electronic
  * @param details           legal name, address and email; {@code null} if unknown
  * @param receiptSeries     traditional series ({@code B01}...) of the receipts it issues; empty, all
+ * @param language          the company's, to write to its customers; {@code null} if unknown
  */
 public record InvoiceSender(String companyName, String email, boolean emailOnIssue, String invoiceFooter,
-        String taxId, boolean electronicInvoicing, IssuerDetails details, Set<String> receiptSeries) {
+        String taxId, boolean electronicInvoicing, IssuerDetails details, Set<String> receiptSeries,
+        String language) {
 
     public InvoiceSender(String companyName, String email, boolean emailOnIssue, String invoiceFooter, String taxId,
             boolean electronicInvoicing) {
-        this(companyName, email, emailOnIssue, invoiceFooter, taxId, electronicInvoicing, null, Set.of());
+        this(companyName, email, emailOnIssue, invoiceFooter, taxId, electronicInvoicing, null, Set.of(), null);
     }
 
     public InvoiceSender(String companyName, String email, boolean emailOnIssue, String invoiceFooter) {

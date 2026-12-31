@@ -9,6 +9,7 @@ import com.sanigest.grpc.customer.CustomerAutomationClient;
 import io.grpc.StatusRuntimeException;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -37,7 +38,7 @@ public class ReminderDirectoryClient {
         try {
             var sender = companies.getReminderSender(GetReminderSenderRequest.newBuilder().setCompanyId(companyId).build());
             return sender.getAllowed() ? Optional.of(new InvoiceSender(sender.getDisplayName(), blankToNull(sender.getEmail()),
-                false, null, blankToNull(sender.getTaxId()), false)) : Optional.empty();
+                false, null, blankToNull(sender.getTaxId()), false, null, Set.of(), blankToNull(sender.getLanguage()))) : Optional.empty();
         } catch (StatusRuntimeException e) {
             throw RemoteErrors.translate(e.getStatus(), "companies");
         }

@@ -68,7 +68,7 @@ public class InvoiceSenderClient {
                 new IssuerDetails(blankToNull(response.getLegalName()), blankToNull(response.getAddress()),
                     blankToNull(response.getMunicipality()), blankToNull(response.getProvince()),
                     response.getShowContact() ? blankToNull(response.getEmail()) : null),
-                Set.copyOf(response.getEnabledReceiptTypesList()));
+                Set.copyOf(response.getEnabledReceiptTypesList()), blankToNull(response.getLanguage()));
     }
 
     private InvoiceSenderResponse response(long companyId, String authorization) {

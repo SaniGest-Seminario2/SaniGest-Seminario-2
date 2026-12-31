@@ -630,6 +630,7 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(0, defaults.getEnabledReceiptTypesCount(), "empty: all");
         assertTrue(defaults.getCollectionReminders());
         assertTrue(defaults.getBankReconciliation());
+        assertEquals("es-DO", defaults.getLanguage());
 
         call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
             .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol").setInvoiceFooter("Gracias")

@@ -30,7 +30,7 @@ import { OPEN_ORIGIN, MOCK_ORIGIN_HINT, ATTACH, REPLACE, FILE_LABEL, NO_SUPPORT,
 const t = translator('movements')
 const common = translator('common')
 const doc = translator('documents')
-/** What is seen and also printed: on paper, always in Spanish. */
+/** What is seen and also printed: on paper, in the company's language. */
 function usePrintedTexts() {
   return { t: usePrintTranslator('movements'), doc: usePrintTranslator('documents') }
 }

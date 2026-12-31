@@ -32,6 +32,9 @@ export function DocumentHeader({ title, name, taxId, details }: HeaderProps) {
   )
 }
 
+/** Of an invoice or a credit note: it is printed in the language of the tax authority. */
+type Printed = { taxDocument?: boolean }
+
 type DocumentLine = Omit<InvoiceLine, 'productId'>
 
 const lineColumns = (doc: DocumentTranslator): readonly Column<DocumentLine>[] => [
@@ -44,8 +47,8 @@ const lineColumns = (doc: DocumentTranslator): readonly Column<DocumentLine>[] =
   { key: 'total', header: doc('total'), align: 'end', render: (l) => formatMoney(l.total) },
 ]
 
-export function DocumentLines({ lines, caption }: { lines: readonly DocumentLine[]; caption?: string }) {
-  const doc = usePrintTranslator('documents')
+export function DocumentLines({ lines, caption, taxDocument }: Printed & { lines: readonly DocumentLine[]; caption?: string }) {
+  const doc = usePrintTranslator('documents', { taxDocument })
   return (
     <div className={styles.lines}>
       <DataTable caption={caption ?? doc('items')} columns={lineColumns(doc)} rows={lines} rowKey={(l) => String(lines.indexOf(l))} />
@@ -53,10 +56,10 @@ export function DocumentLines({ lines, caption }: { lines: readonly DocumentLine
   )
 }
 
-type TotalsProps = { lines: readonly TaxedLine[]; totals: Amounts; taxes?: AddedTaxes; totalLabel: string }
+type TotalsProps = Printed & { lines: readonly TaxedLine[]; totals: Amounts; taxes?: AddedTaxes; totalLabel: string }
 
-export function DocumentTotals({ lines, totals, taxes, totalLabel }: TotalsProps) {
-  const doc = usePrintTranslator('documents')
+export function DocumentTotals({ lines, totals, taxes, totalLabel, taxDocument }: TotalsProps) {
+  const doc = usePrintTranslator('documents', { taxDocument })
   const rows = [
     { label: doc('grossSubtotal'), amount: totals.subtotal }, { label: doc('discount'), amount: totals.discount },
     ...taxBreakdown(lines, doc), { label: 'ITBIS', amount: totals.itbis },

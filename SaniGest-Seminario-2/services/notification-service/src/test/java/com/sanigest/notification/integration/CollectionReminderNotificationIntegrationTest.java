@@ -64,9 +64,14 @@ class CollectionReminderNotificationIntegrationTest {
     }
 
     private static CollectionReminderEvent event(String companyEmail, String taxId, String total, List<Document> documents) {
+        return event(companyEmail, taxId, total, documents, null);
+    }
+
+    private static CollectionReminderEvent event(String companyEmail, String taxId, String total, List<Document> documents,
+            String language) {
         return CollectionReminderEvent.of(Instant.parse("2027-01-25T14:00:00Z"), new CollectionReminderEvent.Data(
             UUID.randomUUID(), 42, "2027-01-25", "Comercial Duarte SRL", "Compras@Duarte.example", "Ferretería <Central>",
-            companyEmail, taxId, documents, total));
+            companyEmail, taxId, documents, total, language));
     }
 
     private InboxProcessingResult deliver(String json) {
@@ -116,6 +121,43 @@ class CollectionReminderNotificationIntegrationTest {
     }
 
     @Test
+    void aCompanyThatWorksInEnglishWritesEverythingInEnglish() {
+        var email = delivered(event("Ventas@central.example", "131000009", "1180.50", List.of(OVERDUE, CURRENT), "en-US"));
+
+        assertEquals("Payment reminder from Ferretería <Central>", email.subject());
+        assertEquals("""
+            Payment reminder from Ferretería <Central> (RNC 131-00000-9)
+
+            Hello Comercial Duarte SRL,
+
+            Ferretería <Central> reminds you that you have 2 outstanding payments.
+
+            A <1> · was due on 10/12/2026 · RD$ 1,000.00
+            FAC-000007 · due on 25/01/2027 · RD$ 180.50
+
+            Total: RD$ 1,180.50
+
+            If you have already paid or have any questions, reply to this email or write to ventas@central.example.
+
+            --
+            Sent by SaniGest on behalf of Ferretería <Central>.
+            """, email.textBody().replace("\r\n", "\n"));
+        assertTrue(email.htmlBody().contains("<html lang=\"en\">"));
+        assertTrue(delivered(event(null, null, "1000.00", List.of(OVERDUE), "en-US")).textBody()
+            .contains("reminds you that you have an overdue payment."));
+    }
+
+    @Test
+    void withoutALanguageTheEmailIsTheSameAsInSpanish() {
+        var before = delivered(event(null, null, "1000.00", List.of(OVERDUE)));
+        var spanish = delivered(event(null, null, "1000.00", List.of(OVERDUE), "es-DO"));
+        assertEquals(List.of(before.subject(), before.textBody(), before.htmlBody()),
+            List.of(spanish.subject(), spanish.textBody(), spanish.htmlBody()));
+        String json = JSON.writeValueAsString(event(null, null, "1000.00", List.of(OVERDUE)));
+        assertEquals(validator.validate(json, null).fingerprint(), validator.validate(json.replace(",\"language\":null", ""), null).fingerprint());
+    }
+
+    @Test
     void withoutCompanyEmailItDoesNotInviteToReply() {
         var email = delivered(event(null, null, "1000.00", List.of(OVERDUE)));
         assertTrue(email.textBody().contains("le recuerda que tiene un pago vencido."));
@@ -137,6 +179,7 @@ class CollectionReminderNotificationIntegrationTest {
         assertEquals("INVALID_DATE", code(json.replace("2026-12-10", "2026-13-10")));
         assertEquals("INVALID_DOCUMENT_NUMBER", code(json.replace("A <1>", " ")));
         assertEquals("INVALID_RECIPIENT", code(json.replace("Compras@Duarte.example", "compras")));
+        assertEquals("INVALID_FIELD:data.language", code(json.replace("\"language\":null", "\"language\":\"../en\"")));
         assertEquals("INVALID_DOCUMENTS", code(json.replaceAll("\"documents\":\\[.*?]", "\"documents\":[]")));
         assertEquals("UNSUPPORTED_EVENT_VERSION", code(json.replace("\"eventVersion\":1", "\"eventVersion\":2")));
     }

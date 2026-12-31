@@ -3,6 +3,7 @@ package com.sanigest.validation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,13 @@ class LanguageTextsTest {
         assertEquals("Pineapple", texts.text("en-US", "fruit_PINEAPPLE"));
         assertThrows(IllegalStateException.class, () -> texts.text("fr-FR", "fruit_APPLE"));
         assertThrows(IllegalStateException.class, () -> texts.text("es-DO", "fruit_PEAR"));
+    }
+
+    @Test
+    void putsTheDataInItsPlaceWithoutReadingItAgain() {
+        assertEquals("Hello {count} $1: 3 fruits", texts.text("en-US", "greeting", Map.of("name", "{count} $1", "count", "3")));
+        assertThrows(IllegalStateException.class, () -> texts.text("en-US", "greeting", Map.of("name", "Ana")));
+        assertThrows(IllegalStateException.class, () -> LanguageTexts.load("otherdata"));
     }
 
     @Test

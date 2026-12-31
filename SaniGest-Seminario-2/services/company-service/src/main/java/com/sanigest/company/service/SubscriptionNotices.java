@@ -8,7 +8,7 @@ import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.contract.company.event.SubscriptionNoticeEvent;
 import com.sanigest.contract.company.event.SubscriptionNoticeEvent.Kind;
-import com.sanigest.validation.Languages;
+import com.sanigest.validation.LanguageTexts;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -28,8 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class SubscriptionNotices {
 
-    /** The gateway's reasons arrive in Spanish. One that is not here is sent as is. */
-    private static final Map<String, String> ENGLISH_REASONS = Map.of("Fondos insuficientes", "Insufficient funds");
+    private static final LanguageTexts TEXTS = LanguageTexts.load("subscriptions");
 
     private final CompanyRepository companies;
     private final CompanySettingsRepository settings;
@@ -80,11 +79,10 @@ public class SubscriptionNotices {
             return;
         }
         String language = settings.languageOf(company);
-        boolean english = Languages.ENGLISH.equals(language);
         // The card goes along with the amount: in expiries there is neither.
         append(new SubscriptionNoticeEvent.Data(company.getId(), kind, company.getName(), company.getEmail(), plan.name(),
-            date, amount == null ? null : amount.toPlainString(), amount == null ? null : card(s, english),
-            english && reason != null ? ENGLISH_REASONS.getOrDefault(reason, reason) : reason, null, null, language), now);
+            date, amount == null ? null : amount.toPlainString(), amount == null ? null : card(s, language),
+            reason(reason, language), null, null, language), now);
     }
 
     private void append(SubscriptionNoticeEvent.Data data, Instant now) {
@@ -93,8 +91,13 @@ public class SubscriptionNotices {
             event.aggregateId(), topic, event.aggregateId(), event));
     }
 
-    private static String card(CompanySubscription s, boolean english) {
+    private static String card(CompanySubscription s, String language) {
         return s.getCardLast4() == null ? null
-            : s.getCardBrand() + (english ? " ending in " : " terminada en ") + s.getCardLast4();
+            : TEXTS.text(language, "card", Map.of("brand", s.getCardBrand(), "last4", s.getCardLast4()));
+    }
+
+    /** A reason that is not in the texts is sent as the provider wrote it. */
+    private static String reason(String reason, String language) {
+        return TEXTS.everyLanguage("insufficientFunds").contains(reason) ? TEXTS.text(language, "insufficientFunds") : reason;
     }
 }

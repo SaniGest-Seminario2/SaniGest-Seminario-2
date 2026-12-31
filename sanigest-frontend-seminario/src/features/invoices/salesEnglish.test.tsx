@@ -79,12 +79,19 @@ it.each([
   expect(leftInSpanish()).toEqual([])
 })
 
-it("the quote's printed header stays in Spanish and does not count as untranslated text", async () => {
+it("the quote is printed in the company's language, header included", async () => {
   open(quotePath(mockQuoteId(1, 1)))
   // The header only renders once the company has loaded, after the rest of the page.
   const issuer = await screen.findByRole('group', { name: 'Emisor' })
-  expect(within(issuer).getByText('Cotización')).toBeTruthy()
+  const totals = () => screen.getByRole('main').querySelector('dl:last-of-type')?.textContent
+  expect(within(issuer).getByText('Quote')).toBeTruthy()
+  expect(totals()).toContain('Quote total')
   expect(leftInSpanish()).toEqual([])
+
+  window.dispatchEvent(new Event('beforeprint'))
+  expect(within(issuer).getByText('Cotización')).toBeTruthy()
+  expect(totals()).toContain('Total de la cotización')
+  window.dispatchEvent(new Event('afterprint'))
 })
 
 it('the invoice is shown in English and printed in Spanish', async () => {

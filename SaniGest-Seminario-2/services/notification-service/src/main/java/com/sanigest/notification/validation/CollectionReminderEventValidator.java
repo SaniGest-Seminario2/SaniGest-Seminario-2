@@ -73,6 +73,7 @@ public class CollectionReminderEventValidator implements IncomingEventValidator 
         String companyEmail = optional(data, "companyEmail", 1000, eventId);
         String companyTaxId = optional(data, "companyTaxId", 11, eventId);
         String total = text(data, "total", 20, eventId);
+        String language = EventValidator.language(data, eventId);
         var documents = documents(data, eventId);
 
         var canonical = new ArrayList<>(List.of(eventId.toString(), eventType, Integer.toString(eventVersion),
@@ -80,6 +81,7 @@ public class CollectionReminderEventValidator implements IncomingEventValidator 
             customerName, recipientEmail, companyName, companyEmail == null ? "" : companyEmail,
             companyTaxId == null ? "" : companyTaxId, total));
         documents.forEach(d -> canonical.addAll(List.of(d.number(), d.dueDate(), d.balance())));
+        if (language != null) canonical.add("language=" + language);
         String fingerprint = EventFingerprint.of(FINGERPRINT_LABEL, canonical);
         var identified = new InvalidEventException.Identified(eventId, eventType, eventVersion, occurredAt, SOURCE_SERVICE,
             aggregateType, aggregateId, fingerprint);
@@ -100,7 +102,7 @@ public class CollectionReminderEventValidator implements IncomingEventValidator 
 
         var event = new CollectionReminderEvent(eventId, eventType, eventVersion, occurredAt, aggregateType, aggregateId,
             new CollectionReminderEvent.Data(invoiceId, companyId, sentOn, customerName, recipientEmail, companyName,
-                companyEmail, companyTaxId, documents, total));
+                companyEmail, companyTaxId, documents, total, language));
         return new ValidatedEvent(eventId, eventType, eventVersion, occurredAt, SOURCE_SERVICE, aggregateType, aggregateId,
             fingerprint, event);
     }

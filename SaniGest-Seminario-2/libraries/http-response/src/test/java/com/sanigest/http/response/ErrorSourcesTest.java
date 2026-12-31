@@ -46,10 +46,10 @@ class ErrorSourcesTest {
     private static final Pattern CODED = Pattern.compile("(?:[^\\s:]*: )?[a-z][a-zA-Z0-9]+(?:\\(\\w+=.*\\))?");
 
     /**
-     * Texts that are not errors: those of the subscription emails (task LNG-03 of the plan), invented data of the
+     * Texts that are not errors: invented data of the
      * simulations and texts of the tax authority. Nothing else may be written in a language in the code.
      */
-    private static final Pattern DATA = Pattern.compile("(?:SubscriptionNotices|ProductSpecifications|Simulated\\w+Provider)$");
+    private static final Pattern DATA = Pattern.compile("(?:ProductSpecifications|Simulated\\w+Provider)$");
     private static final Pattern SPANISH_WORD = Pattern.compile("[áéíóúñÁÉÍÓÚÑ¿¡]|\\b(?:el|la|los|las|una|del|para|sin|con|debe|empresa"
         + "|factura|cuenta|obligatorio|correctamente|valor|inicia|usuario|cliente|venta|compra|tiene|deben|obtenid[oa]s?|registrad[oa]|actualizad[oa]|desconocid[oa])\\b(?! *=)");
 

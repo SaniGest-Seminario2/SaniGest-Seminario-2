@@ -57,7 +57,7 @@ function CreditNotePage({ invoiceId, noteId }: { invoiceId: string; noteId: stri
 
 
 function NoteCard({ note: n, companyId, invoicePath }: { note: CreditNote; companyId: number; invoicePath: string }) {
-  const doc = usePrintTranslator('documents')
+  const doc = usePrintTranslator('documents', { taxDocument: true })
   const { canResend } = useInvoicesAccess()
   const [resend, { isLoading, error }] = useResendCreditNoteMutation()
   const refunds = toCents(n.refunded) > 0n
@@ -93,8 +93,8 @@ function NoteCard({ note: n, companyId, invoicePath }: { note: CreditNote; compa
           ...(refunds ? [{ label: doc('refund'), value: refund.filter(Boolean).join(' · ') }] : []),
           { label: doc('issuedBy'), value: n.createdBy },
         ]} />
-        <DocumentLines caption={doc('creditedItems')} lines={n.lines} />
-        <DocumentTotals lines={n.lines} totals={n.totals} taxes={n.taxes} totalLabel={doc('noteTotal')} />
+        <DocumentLines taxDocument caption={doc('creditedItems')} lines={n.lines} />
+        <DocumentTotals taxDocument lines={n.lines} totals={n.totals} taxes={n.taxes} totalLabel={doc('noteTotal')} />
       </div>
       <div className={`${styles.actions} ${styles.screenOnly}`}>
         <Button variant="secondary" onClick={() => window.print()}>{common('print')}</Button>

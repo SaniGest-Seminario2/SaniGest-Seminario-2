@@ -163,7 +163,7 @@ function Pairs({ items }: { items: readonly [string, ReactNode][] }) {
  * The amounts are the server's.
  */
 function Receipt({ result: { collection: c, invoice } }: { result: CreateCollectionResponse }) {
-  // The receipt is given to the customer: on paper, Spanish.
+  // The receipt is given to the customer: on paper, the company's language.
   const t = usePrintTranslator('cash')
   const doc = usePrintTranslator('documents')
   const ref = useRef<HTMLDivElement>(null)

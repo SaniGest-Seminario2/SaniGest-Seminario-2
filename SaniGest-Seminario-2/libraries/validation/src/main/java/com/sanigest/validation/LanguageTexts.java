@@ -12,12 +12,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Texts of a service in every language of {@link Languages}, from {@code texts/<name>_<language>.properties} (UTF-8). A
- * new language needs its file and nothing else. Every file must have the same keys: otherwise it does not load.
+ * new language needs its file and nothing else. Every file must have the same keys, each with the same data
+ * ({@code {company}}): otherwise it does not load.
  */
 public final class LanguageTexts {
+
+    private static final Pattern DATA = Pattern.compile("\\{(\\w+)}");
 
     private final Map<String, Properties> byLanguage;
 
@@ -35,6 +41,11 @@ public final class LanguageTexts {
             if (!texts.stringPropertyNames().equals(keys)) {
                 throw new IllegalStateException("texts/" + name + "_" + language + ".properties does not have the same keys");
             }
+            for (String key : keys) {
+                if (!data(texts.getProperty(key)).equals(data(files.values().iterator().next().getProperty(key)))) {
+                    throw new IllegalStateException("texts/" + name + "_" + language + ".properties: " + key + " has other data");
+                }
+            }
         });
         return new LanguageTexts(files);
     }
@@ -45,6 +56,19 @@ public final class LanguageTexts {
         String text = texts == null ? null : texts.getProperty(key);
         if (text == null) throw new IllegalStateException("There is no text " + key + " in " + language);
         return text;
+    }
+
+    /** The text with its data: {@code {company}} is replaced by {@code values.get("company")}, which is not read again. */
+    public String text(String language, String key, Map<String, String> values) {
+        return DATA.matcher(text(language, key)).replaceAll(match -> {
+            String value = values.get(match.group(1));
+            if (value == null) throw new IllegalStateException("The text " + key + " needs " + match.group(1));
+            return Matcher.quoteReplacement(value);
+        });
+    }
+
+    private static Set<String> data(String text) {
+        return DATA.matcher(text).results().map(match -> match.group(1)).collect(Collectors.toSet());
     }
 
     /** The same text in every language. */

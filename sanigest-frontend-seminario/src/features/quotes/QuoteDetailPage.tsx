@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
-import { QUOTE_DOCUMENT } from '@/features/invoices/model/printedTexts'
 import { DocumentHeader, DocumentLines, DocumentTotals } from '@/features/invoices/DocumentParts'
 import styles from '@/features/invoices/InvoiceDetailPage.module.css'
 import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
@@ -84,7 +83,7 @@ function QuoteCard({ quote: q, listPath }: { quote: QuoteDetail; listPath: strin
   return (
     <Panel as="article" className={styles.panel}>
       {problem && <Alert variant="error">{problem}</Alert>}
-      <DocumentHeader title={QUOTE_DOCUMENT} name={company?.name} taxId={company?.taxId} details={company} />
+      <DocumentHeader title={doc('quote')} name={company?.name} taxId={company?.taxId} details={company} />
       <BackLink to={listPath} />
       <div className={styles.header}>
         <h2>{q.number} · {q.customerName}</h2>

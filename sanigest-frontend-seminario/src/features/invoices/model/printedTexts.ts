@@ -1,6 +1,6 @@
 import type { InvoiceDetail, ReceiptType } from './types'
 
-/** Texts that only come out on paper. They are not translated: they are the receipt's. */
+/** Texts that only come out on paper. They are not translated: they are those of the tax documents. */
 
 /** The DGII requires the type of receipt in words. */
 const DOCUMENT_TITLES: Readonly<Record<ReceiptType, string>> = {
@@ -11,5 +11,4 @@ export const documentTitle = (i: Pick<InvoiceDetail, 'receiptType' | 'electronic
   `${DOCUMENT_TITLES[i.receiptType]}${i.electronic ? ' Electrónica' : ''}`
 export const CREDIT_NOTE_DOCUMENT = 'Nota de Crédito'
 export const ELECTRONIC_CREDIT_NOTE_DOCUMENT = 'Nota de Crédito Electrónica'
-export const QUOTE_DOCUMENT = 'Cotización'
 export const ISSUER = 'Emisor'

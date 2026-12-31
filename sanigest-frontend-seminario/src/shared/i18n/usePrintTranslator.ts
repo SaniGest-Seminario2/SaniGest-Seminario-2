@@ -1,23 +1,23 @@
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { language, spanishTranslator, translator, type Namespace } from './index'
+import { language, paperLanguage, TAX_LANGUAGE, translatorIn, type Language, type Namespace } from './index'
 
 /**
- * `t` of what is seen on screen and also printed for a customer: on screen, the user's language; on paper, always
- * Spanish. The browser gives notice right before printing (also with Ctrl+P) and it has to be painted at that instant.
+ * `t` of what is seen on screen and also printed: on screen, the user's language; on paper, the company's, or that of
+ * the tax authority if it is a `taxDocument` (invoice, credit note). The browser gives notice right before printing (also
+ * with Ctrl+P) and it has to be painted at that instant.
  */
-export function usePrintTranslator<N extends Namespace>(namespace: N) {
-  const [printing, setPrinting] = useState(false)
+export function usePrintTranslator<N extends Namespace>(namespace: N, { taxDocument = false } = {}) {
+  const [printed, setPrinted] = useState<Language | null>(null)
   useEffect(() => {
-    if (language === 'es') return
-    const start = () => flushSync(() => setPrinting(true))
-    const end = () => setPrinting(false)
+    const start = () => flushSync(() => setPrinted(taxDocument ? TAX_LANGUAGE : paperLanguage()))
+    const end = () => setPrinted(null)
     window.addEventListener('beforeprint', start)
     window.addEventListener('afterprint', end)
     return () => {
       window.removeEventListener('beforeprint', start)
       window.removeEventListener('afterprint', end)
     }
-  }, [])
-  return printing ? spanishTranslator(namespace) : translator(namespace)
+  }, [taxDocument])
+  return translatorIn(printed ?? language, namespace)
 }

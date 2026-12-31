@@ -89,9 +89,8 @@ class NotificationTemplateEngineTest {
         assertEquals(1, french.version());
         assertEquals(Locale.US, catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.US).locale());
         assertEquals(Locale.US, catalog.identify(NotificationType.SUBSCRIPTION_NOTICE, "subscription-notice", 1, Locale.US).locale());
-        // What a company's customer receives always goes out in Spanish.
-        assertEquals("es", catalog.identify(NotificationType.INVOICE_ISSUED, "invoice-issued", 1, Locale.US).language());
-        assertEquals("es", catalog.identify(NotificationType.COLLECTION_REMINDER, "collection-reminder", 1, Locale.US).language());
+        assertEquals("en", catalog.identify(NotificationType.INVOICE_ISSUED, "invoice-issued", 1, Locale.US).language());
+        assertEquals("en", catalog.identify(NotificationType.COLLECTION_REMINDER, "collection-reminder", 1, Locale.US).language());
     }
 
     // ---------- 6-8: nonexistent template, version or key ----------

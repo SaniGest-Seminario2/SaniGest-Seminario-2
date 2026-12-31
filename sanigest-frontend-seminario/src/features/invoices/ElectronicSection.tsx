@@ -46,7 +46,7 @@ type PanelProps = {
 
 /** Status with the DGII, resend and stamp (QR and code) of a printed electronic document. */
 export function ElectronicPanel({ electronic, document, error, loading, resendHint, onResend, fix }: PanelProps) {
-  const doc = usePrintTranslator('documents')
+  const doc = usePrintTranslator('documents', { taxDocument: true })
   const isInvoice = document === 'invoice'
   const [confirming, setConfirming] = useState(false)
   const rejected = electronic.status === 'REJECTED'

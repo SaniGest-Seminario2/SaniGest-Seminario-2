@@ -1,5 +1,6 @@
 package com.sanigest.notification.templates;
 
+import com.sanigest.contract.company.event.CompanyInvitationCreatedEvent;
 import com.sanigest.notification.config.NotificationTemplateProperties;
 import com.sanigest.notification.enums.NotificationChannel;
 import com.sanigest.notification.enums.NotificationType;
@@ -97,13 +98,6 @@ public class CompanyInvitationEmailRenderer implements NotificationRenderer {
         this.properties = Objects.requireNonNull(properties, "properties");
         this.metrics = Objects.requireNonNull(metrics, "metrics");
         this.clock = Objects.requireNonNull(clock, "clock");
-        CompanyInvitationLocalization.requireComplete();
-        // The template's fallback language must have localized texts.
-        catalog.definition(NotificationType.COMPANY_INVITATION).ifPresent(d -> d.languages().forEach(language -> {
-            if (CompanyInvitationLocalization.texts(language).isEmpty()) {
-                throw new IllegalStateException("Missing localized company-invitation texts for " + language);
-            }
-        }));
     }
 
     @Override
@@ -157,15 +151,16 @@ public class CompanyInvitationEmailRenderer implements NotificationRenderer {
         // 3. Authorized template, in the event's language or in the default one if it does not carry it.
         Locale requested = facts.language() == null ? properties.locale() : Locale.forLanguageTag(facts.language());
         TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), requested);
-        String language = template.language();
-        String roleDisplayName = CompanyInvitationLocalization.roleDisplayName(facts.role(), language)
-            .orElseThrow(() -> failure(RenderingFailure.INVALID_TEMPLATE_DATA));
-        String formattedExpiration = CompanyInvitationLocalization.formatExpiration(n.expiresAt(), properties.zone(),
-            template.locale());
+        if (!CompanyInvitationCreatedEvent.INVITABLE_ROLES.contains(facts.role())) {
+            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        }
+        var texts = EmailTexts.of(template);
+        String roleDisplayName = texts.text("role." + facts.role());
+        // The original expiration: it is neither modified nor recalculated.
+        String formattedExpiration = texts.format("invitation.expiration").format(n.expiresAt().atZone(properties.zone()));
 
         // 4. Subject.
-        var texts = CompanyInvitationLocalization.texts(language).orElseThrow(() -> failure(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER));
-        String subject = EmailSubjectPolicy.requireSafe(texts.subjectPrefix() + facts.companyName() + texts.subjectSuffix());
+        String subject = EmailSubjectPolicy.requireSafe(texts.text("invitation.subject", Map.of("company", facts.companyName())));
 
         // 5-6. Token → link (the token is closed right away) → templates (the link is closed at the end).
         try (SensitiveInvitationLink link = buildLink(n.notificationId(), claimId, facts.invitationId())) {

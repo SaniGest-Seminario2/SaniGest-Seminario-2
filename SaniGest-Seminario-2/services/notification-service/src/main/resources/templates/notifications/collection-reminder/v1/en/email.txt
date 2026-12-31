@@ -1,0 +1,16 @@
+/*[- collection-reminder v1 (en), plain text version. TEXT mode: no HTML escaping (it is not HTML).
+      Variables: applicationName, companyName, customerName, message, documents, total, contact.
+      Optional: issuerTaxId. -]*/Payment reminder from [(${companyName})][# th:if="${issuerTaxId}"] ([(${issuerTaxId})])[/]
+
+Hello [(${customerName})],
+
+[(${message})]
+
+[(${documents})]
+
+Total: [(${total})]
+
+[(${contact})]
+
+--
+Sent by [(${applicationName})] on behalf of [(${companyName})].

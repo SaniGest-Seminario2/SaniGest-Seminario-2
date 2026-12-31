@@ -72,10 +72,15 @@ class InvoiceIssuedNotificationIntegrationTest {
 
     static InvoiceIssuedEvent event(UUID invoiceId, String ncf, String footer, String companyTaxId,
             InvoiceIssuedEvent.Electronic electronic, String total, String addedTaxes) {
+        return event(invoiceId, ncf, footer, companyTaxId, electronic, total, addedTaxes, null);
+    }
+
+    static InvoiceIssuedEvent event(UUID invoiceId, String ncf, String footer, String companyTaxId,
+            InvoiceIssuedEvent.Electronic electronic, String total, String addedTaxes, String language) {
         return InvoiceIssuedEvent.of(Instant.parse("2026-12-23T14:00:00Z"), new InvoiceIssuedEvent.Data(invoiceId, 42,
             "FAC-000007", ncf, "2026-12-23", "2027-01-22", InvoiceIssuedEvent.PaymentCondition.CREDIT, "1000.00",
             "0.00", "180.00", total, "Comercial Duarte SRL", "Compras@Duarte.example", "Ferretería <Central>",
-            "ventas@central.example", footer, companyTaxId, electronic, addedTaxes));
+            "ventas@central.example", footer, companyTaxId, electronic, addedTaxes, language));
     }
 
     private InboxProcessingResult deliver(String json) {
@@ -132,6 +137,18 @@ class InvoiceIssuedNotificationIntegrationTest {
     }
 
     @Test
+    void anInvoiceWithoutAReceiptGoesOutInTheLanguageOfItsEvent() {
+        var email = delivered(event(UUID.randomUUID(), null, null, null, null, "1280.00", "100.00", "en-US"));
+        assertEquals("Invoice FAC-000007 from Ferretería <Central>", email.subject());
+        for (String expected : new String[] {"Hello Comercial Duarte SRL,", "has issued you invoice FAC-000007.", "Tax receipt: No tax receipt",
+                "Issue date: December 23, 2026", "Payment terms: Credit, due on January 22, 2027", "Tip and other taxes: RD$ 100.00",
+                "write to ventas@central.example.", "Thank you for your business."}) {
+            assertTrue(email.textBody().contains(expected), expected + "\n" + email.textBody());
+        }
+        assertTrue(email.htmlBody().contains("<html lang=\"en\">"));
+    }
+
+    @Test
     void anElectronicInvoiceCarriesItsSealAndTheQrInsideTheEmail() throws Exception {
         String url = "https://dgii-simulada.invalid/ConsultaTimbre?RncEmisor=131000009&ENCF=E310000000001";
         var email = delivered(event(UUID.randomUUID(), "E310000000001", null, "131000009",
@@ -180,7 +197,7 @@ class InvoiceIssuedNotificationIntegrationTest {
     void theNewFieldsDoNotChangeTheFingerprintOfOlderEvents() {
         String json = JSON.writeValueAsString(event(UUID.randomUUID(), null, null));
         String older = json.replace(",\"companyTaxId\":null", "").replace(",\"electronic\":null", "")
-            .replace(",\"addedTaxes\":null", "");
+            .replace(",\"addedTaxes\":null", "").replace(",\"language\":null", "");
         assertNotEquals(json, older);
         assertEquals(validator.validate(json, null).fingerprint(), validator.validate(older, null).fingerprint());
     }

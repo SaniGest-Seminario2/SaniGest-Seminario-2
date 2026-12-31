@@ -41,7 +41,8 @@ public class CompanyAutomationGrpcService extends CompanyAutomationServiceGrpc.C
 
     private static ReminderSenderResponse response(ReminderSenderView sender) {
         return ReminderSenderResponse.newBuilder().setAllowed(true).setDisplayName(sender.displayName())
-            .setEmail(orEmpty(sender.email())).setTaxId(orEmpty(sender.taxId())).build();
+            .setEmail(orEmpty(sender.email())).setTaxId(orEmpty(sender.taxId()))
+            .setLanguage(sender.language()).build();
     }
 
     private static String orEmpty(String value) {

@@ -49,7 +49,8 @@ class CollectionReminderIntegrationTest {
     private static final LocalDate TODAY = LocalDate.parse("2027-01-25");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final InvoiceMailing MAILING = new InvoiceMailing("compras@duarte.example",
-        new InvoiceSender("Ferretería Central", "ventas@central.example", false, null, "131000009", false));
+        new InvoiceSender("Ferretería Central", "ventas@central.example", false, null, "131000009", false, null,
+            java.util.Set.of(), "en-US"));
 
     @Autowired private CollectionReminderService service;
     @Autowired private OpeningReceivableService openings;
@@ -106,7 +107,7 @@ class CollectionReminderIntegrationTest {
         assertEquals(CollectionReminderEvent.eventIdFor(id, "2027-01-25"), sent.getFirst().eventId());
         assertEquals(new CollectionReminderEvent.Data(id, 10, "2027-01-25", "Comercial Duarte SRL", "compras@duarte.example",
             "Ferretería Central", "ventas@central.example", "131000009",
-            List.of(new Document("A-1", "2027-02-10", "1180.00")), "1180.00"), sent.getFirst().data());
+            List.of(new Document("A-1", "2027-02-10", "1180.00")), "1180.00", "en-US"), sent.getFirst().data());
     }
 
     @Test

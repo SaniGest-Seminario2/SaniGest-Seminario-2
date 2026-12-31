@@ -214,7 +214,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | Assistant | The user's |
 
 - **A company can change its language** in its settings (user's decision, 2026-12-31). Everything changes: screens, errors, emails and documents, for everyone who has not chosen their own language in Mi perfil. What is stored in the database stays as it was written.
-- **No service writes text for people in its code.** An error is a code with its data (`maxCharacters(max=150)`); an email or a document takes its text from a file per language. `ErrorSourcesTest` fails if there is a Spanish text in the Java code, except in the classes that `LNG-03` still has to change.
+- **No service writes text for people in its code.** An error is a code with its data (`maxCharacters(max=150)`); an email or a document takes its text from a file per language. `ErrorSourcesTest` fails if there is a Spanish text in the Java code.
 - Never store a translated label as data, compare by it or put it in an event. Send the code.
 - A sentence with data is one key with variables, never joined pieces. Leave room in the design: Spanish is usually longer.
 - Dates stay `DD/MM/YYYY` and amounts `1,234.50` in both languages, as today. Review this when another country opens.
@@ -510,11 +510,12 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **Screen:** sign-up shows the country first, with only the Dominican Republic available; province, RNC and tax fields depend on it. Read-only in Empresa.
   - Done: the language is not stored on creation: it is that of the country until the company saves another one. `users.locale` was already nullable, so user-service needed no migration; `locale: null` goes back to the company's. The frontend gets it in `language` of `GET /users/me/companies`.
   - Done when: a test gives Spanish for each of the 21 listed countries and English for US, BR, HT, FR and an unknown code; and changing one's own language does not affect other users.
-- [ ] **LNG-03 · Documents and emails by language** · M · notification-service, billing-service, frontend · Needs: LNG-01
-  - The emails of notification-service and `SubscriptionNotices` have the texts of both languages inside the code: move them to one file per language.
-  - Today what goes to a customer is always in Spanish. Use the company's language, except tax documents, which follow the tax authority. For Dominican companies nothing changes.
-  - `billing.invoice.issued` and `billing.collection.reminder` carry a nullable `language`; without it, Spanish. Subject, body, attachments and dates follow it.
-  - CI fails if an email or document template exists in only one language or uses different variables in each.
+- [x] **LNG-03 · Documents and emails by language** · M · notification-service, billing-service, frontend · Needs: LNG-01
+  - The texts of the emails that are not in the templates are in one file per language: `texts/emails_<language>.properties` (notification-service) and `texts/subscriptions_<language>.properties` (company-service). `LanguageTexts` does not load if a language lacks a text or its data (`{company}`).
+  - What goes to a customer uses the company's language, except the documents with an NCF, which follow the tax authority. For Dominican companies nothing changes.
+  - `billing.invoice.issued` and `billing.collection.reminder` carry a nullable `language`; without it, Spanish.
+  - On paper: quotes, cash receipts, purchases and movements in the company's language; invoices and credit notes in Spanish (`usePrintTranslator`).
+  - `EmailTemplatesTest` fails if an email template exists in only one language or uses different variables in each.
   - Done when: a company in English sends a reminder entirely in English, a Dominican one sends exactly the same as before, and an NCF invoice stays in Spanish in both.
 - [x] **STK-01 · Remove Eureka** · S
   - Done on 2026-12-30: the service, its client dependency and settings, the `depends_on` entries, the image and the CI references. Also the gateway's load balancer dependency, which nothing used. The whole stack starts and the end-to-end tests pass without it.

@@ -51,9 +51,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
 
     private static final Logger log = LoggerFactory.getLogger(InvoiceIssuedEmailRenderer.class);
 
-    static final String DEFAULT_FOOTER = "Gracias por su preferencia.";
     static final String CURRENCY = "RD$";
-    static final String TEST_NOTICE = "Factura de prueba, sin validez fiscal";
     static final String QR_CONTENT_ID = "qr-dgii";
     private static final DateTimeFormatter SIGNED_AT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
@@ -110,10 +108,13 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
             throw failure(RenderingFailure.UNSUPPORTED_NOTIFICATION_CHANNEL);
         }
         requireEligible(n, claimId);
-        TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), properties.locale());
-        Map<String, Object> variables = variables(n, template.locale(), properties.zone());
+        JsonNode data = read(n, InvoiceIssuedEventValidator.SOURCE_SERVICE);
+        TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), locale(data, properties));
+        var texts = EmailTexts.of(template);
+        Map<String, Object> variables = variables(n, data, texts, properties.zone());
         String subject = EmailSubjectPolicy.requireSafe(
-            "Factura " + variables.get("invoiceNumber") + " de " + variables.get("companyName"));
+            texts.text("invoice.subject", Map.of("number", (String) variables.get("invoiceNumber"),
+                "company", (String) variables.get("companyName"))));
         String html = templates.renderHtml(template, variables);
         String text = templates.renderText(template, variables);
         String qrUrl = (String) variables.get("qrUrl");
@@ -122,8 +123,7 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
     }
 
     /** Variables of {@code invoice-issued} v1 from the snapshot, already formatted. */
-    static Map<String, Object> variables(NotificationDeliveryData n, Locale locale, ZoneId zone) {
-        JsonNode t = read(n, InvoiceIssuedEventValidator.SOURCE_SERVICE);
+    private static Map<String, Object> variables(NotificationDeliveryData n, JsonNode t, EmailTexts texts, ZoneId zone) {
         String invoiceId = text(t, "invoiceId");
         JsonNode companyId = t.get("companyId");
         boolean consistent = invoiceId.equals(n.referenceId())
@@ -141,17 +141,18 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         String dueDate = optional(t, "dueDate");
         boolean credit = "CREDIT".equals(text(t, "paymentCondition"));
 
-        var dates = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", locale);
+        var dates = texts.format("date");
         var v = new HashMap<String, Object>();
         v.put("applicationName", CompanyInvitationEmailRenderer.APPLICATION_NAME);
         v.put("companyName", companyName);
         v.put("customerName", safeName(text(t, "customerName")));
         v.put("invoiceNumber", safeName(number));
         JsonNode electronic = t.get("electronic");
-        v.put("fiscalReceipt", ncf == null ? "Sin comprobante fiscal" : (electronic == null ? "NCF " : "e-NCF ") + ncf);
+        v.put("fiscalReceipt", ncf == null ? texts.text("invoice.noReceipt") : (electronic == null ? "NCF " : "e-NCF ") + ncf);
         v.put("issueDate", dates.format(date(text(t, "issueDate"))));
-        v.put("paymentTerms", !credit ? "Contado"
-            : dueDate == null ? "Crédito" : "Crédito, vence el " + dates.format(date(dueDate)));
+        v.put("paymentTerms", !credit ? texts.text("invoice.cash")
+            : dueDate == null ? texts.text("invoice.credit")
+            : texts.text("invoice.creditUntil", Map.of("date", dates.format(date(dueDate)))));
         v.put("subtotal", money(text(t, "subtotal")));
         v.put("discount", money(text(t, "discount")));
         v.put("itbis", money(text(t, "itbis")));
@@ -159,18 +160,18 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         if (addedTaxes != null) v.put("addedTaxes", money(addedTaxes));
         v.put("total", money(text(t, "total")));
         v.put("contact", companyEmail == null
-            ? "Si tiene alguna consulta sobre esta factura, comuníquese con " + companyName + "."
-            : "Si tiene alguna consulta sobre esta factura, escriba a " + companyEmail + ".");
-        v.put("footer", footer == null ? DEFAULT_FOOTER : footer);
+            ? texts.text("invoice.contact", Map.of("company", companyName))
+            : texts.text("invoice.contactEmail", Map.of("email", companyEmail)));
+        v.put("footer", footer == null ? texts.text("invoice.footer") : footer);
         String companyTaxId = optional(t, "companyTaxId");
         if (companyTaxId != null) v.put("issuerTaxId", taxId(companyTaxId));
-        if (electronic != null) putSeal(v, electronic, zone);
+        if (electronic != null) putSeal(v, electronic, texts, zone);
         return v;
     }
 
     /** What is missing from the stamp is not shown. */
-    private static void putSeal(Map<String, Object> v, JsonNode electronic, ZoneId zone) {
-        if (electronic.path("simulated").asBoolean(false)) v.put("testNotice", TEST_NOTICE);
+    private static void putSeal(Map<String, Object> v, JsonNode electronic, EmailTexts texts, ZoneId zone) {
+        if (electronic.path("simulated").asBoolean(false)) v.put("testNotice", texts.text("invoice.test"));
         String code = optional(electronic, "securityCode");
         if (code != null) v.put("securityCode", code);
         String signedAt = optional(electronic, "signedAt");
@@ -193,6 +194,12 @@ public class InvoiceIssuedEmailRenderer implements NotificationRenderer {
         int last = digits.length() - 1;
         return (digits.length() == 11 ? "Cédula " : "RNC ") + digits.substring(0, 3) + "-" + digits.substring(3, last)
             + "-" + digits.charAt(last);
+    }
+
+    /** That of the event; the events from before {@code data.language} do not carry it: the default one. */
+    static Locale locale(JsonNode data, NotificationTemplateProperties properties) {
+        String language = optional(data, "language");
+        return language == null ? properties.locale() : Locale.forLanguageTag(language);
     }
 
     static JsonNode read(NotificationDeliveryData n, String sourceService) {

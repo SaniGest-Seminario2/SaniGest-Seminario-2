@@ -84,6 +84,7 @@ public class InvoiceIssuedEventHandler implements IncomingEventHandler {
         putIfPresent(node, "companyEmail", data.companyEmail());
         putIfPresent(node, "invoiceFooter", data.invoiceFooter());
         putIfPresent(node, "companyTaxId", data.companyTaxId());
+        putIfPresent(node, "language", data.language());
         if (data.electronic() != null) {
             ObjectNode seal = node.putObject("electronic");
             putIfPresent(seal, "securityCode", data.electronic().securityCode());

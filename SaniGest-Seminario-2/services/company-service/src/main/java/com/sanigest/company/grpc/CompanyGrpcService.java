@@ -297,7 +297,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
                 .setQuotePrefix(orEmpty(sender.quotePrefix()))
                 .setCollectionReminders(sender.collectionReminders())
                 .setBankReconciliation(sender.bankReconciliation())
-                .setReceiptPrefix(sender.receiptPrefix()).setShowContact(sender.showContact())
+                .setReceiptPrefix(sender.receiptPrefix()).setShowContact(sender.showContact()).setLanguage(sender.language())
                 .addAllEnabledReceiptTypes(sender.receiptTypes().stream().map(Enum::name).toList()).build();
         });
     }
