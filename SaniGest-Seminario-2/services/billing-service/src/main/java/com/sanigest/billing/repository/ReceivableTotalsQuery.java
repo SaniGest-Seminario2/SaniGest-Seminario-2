@@ -2,13 +2,13 @@ package com.sanigest.billing.repository;
 
 import com.sanigest.billing.dtos.AgingBalances;
 import com.sanigest.billing.dtos.CustomerAging;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.ReceivableQuery;
 import com.sanigest.billing.dtos.ReceivableTotals;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
 import com.sanigest.billing.enums.ReceivableAging;
 import com.sanigest.billing.policy.InvoiceCalculator;
+import com.sanigest.paging.PageResult;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Tuple;

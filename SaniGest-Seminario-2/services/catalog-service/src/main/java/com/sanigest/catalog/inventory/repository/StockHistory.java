@@ -1,6 +1,5 @@
 package com.sanigest.catalog.inventory.repository;
 
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.inventory.dtos.PostedMovement;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
@@ -8,6 +7,7 @@ import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.policy.InventoryValue;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.sql.Types;

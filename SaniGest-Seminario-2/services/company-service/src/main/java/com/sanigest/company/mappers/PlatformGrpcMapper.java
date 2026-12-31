@@ -3,7 +3,6 @@ package com.sanigest.company.mappers;
 import com.google.protobuf.Timestamp;
 import com.sanigest.company.config.SubscriptionProperties;
 import com.sanigest.company.dtos.PageQuery;
-import com.sanigest.company.dtos.PageResult;
 import com.sanigest.company.dtos.PlatformViews.Access;
 import com.sanigest.company.dtos.PlatformViews.CompanyDetail;
 import com.sanigest.company.dtos.PlatformViews.CompanyFilter;
@@ -16,6 +15,7 @@ import com.sanigest.company.enums.SubscriptionStatus;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.time.Instant;
 import java.time.LocalDate;

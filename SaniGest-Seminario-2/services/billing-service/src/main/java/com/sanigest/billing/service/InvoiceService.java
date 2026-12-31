@@ -11,7 +11,6 @@ import com.sanigest.billing.dtos.InvoiceLineCommand;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoicePage;
 import com.sanigest.billing.dtos.InvoiceQuery;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.InvoiceLine;
@@ -36,6 +35,7 @@ import com.sanigest.billing.repository.InvoiceSpecifications;
 import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.time.Clock;

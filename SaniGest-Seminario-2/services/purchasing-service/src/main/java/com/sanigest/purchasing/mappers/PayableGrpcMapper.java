@@ -10,7 +10,7 @@ import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.throwIfInvalid;
 import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.timestamp;
 import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.toDomain;
 import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.uuid;
-import static com.sanigest.purchasing.utils.Texts.blankToNull;
+import static com.sanigest.validation.Texts.blankToNull;
 
 import com.sanigest.contract.purchasing.v1.DeleteOpeningPayableRequest;
 import com.sanigest.contract.purchasing.v1.GetPayableRequest;

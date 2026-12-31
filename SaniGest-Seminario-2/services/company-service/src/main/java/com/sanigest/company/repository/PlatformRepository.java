@@ -1,7 +1,6 @@
 package com.sanigest.company.repository;
 
 import com.sanigest.company.dtos.PageQuery;
-import com.sanigest.company.dtos.PageResult;
 import com.sanigest.company.dtos.PlatformViews.Access;
 import com.sanigest.company.dtos.PlatformViews.CompanyFilter;
 import com.sanigest.company.dtos.PlatformViews.CompanyRow;
@@ -11,6 +10,7 @@ import com.sanigest.company.enums.PlatformAction;
 import com.sanigest.company.enums.PlatformSituation;
 import com.sanigest.company.enums.SubscriptionPlan;
 import com.sanigest.company.enums.SubscriptionStatus;
+import com.sanigest.paging.PageResult;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;

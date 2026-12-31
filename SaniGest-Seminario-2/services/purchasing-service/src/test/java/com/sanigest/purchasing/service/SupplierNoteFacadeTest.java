@@ -4,14 +4,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.grpc.company.ClosedMonths;
-import com.sanigest.purchasing.client.CompanyPermissionClient;
-import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.CashPayment;
-import com.sanigest.purchasing.dtos.CurrentUserIdentity;
 import com.sanigest.purchasing.dtos.ReceptionLineCommand;
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.entity.AddedTaxes;
@@ -64,7 +64,7 @@ class SupplierNoteFacadeTest {
 
     private void granted(LocalDate closedThrough, String... names) {
         when(permissions.grant(anyLong(), any(), any())).thenReturn(
-            new CompanyPermissionClient.Grant(Set.of(names), new ClosedMonths(closedThrough), false));
+            new CompanyPermissionClient.Grant(Set.of(names), new ClosedMonths(closedThrough), 0, false));
     }
 
     private void denied() {

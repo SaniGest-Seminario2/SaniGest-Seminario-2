@@ -1,17 +1,16 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.client.InvoiceSenderClient;
-import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CashSessionDetail;
 import com.sanigest.billing.dtos.CashSessionQuery;
 import com.sanigest.billing.dtos.CloseSessionCommand;
 import com.sanigest.billing.dtos.CollectionResult;
 import com.sanigest.billing.dtos.ExtendSessionCommand;
-import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.OpenSessionCommand;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
 import com.sanigest.billing.entity.CashSession;
 import com.sanigest.billing.enums.BillingPermission;
@@ -19,6 +18,7 @@ import com.sanigest.billing.exceptions.CashSessionErrors;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.util.Set;
 import java.util.UUID;

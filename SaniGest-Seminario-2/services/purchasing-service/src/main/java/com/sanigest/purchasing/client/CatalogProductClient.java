@@ -8,6 +8,7 @@ import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.StockedSerial;
 import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.RemoteErrors;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;

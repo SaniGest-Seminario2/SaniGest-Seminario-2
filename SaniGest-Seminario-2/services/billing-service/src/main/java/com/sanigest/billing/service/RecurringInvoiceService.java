@@ -2,7 +2,6 @@ package com.sanigest.billing.service;
 
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RecurringInvoiceCommand;
 import com.sanigest.billing.dtos.RecurringInvoiceQuery;
 import com.sanigest.billing.entity.RecurringInvoice;
@@ -12,6 +11,7 @@ import com.sanigest.billing.exceptions.RecurringInvoiceErrors;
 import com.sanigest.billing.repository.RecurringInvoiceRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.time.LocalDate;
 import java.util.List;

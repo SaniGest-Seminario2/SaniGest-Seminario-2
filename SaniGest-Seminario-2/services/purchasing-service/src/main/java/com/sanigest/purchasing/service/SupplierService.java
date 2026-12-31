@@ -2,9 +2,9 @@ package com.sanigest.purchasing.service;
 
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
 import com.sanigest.purchasing.dtos.ImportResult;
-import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.SupplierBalance;
 import com.sanigest.purchasing.dtos.SupplierQuery;
 import com.sanigest.purchasing.dtos.UpdateSupplierCommand;

@@ -1,10 +1,10 @@
 package com.sanigest.billing.policy;
 
 import com.sanigest.billing.dtos.OpeningReceivable;
-import com.sanigest.billing.utils.Texts;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.validation.Texts;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

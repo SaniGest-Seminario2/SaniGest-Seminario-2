@@ -4,13 +4,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.client.CompanyPermissionClient;
-import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.CatalogProduct;
-import com.sanigest.purchasing.dtos.CurrentUserIdentity;
 import com.sanigest.purchasing.dtos.ReceptionLineCommand;
 import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
 

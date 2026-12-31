@@ -3,11 +3,11 @@ package com.sanigest.billing.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.billing.client.CompanyPermissionClient;
-import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.config.BusinessCalendar;
-import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.OpeningReceivable;
 import com.sanigest.billing.exceptions.OpeningReceivableErrors;

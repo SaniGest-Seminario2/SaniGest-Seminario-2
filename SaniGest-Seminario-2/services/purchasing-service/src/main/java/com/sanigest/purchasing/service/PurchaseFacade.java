@@ -1,11 +1,11 @@
 package com.sanigest.purchasing.service;
 
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.grpc.company.ClosedMonths;
 import com.sanigest.purchasing.client.CatalogProductClient;
-import com.sanigest.purchasing.client.CompanyPermissionClient;
-import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchaseCommand;

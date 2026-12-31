@@ -13,9 +13,8 @@ import static com.sanigest.catalog.utils.ContractValues.requiredStock;
 import static com.sanigest.catalog.utils.ContractValues.timestamp;
 import static com.sanigest.catalog.utils.ContractValues.toDomain;
 import static com.sanigest.catalog.utils.ContractValues.unitCost;
-import static com.sanigest.catalog.utils.Texts.blankToNull;
+import static com.sanigest.validation.Texts.blankToNull;
 
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.enums.StockStatus;
 import com.sanigest.catalog.exceptions.ProductErrors;
@@ -70,6 +69,7 @@ import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.Languages;
 import com.sanigest.validation.ValidationErrors;
 

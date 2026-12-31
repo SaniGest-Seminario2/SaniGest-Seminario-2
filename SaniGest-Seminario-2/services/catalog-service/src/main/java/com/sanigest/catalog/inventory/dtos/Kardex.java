@@ -1,7 +1,7 @@
 package com.sanigest.catalog.inventory.dtos;
 
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

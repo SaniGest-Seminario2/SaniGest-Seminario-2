@@ -2,8 +2,8 @@ package com.sanigest.purchasing.service;
 
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.purchasing.dtos.IncomingInvoice;
-import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceQuery;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceView;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceView.PurchaseLink;

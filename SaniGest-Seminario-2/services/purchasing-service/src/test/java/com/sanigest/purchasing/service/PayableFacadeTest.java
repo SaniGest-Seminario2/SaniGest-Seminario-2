@@ -4,12 +4,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.client.CompanyPermissionClient;
-import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.config.BusinessCalendar;
-import com.sanigest.purchasing.dtos.CurrentUserIdentity;
 import com.sanigest.purchasing.dtos.PayableDetail;
 import com.sanigest.purchasing.dtos.PayableQuery;
 import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
@@ -62,7 +62,7 @@ class PayableFacadeTest {
 
     private void grant(String... granted) {
         when(permissions.grant(eq(10L), anyCollection(), eq(TOKEN)))
-            .thenReturn(new CompanyPermissionClient.Grant(Set.of(granted), closed, false));
+            .thenReturn(new CompanyPermissionClient.Grant(Set.of(granted), closed, 0, false));
     }
 
     private static PayableQuery query(PurchaseType type) {

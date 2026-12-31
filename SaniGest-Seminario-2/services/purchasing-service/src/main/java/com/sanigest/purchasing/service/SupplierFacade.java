@@ -1,11 +1,11 @@
 package com.sanigest.purchasing.service;
 
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.errors.ImportRows;
-import com.sanigest.purchasing.client.CompanyPermissionClient;
-import com.sanigest.purchasing.client.CurrentUserResolver;
+import com.sanigest.paging.PageResult;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
 import com.sanigest.purchasing.dtos.ImportResult;
-import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.SupplierDetail;
 import com.sanigest.purchasing.dtos.SupplierQuery;
 import com.sanigest.purchasing.dtos.UpdateSupplierCommand;

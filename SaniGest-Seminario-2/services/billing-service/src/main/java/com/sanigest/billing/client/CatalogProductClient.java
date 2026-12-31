@@ -13,6 +13,7 @@ import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.StockReservationLine;
 import com.sanigest.contract.catalog.v1.StockReservationLot;
+import com.sanigest.errors.RemoteErrors;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 

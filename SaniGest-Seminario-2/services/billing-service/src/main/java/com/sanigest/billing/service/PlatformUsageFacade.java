@@ -1,6 +1,6 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.repository.InvoiceQuota;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;

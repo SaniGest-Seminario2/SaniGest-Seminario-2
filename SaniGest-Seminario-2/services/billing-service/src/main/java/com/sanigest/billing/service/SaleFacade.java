@@ -1,6 +1,6 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.authorization.CompanyPermissionClient;
 import com.sanigest.billing.dtos.SalePage;
 import com.sanigest.billing.dtos.SaleQuery;
 import com.sanigest.billing.entity.Invoice;

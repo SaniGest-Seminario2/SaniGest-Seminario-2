@@ -1,6 +1,5 @@
 package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.inventory.dtos.LotQuantity;
 import com.sanigest.catalog.inventory.dtos.PostedMovement;
 import com.sanigest.catalog.inventory.dtos.SaveStockTransferCommand;
@@ -22,6 +21,7 @@ import com.sanigest.catalog.inventory.repository.Warehouses;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 

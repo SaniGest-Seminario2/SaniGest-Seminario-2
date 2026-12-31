@@ -5,9 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.client.CatalogProductClient;
-import com.sanigest.billing.client.CompanyPermissionClient;
-import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.dtos.InvoiceMailing;
@@ -15,7 +16,6 @@ import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.StockShortage;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
@@ -68,8 +68,8 @@ class InvoiceFacadeTest {
     }
 
     private void closedThrough(java.time.LocalDate date) {
-        when(permissions.requirePermissionAndInvoiceLimit(anyLong(), any(), any()))
-            .thenReturn(new CompanyPermissionClient.InvoicingTerms(0, new com.sanigest.grpc.company.ClosedMonths(date), false));
+        when(permissions.requireGrant(anyLong(), any(), any()))
+            .thenReturn(new CompanyPermissionClient.Grant(java.util.Set.of(), new com.sanigest.grpc.company.ClosedMonths(date), 0, false));
     }
 
     @Test
@@ -240,7 +240,7 @@ class InvoiceFacadeTest {
         when(service.create(any(), eq(WITH_TAX_ID), eq(ITEMS), eq(ACTOR), isNull())).thenReturn(created);
 
         assertSame(created, facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN));
-        verify(permissions).requirePermissionAndInvoiceLimit(10, "INVOICES_CREATE", TOKEN);
+        verify(permissions).requireGrant(10, "INVOICES_CREATE", TOKEN);
     }
 
     @Test
@@ -255,7 +255,7 @@ class InvoiceFacadeTest {
     @Test
     void creationWithoutPermissionStopsBeforeAnyLookup() {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
-            .when(permissions).requirePermissionAndInvoiceLimit(10, "INVOICES_CREATE", TOKEN);
+            .when(permissions).requireGrant(10, "INVOICES_CREATE", TOKEN);
 
         assertThrows(ServiceException.class, () -> facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN));
         verifyNoInteractions(customers, products);
@@ -414,8 +414,8 @@ class InvoiceFacadeTest {
         var e = assertThrows(ServiceException.class, () -> facade.create(withLots(InvoiceStatus.DRAFT, null, "MAY"), TOKEN));
         assertEquals("lines[1].lot: lotNotTracked", e.getMessage());
 
-        when(permissions.requirePermissionAndInvoiceLimit(anyLong(), any(), any()))
-            .thenReturn(new CompanyPermissionClient.InvoicingTerms(0, new com.sanigest.grpc.company.ClosedMonths(null), true));
+        when(permissions.requireGrant(anyLong(), any(), any()))
+            .thenReturn(new CompanyPermissionClient.Grant(java.util.Set.of(), new com.sanigest.grpc.company.ClosedMonths(null), 0, true));
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(byLot("1")));
         e = assertThrows(ServiceException.class, () -> facade.create(withLots(InvoiceStatus.ISSUED, "MAY"), TOKEN));
         assertEquals("lines[0].quantity: insufficientStock(available=1)", e.getMessage());
@@ -566,7 +566,7 @@ class InvoiceFacadeTest {
         var e = assertThrows(ServiceException.class, () -> facade.update(command, TOKEN));
 
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        verify(permissions).requirePermissionAndInvoiceLimit(10, "INVOICES_CREATE", TOKEN);
+        verify(permissions).requireGrant(10, "INVOICES_CREATE", TOKEN);
         verifyNoInteractions(customers, products);
     }
 

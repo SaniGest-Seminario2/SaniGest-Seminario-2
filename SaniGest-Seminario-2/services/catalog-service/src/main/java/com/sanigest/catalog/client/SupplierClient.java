@@ -3,6 +3,7 @@ package com.sanigest.catalog.client;
 import com.sanigest.catalog.exceptions.SupplierErrors;
 import com.sanigest.contract.purchasing.v1.GetSupplierRequest;
 import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.RemoteErrors;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.grpc.purchasing.SupplierServiceClient;
 

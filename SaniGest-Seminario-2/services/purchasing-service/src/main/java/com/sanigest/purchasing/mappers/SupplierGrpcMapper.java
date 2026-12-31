@@ -14,9 +14,9 @@ import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.purchasing.dtos.CreateSupplierCommand;
 import com.sanigest.purchasing.dtos.ImportResult;
-import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.SupplierDetail;
 import com.sanigest.purchasing.dtos.SupplierQuery;
 import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
@@ -40,7 +40,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import static com.sanigest.purchasing.utils.Texts.blankToNull;
+import static com.sanigest.validation.Texts.blankToNull;
 
 /**
  * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation and enums) and

@@ -10,7 +10,6 @@ import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.dtos.InvitationQuery;
 import com.sanigest.company.dtos.InvitationView;
 import com.sanigest.company.dtos.MyInvitationView;
-import com.sanigest.company.dtos.PageResult;
 import com.sanigest.company.entity.CompanyInvitation;
 import com.sanigest.company.enums.AuditAction;
 import com.sanigest.company.enums.CompanyPermission;
@@ -25,6 +24,7 @@ import com.sanigest.company.utils.EmailNormalizer;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.time.Clock;
 import java.time.Duration;

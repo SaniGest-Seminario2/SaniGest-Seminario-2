@@ -4,6 +4,7 @@ import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.billing.entity.IssuerDetails;
 import com.sanigest.contract.company.v1.GetInvoiceSenderRequest;
 import com.sanigest.contract.company.v1.InvoiceSenderResponse;
+import com.sanigest.errors.RemoteErrors;
 import com.sanigest.grpc.company.CompanyServiceClient;
 
 import io.grpc.StatusRuntimeException;

@@ -4,10 +4,9 @@ import static com.sanigest.catalog.support.ProductCommands.dec;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.catalog.client.CompanyPermissionClient;
-import com.sanigest.catalog.client.CurrentUserResolver;
-import com.sanigest.catalog.dtos.CurrentUserIdentity;
-import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
 import com.sanigest.catalog.inventory.dtos.Kardex;
 import com.sanigest.catalog.inventory.dtos.KardexQuery;
@@ -19,6 +18,7 @@ import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -48,7 +48,7 @@ class InventoryFacadeTest {
 
     @BeforeEach
     void actor() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
     }
 
     @Test
@@ -159,7 +159,7 @@ class InventoryFacadeTest {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
             .when(permissions).requirePermission(10, "INVOICES_CREATE", TOKEN);
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
-            .when(permissions).requirePermissionToSell(10, "INVOICES_CREATE", TOKEN);
+            .when(permissions).requireGrant(10, "INVOICES_CREATE", TOKEN);
         var reservation = new StockReservation(10, null, ID,
             Map.of(ID, BigDecimal.ONE));
 

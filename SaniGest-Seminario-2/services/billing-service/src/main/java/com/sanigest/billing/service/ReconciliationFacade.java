@@ -1,11 +1,10 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.client.CompanyPermissionClient;
-import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.ImportResult;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.Reconciliation;
 import com.sanigest.billing.dtos.ReconciliationPeriod;
 import com.sanigest.billing.dtos.ReconciliationView;
@@ -18,6 +17,7 @@ import com.sanigest.billing.policy.StatementPolicy;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.util.List;
 import java.util.Set;

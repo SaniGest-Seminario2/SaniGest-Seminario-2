@@ -1,8 +1,8 @@
 package com.sanigest.purchasing.service;
 
+import com.sanigest.authorization.CompanyPermissionClient;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CompanyTaxIdClient;
 import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.PurchasesIt1;

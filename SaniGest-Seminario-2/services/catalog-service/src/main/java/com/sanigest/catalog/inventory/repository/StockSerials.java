@@ -1,6 +1,5 @@
 package com.sanigest.catalog.inventory.repository;
 
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.inventory.dtos.LotQuantity;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.dtos.StockSerial;
@@ -9,7 +8,8 @@ import com.sanigest.catalog.inventory.dtos.StockSerialQuery;
 import com.sanigest.catalog.inventory.enums.SerialStatus;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.repository.ProductSpecifications;
-import com.sanigest.catalog.utils.Texts;
+import com.sanigest.paging.PageResult;
+import com.sanigest.validation.Texts;
 
 import java.sql.Types;
 import java.time.LocalDate;

@@ -4,9 +4,9 @@ import static com.sanigest.customer.support.CustomerCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.customer.client.CompanyPermissionClient;
-import com.sanigest.customer.client.CurrentUserResolver;
-import com.sanigest.customer.dtos.CurrentUserIdentity;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -29,7 +29,7 @@ class CustomerFacadeTest {
 
     @Test
     void authorizesCustomersCreateBeforePersistingWithTheResolvedActor() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
 
         facade.create(individual(10, "001-1391820-5"), TOKEN);
 
@@ -41,7 +41,7 @@ class CustomerFacadeTest {
 
     @Test
     void deniedActorNeverPersists() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
             .when(permissions).requirePermission(10, "CUSTOMERS_CREATE", TOKEN);
 
@@ -58,7 +58,7 @@ class CustomerFacadeTest {
 
     @Test
     void importAuthorizesOnceAndNormalizesEveryRow() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
 
         facade.importAll(10, List.of(individual(10, "001-1391820-5"), individual(10, null)), false, TOKEN);
 
@@ -72,7 +72,7 @@ class CustomerFacadeTest {
             () -> facade.importAll(10, List.of(individual(10, null), individual(10, "123")), false, TOKEN));
         assertTrue(e.getMessage().startsWith("rows[1].taxId: "), e.getMessage());
 
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
             .when(permissions).requirePermission(10, "CUSTOMERS_CREATE", TOKEN);
         assertThrows(ServiceException.class, () -> facade.importAll(10, List.of(individual(10, null)), true, TOKEN));

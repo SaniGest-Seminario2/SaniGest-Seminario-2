@@ -9,9 +9,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.sanigest.catalog.client.CompanyPermissionClient;
-import com.sanigest.catalog.client.CurrentUserResolver;
-import com.sanigest.catalog.dtos.CurrentUserIdentity;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.catalog.inventory.dtos.SaveStockTransferCommand;
 import com.sanigest.catalog.inventory.dtos.StockTransferAction;
 import com.sanigest.catalog.inventory.dtos.StockTransferQuery;
@@ -50,7 +50,7 @@ class StockTransferFacadeTest {
 
     @Test
     void itKeepsWhoDidIt() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
         facade.send(ACTION, TOKEN);
         verify(transfers).send(ACTION, ID);
     }

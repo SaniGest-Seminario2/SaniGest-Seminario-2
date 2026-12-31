@@ -2,7 +2,6 @@ package com.sanigest.catalog.inventory.mappers;
 
 import static com.sanigest.catalog.utils.ContractValues.*;
 
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.inventory.dtos.LotQuantity;
 import com.sanigest.catalog.inventory.dtos.SaveStockTransferCommand;
@@ -21,6 +20,7 @@ import com.sanigest.contract.catalog.v1.StockTransferLine;
 import com.sanigest.contract.catalog.v1.StockTransferQuantity;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 

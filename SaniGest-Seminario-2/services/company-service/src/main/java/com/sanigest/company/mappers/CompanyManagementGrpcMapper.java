@@ -16,7 +16,6 @@ import com.sanigest.company.dtos.MyCompanyView;
 import com.sanigest.company.dtos.MyInvitationView;
 import com.sanigest.company.dtos.OwnershipTransfer;
 import com.sanigest.company.dtos.PageQuery;
-import com.sanigest.company.dtos.PageResult;
 import com.sanigest.company.dtos.PermissionCheck;
 import com.sanigest.company.dtos.TaxFilings;
 import com.sanigest.company.entity.Company;
@@ -28,6 +27,7 @@ import com.sanigest.company.enums.TaxForm;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;

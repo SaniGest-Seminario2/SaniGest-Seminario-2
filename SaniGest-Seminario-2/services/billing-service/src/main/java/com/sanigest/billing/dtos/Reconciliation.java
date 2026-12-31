@@ -2,6 +2,7 @@ package com.sanigest.billing.dtos;
 
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.entity.StatementLine;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.util.List;

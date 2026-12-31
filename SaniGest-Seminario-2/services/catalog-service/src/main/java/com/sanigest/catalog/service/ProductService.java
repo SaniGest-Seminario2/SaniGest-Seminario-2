@@ -2,7 +2,6 @@ package com.sanigest.catalog.service;
 
 import com.sanigest.catalog.dtos.CreateProductCommand;
 import com.sanigest.catalog.dtos.ImportResult;
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
@@ -18,6 +17,7 @@ import com.sanigest.catalog.repository.ProductSkuCounter;
 import com.sanigest.catalog.repository.ProductSpecifications;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

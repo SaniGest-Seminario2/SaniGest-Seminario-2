@@ -1,7 +1,6 @@
 package com.sanigest.billing.service;
 
 import com.sanigest.billing.dtos.ImportResult;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.Reconciliation;
 import com.sanigest.billing.dtos.ReconciliationPeriod;
 import com.sanigest.billing.dtos.StatementRow;
@@ -23,6 +22,7 @@ import com.sanigest.billing.repository.ReconciledMovementRepository;
 import com.sanigest.billing.repository.StatementLineRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.time.Clock;

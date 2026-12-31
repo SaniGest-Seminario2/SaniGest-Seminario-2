@@ -4,7 +4,6 @@ import com.sanigest.company.dtos.CompanyAccess;
 import com.sanigest.company.dtos.MemberQuery;
 import com.sanigest.company.dtos.MembershipView;
 import com.sanigest.company.dtos.OwnershipTransfer;
-import com.sanigest.company.dtos.PageResult;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.AuditAction;
@@ -19,6 +18,7 @@ import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.util.Collection;
 import java.util.EnumSet;

@@ -12,7 +12,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.sanigest.billing.client.CompanyPermissionClient;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.enums.VoidType;
@@ -21,7 +22,6 @@ import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.billing.config.ElectronicInvoicing;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
-import com.sanigest.billing.client.CurrentUserResolver;
 
 import java.util.Set;
 

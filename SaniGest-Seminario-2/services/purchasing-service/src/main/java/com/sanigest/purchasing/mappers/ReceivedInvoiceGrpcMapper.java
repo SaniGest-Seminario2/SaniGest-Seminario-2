@@ -8,7 +8,7 @@ import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.throwIfInvalid;
 import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.timestamp;
 import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.toDomain;
 import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.uuid;
-import static com.sanigest.purchasing.utils.Texts.blankToNull;
+import static com.sanigest.validation.Texts.blankToNull;
 
 import com.sanigest.contract.purchasing.v1.ListReceivedInvoicesRequest;
 import com.sanigest.contract.purchasing.v1.ListReceivedInvoicesResponse;
@@ -19,8 +19,8 @@ import com.sanigest.contract.purchasing.v1.SimulateReceivedInvoiceRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.purchasing.config.ElectronicReception;
-import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceQuery;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceView;
 import com.sanigest.purchasing.entity.ReceivedInvoice;

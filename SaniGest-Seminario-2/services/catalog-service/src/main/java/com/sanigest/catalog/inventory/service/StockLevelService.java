@@ -1,6 +1,5 @@
 package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.StockLevel;
@@ -17,6 +16,7 @@ import com.sanigest.catalog.inventory.repository.StockSerials;
 import com.sanigest.catalog.inventory.repository.Warehouses;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;

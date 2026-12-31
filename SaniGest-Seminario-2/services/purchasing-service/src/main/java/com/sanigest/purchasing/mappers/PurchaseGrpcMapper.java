@@ -79,7 +79,7 @@ import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
 
-import static com.sanigest.purchasing.utils.Texts.blankToNull;
+import static com.sanigest.validation.Texts.blankToNull;
 
 /**
  * Translates between the gRPC contract and the domain. It parses the <b>form</b> (UUID, YYYY-MM-DD dates, decimals

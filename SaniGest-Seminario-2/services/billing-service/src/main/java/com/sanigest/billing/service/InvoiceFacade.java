@@ -1,9 +1,9 @@
 package com.sanigest.billing.service;
 
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CompanyPermissionClient.Grant;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.client.CatalogProductClient;
-import com.sanigest.billing.client.CompanyPermissionClient;
-import com.sanigest.billing.client.CompanyPermissionClient.InvoicingTerms;
-import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
@@ -101,7 +101,7 @@ public class InvoiceFacade {
     public Invoice create(CreateInvoiceCommand command, String authorization) {
         var values = command.values();
         var actor = currentUser.resolve(authorization);
-        var terms = permissions.requirePermissionAndInvoiceLimit(values.companyId(),
+        var terms = permissions.requireGrant(values.companyId(),
             BillingPermission.INVOICES_CREATE.name(), authorization);
         var existing = service.findByIdempotencyKey(values.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
@@ -142,7 +142,7 @@ public class InvoiceFacade {
 
     /** Plan usage. It requires {@code SALES_READ}: how many invoices the company issues is sales data. */
     public InvoiceUsage usage(long companyId, String authorization) {
-        var terms = permissions.requirePermissionAndInvoiceLimit(companyId, BillingPermission.SALES_READ.name(), authorization);
+        var terms = permissions.requireGrant(companyId, BillingPermission.SALES_READ.name(), authorization);
         return new InvoiceUsage(service.issuedThisMonth(companyId), terms.invoicesPerMonth());
     }
 
@@ -153,7 +153,7 @@ public class InvoiceFacade {
     public Invoice update(UpdateInvoiceCommand command, String authorization) {
         var values = command.values();
         var actor = currentUser.resolve(authorization);
-        var terms = permissions.requirePermissionAndInvoiceLimit(values.companyId(),
+        var terms = permissions.requireGrant(values.companyId(),
             BillingPermission.INVOICES_CREATE.name(), authorization);
         var current = service.get(values.companyId(), command.invoiceId());
         if (current.getStatus() != InvoiceStatus.DRAFT) {
@@ -282,7 +282,7 @@ public class InvoiceFacade {
      * Customer and products of the invoice, checked in their services. All the errors are reported together: the
      * customer in {@code customerId} or {@code receiptType}, each product on the lines that use it.
      */
-    private References references(InvoiceCommand values, InvoicingTerms terms, Map<UUID, BigDecimal> agreed,
+    private References references(InvoiceCommand values, Grant terms, Map<UUID, BigDecimal> agreed,
             String authorization) {
         var errors = new ValidationErrors();
         var customer = lookups.customer(values.companyId(), values.customerId(), authorization, errors);

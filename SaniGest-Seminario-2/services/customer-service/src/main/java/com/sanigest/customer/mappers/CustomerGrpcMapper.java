@@ -43,7 +43,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import static com.sanigest.customer.utils.Texts.blankToNull;
+import static com.sanigest.validation.Texts.blankToNull;
 
 /**
  * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation and enums) and

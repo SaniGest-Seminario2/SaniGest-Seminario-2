@@ -2,7 +2,6 @@ package com.sanigest.billing.service;
 
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.QuoteCommand;
 import com.sanigest.billing.dtos.QuoteQuery;
 import com.sanigest.billing.entity.InvoiceLine;
@@ -14,6 +13,7 @@ import com.sanigest.billing.repository.QuoteNumberSequence;
 import com.sanigest.billing.repository.QuoteRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

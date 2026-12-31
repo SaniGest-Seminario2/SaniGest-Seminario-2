@@ -4,7 +4,6 @@ import com.sanigest.billing.dtos.AttachSupportCommand;
 import com.sanigest.billing.dtos.CashFlow;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RegisterMovementCommand;
 import com.sanigest.billing.dtos.VoidMovementCommand;
 import com.sanigest.billing.entity.ManualMovement;
@@ -22,6 +21,7 @@ import com.sanigest.billing.repository.MovementSupportRepository;
 import com.sanigest.billing.repository.ReconciledMovementRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.time.Clock;
 import java.time.LocalDate;

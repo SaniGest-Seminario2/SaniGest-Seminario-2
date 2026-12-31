@@ -1,13 +1,13 @@
 package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.client.CompanyPermissionClient;
-import com.sanigest.catalog.client.CurrentUserResolver;
-import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.catalog.enums.CatalogPermission;
 import com.sanigest.catalog.inventory.dtos.SaveStockTransferCommand;
 import com.sanigest.catalog.inventory.dtos.StockTransfer;
 import com.sanigest.catalog.inventory.dtos.StockTransferAction;
 import com.sanigest.catalog.inventory.dtos.StockTransferQuery;
+import com.sanigest.paging.PageResult;
 
 import java.util.List;
 import java.util.UUID;

@@ -10,7 +10,7 @@ import static com.sanigest.billing.mappers.InvoiceGrpcMapper.throwIfInvalid;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.timestamp;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toDomain;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
-import static com.sanigest.billing.utils.Texts.blankToNull;
+import static com.sanigest.validation.Texts.blankToNull;
 
 import com.sanigest.billing.dtos.CashSessionDetail;
 import com.sanigest.billing.dtos.CashSessionQuery;
@@ -18,7 +18,6 @@ import com.sanigest.billing.dtos.CloseSessionCommand;
 import com.sanigest.billing.dtos.CollectionResult;
 import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.OpenSessionCommand;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
 import com.sanigest.billing.entity.CashCollection;
 import com.sanigest.billing.entity.CashSession;
@@ -42,6 +41,7 @@ import com.sanigest.contract.billing.v1.RegisterCollectionResponse;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

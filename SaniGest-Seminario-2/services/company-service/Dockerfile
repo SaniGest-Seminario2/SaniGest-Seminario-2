@@ -39,6 +39,8 @@ RUN mvn -B -ntp -f libraries/company-event-contract/pom.xml install -DskipTests
 
 COPY libraries/cache ./libraries/cache
 RUN mvn -B -ntp -f libraries/cache/pom.xml install -DskipTests
+COPY libraries/paging ./libraries/paging
+RUN mvn -B -ntp -f libraries/paging/pom.xml install -DskipTests
 COPY libraries/architecture-rules ./libraries/architecture-rules
 RUN mvn -B -ntp -f libraries/architecture-rules/pom.xml install -DskipTests
 

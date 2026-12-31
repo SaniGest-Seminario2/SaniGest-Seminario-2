@@ -10,7 +10,6 @@ import static com.sanigest.billing.mappers.InvoiceGrpcMapper.throwIfInvalid;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.timestamp;
 
 import com.sanigest.billing.dtos.ImportResult;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.Reconciliation;
 import com.sanigest.billing.dtos.ReconciliationPeriod;
 import com.sanigest.billing.dtos.ReconciliationView;
@@ -36,6 +35,7 @@ import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

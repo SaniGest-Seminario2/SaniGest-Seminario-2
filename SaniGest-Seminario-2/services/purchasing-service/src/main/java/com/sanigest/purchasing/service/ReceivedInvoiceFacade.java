@@ -1,13 +1,13 @@
 package com.sanigest.purchasing.service;
 
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.client.CompanyPermissionClient;
-import com.sanigest.purchasing.client.CurrentUserResolver;
+import com.sanigest.paging.PageResult;
 import com.sanigest.purchasing.client.SimulatedReceivedInvoiceProvider;
 import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.config.ElectronicReception;
-import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceQuery;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceView;
 import com.sanigest.purchasing.enums.PurchasingPermission;

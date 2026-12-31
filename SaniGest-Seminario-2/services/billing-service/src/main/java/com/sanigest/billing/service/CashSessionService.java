@@ -13,7 +13,6 @@ import com.sanigest.billing.dtos.CloseSessionCommand;
 import com.sanigest.billing.dtos.CollectionResult;
 import com.sanigest.billing.dtos.ExtendSessionCommand;
 import com.sanigest.billing.dtos.OpenSessionCommand;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
 import com.sanigest.billing.entity.CashCollection;
 import com.sanigest.billing.entity.CashSession;
@@ -30,6 +29,7 @@ import com.sanigest.billing.repository.PaymentNumberSequence;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;

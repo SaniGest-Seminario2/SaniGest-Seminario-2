@@ -1,8 +1,7 @@
 package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.client.CompanyPermissionClient;
-import com.sanigest.catalog.client.CurrentUserResolver;
-import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.catalog.enums.CatalogPermission;
 import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
@@ -24,6 +23,7 @@ import com.sanigest.catalog.inventory.dtos.StockSerialQuery;
 import com.sanigest.catalog.inventory.dtos.StockShortage;
 import com.sanigest.catalog.inventory.dtos.Warehouse;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
+import com.sanigest.paging.PageResult;
 
 import java.util.List;
 import java.util.Map;
@@ -100,8 +100,8 @@ public class InventoryFacade {
 
     /** @return the lots chosen and the products that fall short; empty if it was reserved */
     public List<StockShortage> reserve(StockReservation reservation, String authorization) {
-        boolean allowNegative = permissions.requirePermissionToSell(reservation.companyId(),
-            CatalogPermission.INVOICES_CREATE.name(), authorization);
+        boolean allowNegative = permissions.requireGrant(reservation.companyId(),
+            CatalogPermission.INVOICES_CREATE.name(), authorization).allowNegativeStock();
         return reservations.reserve(reservation, allowNegative);
     }
 

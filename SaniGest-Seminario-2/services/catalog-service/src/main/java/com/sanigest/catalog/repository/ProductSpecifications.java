@@ -4,7 +4,7 @@ import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.ProductCategory;
 import com.sanigest.catalog.enums.StockStatus;
-import com.sanigest.catalog.utils.Texts;
+import com.sanigest.validation.Texts;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;

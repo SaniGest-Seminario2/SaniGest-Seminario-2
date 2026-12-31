@@ -1,6 +1,5 @@
 package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.dtos.LotQuantity;
 import com.sanigest.catalog.inventory.dtos.PostedMovement;
@@ -23,6 +22,7 @@ import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Line;
 import com.sanigest.contract.inventory.event.StockMovementEvent.SourceType;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.time.Clock;

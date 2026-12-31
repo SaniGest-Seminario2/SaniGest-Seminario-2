@@ -1,6 +1,6 @@
 package com.sanigest.billing.mappers;
 
-import static com.sanigest.billing.utils.Texts.blankToNull;
+import static com.sanigest.validation.Texts.blankToNull;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.billing.dtos.CashPayment;

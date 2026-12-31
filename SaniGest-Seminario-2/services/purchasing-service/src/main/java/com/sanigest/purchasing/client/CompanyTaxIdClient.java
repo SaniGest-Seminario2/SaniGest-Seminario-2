@@ -1,6 +1,7 @@
 package com.sanigest.purchasing.client;
 
 import com.sanigest.contract.company.v1.GetCompanyRequest;
+import com.sanigest.errors.RemoteErrors;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.validation.DominicanTaxId;
 

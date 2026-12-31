@@ -2,7 +2,7 @@ package com.sanigest.purchasing.service;
 
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.dtos.PageResult;
+import com.sanigest.paging.PageResult;
 import com.sanigest.purchasing.dtos.PayableDetail;
 import com.sanigest.purchasing.dtos.PayablePage;
 import com.sanigest.purchasing.dtos.PayableQuery;

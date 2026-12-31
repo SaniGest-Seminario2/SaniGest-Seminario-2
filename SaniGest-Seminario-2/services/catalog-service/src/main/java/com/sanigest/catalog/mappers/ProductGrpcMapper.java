@@ -8,11 +8,10 @@ import static com.sanigest.catalog.utils.ContractValues.parseUuid;
 import static com.sanigest.catalog.utils.ContractValues.quantity;
 import static com.sanigest.catalog.utils.ContractValues.timestamp;
 import static com.sanigest.catalog.utils.ContractValues.toDomain;
-import static com.sanigest.catalog.utils.Texts.blankToNull;
+import static com.sanigest.validation.Texts.blankToNull;
 
 import com.sanigest.catalog.dtos.CreateProductCommand;
 import com.sanigest.catalog.dtos.ImportResult;
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductDetail;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
@@ -43,6 +42,7 @@ import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
 
 import jakarta.validation.Validator;

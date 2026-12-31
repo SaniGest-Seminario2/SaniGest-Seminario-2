@@ -1,12 +1,12 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.client.CompanyPermissionClient;
-import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.AccountBalance;
 import com.sanigest.billing.dtos.AttachSupportCommand;
 import com.sanigest.billing.dtos.CashFlow;
-import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.MovementPage;
 import com.sanigest.billing.dtos.MovementQuery;
 import com.sanigest.billing.dtos.RegisterMovementCommand;

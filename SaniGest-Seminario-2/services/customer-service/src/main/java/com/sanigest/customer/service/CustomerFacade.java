@@ -1,7 +1,7 @@
 package com.sanigest.customer.service;
 
-import com.sanigest.customer.client.CompanyPermissionClient;
-import com.sanigest.customer.client.CurrentUserResolver;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.customer.dtos.CreateCustomerCommand;
 import com.sanigest.customer.dtos.CustomerPage;
 import com.sanigest.customer.dtos.CustomerQuery;

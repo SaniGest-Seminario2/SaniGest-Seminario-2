@@ -3,7 +3,6 @@ package com.sanigest.company.service;
 import com.sanigest.company.config.SubscriptionProperties;
 import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.dtos.PageQuery;
-import com.sanigest.company.dtos.PageResult;
 import com.sanigest.company.dtos.PlatformViews.Access;
 import com.sanigest.company.dtos.PlatformViews.CompanyDetail;
 import com.sanigest.company.dtos.PlatformViews.CompanyFilter;
@@ -19,6 +18,7 @@ import com.sanigest.company.repository.PlatformRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.grpc.CorrelationId;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.time.Clock;

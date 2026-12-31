@@ -4,8 +4,8 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.dtos.OpeningPayable;
 import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.utils.Texts;
 import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.validation.Texts;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

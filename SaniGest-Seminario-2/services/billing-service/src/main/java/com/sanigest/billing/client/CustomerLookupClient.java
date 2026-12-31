@@ -4,6 +4,7 @@ import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.contract.customer.v1.CustomerStatus;
 import com.sanigest.contract.customer.v1.FindCustomersRequest;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
+import com.sanigest.errors.RemoteErrors;
 import com.sanigest.grpc.customer.CustomerServiceClient;
 
 import io.grpc.Status;

@@ -24,6 +24,8 @@
         <module>libraries/purchasing-event-contract</module>
         <module>libraries/outbox</module>
         <module>libraries/cache</module>
+        <module>libraries/authorization</module>
+        <module>libraries/paging</module>
         <module>libraries/architecture-rules</module>
         <module>services/config-service</module>
         <module>services/gateway-service</module>

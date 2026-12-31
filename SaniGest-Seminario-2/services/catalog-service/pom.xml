@@ -139,6 +139,16 @@
             <artifactId>cache</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>authorization</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>paging</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
         <!-- Kafka consumer of stock movements (Billing and Purchasing Service). -->
         <dependency>
             <groupId>com.sanigest</groupId>

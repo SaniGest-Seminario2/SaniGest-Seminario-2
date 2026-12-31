@@ -4,17 +4,17 @@ import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.catalog.client.CompanyPermissionClient;
-import com.sanigest.catalog.client.CurrentUserResolver;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.catalog.client.SupplierClient;
-import com.sanigest.catalog.dtos.CurrentUserIdentity;
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.ProductSort;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.util.List;
 import java.util.Set;
@@ -41,7 +41,7 @@ class ProductFacadeTest {
 
     @BeforeEach
     void actor() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         grant("PRODUCTS_READ", "PRODUCTS_COST_READ");
     }
 

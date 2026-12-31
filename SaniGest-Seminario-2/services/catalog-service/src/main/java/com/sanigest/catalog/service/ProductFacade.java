@@ -1,11 +1,10 @@
 package com.sanigest.catalog.service;
 
-import com.sanigest.catalog.client.CompanyPermissionClient;
-import com.sanigest.catalog.client.CurrentUserResolver;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.catalog.client.SupplierClient;
 import com.sanigest.catalog.dtos.CreateProductCommand;
 import com.sanigest.catalog.dtos.ImportResult;
-import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductDetail;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
@@ -16,6 +15,7 @@ import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ImportRows;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.util.List;
 import java.util.Set;

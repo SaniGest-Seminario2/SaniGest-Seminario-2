@@ -9,10 +9,9 @@ import static com.sanigest.billing.mappers.InvoiceGrpcMapper.throwIfInvalid;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.timestamp;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toDomain;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
-import static com.sanigest.billing.utils.Texts.blankToNull;
+import static com.sanigest.validation.Texts.blankToNull;
 
 import com.sanigest.billing.dtos.InvoiceQuery;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RecurringInvoiceCommand;
 import com.sanigest.billing.dtos.RecurringInvoiceQuery;
 import com.sanigest.billing.entity.RecurringInvoice;
@@ -30,6 +29,7 @@ import com.sanigest.contract.billing.v1.RecurringInvoiceSummary;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.UUID;

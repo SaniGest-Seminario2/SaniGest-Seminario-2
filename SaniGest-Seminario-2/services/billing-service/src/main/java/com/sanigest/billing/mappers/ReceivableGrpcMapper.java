@@ -10,7 +10,7 @@ import static com.sanigest.billing.mappers.InvoiceGrpcMapper.throwIfInvalid;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.timestamp;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toDomain;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
-import static com.sanigest.billing.utils.Texts.blankToNull;
+import static com.sanigest.validation.Texts.blankToNull;
 
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.AgingBalances;

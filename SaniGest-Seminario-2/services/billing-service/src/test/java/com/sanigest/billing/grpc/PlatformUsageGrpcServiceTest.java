@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.repository.InvoiceQuota;
 import com.sanigest.billing.service.PlatformUsageFacade;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesRequest;

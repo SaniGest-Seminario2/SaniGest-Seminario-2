@@ -38,7 +38,8 @@ public final class ArchitectureRules {
     public static ArchRule policiesArePure(String base) {
         return noClasses().that().resideInAPackage(base + "..policy..")
             .should().dependOnClassesThat(resideInAnyPackage("org.springframework..", "jakarta.persistence..", "java.sql..",
-                    "javax.sql..", "io.grpc..", "com.sanigest.grpc..", base + "..repository..", base + "..client..")
+                    "javax.sql..", "io.grpc..", "com.sanigest.grpc..",
+                    "com.sanigest.authorization..", base + "..repository..", base + "..client..")
                 .or(resideInAPackage("org.hibernate..").and(resideOutsideOfPackage("org.hibernate.validator.."))))
             .because("a policy only decides: the service loads the data and passes it in, and a class in 'config' registers "
                 + "the policy if it has to be a bean")

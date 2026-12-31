@@ -1,15 +1,14 @@
 package com.sanigest.billing.service;
 
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.client.CatalogProductClient;
-import com.sanigest.billing.client.CompanyPermissionClient;
-import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceLineCommand;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.QuoteCommand;
 import com.sanigest.billing.dtos.QuoteQuery;
 import com.sanigest.billing.entity.Quote;
@@ -19,6 +18,7 @@ import com.sanigest.billing.exceptions.QuoteErrors;
 import com.sanigest.billing.policy.QuotePolicy;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.Map;

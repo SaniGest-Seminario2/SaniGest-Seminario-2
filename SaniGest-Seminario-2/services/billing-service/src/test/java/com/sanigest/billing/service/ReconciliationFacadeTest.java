@@ -12,11 +12,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import com.sanigest.billing.client.CompanyPermissionClient;
-import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserIdentity;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
-import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.ReconciliationPeriod;
 import com.sanigest.billing.dtos.StatementRow;
 import com.sanigest.billing.exceptions.ReconciliationErrors;
@@ -68,7 +68,7 @@ class ReconciliationFacadeTest {
                 response.addDecisions(PermissionDecision.newBuilder().setPermission(asked)
                     .setAllowed(List.of(permissions).contains(asked)));
             }
-            return response.build();
+            return response.setAllowed(response.getDecisionsList().stream().allMatch(PermissionDecision::getAllowed)).build();
         });
         when(company.getInvoiceSender(any(), any())).thenReturn(InvoiceSenderResponse.newBuilder().setBankReconciliation(included).build());
     }

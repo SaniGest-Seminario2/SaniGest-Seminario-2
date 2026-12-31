@@ -10,8 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.sanigest.billing.client.CompanyPermissionClient;
-import com.sanigest.billing.client.CurrentUserResolver;
+import com.sanigest.authorization.CompanyPermissionClient;
+import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.contract.company.v1.CheckPermissionsRequest;
 import com.sanigest.contract.company.v1.CheckPermissionsResponse;
@@ -42,7 +42,7 @@ class MovementFacadeTest {
                 response.addDecisions(PermissionDecision.newBuilder().setPermission(asked)
                     .setAllowed(List.of(permissions).contains(asked)));
             }
-            return response.build();
+            return response.setAllowed(response.getDecisionsList().stream().allMatch(PermissionDecision::getAllowed)).build();
         });
     }
 

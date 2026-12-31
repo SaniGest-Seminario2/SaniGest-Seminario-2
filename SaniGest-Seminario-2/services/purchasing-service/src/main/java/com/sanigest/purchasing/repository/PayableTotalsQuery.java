@@ -1,7 +1,7 @@
 package com.sanigest.purchasing.repository;
 
+import com.sanigest.paging.PageResult;
 import com.sanigest.purchasing.dtos.AgingBalances;
-import com.sanigest.purchasing.dtos.PageResult;
 import com.sanigest.purchasing.dtos.PayableQuery;
 import com.sanigest.purchasing.dtos.PayableTotals;
 import com.sanigest.purchasing.dtos.SupplierAging;

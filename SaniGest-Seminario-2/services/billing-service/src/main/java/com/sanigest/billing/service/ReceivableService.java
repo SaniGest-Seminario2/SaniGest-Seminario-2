@@ -2,7 +2,6 @@ package com.sanigest.billing.service;
 
 import com.sanigest.billing.dtos.CustomerBalance;
 import com.sanigest.billing.dtos.CustomerAgingPage;
-import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.PaymentResult;
 import com.sanigest.billing.dtos.ReceivableDetail;
 import com.sanigest.billing.dtos.ReceivablePage;
@@ -25,6 +24,7 @@ import com.sanigest.billing.repository.ReceivableSpecifications;
 import com.sanigest.billing.repository.ReceivableTotalsQuery;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

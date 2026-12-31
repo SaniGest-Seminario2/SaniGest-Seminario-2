@@ -43,6 +43,10 @@ RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
 
 COPY libraries/cache ./libraries/cache
 RUN mvn -B -ntp -f libraries/cache/pom.xml install -DskipTests
+COPY libraries/authorization ./libraries/authorization
+RUN mvn -B -ntp -f libraries/authorization/pom.xml install -DskipTests
+COPY libraries/paging ./libraries/paging
+RUN mvn -B -ntp -f libraries/paging/pom.xml install -DskipTests
 
 COPY libraries/kafka-messaging ./libraries/kafka-messaging
 RUN mvn -B -ntp -f libraries/kafka-messaging/pom.xml install -DskipTests

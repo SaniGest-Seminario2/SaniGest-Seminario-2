@@ -3,6 +3,7 @@ package com.sanigest.billing.client;
 import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.contract.company.v1.GetReminderSenderRequest;
 import com.sanigest.contract.customer.v1.GetReminderContactRequest;
+import com.sanigest.errors.RemoteErrors;
 import com.sanigest.grpc.company.CompanyAutomationClient;
 import com.sanigest.grpc.customer.CustomerAutomationClient;
 
