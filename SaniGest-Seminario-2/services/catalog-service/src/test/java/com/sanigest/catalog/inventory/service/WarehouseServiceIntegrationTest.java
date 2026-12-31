@@ -75,6 +75,7 @@ class WarehouseServiceIntegrationTest {
     @AfterEach
     void theTotalIsTheSumOfTheWarehouses() {
         StockChecks.assertTotalsMatchLevels(jdbc);
+        StockChecks.assertHistoryAddsUp(jdbc);
     }
 
     /** Golden case "Stock by warehouse". */
@@ -208,8 +209,7 @@ class WarehouseServiceIntegrationTest {
 
         UUID invoice = UUID.randomUUID();
         reserve(invoice, b.id(), "2");
-        jdbc.update("UPDATE stock_levels SET on_hand = 0 WHERE warehouse_id = ?", b.id());
-        jdbc.update("UPDATE products SET current_stock = 30 WHERE id = ?", laptop);
+        movements.apply(move(SourceType.PURCHASE, Direction.OUT, "2", b.id()));
         assertRejected(inUse, () -> save(b, "ALM-02", "Sucursal", false, false));
 
         reservations.release(10, invoice);

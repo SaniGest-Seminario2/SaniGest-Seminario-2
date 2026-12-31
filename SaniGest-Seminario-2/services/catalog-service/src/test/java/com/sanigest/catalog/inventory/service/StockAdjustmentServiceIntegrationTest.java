@@ -59,6 +59,7 @@ class StockAdjustmentServiceIntegrationTest {
     @AfterEach
     void theTotalIsTheSumOfTheWarehouses() {
         StockChecks.assertTotalsMatchLevels(jdbc);
+        StockChecks.assertHistoryAddsUp(jdbc);
     }
 
     /** The count is of one warehouse; the history keeps the product's total. */

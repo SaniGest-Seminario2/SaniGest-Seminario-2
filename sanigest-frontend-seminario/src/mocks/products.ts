@@ -135,7 +135,7 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
     current.movements.push({
       id: crypto.randomUUID(), productId, before: product.currentStock as string, kind: 'ADJUSTMENT', quantity: stockDifference(counted, expectedStock),
       stockAfter, documentId: result.id, documentNumber: result.number, occurredAt: createdAt, reason: body.reason, notes: body.notes,
-      warehouseId,
+      warehouseId, missing: null,
     })
     store.set(companyId, productsOf(companyId).map((p) => (p.id === productId
       ? { ...p, currentStock: stockAfter, version: p.version + 1, updatedAt: createdAt } : p)))
@@ -520,7 +520,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const stock = adjusted[0]?.before ?? product.currentStock
       const initial: StockMovement[] = stock === null || compareQuantities(stock, '0') === 0 ? [] : [{
         id: product.id, kind: 'INITIAL', quantity: stock, stockAfter: stock, documentId: null, documentNumber: null,
-        occurredAt: product.createdAt, reason: null, notes: null, warehouseId: WAREHOUSE_ID,
+        occurredAt: product.createdAt, reason: null, notes: null, warehouseId: WAREHOUSE_ID, missing: null,
       }]
       const items = [...initial, ...adjusted].reverse()
       return respond(200, true, 'Movimientos obtenidos', {

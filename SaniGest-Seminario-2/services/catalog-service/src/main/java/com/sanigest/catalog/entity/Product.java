@@ -6,6 +6,7 @@ import com.sanigest.catalog.enums.ProductStatus;
 import com.sanigest.catalog.enums.ProductType;
 import com.sanigest.catalog.enums.ProductUnit;
 import com.sanigest.catalog.enums.StockStatus;
+import com.sanigest.catalog.policy.ProductPricing;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -82,6 +83,13 @@ public class Product {
     @Column(name = "current_stock", precision = 16, scale = 4)
     private BigDecimal currentStock;
 
+    /** What the stock is worth. Like the units, it is set on creation and later it changes with the movements. */
+    @Column(name = "inventory_value", nullable = false, updatable = false, precision = 30, scale = 2)
+    private BigDecimal inventoryValue;
+
+    @Column(name = "average_cost", nullable = false, updatable = false, precision = 30, scale = 6)
+    private BigDecimal averageCost;
+
     @Column(name = "min_stock", precision = 16, scale = 4)
     private BigDecimal minStock;
 
@@ -128,6 +136,9 @@ public class Product {
         product.createdBy = Objects.requireNonNull(createdBy, "createdBy");
         product.currentStock = command.initialStock();
         product.assign(command, sku);
+        boolean stocked = product.currentStock != null && product.currentStock.signum() > 0;
+        product.inventoryValue = stocked ? ProductPricing.stockValue(product.currentStock, product.cost) : BigDecimal.ZERO;
+        product.averageCost = stocked ? product.cost : BigDecimal.ZERO;
         return product;
     }
 
@@ -203,6 +214,7 @@ public class Product {
     public boolean isTaxExempt() { return Boolean.TRUE.equals(taxExempt); }
     public boolean isTrackInventory() { return trackInventory; }
     public BigDecimal getCurrentStock() { return currentStock; }
+    public BigDecimal getInventoryValue() { return inventoryValue; }
     public BigDecimal getMinStock() { return minStock; }
     public BigDecimal getMaxStock() { return maxStock; }
     public String getLocation() { return location; }

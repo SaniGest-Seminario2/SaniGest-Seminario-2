@@ -16404,7 +16404,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "INITIAL", "OPENING", "PURCHASE", "SALES_INVOICE", "ADJUSTMENT" ]
+            "enum" : [ "INITIAL", "OPENING", "PURCHASE", "SALE", "ADJUSTMENT", "CUSTOMER_RETURN", "SUPPLIER_RETURN", "REVALUATION" ]
           },
           "quantity" : {
             "type" : "string"
@@ -16431,9 +16431,12 @@
           },
           "warehouseId" : {
             "type" : "string"
+          },
+          "missing" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "id", "kind", "quantity", "stockAfter", "documentId", "documentNumber", "occurredAt", "reason", "notes", "warehouseId" ]
+        "required" : [ "id", "kind", "quantity", "stockAfter", "documentId", "documentNumber", "occurredAt", "reason", "notes", "warehouseId", "missing" ]
       },
       "SubscriptionBodies.Card" : {
         "type" : "object",

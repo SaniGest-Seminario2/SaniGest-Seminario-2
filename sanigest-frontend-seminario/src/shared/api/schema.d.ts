@@ -4342,7 +4342,7 @@ export interface components {
         StockMovementBody: {
             id: string;
             /** @enum {string} */
-            kind: "INITIAL" | "OPENING" | "PURCHASE" | "SALES_INVOICE" | "ADJUSTMENT";
+            kind: "INITIAL" | "OPENING" | "PURCHASE" | "SALE" | "ADJUSTMENT" | "CUSTOMER_RETURN" | "SUPPLIER_RETURN" | "REVALUATION";
             quantity: string;
             stockAfter: string;
             documentId: string | null;
@@ -4353,6 +4353,7 @@ export interface components {
             reason: "COUNT" | "DAMAGE" | "LOSS" | "CORRECTION" | null;
             notes: string | null;
             warehouseId: string;
+            missing: string | null;
         };
         "SubscriptionBodies.Card": {
             brand: string;

@@ -52,7 +52,8 @@ class SchemaMigrationTest {
         startService("existing");
 
         assertEquals(schema("fresh"), schema("existing"));
-        assertEquals(before, rows("existing", tables));
+        // The only new rows are the ones that give the stock its value.
+        assertEquals(before, rows("existing", tables).stream().filter(row -> !row.contains("\"REVALUATION\"")).toList());
         // Second startup: nothing pending and nothing changes.
         var after = rows("existing");
         startService("existing");
@@ -93,6 +94,39 @@ class SchemaMigrationTest {
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + table + " t WHERE NOT EXISTS (SELECT 1 FROM warehouses w"
                 + " WHERE w.id = t.warehouse_id AND w.company_id = t.company_id AND w.is_default)", Integer.class), table);
         }
+    }
+
+    /** The returns get their own kind, the history adds up and the stock is worth its units at the cost of the record. */
+    @Test
+    void givesTheStockItsValueAndRepairsTheHistory() throws Exception {
+        execute("existing", new ClassPathResource("db/before-flyway.sql").getContentAsString(StandardCharsets.UTF_8));
+        execute("existing", """
+            INSERT INTO public.products (id, company_id, type, name, sku, unit, cost, price, tax_rate, tax_exempt,
+                                         track_inventory, current_stock, min_stock, available_for_sale,
+                                         available_for_purchase, status, created_by, created_at, updated_at, version)
+            SELECT ('00000000-0000-0000-0000-00000000000' || n)::uuid, 20, 'PRODUCT', 'Papel ' || n, 'PAP-' || n, 'UNIT',
+                   CASE n WHEN 1 THEN 3.33 ELSE 0 END, 9, 18, FALSE, TRUE, 2.5, 0, TRUE, TRUE, 'ACTIVE', gen_random_uuid(),
+                   now(), now(), 0
+            FROM generate_series(1, 2) n;
+            INSERT INTO public.stock_movements (company_id, product_id, kind, quantity, stock_after, occurred_at)
+            SELECT 20, '00000000-0000-0000-0000-000000000001', kind, quantity, stock_after, now()
+            FROM (VALUES (1, 'INITIAL', 5, 5), (2, 'SALES_INVOICE', -8, 0), (3, 'SALES_INVOICE', -1, 0),
+                         (4, 'SALES_INVOICE', 2, 2), (5, 'PURCHASE', 1.5, 3.5), (6, 'PURCHASE', -1, 2.5))
+                m (n, kind, quantity, stock_after) ORDER BY n;
+            INSERT INTO public.stock_movements (company_id, product_id, kind, quantity, stock_after, occurred_at)
+            VALUES (20, '00000000-0000-0000-0000-000000000002', 'OPENING', 2.5, 2.5, now());""");
+
+        startService("existing");
+
+        var jdbc = jdbc("existing");
+        assertEquals(List.of("INITIAL 5.0000 - -", "SALE -5.0000 3.0000 -", "SALE 0.0000 1.0000 -", "CUSTOMER_RETURN 2.0000 - -",
+            "PURCHASE 1.5000 - -", "SUPPLIER_RETURN -1.0000 - -", "REVALUATION 0.0000 - 8.33"), jdbc.queryForList("""
+                SELECT concat_ws(' ', kind, quantity, coalesce(missing::text, '-'), coalesce(value::text, '-'))
+                FROM stock_movements WHERE product_id = '00000000-0000-0000-0000-000000000001' ORDER BY id""", String.class));
+        assertEquals(List.of("PAP-1 8.33 3.330000", "PAP-2 0.00 0.000000", "TIN-1 400.00 100.000000"), jdbc.queryForList(
+            "SELECT concat_ws(' ', sku, inventory_value, average_cost) FROM products WHERE track_inventory ORDER BY 1",
+            String.class));
+        StockChecks.assertHistoryAddsUp(jdbc);
     }
 
     @Test

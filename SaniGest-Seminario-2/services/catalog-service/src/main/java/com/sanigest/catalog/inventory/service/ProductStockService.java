@@ -2,7 +2,9 @@ package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.inventory.Inventory;
 import com.sanigest.catalog.inventory.StockSettings;
+import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.policy.InventoryValue;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.inventory.repository.Warehouses;
@@ -38,8 +40,11 @@ public class ProductStockService implements Inventory {
         UUID warehouseId = warehouses.defaultOf(settings.companyId());
         levels.enter(settings, warehouseId, stock);
         if (stock.signum() > 0) {
-            history.append(settings.companyId(), settings.productId(), warehouseId, StockMovementKind.INITIAL, stock, stock,
-                null, null, createdAt);
+            // The record is already saved with these units and their value: only the history is missing.
+            var value = levels.value(settings.productId());
+            history.append(new StockEntry(settings.companyId(), settings.productId(), warehouseId, StockMovementKind.INITIAL,
+                stock, null, null, StockEntry.Document.NONE, StockLedger.dateOf(createdAt), createdAt),
+                new InventoryValue.Change(value, value.value(), value.average(), BigDecimal.ZERO));
         }
     }
 
