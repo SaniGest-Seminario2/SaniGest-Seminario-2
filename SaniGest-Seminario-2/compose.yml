@@ -111,6 +111,8 @@ services:
       ANALYTICS_GRPC_TIMEOUT: ${ANALYTICS_GRPC_TIMEOUT:-10s}
       ASSISTANT_GRPC_TARGET: assistant-service:50058
       ASSISTANT_GRPC_TIMEOUT: ${ASSISTANT_GRPC_TIMEOUT:-65s}
+      DOCUMENT_GRPC_TARGET: document-service:50061
+      DOCUMENT_GRPC_TIMEOUT: ${DOCUMENT_GRPC_TIMEOUT:-35s}
       # Its own client credentials (OBS-SEC-009, docs/service-to-service-auth.md). The secret has no default and
       # keycloak-provisioner registers it in Keycloak with the same value.
       GATEWAY_SERVICE_CLIENT_ID: sanigest-gateway-service
@@ -155,6 +157,8 @@ services:
       analytics-service:
         condition: service_started
       assistant-service:
+        condition: service_started
+      document-service:
         condition: service_started
       keycloak:
         condition: service_started
@@ -936,6 +940,21 @@ services:
         condition: service_started
       keycloak-provisioner:
         condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Document Service (Python): PDF and Excel files from the data other services send it. It knows no users and stores
+  # nothing: no database, no ports to the host and no calls to other services.
+  document-service:
+    build:
+      context: .
+      dockerfile: services/document-service/Dockerfile
+    environment:
+      DOCUMENT_GRPC_PORT: 50061
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/sanigest}
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/sanigest/protocol/openid-connect/certs
+    depends_on:
+      keycloak:
+        condition: service_started
     restart: unless-stopped
 
   analytics-db:

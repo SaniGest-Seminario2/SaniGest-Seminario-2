@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [analytics-service, assistant-service]
+        service: [analytics-service, assistant-service, document-service]
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7

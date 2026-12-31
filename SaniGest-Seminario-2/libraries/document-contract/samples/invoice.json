@@ -1,0 +1,20 @@
+{
+  "issuer": {"name": "Tecno Caribe", "legalName": "Tecno Caribe SRL", "taxId": "131234567", "address": "Av. Churchill 25, Santo Domingo, Distrito Nacional", "email": "ventas@tecno.test"},
+  "customer": {"name": "<script>alert(1)</script>", "taxId": "101000001"},
+  "number": "FAC-000021",
+  "receiptType": "CREDITO_FISCAL",
+  "ncf": "E310000000021",
+  "ncfExpiresOn": "2027-12-31",
+  "issueDate": "2026-12-30",
+  "dueDate": "2027-01-29",
+  "paymentCondition": "CREDIT",
+  "paymentMethod": null,
+  "paymentReference": null,
+  "lines": [
+    {"description": "Laptop", "quantity": "2", "unit": "UNIT", "unitPrice": "45000.00", "discountPercent": "0.00", "itbisRate": "18.00", "itbisExempt": false, "subtotal": "90000.00", "discount": "0.00", "itbis": "16200.00", "total": "106200.00"},
+    {"description": "Mouse", "quantity": "2", "unit": null, "unitPrice": "900.00", "discountPercent": "0.00", "itbisRate": "18.00", "itbisExempt": false, "subtotal": "1800.00", "discount": "0.00", "itbis": "324.00", "total": "2124.00"}
+  ],
+  "totals": {"subtotal": "91800.00", "discount": "0.00", "itbis": "16524.00", "selectiveTax": "0.00", "otherTaxes": "0.00", "legalTip": "0.00", "total": "108324.00"},
+  "notes": null,
+  "electronic": {"securityCode": "aB3dE6", "qrUrl": "https://ecf.example.test/consulta?e=21", "signedAt": "2026-12-30T17:05:00Z", "simulated": true}
+}

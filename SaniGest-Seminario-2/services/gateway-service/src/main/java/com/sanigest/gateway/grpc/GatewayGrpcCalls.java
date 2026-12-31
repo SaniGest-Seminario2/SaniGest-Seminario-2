@@ -77,7 +77,12 @@ public final class GatewayGrpcCalls {
      */
     public static <T> Mono<ResponseEntity<?>> file(String operation, Consumer<StreamObserver<T>> call,
             Function<T, FileBody> mapper) {
-        return call(operation, call, response -> {
+        return file(operation, fetch(call), mapper);
+    }
+
+    /** Like the previous one, when the file needs several calls: they are chained with {@link #fetch}. */
+    public static <T> Mono<ResponseEntity<?>> file(String operation, Mono<T> source, Function<T, FileBody> mapper) {
+        return respond(operation, source, response -> {
             var file = mapper.apply(response);
             return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
@@ -93,7 +98,8 @@ public final class GatewayGrpcCalls {
         return respond(operation, fetch(call), mapper);
     }
 
-    private static <T> Mono<T> fetch(Consumer<StreamObserver<T>> call) {
+    /** A unary call, to chain it with others; its error is the gRPC status. */
+    public static <T> Mono<T> fetch(Consumer<StreamObserver<T>> call) {
         return Mono.deferContextual(view -> {
                 String correlation = view.getOrDefault(CorrelationIdWebFilter.CONTEXT_KEY, null);
                 return Mono.<T>create(sink -> {

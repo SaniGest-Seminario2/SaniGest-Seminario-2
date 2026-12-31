@@ -183,7 +183,7 @@ class ErrorSourcesTest {
 
     private static List<String> pythonTexts() throws IOException {
         var result = new ArrayList<String>();
-        for (String service : List.of("analytics-service", "assistant-service")) {
+        for (String service : List.of("analytics-service", "assistant-service", "document-service")) {
             try (var files = Files.walk(ROOT.resolve("services").resolve(service).resolve("app"))) {
                 for (Path file : files.filter(f -> f.toString().endsWith(".py")).toList()) {
                     PYTHON.matcher(Files.readString(file)).results()
