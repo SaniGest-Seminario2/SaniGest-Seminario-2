@@ -11,6 +11,7 @@ import com.sanigest.catalog.inventory.policy.LotAllocation;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.inventory.repository.StockLots;
+import com.sanigest.catalog.inventory.repository.StockSerials;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -37,11 +38,13 @@ public class StockLedger {
     private final StockLevels levels;
     private final StockHistory history;
     private final StockLots lots;
+    private final StockSerials serials;
 
-    public StockLedger(StockLevels levels, StockHistory history, StockLots lots) {
+    public StockLedger(StockLevels levels, StockHistory history, StockLots lots, StockSerials serials) {
         this.levels = levels;
         this.history = history;
         this.lots = lots;
+        this.serials = serials;
     }
 
     /**
@@ -98,11 +101,25 @@ public class StockLedger {
             lots.net(entry.productId(), entry.document().id()).stream().filter(lot -> lot.quantity().signum() == -sign)
                 .forEach(lot -> wanted.add(new LotQuantity(lot.lot(), lot.quantity().abs().subtract(in(entry.lots(), lot.lot())))));
         }
+        boolean serialized = serials.tracks(entry.productId());
+        if (serialized && sign > 0) wanted.replaceAll(lot -> oneUnit(entry, lot));
         var moved = sign > 0 ? LotAllocation.in(entry.quantity(), wanted)
             : LotAllocation.out(entry.quantity().negate(), wanted, lots.in(entry.productId(), entry.warehouseId(), now),
                 BusinessDay.of(now.toInstant()));
         lots.move(posted.id(), entry.productId(), entry.warehouseId(), moved, sign);
-        return new PostedMovement(posted.id(), entry.withLots(moved), posted.change());
+        var done = entry.withLots(moved);
+        if (serialized) serials.moved(done, now);
+        return new PostedMovement(posted.id(), done, posted.change());
+    }
+
+    /**
+     * A serial number is a lot of a single unit. The document already exists, so one that is already in stock is not rejected:
+     * its unit enters without a serial. What arrives from another warehouse is in stock, and it is the same one.
+     */
+    private LotQuantity oneUnit(StockEntry entry, LotQuantity lot) {
+        if (lot.lot().equals(LotQuantity.NONE)) return lot;
+        boolean repeated = entry.kind() != StockMovementKind.TRANSFER_IN && serials.inStock(entry.productId(), lot.lot());
+        return new LotQuantity(lot.lot(), repeated ? BigDecimal.ZERO : lot.quantity().min(BigDecimal.ONE));
     }
 
     private static BigDecimal in(List<LotQuantity> lots, String lot) {

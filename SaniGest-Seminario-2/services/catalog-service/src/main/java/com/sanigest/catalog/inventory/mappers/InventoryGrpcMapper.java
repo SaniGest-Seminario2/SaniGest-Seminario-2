@@ -74,6 +74,11 @@ import com.sanigest.validation.Languages;
 import com.sanigest.validation.ValidationErrors;
 
 import com.google.protobuf.ByteString;
+import com.sanigest.catalog.inventory.dtos.StockSerial;
+import com.sanigest.catalog.inventory.dtos.StockSerialQuery;
+import com.sanigest.contract.catalog.v1.ListStockSerialsRequest;
+import com.sanigest.contract.catalog.v1.ListStockSerialsResponse;
+import com.sanigest.contract.catalog.v1.SerialStatus;
 
 import jakarta.validation.Validator;
 
@@ -454,6 +459,33 @@ public class InventoryGrpcMapper {
     public ListStockLevelsResponse toLevelsResponse(PageResult<StockLevel> page) {
         return ListStockLevelsResponse.newBuilder().addAllLevels(page.items().stream().map(this::toResponse).toList())
             .setPage(pageInfo(page)).build();
+    }
+
+    public StockSerialQuery toQuery(ListStockSerialsRequest request) {
+        var errors = new ValidationErrors();
+        var query = new StockSerialQuery(request.getCompanyId(), optionalUuid(request.getWarehouseId(), "warehouseId", errors),
+            optionalUuid(request.getProductId(), "productId", errors),
+            toDomain(com.sanigest.catalog.inventory.enums.SerialStatus.class, request.getStatus(), "SERIAL_STATUS_", null, "status", errors),
+            request.getQuery().strip(), request.getPage(), request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
+        errors.validate(validator, query);
+        throwIfAny(errors);
+        return query;
+    }
+
+    public ListStockSerialsResponse toSerialsResponse(PageResult<StockSerial> page) {
+        return ListStockSerialsResponse.newBuilder()
+            .addAllSerials(page.items().stream().map(InventoryGrpcMapper::serial).toList()).setPage(pageInfo(page)).build();
+    }
+
+    private static com.sanigest.contract.catalog.v1.StockSerial serial(StockSerial s) {
+        var serial = com.sanigest.contract.catalog.v1.StockSerial.newBuilder().setProductId(s.productId().toString())
+            .setProductName(s.productName()).setSku(s.sku()).setSerial(s.serial())
+            .setStatus(SerialStatus.valueOf("SERIAL_STATUS_" + s.status().name()))
+            .setWarehouseId(s.warehouseId() == null ? "" : s.warehouseId().toString())
+            .setCustomerId(s.customerId() == null ? "" : s.customerId().toString()).setWarrantyUntil(isoDate(s.warrantyUntil()));
+        if (s.purchase() != null) serial.setPurchaseId(s.purchase().id().toString()).setPurchaseNumber(orEmpty(s.purchase().number()));
+        if (s.sale() != null) serial.setSaleId(s.sale().id().toString()).setSaleNumber(orEmpty(s.sale().number()));
+        return serial.build();
     }
 
     public StockLotQuery toQuery(ListStockLotsRequest request) {

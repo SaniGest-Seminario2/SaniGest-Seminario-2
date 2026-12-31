@@ -3,7 +3,11 @@ package com.sanigest.gateway.controllers;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.catalog.v1.ListStockSerialsRequest;
+import com.sanigest.contract.catalog.v1.ListStockSerialsResponse;
 import com.sanigest.contract.catalog.v1.ProductTracking;
+import com.sanigest.contract.catalog.v1.SerialStatus;
+import com.sanigest.contract.catalog.v1.StockSerial;
 import com.sanigest.contract.catalog.v1.*;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
 import com.sanigest.gateway.openapi.ContractCheck;
@@ -74,6 +78,7 @@ class ProductGatewayControllerTest {
                 new WarehouseGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new StockLevelGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new StockLotGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
+                new StockSerialGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new KardexGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -102,7 +107,8 @@ class ProductGatewayControllerTest {
         var body = product();
         body.putAll(Map.of("sku", "TIN-1", "category", "TECHNOLOGY", "barcode", "746", "description", "D",
             "initialStock", "3", "minStock", "5", "maxStock", "10", "location", "A1", "mainSupplierId", SUPPLIER_ID));
-        body.put("tracking", "LOT");
+        body.put("tracking", "SERIAL");
+        body.put("warrantyMonths", 12);
         body.put("warehouseId", SUPPLIER_ID);
         send("POST", COLLECTION, body).expectStatus().isCreated().expectBody()
             .jsonPath("$.success").isEqualTo(true)
@@ -113,7 +119,8 @@ class ProductGatewayControllerTest {
             .jsonPath("$.data.unit").isEqualTo("BOX")
             .jsonPath("$.data.finalPrice").isEqualTo("1475.00")
             .jsonPath("$.data.stockStatus").isEqualTo("LOW")
-            .jsonPath("$.data.tracking").isEqualTo("LOT")
+            .jsonPath("$.data.tracking").isEqualTo("SERIAL")
+            .jsonPath("$.data.warrantyMonths").isEqualTo(12)
             .jsonPath("$.data.version").isEqualTo(0)
             .jsonPath("$.data.createdAt").isEqualTo("2026-12-19T14:00:00Z");
 
@@ -121,7 +128,7 @@ class ProductGatewayControllerTest {
         assertEquals(CreateProductRequest.newBuilder().setCompanyId(10).setType(ProductType.PRODUCT_TYPE_PRODUCT)
             .setName("Tinta").setSku("TIN-1").setCategory(ProductCategory.PRODUCT_CATEGORY_TECHNOLOGY).setBarcode("746")
             .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setDescription("D").setCost("850.00").setPrice("1250.00")
-            .setTaxRate("18.00").setTrackInventory(true).setTracking(ProductTracking.PRODUCT_TRACKING_LOT).setInitialStock("3").setMinStock("5").setMaxStock("10")
+            .setTaxRate("18.00").setTrackInventory(true).setTracking(ProductTracking.PRODUCT_TRACKING_SERIAL).setWarrantyMonths(12).setInitialStock("3").setMinStock("5").setMaxStock("10")
             .setLocation("A1").setMainSupplierId(SUPPLIER_ID).setWarehouseId(SUPPLIER_ID).setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE)
             .setAvailableForSale(true).build(), received.get(0));
     }
@@ -312,7 +319,8 @@ class ProductGatewayControllerTest {
 
     @Test
     void warehousesRequireAuthorization() {
-        for (String uri : List.of("/companies/10/warehouses", "/companies/10/inventory/levels", "/companies/10/inventory/lots")) {
+        for (String uri : List.of("/companies/10/warehouses", "/companies/10/inventory/levels", "/companies/10/inventory/lots",
+                "/companies/10/inventory/serials")) {
             web.get().uri(uri).exchange().expectStatus().isUnauthorized();
         }
         web.post().uri("/companies/10/warehouses").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
@@ -394,6 +402,28 @@ class ProductGatewayControllerTest {
 
         received.clear();
         web.get().uri("/companies/10/inventory/lots?warehouseId=x&size=500").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    void listsTheSerials() {
+        web.get().uri("/companies/10/inventory/serials?warehouseId=" + WAREHOUSE_ID + "&productId=" + PRODUCT_ID
+                + "&query= sn-1 &status=SOLD&page=1&size=5")
+            .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+            .jsonPath("$.data.items[0].serial").isEqualTo("SN-1")
+            .jsonPath("$.data.items[0].status").isEqualTo("SOLD")
+            .jsonPath("$.data.items[0].warehouseId").isEqualTo(null)
+            .jsonPath("$.data.items[0].purchaseNumber").isEqualTo("CMP-000001")
+            .jsonPath("$.data.items[0].saleNumber").isEqualTo("FAC-000001")
+            .jsonPath("$.data.items[0].customerId").isEqualTo(SUPPLIER_ID)
+            .jsonPath("$.data.items[0].warrantyUntil").isEqualTo("2027-12-31")
+            .jsonPath("$.data.totalElements").isEqualTo(6);
+        assertEquals(ListStockSerialsRequest.newBuilder().setCompanyId(10).setWarehouseId(WAREHOUSE_ID).setProductId(PRODUCT_ID)
+            .setQuery("sn-1").setStatus(SerialStatus.SERIAL_STATUS_SOLD).setPage(1).setSize(5).build(), received.getLast());
+
+        received.clear();
+        web.get().uri("/companies/10/inventory/serials?productId=x&status=GONE").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         assertTrue(received.isEmpty());
     }
@@ -488,6 +518,7 @@ class ProductGatewayControllerTest {
                 .setCost(p.getCost()).setPrice(p.getPrice()).setTaxRate(p.getTaxRate())
                 .setTrackInventory(p.getTrackInventory())
                 .setTracking(p.getTracking() == ProductTracking.PRODUCT_TRACKING_UNSPECIFIED ? ProductTracking.PRODUCT_TRACKING_NONE : p.getTracking())
+                .mergeFrom(p.hasWarrantyMonths() ? ProductResponse.newBuilder().setWarrantyMonths(p.getWarrantyMonths()).build() : ProductResponse.getDefaultInstance())
                 .setStatus(p.getStatus()).setFinalPrice("1475.00")
                 .setGrossProfit("400.00").setCurrentStock("3").setStockStatus(StockStatus.STOCK_STATUS_LOW)
                 .setStockValue("2550.00").setVersion(version)
@@ -578,6 +609,15 @@ class ProductGatewayControllerTest {
                 .addLots(StockLot.newBuilder().setProductId(PRODUCT_ID).setProductName("Leche").setSku("LEC-1")
                     .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setWarehouseId(WAREHOUSE_ID).setOnHand("1").setReserved("0").setAvailable("1"))
                 .setPage(PageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(7).setTotalPages(2)).build(), observer);
+        }
+
+        @Override
+        public void listStockSerials(ListStockSerialsRequest request, StreamObserver<ListStockSerialsResponse> observer) {
+            respond(request, ListStockSerialsResponse.newBuilder()
+                .addSerials(StockSerial.newBuilder().setProductId(PRODUCT_ID).setProductName("Laptop").setSku("LAP-1").setSerial("SN-1")
+                    .setStatus(SerialStatus.SERIAL_STATUS_SOLD).setPurchaseId(PRODUCT_ID).setPurchaseNumber("CMP-000001")
+                    .setSaleId(PRODUCT_ID).setSaleNumber("FAC-000001").setCustomerId(SUPPLIER_ID).setWarrantyUntil("2027-12-31"))
+                .setPage(PageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(6).setTotalPages(2)).build(), observer);
         }
 
         @Override

@@ -6,8 +6,11 @@ import com.sanigest.catalog.inventory.dtos.StockLevel;
 import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
 import com.sanigest.catalog.inventory.dtos.StockLot;
 import com.sanigest.catalog.inventory.dtos.StockLotQuery;
+import com.sanigest.catalog.inventory.dtos.StockSerial;
+import com.sanigest.catalog.inventory.dtos.StockSerialQuery;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.inventory.repository.StockLots;
+import com.sanigest.catalog.inventory.repository.StockSerials;
 import com.sanigest.catalog.inventory.repository.Warehouses;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.errors.ErrorCode;
@@ -20,7 +23,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Stock by warehouse and by lot: reading it, and its limits and location. */
+/** Stock by warehouse, by lot and by serial number: reading it, and its limits and location. */
 @Service
 public class StockLevelService {
 
@@ -28,11 +31,13 @@ public class StockLevelService {
 
     private final StockLevels levels;
     private final StockLots lots;
+    private final StockSerials serials;
     private final Warehouses warehouses;
 
-    public StockLevelService(StockLevels levels, StockLots lots, Warehouses warehouses) {
+    public StockLevelService(StockLevels levels, StockLots lots, StockSerials serials, Warehouses warehouses) {
         this.levels = levels;
         this.lots = lots;
+        this.serials = serials;
         this.warehouses = warehouses;
     }
 
@@ -46,6 +51,12 @@ public class StockLevelService {
     public PageResult<StockLot> lots(StockLotQuery query) {
         checkWarehouse(query.companyId(), query.warehouseId());
         return lots.page(query, now());
+    }
+
+    @Transactional(readOnly = true)
+    public PageResult<StockSerial> serials(StockSerialQuery query) {
+        checkWarehouse(query.companyId(), query.warehouseId());
+        return serials.page(query);
     }
 
     private void checkWarehouse(long companyId, UUID warehouseId) {

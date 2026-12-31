@@ -31,8 +31,15 @@ public record StockEntry(long companyId, UUID productId, UUID warehouseId, Stock
             List.copyOf(chosen));
     }
 
-    /** @param partId credit note, reception or supplier note that moved the goods of the document, if it was not all of it */
-    public record Document(UUID id, String number, UUID partId, String partNumber) {
+    /**
+     * @param partId     credit note, reception or supplier note that moved the goods of the document, if it was not all of it
+     * @param customerId of the invoice; {@code null} in what is not one
+     */
+    public record Document(UUID id, String number, UUID partId, String partNumber, UUID customerId) {
+
+        public Document(UUID id, String number, UUID partId, String partNumber) {
+            this(id, number, partId, partNumber, null);
+        }
 
         public static final Document NONE = new Document(null, null, null, null);
     }

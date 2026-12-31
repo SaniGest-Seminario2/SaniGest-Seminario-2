@@ -35,6 +35,7 @@ public record ProductDetailBody(
     boolean taxExempt,
     boolean trackInventory,
     @Values(of = ProductTracking.class) String tracking,
+    @Nullable Integer warrantyMonths,
     @Nullable String minStock,
     @Nullable String maxStock,
     @Nullable String location,

@@ -31,7 +31,7 @@ public final class StockChecks {
             SELECT p.sku || ': ' || l.on_hand || ' <> ' || coalesce(sum(s.on_hand)::text, 'none')
             FROM products p JOIN stock_levels l ON l.product_id = p.id
                 LEFT JOIN stock_lots s ON s.product_id = l.product_id AND s.warehouse_id = l.warehouse_id
-            WHERE p.tracking = 'LOT' GROUP BY p.sku, l.product_id, l.warehouse_id, l.on_hand
+            WHERE p.tracking <> 'NONE' GROUP BY p.sku, l.product_id, l.warehouse_id, l.on_hand
             HAVING l.on_hand <> coalesce(sum(s.on_hand), 0)""", String.class));
         assertEquals(List.of(), jdbc.queryForList("""
             SELECT s.lot || ': ' || s.on_hand FROM stock_lots s WHERE s.on_hand <> (

@@ -12,6 +12,7 @@ import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.inventory.repository.StockLots;
+import com.sanigest.catalog.inventory.repository.StockSerials;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -47,6 +48,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       the stock still counts them, and they would be deducted twice.</li>
  *   <li>A product controlled by lot is counted lot by lot: each line is compared with the stock of its lot. A lot that was not
  *       there can be counted, and it enters with its expiry date.</li>
+ *   <li>One controlled by serial number, serial by serial: each one is there or not. One that is in stock somewhere else cannot
+ *       appear.</li>
  *   <li>What appears or disappears is worth the average cost.</li>
  *   <li>It raises {@code version}: a simultaneous edit of the record fails instead of overwriting the stock.</li>
  * </ul>
@@ -59,22 +62,27 @@ public class StockAdjustmentService {
     static final String LOT_REQUIRED = "lotRequired";
     static final String LOT_NOT_TRACKED = "lotNotTracked";
     static final String LOT_NOT_EXPIRED = "lotNotExpired";
+    static final String SERIAL_REQUIRED = "serialRequired";
+    static final String SERIAL_ONE_UNIT = "serialOneUnit";
+    static final String SERIAL_IN_STOCK = "serialInStock";
 
     private final JdbcClient jdbc;
     private final ProductRepository products;
     private final StockLedger ledger;
     private final StockLevels levels;
     private final StockLots lots;
+    private final StockSerials serials;
     private final WarehouseService warehouses;
     private final StockValueOutbox valued;
 
     public StockAdjustmentService(JdbcClient jdbc, ProductRepository products, StockLedger ledger, StockLevels levels,
-            StockLots lots, WarehouseService warehouses, StockValueOutbox valued) {
+            StockLots lots, StockSerials serials, WarehouseService warehouses, StockValueOutbox valued) {
         this.jdbc = jdbc;
         this.products = products;
         this.ledger = ledger;
         this.levels = levels;
         this.lots = lots;
+        this.serials = serials;
         this.warehouses = warehouses;
         this.valued = valued;
     }
@@ -180,6 +188,8 @@ public class StockAdjustmentService {
                 errors.reject(StockAdjustmentPolicy.field(i), "stockChanged(stock=" + stock.stripTrailingZeros().toPlainString() + ")");
             } else if (hasPendingSale(line.productId(), warehouseId, now)) {
                 errors.reject(StockAdjustmentPolicy.field(i), PENDING_SALE);
+            } else if (serials.tracks(line.productId())) {
+                checkSerial(line, i, errors);
             }
         });
         if (errors.hasErrors()) {
@@ -189,10 +199,24 @@ public class StockAdjustmentService {
 
     /** Units enter only in a lot; those that already are without one can leave, or be moved to one. */
     private String lotError(StockAdjustmentReason reason, AdjustStockCommand.Line line, LocalDate today) {
-        if (line.lot().equals(LotQuantity.NONE) && line.counted().compareTo(line.expected()) > 0) return LOT_REQUIRED;
+        if (line.lot().equals(LotQuantity.NONE) && line.counted().compareTo(line.expected()) > 0) {
+            return serials.tracks(line.productId()) ? SERIAL_REQUIRED : LOT_REQUIRED;
+        }
         if (reason != StockAdjustmentReason.EXPIRED) return null;
         LocalDate expiresOn = line.expiresOn() == null ? lots.expiryOf(line.productId(), line.lot()) : line.expiresOn();
         return expiresOn != null && expiresOn.isBefore(today) ? null : LOT_NOT_EXPIRED;
+    }
+
+    /** With the stock of the line already checked: if it is 0, the serial is not in this warehouse. */
+    private void checkSerial(AdjustStockCommand.Line line, int i, ValidationErrors errors) {
+        boolean known = !line.lot().equals(LotQuantity.NONE);
+        if (line.expiresOn() != null) {
+            errors.reject("lines[" + i + "].expiresOn", "fieldNotAllowed");
+        } else if (known && line.counted().compareTo(BigDecimal.ONE) > 0 || line.counted().stripTrailingZeros().scale() > 0) {
+            errors.reject(StockAdjustmentPolicy.field(i), SERIAL_ONE_UNIT);
+        } else if (known && line.counted().compareTo(line.expected()) > 0 && serials.inStock(line.productId(), line.lot())) {
+            errors.reject("lines[" + i + "].lot", SERIAL_IN_STOCK);
+        }
     }
 
     private boolean hasPendingSale(UUID productId, UUID warehouseId, Instant now) {

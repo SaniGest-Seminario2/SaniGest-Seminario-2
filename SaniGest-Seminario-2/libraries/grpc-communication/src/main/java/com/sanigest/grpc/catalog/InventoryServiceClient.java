@@ -17,6 +17,8 @@ import com.sanigest.contract.catalog.v1.ListStockLotsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLotsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
+import com.sanigest.contract.catalog.v1.ListStockSerialsRequest;
+import com.sanigest.contract.catalog.v1.ListStockSerialsResponse;
 import com.sanigest.contract.catalog.v1.ListStockTransfersRequest;
 import com.sanigest.contract.catalog.v1.ListStockTransfersResponse;
 import com.sanigest.contract.catalog.v1.ListWarehousesRequest;
@@ -132,6 +134,12 @@ public class InventoryServiceClient {
 
     public void listStockLots(ListStockLotsRequest request, String authorization, StreamObserver<ListStockLotsResponse> observer) {
         stub(authorization).listStockLots(request, observer);
+    }
+
+    /** Read. */
+    public void listStockSerials(ListStockSerialsRequest request, String authorization,
+            StreamObserver<ListStockSerialsResponse> observer) {
+        stub(authorization).listStockSerials(request, observer);
     }
 
     /** Write: it is never retried automatically. */

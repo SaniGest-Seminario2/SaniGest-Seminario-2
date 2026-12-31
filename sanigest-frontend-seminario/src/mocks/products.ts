@@ -351,7 +351,7 @@ function toDetail(companyId: number, p: StoredProduct): ProductDetail {
   return {
     id: p.id, companyId, type: p.type, name: p.name, sku: p.sku, category: p.category ?? null, barcode: p.barcode ?? null,
     unit: p.unit, description: p.description ?? null, cost: p.cost, price: p.price, taxRate: p.taxRate, taxExempt: p.taxExempt === true,
-    trackInventory: p.trackInventory, tracking: p.tracking ?? 'NONE', minStock: p.minStock ?? null, maxStock: p.maxStock ?? null, location: p.location ?? null,
+    trackInventory: p.trackInventory, tracking: p.tracking ?? 'NONE', warrantyMonths: null, minStock: p.minStock ?? null, maxStock: p.maxStock ?? null, location: p.location ?? null,
     mainSupplierId: p.mainSupplierId ?? null, mainSupplierName: null, status: p.status,
     availableForSale: p.availableForSale, availableForPurchase: p.availableForPurchase,
     ...calculatePricing(p),

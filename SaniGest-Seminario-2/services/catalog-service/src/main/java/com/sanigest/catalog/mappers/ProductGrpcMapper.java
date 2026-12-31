@@ -131,7 +131,8 @@ public class ProductGrpcMapper {
             toDomain(ProductStatus.class, request.getStatus(), "PRODUCT_STATUS_", null, "status", errors),
             request.getAvailableForSale(),
             request.getAvailableForPurchase(),
-            warehouseId(request.getWarehouseId(), errors));
+            warehouseId(request.getWarehouseId(), errors),
+            request.hasWarrantyMonths() ? request.getWarrantyMonths() : null);
         validate(command, errors);
         return command;
     }
@@ -237,6 +238,7 @@ public class ProductGrpcMapper {
                 .setGrossMargin(margin == null ? "" : margin.toPlainString())
                 .setStockValue(stock == null ? "" : product.getInventoryValue().setScale(2).toPlainString());
         }
+        if (product.getWarrantyMonths() != null) builder.setWarrantyMonths(product.getWarrantyMonths());
         if (product.getCreatedAt() != null) builder.setCreatedAt(timestamp(product.getCreatedAt()));
         if (product.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(product.getUpdatedAt()));
         return builder.build();

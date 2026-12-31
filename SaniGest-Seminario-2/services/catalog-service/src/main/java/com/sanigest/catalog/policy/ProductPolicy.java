@@ -24,8 +24,8 @@ import java.util.regex.Pattern;
  *   <li>Initial stock, minimum, maximum and location only with inventory tracking; the maximum is not lower than
  *   the
  *       minimum.</li>
- *   <li>Only a product with inventory tracking is controlled by lot, and it is created without stock: its units enter with their
- *       lot in a reception or a count.</li>
+ *   <li>Only a product with inventory tracking is controlled by lot or by serial number, and it is created without stock: its
+ *       units enter with theirs in a reception or a count. Only one with serial numbers has a warranty.</li>
  *   <li>With inventory tracking, the minimum stock is required: without it there is no low stock alert.</li>
  *   <li>When editing, the type does not change and inventory tracking is not turned off while there is stock.</li>
  * </ul>
@@ -48,6 +48,8 @@ public final class ProductPolicy {
     static final String ONLY_PRODUCT = "onlyProducts";
     static final String ONLY_TRACKED = "onlyTracked";
     static final String LOT_INITIAL_STOCK = "lotInitialStock";
+    static final String SERIAL_INITIAL_STOCK = "serialInitialStock";
+    static final String ONLY_SERIALIZED = "onlySerialized";
     static final String MAX_BELOW_MIN = "maxBelowMin";
     static final String EXEMPT_RATE = "exemptItemRate";
     static final String TYPE_LOCKED = "itemTypeLocked";
@@ -84,9 +86,16 @@ public final class ProductPolicy {
             if (command.barcode() != null) errors.reject("barcode", ONLY_PRODUCT);
             if (command.trackInventory()) errors.reject("trackInventory", ONLY_PRODUCT);
         }
-        if (command.tracking() == ProductTracking.LOT) {
+        var tracking = command.tracking();
+        if (tracking == ProductTracking.LOT || tracking == ProductTracking.SERIAL) {
             if (!command.trackInventory()) errors.reject("tracking", ONLY_TRACKED);
-            else if (command.initialStock() != null && command.initialStock().signum() > 0) errors.reject("initialStock", LOT_INITIAL_STOCK);
+            else if (command.initialStock() != null && command.initialStock().signum() > 0) {
+                errors.reject("initialStock", tracking == ProductTracking.LOT ? LOT_INITIAL_STOCK : SERIAL_INITIAL_STOCK);
+            }
+        }
+        // Without saying it, an edit keeps the one it has.
+        if (command.warrantyMonths() != null && tracking != null && tracking != ProductTracking.SERIAL) {
+            errors.reject("warrantyMonths", ONLY_SERIALIZED);
         }
         if (!command.trackInventory()) {
             rejectIfPresent("initialStock", command.initialStock(), errors);
