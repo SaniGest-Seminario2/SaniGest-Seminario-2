@@ -45,7 +45,7 @@ public final class StockChecks {
             + " SELECT company_id, id, ?, ? FROM products WHERE id = ?", warehouseId, units, productId);
         jdbc.update("UPDATE products SET current_stock = current_stock + ? WHERE id = ?", units, productId);
         jdbc.update("INSERT INTO stock_movements (company_id, product_id, warehouse_id, kind, quantity, stock_after, value,"
-            + " occurred_at) SELECT company_id, id, ?, 'OPENING', ?, current_stock, 0, now() FROM products WHERE id = ?",
+            + " occurred_at, document_date) SELECT company_id, id, ?, 'OPENING', ?, current_stock, 0, now(), now()::date FROM products WHERE id = ?",
             warehouseId, units, productId);
     }
 

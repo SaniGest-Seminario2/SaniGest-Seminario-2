@@ -228,6 +228,8 @@ export default {
   adjustmentOnlyDecreases: 'Con este motivo debe ser menor que las existencias actuales',
   stockNotTracked: 'El producto no existe o no controla existencias',
   stockPendingSale: 'Hay una factura de este producto en proceso; espera unos segundos y vuelve a intentarlo',
+  revaluationNoStock: 'No hay existencias que valorar. Cambia el costo en la ficha del producto',
+  revaluationNoChange: 'Las existencias ya valen eso',
   stockChanged: 'Las existencias cambiaron a {{stock}} mientras contabas; vuelve a contar',
 
   // Warehouses

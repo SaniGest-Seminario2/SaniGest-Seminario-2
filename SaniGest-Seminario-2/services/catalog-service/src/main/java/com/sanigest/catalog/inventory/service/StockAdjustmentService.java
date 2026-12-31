@@ -1,9 +1,11 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.PostedMovement;
 import com.sanigest.catalog.inventory.dtos.StockAdjustment;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.repository.ProductRepository;
@@ -16,6 +18,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,14 +51,16 @@ public class StockAdjustmentService {
     private final StockLedger ledger;
     private final StockLevels levels;
     private final WarehouseService warehouses;
+    private final StockValueOutbox valued;
 
     public StockAdjustmentService(JdbcClient jdbc, ProductRepository products, StockLedger ledger, StockLevels levels,
-            WarehouseService warehouses) {
+            WarehouseService warehouses, StockValueOutbox valued) {
         this.jdbc = jdbc;
         this.products = products;
         this.ledger = ledger;
         this.levels = levels;
         this.warehouses = warehouses;
+        this.valued = valued;
     }
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code lines[i].countedStock: mensaje; ...} */
@@ -85,7 +90,7 @@ public class StockAdjustmentService {
             .param("notes", command.notes(), java.sql.Types.VARCHAR)
             .param("key", command.idempotencyKey()).param("actor", actorId).param("now", utc(now))
             .update();
-        int changed = 0;
+        var posted = new ArrayList<PostedMovement>();
         for (var line : command.lines()) {
             jdbc.sql("""
                     INSERT INTO stock_adjustment_lines (adjustment_id, product_id, expected_stock, counted_stock)
@@ -96,11 +101,11 @@ public class StockAdjustmentService {
                 .update();
             BigDecimal difference = line.counted().subtract(line.expected());
             if (difference.signum() == 0) continue;
-            ledger.post(new StockEntry(companyId, line.productId(), warehouseId, StockMovementKind.ADJUSTMENT, difference, null,
-                null, new StockEntry.Document(id, number, null, null), StockLedger.dateOf(now), now), line.expected(), utc(now));
-            changed++;
+            posted.add(ledger.post(new StockEntry(companyId, line.productId(), warehouseId, StockMovementKind.ADJUSTMENT, difference, null,
+                null, new StockEntry.Document(id, number, null, null), StockLedger.dateOf(now), now), line.expected(), utc(now)));
         }
-        return new StockAdjustment(id, number, command.lines().size(), changed, now);
+        valued.recorded(posted);
+        return new StockAdjustment(id, number, command.lines().size(), posted.size(), now);
     }
 
     /** Locks the products and checks that what was counted is still comparable. It reports all the lines at once. */

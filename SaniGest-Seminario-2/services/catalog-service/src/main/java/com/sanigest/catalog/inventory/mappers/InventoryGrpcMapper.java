@@ -1,6 +1,9 @@
 package com.sanigest.catalog.inventory.mappers;
 
 import static com.sanigest.catalog.utils.ContractValues.REQUIRED;
+import static com.sanigest.catalog.utils.ContractValues.amount;
+import static com.sanigest.catalog.utils.ContractValues.date;
+import static com.sanigest.catalog.utils.ContractValues.money;
 import static com.sanigest.catalog.utils.ContractValues.nameOrUnspecified;
 import static com.sanigest.catalog.utils.ContractValues.orEmpty;
 import static com.sanigest.catalog.utils.ContractValues.parseUuid;
@@ -9,6 +12,7 @@ import static com.sanigest.catalog.utils.ContractValues.requiredQuantity;
 import static com.sanigest.catalog.utils.ContractValues.requiredStock;
 import static com.sanigest.catalog.utils.ContractValues.timestamp;
 import static com.sanigest.catalog.utils.ContractValues.toDomain;
+import static com.sanigest.catalog.utils.ContractValues.unitCost;
 import static com.sanigest.catalog.utils.Texts.blankToNull;
 
 import com.sanigest.catalog.dtos.PageResult;
@@ -16,6 +20,9 @@ import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.enums.StockStatus;
 import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.Kardex;
+import com.sanigest.catalog.inventory.dtos.KardexQuery;
+import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
 import com.sanigest.catalog.inventory.dtos.SaveWarehouseCommand;
 import com.sanigest.catalog.inventory.dtos.StockAdjustment;
 import com.sanigest.catalog.inventory.dtos.StockLevel;
@@ -23,13 +30,20 @@ import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
+import com.sanigest.catalog.inventory.dtos.StockRevaluation;
 import com.sanigest.catalog.inventory.dtos.Warehouse;
 import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
 import com.sanigest.catalog.inventory.service.WarehouseService;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
+import com.sanigest.contract.catalog.v1.ExportKardexRequest;
+import com.sanigest.contract.catalog.v1.GetKardexRequest;
+import com.sanigest.contract.catalog.v1.GetKardexResponse;
 import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
+import com.sanigest.contract.catalog.v1.KardexBalance;
+import com.sanigest.contract.catalog.v1.KardexEntry;
+import com.sanigest.contract.catalog.v1.KardexExport;
 import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
@@ -38,19 +52,25 @@ import com.sanigest.contract.catalog.v1.PageInfo;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockResponse;
+import com.sanigest.contract.catalog.v1.RevalueStockRequest;
 import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockMovementKind;
+import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
 import com.sanigest.contract.catalog.v1.StockShortage;
 import com.sanigest.contract.catalog.v1.UpdateStockLevelRequest;
 import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.Languages;
 import com.sanigest.validation.ValidationErrors;
+
+import com.google.protobuf.ByteString;
 
 import jakarta.validation.Validator;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -205,6 +225,82 @@ public class InventoryGrpcMapper {
             .setWarehouseId(m.warehouseId().toString())
             .setMissing(m.missing() == null ? "" : quantity(m.missing()))
             .build();
+    }
+
+    // === Kardex and revaluations ===
+
+    public KardexQuery toQuery(GetKardexRequest request) {
+        var errors = new ValidationErrors();
+        UUID productId = productId(request.getProductId());
+        LocalDate from = date(request.getFrom(), "from", errors);
+        LocalDate to = date(request.getTo(), "to", errors);
+        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "fromAfterTo");
+        var query = new KardexQuery(request.getCompanyId(), productId,
+            optionalUuid(request.getWarehouseId(), "warehouseId", errors), from, to,
+            toDomain(com.sanigest.catalog.inventory.enums.StockMovementKind.class, request.getKind(), "STOCK_MOVEMENT_KIND_",
+                null, "kind", errors),
+            request.getPage(), request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
+        errors.validate(validator, query);
+        throwIfAny(errors);
+        return query;
+    }
+
+    /** The language of whoever exports. */
+    public String toLanguage(ExportKardexRequest request) {
+        if (!Languages.SUPPORTED.contains(request.getLanguage())) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
+                "language: valueNotAllowedList(values=" + String.join(", ", Languages.SUPPORTED) + ")");
+        }
+        return request.getLanguage();
+    }
+
+    public GetKardexResponse toResponse(Kardex kardex) {
+        return GetKardexResponse.newBuilder()
+            .addAllEntries(kardex.page().items().stream().map(InventoryGrpcMapper::entry).toList())
+            .setPage(pageInfo(kardex.page())).setOpening(balance(kardex.opening())).setClosing(balance(kardex.closing()))
+            .build();
+    }
+
+    public KardexExport toExport(Kardex kardex, String language) {
+        return KardexExport.newBuilder().setContent(ByteString.copyFrom(KardexCsv.of(kardex, language))).build();
+    }
+
+    private static KardexEntry entry(Kardex.Entry e) {
+        var document = e.document();
+        return KardexEntry.newBuilder().setId(Long.toString(e.id())).setDate(e.date().toString())
+            .setKind(StockMovementKind.valueOf("STOCK_MOVEMENT_KIND_" + e.kind().name()))
+            .setDocumentId(document.id() == null ? "" : document.id().toString()).setDocumentNumber(orEmpty(document.number()))
+            .setPartId(document.partId() == null ? "" : document.partId().toString()).setPartNumber(orEmpty(document.partNumber()))
+            .setWarehouseId(e.warehouseId().toString())
+            .setQuantity(quantity(e.quantity())).setMissing(quantity(e.missing()))
+            .setUnitCost(unitCost(e.unitCost())).setValue(amount(e.value())).setCostDifference(amount(e.costDifference()))
+            .setBalance(balance(e.balance())).setNotes(orEmpty(e.notes())).build();
+    }
+
+    private static KardexBalance balance(Kardex.Balance balance) {
+        return KardexBalance.newBuilder().setQuantity(quantity(balance.quantity())).setValue(amount(balance.value())).build();
+    }
+
+    public RevalueStockCommand toCommand(RevalueStockRequest request) {
+        long companyId = companyId(request.getCompanyId());
+        var errors = new ValidationErrors();
+        UUID key = parseUuid(request.getIdempotencyKey());
+        if (key == null) errors.reject("Idempotency-Key", "mustBeUuid");
+        UUID productId = parseUuid(request.getProductId());
+        if (productId == null) errors.reject("productId", "mustBeUuid");
+        BigDecimal unitCost = money(request.getUnitCost(), "unitCost", errors);
+        String reason = blankToNull(request.getReason());
+        if (reason == null) errors.reject("reason", REQUIRED);
+        maxLength("reason", reason, RevalueStockCommand.MAX_REASON, errors);
+        throwIfAny(errors);
+        return new RevalueStockCommand(companyId, key, productId, unitCost, reason);
+    }
+
+    public StockRevaluationResponse toResponse(StockRevaluation r) {
+        return StockRevaluationResponse.newBuilder().setId(r.id().toString()).setNumber(r.number())
+            .setProductId(r.productId().toString()).setPreviousUnitCost(unitCost(r.previousUnitCost()))
+            .setUnitCost(unitCost(r.unitCost())).setPreviousValue(amount(r.previousValue())).setValue(amount(r.value()))
+            .setCreatedAt(timestamp(r.createdAt())).build();
     }
 
     // === Warehouses and stock by warehouse ===

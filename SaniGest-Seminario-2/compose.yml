@@ -76,6 +76,10 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
           --topic ${CATALOG_PRODUCT_COSTS_TOPIC:-catalog.product-costs.v1} \
           --partitions 3 --replication-factor 1 --config retention.ms=2592000000
+        # What each document did to the value of the stock (Catalog -> accounting). Key = companyId.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${INVENTORY_VALUED_MOVEMENTS_TOPIC:-inventory.valued-movements.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=2592000000
         # Supplier payments for income and expenses (Purchasing -> Billing). Key = companyId; 7 days of retention
         # because they carry names, bank references and notes.
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
@@ -614,6 +618,7 @@ services:
       INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
       # Product cost to Analytics (docs/analytics-events.md).
       CATALOG_PRODUCT_COSTS_TOPIC: ${CATALOG_PRODUCT_COSTS_TOPIC:-catalog.product-costs.v1}
+      INVENTORY_VALUED_MOVEMENTS_TOPIC: ${INVENTORY_VALUED_MOVEMENTS_TOPIC:-inventory.valued-movements.v1}
       # Redis cache (libraries/cache): fail-open, it blocks neither startup nor readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379

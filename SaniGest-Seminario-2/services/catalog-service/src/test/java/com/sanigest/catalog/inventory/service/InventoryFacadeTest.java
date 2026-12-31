@@ -7,16 +7,24 @@ import static org.mockito.Mockito.*;
 import com.sanigest.catalog.client.CompanyPermissionClient;
 import com.sanigest.catalog.client.CurrentUserResolver;
 import com.sanigest.catalog.dtos.CurrentUserIdentity;
+import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.Kardex;
+import com.sanigest.catalog.inventory.dtos.KardexQuery;
+import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
+import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
 import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -33,8 +41,10 @@ class InventoryFacadeTest {
     private final StockMovementService movements = mock(StockMovementService.class);
     private final StockReservationService reservations = mock(StockReservationService.class);
     private final StockAdjustmentService adjustments = mock(StockAdjustmentService.class);
+    private final KardexService kardex = mock(KardexService.class);
+    private final StockRevaluationService revaluations = mock(StockRevaluationService.class);
     private final InventoryFacade facade = new InventoryFacade(users, permissions, movements, reservations, adjustments,
-        mock(WarehouseService.class), mock(StockLevelService.class));
+        mock(WarehouseService.class), mock(StockLevelService.class), kardex, revaluations);
 
     @BeforeEach
     void actor() {
@@ -65,6 +75,54 @@ class InventoryFacadeTest {
             .when(permissions).requirePermission(10, "INVENTORY_MANAGE", TOKEN);
         assertThrows(ServiceException.class, () -> facade.adjust(command, TOKEN));
         verifyNoMoreInteractions(adjustments);
+    }
+
+    @Test
+    void theKardexComesWithoutCostsForWhoCannotSeeThem() {
+        var query = new KardexQuery(10, ID, null, null, null, null, 0, 20);
+        var balance = new Kardex.Balance(dec("3"), dec("30.00"));
+        var full = new Kardex(new PageResult<>(List.of(new Kardex.Entry(1, LocalDate.of(2026, 3, 1), StockMovementKind.SALE,
+            StockEntry.Document.NONE, ID, "ALM-01", dec("-1"), null, dec("10"), dec("-10.00"), dec("1.00"), balance, null)),
+            0, 20, 1, 1), balance, balance, true);
+        when(kardex.page(query)).thenReturn(full);
+        when(kardex.all(query)).thenReturn(full);
+
+        grant("INVENTORY_READ", "PRODUCTS_COST_READ");
+        assertSame(full, facade.kardex(query, TOKEN));
+        assertThrows(ServiceException.class, () -> facade.exportKardex(query, TOKEN));
+
+        grant("INVENTORY_READ", "REPORTS_EXPORT");
+        for (var hidden : List.of(facade.kardex(query, TOKEN), facade.exportKardex(query, TOKEN))) {
+            var entry = hidden.page().items().getFirst();
+            assertFalse(hidden.costs());
+            assertEquals(dec("-1"), entry.quantity());
+            assertEquals(dec("3"), hidden.closing().quantity());
+            for (var cost : new BigDecimal[] {entry.unitCost(), entry.value(), entry.costDifference(), entry.balance().value(),
+                    hidden.opening().value(), hidden.closing().value()}) {
+                assertNull(cost);
+            }
+        }
+
+        grant("PRODUCTS_COST_READ", "REPORTS_EXPORT");
+        assertThrows(ServiceException.class, () -> facade.kardex(query, TOKEN));
+        assertThrows(ServiceException.class, () -> facade.exportKardex(query, TOKEN));
+    }
+
+    @Test
+    void revaluingRequiresManagingTheInventoryAndSeeingTheCosts() {
+        var command = new RevalueStockCommand(10, ID, ID, dec("5.00"), "Error");
+        for (String only : List.of("INVENTORY_MANAGE", "PRODUCTS_COST_READ")) {
+            grant(only);
+            assertThrows(ServiceException.class, () -> facade.revalue(command, TOKEN));
+        }
+        verifyNoInteractions(revaluations);
+        grant("INVENTORY_MANAGE", "PRODUCTS_COST_READ");
+        facade.revalue(command, TOKEN);
+        verify(revaluations).revalue(command, ACTOR);
+    }
+
+    private void grant(String... granted) {
+        when(permissions.grantedPermissions(eq(10L), any(), eq(TOKEN))).thenReturn(Set.of(granted));
     }
 
     @Test

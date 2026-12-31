@@ -1,10 +1,12 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.inventory.dtos.PostedMovement;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.inventory.repository.Warehouses;
@@ -21,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -49,6 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>What a purchase brings in is worth what it cost; what a customer returns, what it cost when it was sold; the rest
  *       moves at the average ({@link StockLedger}).</li>
  *   <li>The invoice's reservation, if any, is deleted in the same transaction.</li>
+ *   <li>What it did to the value of the stock goes to the outbox, for the accounting ({@link StockValueOutbox}).</li>
  *   <li>The products are locked in id order: no deadlocks between movements.</li>
  * </ul>
  */
@@ -65,22 +69,24 @@ public class StockMovementService {
     private final StockLedger ledger;
     private final Warehouses warehouses;
     private final ProductRepository products;
+    private final StockValueOutbox valued;
     private final Clock clock;
 
     @Autowired
     public StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, StockLedger ledger,
-            Warehouses warehouses, ProductRepository products) {
-        this(jdbc, history, levels, ledger, warehouses, products, Clock.systemUTC());
+            Warehouses warehouses, ProductRepository products, StockValueOutbox valued) {
+        this(jdbc, history, levels, ledger, warehouses, products, valued, Clock.systemUTC());
     }
 
     StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, StockLedger ledger,
-            Warehouses warehouses, ProductRepository products, Clock clock) {
+            Warehouses warehouses, ProductRepository products, StockValueOutbox valued, Clock clock) {
         this.jdbc = jdbc;
         this.history = history;
         this.levels = levels;
         this.ledger = ledger;
         this.warehouses = warehouses;
         this.products = products;
+        this.valued = valued;
         this.clock = clock;
     }
 
@@ -104,7 +110,8 @@ public class StockMovementService {
             return Result.DUPLICATE;
         }
         UUID defaultWarehouse = warehouses.defaultOf(event.companyId());
-        int applied = 0, skipped = 0, clamped = 0;
+        int skipped = 0, clamped = 0;
+        var posted = new ArrayList<PostedMovement>();
         List<Line> ordered = event.lines().stream().sorted(Comparator.comparing(Line::productId)).toList();
         for (Line line : ordered) {
             UUID warehouseId = line.warehouseId() == null ? defaultWarehouse : line.warehouseId();
@@ -115,12 +122,12 @@ public class StockMovementService {
             }
             var entry = event.direction() == Direction.IN ? in(event, line, warehouseId)
                 : out(event, line, warehouseId, current.get());
-            ledger.post(entry, current.get(), now);
+            posted.add(ledger.post(entry, current.get(), now));
             if (entry.missing() != null) {
                 clamped++;
             }
-            applied++;
         }
+        valued.recorded(posted);
         // The units going out are already deducted: their reservation stops counting in the same transaction.
         jdbc.sql("DELETE FROM stock_reservations WHERE reservation_id = :id AND company_id = :companyId")
             .param("id", event.eventId()).param("companyId", event.companyId()).update();
@@ -129,7 +136,7 @@ public class StockMovementService {
                 SET applied_lines = :applied, skipped_lines = :skipped, clamped_lines = :clamped
                 WHERE event_id = :id
                 """)
-            .param("applied", applied).param("skipped", skipped).param("clamped", clamped)
+            .param("applied", posted.size()).param("skipped", skipped).param("clamped", clamped)
             .param("id", event.eventId())
             .update();
         if (clamped > 0) {
@@ -137,7 +144,7 @@ public class StockMovementService {
                 event.eventId(), event.source().type(), event.source().documentId(), clamped);
         }
         log.info("Stock movement applied: eventId={} source={} {} direction={} applied={} skipped={}",
-            event.eventId(), event.source().type(), event.source().documentId(), event.direction(), applied, skipped);
+            event.eventId(), event.source().type(), event.source().documentId(), event.direction(), posted.size(), skipped);
         return Result.APPLIED;
     }
 

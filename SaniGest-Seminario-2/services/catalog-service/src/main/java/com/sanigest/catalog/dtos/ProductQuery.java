@@ -39,7 +39,10 @@ public record ProductQuery(
     ProductStatus status,
 
     @NotNull
-    ProductSort sort
+    ProductSort sort,
+
+    /** Only what has stock worth nothing. */
+    boolean withoutCost
 ) {
     public static final int DEFAULT_SIZE = 20;
     public static final int MAX_SIZE = 100;

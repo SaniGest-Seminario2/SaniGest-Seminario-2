@@ -15,6 +15,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -98,6 +99,27 @@ public class StockLevels {
                 UPDATE products
                 SET current_stock = (SELECT sum(on_hand) FROM stock_levels WHERE product_id = :productId),
                     inventory_value = :value, average_cost = :average, updated_at = :now, version = version + 1
+                WHERE id = :productId AND company_id = :companyId
+                """)
+            .param("companyId", companyId).param("productId", productId).param("now", now)
+            .param("value", total.value()).param("average", total.average()).update();
+    }
+
+    /** Units of the product in each warehouse that has or owes some, always in the same order. */
+    public Map<UUID, BigDecimal> units(UUID productId) {
+        var units = new LinkedHashMap<UUID, BigDecimal>();
+        jdbc.sql("SELECT warehouse_id, on_hand FROM stock_levels WHERE product_id = :productId AND on_hand <> 0 ORDER BY warehouse_id")
+            .param("productId", productId)
+            .query(rs -> {
+                units.put(rs.getObject("warehouse_id", UUID.class), rs.getBigDecimal("on_hand"));
+            });
+        return units;
+    }
+
+    /** Changes what the units are worth, not how many there are. As {@link #set}, after the lock and raising the version. */
+    public void revalue(long companyId, UUID productId, InventoryValue total, OffsetDateTime now) {
+        jdbc.sql("""
+                UPDATE products SET inventory_value = :value, average_cost = :average, updated_at = :now, version = version + 1
                 WHERE id = :productId AND company_id = :companyId
                 """)
             .param("companyId", companyId).param("productId", productId).param("now", now)

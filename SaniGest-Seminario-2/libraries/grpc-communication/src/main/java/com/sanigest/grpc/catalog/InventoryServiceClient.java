@@ -2,8 +2,12 @@ package com.sanigest.grpc.catalog;
 
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
+import com.sanigest.contract.catalog.v1.ExportKardexRequest;
+import com.sanigest.contract.catalog.v1.GetKardexRequest;
+import com.sanigest.contract.catalog.v1.GetKardexResponse;
 import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.InventoryServiceGrpc;
+import com.sanigest.contract.catalog.v1.KardexExport;
 import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
@@ -13,8 +17,10 @@ import com.sanigest.contract.catalog.v1.ListWarehousesResponse;
 import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockResponse;
+import com.sanigest.contract.catalog.v1.RevalueStockRequest;
 import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockLevel;
+import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
 import com.sanigest.contract.catalog.v1.UpdateStockLevelRequest;
 import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
 import com.sanigest.contract.catalog.v1.Warehouse;
@@ -65,6 +71,22 @@ public class InventoryServiceClient {
     public void listStockMovements(ListStockMovementsRequest request, String authorization,
             StreamObserver<ListStockMovementsResponse> observer) {
         stub(authorization).listStockMovements(request, observer);
+    }
+
+    /** Read. */
+    public void getKardex(GetKardexRequest request, String authorization, StreamObserver<GetKardexResponse> observer) {
+        stub(authorization).getKardex(request, observer);
+    }
+
+    /** Read. */
+    public void exportKardex(ExportKardexRequest request, String authorization, StreamObserver<KardexExport> observer) {
+        stub(authorization).exportKardex(request, observer);
+    }
+
+    /** Write idempotent by {@code idempotency_key}. */
+    public void revalueStock(RevalueStockRequest request, String authorization,
+            StreamObserver<StockRevaluationResponse> observer) {
+        stub(authorization).revalueStock(request, observer);
     }
 
     /** Write idempotent by {@code idempotency_key}. */

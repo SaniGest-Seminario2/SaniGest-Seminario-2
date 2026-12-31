@@ -71,7 +71,8 @@ class ProductGatewayControllerTest {
                 new ProductGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5)),
                     new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new WarehouseGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
-                new StockLevelGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))))
+                new StockLevelGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
+                new KardexGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
@@ -365,6 +366,50 @@ class ProductGatewayControllerTest {
         assertTrue(received.isEmpty());
     }
 
+    @Test
+    void theKardexForwardsTheFilterAndHidesWhatDoesNotCome() {
+        web.get().uri(DETAIL + "/kardex?from=2026-03-01&to=2026-03-31&kind=SALE&warehouseId=" + WAREHOUSE_ID + "&page=1&size=5")
+            .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+            .jsonPath("$.data.items[0].kind").isEqualTo("SALE")
+            .jsonPath("$.data.items[0].quantity").isEqualTo("-1")
+            .jsonPath("$.data.items[0].balance.quantity").isEqualTo("2")
+            .jsonPath("$.data.items[0].value").isEmpty()
+            .jsonPath("$.data.opening.quantity").isEqualTo("3")
+            .jsonPath("$.data.closing.value").isEqualTo("66.67");
+        var filter = GetKardexRequest.newBuilder().setCompanyId(10).setProductId(PRODUCT_ID).setFrom("2026-03-01")
+            .setTo("2026-03-31").setKind(StockMovementKind.STOCK_MOVEMENT_KIND_SALE).setWarehouseId(WAREHOUSE_ID);
+        assertEquals(filter.clone().setPage(1).setSize(5).build(), received.getLast());
+
+        web.get().uri(DETAIL + "/kardex/export?language=en-US").header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk().expectHeader().contentType("text/csv;charset=UTF-8").expectBody(String.class).isEqualTo("a;b");
+        assertEquals("en-US", ((ExportKardexRequest) received.getLast()).getLanguage());
+
+        received.clear();
+        for (String wrong : List.of("/kardex?kind=GIFT", "/kardex?warehouseId=x", "/kardex/export", "/kardex/export?language=fr")) {
+            web.get().uri(DETAIL + wrong).header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();
+        }
+        web.get().uri(DETAIL + "/kardex").exchange().expectStatus().isUnauthorized();
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    void aRevaluationNeedsItsKeyAndItsReason() {
+        var body = Map.of("productId", PRODUCT_ID, "unitCost", "12.50", "reason", "Error");
+        web.post().uri("/companies/10/inventory/revaluations").header("Authorization", TOKEN)
+            .header("Idempotency-Key", WAREHOUSE_ID).bodyValue(body).exchange().expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.number").isEqualTo("REV-000001").jsonPath("$.data.value").isEqualTo("37.50");
+        assertEquals(RevalueStockRequest.newBuilder().setCompanyId(10).setIdempotencyKey(WAREHOUSE_ID).setProductId(PRODUCT_ID)
+            .setUnitCost("12.50").setReason("Error").build(), received.getLast());
+
+        received.clear();
+        web.post().uri("/companies/10/inventory/revaluations").header("Authorization", TOKEN).bodyValue(body).exchange()
+            .expectStatus().isBadRequest();
+        web.post().uri("/companies/10/inventory/revaluations").header("Authorization", TOKEN)
+            .header("Idempotency-Key", WAREHOUSE_ID).bodyValue(Map.of("productId", PRODUCT_ID, "unitCost", "1")).exchange()
+            .expectStatus().isBadRequest();
+        assertTrue(received.isEmpty());
+    }
+
     private final class Backend extends ProductServiceGrpc.ProductServiceImplBase {
 
         @Override
@@ -418,6 +463,30 @@ class ProductGatewayControllerTest {
     }
 
     private final class InventoryBackend extends InventoryServiceGrpc.InventoryServiceImplBase {
+
+        @Override
+        public void getKardex(GetKardexRequest request, StreamObserver<GetKardexResponse> observer) {
+            respond(request, GetKardexResponse.newBuilder()
+                .addEntries(KardexEntry.newBuilder().setId("2").setDate("2026-03-02").setQuantity("-1")
+                    .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_SALE).setWarehouseId(WAREHOUSE_ID)
+                    .setBalance(KardexBalance.newBuilder().setQuantity("2")))
+                .setPage(PageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(6).setTotalPages(2))
+                .setOpening(KardexBalance.newBuilder().setQuantity("3"))
+                .setClosing(KardexBalance.newBuilder().setQuantity("2").setValue("66.67")).build(), observer);
+        }
+
+        @Override
+        public void exportKardex(ExportKardexRequest request, StreamObserver<KardexExport> observer) {
+            respond(request, KardexExport.newBuilder().setContent(com.google.protobuf.ByteString.copyFromUtf8("a;b")).build(),
+                observer);
+        }
+
+        @Override
+        public void revalueStock(RevalueStockRequest request, StreamObserver<StockRevaluationResponse> observer) {
+            respond(request, StockRevaluationResponse.newBuilder().setId(PRODUCT_ID).setNumber("REV-000001")
+                .setProductId(request.getProductId()).setPreviousUnitCost("10.00").setUnitCost("12.50").setPreviousValue("30.00")
+                .setValue("37.50").setCreatedAt(AT).build(), observer);
+        }
 
         @Override
         public void adjustStock(AdjustStockRequest request, StreamObserver<StockAdjustmentResponse> observer) {

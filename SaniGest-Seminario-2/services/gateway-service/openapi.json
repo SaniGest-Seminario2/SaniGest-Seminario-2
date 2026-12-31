@@ -1837,6 +1837,71 @@
         }
       }
     },
+    "/companies/{companyId}/inventory/revaluations" : {
+      "post" : {
+        "operationId" : "Kardex.revalue",
+        "tags" : [ "Kardex" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/StockRevaluationBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/companies/{companyId}/invitations" : {
       "get" : {
         "operationId" : "CompanyInvitationManagement.list",
@@ -5284,6 +5349,13 @@
             "type" : "string"
           }
         }, {
+          "name" : "withoutCost",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "sort",
           "in" : "query",
           "required" : false,
@@ -5658,6 +5730,183 @@
                     }
                   },
                   "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/products/{productId}/kardex" : {
+      "get" : {
+        "operationId" : "Kardex.kardex",
+        "tags" : [ "Kardex" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "warehouseId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/KardexPageBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/products/{productId}/kardex/export" : {
+      "get" : {
+        "operationId" : "Kardex.export",
+        "tags" : [ "Kardex" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "warehouseId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "language",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "2XX" : {
+            "description" : "A file",
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
                 }
               }
             }
@@ -12895,6 +13144,104 @@
         },
         "required" : [ "individuals", "companiesFull", "companiesPartial", "simplified18", "simplified16", "informal18", "informal16" ]
       },
+      "KardexBalanceBody" : {
+        "type" : "object",
+        "properties" : {
+          "quantity" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "quantity", "value" ]
+      },
+      "KardexEntryBody" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "INITIAL", "OPENING", "PURCHASE", "SALE", "ADJUSTMENT", "CUSTOMER_RETURN", "SUPPLIER_RETURN", "REVALUATION" ]
+          },
+          "documentId" : {
+            "type" : [ "string", "null" ]
+          },
+          "documentNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "partId" : {
+            "type" : [ "string", "null" ]
+          },
+          "partNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "warehouseId" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "string"
+          },
+          "missing" : {
+            "type" : [ "string", "null" ]
+          },
+          "unitCost" : {
+            "type" : [ "string", "null" ]
+          },
+          "value" : {
+            "type" : [ "string", "null" ]
+          },
+          "costDifference" : {
+            "type" : [ "string", "null" ]
+          },
+          "balance" : {
+            "$ref" : "#/components/schemas/KardexBalanceBody"
+          },
+          "notes" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id", "date", "kind", "documentId", "documentNumber", "partId", "partNumber", "warehouseId", "quantity", "missing", "unitCost", "value", "costDifference", "balance", "notes" ]
+      },
+      "KardexPageBody" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KardexEntryBody"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "opening" : {
+            "$ref" : "#/components/schemas/KardexBalanceBody"
+          },
+          "closing" : {
+            "$ref" : "#/components/schemas/KardexBalanceBody"
+          }
+        },
+        "required" : [ "items", "page", "size", "totalElements", "totalPages", "opening", "closing" ]
+      },
       "MembershipBody" : {
         "type" : "object",
         "properties" : {
@@ -16492,6 +16839,37 @@
           }
         },
         "required" : [ "id", "kind", "quantity", "stockAfter", "documentId", "documentNumber", "occurredAt", "reason", "notes", "warehouseId", "missing" ]
+      },
+      "StockRevaluationBody" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "productId" : {
+            "type" : "string"
+          },
+          "previousUnitCost" : {
+            "type" : "string"
+          },
+          "unitCost" : {
+            "type" : "string"
+          },
+          "previousValue" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "number", "productId", "previousUnitCost", "unitCost", "previousValue", "value", "createdAt" ]
       },
       "SubscriptionBodies.Card" : {
         "type" : "object",

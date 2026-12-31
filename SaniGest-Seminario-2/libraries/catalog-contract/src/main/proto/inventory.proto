@@ -41,6 +41,15 @@ service InventoryService {
   // Minimum, maximum and location of a product in a warehouse. Requires INVENTORY_MANAGE. It does not change stock.
   // ALREADY_EXISTS if `version` is not the current one; 0 if the product has never been in that warehouse.
   rpc UpdateStockLevel(UpdateStockLevelRequest) returns (StockLevel);
+  // Valued history of a product by business date, from oldest to most recent, with the balance after each movement.
+  // Requires INVENTORY_READ; the costs come only with PRODUCTS_COST_READ. NOT_FOUND as in ListStockMovements.
+  rpc GetKardex(GetKardexRequest) returns (GetKardexResponse);
+  // CSV of the whole filter. Also requires REPORTS_EXPORT. INVALID_ARGUMENT if it exceeds the maximum number of rows.
+  rpc ExportKardex(ExportKardexRequest) returns (KardexExport);
+  // Changes what each unit of a product's stock is worth, in all its warehouses. Requires INVENTORY_MANAGE and
+  // PRODUCTS_COST_READ. Idempotent by idempotency_key. INVALID_ARGUMENT in unitCost if there are no units or it changes
+  // nothing.
+  rpc RevalueStock(RevalueStockRequest) returns (StockRevaluationResponse);
 }
 
 message ListStockMovementsRequest {
@@ -222,4 +231,75 @@ message UpdateStockLevelRequest {
   string max_stock = 5;
   string location = 6;                        // Max. 150
   int64 version = 7;
+}
+
+message GetKardexRequest {
+  int64 company_id = 1;
+  string product_id = 2;                      // UUID
+  string warehouse_id = 3;                    // Empty = all of them
+  string from = 4;                            // YYYY-MM-DD, included; empty = from the beginning
+  string to = 5;                              // YYYY-MM-DD, included; empty = to the end
+  StockMovementKind kind = 6;                 // It only hides rows: the balances count every movement
+  int32 page = 7;                             // 0-based
+  int32 size = 8;                             // 0 = 20; maximum 100
+}
+
+message KardexBalance {
+  string quantity = 1;
+  // Empty without permission to see costs, and with a warehouse: the average is of the whole company.
+  string value = 2;
+}
+
+message KardexEntry {
+  string id = 1;
+  string date = 2;                            // YYYY-MM-DD, that of the document
+  StockMovementKind kind = 3;
+  string document_id = 4;                     // Purchase, invoice, adjustment or revaluation; empty if there is none
+  string document_number = 5;
+  string part_id = 6;                         // Credit note, reception or supplier note; empty if it is the document itself
+  string part_number = 7;
+  string warehouse_id = 8;
+  string quantity = 9;                        // Signed
+  string missing = 10;                        // What the document takes out and there was not; empty if nothing is missing
+  string unit_cost = 11;                      // Empty without permission, or from before the stock had a value
+  string value = 12;                          // Signed; empty as unit_cost
+  // What the units owed ended up costing over what was charged when they were sold; empty if there is none
+  string cost_difference = 13;
+  KardexBalance balance = 14;                 // After the movement
+  string notes = 15;                          // Of the adjustment or the revaluation
+}
+
+message GetKardexResponse {
+  repeated KardexEntry entries = 1;
+  PageInfo page = 2;
+  KardexBalance opening = 3;                  // Before `from`
+  KardexBalance closing = 4;                  // At the end of `to`
+}
+
+message ExportKardexRequest {
+  GetKardexRequest filter = 1;                // page and size are ignored
+  string language = 2;                        // Of whoever reads it: es-DO or en-US
+}
+
+message KardexExport {
+  bytes content = 1;                          // CSV in UTF-8 with BOM
+}
+
+message RevalueStockRequest {
+  int64 company_id = 1;
+  string idempotency_key = 2;                 // UUID
+  string product_id = 3;                      // UUID of a product that tracks stock
+  string unit_cost = 4;                       // Up to 2 decimals
+  string reason = 5;                          // Required, max. 500
+}
+
+message StockRevaluationResponse {
+  string id = 1;                              // UUID
+  string number = 2;                          // REV-000001
+  string product_id = 3;
+  string previous_unit_cost = 4;
+  string unit_cost = 5;
+  string previous_value = 6;
+  string value = 7;
+  google.protobuf.Timestamp created_at = 8;
 }

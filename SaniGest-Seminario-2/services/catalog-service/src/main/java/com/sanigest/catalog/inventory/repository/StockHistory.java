@@ -1,6 +1,7 @@
 package com.sanigest.catalog.inventory.repository;
 
 import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.inventory.dtos.PostedMovement;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
@@ -32,15 +33,16 @@ public class StockHistory {
 
     /** It must run in the transaction that changes the stock: either both changes are saved or neither is. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void append(StockEntry entry, InventoryValue.Change change) {
+    public PostedMovement append(StockEntry entry, InventoryValue.Change change) {
         var document = entry.document();
-        jdbc.sql("""
+        long id = jdbc.sql("""
                 INSERT INTO stock_movements (company_id, product_id, warehouse_id, kind, quantity, missing, stock_after,
                                              unit_cost, value, cost_difference, value_after, average_after, document_id,
                                              document_number, part_id, part_number, document_date, occurred_at)
                 VALUES (:companyId, :productId, :warehouseId, :kind, :quantity, :missing, :stockAfter, :unitCost, :value,
                         :difference, :valueAfter, :averageAfter, :documentId, :documentNumber, :partId, :partNumber,
                         :documentDate, :occurredAt)
+                RETURNING id
                 """)
             .param("companyId", entry.companyId())
             .param("productId", entry.productId())
@@ -60,7 +62,8 @@ public class StockHistory {
             .param("partNumber", document.partNumber(), Types.VARCHAR)
             .param("documentDate", entry.documentDate())
             .param("occurredAt", entry.occurredAt().atOffset(ZoneOffset.UTC))
-            .update();
+            .query(Long.class).single();
+        return new PostedMovement(id, entry, change);
     }
 
     /** What an invoice took out of a product; empty if it took nothing or it was before the stock had a value. */
@@ -98,9 +101,10 @@ public class StockHistory {
             .query(Long.class).single();
         var items = jdbc.sql("""
                 SELECT m.id, m.warehouse_id, m.kind, m.quantity, m.missing, m.stock_after, m.document_id, m.document_number, m.occurred_at,
-                       a.reason, a.notes
+                       a.reason, COALESCE(a.notes, r.reason) AS notes
                 FROM stock_movements m
                 LEFT JOIN stock_adjustments a ON m.kind = 'ADJUSTMENT' AND a.id = m.document_id
+                LEFT JOIN stock_revaluations r ON m.kind = 'REVALUATION' AND r.id = m.document_id
                 WHERE m.company_id = :companyId AND m.product_id = :productId
                 ORDER BY m.id DESC LIMIT :size OFFSET :offset
                 """)

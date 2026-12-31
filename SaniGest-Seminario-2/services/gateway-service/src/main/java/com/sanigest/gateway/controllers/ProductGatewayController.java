@@ -29,6 +29,7 @@ import com.sanigest.gateway.dtos.StockAdjustmentBody;
 import com.sanigest.gateway.dtos.StockMovementBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ProductRestMapper;
+import com.sanigest.gateway.mappers.ReceivableRestMapper;
 import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
@@ -106,7 +107,8 @@ public class ProductGatewayController {
 
     /**
      * Paginated list; it requires {@code PRODUCTS_READ} (Catalog Service verifies it). {@code q} searches name, SKU
-     * and category; {@code type}, {@code stockStatus} and {@code status} filter; {@code sort} accepts {@code name,asc}
+     * and category; {@code type}, {@code stockStatus} and {@code status} filter; {@code withoutCost}
+     * leaves what has stock worth nothing and also requires {@code PRODUCTS_COST_READ}; {@code sort} accepts {@code name,asc}
      * (default) or {@code createdAt,desc}. Read without effects: safe to retry.
      */
     @GetMapping
@@ -120,6 +122,7 @@ public class ProductGatewayController {
             @RequestParam(value = "type", required = false) String type,
             @RequestParam(value = "stockStatus", required = false) String stockStatus,
             @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "withoutCost", required = false) String withoutCost,
             @RequestParam(value = "sort", required = false) String sort) {
         if (RequestShape.missing(authorization)) {
             return Mono.just(GatewayGrpcCalls.unauthenticated());
@@ -147,6 +150,8 @@ public class ProductGatewayController {
                 ProductStatus.PRODUCT_STATUS_UNSPECIFIED, ProductRestMapper.STATUSES))
             .setSort(shape.enumParam("sort", sort, ProductRestMapper::parseSort,
                 ProductSort.PRODUCT_SORT_UNSPECIFIED, ProductRestMapper.SORTS))
+            .setWithoutCost(shape.enumParam("withoutCost", withoutCost, ReceivableRestMapper::parseBoolean, Boolean.FALSE,
+                ReceivableRestMapper.BOOLEANS))
             .build();
         if (shape.hasProblems()) {
             return Mono.just(shape.badRequest());

@@ -62,6 +62,18 @@ class InventoryValueTest {
         assertEquals("-10.00", sold.after().in(dec("2"), dec("10.00")).difference().toString());
     }
 
+    /** The cents are not lost when several warehouses share the change. */
+    @Test
+    void aRevaluationIsSplitAmongTheWarehouses() {
+        var changes = stock("3", "30.00", "10").revalued(dec("43.33"), List.of(dec("1"), dec("1"), dec("1")));
+        assertEquals(List.of("33.33", "33.33", "33.33"), changes.stream().map(c -> c.value().toString()).toList());
+        assertStock("3 129.99 43.33", changes.getLast().after());
+
+        var down = stock("3", "100.00", "33.333333").revalued(dec("0.00"), List.of(dec("5"), dec("-2")));
+        assertEquals(List.of("-166.67", "66.67"), down.stream().map(c -> c.value().toString()).toList());
+        assertStock("3 0.00 0.00", down.getLast().after());
+    }
+
     @Test
     void withoutUnitsTheLastAverageIsKept() {
         var empty = stock("0", "0.00", "7.5");

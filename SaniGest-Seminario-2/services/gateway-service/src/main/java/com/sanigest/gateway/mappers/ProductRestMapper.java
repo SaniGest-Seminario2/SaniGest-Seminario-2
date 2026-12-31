@@ -14,6 +14,7 @@ import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.StockAdjustmentReason;
 import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockMovement;
+import com.sanigest.contract.catalog.v1.StockMovementKind;
 import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.dtos.ProductDetailBody;
@@ -42,6 +43,8 @@ public final class ProductRestMapper {
     public static final String STATUSES = "ACTIVE, INACTIVE";
     public static final String STOCK_STATUSES = "AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK";
     public static final String ADJUSTMENT_REASONS = "COUNT, DAMAGE, LOSS, CORRECTION";
+    public static final String MOVEMENT_KINDS = "INITIAL, OPENING, PURCHASE, SALE, CUSTOMER_RETURN, SUPPLIER_RETURN, ADJUSTMENT, "
+        + "REVALUATION";
     public static final String SORTS = "name,asc, createdAt,desc";
 
     private static final String TYPE = "PRODUCT_TYPE_";
@@ -127,6 +130,14 @@ public final class ProductRestMapper {
             m.getWarehouseId(), emptyToNull(m.getMissing()));
     }
 
+    public static StockMovementKind parseMovementKind(String value) {
+        return parse(value, MOVEMENT_KIND, StockMovementKind.class);
+    }
+
+    static String movementKind(StockMovementKind kind) {
+        return domainName(kind, MOVEMENT_KIND);
+    }
+
     static String unit(ProductUnit unit) {
         return domainName(unit, UNIT);
     }
@@ -204,7 +215,7 @@ public final class ProductRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static Instant instant(Timestamp t) {
+    static Instant instant(Timestamp t) {
         return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
     }
 

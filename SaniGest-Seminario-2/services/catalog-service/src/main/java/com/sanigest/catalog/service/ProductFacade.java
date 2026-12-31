@@ -83,6 +83,8 @@ public class ProductFacade {
      */
     public <T> PageResult<T> list(ProductQuery query, String authorization, BiFunction<Product, Boolean, T> mapper) {
         boolean costVisible = requireRead(query.companyId(), authorization);
+        // The filter reveals which ones have a cost.
+        if (query.withoutCost()) require(query.companyId(), CatalogPermission.PRODUCTS_COST_READ, authorization);
         return service.list(query, product -> mapper.apply(product, costVisible));
     }
 

@@ -2,6 +2,8 @@ package com.sanigest.catalog.inventory.policy;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * What a product's stock is worth at the moving average cost, all its warehouses together. Pure code.
@@ -54,6 +56,26 @@ public record InventoryValue(BigDecimal quantity, BigDecimal value, BigDecimal a
             cost = all.add(money(units.subtract(available).multiply(average)));
         }
         return change(units.negate(), cost.negate(), unitCost(cost, units), NOTHING);
+    }
+
+    /**
+     * Every unit becomes worth {@code unitCost}. The change is split among the warehouses that have units, and the parts add
+     * up to it.
+     *
+     * @param onHand units of each warehouse; they add up to {@code quantity}, which is not zero
+     */
+    public List<Change> revalued(BigDecimal unitCost, List<BigDecimal> onHand) {
+        BigDecimal gained = money(quantity.multiply(unitCost)).subtract(value);
+        var changes = new ArrayList<Change>();
+        BigDecimal units = BigDecimal.ZERO;
+        BigDecimal given = NOTHING;
+        for (BigDecimal warehouse : onHand) {
+            units = units.add(warehouse);
+            BigDecimal upTo = share(gained, units, quantity);
+            changes.add(new Change(new InventoryValue(quantity, value.add(upTo), unitCost), upTo.subtract(given), unitCost, NOTHING));
+            given = upTo;
+        }
+        return changes;
     }
 
     /** What some units cost if nobody says it: the average. */
