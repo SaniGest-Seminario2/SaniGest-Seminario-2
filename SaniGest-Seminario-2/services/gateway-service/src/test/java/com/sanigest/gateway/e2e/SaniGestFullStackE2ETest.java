@@ -10,7 +10,7 @@ import static com.sanigest.gateway.e2e.E2EHttp.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Suite of 21 E2E scenarios through the real Gateway.
+ * Suite of E2E scenarios through the real Gateway: 21 about users, companies and invitations, and the business flow.
  *
  * Activation: mvn verify -Dsanigest.e2e.images=true Requires pre-built images: docker compose build
  *
@@ -1013,5 +1013,49 @@ class SaniGestFullStackE2ETest {
             if (invId21.equals(i.path("id").asText())) { found21 = true; break; }
         }
         assertTrue(found21, "invitation not silently lost");
+    }
+
+    // =========================================================================================
+    // Business flow — from the supplier's invoice to the month's tax return (BusinessFlow)
+    //
+    // It has its own user and company: -Dtest=SaniGestFullStackE2ETest#flow* runs it alone.
+    // =========================================================================================
+    BusinessFlow flow;
+
+    @Test @Order(22)
+    void flow00_preparation() throws Exception {
+        String email = uniqueEmail("flow");
+        registerAndVerify(email, password());
+        Tokens tokens = new Browser(issuer()).login(email, password());
+        bootstrapAndGetId(tokens);
+        flow = new BusinessFlow(gw(), mp(), tokens.access());
+        flow.prepareCompany();
+    }
+
+    @Test @Order(23)
+    void flow03_supplierInvoiceOnCredit() { flow().step3SupplierInvoiceOnCredit(); }
+
+    @Test @Order(24)
+    void flow04_saleOnCredit() { flow().step4SaleOnCredit(); }
+
+    @Test @Order(25)
+    void flow05_invoiceIssued() { flow().step5IssueInvoice(); }
+
+    @Test @Order(26)
+    void flow06_stockGoesOut() { flow().step6StockGoesOut(); }
+
+    @Test @Order(27)
+    void flow07_receivable() { flow().step7Receivable(); }
+
+    @Test @Order(28)
+    void flow09_monthlyTaxReturn() { flow().step9MonthlyTaxReturn(); }
+
+    @Test @Order(29)
+    void flow99_collectionInTwoPayments() { flow().collectionInTwoPayments(); }
+
+    /** Without a user there is no flow: the following steps are skipped, not failed. */
+    private BusinessFlow flow() {
+        Assumptions.assumeTrue(flow != null, "Not run because the user of the flow could not be created");
+        return flow;
     }
 }

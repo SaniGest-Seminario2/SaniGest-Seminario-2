@@ -564,11 +564,14 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Done when: the "Invoice" golden case comes out as PDF and `.xlsx` in both languages with total 108,324.00, a customer named `<script>` prints as text, and an external image in the data is not requested.
   - Done: `services/document-service` (its README explains how to call it) and `GET /companies/{companyId}/invoices/{invoiceId}/file?format=PDF|TICKET|XLSX` in the gateway. Tax invoices are always requested in Spanish.
   - Still to come: the download buttons on the invoice screen, and the company's logo, which SaniGest does not store yet: the templates already accept it.
-- [ ] **FND-05 · Automated end-to-end scenario** · M · Needs: none
+- [x] **FND-05 · Automated end-to-end scenario** · M · Needs: none
   - Extend `SaniGestFullStackE2ETest` with the flow in section 5 and the golden figures that already apply: invoice, collection, 606, 607 and IT-1. It needs purchasing, catalog, billing and customer in `E2EStack` and in `e2e.yml`; today it only starts user, company, notification and gateway.
   - Watch the time: today it takes 6 to 7 minutes and its limit in CI is 45.
   - Every later phase adds its own assertions to this test.
   - Done when: steps 3 to 7 and 9 of section 5 pass with the golden figures, and a wrong amount makes it fail with a message that says which step.
+  - Done: `BusinessFlow` holds the steps and the figures, and `SaniGestFullStackE2ETest` runs them after its 21 scenarios. To run only the flow, with the images built: `mvn test -pl services/gateway-service "-Dtest=SaniGestFullStackE2ETest#flow*" -Dsanigest.e2e.images=true`. If a step fails, the following ones are skipped.
+  - It also covers the ITBIS that the customer withholds (30 %: 4,957.20), the invoice's email and the 606 and 607 files. It invoices with a traditional NCF: an e-CF does not go in the 607.
+  - The "Payable" golden case is not here: today the due date is typed by the user, so there is nothing to calculate.
 
 ### Phase 2. Inventory and catalog
 

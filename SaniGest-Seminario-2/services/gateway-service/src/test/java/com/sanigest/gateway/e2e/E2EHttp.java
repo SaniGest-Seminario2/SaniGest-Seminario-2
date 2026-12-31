@@ -287,6 +287,14 @@ public final class E2EHttp {
         return result;
     }
 
+    /** Plain text of a message of {@link #messagesTo}. */
+    public static String messageText(String mailpitBase, String messageId) throws Exception {
+        var resp = HttpClient.newHttpClient().send(
+            HttpRequest.newBuilder(URI.create(mailpitBase + "/api/v1/message/" + messageId)).GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+        return JSON.readTree(resp.body()).path("Text").asText();
+    }
+
     public static void deleteAllMessages(String mailpitBase) throws Exception {
         HttpClient.newHttpClient().send(
             HttpRequest.newBuilder(URI.create(mailpitBase + "/api/v1/messages"))
