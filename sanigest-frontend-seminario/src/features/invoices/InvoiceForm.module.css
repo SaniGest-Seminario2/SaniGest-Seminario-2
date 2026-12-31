@@ -71,6 +71,10 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
+/* Its options say the date and the quantity. */
+.lot {
+  grid-column: span 2;
+}
 .error {
   margin: 8px 0 0;
   color: var(--color-error-text);
@@ -136,6 +140,9 @@
   .general,
   .fields {
     grid-template-columns: 1fr;
+  }
+  .lot {
+    grid-column: auto;
   }
   .panel {
     --panel-padding: 16px;

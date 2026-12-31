@@ -21,10 +21,12 @@ type Props = {
   label?: string
   error?: string
   disabled?: boolean
+  /** Of the box around the field. */
+  className?: string
 }
 
 /** Lot the units of a line leave from. It is only shown for the products controlled by lot. */
-export function LotSelect({ companyId, productId, warehouseId, value, onChange, label = doc('lot'), error, disabled }: Props) {
+export function LotSelect({ companyId, productId, warehouseId, value, onChange, label = doc('lot'), error, disabled, className }: Props) {
   const { canRead, canSeeHistory } = useProductsAccess()
   const { data: product } = useGetProductQuery(canRead && productId ? { companyId, id: productId } : skipToken)
   const byLot = product?.id === productId && product.tracking === 'LOT'
@@ -35,11 +37,13 @@ export function LotSelect({ companyId, productId, warehouseId, value, onChange, 
   // The one already chosen stays in view even if it can no longer be used: it is changed knowingly.
   const gone = value !== '' && !usable.some((l) => l.lot === value)
   return (
-    <SelectField label={label} error={error} disabled={disabled} value={value} onChange={(event) => onChange(event.target.value)}
-      options={[
-        { value: '', label: t('firstToExpire') },
-        ...(gone ? [{ value, label: currentData ? t('lotUnavailable', { lot: value }) : value }] : []),
-        ...usable.map((l) => ({ value: l.lot as string, label: t('lotOption', { lot: lotWithDate(l), quantity: formatQuantity(l.available) }) })),
-      ]} />
+    <div className={className}>
+      <SelectField label={label} error={error} disabled={disabled} value={value} onChange={(event) => onChange(event.target.value)}
+        options={[
+          { value: '', label: t('firstToExpire') },
+          ...(gone ? [{ value, label: currentData ? t('lotUnavailable', { lot: value }) : value }] : []),
+          ...usable.map((l) => ({ value: l.lot as string, label: t('lotOption', { lot: lotWithDate(l), quantity: formatQuantity(l.available) }) })),
+        ]} />
+    </div>
   )
 }

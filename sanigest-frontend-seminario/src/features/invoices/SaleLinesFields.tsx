@@ -170,7 +170,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
               <SelectField label="ITBIS" required options={itbisOptions} {...register(`lines.${index}.itbis`)} error={lineErrors?.itbis?.message} />
               {chooseLots && (
                 <Controller control={control} name={`lines.${index}.lot`} render={({ field }) => (
-                  <LotSelect companyId={companyId} productId={productId} warehouseId={warehouseId} value={field.value ?? ''} onChange={field.onChange}
+                  <LotSelect className={styles.lot} companyId={companyId} productId={productId} warehouseId={warehouseId} value={field.value ?? ''} onChange={field.onChange}
                     error={lineErrors?.lot?.message} />
                 )} />
               )}

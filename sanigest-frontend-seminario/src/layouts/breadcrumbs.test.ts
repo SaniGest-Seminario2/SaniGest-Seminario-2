@@ -8,6 +8,7 @@ describe('breadcrumbsOf', () => {
     ['/customers/7', '/customers', [{ label: 'Detalle' }]],
     ['/customers/7/edit', '/customers', [{ label: 'Detalle', to: '/customers/7' }, { label: 'Editar' }]],
     ['/inventory/transfers/7/edit', '/inventory', [{ label: 'Transferencias', to: '/inventory/transfers' }, { label: 'Detalle', to: '/inventory/transfers/7' }, { label: 'Editar' }]],
+    ['/inventory/lots', '/inventory', [{ label: 'Lotes' }]],
     ['/inventory/warehouses', '/inventory', [{ label: 'Almacenes' }]],
     ['/invoices/quotes/3', '/invoices', [{ label: 'Cotizaciones', to: '/invoices/quotes' }, { label: 'Detalle' }]],
     ['/movements/reconciliation/import', '/movements', [{ label: 'Conciliación bancaria', to: '/movements/reconciliation' }, { label: 'Importar' }]],

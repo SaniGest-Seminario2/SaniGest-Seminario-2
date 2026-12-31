@@ -37,6 +37,7 @@ export default {
   newRecurring: 'Nueva factura recurrente',
   agingBySupplier: 'Antigüedad por proveedor',
   agingByCustomer: 'Antigüedad por cliente',
+  lots: 'Lotes',
   stockCount: 'Conteo físico',
   newProduct: 'Nuevo artículo',
   newPurchase: 'Nueva compra o gasto',
