@@ -57,7 +57,7 @@ function MovementCell({ movement: m }: { movement: StockMovement }) {
   return <>{movementLabel(m)} <Badge tone="warning">{t('missingStock', { quantity: formatQuantity(m.missing) })}</Badge></>
 }
 
-/** Link to the purchase or the invoice, also from its returns, if the user can open it; if not, only the number. */
+/** Link to the purchase or the invoice, also from its returns, or to the transfer, if the user can open it; if not, only the number. */
 export function DocumentLink({ movement: m }: { movement: Pick<StockMovement, 'kind' | 'documentId' | 'documentNumber'> }) {
   const { readableTypes } = usePurchasesAccess()
   const { canRead: canReadInvoices } = useInvoicesAccess()
@@ -65,5 +65,7 @@ export function DocumentLink({ movement: m }: { movement: Pick<StockMovement, 'k
   const label = m.documentNumber ?? t('viewDocument')
   if ((m.kind === 'PURCHASE' || m.kind === 'SUPPLIER_RETURN') && readableTypes.includes('PURCHASE')) return <Link to={`/purchases/${m.documentId}`}>{label}</Link>
   if ((m.kind === 'SALE' || m.kind === 'CUSTOMER_RETURN') && canReadInvoices) return <Link to={`/invoices/${m.documentId}`}>{label}</Link>
+  // Whoever sees the history sees the transfers.
+  if (m.kind === 'TRANSFER_OUT' || m.kind === 'TRANSFER_IN') return <Link to={`/inventory/transfers/${m.documentId}`}>{label}</Link>
   return <>{m.documentNumber ?? '—'}</>
 }

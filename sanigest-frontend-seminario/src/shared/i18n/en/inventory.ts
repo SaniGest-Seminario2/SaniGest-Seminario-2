@@ -8,6 +8,7 @@ export default {
   noStock: 'There are no products with tracked stock yet.',
   warehouse: 'Warehouse',
   warehouses: 'Warehouses',
+  transfers: 'Transfers',
   allWarehouses: 'All warehouses',
   mainWarehouse: 'Main warehouse',
   inactiveOption: '{{name}} (inactive)',

@@ -5,6 +5,7 @@ export default {
   noStock: 'Todavía no hay productos con existencias controladas.',
   warehouse: 'Almacén',
   warehouses: 'Almacenes',
+  transfers: 'Transferencias',
   allWarehouses: 'Todos los almacenes',
   mainWarehouse: 'Almacén principal',
   inactiveOption: '{{name}} (inactivo)',

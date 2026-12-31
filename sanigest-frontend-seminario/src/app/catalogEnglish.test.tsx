@@ -81,6 +81,7 @@ it.each([
   ['/products/new', 'Products and services', 'Inventory control'],
   ['/products/count', 'Stock count', 'Counted'],
   ['/inventory', 'Stock', 'Left to sell'],
+  ['/inventory/transfers', 'Transfers', /^To move goods/],
   ['/inventory/warehouses', 'Warehouses', 'Main warehouse'],
   ['/products/import', 'Import products and services', 'Prepare your file'],
 ])('%s is in English', async (path, title, text) => {

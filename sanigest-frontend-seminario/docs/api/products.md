@@ -108,8 +108,8 @@ indicador de la maqueta (`stock <= mínimo`).
   activar el control en un artículo existente, parte de 0.
 - **Historial**: `GET /products/{id}/stock-movements?page&size` (`INVENTORY_READ`), del más reciente al más antiguo:
   `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt, reason, notes}`. `quantity` lleva signo; `kind` es
-  `INITIAL`, `OPENING`, `PURCHASE`, `SALE`, `CUSTOMER_RETURN`, `SUPPLIER_RETURN`, `ADJUSTMENT` o `REVALUATION`. `reason` y
-  `notes` solo vienen en un ajuste.
+  `INITIAL`, `OPENING`, `PURCHASE`, `SALE`, `CUSTOMER_RETURN`, `SUPPLIER_RETURN`, `ADJUSTMENT`, `REVALUATION`, `TRANSFER_OUT`
+  o `TRANSFER_IN`. `reason` y `notes` solo vienen en un ajuste.
 - **Ajuste y conteo físico**: `POST /products/stock-adjustments` (`INVENTORY_MANAGE`, con `Idempotency-Key`):
   `{reason, notes, lines: [{productId, expectedStock, countedStock}]}`. Si las existencias ya no son `expectedStock`, 400 en
   `lines[i].countedStock` y no se registra nada.
@@ -120,6 +120,16 @@ indicador de la maqueta (`stock <= mínimo`).
 - **Revalorización**: `POST /inventory/revaluations` (con `Idempotency-Key`): `{productId, unitCost, reason}`. Cambia lo que
   vale cada unidad en todos los almacenes, sin mover existencias. 400 en `unitCost` si no hay existencias o no cambia nada.
   Editar el costo en la ficha no revaloriza lo que ya hay.
+- **Transferencias entre almacenes**: `/inventory/transfers` (leer, `INVENTORY_READ`; el resto, `INVENTORY_MANAGE`).
+  `GET ?status&page&size` trae la lista sin `lines`; `GET /{id}`, el detalle. `POST` y `PUT /{id}` guardan un borrador
+  `{fromWarehouseId, toWarehouseId, notes, lines: [{productId, quantity}]}`, que no mueve existencias.
+  - Acciones: `POST /{id}/send`, `/receive` (`lines`: lo que llegó ahora), `/close` (`reason`) y `/cancel` (solo un borrador).
+    Todas llevan `version` e `Idempotency-Key`; repetir una con la misma clave devuelve la transferencia como está ahora.
+    409 si `version` no es la actual.
+  - Estados: `DRAFT` → `IN_TRANSIT` → `RECEIVED`, o `CANCELLED`. Una recepción parcial la deja en `IN_TRANSIT`.
+  - Lo que está en camino no pertenece a ningún almacén ni se puede vender, pero sigue en `currentStock` y en `stockValue` del
+    artículo; `inTransit` dice cuánto es. Al cerrar, lo que falta sale con un ajuste `LOSS` en el origen (`adjustmentNumber`).
+  - 400 en `lines[i].quantity` si no hay disponible en el origen (`send`) o si llega más de lo que falta (`receive`).
 - `type` no cambia tras el alta. `trackInventory` no puede desactivarse si hay existencias. Ambos responden 400.
 - **SKU**: único por empresa sin distinguir mayúsculas. Si falta, también en el `PUT`, lo genera el servidor
   (`PRO-007`, `SER-008`).

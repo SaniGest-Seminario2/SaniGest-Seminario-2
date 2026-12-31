@@ -17,6 +17,7 @@ import { addQuantities, compareQuantities, normalizeQuantity, QUANTITY_MAX_DECIM
 import {
   companyOf, fold, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respond, splitVersion,
 } from './support'
+import { createStockTransferHandlers, inTransitOf, resetStockTransfersMock, type StockOfTransfers } from './stockTransfers'
 
 /**
  * Simulated products and services backend, faithful to the contract of docs/api/products.md: for the tests (MSW in
@@ -67,7 +68,7 @@ const WAREHOUSE_ID = '0b7f3a52-8c1d-4c55-9e0a-7d5f1c2b3a49'
 
 type StoredLevel = { onHand: string; minStock: string | null; maxStock: string | null; location: string | null; version: number }
 const warehouses = new Map<number, Warehouse[]>()
-/** Of the warehouses other than the first one: that one has the rest of the total and the limits of the product's record. */
+/** Of the warehouses other than the first one: that one has the rest of the total, without what is in transit, and the limits of the product's record. */
 const levels = new Map<string, StoredLevel>()
 
 export function warehousesOf(companyId: number): Warehouse[] {
@@ -86,7 +87,7 @@ const othersOf = (companyId: number, productId: string) => warehousesOf(companyI
 function levelOf(companyId: number, warehouseId: string, p: StoredProduct): StoredLevel | undefined {
   if (warehouseId !== WAREHOUSE_ID) return levels.get(levelKey(companyId, warehouseId, p.id))
   return {
-    onHand: subtractQuantities(p.currentStock ?? '0', addQuantities('0', ...othersOf(companyId, p.id).map((l) => l.onHand))),
+    onHand: subtractQuantities(p.currentStock ?? '0', addQuantities(inTransitOf(companyId, p.id), ...othersOf(companyId, p.id).map((l) => l.onHand))),
     minStock: p.minStock ?? '0', maxStock: p.maxStock ?? null, location: p.location ?? null, version: p.version,
   }
 }
@@ -177,6 +178,43 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
       ? { ...p, currentStock: stockAfter, version: p.version + 1, updatedAt: createdAt } : p)))
   }
   return { result }
+}
+
+/** Adds to what a warehouse has. What the first one has is calculated. */
+function addToLevel(companyId: number, warehouseId: string, product: StoredProduct, quantity: string): void {
+  if (warehouseId === WAREHOUSE_ID) return
+  const level = levelOf(companyId, warehouseId, product) ?? NEVER_THERE
+  const onHand = quantity.startsWith('-') ? subtractQuantities(level.onHand, quantity.slice(1)) : addQuantities(level.onHand, quantity)
+  levels.set(levelKey(companyId, warehouseId, product.id), { ...level, onHand })
+}
+
+const trackedProduct = (companyId: number, id: string) => productsOf(companyId).find((p) => p.id === id && p.currentStock !== null)
+
+const stockOfTransfers: StockOfTransfers = {
+  product: (companyId, id) => {
+    const p = trackedProduct(companyId, id)
+    return p ? { productName: p.name, sku: p.sku, unit: p.unit } : null
+  },
+  isActive: (companyId, id) => warehousesOf(companyId).some((w) => w.id === id && w.active),
+  available: (companyId, warehouseId, id) => levelOf(companyId, warehouseId, trackedProduct(companyId, id) as StoredProduct)?.onHand ?? '0',
+  move: (companyId, warehouseId, productId, quantity, { id, number }) => {
+    const product = trackedProduct(companyId, productId) as StoredProduct
+    const total = product.currentStock as string
+    addToLevel(companyId, warehouseId, product, quantity)
+    adjustmentsOf(companyId).movements.push({
+      id: crypto.randomUUID(), productId, before: total, kind: quantity.startsWith('-') ? 'TRANSFER_OUT' : 'TRANSFER_IN', quantity, stockAfter: total,
+      documentId: id, documentNumber: number, occurredAt: new Date().toISOString(), reason: null, notes: null, warehouseId, missing: null,
+    })
+  },
+  lose: (companyId, warehouseId, lines, reason) => {
+    const outcome = adjustStock(companyId, crypto.randomUUID(), {
+      reason: 'LOSS', notes: reason, warehouseId, lines: lines.map(({ productId, quantity }) => {
+        const expectedStock = stockOfTransfers.available(companyId, warehouseId, productId)
+        return { productId, expectedStock, countedStock: subtractQuantities(expectedStock, quantity) }
+      }),
+    })
+    return 'result' in outcome ? outcome.result.number : ''
+  },
 }
 
 export function stockStatusOf(currentStock: string, minStock: string | null | undefined): StockStatus {
@@ -275,6 +313,7 @@ export function resetProductsMock(): void {
   adjustments.clear()
   warehouses.clear()
   levels.clear()
+  resetStockTransfersMock()
 }
 
 // === Derived responses ===
@@ -287,7 +326,7 @@ function toDetail(companyId: number, p: StoredProduct): ProductDetail {
     mainSupplierId: p.mainSupplierId ?? null, mainSupplierName: null, status: p.status,
     availableForSale: p.availableForSale, availableForPurchase: p.availableForPurchase,
     ...calculatePricing(p),
-    currentStock: p.currentStock, inTransit: p.currentStock === null ? null : '0',
+    currentStock: p.currentStock, inTransit: p.currentStock === null ? null : inTransitOf(companyId, p.id),
     stockStatus: p.currentStock === null ? null : stockStatusOf(p.currentStock, p.minStock),
     stockValue: p.currentStock === null ? null : calculateStockValue(p.currentStock, p.cost),
     version: p.version, createdBy: MOCK_CREATED_BY, createdAt: p.createdAt, updatedAt: p.updatedAt,
@@ -387,6 +426,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
     ]
   }
   return [
+    ...createStockTransferHandlers(stockOfTransfers, latencyMs),
     http.get(warehousePath, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)

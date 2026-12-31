@@ -31,6 +31,7 @@ import { StockKardex } from './StockKardex'
 const t = translator('products')
 const common = translator('common')
 const doc = translator('documents')
+const transfers = translator('transfers')
 
 /** Values of `?tab=`; the first one is the one opened by default and does not appear in the URL. */
 const TABS = [
@@ -115,6 +116,7 @@ function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: Pro
         <>
           <StockAdjustment product={p} />
           <Field label={t('stock')} value={quantity(p.currentStock)} />
+          {p.inTransit !== null && p.inTransit !== '0' && <Field label={transfers('inTransit')} value={quantity(p.inTransit)} />}
           <Field label={t('minStock')} value={quantity(p.minStock)} />
           <Field label={t('maxStock')} value={quantity(p.maxStock)} />
           <Field label={t('stockStatus')} value={p.stockStatus && STOCK_STATUS_LABELS[p.stockStatus]} />

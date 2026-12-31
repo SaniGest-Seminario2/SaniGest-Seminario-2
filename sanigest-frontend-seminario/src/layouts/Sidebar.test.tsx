@@ -39,6 +39,7 @@ const MENU = [
   ['/suppliers', 'Proveedores', 'truck', 'Catálogo'],
   ['/products', 'Productos y servicios', 'box', 'Catálogo'],
   ['/inventory', 'Existencias', 'boxes-stacked', 'Inventario'],
+  ['/inventory/transfers', 'Transferencias', 'dolly', 'Inventario'],
   ['/inventory/warehouses', 'Almacenes', 'warehouse', 'Inventario'],
   ['/movements', 'Ingresos y egresos', 'right-left', 'Dinero'],
   ['/movements/reconciliation', 'Conciliación bancaria', 'building-columns', 'Dinero'],

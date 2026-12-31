@@ -66,6 +66,7 @@ function StockLevelsPage() {
       <PageHeader title={t('stockTitle')} description={t('stockDescription')}
         actions={(
           <>
+            {several && <LinkButton to="/inventory/transfers">{t('transfers')}</LinkButton>}
             <LinkButton to="/inventory/warehouses">{t('warehouses')}</LinkButton>
             {canAdjustStock && <LinkButton to="/products/count">{products('stockCount')}</LinkButton>}
           </>
