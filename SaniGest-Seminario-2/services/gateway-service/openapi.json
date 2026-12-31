@@ -13280,9 +13280,12 @@
           "language" : {
             "type" : "string",
             "enum" : [ "es-DO", "en-US" ]
+          },
+          "country" : {
+            "type" : "string"
           }
         },
-        "required" : [ "companyId", "companyName", "membershipId", "role", "membershipStatus", "joinedAt", "language" ]
+        "required" : [ "companyId", "companyName", "membershipId", "role", "membershipStatus", "joinedAt", "language", "country" ]
       },
       "MyInvitationBody" : {
         "type" : "object",

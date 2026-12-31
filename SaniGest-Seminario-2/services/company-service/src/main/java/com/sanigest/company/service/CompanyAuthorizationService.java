@@ -4,6 +4,7 @@ import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.MembershipStatus;
 import com.sanigest.company.policy.CompanyRolePermissions;
+import com.sanigest.company.policy.CountryPermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
@@ -87,7 +88,8 @@ public class CompanyAuthorizationService {
         if (access.can(permission)) {
             return access;
         }
-        if (access.readOnly() && CompanyRolePermissions.hasPermission(access.role(), permission)) {
+        if (access.readOnly() && CompanyRolePermissions.hasPermission(access.role(), permission)
+                && CountryPermissions.includes(access.country(), permission)) {
             throw new ServiceException(ErrorCode.PERMISSION_DENIED, READ_ONLY);
         }
         throw denied();
@@ -95,7 +97,7 @@ public class CompanyAuthorizationService {
 
     private CompanyAccess access(CompanyMembership m, Long companyId, UUID userId) {
         return new CompanyAccess(m.getId(), companyId, userId, m.getRole(), subscriptions.isReadOnly(companyId),
-            subscriptions.planOf(companyId));
+            subscriptions.planOf(companyId), m.getCompany().getCountry());
     }
 
     /** ACTIVE access, if it exists, without throwing: for informative decisions (CheckPermissions). */

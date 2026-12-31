@@ -28,10 +28,10 @@ public class Report606Facade {
     static final String WITHOUT_TAX_ID = "month: companyWithoutTaxId";
     static final String WITHOUT_ROWS = "month: report606WithoutRows";
     static final String TOO_MANY_ROWS = "month: reportTooManyRows(max=" + Report606File.MAX_ROWS + ")";
-    private static final Set<String> READ = names(PurchasingPermission.REPORTS_READ, PurchasingPermission.PURCHASES_READ,
-        PurchasingPermission.EXPENSES_READ);
-    private static final Set<String> EXPORT = names(PurchasingPermission.REPORTS_READ, PurchasingPermission.PURCHASES_READ,
-        PurchasingPermission.EXPENSES_READ, PurchasingPermission.REPORTS_EXPORT);
+    private static final Set<String> READ = names(PurchasingPermission.DGII_MODULES, PurchasingPermission.REPORTS_READ,
+        PurchasingPermission.PURCHASES_READ, PurchasingPermission.EXPENSES_READ);
+    private static final Set<String> EXPORT = names(PurchasingPermission.DGII_MODULES, PurchasingPermission.REPORTS_READ,
+        PurchasingPermission.PURCHASES_READ, PurchasingPermission.EXPENSES_READ, PurchasingPermission.REPORTS_EXPORT);
 
     private final CompanyPermissionClient permissions;
     private final CompanyTaxIdClient companies;

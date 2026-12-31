@@ -13,6 +13,7 @@ import com.sanigest.purchasing.dtos.ReceivedInvoiceView;
 import com.sanigest.purchasing.enums.PurchasingPermission;
 import com.sanigest.purchasing.enums.SimulatedInvoiceKind;
 
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -20,7 +21,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Identity and authorization, outside the transaction. Viewing requires {@code PURCHASES_READ}; responding and
- * simulating, {@code PURCHASES_CREATE}. Registering the purchase is a normal creation ({@link PurchaseFacade}), with
+ * simulating, {@code PURCHASES_CREATE}; all of it, also {@code DGII_MODULES}. Registering the purchase is a normal creation ({@link PurchaseFacade}), with
  * its type's permission.
  */
 @Component
@@ -44,19 +45,19 @@ public class ReceivedInvoiceFacade {
     }
 
     public <T> PageResult<T> list(ReceivedInvoiceQuery query, String authorization, Function<ReceivedInvoiceView, T> mapper) {
-        permissions.requirePermission(query.companyId(), PurchasingPermission.PURCHASES_READ.name(), authorization);
+        require(query.companyId(), PurchasingPermission.PURCHASES_READ, authorization);
         return service.list(query, mapper);
     }
 
     public ReceivedInvoiceView get(long companyId, UUID id, String authorization) {
-        permissions.requirePermission(companyId, PurchasingPermission.PURCHASES_READ.name(), authorization);
+        require(companyId, PurchasingPermission.PURCHASES_READ, authorization);
         return service.get(companyId, id);
     }
 
     /** @param rejection reason for the rejection; {@code null} if it is approved */
     public ReceivedInvoiceView respond(long companyId, UUID id, String rejection, String authorization) {
         var actor = currentUser.resolve(authorization);
-        permissions.requirePermission(companyId, PurchasingPermission.PURCHASES_CREATE.name(), authorization);
+        require(companyId, PurchasingPermission.PURCHASES_CREATE, authorization);
         return service.respond(companyId, id, rejection, actor.userId(),
             actor.displayName() == null ? PayableFacade.UNKNOWN_AUTHOR : actor.displayName());
     }
@@ -68,7 +69,7 @@ public class ReceivedInvoiceFacade {
      */
     public ReceivedInvoiceView simulate(long companyId, UUID supplierId, SimulatedInvoiceKind kind,
             String authorization) {
-        permissions.requirePermission(companyId, PurchasingPermission.PURCHASES_CREATE.name(), authorization);
+        require(companyId, PurchasingPermission.PURCHASES_CREATE, authorization);
         if (!reception.simulated()) throw new ServiceException(ErrorCode.NOT_FOUND, NOT_SIMULATED);
         if (supplierId == null) {
             return service.receive(companyId, SimulatedReceivedInvoiceProvider.fromUnknownIssuer(kind, calendar.today()));
@@ -76,6 +77,13 @@ public class ReceivedInvoiceFacade {
         var issuer = service.issuer(companyId, supplierId);
         return service.receive(companyId,
             SimulatedReceivedInvoiceProvider.invoice(kind, issuer.getTaxId(), issuer.getName(), calendar.today()));
+    }
+
+    private void require(long companyId, PurchasingPermission permission, String authorization) {
+        var required = Set.of(PurchasingPermission.DGII_MODULES.name(), permission.name());
+        if (!permissions.grantedPermissions(companyId, required, authorization).containsAll(required)) {
+            throw PayableFacade.denied();
+        }
     }
 
     public ElectronicReception reception() {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { Provider } from 'react-redux'
@@ -22,7 +22,7 @@ vi.mock('@/shared/lib/download', () => ({ downloadFile: vi.fn() }))
 
 /** 606 on the real route, with its mock. Today: 23/12/2026. */
 
-const READ = ['REPORTS_READ', 'FINANCE_READ', 'PURCHASES_READ', 'EXPENSES_READ']
+const READ = ['REPORTS_READ', 'DGII_MODULES', 'FINANCE_READ', 'PURCHASES_READ', 'EXPENSES_READ']
 const ALL = [...READ, 'REPORTS_EXPORT']
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -117,6 +117,20 @@ describe('606', () => {
     setup(READ)
     await screen.findByRole('heading', { name: '606 de noviembre de 2026' })
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
+  })
+
+  it('a company from another country has the financial reports, but none of the DGII formats', async () => {
+    vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
+    const other = [...ALL, 'INVOICES_READ', 'PAYMENTS_READ'].filter((p) => p !== 'DGII_MODULES')
+    setup(other, '/reports/month-closing')
+    expect(await screen.findByRole('tab', { name: 'Estado de resultados' })).toBeTruthy()
+    for (const name of ['606', '607', '608', 'IT-1']) expect(screen.queryByRole('tab', { name })).toBeNull()
+    cleanup()
+    for (const path of ['/reports/606', '/reports/607', '/reports/608', '/reports/it1', '/purchases/received', '/team/receipts']) {
+      setup([...other, 'COMPANY_READ', 'COMPANY_SETTINGS_READ'], path)
+      expect(await screen.findByText(/Sin acceso/i), path).toBeTruthy()
+      cleanup()
+    }
   })
 
   it('without seeing expenses there is no 606', async () => {

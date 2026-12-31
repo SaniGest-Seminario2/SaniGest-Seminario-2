@@ -3209,6 +3209,7 @@ export interface components {
             joinedAt: string;
             /** @enum {string} */
             language: "es-DO" | "en-US";
+            country: string;
         };
         MyInvitationBody: {
             invitationId: string;

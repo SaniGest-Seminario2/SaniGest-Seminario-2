@@ -55,7 +55,7 @@ class SalesTaxReportFacadeTest {
     @BeforeEach
     void company() {
         company("4-01-00755-1");
-        grant("REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ", "REPORTS_EXPORT");
+        grant("DGII_MODULES", "REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ", "REPORTS_EXPORT");
         when(service.sales(anyLong(), any(), any())).thenAnswer(call -> new Report607(MONTH, call.getArgument(2),
             List.of(), null, null, 0, 0, null));
         voids(1, 3);
@@ -85,10 +85,19 @@ class SalesTaxReportFacadeTest {
 
     @Test
     void aPartialReportIsNeverShown() {
-        grant("REPORTS_READ", "INVOICES_READ");
+        grant("DGII_MODULES", "REPORTS_READ", "INVOICES_READ");
         denies(() -> facade.sales(10, MONTH, TOKEN));
         denies(() -> facade.voided(10, MONTH, TOKEN));
         verifyNoInteractions(service, companies);
+    }
+
+    @Test
+    void aCompanyOutsideTheDgiiHasNoFormats() {
+        grant("REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ", "REPORTS_EXPORT");
+        denies(() -> facade.sales(10, MONTH, TOKEN));
+        denies(() -> facade.exportVoided(10, MONTH, TOKEN));
+        denies(() -> facade.it1(10, MONTH, TOKEN));
+        verifyNoInteractions(service, it1, companies);
     }
 
     @Test
@@ -99,17 +108,17 @@ class SalesTaxReportFacadeTest {
         facade.saveIt1(10, MONTH, entries, TOKEN);
         verify(it1).save(10, MONTH, entries, user);
         rejects(SalesTaxReportFacade.FUTURE_MONTH, () -> facade.saveIt1(10, MONTH.plusMonths(1), entries, TOKEN));
-        grant("REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ");
+        grant("DGII_MODULES", "REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ");
         facade.it1(10, MONTH, TOKEN);
         verify(it1).sales(10, MONTH);
         denies(() -> facade.saveIt1(10, MONTH, entries, TOKEN));
-        grant("REPORTS_READ", "INVOICES_READ");
+        grant("DGII_MODULES", "REPORTS_READ", "INVOICES_READ");
         denies(() -> facade.it1(10, MONTH, TOKEN));
     }
 
     @Test
     void theFilesAlsoRequireExport() {
-        grant("REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ");
+        grant("DGII_MODULES", "REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ");
         assertEquals("401007551", facade.sales(10, MONTH, TOKEN).taxId());
         assertEquals("401007551", facade.voided(10, MONTH, TOKEN).taxId());
         denies(() -> facade.exportSales(10, MONTH, TOKEN));

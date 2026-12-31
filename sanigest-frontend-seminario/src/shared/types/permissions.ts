@@ -75,6 +75,8 @@ export const PERMISSIONS = [
   // Month close (the backend's docs/month-close.md): closing, OWNER, ADMIN and ACCOUNTANT; reopening, OWNER and ADMIN.
   'MONTHS_CLOSE',
   'MONTHS_REOPEN',
+  // Modules of the Dominican tax authority, besides the permission of each one: only Dominican companies have it.
+  'DGII_MODULES',
 ] as const
 
 export type Permission = (typeof PERMISSIONS)[number]

@@ -18,6 +18,7 @@ import com.sanigest.purchasing.enums.SimulatedInvoiceKind;
 import com.sanigest.purchasing.mappers.ReceivedInvoiceGrpcMapper;
 
 import java.time.Clock;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,7 @@ class ReceivedInvoiceFacadeTest {
 
     private ReceivedInvoiceFacade facade(ElectronicReception reception) {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, null));
+        grant("DGII_MODULES", "PURCHASES_READ", "PURCHASES_CREATE");
         return new ReceivedInvoiceFacade(users, permissions, service, reception, new BusinessCalendar(Clock.systemUTC()));
     }
 
@@ -42,16 +44,28 @@ class ReceivedInvoiceFacadeTest {
     void readingAndAnsweringNeedTheirPermission() {
         var facade = facade(new ElectronicReception(null));
         facade.get(10, ID, TOKEN);
-        verify(permissions).requirePermission(10, "PURCHASES_READ", TOKEN);
+        verify(service).get(10, ID);
         facade.respond(10, ID, "No es mía", TOKEN);
         verify(service).respond(10, ID, "No es mía", ACTOR, "Usuario");
 
-        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "no")).when(permissions)
-            .requirePermission(10, "PURCHASES_CREATE", TOKEN);
+        grant("DGII_MODULES", "PURCHASES_READ");
         assertThrows(ServiceException.class, () -> facade.respond(10, ID, null, TOKEN));
         assertThrows(ServiceException.class, () -> facade.simulate(10, null, SimulatedInvoiceKind.SUPPLIES, TOKEN));
         verify(service, never()).respond(10, ID, null, ACTOR, "Usuario");
         verify(service, never()).receive(anyLong(), any());
+    }
+
+    @Test
+    void aCompanyOutsideTheDgiiReceivesNoInvoices() {
+        var facade = facade(new ElectronicReception(null));
+        grant("PURCHASES_READ", "PURCHASES_CREATE");
+        assertThrows(ServiceException.class, () -> facade.get(10, ID, TOKEN));
+        assertThrows(ServiceException.class, () -> facade.respond(10, ID, null, TOKEN));
+        verify(service, never()).get(anyLong(), any());
+    }
+
+    private void grant(String... granted) {
+        when(permissions.grantedPermissions(eq(10L), anyCollection(), eq(TOKEN))).thenReturn(Set.of(granted));
     }
 
     @Test

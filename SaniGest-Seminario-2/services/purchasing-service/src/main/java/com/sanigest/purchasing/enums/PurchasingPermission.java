@@ -10,5 +10,7 @@ public enum PurchasingPermission {
     PURCHASES_READ, PURCHASES_CREATE, PURCHASES_UPDATE,
     EXPENSES_READ, EXPENSES_CREATE, EXPENSES_UPDATE,
     PAYABLES_READ, PAYABLES_MANAGE,
-    REPORTS_READ, REPORTS_EXPORT
+    REPORTS_READ, REPORTS_EXPORT,
+    /** Besides the others, in the 606, the IT-1 and the electronic invoices received. Only Dominican companies have it. */
+    DGII_MODULES
 }

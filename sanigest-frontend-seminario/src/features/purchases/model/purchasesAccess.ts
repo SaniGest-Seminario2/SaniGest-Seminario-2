@@ -9,6 +9,8 @@ export type PurchasesAccess = {
   updatableTypes: readonly PurchaseType[]
   /** Can see, create or edit at least one type. */
   canRead: boolean
+  /** Electronic invoices received from suppliers, through the DGII: `PURCHASES_READ` and `DGII_MODULES`. */
+  canReadReceived: boolean
   canCreate: boolean
   canUpdate: boolean
   /** Permissions still loading: do not show "Sin acceso" yet. */
@@ -28,6 +30,7 @@ export function usePurchasesAccess(): PurchasesAccess {
   }
   // A purchase reads each product in Catalog Service: without PRODUCTS_READ it can be neither created nor edited.
   const products = usePermission('PRODUCTS_READ')
+  const dgii = usePermission('DGII_MODULES')
   const { isLoading } = useActivePermissions()
   const types = (action: 'read' | 'create' | 'update') => (featureFlags.purchases
     ? PURCHASE_TYPES.filter((type) => (type === 'EXPENSE' ? expenses : purchases)[action]
@@ -39,6 +42,7 @@ export function usePurchasesAccess(): PurchasesAccess {
   return {
     readableTypes, creatableTypes, updatableTypes,
     canRead: readableTypes.length > 0,
+    canReadReceived: dgii && readableTypes.includes('PURCHASE'),
     canCreate: creatableTypes.length > 0,
     canUpdate: updatableTypes.length > 0,
     isLoading,

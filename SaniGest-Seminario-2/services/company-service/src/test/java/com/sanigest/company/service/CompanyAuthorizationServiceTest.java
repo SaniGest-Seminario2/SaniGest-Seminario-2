@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.CompanyRole;
@@ -174,6 +175,7 @@ class CompanyAuthorizationServiceTest {
 
     private CompanyMembership givenMembership(long companyId, CompanyRole role, MembershipStatus status) {
         var membership = mock(CompanyMembership.class);
+        when(membership.getCompany()).thenReturn(mock(Company.class));
         when(membership.getId()).thenReturn(UUID.randomUUID());
         when(membership.getUserId()).thenReturn(USER);
         when(membership.getRole()).thenReturn(role);

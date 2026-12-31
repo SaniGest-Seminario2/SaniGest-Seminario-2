@@ -39,7 +39,7 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-const ALL = ['PURCHASES_READ', 'PURCHASES_CREATE', 'PURCHASES_UPDATE', 'EXPENSES_READ', 'EXPENSES_CREATE', 'EXPENSES_UPDATE',
+const ALL = ['PURCHASES_READ', 'DGII_MODULES', 'PURCHASES_CREATE', 'PURCHASES_UPDATE', 'EXPENSES_READ', 'EXPENSES_CREATE', 'EXPENSES_UPDATE',
   'SUPPLIERS_READ', 'PRODUCTS_READ', 'COMPANY_READ']
 const purchasePath = (index: number) => `/purchases/00000000-0000-4000-b000-0001${String(index).padStart(8, '0')}`
 /** CMP-000001: cash purchase from OfiCentro Dominicana, 10 × Papel bond A4. */

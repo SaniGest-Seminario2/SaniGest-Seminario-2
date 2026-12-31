@@ -17,6 +17,7 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -48,14 +49,14 @@ public class FiscalSequenceFacade {
     }
 
     public FiscalSequences get(long companyId, String authorization) {
-        permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_READ.name(), authorization);
+        require(companyId, BillingPermission.COMPANY_SETTINGS_READ, authorization);
         return view(companyId);
     }
 
     /** @param expiresOn {@code null} if the range does not expire */
     public FiscalSequences set(long companyId, String series, long from, long to, LocalDate expiresOn,
             String authorization) {
-        permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
+        require(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE, authorization);
         var errors = new ValidationErrors();
         if (!NcfSequence.SERIES.contains(series)) {
             errors.reject("series", "valueNotAllowedList(values=" + String.join(", ", NcfSequence.SERIES) + ")");
@@ -83,7 +84,7 @@ public class FiscalSequenceFacade {
     public FiscalSequences voidRange(long companyId, String series, long from, long to, String reason,
             String type, String authorization) {
         var actor = currentUser.resolve(authorization);
-        permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
+        require(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE, authorization);
         var errors = new ValidationErrors();
         String text = reason.strip();
         if (!NcfSequence.SERIES.contains(series)) {
@@ -116,18 +117,24 @@ public class FiscalSequenceFacade {
 
     /** Reports a rejected voiding to the DGII again. */
     public FiscalSequences resendVoid(long companyId, UUID id, String authorization) {
-        permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
+        require(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE, authorization);
         voids.resend(companyId, id);
         return view(companyId);
     }
 
     public FiscalSequences simulate(long companyId, SimulatedResult result, String authorization) {
-        permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
+        require(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE, authorization);
         if (!electronic.simulated()) {
             throw new ServiceException(ErrorCode.NOT_FOUND, "The simulation is not available");
         }
         simulation.set(companyId, result);
         return view(companyId);
+    }
+
+    private void require(long companyId, BillingPermission permission, String authorization) {
+        var required = Set.of(BillingPermission.DGII_MODULES.name(), permission.name());
+        var granted = permissions.grantedPermissions(companyId, required, authorization);
+        required.forEach(name -> CompanyPermissionClient.require(granted, name));
     }
 
     private FiscalSequences view(long companyId) {

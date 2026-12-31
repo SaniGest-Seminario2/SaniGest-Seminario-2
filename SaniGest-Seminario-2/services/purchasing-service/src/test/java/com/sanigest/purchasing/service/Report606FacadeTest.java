@@ -59,21 +59,28 @@ class Report606FacadeTest {
 
     @Test
     void aPartialReportIsNeverShown() {
-        grant("REPORTS_READ", "PURCHASES_READ");
+        grant("DGII_MODULES", "REPORTS_READ", "PURCHASES_READ");
         assertEquals(ErrorCode.PERMISSION_DENIED, rejects(() -> facade.get(10, MONTH, TOKEN)).getCode());
         verify(service, never()).report(anyLong(), any(), any());
     }
 
     @Test
+    void aCompanyOutsideTheDgiiHasNoFormat() {
+        grant("REPORTS_READ", "PURCHASES_READ", "EXPENSES_READ", "REPORTS_EXPORT");
+        assertEquals(ErrorCode.PERMISSION_DENIED, rejects(() -> facade.get(10, MONTH, TOKEN)).getCode());
+        assertEquals(ErrorCode.PERMISSION_DENIED, rejects(() -> facade.it1(10, MONTH, TOKEN)).getCode());
+    }
+
+    @Test
     void theFileAlsoRequiresExport() {
-        grant("REPORTS_READ", "PURCHASES_READ", "EXPENSES_READ");
+        grant("DGII_MODULES", "REPORTS_READ", "PURCHASES_READ", "EXPENSES_READ");
         assertSame(MONTH, facade.get(10, MONTH, TOKEN).month());
         assertEquals(ErrorCode.PERMISSION_DENIED, rejects(() -> facade.export(10, MONTH, TOKEN)).getCode());
     }
 
     @Test
     void thereIsNoFileForAFutureMonthWithoutRowsOrWithoutTaxId() {
-        grant("REPORTS_READ", "PURCHASES_READ", "EXPENSES_READ", "REPORTS_EXPORT");
+        grant("DGII_MODULES", "REPORTS_READ", "PURCHASES_READ", "EXPENSES_READ", "REPORTS_EXPORT");
         assertEquals(Report606Facade.FUTURE_MONTH, rejects(() -> facade.get(10, MONTH.plusMonths(1), TOKEN)).getMessage());
         assertEquals(Report606Facade.WITHOUT_ROWS, rejects(() -> facade.export(10, MONTH, TOKEN)).getMessage());
         when(service.report(anyLong(), any(), any())).thenReturn(new Report606(MONTH, null, List.of(), null, List.of(), 0,

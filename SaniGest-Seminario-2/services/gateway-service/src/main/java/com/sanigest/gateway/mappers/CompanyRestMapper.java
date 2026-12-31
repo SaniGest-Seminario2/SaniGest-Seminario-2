@@ -61,7 +61,7 @@ public final class CompanyRestMapper {
     public static List<MyCompanyBody> myCompanies(ListMyCompaniesResponse response) {
         return response.getCompaniesList().stream()
             .map(c -> new MyCompanyBody(c.getCompanyId(), c.getCompanyName(), c.getMembershipId(), role(c.getRole()),
-                membershipStatus(c.getMembershipStatus()), instant(c.hasJoinedAt(), c.getJoinedAt()), c.getLanguage()))
+                membershipStatus(c.getMembershipStatus()), instant(c.hasJoinedAt(), c.getJoinedAt()), c.getLanguage(), c.getCountry()))
             .toList();
     }
 

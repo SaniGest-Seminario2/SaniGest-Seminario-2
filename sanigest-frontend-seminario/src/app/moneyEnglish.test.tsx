@@ -63,7 +63,7 @@ function open(path: string, without: string[] = []) {
   const bodies: unknown[] = []
   server.use(
     permissionsHandler({ 1: [
-      'REPORTS_READ', 'REPORTS_EXPORT', 'FINANCE_READ', 'FINANCE_MANAGE', 'INSIGHTS_READ', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'INVOICES_READ',
+      'REPORTS_READ', 'DGII_MODULES', 'REPORTS_EXPORT', 'FINANCE_READ', 'FINANCE_MANAGE', 'INSIGHTS_READ', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'INVOICES_READ',
       'PAYMENTS_READ', 'PURCHASES_READ', 'EXPENSES_READ', 'RECEIVABLES_READ', 'PAYABLES_READ', 'MONTHS_CLOSE', 'MONTHS_REOPEN', 'COMPANY_READ',
     ].filter((p) => !without.includes(p)) }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),

@@ -84,7 +84,7 @@ public class CompanyQueryService {
             .collect(Collectors.toMap(CompanySettings::getCompanyId, CompanySettings::getLanguage));
         return found.stream()
             .map(m -> new MyCompanyView(m.getCompany().getId(), m.getCompany().getName(), m.getId(), m.getRole(),
-                m.getStatus(), m.getCreatedAt(), languages.getOrDefault(m.getCompany().getId(),
+                m.getStatus(), m.getCreatedAt(), m.getCompany().getCountry(), languages.getOrDefault(m.getCompany().getId(),
                     Languages.languageOf(m.getCompany().getCountry()))))
             .toList();
     }

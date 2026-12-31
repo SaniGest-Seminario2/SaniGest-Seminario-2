@@ -1141,4 +1141,5 @@ Do not harden for production until the user says so. All of these are required b
 The priority is the Dominican Republic. Do not build multi-country support until the second country is chosen.
 
 - From now on: keep Dominican tax and labor rules together and store rates as data.
-- [ ] When the second country is chosen: add the country to each company and separate by country taxes, numbering, e-invoicing, reports, chart of accounts, payroll, identity document, currency and time zone. The language already follows the country (`LNG-01`).
+- **The modules of the DGII are only for Dominican companies** (user's rule, 2026-12-31): 606, 607, 608, IT-1, filed returns, receipt ranges and electronic invoices received. company-service grants `DGII_MODULES` only to companies with country `DO`; each of those operations requires it besides its own permission, and the screens hide them. Every new module of the DGII (IR-17, IR-3, IT-1 improvements, tax calendar, e-CF) must require it too.
+- [ ] When the second country is chosen: separate by country taxes, numbering (issuing an invoice still takes an NCF, and the fiscal settings offer its receipts and ITBIS rates), e-invoicing, reports, chart of accounts, payroll, identity document, currency and time zone. The language already follows the country (`LNG-01`).

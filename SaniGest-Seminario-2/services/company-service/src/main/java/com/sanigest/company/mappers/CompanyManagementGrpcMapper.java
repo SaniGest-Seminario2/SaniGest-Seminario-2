@@ -274,7 +274,7 @@ public class CompanyManagementGrpcMapper {
             builder.addCompanies(MyCompany.newBuilder().setCompanyId(c.companyId()).setCompanyName(c.companyName())
                 .setMembershipId(c.membershipId().toString()).setRole(toProto(c.role()))
                 .setMembershipStatus(toProto(c.membershipStatus())).setJoinedAt(toTimestamp(c.joinedAt()))
-                .setLanguage(c.language()));
+                .setCountry(c.country()).setLanguage(c.language()));
         }
         return builder.build();
     }

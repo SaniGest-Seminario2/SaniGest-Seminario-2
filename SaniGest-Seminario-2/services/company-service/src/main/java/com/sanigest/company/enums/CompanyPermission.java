@@ -107,5 +107,12 @@ public enum CompanyPermission {
     REPORTS_READ,
     /** Sales forecast and alerts. Besides the role, it requires the Pro plan ({@code SubscriptionPlan.includes}). */
     INSIGHTS_READ,
-    REPORTS_EXPORT
+    REPORTS_EXPORT,
+
+    /**
+     * Modules of the Dominican tax authority: formats 606, 607 and 608, IT-1, filed returns, receipt ranges and electronic
+     * invoices received. It is required besides each module's own permission, and only Dominican companies have it
+     * ({@code CountryPermissions}).
+     */
+    DGII_MODULES
 }
