@@ -16,6 +16,7 @@ import { StockLevelsRoute } from '@/features/inventory/StockLevelsPage'
 import { TransferDetailRoute } from '@/features/inventory/TransferDetailPage'
 import { EditTransferRoute, NewTransferRoute } from '@/features/inventory/TransferFormPage'
 import { TransfersRoute } from '@/features/inventory/TransfersPage'
+import { WarehouseRoute } from '@/features/inventory/WarehousePage'
 import { WarehousesRoute } from '@/features/inventory/WarehousesPage'
 import { EditProductRoute } from '@/features/products/EditProductPage'
 import { ImportPayablesRoute } from '@/features/payables/ImportPayablesPage'
@@ -154,6 +155,7 @@ export const routes: RouteObject[] = [
               { path: 'inventory', element: <StockLevelsRoute /> },
               { path: 'inventory/lots', element: <LotsRoute /> },
               { path: 'inventory/warehouses', element: <WarehousesRoute /> },
+              { path: 'inventory/warehouses/:warehouseId', element: <WarehouseRoute /> },
               { path: 'inventory/transfers', element: <TransfersRoute /> },
               { path: 'inventory/transfers/new', element: <NewTransferRoute /> },
               { path: 'inventory/transfers/:transferId', element: <TransferDetailRoute /> },

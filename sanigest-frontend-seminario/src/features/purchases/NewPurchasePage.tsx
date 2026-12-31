@@ -29,10 +29,11 @@ const FORBIDDEN = t('forbidden')
 const NOT_AVAILABLE = t('unavailable')
 
 export function NewPurchaseRoute() {
-  const receivedId = useSearchParams()[0].get('received')
+  const [params] = useSearchParams()
+  const receivedId = params.get('received')
   return (
     <PurchasesGuard need="create">
-      {receivedId ? <FromReceived key={receivedId} id={receivedId} /> : <NewPurchasePage />}
+      {receivedId ? <FromReceived key={receivedId} id={receivedId} /> : <NewPurchasePage arrivingAt={params.get('warehouse') ?? undefined} />}
     </PurchasesGuard>
   )
 }
@@ -62,7 +63,7 @@ function FromReceived({ id }: { id: string }) {
   )
 }
 
-function NewPurchasePage({ received }: { received?: ReceivedInvoice }) {
+function NewPurchasePage({ received, arrivingAt }: { received?: ReceivedInvoice; arrivingAt?: string }) {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -104,7 +105,7 @@ function NewPurchasePage({ received }: { received?: ReceivedInvoice }) {
   return (
     <>
       <PageHeader nested title={PURCHASES_TITLE} />
-      <PurchaseForm companyId={companyId} onSubmit={submit} onCancel={leave} received={received} notice={notice} allowedTypes={creatableTypes} />
+      <PurchaseForm companyId={companyId} onSubmit={submit} onCancel={leave} received={received} arrivingAt={arrivingAt} notice={notice} allowedTypes={creatableTypes} />
     </>
   )
 }

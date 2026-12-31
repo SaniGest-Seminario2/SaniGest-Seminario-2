@@ -40,13 +40,13 @@ const LOT_HAS_STOCK = 'No se puede cambiar mientras haya existencias'
 const LOT_INITIAL_STOCK = 'Con lotes, las existencias entran con una compra o un conteo, no aquí'
 
 const TEXT = ['type', 'name', 'sku', 'category', 'barcode', 'unit', 'description', 'cost', 'price', 'taxRate',
-  'initialStock', 'minStock', 'maxStock', 'location', 'mainSupplierId', 'status'] as const
+  'initialStock', 'warehouseId', 'minStock', 'maxStock', 'location', 'mainSupplierId', 'status'] as const
 const OPTIONAL_BOOLEAN = 'taxExempt'
 const BOOLEANS = ['trackInventory', 'availableForSale', 'availableForPurchase'] as const
 const REQUIRED_FIELDS = ['type', 'name', 'unit', 'cost', 'price', 'taxRate', 'status', ...BOOLEANS] as const
-const TRACKED_FIELDS = ['initialStock', 'minStock', 'maxStock', 'location'] as const
+const TRACKED_FIELDS = ['initialStock', 'warehouseId', 'minStock', 'maxStock', 'location'] as const
 
-type StoredProduct = Omit<CreateProductRequest, 'initialStock' | 'sku'> & {
+type StoredProduct = Omit<CreateProductRequest, 'initialStock' | 'warehouseId' | 'sku'> & {
   id: string
   sku: string
   currentStock: string | null
@@ -392,7 +392,7 @@ export function validateProduct(
 
   const allowed = new Set<string>([...TEXT, ...BOOLEANS, OPTIONAL_BOOLEAN, 'tracking'])
   // The stock is only set on creation.
-  if (current) allowed.delete('initialStock')
+  if (current) for (const key of ['initialStock', 'warehouseId']) allowed.delete(key)
   for (const key of Object.keys(body)) if (!allowed.has(key)) add(key, 'campo no permitido')
   for (const key of REQUIRED_FIELDS) if (body[key] === undefined || body[key] === null) add(key, 'Es obligatorio')
   for (const key of TEXT) if (body[key] !== undefined && typeof body[key] !== 'string') add(key, 'Debe ser texto')
@@ -584,7 +584,8 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const result = validateProduct(await request.json().catch(() => null))
       if ('errors' in result) return invalid(result.errors)
       const products = productsOf(companyId)
-      const { initialStock, ...input } = result.request
+      const { initialStock, warehouseId = WAREHOUSE_ID, ...input } = result.request
+      if (!warehousesOf(companyId).some((w) => w.id === warehouseId && w.active)) return invalid(['warehouseId: El almacén no existe en la empresa'])
       if (input.sku !== undefined && isTaken(products, input.sku)) return maskedConflict()
       const now = new Date().toISOString()
       const created: StoredProduct = {
@@ -592,6 +593,11 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
         currentStock: input.trackInventory ? initialStock ?? '0' : null, version: 0, createdAt: now, updatedAt: now,
       }
       store.set(companyId, [...products, created])
+      if (created.currentStock !== null && warehouseId !== WAREHOUSE_ID) {
+        levels.set(levelKey(companyId, warehouseId, created.id), {
+          onHand: created.currentStock, minStock: input.minStock ?? '0', maxStock: input.maxStock ?? null, location: input.location ?? null, version: 0,
+        })
+      }
       return respond(201, true, 'Artículo registrado correctamente', toDetail(companyId, created))
     }),
     http.post(`${collection}/import`, async ({ params, request }) => {

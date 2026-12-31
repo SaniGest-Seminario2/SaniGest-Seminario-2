@@ -27,12 +27,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProductStockService implements Inventory {
 
+    private final WarehouseService warehouseService;
     private final Warehouses warehouses;
     private final StockLevels levels;
     private final StockHistory history;
     private final StockValueOutbox valued;
 
-    public ProductStockService(Warehouses warehouses, StockLevels levels, StockHistory history, StockValueOutbox valued) {
+    public ProductStockService(WarehouseService warehouseService, Warehouses warehouses, StockLevels levels, StockHistory history,
+            StockValueOutbox valued) {
+        this.warehouseService = warehouseService;
         this.warehouses = warehouses;
         this.levels = levels;
         this.history = history;
@@ -41,8 +44,8 @@ public class ProductStockService implements Inventory {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void productCreated(StockSettings settings, BigDecimal stock, Instant createdAt) {
-        UUID warehouseId = warehouses.defaultOf(settings.companyId());
+    public void productCreated(StockSettings settings, UUID chosenId, BigDecimal stock, Instant createdAt) {
+        UUID warehouseId = warehouseService.resolve(settings.companyId(), chosenId);
         levels.enter(settings, warehouseId, stock);
         if (stock.signum() > 0) {
             // The record is already saved with these units and their value: only the history is missing.

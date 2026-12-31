@@ -1,6 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useQuantityDecimals } from '@/features/products/model/useQuantityDecimals'
@@ -70,8 +70,11 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
   const warehouses = useWarehouses(companyId)
   const list = useListQueryParams({})
   const [chosenFrom, setChosenFrom] = useState(transfer?.fromWarehouseId ?? '')
-  const from = chosenFrom || warehouses.defaultId
-  const [to, setTo] = useState(transfer?.toWarehouseId ?? '')
+  const [arrival] = useState(useSearchParams()[0].get('to') ?? '')
+  const [to, setTo] = useState(transfer?.toWarehouseId ?? arrival)
+  // Opened from the main warehouse, the goods come from another one.
+  const proposed = arrival !== '' && arrival === warehouses.defaultId ? warehouses.active.find((w) => w.id !== arrival)?.id : undefined
+  const from = chosenFrom || (proposed ?? warehouses.defaultId)
   const [notes, setNotes] = useState(transfer?.notes ?? '')
   const [entries, setEntries] = useState<readonly Entry[]>(
     () => transfer?.lines.map((l) => ({ id: l.productId, sku: l.sku, name: l.productName, text: l.quantity })) ?? [])

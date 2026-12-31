@@ -103,6 +103,7 @@ class ProductGatewayControllerTest {
         body.putAll(Map.of("sku", "TIN-1", "category", "TECHNOLOGY", "barcode", "746", "description", "D",
             "initialStock", "3", "minStock", "5", "maxStock", "10", "location", "A1", "mainSupplierId", SUPPLIER_ID));
         body.put("tracking", "LOT");
+        body.put("warehouseId", SUPPLIER_ID);
         send("POST", COLLECTION, body).expectStatus().isCreated().expectBody()
             .jsonPath("$.success").isEqualTo(true)
             .jsonPath("$.message").isEqualTo("Item created")
@@ -121,7 +122,7 @@ class ProductGatewayControllerTest {
             .setName("Tinta").setSku("TIN-1").setCategory(ProductCategory.PRODUCT_CATEGORY_TECHNOLOGY).setBarcode("746")
             .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setDescription("D").setCost("850.00").setPrice("1250.00")
             .setTaxRate("18.00").setTrackInventory(true).setTracking(ProductTracking.PRODUCT_TRACKING_LOT).setInitialStock("3").setMinStock("5").setMaxStock("10")
-            .setLocation("A1").setMainSupplierId(SUPPLIER_ID).setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE)
+            .setLocation("A1").setMainSupplierId(SUPPLIER_ID).setWarehouseId(SUPPLIER_ID).setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE)
             .setAvailableForSale(true).build(), received.get(0));
     }
 

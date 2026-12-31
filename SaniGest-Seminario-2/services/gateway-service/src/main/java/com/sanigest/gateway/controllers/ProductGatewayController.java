@@ -93,10 +93,10 @@ public class ProductGatewayController {
         "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "minStock", "maxStock", "location",
         "mainSupplierId", "status", "availableForSale", "availableForPurchase");
     /** The initial stock is only set on creation. */
-    static final Set<String> CREATE_PROPERTIES = with(COMMON_PROPERTIES, "initialStock");
+    static final Set<String> CREATE_PROPERTIES = with(with(COMMON_PROPERTIES, "initialStock"), "warehouseId");
     static final Set<String> UPDATE_PROPERTIES = with(COMMON_PROPERTIES, "version");
     static final Set<String> IMPORT_PROPERTIES = CREATE_PROPERTIES.stream()
-        .filter(name -> !name.equals("mainSupplierId")).collect(Collectors.toUnmodifiableSet());
+        .filter(name -> !Set.of("mainSupplierId", "warehouseId").contains(name)).collect(Collectors.toUnmodifiableSet());
 
     private final ProductServiceClient client;
     private final InventoryServiceClient inventory;
@@ -180,7 +180,7 @@ public class ProductGatewayController {
 
     /**
      * Creation; it requires {@code PRODUCTS_CREATE}. Without {@code sku} the service generates it; without
-     * {@code initialStock} it starts at 0.
+     * {@code initialStock} it starts at 0; {@code warehouseId} says where it enters and, without it, it is the default one.
      * The booleans and {@code status} are required: there are no surprising default values.
      */
     @PostMapping
@@ -345,7 +345,7 @@ public class ProductGatewayController {
     }
 
     /**
-     * Body: the creation one without {@code initialStock} and with {@code version} (required, that of the last record
+     * Body: the creation one without {@code initialStock} or {@code warehouseId} and with {@code version} (required, that of the last record
      * read); it requires {@code PRODUCTS_UPDATE}. It replaces all the editable fields: an optional one that is not sent
      * becomes empty, except {@code tracking}, which stays as it is. 409 if the version is not the current one or if the SKU belongs to another item of the company.
      */
@@ -377,6 +377,7 @@ public class ProductGatewayController {
     private static CreateProductRequest createRequest(long companyId, Map<String, Object> json, RequestShape shape) {
         return productRequest(companyId, json, shape)
             .setInitialStock(shape.optionalText(json, "initialStock"))
+            .setWarehouseId(shape.optionalText(json, "warehouseId"))
             .build();
     }
 

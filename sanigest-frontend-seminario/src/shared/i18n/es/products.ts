@@ -68,6 +68,7 @@ export default {
   trackStockLocked: 'No se puede desactivar mientras haya existencias.',
   stockOnHand: 'Existencia actual',
   stockOnHandHint: 'Solo cambia con movimientos de inventario.',
+  openingWarehouse: 'Almacén de la existencia inicial',
   openingStock: 'Existencia inicial',
   stockExample: 'Ej.: {{quantity}}',
   locationExample: 'Ej.: Pasillo 1, tramo B',

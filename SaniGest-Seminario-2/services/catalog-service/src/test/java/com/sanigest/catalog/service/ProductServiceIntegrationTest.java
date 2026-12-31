@@ -107,6 +107,27 @@ class ProductServiceIntegrationTest {
     }
 
     @Test
+    void theOpeningStockEntersTheChosenWarehouse() {
+        service.create(tracked(10, "Papel", "PAP-1", "1", "5"), ACTOR);
+        UUID branch = StockChecks.addWarehouse(jdbc, 10, "ALM-02", "Sucursal");
+        var product = service.create(inWarehouse(tracked(10, "Tinta", "TIN-1", "3", "5"), branch), ACTOR);
+
+        assertEquals(List.of("3 5 Pasillo 1 " + branch), jdbc.queryForList("SELECT trim_scale(on_hand) || ' ' || trim_scale(min_stock) || ' ' || "
+            + "location || ' ' || warehouse_id FROM stock_levels WHERE product_id = ?", String.class, product.getId()));
+        assertEquals(branch, jdbc.queryForObject("SELECT warehouse_id FROM stock_movements WHERE product_id = ? AND kind = 'INITIAL'",
+            UUID.class, product.getId()));
+
+        UUID foreign = StockChecks.addWarehouse(jdbc, 20, "ALM-02", "Otra empresa");
+        jdbc.update("UPDATE warehouses SET active = false WHERE id = ?", branch);
+        for (var expected : java.util.Map.of(foreign, "warehouseNotFound", branch, "warehouseInactive").entrySet()) {
+            var rejected = assertThrows(ServiceException.class, () -> service.create(
+                inWarehouse(tracked(10, "Cable", "CAB-1", "3", "5"), expected.getKey()), ACTOR));
+            assertEquals("warehouseId: " + expected.getValue(), rejected.getMessage());
+        }
+        assertEquals(2, service.summary(10).total(), "a rejected one is not recorded");
+    }
+
+    @Test
     void importSkipsExistingProductsSoRepeatingItNeverDuplicates() {
         service.create(untracked(10, "Papel", "PAP-1"), ACTOR);
         service.create(untracked(20, "Tinta", "TIN-1"), ACTOR);

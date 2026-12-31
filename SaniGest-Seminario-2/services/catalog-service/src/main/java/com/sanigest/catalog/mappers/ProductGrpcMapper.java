@@ -87,6 +87,9 @@ public class ProductGrpcMapper {
         if (!request.getProduct().getInitialStock().isBlank()) {
             errors.reject("initialStock", "fieldNotAllowed");
         }
+        if (!request.getProduct().getWarehouseId().isBlank()) {
+            errors.reject("warehouseId", "fieldNotAllowed");
+        }
         return new UpdateProductCommand(productId, request.getVersion(), toCommand(request.getProduct(), errors));
     }
 
@@ -127,7 +130,8 @@ public class ProductGrpcMapper {
             supplierId(request.getMainSupplierId(), errors),
             toDomain(ProductStatus.class, request.getStatus(), "PRODUCT_STATUS_", null, "status", errors),
             request.getAvailableForSale(),
-            request.getAvailableForPurchase());
+            request.getAvailableForPurchase(),
+            warehouseId(request.getWarehouseId(), errors));
         validate(command, errors);
         return command;
     }
@@ -262,6 +266,13 @@ public class ProductGrpcMapper {
         if (value.isBlank()) return null;
         UUID id = parseUuid(value.strip());
         if (id == null) errors.reject("mainSupplierId", SupplierClient.NOT_FOUND);
+        return id;
+    }
+
+    private static UUID warehouseId(String value, ValidationErrors errors) {
+        if (value.isBlank()) return null;
+        UUID id = parseUuid(value.strip());
+        if (id == null) errors.reject("warehouseId", "warehouseNotFound");
         return id;
     }
 

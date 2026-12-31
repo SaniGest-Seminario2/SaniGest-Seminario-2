@@ -59,6 +59,8 @@ type PurchaseFormProps = {
   draft?: PurchaseDetail
   /** Received electronic invoice the creation comes from. */
   received?: ReceivedInvoice
+  /** Warehouse the goods are arriving at: the creation starts as already received there. */
+  arrivingAt?: string
   /** Saves and resolves its errors: the field ones with `setError` and the general ones in `notice`. */
   onSubmit: (submit: PurchaseSubmit, setError: UseFormSetError<PurchaseFormValues>) => Promise<void>
   /** Leaves the form; if there are changes, `UnsavedChangesDialog` asks for confirmation. */
@@ -69,14 +71,17 @@ type PurchaseFormProps = {
 }
 
 /** `#editor-compra` of the mockup, without the attachment (see api/contract.md): creation and edit of drafts. */
-export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, notice, allowedTypes }: PurchaseFormProps) {
+export function PurchaseForm({ companyId, draft, received, arrivingAt, onSubmit, onCancel, notice, allowedTypes }: PurchaseFormProps) {
   const defaults = useDocumentDefaults(companyId)
   const { itbisRate, creditTermDays, quantityDecimals } = defaults
   // They are set on opening: settings that arrive later do not change what is already on screen.
   const [initialValues] = useState(() => (draft
     ? toPurchaseFormValues(draft, itbisRate)
     : received ? receivedToForm(received, allowedTypes[0], itbisRate)
-      : purchaseFormDefaults({ documentDate: todayIso(), itbisRate, type: allowedTypes[0] })))
+      : {
+        ...purchaseFormDefaults({ documentDate: todayIso(), itbisRate, type: allowedTypes[0] }),
+        ...(arrivingAt && { type: 'PURCHASE' as const, warehouseId: arrivingAt, receptionStatus: 'COMPLETE' as const }),
+      }))
   const resolver = useMemo(
     () => zodResolver(purchaseSchema(quantityDecimals)) as unknown as Resolver<PurchaseFormValues, unknown, PurchaseFormOutput>,
     [quantityDecimals],
