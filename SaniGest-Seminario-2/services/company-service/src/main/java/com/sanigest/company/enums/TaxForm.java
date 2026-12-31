@@ -22,6 +22,6 @@ public enum TaxForm {
         for (var form : values()) {
             if (form.code.equals(code)) return form;
         }
-        throw new IllegalArgumentException("Formato desconocido");
+        throw new IllegalArgumentException("Unknown form");
     }
 }

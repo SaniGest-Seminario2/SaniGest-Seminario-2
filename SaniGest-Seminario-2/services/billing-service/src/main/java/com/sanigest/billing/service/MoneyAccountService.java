@@ -30,10 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class MoneyAccountService {
 
     /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "La cuenta no existe en la empresa";
-    static final String DUPLICATE_NAME = "Ya existe una cuenta con ese nombre";
-    static final String UNKNOWN = "La cuenta no existe";
-    static final String INACTIVE = "La cuenta está inactiva";
+    public static final String NOT_FOUND = "The account does not exist in the company";
+    static final String DUPLICATE_NAME = "There is already an account with that name";
+    static final String UNKNOWN = "accountNotFound";
+    static final String INACTIVE = "accountInactive";
     /** Limits that PostgreSQL accepts and no movement reaches. */
     private static final LocalDate FIRST_DAY = LocalDate.of(1, 1, 1);
     private static final LocalDate LAST_DAY = LocalDate.of(9999, 12, 31);

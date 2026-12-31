@@ -78,10 +78,10 @@ async def test_without_a_credential_nobody_gets_in(rpc):
 async def test_limits_have_a_message_for_the_user(rpc):
     error = await failure(rpc, request(changed(INVOICE, notes="x" * (5 * 1024 * 1024))))
     assert (error.code(), error.details()) == (
-        grpc.StatusCode.INVALID_ARGUMENT, "El documento supera el máximo de 5 MB de datos")
+        grpc.StatusCode.INVALID_ARGUMENT, "documentTooLarge(max=5)")
     error = await failure(rpc, request(long_report(650), template=pb.DOCUMENT_TEMPLATE_REPORT_TABLE))
     assert (error.code(), error.details()) == (
-        grpc.StatusCode.INVALID_ARGUMENT, "El documento supera el máximo de 20 páginas")
+        grpc.StatusCode.INVALID_ARGUMENT, "documentTooManyPages(max=20)")
 
 
 @pytest.mark.parametrize("values", [
@@ -90,7 +90,7 @@ async def test_limits_have_a_message_for_the_user(rpc):
 ])
 async def test_a_mistake_of_the_caller_is_internal_and_goes_to_the_log(rpc, values, caplog):
     error = await failure(rpc, request(**values))
-    assert (error.code(), error.details()) == (grpc.StatusCode.INTERNAL, "Error interno del servidor")
+    assert (error.code(), error.details()) == (grpc.StatusCode.INTERNAL, "Internal server error")
     assert "Data that the template does not expect" in caplog.text
 
 

@@ -161,13 +161,13 @@ class ReceptionServiceIntegrationTest {
     void rejectsMoreThanPendingOtherProductsAndFutureDates() {
         var purchase = registered(ReceptionStatus.PENDING);
         long version = purchase.getVersion();
-        assertEquals("lines[0].quantity: Supera lo pendiente: 2",
+        assertEquals("lines[0].quantity: receptionOverPending(quantity=2)",
             rejected(receive(purchase, version, PRODUCT, "2.0001", UUID.randomUUID())).getMessage());
-        assertEquals("lines[0].productId: El producto no está en la compra",
+        assertEquals("lines[0].productId: productNotInPurchase",
             rejected(receive(purchase, version, UUID.randomUUID(), "1", UUID.randomUUID())).getMessage());
         var early = assertThrows(ServiceException.class, () -> service.register(
             receive(purchase, version, PRODUCT, "1", UUID.randomUUID()), ACTOR, "Luis", DATE));
-        assertEquals("receptionDate: No puede ser posterior a hoy", early.getMessage());
+        assertEquals("receptionDate: dateInFuture", early.getMessage());
         assertEquals(0, receptionRepository.count());
         assertTrue(movements().isEmpty());
     }

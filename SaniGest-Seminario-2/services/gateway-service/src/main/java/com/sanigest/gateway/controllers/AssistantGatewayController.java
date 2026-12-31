@@ -41,8 +41,8 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/assistant")
 public class AssistantGatewayController {
 
-    static final String CAPABILITIES_MESSAGE = "Temas del asistente obtenidos";
-    static final String ANSWER_MESSAGE = "Respuesta del asistente";
+    static final String CAPABILITIES_MESSAGE = "Assistant topics retrieved";
+    static final String ANSWER_MESSAGE = "Answer of the assistant";
     static final int MAX_QUESTION = 1000;
     static final int MAX_HISTORY = 10;
     static final int MAX_HISTORY_TEXT = 4000;
@@ -128,7 +128,7 @@ public class AssistantGatewayController {
         String value = shape.requiredText(json, field);
         // Characters are counted, not UTF-16 units, same as Assistant Service.
         if (value != null && value.codePointCount(0, value.length()) > max) {
-            shape.add(prefix + field + ": Debe tener como máximo " + max + " caracteres");
+            shape.add(prefix + field + ": maxCharacters(max=" + max + ")");
             return null;
         }
         return value;

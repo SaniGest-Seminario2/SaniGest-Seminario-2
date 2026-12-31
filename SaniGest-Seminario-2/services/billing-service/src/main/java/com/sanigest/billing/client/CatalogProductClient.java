@@ -65,7 +65,7 @@ public class CatalogProductClient {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
-            throw RemoteErrors.translate(e.getStatus(), "catálogo");
+            throw RemoteErrors.translate(e.getStatus(), "catalog");
         }
     }
 
@@ -99,7 +99,7 @@ public class CatalogProductClient {
         if (status.getCode() == Status.Code.INVALID_ARGUMENT && detail != null && detail.startsWith("warehouseId: ")) {
             return new ServiceException(ErrorCode.INVALID_ARGUMENT, detail);
         }
-        return RemoteErrors.translate(status, "catálogo");
+        return RemoteErrors.translate(status, "catalog");
     }
 
     /**
@@ -132,7 +132,7 @@ public class CatalogProductClient {
             inventory.releaseStock(ReleaseStockRequest.newBuilder().setCompanyId(companyId)
                 .setReservationId(reservationId.toString()).build(), authorization);
         } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "catálogo");
+            throw RemoteErrors.translate(e.getStatus(), "catalog");
         }
     }
 
@@ -149,7 +149,7 @@ public class CatalogProductClient {
         } catch (NumberFormatException e) {
             // falls through to the common error
         }
-        throw new ServiceException(ErrorCode.INTERNAL, "No se pudo obtener el precio del artículo en el catálogo");
+        throw new ServiceException(ErrorCode.INTERNAL, "The item's price could not be obtained from the catalog");
     }
 
     /**
@@ -163,7 +163,7 @@ public class CatalogProductClient {
         try {
             return new BigDecimal(value.strip());
         } catch (NumberFormatException e) {
-            throw new ServiceException(ErrorCode.INTERNAL, "No se pudieron comprobar las existencias en el catálogo");
+            throw new ServiceException(ErrorCode.INTERNAL, "The stock could not be checked in the catalog");
         }
     }
 }

@@ -43,7 +43,7 @@ public class InvitationTokenEncryptionService {
             InvitationEncryptionKey key = keys.activeKey();
             return InvitationTokenCipher.encrypt(key.keyId(), key.key(), rawToken, context, random);
         } catch (InvitationTokenCryptoException | IllegalStateException e) {
-            throw new ServiceException(ErrorCode.INTERNAL, "No se pudo proteger el token de invitación");
+            throw new ServiceException(ErrorCode.INTERNAL, "The invitation token could not be protected");
         }
     }
 }

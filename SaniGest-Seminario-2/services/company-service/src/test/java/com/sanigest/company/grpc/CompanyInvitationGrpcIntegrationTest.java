@@ -300,7 +300,7 @@ class CompanyInvitationGrpcIntegrationTest {
             com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
 
         assertEquals(Status.Code.INTERNAL, error.getCode());
-        assertEquals("Error interno del servidor", error.getDescription(), "No SQL details");
+        assertEquals("Internal server error", error.getDescription(), "No SQL details");
         assertEquals(0, invitationCount(company));
         assertEquals(0, eventCount(company));
     }

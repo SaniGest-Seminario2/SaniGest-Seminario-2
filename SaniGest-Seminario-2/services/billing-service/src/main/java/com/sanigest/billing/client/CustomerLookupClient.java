@@ -47,7 +47,7 @@ public class CustomerLookupClient {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
-            throw RemoteErrors.translate(e.getStatus(), "clientes");
+            throw RemoteErrors.translate(e.getStatus(), "customers");
         }
     }
 
@@ -64,7 +64,7 @@ public class CustomerLookupClient {
                     c.getTaxId().isBlank() ? null : c.getTaxId(), true))
                 .toList();
         } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "clientes");
+            throw RemoteErrors.translate(e.getStatus(), "customers");
         }
     }
 }

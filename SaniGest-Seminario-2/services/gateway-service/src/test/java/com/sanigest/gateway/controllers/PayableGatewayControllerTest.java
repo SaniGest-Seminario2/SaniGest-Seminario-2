@@ -90,7 +90,7 @@ class PayableGatewayControllerTest {
         var rows = List.of(Map.of("supplierTaxId", "131000001", "number", "A-1", "documentDate", "2026-11-10", "dueDate", "2026-12-10",
             "balance", "1180.00", "itbis", "180.00", "type", "EXPENSE"), Map.of("supplierName", "Ana"));
         importOpenings(Map.of("rows", rows, "validateOnly", true)).expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Archivo comprobado")
+            .jsonPath("$.message").isEqualTo("File checked")
             .jsonPath("$.data.newCount").isEqualTo(1)
             .jsonPath("$.data.existingRows[0]").isEqualTo(1);
         var request = imported.get();
@@ -100,12 +100,12 @@ class PayableGatewayControllerTest {
             .setDueDate("2026-12-10").setBalance("1180.00").setItbis("180.00").setType(PurchaseType.PURCHASE_TYPE_EXPENSE).build(), request.getRows(0));
         assertEquals("Ana", request.getRows(1).getSupplierName());
 
-        importOpenings(Map.of("rows", rows)).expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Importación completada");
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("rows[1].number: Es obligatorio"));
+        importOpenings(Map.of("rows", rows)).expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Import completed");
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("rows[1].number: required"));
         importOpenings(Map.of("rows", rows)).expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("rows[1].number: Es obligatorio");
+            .jsonPath("$.data").isEqualTo("rows[1].number: Required");
         importOpenings(Map.of("rows", List.of(Map.of("paid", "1")))).expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("rows[0].paid: campo no permitido");
+            .jsonPath("$.data").isEqualTo("rows[0].paid: Field not allowed");
         importOpenings(Map.of("rows", List.of())).expectStatus().isBadRequest();
         web.post().uri("/companies/10/payables/opening-balances/import").exchange().expectStatus().isUnauthorized();
     }
@@ -116,7 +116,7 @@ class PayableGatewayControllerTest {
         web.delete().uri(uri).exchange().expectStatus().isUnauthorized();
         assertNull(deleted.get());
         web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk()
-            .expectBody().jsonPath("$.message").isEqualTo("Saldo inicial eliminado");
+            .expectBody().jsonPath("$.message").isEqualTo("Opening balance deleted");
         assertEquals(PURCHASE, deleted.get().getPurchaseId());
         failWith.set(Status.ALREADY_EXISTS.withDescription("ya tiene pagos"));
         web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isEqualTo(409);
@@ -138,7 +138,7 @@ class PayableGatewayControllerTest {
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Cuentas por pagar obtenidas")
+            .jsonPath("$.message").isEqualTo("Payables retrieved")
             .jsonPath("$.data.items[0].type").isEqualTo("EXPENSE")
             .jsonPath("$.data.items[0].paymentStatus").isEqualTo("PARTIAL")
             .jsonPath("$.data.items[0].supplierInvoiceNumber").isEqualTo("F-77")
@@ -164,7 +164,7 @@ class PayableGatewayControllerTest {
         web.get().uri("/companies/10/payables/by-supplier?page=1&size=5").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Antigüedad de saldos obtenida")
+            .jsonPath("$.message").isEqualTo("Aging retrieved")
             .jsonPath("$.data.items[0].supplierName").isEqualTo("Duarte")
             .jsonPath("$.data.items[0].d31_60").isEqualTo("30.00")
             .jsonPath("$.data.summary.outstanding").isEqualTo("150.00")
@@ -200,10 +200,10 @@ class PayableGatewayControllerTest {
     void thePaymentNeedsAnAccount() {
         var body = paymentBody();
         body.remove("account");
-        pay(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("account: Es obligatorio");
+        pay(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("account: Required");
         body.put("account", "GENERAL_CASH");
         pay(body, KEY).expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("account: Debe ser un UUID válido");
+            .jsonPath("$.data").isEqualTo("account: Must be a valid UUID");
         assertTrue(registered.isEmpty());
     }
 
@@ -212,7 +212,7 @@ class PayableGatewayControllerTest {
         pay(paymentBody(), KEY)
             .expectStatus().isCreated()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Pago registrado correctamente")
+            .jsonPath("$.message").isEqualTo("Payment recorded")
             .jsonPath("$.data.payment.number").isEqualTo("PAG-000002")
             .jsonPath("$.data.payment.method").isEqualTo("CHECK")
             .jsonPath("$.data.payment.notes").doesNotExist()
@@ -244,13 +244,13 @@ class PayableGatewayControllerTest {
 
     @Test
     void mapsServiceErrors() {
-        failWith.set(Status.ALREADY_EXISTS.withDescription("La compra ya está pagada"));
+        failWith.set(Status.ALREADY_EXISTS.withDescription("The purchase is already paid"));
         pay(paymentBody(), KEY).expectStatus().isEqualTo(409);
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("amount: Supera el saldo pendiente"));
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("amount: overBalanceDue"));
         pay(paymentBody(), KEY).expectStatus().isBadRequest();
         failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permiso"));
         pay(paymentBody(), KEY).expectStatus().isForbidden();
-        failWith.set(Status.NOT_FOUND.withDescription("La cuenta por pagar no existe en la empresa"));
+        failWith.set(Status.NOT_FOUND.withDescription("The payable does not exist in the company"));
         web.get().uri("/companies/10/payables/" + PURCHASE).header("Authorization", TOKEN).exchange()
             .expectStatus().isNotFound();
     }
@@ -279,7 +279,7 @@ class PayableGatewayControllerTest {
         // A concept of another tax, an extra field or something that is not an object do not reach the service
         body.put("withholding", Map.of("isrConcept", "ITBIS_SECURITY"));
         pay(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
-            "withholding.isrConcept: Valor no permitido. Valores: ISR_RENT, ISR_FEES, ISR_OTHER, ISR_TECHNICAL");
+            "withholding.isrConcept: Value not allowed. Values: ISR_RENT, ISR_FEES, ISR_OTHER, ISR_TECHNICAL");
         body.put("withholding", Map.of("isrAmount", "45.00"));
         pay(body, KEY).expectStatus().isBadRequest();
         body.put("withholding", "45.00");

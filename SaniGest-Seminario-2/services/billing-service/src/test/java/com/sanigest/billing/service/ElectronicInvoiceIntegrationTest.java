@@ -127,7 +127,7 @@ class ElectronicInvoiceIntegrationTest {
     void anElectronicInvoiceNeedsAnAuthorizedRangeAndATraditionalOneDoesNot() {
         var e = assertThrows(ServiceException.class, this::issue);
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().startsWith("receiptType: Carga el rango"), e.getMessage());
+        assertTrue(e.getMessage().startsWith("receiptType: rangeRequired("), e.getMessage());
         assertEquals(0, repository.count());
 
         var traditional = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID()),
@@ -199,7 +199,7 @@ class ElectronicInvoiceIntegrationTest {
         assertThrows(ServiceException.class, this::issue);
 
         var used = assertThrows(ServiceException.class, () -> sequences.setRange(10, "E31", 6, 100, null));
-        assertEquals("from: Debe ser mayor que el último número emitido (6)", used.getMessage());
+        assertEquals("from: rangeAlreadyUsed(number=6)", used.getMessage());
         sequences.setRange(10, "E31", 7, 100, null);
         assertEquals("E310000000007", issue().getNcf());
 

@@ -52,7 +52,7 @@ public class ReminderDirectoryClient {
             return Optional.ofNullable(blankToNull(customers.getReminderContact(GetReminderContactRequest.newBuilder()
                 .setCompanyId(companyId).setCustomerId(customerId.toString()).build()).getEmail()));
         } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "clientes");
+            throw RemoteErrors.translate(e.getStatus(), "customers");
         }
     }
 

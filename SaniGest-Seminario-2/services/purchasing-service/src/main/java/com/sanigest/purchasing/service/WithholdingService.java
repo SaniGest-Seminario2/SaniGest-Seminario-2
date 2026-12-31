@@ -36,11 +36,11 @@ public class WithholdingService {
     static final LocalDate ELECTRONIC_EXEMPTION = LocalDate.of(2026, 9, 16);
     private static final int COMPANY_TAX_ID_LENGTH = 9;
 
-    static final String OVER_SERVICES = "Supera los servicios sin ITBIS a los que falta retenerles: ";
-    static final String OVER_ITBIS = "Supera el ITBIS del que falta retener: ";
-    static final String ONE_ISR_CONCEPT = "Los pagos anteriores de esta factura usaron otro concepto";
-    static final String ELECTRONIC = "No se retiene: es una empresa y facturó con e-CF (Norma 02-2026)";
-    static final String NO_RATE = "No hay una tasa para esa fecha";
+    static final String OVER_SERVICES = "withholdingServicesLeft(amount=%s)";
+    static final String OVER_ITBIS = "withholdingItbisLeft(amount=%s)";
+    static final String ONE_ISR_CONCEPT = "withholdingOneConcept";
+    static final String ELECTRONIC = "withholdingElectronic";
+    static final String NO_RATE = "withholdingNoRate";
 
     private final WithholdingRates rates;
     private final SupplierRepository suppliers;
@@ -118,7 +118,7 @@ public class WithholdingService {
     }
 
     private static void within(BigDecimal base, BigDecimal left, String field, String message, ValidationErrors errors) {
-        if (base.compareTo(left) > 0) errors.reject(field, message + left.toPlainString());
+        if (base.compareTo(left) > 0) errors.reject(field, message.formatted(left.toPlainString()));
     }
 
     private static BigDecimal left(BigDecimal billed, List<SupplierNote> notes, Function<SupplierNote, BigDecimal> ofNote,

@@ -72,7 +72,7 @@ class AnalyticsGatewayControllerTest {
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Resumen obtenido")
+            .jsonPath("$.message").isEqualTo("Summary retrieved")
             .jsonPath("$.data.range.from").isEqualTo("2026-12-01")
             .jsonPath("$.data.sales.count").isEqualTo(3)
             .jsonPath("$.data.sales.total").isEqualTo("7872.00")
@@ -101,7 +101,7 @@ class AnalyticsGatewayControllerTest {
         web.get().uri("/companies/10/analytics/sales/projection").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Proyección de ventas obtenida")
+            .jsonPath("$.message").isEqualTo("Sales forecast retrieved")
             .jsonPath("$.data.month.to").isEqualTo("2026-12-31")
             .jsonPath("$.data.asOf").isEqualTo("2026-12-24")
             .jsonPath("$.data.actual").isEqualTo("62976.00")
@@ -129,7 +129,7 @@ class AnalyticsGatewayControllerTest {
         web.get().uri("/companies/10/analytics/alerts").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Alertas obtenidas")
+            .jsonPath("$.message").isEqualTo("Alerts retrieved")
             .jsonPath("$.data.salesDrop.period.from").isEqualTo("2026-12-01")
             .jsonPath("$.data.salesDrop.expected").isEqualTo("1400.00")
             .jsonPath("$.data.inactiveCustomerCount").isEqualTo(12)
@@ -163,7 +163,7 @@ class AnalyticsGatewayControllerTest {
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Productos más vendidos obtenidos")
+            .jsonPath("$.message").isEqualTo("Best-selling products retrieved")
             .jsonPath("$.data.products[0].productId").isEqualTo(PRODUCT)
             .jsonPath("$.data.products[0].itemType").isEqualTo("PRODUCT")
             .jsonPath("$.data.products[0].quantity").isEqualTo("6");
@@ -193,10 +193,10 @@ class AnalyticsGatewayControllerTest {
         failWith.set(Status.PERMISSION_DENIED.withDescription("No tienes permiso para ver los reportes"));
         web.get().uri("/companies/10/analytics/summary").header("Authorization", TOKEN).exchange()
             .expectStatus().isForbidden();
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("from: No puede ser posterior a to"));
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("from: rangeFromAfterTo"));
         web.get().uri("/companies/10/analytics/summary?from=2026-12-31&to=2026-12-01").header("Authorization", TOKEN)
             .exchange().expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("from: No puede ser posterior a to");
+            .expectBody().jsonPath("$.data").isEqualTo("from: Can’t be after the end date");
         failWith.set(Status.UNAVAILABLE);
         web.get().uri("/companies/10/analytics/sales/daily").header("Authorization", TOKEN).exchange()
             .expectStatus().isEqualTo(503);

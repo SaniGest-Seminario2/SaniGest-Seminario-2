@@ -58,11 +58,11 @@ public class InvoiceFacade {
 
     private static final Logger log = LoggerFactory.getLogger(InvoiceFacade.class);
 
-    static final String TAX_ID_REQUIRED = "Este comprobante exige que el cliente tenga RNC o cédula";
-    static final String RECEIPT_NOT_ENABLED = "Tu empresa no emite este comprobante. Se activa en Configuración, Fiscal";
-    static final String INSUFFICIENT_STOCK = "Existencias insuficientes: disponibles ";
-    static final String FUTURE_DATE = "No puede ser posterior a hoy";
-    static final String DUPLICATE_SUBMISSION = "La factura ya se está registrando; recarga el listado";
+    static final String TAX_ID_REQUIRED = "customerTaxIdRequired";
+    static final String RECEIPT_NOT_ENABLED = "receiptNotEnabled";
+    static final String INSUFFICIENT_STOCK = "insufficientStock(available=%s)";
+    static final String FUTURE_DATE = "dateInFuture";
+    static final String DUPLICATE_SUBMISSION = "The invoice is already being recorded";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -338,7 +338,7 @@ public class InvoiceFacade {
             var available = shortages.get(values.lines().get(i).productId());
             if (available != null) {
                 errors.reject("lines[" + i + "].quantity",
-                    INSUFFICIENT_STOCK + available.stripTrailingZeros().toPlainString());
+                    INSUFFICIENT_STOCK.formatted(available.stripTrailingZeros().toPlainString()));
             }
         }
     }

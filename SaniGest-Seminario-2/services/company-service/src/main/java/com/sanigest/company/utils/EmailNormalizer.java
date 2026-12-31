@@ -48,14 +48,14 @@ public final class EmailNormalizer {
      */
     public static String normalize(String email) {
         if (email == null || email.isBlank()) {
-            throw invalid("El correo electrónico es obligatorio");
+            throw invalid("emailRequired");
         }
         String normalized = canonical(email);
         if (normalized.length() > MAX_LENGTH) {
-            throw invalid("El correo electrónico excede la longitud máxima permitida");
+            throw invalid("emailTooLong");
         }
         if (!VALIDATOR.validate(new Candidate(normalized)).isEmpty()) {
-            throw invalid("Debe ser un correo electrónico válido");
+            throw invalid("invalidEmail");
         }
         return normalized;
     }

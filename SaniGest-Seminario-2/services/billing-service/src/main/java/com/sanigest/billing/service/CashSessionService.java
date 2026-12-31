@@ -58,14 +58,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class CashSessionService {
 
     /** Same message if it does not exist, or if it belongs to another company or to another cashier (without permission to see it). */
-    public static final String NOT_FOUND = "El turno de caja no existe en la empresa";
-    static final String NO_OPEN_SESSION = "No tienes un turno de caja abierto";
-    static final String ALREADY_OPEN = "Ya tienes un turno de caja abierto";
-    static final String SESSION_CLOSED = "El turno de caja está cerrado";
-    static final String SESSION_EXPIRED = "El turno de caja venció: haz el arqueo para cerrarlo";
-    static final String NOT_EXTENDABLE = "Este turno no tiene vencimiento";
-    static final String STILL_IN_USE = "El turno sigue vigente: solo lo cierra su cajero";
-    static final String SESSION_CHANGED = "El turno cambió; revisa los datos antes de continuar";
+    public static final String NOT_FOUND = "The cash shift does not exist in the company";
+    static final String NO_OPEN_SESSION = "There is no open cash shift";
+    static final String ALREADY_OPEN = "There is already an open cash shift";
+    static final String SESSION_CLOSED = "The cash shift is closed";
+    static final String SESSION_EXPIRED = "The cash shift expired and must be counted and closed";
+    static final String NOT_EXTENDABLE = "This shift does not expire";
+    static final String STILL_IN_USE = "The shift is still valid: only its cashier can close it";
+    static final String SESSION_CHANGED = "The shift changed";
     private static final ZoneId ZONE = ZoneId.of(BusinessCalendar.ZONE);
 
     private final CashSessionRepository sessions;

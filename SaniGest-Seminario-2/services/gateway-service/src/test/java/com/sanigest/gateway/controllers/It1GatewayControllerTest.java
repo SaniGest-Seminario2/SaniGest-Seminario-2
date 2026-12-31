@@ -97,7 +97,7 @@ class It1GatewayControllerTest {
         web.put().uri("/companies/10/reports/it1/draft?month=2026-11").header("Authorization", "Bearer t")
             .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"cardWithheld\":\"20.00\",\"adjustmentCount\":2}")
             .exchange().expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Borrador del IT-1 guardado")
+            .jsonPath("$.message").isEqualTo("IT-1 draft saved")
             .jsonPath("$.data.savedAt").isEqualTo("2026-12-01T00:00:00Z");
         assertEquals("2026-11", saved.get().getMonth());
         assertEquals("20.00", saved.get().getDraft().getCardWithheld());
@@ -107,7 +107,7 @@ class It1GatewayControllerTest {
 
     @Test
     void theMonthTheTokenAndTheErrorsOfTheService() {
-        get("/sales").expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("month: Es obligatorio");
+        get("/sales").expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("month: Required");
         web.get().uri("/companies/10/reports/it1/purchases?month=2026-11").exchange().expectStatus().isUnauthorized();
         get("/purchases?month=2030-01").expectStatus().isForbidden();
     }

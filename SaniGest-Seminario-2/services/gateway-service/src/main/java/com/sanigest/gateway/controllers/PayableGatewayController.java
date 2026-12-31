@@ -68,17 +68,17 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}")
 public class PayableGatewayController {
 
-    static final String LISTED_MESSAGE = "Cuentas por pagar obtenidas";
-    static final String AGING_MESSAGE = "Antigüedad de saldos obtenida";
-    static final String READ_MESSAGE = "Cuenta por pagar obtenida";
-    static final String REGISTERED_MESSAGE = "Pago registrado correctamente";
-    static final String CHECKED_MESSAGE = "Archivo comprobado";
-    static final String IMPORTED_MESSAGE = "Importación completada";
-    static final String DELETED_MESSAGE = "Saldo inicial eliminado";
+    static final String LISTED_MESSAGE = "Payables retrieved";
+    static final String AGING_MESSAGE = "Aging retrieved";
+    static final String READ_MESSAGE = "Payable retrieved";
+    static final String REGISTERED_MESSAGE = "Payment recorded";
+    static final String CHECKED_MESSAGE = "File checked";
+    static final String IMPORTED_MESSAGE = "Import completed";
+    static final String DELETED_MESSAGE = "Opening balance deleted";
     static final Set<String> OPENING_PROPERTIES = Set.of("supplierTaxId", "supplierName", "type", "number", "documentDate", "dueDate", "balance",
         "itbis");
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
-    static final String RATES_MESSAGE = "Tasas de retención obtenidas";
+    static final String RATES_MESSAGE = "Withholding rates retrieved";
     static final Set<String> PAYMENT_PROPERTIES = Set.of("amount", "paymentDate", "method", "account", "reference", "notes",
         "purchaseVersion", "withholding");
 
@@ -116,7 +116,7 @@ public class PayableGatewayController {
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
         if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + RequestShape.MAX_QUERY_LENGTH + " caracteres");
+            shape.add("search: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
         }
         var request = ListPayablesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -238,7 +238,7 @@ public class PayableGatewayController {
             var shape = new RequestShape();
             String key = "";
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+                shape.add(IDEMPOTENCY_KEY + ": required");
             } else {
                 key = shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
             }
@@ -343,7 +343,7 @@ public class PayableGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

@@ -108,7 +108,7 @@ public class CustomerGrpcMapper {
     public void validate(FindCustomersRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         if (request.getTaxIdsCount() > ImportRows.MAX || request.getFullNamesCount() > ImportRows.MAX) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "rows: Debe tener como máximo " + ImportRows.MAX + " elementos");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "rows: maxItems(max=" + ImportRows.MAX + ")");
         }
     }
 
@@ -174,15 +174,15 @@ public class CustomerGrpcMapper {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
         if (request.getPage() < 0 || request.getPage() > CustomerQuery.MAX_PAGE) {
-            errors.reject("page", "Debe estar entre 0 y " + CustomerQuery.MAX_PAGE);
+            errors.reject("page", "between(min=0|max=" + CustomerQuery.MAX_PAGE + ")");
         }
         int size = request.getSize() == 0 ? CustomerQuery.DEFAULT_SIZE : request.getSize();
         if (size < 1 || size > CustomerQuery.MAX_SIZE) {
-            errors.reject("size", "Debe estar entre 1 y " + CustomerQuery.MAX_SIZE);
+            errors.reject("size", "between(min=1|max=" + CustomerQuery.MAX_SIZE + ")");
         }
         String text = request.getQuery().strip();
         if (text.length() > CustomerQuery.MAX_TEXT) {
-            errors.reject("query", "Debe tener como máximo " + CustomerQuery.MAX_TEXT + " caracteres");
+            errors.reject("query", "maxCharacters(max=" + CustomerQuery.MAX_TEXT + ")");
         }
         var query = new CustomerQuery(request.getCompanyId(), request.getPage(), size, text,
             toDomain(CustomerStatus.class, request.getStatus(), "CUSTOMER_STATUS_", null, "status", errors),

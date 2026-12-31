@@ -24,7 +24,7 @@ class QuestionLimiter:
         while asked and now - asked[0] >= DAY:
             asked.popleft()
         if len(asked) >= self._per_day:
-            raise LimitExceeded("Llegaste al límite de preguntas de hoy. Inténtalo mañana.")
+            raise LimitExceeded("assistantDailyLimit")
         if sum(1 for t in asked if now - t < MINUTE) >= self._per_minute:
-            raise LimitExceeded("Has hecho muchas preguntas seguidas. Espera un minuto e inténtalo de nuevo.")
+            raise LimitExceeded("assistantTooFast")
         asked.append(now)

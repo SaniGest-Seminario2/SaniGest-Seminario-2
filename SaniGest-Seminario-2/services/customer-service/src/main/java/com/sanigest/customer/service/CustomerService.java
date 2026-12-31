@@ -34,10 +34,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class CustomerService {
 
     /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "El cliente no existe en la empresa";
-    static final String DUPLICATE_TAX_ID = "Ya existe un cliente con ese documento en la empresa";
+    public static final String NOT_FOUND = "customerNotFound";
+    static final String DUPLICATE_TAX_ID = "There is already a customer with that document in the company";
 
-    static final String VERSION_CONFLICT = "El cliente fue modificado por otro usuario; recárgalo antes de guardar";
+    static final String VERSION_CONFLICT = "The customer was changed by another user";
 
     private final CustomerRepository repository;
 

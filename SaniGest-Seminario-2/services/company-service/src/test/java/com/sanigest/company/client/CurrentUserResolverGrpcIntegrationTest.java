@@ -61,7 +61,7 @@ class CurrentUserResolverGrpcIntegrationTest {
     @Test
     void preservesUserServiceErrorCodes() throws Exception {
         var userService = userService(observer ->
-            observer.onError(Status.NOT_FOUND.withDescription("Usuario no encontrado").asRuntimeException()));
+            observer.onError(Status.NOT_FOUND.withDescription("User not found").asRuntimeException()));
 
         try (var users = start(userService.bindService())) {
             var error = assertThrows(StatusRuntimeException.class,

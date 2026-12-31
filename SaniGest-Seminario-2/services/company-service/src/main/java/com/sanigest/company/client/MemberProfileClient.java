@@ -85,9 +85,9 @@ public class MemberProfileClient {
         } catch (StatusRuntimeException e) {
             throw switch (e.getStatus().getCode()) {
                 case UNAVAILABLE -> new ServiceException(ErrorCode.UNAVAILABLE,
-                    "El servicio de usuarios no está disponible");
+                    "The users service is not available");
                 case DEADLINE_EXCEEDED -> new ServiceException(ErrorCode.DEADLINE_EXCEEDED,
-                    "El servicio de usuarios no respondió a tiempo");
+                    "The users service did not answer in time");
                 case UNAUTHENTICATED -> CommonErrors.authenticationRequired();
                 default -> {
                     log.warn("Unexpected error from User Service in GetUserProfiles: {}", e.getStatus().getCode());

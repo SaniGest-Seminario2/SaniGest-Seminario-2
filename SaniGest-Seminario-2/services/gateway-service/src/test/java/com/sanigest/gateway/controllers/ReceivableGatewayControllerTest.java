@@ -91,7 +91,7 @@ class ReceivableGatewayControllerTest {
         var rows = List.of(Map.of("customerTaxId", "131000001", "number", "A-1", "issueDate", "2026-11-10", "dueDate", "2026-12-10",
             "balance", "1180.00", "itbis", "180.00"), Map.of("customerName", "Ana"));
         importOpenings(Map.of("rows", rows, "validateOnly", true)).expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Archivo comprobado")
+            .jsonPath("$.message").isEqualTo("File checked")
             .jsonPath("$.data.newCount").isEqualTo(1)
             .jsonPath("$.data.existingRows[0]").isEqualTo(1);
         var request = imported.get();
@@ -101,12 +101,12 @@ class ReceivableGatewayControllerTest {
             .setDueDate("2026-12-10").setBalance("1180.00").setItbis("180.00").build(), request.getRows(0));
         assertEquals("Ana", request.getRows(1).getCustomerName());
 
-        importOpenings(Map.of("rows", rows)).expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Importación completada");
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("rows[1].number: Es obligatorio"));
+        importOpenings(Map.of("rows", rows)).expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Import completed");
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("rows[1].number: required"));
         importOpenings(Map.of("rows", rows)).expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("rows[1].number: Es obligatorio");
+            .jsonPath("$.data").isEqualTo("rows[1].number: Required");
         importOpenings(Map.of("rows", List.of(Map.of("paid", "1")))).expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("rows[0].paid: campo no permitido");
+            .jsonPath("$.data").isEqualTo("rows[0].paid: Field not allowed");
         importOpenings(Map.of("rows", List.of())).expectStatus().isBadRequest();
         web.post().uri("/companies/10/receivables/opening-balances/import").exchange().expectStatus().isUnauthorized();
     }
@@ -119,7 +119,7 @@ class ReceivableGatewayControllerTest {
     @Test
     void sendsACollectionReminder() {
         remind(Map.of("includeOverdue", true)).expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Recordatorio enviado")
+            .jsonPath("$.message").isEqualTo("Reminder sent")
             .jsonPath("$.data.recipientEmail").isEqualTo("compras@duarte.example")
             .jsonPath("$.data.documents").isEqualTo(2)
             .jsonPath("$.data.total").isEqualTo("1624.00")
@@ -154,7 +154,7 @@ class ReceivableGatewayControllerTest {
         for (var invalid : List.of(Map.of(), Map.of("days", 7), Map.of("days", List.of("7")), Map.of("days", List.of(1.5)),
                 Map.of("days", Collections.nCopies(11, 0)))) {
             schedule(invalid).expectStatus().isBadRequest().expectBody()
-                .jsonPath("$.data").isEqualTo("days: Debe ser una lista de hasta 10 números enteros");
+                .jsonPath("$.data").isEqualTo("days: Must be a list of 10 whole numbers or fewer");
         }
         web.get().uri("/companies/10/receivables/reminder-schedule").exchange().expectStatus().isUnauthorized();
     }
@@ -171,7 +171,7 @@ class ReceivableGatewayControllerTest {
         web.delete().uri(uri).exchange().expectStatus().isUnauthorized();
         assertNull(deleted.get());
         web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk()
-            .expectBody().jsonPath("$.message").isEqualTo("Saldo inicial eliminado");
+            .expectBody().jsonPath("$.message").isEqualTo("Opening balance deleted");
         assertEquals(INVOICE, deleted.get().getInvoiceId());
         failWith.set(Status.ALREADY_EXISTS.withDescription("ya tiene pagos"));
         web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isEqualTo(409);
@@ -230,7 +230,7 @@ class ReceivableGatewayControllerTest {
         web.get().uri("/companies/10/receivables/by-customer?page=1&size=5").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Antigüedad de saldos obtenida")
+            .jsonPath("$.message").isEqualTo("Aging retrieved")
             .jsonPath("$.data.items[0].customerName").isEqualTo("Duarte")
             .jsonPath("$.data.items[0].d31_60").isEqualTo("30.00")
             .jsonPath("$.data.summary.outstanding").isEqualTo("150.00")
@@ -256,10 +256,10 @@ class ReceivableGatewayControllerTest {
     void thePaymentNeedsAnAccount() {
         var body = paymentBody();
         body.remove("account");
-        pay(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("account: Es obligatorio");
+        pay(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("account: Required");
         body.put("account", "GENERAL_CASH");
         pay(body, KEY).expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("account: Debe ser un UUID válido");
+            .jsonPath("$.data").isEqualTo("account: Must be a valid UUID");
         assertTrue(registered.isEmpty());
     }
 
@@ -268,7 +268,7 @@ class ReceivableGatewayControllerTest {
         pay(paymentBody(), KEY)
             .expectStatus().isCreated()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Cobro registrado correctamente")
+            .jsonPath("$.message").isEqualTo("Collection recorded")
             .jsonPath("$.data.payment.number").isEqualTo("REC-000001")
             .jsonPath("$.data.payment.method").isEqualTo("TRANSFER")
             .jsonPath("$.data.payment.notes").doesNotExist()
@@ -318,11 +318,11 @@ class ReceivableGatewayControllerTest {
 
     @Test
     void mapsServiceErrors() {
-        failWith.set(Status.ALREADY_EXISTS.withDescription("La factura ya está pagada"));
+        failWith.set(Status.ALREADY_EXISTS.withDescription("The invoice is already paid"));
         pay(paymentBody(), KEY).expectStatus().isEqualTo(409);
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("amount: Supera el saldo pendiente"));
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("amount: overBalanceDue"));
         pay(paymentBody(), KEY).expectStatus().isBadRequest();
-        failWith.set(Status.NOT_FOUND.withDescription("La cuenta por cobrar no existe en la empresa"));
+        failWith.set(Status.NOT_FOUND.withDescription("The receivable does not exist in the company"));
         web.get().uri("/companies/10/receivables/" + INVOICE).header("Authorization", TOKEN).exchange()
             .expectStatus().isNotFound();
     }

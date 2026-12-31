@@ -209,6 +209,6 @@ public final class ProductRestMapper {
     }
 
     private static StatusRuntimeException unexpected() {
-        return Status.INTERNAL.withDescription("Respuesta de Catalog Service no reconocida").asRuntimeException();
+        return Status.INTERNAL.withDescription("Unrecognized response from Catalog Service").asRuntimeException();
     }
 }

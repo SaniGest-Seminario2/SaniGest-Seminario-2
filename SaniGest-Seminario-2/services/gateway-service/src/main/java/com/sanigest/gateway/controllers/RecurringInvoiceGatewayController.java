@@ -74,7 +74,7 @@ public class RecurringInvoiceGatewayController {
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
         if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + RequestShape.MAX_QUERY_LENGTH + " caracteres");
+            shape.add("search: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
         }
         var request = ListRecurringInvoicesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -88,7 +88,7 @@ public class RecurringInvoiceGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("ListRecurringInvoices", observer -> client.listRecurringInvoices(request, authorization, observer),
-            HttpStatus.OK, "Facturas recurrentes obtenidas", RecurringInvoiceRestMapper::page);
+            HttpStatus.OK, "Recurring invoices retrieved", RecurringInvoiceRestMapper::page);
     }
 
     @GetMapping("/{recurringInvoiceId}")
@@ -106,7 +106,7 @@ public class RecurringInvoiceGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("GetRecurringInvoice", observer -> client.getRecurringInvoice(request, authorization, observer),
-            HttpStatus.OK, "Factura recurrente obtenida", RecurringInvoiceRestMapper::detail);
+            HttpStatus.OK, "Recurring invoice retrieved", RecurringInvoiceRestMapper::detail);
     }
 
     /** It requires {@code Idempotency-Key}: repeating it with the same key returns the already created one. */
@@ -124,7 +124,7 @@ public class RecurringInvoiceGatewayController {
             var request = CreateRecurringInvoiceRequest.newBuilder()
                 .setRecurringInvoice(input(shape.companyId(companyId), json, shape, Set.of()));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(RequestShape.IDEMPOTENCY_KEY + ": Es obligatorio");
+                shape.add(RequestShape.IDEMPOTENCY_KEY + ": required");
             } else {
                 request.setIdempotencyKey(shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip()));
             }
@@ -133,7 +133,7 @@ public class RecurringInvoiceGatewayController {
             }
             return unary("CreateRecurringInvoice",
                 observer -> client.createRecurringInvoice(request.build(), authorization, observer),
-                HttpStatus.CREATED, "Factura recurrente guardada correctamente", RecurringInvoiceRestMapper::detail);
+                HttpStatus.CREATED, "Recurring invoice saved", RecurringInvoiceRestMapper::detail);
         });
     }
 
@@ -159,7 +159,7 @@ public class RecurringInvoiceGatewayController {
             }
             return unary("UpdateRecurringInvoice",
                 observer -> client.updateRecurringInvoice(request, authorization, observer),
-                HttpStatus.OK, "Factura recurrente actualizada correctamente", RecurringInvoiceRestMapper::detail);
+                HttpStatus.OK, "Recurring invoice updated", RecurringInvoiceRestMapper::detail);
         });
     }
 
@@ -189,7 +189,7 @@ public class RecurringInvoiceGatewayController {
             }
             return unary("ChangeRecurringInvoiceStatus",
                 observer -> client.changeRecurringInvoiceStatus(request, authorization, observer),
-                HttpStatus.OK, "Factura recurrente actualizada correctamente", RecurringInvoiceRestMapper::detail);
+                HttpStatus.OK, "Recurring invoice updated", RecurringInvoiceRestMapper::detail);
         });
     }
 
@@ -217,7 +217,7 @@ public class RecurringInvoiceGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

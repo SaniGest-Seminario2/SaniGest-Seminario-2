@@ -15,7 +15,7 @@ public class ElectronicReceptionConfig {
         return switch (provider) {
             case "none" -> new ElectronicReception(null);
             case "simulated" -> new ElectronicReception(new SimulatedReceivedInvoiceProvider());
-            default -> throw new IllegalStateException("purchasing.electronic.provider desconocido: " + provider);
+            default -> throw new IllegalStateException("Unknown purchasing.electronic.provider: " + provider);
         };
     }
 }

@@ -115,7 +115,7 @@ public final class CompanySettingsRestMapper {
         Map<String, Object> section(Map<String, Object> json, String field, Set<String> allowed) {
             Object value = json.get(field);
             if (!(value instanceof Map<?, ?> map)) {
-                shape.add(prefix + field + (value == null ? ": Es obligatorio" : ": Debe ser un objeto"));
+                shape.add(prefix + field + (value == null ? ": required" : ": mustBeObject"));
                 return null;
             }
             @SuppressWarnings("unchecked")
@@ -127,14 +127,14 @@ public final class CompanySettingsRestMapper {
         void onlyAllowed(Map<String, Object> json, Set<String> allowed) {
             json.keySet().stream().filter(name -> !allowed.contains(name)).sorted()
                 .forEach(name -> shape.add(prefix + (name.length() <= 40 ? name : name.substring(0, 40) + "…")
-                    + ": campo no permitido"));
+                    + ": fieldNotAllowed"));
         }
 
         /** Required text; it may be empty (the content rules belong to the service). */
         String text(Map<String, Object> json, String field) {
             Object value = json.get(field);
             if (value instanceof String text) return text;
-            shape.add(prefix + field + (value == null ? ": Es obligatorio" : ": Debe ser texto"));
+            shape.add(prefix + field + (value == null ? ": required" : ": mustBeText"));
             return "";
         }
 
@@ -143,7 +143,7 @@ public final class CompanySettingsRestMapper {
             Object value = json.get(field);
             if (value == null) return "";
             if (value instanceof String text) return text;
-            shape.add(prefix + field + ": Debe ser texto");
+            shape.add(prefix + field + ": mustBeText");
             return "";
         }
 
@@ -152,7 +152,7 @@ public final class CompanySettingsRestMapper {
             if ((value instanceof Integer || value instanceof Long) && ((Number) value).longValue() == ((Number) value).intValue()) {
                 return ((Number) value).intValue();
             }
-            shape.add(prefix + field + (value == null ? ": Es obligatorio" : ": Debe ser un número entero"));
+            shape.add(prefix + field + (value == null ? ": required" : ": mustBeInteger"));
             return 0;
         }
 
@@ -164,7 +164,7 @@ public final class CompanySettingsRestMapper {
         boolean bool(Map<String, Object> json, String field) {
             Object value = json.get(field);
             if (value instanceof Boolean flag) return flag;
-            shape.add(prefix + field + (value == null ? ": Es obligatorio" : ": Debe ser verdadero o falso"));
+            shape.add(prefix + field + (value == null ? ": required" : ": mustBeBoolean"));
             return false;
         }
 
@@ -172,13 +172,13 @@ public final class CompanySettingsRestMapper {
         List<String> textList(Map<String, Object> json, String field, int max) {
             Object value = json.get(field);
             if (!(value instanceof List<?> list) || list.size() > max) {
-                shape.add(prefix + field + (value == null ? ": Es obligatorio"
-                    : ": Debe ser una lista de hasta " + max + " elementos"));
+                shape.add(prefix + field + (value == null ? ": required"
+                    : ": listOfUpTo(max=" + max + ")"));
                 return List.of();
             }
             for (Object item : list) {
                 if (!(item instanceof String)) {
-                    shape.add(prefix + field + ": Cada elemento debe ser texto");
+                    shape.add(prefix + field + ": itemsMustBeText");
                     return List.of();
                 }
             }

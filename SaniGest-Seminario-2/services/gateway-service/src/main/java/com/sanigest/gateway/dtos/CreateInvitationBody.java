@@ -17,13 +17,13 @@ import java.util.Set;
  * This validation is of the form; Company Service applies all the rules again.
  */
 public record CreateInvitationBody(
-    @NotBlank(message = "Es obligatorio")
-    @Size(max = 254, message = "Debe tener como máximo 254 caracteres")
+    @NotBlank(message = "required")
+    @Size(max = 254, message = "maxCharacters(max=254)")
     @ValidEmail
     String email,
 
-    @NotBlank(message = "Es obligatorio")
-    @Pattern(regexp = ROLE_PATTERN, message = "valor inválido. Valores permitidos: " + ROLE_VALUES)
+    @NotBlank(message = "required")
+    @Pattern(regexp = ROLE_PATTERN, message = "invalidValueList(values=" + ROLE_VALUES + ")")
     String role
 ) {
     public static final Set<String> ALLOWED_PROPERTIES = Set.of("email", "role");

@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StockLevelService {
 
-    static final String VERSION_CONFLICT = "Otro usuario modificó estos datos; recárgalos antes de guardar";
+    static final String VERSION_CONFLICT = "Another user changed this data";
 
     private final StockLevels levels;
     private final Warehouses warehouses;

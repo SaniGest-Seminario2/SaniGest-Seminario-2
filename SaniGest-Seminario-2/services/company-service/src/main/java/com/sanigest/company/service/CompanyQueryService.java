@@ -64,7 +64,7 @@ public class CompanyQueryService {
     public Company getCompany(Long companyId, UUID userId) {
         CompanyAccess access = authorization.requirePermission(companyId, userId, CompanyPermission.COMPANY_READ);
         return companies.findById(access.companyId())
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Company not found"));
     }
 
     /**
@@ -111,7 +111,7 @@ public class CompanyQueryService {
     public PermissionCheck checkPermissions(Long companyId, UUID userId, List<CompanyPermission> requested) {
         if (requested == null || requested.isEmpty() || requested.size() > MAX_CHECKED_PERMISSIONS) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
-                "permissions: Debe indicar entre 1 y " + MAX_CHECKED_PERMISSIONS + " permisos");
+                "permissions: permissionsBetween(min=1|max=" + MAX_CHECKED_PERMISSIONS + ")");
         }
         var access = authorization.findActiveAccessFor(companyId, userId);
         var decisions = new LinkedHashMap<CompanyPermission, Boolean>();

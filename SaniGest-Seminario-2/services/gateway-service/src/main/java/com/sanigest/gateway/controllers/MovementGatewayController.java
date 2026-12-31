@@ -62,11 +62,11 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/movements")
 public class MovementGatewayController {
 
-    static final String LISTED_MESSAGE = "Movimientos obtenidos";
-    static final String FOUND_MESSAGE = "Movimiento obtenido";
-    static final String REGISTERED_MESSAGE = "Movimiento registrado correctamente";
-    static final String VOIDED_MESSAGE = "Movimiento anulado correctamente";
-    static final String ATTACHED_MESSAGE = "Soporte guardado correctamente";
+    static final String LISTED_MESSAGE = "Movements retrieved";
+    static final String FOUND_MESSAGE = "Movement retrieved";
+    static final String REGISTERED_MESSAGE = "Movement recorded";
+    static final String VOIDED_MESSAGE = "Movement voided";
+    static final String ATTACHED_MESSAGE = "Document saved";
     static final String EXPORT_FILE = "movimientos.csv";
     static final Set<String> VOID_PROPERTIES = Set.of("reason");
     static final List<String> SUPPORT_TYPES = List.of("application/pdf", "image/png", "image/jpeg");
@@ -237,12 +237,12 @@ public class MovementGatewayController {
         if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
         if (contentType == null || !SUPPORT_TYPES.contains(contentType)) {
             return Mono.just(GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(),
-                "Tipo de contenido no soportado", "Content-Type: Debe ser " + String.join(", ", SUPPORT_TYPES)));
+                "Unsupported content type", "Content-Type: contentTypes(types=" + String.join(", ", SUPPORT_TYPES) + ")"));
         }
         var shape = new RequestShape();
         var request = AttachSupportRequest.newBuilder().setCompanyId(shape.companyId(companyId))
             .setMovementId(movementId).setContentType(contentType).setFileName(fileName == null ? "" : fileName);
-        if (fileName == null || fileName.isBlank()) shape.add("fileName: Es obligatorio");
+        if (fileName == null || fileName.isBlank()) shape.add("fileName: required");
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         return DataBufferUtils.join(http.getBody(), MAX_SUPPORT_BYTES)
             .map(MovementGatewayController::content)
@@ -251,7 +251,7 @@ public class MovementGatewayController {
                 observer -> client.attachSupport(request.setContent(content).build(), authorization, observer),
                 HttpStatus.OK, ATTACHED_MESSAGE, MovementRestMapper::detail))
             .onErrorResume(DataBufferLimitException.class, e -> Mono.just(GatewayGrpcCalls.error(
-                HttpStatus.CONTENT_TOO_LARGE.value(), "El archivo supera el máximo de 5 MB", null)));
+                HttpStatus.CONTENT_TOO_LARGE.value(), "fileTooLarge(max=5)", null)));
     }
 
     private static ByteString content(DataBuffer buffer) {
@@ -285,13 +285,13 @@ public class MovementGatewayController {
     private static String text(RequestShape shape, String field, String value) {
         if (value == null) return "";
         String text = value.strip();
-        if (text.length() > MAX_TEXT) shape.add(field + ": No debe superar " + MAX_TEXT + " caracteres");
+        if (text.length() > MAX_TEXT) shape.add(field + ": maxCharactersExceeded(max=" + MAX_TEXT + ")");
         return text;
     }
 
     private static String key(RequestShape shape, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+            shape.add(IDEMPOTENCY_KEY + ": required");
             return "";
         }
         return shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
@@ -299,7 +299,7 @@ public class MovementGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

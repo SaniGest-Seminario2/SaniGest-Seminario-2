@@ -70,7 +70,7 @@ public class CompanyContextGatewayController {
         }
         var request = GetCompanyRequest.newBuilder().setCompanyId(id).build();
         return unary("GetCompany", observer -> client.getCompany(request, authorization, observer),
-            HttpStatus.OK, "Empresa obtenida", CompanyRestMapper::company);
+            HttpStatus.OK, "Company retrieved", CompanyRestMapper::company);
     }
 
     @GetMapping("/members/me")
@@ -87,7 +87,7 @@ public class CompanyContextGatewayController {
         }
         var request = GetMyMembershipRequest.newBuilder().setCompanyId(id).build();
         return unary("GetMyMembership", observer -> client.getMyMembership(request, authorization, observer),
-            HttpStatus.OK, "Membresía obtenida", CompanyRestMapper::membership);
+            HttpStatus.OK, "Membership retrieved", CompanyRestMapper::membership);
     }
 
     @GetMapping("/permissions/me")
@@ -126,7 +126,7 @@ public class CompanyContextGatewayController {
             }
             var request = CheckPermissionsRequest.newBuilder().setCompanyId(id).addAllPermissions(permissions).build();
             return unary("CheckPermissions", observer -> client.checkPermissions(request, authorization, observer),
-                HttpStatus.OK, "Permisos evaluados", CompanyRestMapper::permissionCheck);
+                HttpStatus.OK, "Permissions evaluated", CompanyRestMapper::permissionCheck);
         });
     }
 
@@ -154,13 +154,13 @@ public class CompanyContextGatewayController {
             }
             var request = TransferOwnershipRequest.newBuilder().setCompanyId(id).setNewOwnerUserId(canonical).build();
             return unary("TransferOwnership", observer -> client.transferOwnership(request, authorization, observer),
-                HttpStatus.OK, "Propiedad transferida", CompanyRestMapper::transfer);
+                HttpStatus.OK, "Ownership transferred", CompanyRestMapper::transfer);
         });
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

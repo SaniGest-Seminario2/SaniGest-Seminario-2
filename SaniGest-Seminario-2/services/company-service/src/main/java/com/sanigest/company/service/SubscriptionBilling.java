@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class SubscriptionBilling {
 
-    static final String NO_GATEWAY = "Los pagos con tarjeta no están disponibles";
+    static final String NO_GATEWAY = "Card payments are not available";
     private static final int BATCH = 50;
     private static final Logger log = LoggerFactory.getLogger(SubscriptionBilling.class);
 

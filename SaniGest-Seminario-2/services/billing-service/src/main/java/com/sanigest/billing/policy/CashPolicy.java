@@ -23,14 +23,14 @@ public final class CashPolicy {
 
     /** Maximum duration of a shift, and the furthest it can expire when extending it. */
     public static final int MAX_HOURS = 12;
-    public static final String HOURS_RANGE = "Debe estar entre 1 y " + MAX_HOURS + " horas";
-    public static final String EXTENSION_TOO_LONG = "El turno no puede vencer a más de " + MAX_HOURS + " horas de ahora";
+    public static final String HOURS_RANGE = "hoursBetween(min=1|max=" + MAX_HOURS + ")";
+    public static final String EXTENSION_TOO_LONG = "shiftTooLong(max=" + MAX_HOURS + ")";
 
-    static final String REQUIRED = "Es obligatorio";
-    public static final String AMOUNT_NOT_NEGATIVE = "No puede ser negativo";
-    public static final String TENDERS_RANGE = "Entre 1 y " + MAX_TENDERS + " medios de pago";
-    public static final String EXCESS_OVER_CASH = "El excedente no puede superar el efectivo recibido";
-    public static final String NOTES_REQUIRED = "Explica la diferencia del arqueo";
+    static final String REQUIRED = "required";
+    public static final String AMOUNT_NOT_NEGATIVE = "notNegative";
+    public static final String TENDERS_RANGE = "tendersBetween(min=1|max=" + MAX_TENDERS + ")";
+    public static final String EXCESS_OVER_CASH = "excessOverCash";
+    public static final String NOTES_REQUIRED = "cashDifferenceNotes";
 
     private CashPolicy() {}
 
@@ -42,7 +42,7 @@ public final class CashPolicy {
 
     public static void validate(ExtendSessionCommand c, ValidationErrors errors) {
         hours(c.hours(), "hours", errors);
-        if (c.version() < 0) errors.reject("version", "No puede ser negativa");
+        if (c.version() < 0) errors.reject("version", "notNegativeFeminine");
     }
 
     private static void hours(int value, String field, ValidationErrors errors) {
@@ -52,7 +52,7 @@ public final class CashPolicy {
     public static void validate(CloseSessionCommand c, ValidationErrors errors) {
         money(c.countedCash(), "countedCash", errors);
         notes(c.notes(), errors);
-        if (c.version() < 0) errors.reject("version", "No puede ser negativa");
+        if (c.version() < 0) errors.reject("version", "notNegativeFeminine");
         if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
     }
 
@@ -71,17 +71,17 @@ public final class CashPolicy {
             } else if (amount.signum() <= 0) {
                 errors.reject(field + "amount", PaymentPolicy.AMOUNT_POSITIVE);
             } else if (amount.compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) {
-                errors.reject(field + "amount", "Excede el máximo permitido");
+                errors.reject(field + "amount", "overMaximum");
             }
             if (t.reference() != null && t.reference().length() > PaymentPolicy.MAX_REFERENCE) {
-                errors.reject(field + "reference", "Debe tener como máximo " + PaymentPolicy.MAX_REFERENCE + " caracteres");
+                errors.reject(field + "reference", "maxCharacters(max=" + PaymentPolicy.MAX_REFERENCE + ")");
             } else if (t.method() != null && t.method().requiresReference() && t.reference() == null) {
                 errors.reject(field + "reference", PaymentPolicy.REFERENCE_REQUIRED);
             }
         }
         notes(c.notes(), errors);
-        if (c.invoiceVersion() < 0) errors.reject("invoiceVersion", "No puede ser negativa");
-        if (c.sessionVersion() < 0) errors.reject("sessionVersion", "No puede ser negativa");
+        if (c.invoiceVersion() < 0) errors.reject("invoiceVersion", "notNegativeFeminine");
+        if (c.sessionVersion() < 0) errors.reject("sessionVersion", "notNegativeFeminine");
         if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
     }
 
@@ -89,12 +89,12 @@ public final class CashPolicy {
         if (value == null) errors.reject(field, REQUIRED);
         else if (value.stripTrailingZeros().scale() > 2) errors.reject(field, PaymentPolicy.AMOUNT_DECIMALS);
         else if (value.signum() < 0) errors.reject(field, AMOUNT_NOT_NEGATIVE);
-        else if (value.compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject(field, "Excede el máximo permitido");
+        else if (value.compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject(field, "overMaximum");
     }
 
     private static void notes(String notes, ValidationErrors errors) {
         if (notes != null && notes.length() > MAX_NOTES) {
-            errors.reject("notes", "Debe tener como máximo " + MAX_NOTES + " caracteres");
+            errors.reject("notes", "maxCharacters(max=" + MAX_NOTES + ")");
         }
     }
 

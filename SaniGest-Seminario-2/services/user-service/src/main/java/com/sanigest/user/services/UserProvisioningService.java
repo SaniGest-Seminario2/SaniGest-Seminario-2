@@ -37,7 +37,7 @@ public class UserProvisioningService {
 
         private static final Logger log = LoggerFactory.getLogger(UserProvisioningService.class);
 
-        static final String EMAIL_IN_USE = "El correo ya está asociado a otra cuenta";
+        static final String EMAIL_IN_USE = "The email already belongs to another account";
 
         private final UserRepository repository;
         private final IdentityAuditEventRepository auditRepository;
@@ -77,7 +77,7 @@ public class UserProvisioningService {
                                                 return new ServiceException(ErrorCode.ALREADY_EXISTS, EMAIL_IN_USE);
                                         }
                                         return new ServiceException(ErrorCode.INTERNAL,
-                                                        "No se pudo aprovisionar el usuario");
+                                                        "The user could not be provisioned");
                                 });
                 if (insertedRows == 1) {
                         audit(IdentityAuditAction.USER_PROVISIONED, user.getId(), null, identity);
@@ -137,7 +137,7 @@ public class UserProvisioningService {
                 }
                 if (isBlank(identity.firstName()) || isBlank(identity.lastName()) || isBlank(identity.email())) {
                         throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
-                                        "El perfil de identidad está incompleto");
+                                        "incompleteProfile");
                 }
         }
 

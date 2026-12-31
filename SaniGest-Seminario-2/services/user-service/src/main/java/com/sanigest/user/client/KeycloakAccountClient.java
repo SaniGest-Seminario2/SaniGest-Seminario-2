@@ -37,9 +37,9 @@ public class KeycloakAccountClient {
 
     private static final Logger log = LoggerFactory.getLogger(KeycloakAccountClient.class);
 
-    static final String WRONG_PASSWORD = "currentPassword: La contraseña actual no es correcta";
-    static final String REJECTED_PASSWORD = "newPassword: No cumple los requisitos de seguridad";
-    static final String LOCKED = "Demasiados intentos fallidos. Espera unos minutos e intenta nuevamente.";
+    static final String WRONG_PASSWORD = "currentPassword: wrongPassword";
+    static final String REJECTED_PASSWORD = "newPassword: passwordRejected";
+    static final String LOCKED = "passwordLocked";
 
     private final KeycloakAccountProperties properties;
     private final HttpClient http;
@@ -109,7 +109,7 @@ public class KeycloakAccountClient {
         try {
             token = tokens.token();
         } catch (ServiceTokenException e) {
-            throw new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
+            throw new ServiceException(ErrorCode.UNAVAILABLE, "Identity service not available");
         }
         return send(HttpRequest.newBuilder(URI.create(adminUrl + path))
             .header("Authorization", "Bearer " + token)
@@ -124,10 +124,10 @@ public class KeycloakAccountClient {
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         } catch (IOException e) {
             log.warn("Keycloak did not respond: type={}", e.getClass().getSimpleName());
-            throw new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
+            throw new ServiceException(ErrorCode.UNAVAILABLE, "Identity service not available");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
+            throw new ServiceException(ErrorCode.UNAVAILABLE, "Identity service not available");
         }
     }
 
@@ -139,14 +139,14 @@ public class KeycloakAccountClient {
 
     private static ServiceException unavailable(String operation, int status) {
         log.warn("Keycloak rejected the operation: operation={}, status={}", operation, status);
-        return new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
+        return new ServiceException(ErrorCode.UNAVAILABLE, "Identity service not available");
     }
 
     private static Map<String, Object> parse(HttpResponse<String> response) {
         try {
             return JSONObjectUtils.parse(response.body());
         } catch (ParseException e) {
-            throw unavailable("respuesta inválida", response.statusCode());
+            throw unavailable("invalid response", response.statusCode());
         }
     }
 

@@ -43,8 +43,8 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/inventory/levels")
 public class StockLevelGatewayController {
 
-    static final String LISTED_MESSAGE = "Existencias obtenidas";
-    static final String UPDATED_MESSAGE = "Existencias actualizadas correctamente";
+    static final String LISTED_MESSAGE = "Stock retrieved";
+    static final String UPDATED_MESSAGE = "Stock limits updated";
     static final Set<String> UPDATE_PROPERTIES = Set.of("minStock", "maxStock", "location", "version");
 
     private final InventoryServiceClient client;
@@ -75,7 +75,7 @@ public class StockLevelGatewayController {
         var shape = new RequestShape();
         String text = query == null ? "" : query.strip();
         if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("query: No debe superar " + RequestShape.MAX_QUERY_LENGTH + " caracteres");
+            shape.add("query: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
         }
         var request = ListStockLevelsRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -136,7 +136,7 @@ public class StockLevelGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

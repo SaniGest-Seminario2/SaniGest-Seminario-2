@@ -31,7 +31,7 @@ public record ServiceClientProperties(String clientId, String clientSecret, URI 
             throw new IllegalArgumentException("sanigest.security.service-client.token-uri must be http(s)");
         }
         if (refreshSkew.isNegative() || timeout.isNegative() || timeout.isZero()) {
-            throw new IllegalArgumentException("refresh-skew y timeout deben ser positivos");
+            throw new IllegalArgumentException("refresh-skew and timeout must be positive");
         }
     }
 

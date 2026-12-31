@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class SupplierNoteFacade {
 
-    static final String DUPLICATE_SUBMISSION = "La nota ya se está registrando; recarga la operación";
+    static final String DUPLICATE_SUBMISSION = "The note is already being recorded";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;

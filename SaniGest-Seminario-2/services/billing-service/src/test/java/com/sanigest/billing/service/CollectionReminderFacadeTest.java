@@ -101,7 +101,7 @@ class CollectionReminderFacadeTest {
     @Test
     void onlyTheOfferedDaysAreAccepted() {
         var e = assertThrows(ServiceException.class, () -> facade.updateSchedule(10, List.of(0, 4), TOKEN));
-        assertEquals("days: Valor no permitido. Valores: -3, 0, 3, 7, 15, 30", e.getMessage());
+        assertEquals("days: valueNotAllowedList(values=-3, 0, 3, 7, 15, 30)", e.getMessage());
         verifyNoInteractions(settings);
     }
 

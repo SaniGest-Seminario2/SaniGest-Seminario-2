@@ -41,9 +41,9 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/warehouses")
 public class WarehouseGatewayController {
 
-    static final String LISTED_MESSAGE = "Almacenes obtenidos";
-    static final String CREATED_MESSAGE = "Almacén registrado correctamente";
-    static final String UPDATED_MESSAGE = "Almacén actualizado correctamente";
+    static final String LISTED_MESSAGE = "Warehouses retrieved";
+    static final String CREATED_MESSAGE = "Warehouse created";
+    static final String UPDATED_MESSAGE = "Warehouse updated";
     static final Set<String> CREATE_PROPERTIES = Set.of("code", "name", "address");
     static final Set<String> UPDATE_PROPERTIES = Set.of("code", "name", "address", "active", "isDefault", "version");
 
@@ -136,7 +136,7 @@ public class WarehouseGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

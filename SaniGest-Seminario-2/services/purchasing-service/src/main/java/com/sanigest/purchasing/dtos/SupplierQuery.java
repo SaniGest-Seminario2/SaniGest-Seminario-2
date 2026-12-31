@@ -14,18 +14,18 @@ import jakarta.validation.constraints.Size;
  * phone number or a document: {@code toString()} does not include it.
  */
 public record SupplierQuery(
-    @Positive(message = "Debe ser un identificador positivo")
+    @Positive(message = "positiveId")
     long companyId,
 
-    @Min(value = 0, message = "Debe ser mayor o igual que 0")
+    @Min(value = 0, message = "atLeast(min=0)")
     int page,
 
-    @Min(value = 1, message = "Debe estar entre 1 y " + SupplierQuery.MAX_SIZE)
-    @Max(value = MAX_SIZE, message = "Debe estar entre 1 y " + SupplierQuery.MAX_SIZE)
+    @Min(value = 1, message = "between(min=1|max=" + SupplierQuery.MAX_SIZE + ")")
+    @Max(value = MAX_SIZE, message = "between(min=1|max=" + SupplierQuery.MAX_SIZE + ")")
     int size,
 
     @NotNull
-    @Size(max = MAX_TEXT, message = "No debe superar " + SupplierQuery.MAX_TEXT + " caracteres")
+    @Size(max = MAX_TEXT, message = "maxCharactersExceeded(max=" + SupplierQuery.MAX_TEXT + ")")
     String text,
 
     SupplierStatus status,

@@ -38,8 +38,8 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}")
 public class SaleGatewayController {
 
-    static final String LISTED_MESSAGE = "Ventas obtenidas";
-    static final String READ_MESSAGE = "Venta obtenida";
+    static final String LISTED_MESSAGE = "Sales retrieved";
+    static final String READ_MESSAGE = "Sale retrieved";
     static final int MAX_QUERY_LENGTH = 100;
 
     private final SaleServiceClient client;
@@ -74,7 +74,7 @@ public class SaleGatewayController {
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+            shape.add("search: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         var request = ListSalesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))

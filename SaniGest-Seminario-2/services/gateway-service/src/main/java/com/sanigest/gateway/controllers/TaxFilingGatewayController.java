@@ -54,11 +54,11 @@ public class TaxFilingGatewayController {
         if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
         var shape = new RequestShape();
         long id = shape.companyId(companyId);
-        if (month == null || month.isBlank()) shape.add("month: Es obligatorio");
+        if (month == null || month.isBlank()) shape.add("month: required");
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         var request = GetTaxFilingsRequest.newBuilder().setCompanyId(id).setMonth(month.strip()).build();
         return unary("GetTaxFilings", observer -> client.getTaxFilings(request, authorization, observer),
-            HttpStatus.OK, "Declaraciones presentadas obtenidas", TaxFilingRestMapper::filings);
+            HttpStatus.OK, "Filed returns retrieved", TaxFilingRestMapper::filings);
     }
 
     /** Body: {@code {month, form, filedOn}}. */
@@ -79,7 +79,7 @@ public class TaxFilingGatewayController {
             var request = MarkTaxFilingRequest.newBuilder().setCompanyId(id).setMonth(month).setForm(form)
                 .setFiledOn(filedOn).build();
             return unary("MarkTaxFiling", observer -> client.markTaxFiling(request, authorization, observer),
-                HttpStatus.OK, "Declaración marcada como presentada", TaxFilingRestMapper::filings);
+                HttpStatus.OK, "Return marked as filed", TaxFilingRestMapper::filings);
         });
     }
 
@@ -99,7 +99,7 @@ public class TaxFilingGatewayController {
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             var request = UndoTaxFilingRequest.newBuilder().setCompanyId(id).setMonth(month).setForm(form).build();
             return unary("UndoTaxFiling", observer -> client.undoTaxFiling(request, authorization, observer),
-                HttpStatus.OK, "Marca de presentado quitada", TaxFilingRestMapper::filings);
+                HttpStatus.OK, "Filed mark removed", TaxFilingRestMapper::filings);
         });
     }
 }

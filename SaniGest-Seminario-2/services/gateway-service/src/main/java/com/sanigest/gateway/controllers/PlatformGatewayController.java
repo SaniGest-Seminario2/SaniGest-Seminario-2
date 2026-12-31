@@ -77,7 +77,7 @@ public class PlatformGatewayController {
         }
         return unary("GetPlatformSummary",
             observer -> client.getPlatformSummary(GetPlatformSummaryRequest.getDefaultInstance(), authorization, observer),
-            HttpStatus.OK, "Resumen obtenido", PlatformRestMapper::summary);
+            HttpStatus.OK, "Summary retrieved", PlatformRestMapper::summary);
     }
 
     /** Filters: {@code q}, {@code status}, {@code plan} and {@code situation}; the service validates their values. */
@@ -96,7 +96,7 @@ public class PlatformGatewayController {
         }
         var shape = new RequestShape();
         if (q.strip().length() > MAX_QUERY_LENGTH) {
-            shape.add("q: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+            shape.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         var request = ListPlatformCompaniesRequest.newBuilder().setPage(page(shape, page)).setSize(size(shape, size))
             .setQuery(q.strip()).setStatus(status).setPlan(plan).setSituation(situation).build();
@@ -105,7 +105,7 @@ public class PlatformGatewayController {
         }
         return withInvoices(GatewayGrpcCalls.<ListPlatformCompaniesResponse>unary("ListPlatformCompanies",
                 observer -> client.listPlatformCompanies(request, authorization, observer), HttpStatus.OK,
-                "Empresas obtenidas", r -> r),
+                "Companies retrieved", r -> r),
             ListPlatformCompaniesResponse.class,
             r -> r.getCompaniesList().stream().map(PlatformCompany::getCompanyId).toList(), authorization,
             PlatformRestMapper::companies);
@@ -131,7 +131,7 @@ public class PlatformGatewayController {
             var request = OpenPlatformCompanyRequest.newBuilder().setCompanyId(id).setReason(reason).build();
             return withInvoices(GatewayGrpcCalls.<PlatformCompanyDetailResponse>unary("OpenPlatformCompany",
                     observer -> client.openPlatformCompany(request, authorization, observer), HttpStatus.OK,
-                    "Empresa obtenida", r -> r),
+                    "Company retrieved", r -> r),
                 PlatformCompanyDetailResponse.class, r -> List.of(id), authorization, PlatformRestMapper::detail);
         });
     }
@@ -143,7 +143,7 @@ public class PlatformGatewayController {
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
         return change(companyId, authorization, body, "complimentary", RequestShape::requiredBoolean,
-            "SetComplimentaryPlan", "Plan actualizado", (id, complimentary, reason, observer) -> client.setComplimentaryPlan(
+            "SetComplimentaryPlan", "Plan updated", (id, complimentary, reason, observer) -> client.setComplimentaryPlan(
                 SetComplimentaryPlanRequest.newBuilder().setCompanyId(id).setComplimentary(complimentary).setReason(reason)
                     .build(), authorization, observer));
     }
@@ -155,7 +155,7 @@ public class PlatformGatewayController {
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
         return change(companyId, authorization, body, "endsOn", RequestShape::requiredText,
-            "ExtendTrial", "Prueba extendida", (id, endsOn, reason, observer) -> client.extendTrial(
+            "ExtendTrial", "Trial extended", (id, endsOn, reason, observer) -> client.extendTrial(
                 ExtendTrialRequest.newBuilder().setCompanyId(id).setEndsOn(endsOn).setReason(reason).build(),
                 authorization, observer));
     }
@@ -167,7 +167,7 @@ public class PlatformGatewayController {
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
         return change(companyId, authorization, body, "suspended", RequestShape::requiredBoolean,
-            "SetCompanySuspension", "Empresa actualizada", (id, suspended, reason, observer) -> client.setCompanySuspension(
+            "SetCompanySuspension", "Company updated", (id, suspended, reason, observer) -> client.setCompanySuspension(
                 SetCompanySuspensionRequest.newBuilder().setCompanyId(id).setSuspended(suspended).setReason(reason).build(),
                 authorization, observer));
     }
@@ -220,7 +220,7 @@ public class PlatformGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("ListPlatformPayments", observer -> client.listPlatformPayments(request, authorization, observer),
-            HttpStatus.OK, "Cobros obtenidos", PlatformRestMapper::payments);
+            HttpStatus.OK, "Charges retrieved", PlatformRestMapper::payments);
     }
 
     @GetMapping("/accesses")
@@ -238,7 +238,7 @@ public class PlatformGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("ListPlatformAccesses", observer -> client.listPlatformAccesses(request, authorization, observer),
-            HttpStatus.OK, "Registro obtenido", PlatformRestMapper::accesses);
+            HttpStatus.OK, "Log retrieved", PlatformRestMapper::accesses);
     }
 
     /** Completes a successful Company Service response with the month's invoices; an error passes through as is. */

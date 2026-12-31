@@ -38,9 +38,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReceptionService {
 
     /** Same message if it does not exist, if it belongs to another company, if it is a draft, an expense or an asset, or if the id is not a UUID. */
-    public static final String NOT_FOUND = "La compra no existe en la empresa o no admite recepciones";
-    static final String ALREADY_COMPLETE = "La mercancía de la compra ya se recibió completa";
-    static final String VERSION_CONFLICT = "La compra cambió; revisa lo pendiente antes de registrar la recepción";
+    public static final String NOT_FOUND = "The purchase does not exist in the company or does not take receptions";
+    static final String ALREADY_COMPLETE = "The goods of the purchase were already received in full";
+    static final String VERSION_CONFLICT = "The purchase changed";
 
     private final PurchaseRepository purchases;
     private final PurchaseReceptionRepository receptions;
@@ -124,8 +124,8 @@ public class ReceptionService {
             if (product == null) {
                 errors.reject("lines[" + i + "].productId", ReceptionPolicy.NOT_IN_PURCHASE);
             } else if (line.quantity().compareTo(product.pending()) > 0) {
-                errors.reject("lines[" + i + "].quantity", ReceptionPolicy.OVER_PENDING
-                    + (product.pending().signum() == 0 ? "0" : product.pending().stripTrailingZeros().toPlainString()));
+                errors.reject("lines[" + i + "].quantity", ReceptionPolicy.OVER_PENDING.formatted(
+                    product.pending().signum() == 0 ? "0" : product.pending().stripTrailingZeros().toPlainString()));
             } else {
                 lines.add(new PurchaseReceptionLine(line.productId(), product.productName(), line.quantity()));
             }

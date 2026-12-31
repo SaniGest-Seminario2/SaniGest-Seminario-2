@@ -19,12 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class WarehouseService {
 
-    public static final String NOT_FOUND = "El almacén no existe en la empresa";
-    static final String FOREIGN = "warehouseId: El almacén no existe en la empresa";
-    static final String INACTIVE = "warehouseId: El almacén está inactivo";
-    static final String DUPLICATE_CODE = "code: Ya existe un almacén con ese código en la empresa";
-    static final String DUPLICATE_NAME = "name: Ya existe un almacén con ese nombre en la empresa";
-    static final String VERSION_CONFLICT = "El almacén fue modificado por otro usuario; recárgalo antes de guardar";
+    public static final String NOT_FOUND = "warehouseNotFound";
+    static final String FOREIGN = "warehouseId: warehouseNotFound";
+    static final String INACTIVE = "warehouseId: warehouseInactive";
+    static final String DUPLICATE_CODE = "code: warehouseCodeTaken";
+    static final String DUPLICATE_NAME = "name: warehouseNameTaken";
+    static final String VERSION_CONFLICT = "The warehouse was changed by another user";
 
     private final Warehouses warehouses;
 

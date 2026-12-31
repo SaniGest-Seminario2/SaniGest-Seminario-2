@@ -22,55 +22,55 @@ import jakarta.validation.constraints.Size;
  * Optional texts already arrive as {@code null} when they are empty.
  */
 public record CreateCustomerCommand(
-    @Positive(message = "Debe ser un identificador positivo")
+    @Positive(message = "positiveId")
     long companyId,
 
-    @NotNull(message = "Es obligatorio")
+    @NotNull(message = "required")
     CustomerType customerType,
 
-    @NotBlank(message = "Es obligatorio")
-    @Size(max = 200, message = "Debe tener como máximo 200 caracteres")
+    @NotBlank(message = "required")
+    @Size(max = 200, message = "maxCharacters(max=200)")
     String fullName,
 
-    @Size(max = 20, message = "Debe tener como máximo 20 caracteres")
+    @Size(max = 20, message = "maxCharacters(max=20)")
     String taxId,
 
     @Pattern(regexp = DominicanPhone.PATTERN, message = DominicanPhone.MESSAGE)
     String primaryPhone,
 
-    @Size(max = 254, message = "Debe tener como máximo 254 caracteres")
+    @Size(max = 254, message = "maxCharacters(max=254)")
     @ValidEmail
     String email,
 
     @Pattern(regexp = DominicanPhone.PATTERN, message = DominicanPhone.MESSAGE)
     String secondaryPhone,
 
-    @Size(max = 300, message = "Debe tener como máximo 300 caracteres")
+    @Size(max = 300, message = "maxCharacters(max=300)")
     String address,
 
-    @Size(max = 100, message = "Debe tener como máximo 100 caracteres")
+    @Size(max = 100, message = "maxCharacters(max=100)")
     String province,
 
-    @Size(max = 100, message = "Debe tener como máximo 100 caracteres")
+    @Size(max = 100, message = "maxCharacters(max=100)")
     String municipality,
 
-    @NotBlank(message = "Es obligatorio")
-    @Size(max = 100, message = "Debe tener como máximo 100 caracteres")
+    @NotBlank(message = "required")
+    @Size(max = 100, message = "maxCharacters(max=100)")
     String country,
 
-    @NotNull(message = "Es obligatorio")
+    @NotNull(message = "required")
     FiscalReceiptType fiscalReceiptType,
 
-    @NotNull(message = "Es obligatorio")
+    @NotNull(message = "required")
     PaymentTerm paymentTerm,
 
-    @NotNull(message = "Es obligatorio")
+    @NotNull(message = "required")
     CustomerCategory category,
 
-    @NotNull(message = "Es obligatorio")
+    @NotNull(message = "required")
     CustomerStatus status,
 
-    @Size(max = 1000, message = "Debe tener como máximo 1000 caracteres")
+    @Size(max = 1000, message = "maxCharacters(max=1000)")
     String notes
 ) {
     public static final String DEFAULT_COUNTRY = "República Dominicana";

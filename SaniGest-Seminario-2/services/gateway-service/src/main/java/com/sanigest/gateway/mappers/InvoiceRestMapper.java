@@ -265,6 +265,6 @@ public final class InvoiceRestMapper {
     }
 
     private static StatusRuntimeException unexpected() {
-        return Status.INTERNAL.withDescription("Respuesta de Billing Service no reconocida").asRuntimeException();
+        return Status.INTERNAL.withDescription("Unrecognized response from Billing Service").asRuntimeException();
     }
 }

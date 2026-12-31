@@ -41,8 +41,8 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/settings")
 public class CompanySettingsGatewayController {
 
-    static final String READ_MESSAGE = "Configuración obtenida";
-    static final String UPDATED_MESSAGE = "Configuración actualizada";
+    static final String READ_MESSAGE = "Settings retrieved";
+    static final String UPDATED_MESSAGE = "Settings updated";
 
     private final CompanyServiceClient client;
 
@@ -93,7 +93,7 @@ public class CompanySettingsGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

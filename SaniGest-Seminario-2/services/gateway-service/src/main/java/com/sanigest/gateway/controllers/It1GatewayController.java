@@ -56,7 +56,7 @@ public class It1GatewayController {
         var request = SalesTaxReportRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setMonth(month(shape, month)).build();
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         return unary("GetSalesIt1", observer -> billing.getSalesIt1(request, authorization, observer), HttpStatus.OK,
-            "Ventas del IT-1 obtenidas", It1RestMapper::sales);
+            "IT-1 sales retrieved", It1RestMapper::sales);
     }
 
     @GetMapping("/purchases")
@@ -69,7 +69,7 @@ public class It1GatewayController {
         var request = Purchases606Request.newBuilder().setCompanyId(shape.companyId(companyId)).setMonth(month(shape, month)).build();
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         return unary("GetPurchasesIt1", observer -> purchasing.getPurchasesIt1(request, authorization, observer), HttpStatus.OK,
-            "Compras del IT-1 obtenidas", It1RestMapper::purchases);
+            "IT-1 purchases retrieved", It1RestMapper::purchases);
     }
 
     /** Replaces what was saved for that month. */
@@ -84,11 +84,11 @@ public class It1GatewayController {
             .setDraft(It1RestMapper.toProto(body)).build();
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         return unary("SaveIt1Draft", observer -> billing.saveIt1Draft(request, authorization, observer), HttpStatus.OK,
-            "Borrador del IT-1 guardado", It1RestMapper::draft);
+            "IT-1 draft saved", It1RestMapper::draft);
     }
 
     private static String month(RequestShape shape, String month) {
-        if (month == null || month.isBlank()) shape.add("month: Es obligatorio");
+        if (month == null || month.isBlank()) shape.add("month: required");
         return month == null ? "" : month.strip();
     }
 }

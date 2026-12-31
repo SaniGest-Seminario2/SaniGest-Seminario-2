@@ -190,8 +190,8 @@ class WarehouseServiceIntegrationTest {
     void theDefaultWarehouseMovesButIsNeverMissing() {
         var b = create("ALM-02", "Sucursal");
         assertNull(a.name());
-        assertRejected("isDefault: Marca otro almacén como principal", () -> save(a, "ALM-01", null, true, false));
-        assertRejected("active: El almacén principal no se puede desactivar", () -> save(a, "ALM-01", null, false, true));
+        assertRejected("isDefault: warehouseDefaultRequired", () -> save(a, "ALM-01", null, true, false));
+        assertRejected("active: warehouseDefaultInactive", () -> save(a, "ALM-01", null, false, true));
 
         save(b, "ALM-02", "Sucursal", true, true);
         assertEquals(List.of(b.id(), a.id()), warehouses.list(10).stream().map(Warehouse::id).toList());
@@ -204,7 +204,7 @@ class WarehouseServiceIntegrationTest {
     void aWarehouseInUseCannotBeDeactivated() {
         var b = create("ALM-02", "Sucursal");
         count(b.id(), "0", "2");
-        String inUse = "active: No se puede desactivar mientras tenga existencias o facturas en proceso";
+        String inUse = "active: warehouseInUse";
         assertRejected(inUse, () -> save(b, "ALM-02", "Sucursal", false, false));
 
         UUID invoice = UUID.randomUUID();
@@ -226,7 +226,7 @@ class WarehouseServiceIntegrationTest {
         warehouses.create(new SaveWarehouseCommand(20, "ALM-02", "Sucursal", null, true, false));
         assertEquals(2, warehouses.list(20).size());
         var renamed = save(a, "ALM-01", "Central", true, true);
-        assertRejected("name: Es obligatorio", () -> save(renamed, "ALM-01", null, true, true));
+        assertRejected("name: required", () -> save(renamed, "ALM-01", null, true, true));
     }
 
     @Test

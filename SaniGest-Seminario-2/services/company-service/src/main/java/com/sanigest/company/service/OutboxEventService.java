@@ -55,7 +55,7 @@ public class OutboxEventService {
         try {
             json = serializer.toJson(message.payload());
         } catch (OutboxSerializationException e) {
-            throw new ServiceException(ErrorCode.INTERNAL, "No se pudo registrar el evento");
+            throw new ServiceException(ErrorCode.INTERNAL, "The event could not be recorded");
         }
         var event = new OutboxEvent(message.eventId(), message.aggregateType(), message.aggregateId(),
             message.eventType(), message.eventVersion(), message.topic(), message.partitionKey(), json, clock.instant());

@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReconciliationFacade {
 
-    static final String NOT_IN_PLAN = "plan: La conciliación bancaria está incluida en el plan Pro";
+    static final String NOT_IN_PLAN = "plan: reconciliationNotInPlan";
     private static final String READ = BillingPermission.FINANCE_READ.name();
     private static final String MANAGE = BillingPermission.FINANCE_MANAGE.name();
 

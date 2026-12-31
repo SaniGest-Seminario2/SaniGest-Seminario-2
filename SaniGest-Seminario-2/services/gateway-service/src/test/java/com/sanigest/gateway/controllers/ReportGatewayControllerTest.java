@@ -93,7 +93,7 @@ class ReportGatewayControllerTest {
     @Test
     void theIncomeStatementAddsOnlyManualOperatingMovements() {
         get("income-statement" + RANGE).expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Estado de resultados obtenido")
+            .jsonPath("$.message").isEqualTo("Income statement retrieved")
             .jsonPath("$.data.range.to").isEqualTo("2026-12-31")
             .jsonPath("$.data.netSales").isEqualTo("6900.00")
             .jsonPath("$.data.costOfSales").isEqualTo("450.00")
@@ -116,7 +116,7 @@ class ReportGatewayControllerTest {
     @Test
     void theCashFlowTotalsEachActivity() {
         get("cash-flow" + RANGE).expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Flujo de efectivo obtenido")
+            .jsonPath("$.message").isEqualTo("Cash flow retrieved")
             .jsonPath("$.data.range.from").isEqualTo("2026-12-01")
             .jsonPath("$.data.operating.income.length()").isEqualTo(2)
             .jsonPath("$.data.operating.totalIncome").isEqualTo("305.00")
@@ -163,9 +163,9 @@ class ReportGatewayControllerTest {
         get("cash-flow" + RANGE).expectStatus().isForbidden();
 
         flows.clear();
-        analyticsFails.set(Status.INVALID_ARGUMENT.withDescription("El rango no puede superar 366 días"));
+        analyticsFails.set(Status.INVALID_ARGUMENT.withDescription("rangeTooLong(days=366)"));
         get("income-statement" + RANGE).expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("El rango no puede superar 366 días");
+            .jsonPath("$.data").isEqualTo("The range can’t be longer than 366 days");
         assertTrue(flows.isEmpty());
     }
 

@@ -44,9 +44,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class PayableService {
 
     /** Same message if it does not exist, if it belongs to another company, if it is a draft or cash, or if the id is not a UUID. */
-    public static final String NOT_FOUND = "La cuenta por pagar no existe en la empresa";
-    static final String ALREADY_PAID = "La compra ya está pagada";
-    static final String VERSION_CONFLICT = "La compra cambió; revisa el saldo antes de registrar el pago";
+    public static final String NOT_FOUND = "The payable does not exist in the company";
+    static final String ALREADY_PAID = "The purchase is already paid";
+    static final String VERSION_CONFLICT = "The purchase changed";
 
     private final PurchaseRepository purchases;
     private final SupplierPaymentRepository payments;

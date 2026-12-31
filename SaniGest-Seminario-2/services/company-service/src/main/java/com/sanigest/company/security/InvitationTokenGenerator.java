@@ -65,7 +65,7 @@ public class InvitationTokenGenerator {
      */
     public String hash(String rawToken) {
         if (!isWellFormedToken(rawToken)) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "El token de invitación es inválido");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "invalidInvitationToken");
         }
         return HEX.formatHex(digest(rawToken));
     }

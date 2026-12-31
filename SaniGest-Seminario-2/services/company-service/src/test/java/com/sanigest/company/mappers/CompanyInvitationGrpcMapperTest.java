@@ -65,7 +65,7 @@ class CompanyInvitationGrpcMapperTest {
     @Test
     void rejectsUnspecifiedRole() {
         var error = invalid(CreateInvitationRequest.newBuilder().setCompanyId(1).setEmail("a@example.com").build());
-        assertTrue(error.getMessage().contains("role: Es obligatorio"), error.getMessage());
+        assertTrue(error.getMessage().contains("role: required"), error.getMessage());
     }
 
     @Test
@@ -74,7 +74,7 @@ class CompanyInvitationGrpcMapperTest {
         assertEquals(com.sanigest.contract.company.v1.CompanyRole.UNRECOGNIZED, request.getRole());
 
         var error = invalid(request);
-        assertTrue(error.getMessage().contains("role: valor inválido"), error.getMessage());
+        assertTrue(error.getMessage().contains("role: invalidValue"), error.getMessage());
         assertThrows(IllegalArgumentException.class,
             () -> CompanyInvitationGrpcMapper.toDomain(com.sanigest.contract.company.v1.CompanyRole.UNRECOGNIZED));
     }
@@ -104,7 +104,7 @@ class CompanyInvitationGrpcMapperTest {
     @Test
     void reportsAllProblemsAtOnce() {
         var error = invalid(CreateInvitationRequest.getDefaultInstance());
-        assertEquals("companyId: Debe ser un identificador positivo; email: Es obligatorio; role: Es obligatorio",
+        assertEquals("companyId: positiveId; email: required; role: required",
             error.getMessage());
     }
 

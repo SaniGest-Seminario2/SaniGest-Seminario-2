@@ -118,7 +118,7 @@ class PurchaseGatewayControllerTest {
         post(purchaseBody(), KEY)
             .expectStatus().isCreated()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Operación guardada correctamente")
+            .jsonPath("$.message").isEqualTo("Operation saved")
             .jsonPath("$.data.number").isEqualTo("CMP-000001")
             .jsonPath("$.data.type").isEqualTo("PURCHASE")
             .jsonPath("$.data.paymentStatus").isEqualTo("PENDING")
@@ -161,7 +161,7 @@ class PurchaseGatewayControllerTest {
             "lines", List.of(Map.of("productId", PRODUCT, "quantity", "0.5"))));
         reception(body, KEY).expectStatus().isCreated()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Recepción registrada correctamente")
+            .jsonPath("$.message").isEqualTo("Reception recorded")
             .jsonPath("$.data.reception.lines[0].quantity").isEqualTo("0.5")
             .jsonPath("$.data.purchase.receptionStatus").isEqualTo("PARTIAL");
         var request = received.getFirst();
@@ -179,11 +179,10 @@ class PurchaseGatewayControllerTest {
         body.remove("warehouseId");
 
         reception(body, null).expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Es obligatorio");
+            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Required");
         body.put("lines", List.of(Map.of("productId", PRODUCT, "quantity", 1, "unitCost", "5.00")));
         reception(body, KEY).expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("lines[0].unitCost: campo no permitido; "
-                + "lines[0].quantity: Debe ser texto");
+            .expectBody().jsonPath("$.data").isEqualTo("lines[0].unitCost: Field not allowed; lines[0].quantity: Must be text");
         assertEquals(2, received.size());
     }
 
@@ -208,7 +207,7 @@ class PurchaseGatewayControllerTest {
             "returned", List.of(Map.of("productId", PRODUCT, "quantity", "0.5"))));
         note(body, KEY).expectStatus().isCreated()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Nota registrada correctamente")
+            .jsonPath("$.message").isEqualTo("Note recorded")
             .jsonPath("$.data.number").isEqualTo("NPR-000001")
             .jsonPath("$.data.kind").isEqualTo("CREDIT")
             .jsonPath("$.data.paymentMethod").doesNotExist()
@@ -222,7 +221,7 @@ class PurchaseGatewayControllerTest {
         assertEquals(PRODUCT, request.getReturned(0).getProductId());
 
         note(body, null).expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Es obligatorio");
+            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Required");
         body.put("warehouseId", PRODUCT);
         body.put("taxes", Map.of("legalTip", "5.00"));
         note(body, KEY).expectStatus().isCreated().expectBody()
@@ -233,12 +232,12 @@ class PurchaseGatewayControllerTest {
         assertEquals("", noted.getLast().getTaxes().getOtherTaxes());
         body.put("taxes", Map.of("itbisToCost", "1.00"));
         note(body, KEY).expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("taxes.itbisToCost: campo no permitido");
+            .expectBody().jsonPath("$.data").isEqualTo("taxes.itbisToCost: Field not allowed");
         body.remove("taxes");
         body.put("kind", "REFUND");
         body.put("total", "59.00");
         note(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
-            .isEqualTo("total: campo no permitido; kind: Valor no permitido. Valores: CREDIT, DEBIT");
+            .isEqualTo("total: Field not allowed; kind: Value not allowed. Values: CREDIT, DEBIT");
         assertEquals(2, noted.size());
     }
 
@@ -256,9 +255,9 @@ class PurchaseGatewayControllerTest {
     @Test
     void idempotencyKeyIsRequiredAndMustBeAUuid() {
         post(purchaseBody(), null).expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Es obligatorio");
+            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Required");
         post(purchaseBody(), "abc").expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Debe ser un UUID válido");
+            .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Must be a valid UUID");
         assertTrue(created.isEmpty());
     }
 
@@ -270,9 +269,7 @@ class PurchaseGatewayControllerTest {
         body.put("servicesAmount", "10.00");
         body.put("lines", List.of(Map.of("description", "Escritorio", "quantity", 2), "no-es-objeto"));
         post(body, KEY).expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("assetCategory: campo no permitido; "
-                + "expense: campo no permitido; servicesAmount: campo no permitido; lines[1]: Debe ser un objeto; "
-                + "lines[0].description: campo no permitido; lines[0].quantity: Debe ser texto");
+            .expectBody().jsonPath("$.data").isEqualTo("assetCategory: Field not allowed; expense: Field not allowed; servicesAmount: Field not allowed; lines[1]: Must be an object; lines[0].description: Field not allowed; lines[0].quantity: Must be text");
         assertTrue(created.isEmpty());
     }
 
@@ -309,13 +306,13 @@ class PurchaseGatewayControllerTest {
 
         body.put("taxes", Map.of("legalTip", 10, "tip", "1"));
         post(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
-            .isEqualTo("taxes.tip: campo no permitido; taxes.legalTip: Debe ser texto");
+            .isEqualTo("taxes.tip: Field not allowed; taxes.legalTip: Must be text");
         body.remove("taxes");
 
         body.put("expense", Map.of("category", "LUZ"));
         post(body, KEY).expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").value(details ->
-                assertTrue(details.toString().startsWith("expense.category: Valor no permitido")));
+                assertTrue(details.toString().startsWith("expense.category: Value not allowed")));
     }
 
     @Test
@@ -343,8 +340,7 @@ class PurchaseGatewayControllerTest {
     void invalidListFiltersAreRejected() {
         web.get().uri("/companies/10/purchases?type=OTRO&sort=-number").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("type: Valor no permitido. Valores: PURCHASE, EXPENSE, ASSET; "
-                + "sort: Valor no permitido. Valores: -documentDate, documentDate");
+            .expectBody().jsonPath("$.data").isEqualTo("type: Value not allowed. Values: PURCHASE, EXPENSE, ASSET; sort: Value not allowed. Values: -documentDate, documentDate");
         assertTrue(listed.isEmpty());
     }
 
@@ -354,7 +350,7 @@ class PurchaseGatewayControllerTest {
         web.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
             .expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("version: Es obligatorio");
+            .expectBody().jsonPath("$.data").isEqualTo("version: Required");
 
         body.put("version", 3);
         web.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
@@ -363,7 +359,7 @@ class PurchaseGatewayControllerTest {
         assertEquals(3, updated.getFirst().getVersion());
         assertEquals(ID, updated.getFirst().getPurchaseId());
 
-        failWith.set(Status.ALREADY_EXISTS.withDescription("El registro ya fue registrado y no se puede editar"));
+        failWith.set(Status.ALREADY_EXISTS.withDescription("The record is already registered and cannot be edited"));
         web.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
             .expectStatus().isEqualTo(409);
@@ -371,9 +367,9 @@ class PurchaseGatewayControllerTest {
 
     @Test
     void serviceValidationErrorsAreA400WithDetails() {
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("lines[0].productId: El producto no existe en la empresa"));
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("lines[0].productId: productNotFound"));
         post(purchaseBody(), KEY).expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("lines[0].productId: El producto no existe en la empresa");
+            .expectBody().jsonPath("$.data").isEqualTo("lines[0].productId: The product doesn’t exist in the company");
     }
 
     private final class Backend extends PurchaseServiceGrpc.PurchaseServiceImplBase {

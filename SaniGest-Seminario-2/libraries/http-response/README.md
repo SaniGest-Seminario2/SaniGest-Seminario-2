@@ -1,28 +1,40 @@
 # HTTP response
 
-`ApiResponse<T>` define el formato compartido `success`, `message`, `data` y, en los errores, `errors` sin depender de Spring. Use `ApiResponse.success(message, data)` para respuestas exitosas y `ApiResponse.error(message, data)` para errores; el servicio sigue definiendo el código HTTP.
+`ApiResponse<T>` is the format of every response of the gateway: `success`, `message`, `data` and, in errors, `errors`. It does not depend on Spring. Use `ApiResponse.success(message, data)` and `ApiResponse.error(message, data)`; the service decides the HTTP status.
 
-Antes de compilar un servicio localmente, instale la librería desde este directorio con `mvn install`. Para usarla en otro servicio, agregue la dependencia Maven `com.sanigest:http-response:0.1.0-SNAPSHOT` y asegúrese de instalarla también en su proceso de construcción.
+`message` and `data` are technical texts in English. What a person reads comes from the application, in their language.
 
-## Códigos de error
+## Error codes
 
-Los servicios lanzan el mensaje en español y la aplicación lo muestra en el idioma del usuario. `ApiResponse.error` busca cada mensaje en `src/main/resources/error-messages.properties` y añade su código y sus datos, además del texto de siempre en `data`:
+The services never throw a text for the user: they throw a **code** with its data. `ApiResponse.error` separates them, and the application shows the text of its language file.
+
+```java
+errors.reject("name", "required");
+errors.reject("notes", "maxCharacters(max=" + MAX_NOTES + ")");
+throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "quantity: between(min=1|max=100)");
+```
 
 ```json
 {
   "success": false,
-  "message": "Error de validación",
-  "data": "name: Debe tener como máximo 150 caracteres",
-  "errors": [{ "field": "name", "code": "maxCharacters", "params": { "max": "150" }, "message": "Debe tener como máximo 150 caracteres" }]
+  "message": "Validation error",
+  "data": "name: Required",
+  "errors": [{ "field": "name", "code": "required", "params": {}, "message": "Required" }]
 }
 ```
 
-Solo hace falta para los errores 400, 415 y 429: los demás no llevan detalle y la aplicación tiene su propio texto.
+Data goes in parentheses as `name=value`, separated by `|`. Several errors are separated by `; `.
 
-### Añadir o cambiar un mensaje
+Only errors 400, 415 and 429 need a code. The others carry no detail: their message is in English, for the log, and the application has its own text for each status.
 
-1. Escribir el mensaje en el servicio, como siempre.
-2. Añadirlo a `error-messages.properties` con un código nuevo, sin el nombre del campo. `{max}` es un dato sin espacios; `{values*}`, uno que puede tenerlos. Si solo cambia la redacción, se cambia el texto y **no** el código.
-3. Añadir el mismo código a `src/shared/i18n/es/server.ts` y `en/server.ts` del frontend.
+### Add an error
 
-Si falta el paso 2 falla `ErrorSourcesTest`, que lee el código de los servicios; si falta el 3, `serverErrors.test.ts` del frontend. De un mensaje sin código la aplicación no muestra el texto: pone uno general en el idioma del usuario.
+1. Throw a new code in the service.
+2. Add it to `src/main/resources/error-messages.properties` with its text in English. `{max}` is a piece of data.
+3. Add the same code to `src/shared/i18n/es/server.ts` and `en/server.ts` in the frontend. The text in `en` is the same as in step 2.
+
+The tests fail if a step is missing: `ErrorSourcesTest` reads the services' code, and `serverErrors.test.ts` compares the frontend with the catalog. `ErrorSourcesTest` also fails if the code contains a text in Spanish.
+
+### Add a language
+
+The backend does not change for errors. Add the language's folder to `src/shared/i18n` in the frontend: it does not compile if a code is missing.

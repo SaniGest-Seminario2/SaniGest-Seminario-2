@@ -46,17 +46,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SupplierNoteService {
 
-    static final String VERSION_CONFLICT = "La operación cambió; revísala antes de registrar la nota";
-    static final String DRAFT = "purchaseId: Un borrador no admite notas";
-    static final String WITHOUT_NCF = "purchaseId: La operación no tiene NCF: no hay comprobante que modificar";
-    static final String DUPLICATE_NCF = "Ya está registrado en la nota ";
-    static final String OVER_TOTAL = "La nota supera lo que queda de la operación: ";
-    static final String OVER_ITBIS = "Supera el ITBIS que queda de la operación: ";
-    static final String OVER_TAX = "Supera lo que queda de este impuesto en la operación: ";
-    static final String MONEY_REQUIRED = "Es obligatorio: la nota mueve dinero";
-    static final String NO_MONEY = "No aplica: la nota solo cambia el saldo pendiente";
-    static final String NOT_RECEIVED = "El producto no se ha recibido en esta compra";
-    static final String OVER_RECEIVED = "Solo se pueden devolver ";
+    static final String VERSION_CONFLICT = "The operation changed";
+    static final String DRAFT = "purchaseId: supplierNoteDraft";
+    static final String WITHOUT_NCF = "purchaseId: supplierNoteWithoutNcf";
+    static final String DUPLICATE_NCF = "ncfRepeatedInNote(number=%s)";
+    static final String OVER_TOTAL = "supplierNoteOverTotal(amount=%s)";
+    static final String OVER_ITBIS = "supplierNoteOverItbis(amount=%s)";
+    static final String OVER_TAX = "supplierNoteOverTax(amount=%s)";
+    static final String MONEY_REQUIRED = "requiredNoteMovesMoney";
+    static final String NO_MONEY = "supplierNoteNoMoney";
+    static final String NOT_RECEIVED = "supplierNoteNotReceived";
+    static final String OVER_RECEIVED = "supplierNoteOverReceived(quantity=%s)";
 
     private final SupplierNoteRepository repository;
     private final PurchaseRepository purchases;
@@ -139,16 +139,16 @@ public class SupplierNoteService {
             errors.reject("noteDate", SupplierPaymentPolicy.DATE_IN_FUTURE);
         }
         repository.findByCompanyIdAndSupplierIdAndNcf(command.companyId(), purchase.getSupplierId(), command.ncf())
-            .ifPresent(other -> errors.reject("ncf", DUPLICATE_NCF + other.getNumber()));
+            .ifPresent(other -> errors.reject("ncf", DUPLICATE_NCF.formatted(other.getNumber())));
         if (command.kind() == SupplierNoteKind.DEBIT) return;
         BigDecimal itbisLeft = SupplierNotePolicy.itbisLeft(purchase, previous);
         if (command.total().compareTo(purchase.getNetTotal()) > 0) {
             errors.reject(command.goodsAmount().signum() > 0 ? "goodsAmount" : "servicesAmount",
-                OVER_TOTAL + purchase.getNetTotal().toPlainString());
+                OVER_TOTAL.formatted(purchase.getNetTotal().toPlainString()));
             return;
         }
         if (command.itbis().compareTo(itbisLeft) > 0) {
-            errors.reject("itbis", OVER_ITBIS + itbisLeft.toPlainString());
+            errors.reject("itbis", OVER_ITBIS.formatted(itbisLeft.toPlainString()));
         }
         var left = previous.stream()
             .map(n -> n.getKind() == SupplierNoteKind.DEBIT ? n.getTaxes() : n.getTaxes().negate())
@@ -159,7 +159,7 @@ public class SupplierNoteService {
     }
 
     private static void checkTax(String field, BigDecimal amount, BigDecimal left, ValidationErrors errors) {
-        if (amount.compareTo(left) > 0) errors.reject("taxes." + field, OVER_TAX + left.toPlainString());
+        if (amount.compareTo(left) > 0) errors.reject("taxes." + field, OVER_TAX.formatted(left.toPlainString()));
     }
 
     /** With money involved it must be said how it moved; without it, it is not accepted. */
@@ -186,7 +186,7 @@ public class SupplierNoteService {
                 errors.reject("returned[" + i + "].productId", NOT_RECEIVED);
             } else if (line.quantity().compareTo(product.quantity()) > 0) {
                 errors.reject("returned[" + i + "].quantity",
-                    OVER_RECEIVED + product.quantity().stripTrailingZeros().toPlainString());
+                    OVER_RECEIVED.formatted(product.quantity().stripTrailingZeros().toPlainString()));
             } else {
                 lines.add(new PurchaseReceptionLine(line.productId(), product.productName(), line.quantity()));
             }

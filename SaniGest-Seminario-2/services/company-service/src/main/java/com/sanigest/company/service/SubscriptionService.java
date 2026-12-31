@@ -45,14 +45,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SubscriptionService {
 
-    static final String ALREADY_ACTIVE = "La empresa ya tiene una suscripción activa";
-    static final String NOT_RENEWABLE = "La suscripción no está activa: elige un plan y paga para reactivarla";
-    static final String CHECKOUT_EXPIRED = "checkoutId: El pago venció; inícielo de nuevo";
-    static final String ASSISTANT_EXHAUSTED = "La empresa ya usó las %d preguntas al asistente que incluye su plan este mes";
-    static final String ASSISTANT_READ_ONLY = "La empresa está en solo lectura: el asistente vuelve al reactivarla";
-    static final String SUSPENDED = "SaniGest suspendió esta empresa: no se puede pagar hasta que la reactive";
-    static final String MESSAGE_LENGTH = "message: Escribe el mensaje, de 10 a 1000 caracteres";
-    static final String SUPPORT_COOLDOWN = "Ya envió un mensaje hace poco: espere unos minutos para enviar otro";
+    static final String ALREADY_ACTIVE = "The company already has an active subscription";
+    static final String NOT_RENEWABLE = "The subscription is not active";
+    static final String CHECKOUT_EXPIRED = "checkoutId: checkoutExpired";
+    static final String ASSISTANT_EXHAUSTED = "assistantExhausted(max=%d)";
+    static final String ASSISTANT_READ_ONLY = "assistantReadOnly";
+    static final String SUSPENDED = "SaniGest suspended this company";
+    static final String MESSAGE_LENGTH = "message: supportMessageLength(min=10|max=1000)";
+    static final String SUPPORT_COOLDOWN = "supportCooldown";
     private static final int MIN_MESSAGE = 10;
     private static final int MAX_MESSAGE = 1000;
     static final Duration SUPPORT_INTERVAL = Duration.ofMinutes(10);
@@ -144,7 +144,7 @@ public class SubscriptionService {
     public SubscriptionCheckout requireCheckout(Long companyId, UUID actorId, UUID checkoutId) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
         var checkout = checkouts.findByIdAndCompanyId(checkoutId, companyId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Pago no encontrado"));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Payment not found"));
         if (!checkout.isCompleted() && !clock.instant().isBefore(checkout.getExpiresAt())) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, CHECKOUT_EXPIRED);
         }
@@ -342,6 +342,6 @@ public class SubscriptionService {
     }
 
     private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, "Suscripción no encontrada");
+        return new ServiceException(ErrorCode.NOT_FOUND, "Subscription not found");
     }
 }

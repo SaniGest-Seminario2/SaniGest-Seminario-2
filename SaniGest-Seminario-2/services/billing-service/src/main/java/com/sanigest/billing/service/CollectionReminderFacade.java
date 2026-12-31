@@ -27,11 +27,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class CollectionReminderFacade {
 
-    static final String NOT_IN_PLAN = "plan: Los recordatorios de cobro por correo son del plan Pro";
-    static final String NO_EMAIL = "customerId: El cliente no tiene correo. Agrégalo en su ficha";
+    static final String NOT_IN_PLAN = "plan: remindersNotInPlan";
+    static final String NO_EMAIL = "customerId: customerWithoutEmail";
 
-    static final String INVALID_DAYS = "days: Valor no permitido. Valores: " + ReminderSettings.ALLOWED_DAYS.stream()
-        .map(String::valueOf).collect(Collectors.joining(", "));
+    static final String INVALID_DAYS = "days: valueNotAllowedList(values=" + ReminderSettings.ALLOWED_DAYS.stream()
+        .map(String::valueOf).collect(Collectors.joining(", ")) + ")";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;

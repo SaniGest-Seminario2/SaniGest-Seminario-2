@@ -86,18 +86,18 @@ public class MovementGrpcMapper {
     public MovementQuery toQuery(ListMovementsRequest r) {
         if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
-        if (r.getPage() < 0 || r.getPage() > MAX_PAGE) errors.reject("page", "Debe estar entre 0 y " + MAX_PAGE);
+        if (r.getPage() < 0 || r.getPage() > MAX_PAGE) errors.reject("page", "between(min=0|max=" + MAX_PAGE + ")");
         int size = r.getSize() == 0 ? DEFAULT_SIZE : r.getSize();
-        if (size < 1 || size > MAX_SIZE) errors.reject("size", "Debe estar entre 1 y " + MAX_SIZE);
+        if (size < 1 || size > MAX_SIZE) errors.reject("size", "between(min=1|max=" + MAX_SIZE + ")");
         String text = r.getQuery().strip();
-        if (text.length() > MAX_QUERY) errors.reject("search", "No debe superar " + MAX_QUERY + " caracteres");
+        if (text.length() > MAX_QUERY) errors.reject("search", "maxCharactersExceeded(max=" + MAX_QUERY + ")");
         String category = blankToNull(r.getCategory());
         if (category != null && category.length() > MovementPolicy.MAX_CATEGORY) {
-            errors.reject("category", "No debe superar " + MovementPolicy.MAX_CATEGORY + " caracteres");
+            errors.reject("category", "maxCharactersExceeded(max=" + MovementPolicy.MAX_CATEGORY + ")");
         }
         LocalDate from = date(r.getFrom(), "from", errors);
         LocalDate to = date(r.getTo(), "to", errors);
-        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "Debe ser anterior o igual a to");
+        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "fromAfterTo");
         var query = new MovementQuery(r.getCompanyId(), r.getPage(), size, text, from, to,
             toDomain(MovementType.class, r.getType(), TYPE, null, "type", errors),
             toDomain(MovementOrigin.class, r.getOrigin(), ORIGIN, null, "origin", errors),
@@ -262,8 +262,8 @@ public class MovementGrpcMapper {
     /** A cash flow belongs to a period: here both dates are required. */
     public BalanceRange toRange(CashFlowRequest r) {
         var errors = new ValidationErrors();
-        if (r.getFrom().isBlank()) errors.reject("from", "Es obligatorio");
-        if (r.getTo().isBlank()) errors.reject("to", "Es obligatorio");
+        if (r.getFrom().isBlank()) errors.reject("from", "required");
+        if (r.getTo().isBlank()) errors.reject("to", "required");
         return range(r.getCompanyId(), r.getFrom(), r.getTo(), errors);
     }
 
@@ -271,7 +271,7 @@ public class MovementGrpcMapper {
         if (companyId <= 0) throw CommonErrors.invalidCompanyId();
         var range = new BalanceRange(companyId, date(from, "from", errors), date(to, "to", errors));
         if (range.from() != null && range.to() != null && range.from().isAfter(range.to())) {
-            errors.reject("from", "Debe ser anterior o igual a to");
+            errors.reject("from", "fromAfterTo");
         }
         throwIfInvalid(errors);
         return range;

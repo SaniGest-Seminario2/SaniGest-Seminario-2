@@ -131,6 +131,6 @@ class SalesTaxReportFacadeTest {
         voids(1, 4_999);
         assertEquals(4_999, facade.exportVoided(10, MONTH, TOKEN).records());
         voids(1, 99_999_999);
-        rejects("month: La DGII admite hasta 4999 registros por envío", () -> facade.exportVoided(10, MONTH, TOKEN));
+        rejects("month: reportTooManyRows(max=4999)", () -> facade.exportVoided(10, MONTH, TOKEN));
     }
 }

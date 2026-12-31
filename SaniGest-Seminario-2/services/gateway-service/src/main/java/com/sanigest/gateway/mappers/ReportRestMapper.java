@@ -78,7 +78,7 @@ public final class ReportRestMapper {
             } && (line.getType() == MovementType.MOVEMENT_TYPE_INCOME
                 || line.getType() == MovementType.MOVEMENT_TYPE_EXPENSE);
             if (!known) {
-                throw Status.INTERNAL.withDescription("Respuesta de Billing Service no reconocida")
+                throw Status.INTERNAL.withDescription("Unrecognized response from Billing Service")
                     .asRuntimeException();
             }
         }

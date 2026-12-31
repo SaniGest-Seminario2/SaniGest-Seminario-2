@@ -38,7 +38,7 @@ class DocumentServicer(document_pb2_grpc.DocumentServiceServicer):
         if size > self._max_data_bytes:
             megabytes = self._max_data_bytes // (1024 * 1024)
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT,
-                                f"El documento supera el máximo de {megabytes} MB de datos")
+                                f"documentTooLarge(max={megabytes})")
         template = _name(pb.DocumentTemplate, request.template, "DOCUMENT_TEMPLATE_")
         output = _name(pb.DocumentFormat, request.format, "DOCUMENT_FORMAT_")
         try:
@@ -48,18 +48,18 @@ class DocumentServicer(document_pb2_grpc.DocumentServiceServicer):
                 Job(Template(template), Format(output), _LANGUAGES[request.language], data))
         except TooManyPages as e:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT,
-                                f"El documento supera el máximo de {e.maximum} páginas")
+                                f"documentTooManyPages(max={e.maximum})")
         except RenderTimeout:
             log.warning("Out of time: company=%s, template=%s, format=%s, data=%s B", request.company_id, template,
                         output, size)
-            await context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "El documento tardó demasiado")
+            await context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "The document took too long")
         except InvalidData as e:
             log.error("Data that the template does not expect: company=%s, template=%s, format=%s: %s",
                       request.company_id, template, output, e)
-            await context.abort(grpc.StatusCode.INTERNAL, "Error interno del servidor")
+            await context.abort(grpc.StatusCode.INTERNAL, "Internal server error")
         except Exception:
             log.exception("Could not render: company=%s, template=%s, format=%s", request.company_id, template, output)
-            await context.abort(grpc.StatusCode.INTERNAL, "Error interno del servidor")
+            await context.abort(grpc.StatusCode.INTERNAL, "Internal server error")
         elapsed = int((time.monotonic() - started) * 1000)
         log.info("Rendered: company=%s, template=%s, format=%s, data=%s B, file=%s B, durationMs=%s",
                  request.company_id, template, output, size, len(file.content), elapsed)

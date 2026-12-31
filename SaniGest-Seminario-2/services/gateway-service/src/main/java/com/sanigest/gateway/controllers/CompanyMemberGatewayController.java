@@ -77,7 +77,7 @@ public class CompanyMemberGatewayController {
         var shape = new RequestShape();
         String text = q == null ? "" : q.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("q: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+            shape.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         var request = ListMembersRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -92,7 +92,7 @@ public class CompanyMemberGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("ListMembers", observer -> client.listMembers(request, authorization, observer),
-            HttpStatus.OK, "Miembros obtenidos", CompanyRestMapper::members);
+            HttpStatus.OK, "Members retrieved", CompanyRestMapper::members);
     }
 
     @GetMapping("/{userId}")
@@ -110,7 +110,7 @@ public class CompanyMemberGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("GetMember", observer -> client.getMember(request, authorization, observer),
-            HttpStatus.OK, "Miembro obtenido", CompanyRestMapper::membership);
+            HttpStatus.OK, "Member retrieved", CompanyRestMapper::membership);
     }
 
     /** Body: {@code {"role": "CASHIER"}}. OWNER is not assigned here (400 from Company Service). */
@@ -136,7 +136,7 @@ public class CompanyMemberGatewayController {
             }
             var request = UpdateMemberRoleRequest.newBuilder().setCompanyId(id).setUserId(target).setRole(role).build();
             return unary("UpdateMemberRole", observer -> client.updateMemberRole(request, authorization, observer),
-                HttpStatus.OK, "Rol actualizado", CompanyRestMapper::membership);
+                HttpStatus.OK, "Role updated", CompanyRestMapper::membership);
         });
     }
 
@@ -145,7 +145,7 @@ public class CompanyMemberGatewayController {
     public Mono<ResponseEntity<ApiResponse<?>>> suspend(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return action("SuspendMember", "Miembro suspendido", companyId, userId, authorization,
+        return action("SuspendMember", "Member suspended", companyId, userId, authorization,
             (request, observer) -> client.suspendMember(request, authorization, observer));
     }
 
@@ -154,7 +154,7 @@ public class CompanyMemberGatewayController {
     public Mono<ResponseEntity<ApiResponse<?>>> reactivate(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return action("ReactivateMember", "Miembro reactivado", companyId, userId, authorization,
+        return action("ReactivateMember", "Member reactivated", companyId, userId, authorization,
             (request, observer) -> client.reactivateMember(request, authorization, observer));
     }
 
@@ -164,14 +164,14 @@ public class CompanyMemberGatewayController {
     public Mono<ResponseEntity<ApiResponse<?>>> remove(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return action("RemoveMember", "Miembro dado de baja", companyId, userId, authorization,
+        return action("RemoveMember", "Member removed", companyId, userId, authorization,
             (request, observer) -> client.removeMember(request, authorization, observer));
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 
     @FunctionalInterface

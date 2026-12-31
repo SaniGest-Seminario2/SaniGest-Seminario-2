@@ -103,12 +103,12 @@ class CompanyGrpcServiceCreateInvitationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "UNAUTHENTICATED,   UNAUTHENTICATED,   Se requiere autenticación",
-        "PERMISSION_DENIED, PERMISSION_DENIED, La cuenta no se encuentra activa",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Debes verificar tu correo electrónico",
-        "NOT_FOUND,         NOT_FOUND,         Perfil de usuario no encontrado",
-        "UNAVAILABLE,       UNAVAILABLE,       El servicio de usuarios no está disponible",
-        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, El servicio de usuarios no respondió a tiempo",
+        "UNAUTHENTICATED,   UNAUTHENTICATED,   Authentication required",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The account is not active",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The email address is not verified",
+        "NOT_FOUND,         NOT_FOUND,         User profile not found",
+        "UNAVAILABLE,       UNAVAILABLE,       The users service is not available",
+        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, The users service did not answer in time",
     })
     void identityErrorsArePreservedAndNothingIsPersisted(ErrorCode code, Status.Code expected, String message) {
         when(resolver.resolve()).thenThrow(new ServiceException(code, message));
@@ -122,11 +122,11 @@ class CompanyGrpcServiceCreateInvitationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "PERMISSION_DENIED, PERMISSION_DENIED, No tienes permisos para realizar esta operación",
-        "PERMISSION_DENIED, PERMISSION_DENIED, No tienes permisos para asignar el rol solicitado",
-        "INVALID_ARGUMENT,  INVALID_ARGUMENT,  El rol OWNER no puede asignarse mediante invitaciones",
-        "INVALID_ARGUMENT,  INVALID_ARGUMENT,  No puede invitarse a sí mismo",
-        "ALREADY_EXISTS,    ALREADY_EXISTS,    Ya existe una invitación pendiente para este correo en la empresa",
+        "PERMISSION_DENIED, PERMISSION_DENIED, No permission for this operation",
+        "PERMISSION_DENIED, PERMISSION_DENIED, No permission to assign the requested role",
+        "INVALID_ARGUMENT,  INVALID_ARGUMENT,  ownerByInvitation",
+        "INVALID_ARGUMENT,  INVALID_ARGUMENT,  selfInvitation",
+        "ALREADY_EXISTS,    ALREADY_EXISTS,    There is already a pending invitation for this email in the company",
     })
     void businessRuleErrorsAreMappedWithoutChange(ErrorCode code, Status.Code expected, String message) {
         when(resolver.resolve()).thenReturn(new CurrentUserIdentity(ACTOR, "owner@example.com", true));
@@ -142,7 +142,7 @@ class CompanyGrpcServiceCreateInvitationTest {
     void ownerRoleReachesTheBusinessRuleWhichRejectsIt() {
         when(resolver.resolve()).thenReturn(new CurrentUserIdentity(ACTOR, "owner@example.com", true));
         when(invitationService.createInvitation(any(), any())).thenThrow(
-            new ServiceException(ErrorCode.INVALID_ARGUMENT, "El rol OWNER no puede asignarse mediante invitaciones"));
+            new ServiceException(ErrorCode.INVALID_ARGUMENT, "ownerByInvitation"));
 
         var error = call(validRequest().toBuilder().setRole(com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_OWNER)
             .build()).error();
@@ -162,7 +162,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         var error = call(validRequest()).error();
 
         assertEquals(Status.Code.INTERNAL, error.getStatus().getCode());
-        assertEquals("Error interno del servidor", error.getStatus().getDescription());
+        assertEquals("Internal server error", error.getStatus().getDescription());
     }
 
     @Test
@@ -174,7 +174,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         var error = call(validRequest()).error();
 
         assertEquals(Status.Code.INTERNAL, error.getStatus().getCode());
-        assertEquals("Error interno del servidor", error.getStatus().getDescription());
+        assertEquals("Internal server error", error.getStatus().getDescription());
     }
 
     @Test

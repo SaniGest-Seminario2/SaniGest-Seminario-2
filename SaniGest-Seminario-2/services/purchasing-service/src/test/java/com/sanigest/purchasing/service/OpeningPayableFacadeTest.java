@@ -84,8 +84,7 @@ class OpeningPayableFacadeTest {
 
     @Test
     void invalidRowsFailBeforeAnyRemoteCall() {
-        assertEquals("rows[0].balance: Debe ser mayor que 0; rows[0].documentDate: Es obligatorio; rows[0].number: Es obligatorio; "
-            + "rows[1].balance: Debe tener como máximo 2 decimales; rows[1].documentDate: No puede ser posterior a hoy",
+        assertEquals("rows[0].balance: greaterThan(min=0); rows[0].documentDate: required; rows[0].number: required; rows[1].balance: maxDecimals(max=2); rows[1].documentDate: dateInFuture",
             rejected(row(null, "", null, "0"), row(null, "F-1", "2027-01-26", "1.001")).getMessage());
         verifyNoInteractions(users, permissions);
     }

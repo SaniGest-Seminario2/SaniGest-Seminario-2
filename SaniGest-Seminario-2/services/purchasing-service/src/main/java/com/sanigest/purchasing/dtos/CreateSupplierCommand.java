@@ -22,43 +22,43 @@ import jakarta.validation.constraints.Size;
  * {@code null} when not reported.
  */
 public record CreateSupplierCommand(
-    @Positive(message = "Debe ser un identificador positivo")
+    @Positive(message = "positiveId")
     long companyId,
 
-    @NotBlank(message = "Es obligatorio")
-    @Size(max = 200, message = "Debe tener como máximo 200 caracteres")
+    @NotBlank(message = "required")
+    @Size(max = 200, message = "maxCharacters(max=200)")
     String name,
 
-    @Size(max = 20, message = "Debe tener como máximo 20 caracteres")
+    @Size(max = 20, message = "maxCharacters(max=20)")
     String taxId,
 
-    @Size(max = 150, message = "Debe tener como máximo 150 caracteres")
+    @Size(max = 150, message = "maxCharacters(max=150)")
     String contactName,
 
     @Pattern(regexp = DominicanPhone.PATTERN, message = DominicanPhone.MESSAGE)
     String phone,
 
-    @Size(max = 254, message = "Debe tener como máximo 254 caracteres")
+    @Size(max = 254, message = "maxCharacters(max=254)")
     @ValidEmail
     String email,
 
-    @Size(max = 300, message = "Debe tener como máximo 300 caracteres")
+    @Size(max = 300, message = "maxCharacters(max=300)")
     String address,
 
-    @NotNull(message = "Es obligatorio")
+    @NotNull(message = "required")
     SupplyType supplyType,
 
     SupplierCategory category,
 
-    @NotNull(message = "Es obligatorio")
+    @NotNull(message = "required")
     SupplierPaymentTerm paymentTerm,
 
     Integer creditTermDays,
 
-    @NotNull(message = "Es obligatorio")
+    @NotNull(message = "required")
     SupplierStatus status,
 
-    @Size(max = 1000, message = "Debe tener como máximo 1000 caracteres")
+    @Size(max = 1000, message = "maxCharacters(max=1000)")
     String notes
 ) {
     /** Copy with the document already normalized by the policy. */

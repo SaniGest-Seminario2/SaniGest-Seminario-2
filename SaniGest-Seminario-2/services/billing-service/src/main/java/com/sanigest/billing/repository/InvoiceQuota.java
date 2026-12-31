@@ -22,8 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class InvoiceQuota {
 
-    static final String EXHAUSTED = "La empresa ya emitió las %d facturas que incluye su plan este mes. Guárdela como "
-        + "borrador y emítala al ampliar el plan o el próximo mes";
+    static final String EXHAUSTED = "invoicesExhausted(max=%d)";
 
     private final EntityManager entityManager;
     private final BusinessCalendar calendar;

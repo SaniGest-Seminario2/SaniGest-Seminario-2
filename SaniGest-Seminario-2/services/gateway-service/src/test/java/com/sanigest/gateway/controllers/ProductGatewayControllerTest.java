@@ -101,7 +101,7 @@ class ProductGatewayControllerTest {
             "initialStock", "3", "minStock", "5", "maxStock", "10", "location", "A1", "mainSupplierId", SUPPLIER_ID));
         send("POST", COLLECTION, body).expectStatus().isCreated().expectBody()
             .jsonPath("$.success").isEqualTo(true)
-            .jsonPath("$.message").isEqualTo("Artículo registrado correctamente")
+            .jsonPath("$.message").isEqualTo("Item created")
             .jsonPath("$.data.id").isEqualTo(PRODUCT_ID)
             .jsonPath("$.data.companyId").isEqualTo(10)
             .jsonPath("$.data.type").isEqualTo("PRODUCT")
@@ -125,7 +125,7 @@ class ProductGatewayControllerTest {
         var row = product();
         row.put("initialStock", "3");
         send("POST", COLLECTION + "/import", Map.of("rows", List.of(row))).expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Importación completada")
+            .jsonPath("$.message").isEqualTo("Import completed")
             .jsonPath("$.data.newCount").isEqualTo(1)
             .jsonPath("$.data.existingRows").isEmpty();
         var request = (ImportProductsRequest) received.get(0);
@@ -134,7 +134,7 @@ class ProductGatewayControllerTest {
 
         row.put("mainSupplierId", SUPPLIER_ID);
         send("POST", COLLECTION + "/import", Map.of("rows", List.of(row))).expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("rows[0].mainSupplierId: campo no permitido");
+            .expectBody().jsonPath("$.data").isEqualTo("rows[0].mainSupplierId: Field not allowed");
     }
 
     @Test
@@ -157,19 +157,14 @@ class ProductGatewayControllerTest {
     @Test
     void rejectsInvalidShapeWithoutCallingTheService() {
         send("POST", "/companies/abc/products", Map.of("version", 1)).expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.message").isEqualTo("Error de validación")
-            .jsonPath("$.data").isEqualTo("companyId: Debe ser un identificador positivo; type: Es obligatorio; "
-                + "name: Es obligatorio; unit: Es obligatorio; cost: Es obligatorio; price: Es obligatorio; "
-                + "taxRate: Es obligatorio; trackInventory: Es obligatorio; status: Es obligatorio; "
-                + "availableForSale: Es obligatorio; availableForPurchase: Es obligatorio; version: campo no permitido");
+            .jsonPath("$.message").isEqualTo("Validation error")
+            .jsonPath("$.data").isEqualTo("companyId: Must be a positive ID; type: Required; name: Required; unit: Required; cost: Required; price: Required; taxRate: Required; trackInventory: Required; status: Required; availableForSale: Required; availableForPurchase: Required; version: Field not allowed");
 
         var body = product();
         body.putAll(Map.of("type", "UNSPECIFIED", "unit", "box", "cost", 850, "trackInventory", "true",
             "initialStock", 3));
         send("POST", COLLECTION, body).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
-            .isEqualTo("type: Valor no permitido. Valores: PRODUCT, SERVICE; unit: Valor no permitido. Valores: UNIT, "
-                + "BOX, PACKAGE, POUND, KILOGRAM, LITER, METER, SERVICE, HOUR, DAY, MONTH, PROJECT; "
-                + "cost: Debe ser texto; trackInventory: Debe ser verdadero o falso; initialStock: Debe ser texto");
+            .isEqualTo("type: Value not allowed. Values: PRODUCT, SERVICE; unit: Value not allowed. Values: UNIT, BOX, PACKAGE, POUND, KILOGRAM, LITER, METER, SERVICE, HOUR, DAY, MONTH, PROJECT; cost: Must be text; trackInventory: Must be true or false; initialStock: Must be text");
         assertTrue(received.isEmpty());
     }
 
@@ -178,7 +173,7 @@ class ProductGatewayControllerTest {
         web.get().uri(COLLECTION + "?page=1&size=5&q={q}&type=SERVICE&stockStatus=AT_MINIMUM&status=INACTIVE"
                 + "&sort=createdAt,desc&code={code}", " tin ", " 746001 ").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Artículos obtenidos")
+            .jsonPath("$.message").isEqualTo("Items retrieved")
             .jsonPath("$.data.items[0].sku").isEqualTo("SER-001")
             .jsonPath("$.data.items[0].type").isEqualTo("SERVICE")
             .jsonPath("$.data.items[0].stockStatus").isEqualTo(null)
@@ -195,9 +190,7 @@ class ProductGatewayControllerTest {
     void listRejectsInvalidParams() {
         web.get().uri(COLLECTION + "?type=product&stockStatus=X&sort=sku,asc&size=101").header("Authorization", TOKEN)
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data")
-            .isEqualTo("size: Debe ser un entero entre 1 y 100; type: Valor no permitido. Valores: PRODUCT, SERVICE; "
-                + "stockStatus: Valor no permitido. Valores: AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK; "
-                + "sort: Valor no permitido. Valores: name,asc, createdAt,desc");
+            .isEqualTo("size: Must be a whole number between 1 and 100; type: Value not allowed. Values: PRODUCT, SERVICE; stockStatus: Value not allowed. Values: AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK; sort: Value not allowed. Values: name,asc, createdAt,desc");
         assertTrue(received.isEmpty());
     }
 
@@ -205,7 +198,7 @@ class ProductGatewayControllerTest {
     void summaryIsNotAProductId() {
         web.get().uri(COLLECTION + "/summary").header("Authorization", TOKEN).exchange().expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Resumen obtenido")
+            .jsonPath("$.message").isEqualTo("Summary retrieved")
             .jsonPath("$.data.total").isEqualTo(6)
             .jsonPath("$.data.products").isEqualTo(5)
             .jsonPath("$.data.services").isEqualTo(1)
@@ -216,12 +209,12 @@ class ProductGatewayControllerTest {
     @Test
     void readsAndUpdates() {
         web.get().uri(DETAIL).header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Artículo obtenido")
+            .jsonPath("$.message").isEqualTo("Item retrieved")
             .jsonPath("$.data.version").isEqualTo(7);
         var body = product();
         body.put("version", 7);
         send("PUT", DETAIL, body).expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Artículo actualizado correctamente")
+            .jsonPath("$.message").isEqualTo("Item updated")
             .jsonPath("$.data.version").isEqualTo(8);
         var request = (UpdateProductRequest) received.get(1);
         assertEquals(PRODUCT_ID, request.getProductId());
@@ -231,7 +224,7 @@ class ProductGatewayControllerTest {
         body.put("initialStock", "1");
         body.remove("version");
         send("PUT", DETAIL, body).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
-            .isEqualTo("version: Es obligatorio; initialStock: campo no permitido");
+            .isEqualTo("version: Required; initialStock: Field not allowed");
     }
 
     @Test
@@ -296,8 +289,8 @@ class ProductGatewayControllerTest {
             List.of(Map.of("productId", "x", "expectedStock", "3", "quantity", "2"))))
             .expectStatus().isBadRequest().expectBody().jsonPath("$.data").value(data -> {
                 var text = data.toString();
-                for (var field : List.of("Idempotency-Key: Es obligatorio", "reason: ", "lines[0].productId: ",
-                        "lines[0].quantity: campo no permitido", "lines[0].countedStock: Es obligatorio")) {
+                for (var field : List.of("Idempotency-Key: Required", "reason: ", "lines[0].productId: ",
+                        "lines[0].quantity: Field not allowed", "lines[0].countedStock: Required")) {
                     assertTrue(text.contains(field), text);
                 }
             });
@@ -337,8 +330,8 @@ class ProductGatewayControllerTest {
         received.clear();
         send("POST", "/companies/10/warehouses", Map.of("code", "ALM-02", "isDefault", true)).expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").value(data -> {
-                assertTrue(data.toString().contains("name: Es obligatorio"), data.toString());
-                assertTrue(data.toString().contains("isDefault: campo no permitido"), data.toString());
+                assertTrue(data.toString().contains("name: Required"), data.toString());
+                assertTrue(data.toString().contains("isDefault: Field not allowed"), data.toString());
             });
         assertTrue(received.isEmpty());
     }

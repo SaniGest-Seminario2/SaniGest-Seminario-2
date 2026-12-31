@@ -67,7 +67,7 @@ public class MoneyAccountGatewayController {
         var request = ListMoneyAccountsRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         return unary("ListMoneyAccounts", observer -> client.listMoneyAccounts(request, authorization, observer),
-            HttpStatus.OK, "Cuentas obtenidas", MovementRestMapper::accounts);
+            HttpStatus.OK, "Accounts retrieved", MovementRestMapper::accounts);
     }
 
     /** 201 with the account, active; 409 if the name already exists. */
@@ -84,7 +84,7 @@ public class MoneyAccountGatewayController {
                 .setName(required(shape, json, "name")).setType(type(shape, json)).build();
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             return unary("CreateMoneyAccount", observer -> client.createMoneyAccount(request, authorization, observer),
-                HttpStatus.CREATED, "Cuenta creada correctamente", MovementRestMapper::account);
+                HttpStatus.CREATED, "Account created", MovementRestMapper::account);
         });
     }
 
@@ -104,7 +104,7 @@ public class MoneyAccountGatewayController {
                 .setActive(shape.requiredBoolean(json, "active")).build();
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             return unary("UpdateMoneyAccount", observer -> client.updateMoneyAccount(request, authorization, observer),
-                HttpStatus.OK, "Cuenta actualizada correctamente", MovementRestMapper::account);
+                HttpStatus.OK, "Account updated", MovementRestMapper::account);
         });
     }
 
@@ -121,7 +121,7 @@ public class MoneyAccountGatewayController {
             .setFrom(from == null ? "" : from.strip()).setTo(to == null ? "" : to.strip()).build();
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         return unary("ListAccountBalances", observer -> client.listAccountBalances(request, authorization, observer),
-            HttpStatus.OK, "Saldos obtenidos", MovementRestMapper::balances);
+            HttpStatus.OK, "Balances retrieved", MovementRestMapper::balances);
     }
 
     /** Sets or corrects the opening balance. Repeating it gives the same result. */
@@ -140,7 +140,7 @@ public class MoneyAccountGatewayController {
                 .setDate(required(shape, json, "date")).build();
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             return unary("SetStartingBalance", observer -> client.setStartingBalance(request, authorization, observer),
-                HttpStatus.OK, "Saldo de partida guardado", MovementRestMapper::balance);
+                HttpStatus.OK, "Starting balance saved", MovementRestMapper::balance);
         });
     }
 
@@ -156,7 +156,7 @@ public class MoneyAccountGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

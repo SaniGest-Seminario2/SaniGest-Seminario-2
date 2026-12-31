@@ -144,6 +144,6 @@ public final class CustomerRestMapper {
     }
 
     private static StatusRuntimeException unexpected() {
-        return Status.INTERNAL.withDescription("Respuesta de Customer Service no reconocida").asRuntimeException();
+        return Status.INTERNAL.withDescription("Unrecognized response from Customer Service").asRuntimeException();
     }
 }

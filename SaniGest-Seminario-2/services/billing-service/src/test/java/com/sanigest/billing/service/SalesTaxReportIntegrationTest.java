@@ -358,7 +358,7 @@ class SalesTaxReportIntegrationTest {
         var c = com.sanigest.billing.support.Invoices.invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.REGIMEN_ESPECIAL,
             PaymentCondition.CREDIT);
         com.sanigest.billing.policy.InvoicePolicy.validate(c, errors);
-        assertTrue(errors.details().startsWith("lines[0].itbisRate: Con el comprobante de regímenes especiales"));
+        assertTrue(errors.details().startsWith("lines[0].itbisRate: specialRegimeRate"));
     }
 
     @Test

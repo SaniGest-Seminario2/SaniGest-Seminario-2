@@ -28,10 +28,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TaxFilingService {
 
-    static final String NOT_FINISHED = "month: Solo se declara un mes ya terminado";
-    static final String BAD_DATE = "filedOn: Debe ser posterior al mes declarado y no puede ser futura";
-    static final String ALREADY_FILED = "Ya está marcado como presentado";
-    static final String NOT_FILED = "No está marcado como presentado";
+    static final String NOT_FINISHED = "month: onlyFinishedMonthFile";
+    static final String BAD_DATE = "filedOn: filingDateInvalid";
+    static final String ALREADY_FILED = "Already marked as filed";
+    static final String NOT_FILED = "Not marked as filed";
     static final int EVENTS = 24;
     private static final ZoneId ZONE = ZoneId.of("America/Santo_Domingo");
 

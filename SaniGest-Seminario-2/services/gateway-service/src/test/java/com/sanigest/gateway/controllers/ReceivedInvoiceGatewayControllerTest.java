@@ -106,7 +106,7 @@ class ReceivedInvoiceGatewayControllerTest {
         post("/simulation", Map.of("supplierId", SUPPLIER)).expectStatus().isCreated();
         post("/simulation", Map.of("supplierId", "x")).expectStatus().isBadRequest();
         post("/simulation", Map.of("kind", "LUZ")).expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("kind: Valor no permitido. Valores: SUPPLIES, RESTAURANT, TELECOM");
+            .jsonPath("$.data").isEqualTo("kind: Value not allowed. Values: SUPPLIES, RESTAURANT, TELECOM");
         post("/simulation", Map.of("kind", "TELECOM")).expectStatus().isCreated();
         assertEquals(SimulatedInvoiceKind.SIMULATED_INVOICE_KIND_TELECOM,
             ((SimulateReceivedInvoiceRequest) requests.removeLast()).getKind());

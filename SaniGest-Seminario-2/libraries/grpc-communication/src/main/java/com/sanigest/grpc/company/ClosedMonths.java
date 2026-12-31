@@ -37,7 +37,7 @@ public record ClosedMonths(LocalDate through) {
     }
 
     public String message() {
-        return "El mes está cerrado: los libros están cerrados hasta el " + DATE.format(through);
+        return "monthClosed(date=" + DATE.format(through) + ")";
     }
 
     /** @throws ServiceException INVALID_ARGUMENT, on {@code field}, if the date falls in a closed month */

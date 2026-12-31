@@ -41,8 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CollectionReminderService {
 
-    static final String ALREADY_SENT = "invoiceId: Ya se envió un recordatorio de esta cuenta hoy";
-    static final String NO_BALANCE = "invoiceId: La cuenta ya no tiene saldo pendiente";
+    static final String ALREADY_SENT = "invoiceId: reminderAlreadySent";
+    static final String NO_BALANCE = "invoiceId: noBalanceDue";
 
     private static final Comparator<Invoice> OLDEST_FIRST =
         Comparator.comparing(Invoice::getDueDate).thenComparing(Invoice::getNumber);

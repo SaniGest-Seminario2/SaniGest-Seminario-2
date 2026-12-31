@@ -13,23 +13,23 @@ import jakarta.validation.constraints.Size;
 
 /** List query. Empty {@code text} and {@code code} ⇒ no search; a {@code null} filter ⇒ all. */
 public record ProductQuery(
-    @Positive(message = "Debe ser un identificador positivo")
+    @Positive(message = "positiveId")
     long companyId,
 
-    @Min(value = 0, message = "Debe ser mayor o igual que 0")
+    @Min(value = 0, message = "atLeast(min=0)")
     int page,
 
-    @Min(value = 1, message = "Debe estar entre 1 y " + ProductQuery.MAX_SIZE)
-    @Max(value = MAX_SIZE, message = "Debe estar entre 1 y " + ProductQuery.MAX_SIZE)
+    @Min(value = 1, message = "between(min=1|max=" + ProductQuery.MAX_SIZE + ")")
+    @Max(value = MAX_SIZE, message = "between(min=1|max=" + ProductQuery.MAX_SIZE + ")")
     int size,
 
     @NotNull
-    @Size(max = MAX_TEXT, message = "No debe superar " + ProductQuery.MAX_TEXT + " caracteres")
+    @Size(max = MAX_TEXT, message = "maxCharactersExceeded(max=" + ProductQuery.MAX_TEXT + ")")
     String text,
 
     /** Exact barcode or SKU: what a scanner sends. */
     @NotNull
-    @Size(max = MAX_CODE, message = "No debe superar " + ProductQuery.MAX_CODE + " caracteres")
+    @Size(max = MAX_CODE, message = "maxCharactersExceeded(max=" + ProductQuery.MAX_CODE + ")")
     String code,
 
     ProductType type,

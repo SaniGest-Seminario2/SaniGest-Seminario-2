@@ -40,11 +40,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SupplierService {
 
-    static final String DUPLICATE_TAX_ID = "Ya existe un proveedor con ese documento en la empresa";
+    static final String DUPLICATE_TAX_ID = "There is already a supplier with that document in the company";
     static final String VERSION_CONFLICT =
-        "El proveedor fue modificado por otro usuario; recárgalo antes de guardar";
+        "The supplier was changed by another user";
     /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "El proveedor no existe en la empresa";
+    public static final String NOT_FOUND = "supplierNotFound";
 
     private final SupplierRepository repository;
     private final PurchaseRepository purchases;

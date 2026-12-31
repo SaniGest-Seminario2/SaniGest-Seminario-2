@@ -130,13 +130,13 @@ class CompanyGrpcServiceAcceptInvitationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "UNAUTHENTICATED,   UNAUTHENTICATED,   Se requiere autenticación",
-        "PERMISSION_DENIED, PERMISSION_DENIED, La cuenta no se encuentra activa",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Debes verificar tu correo electrónico",
-        "PERMISSION_DENIED, PERMISSION_DENIED, El correo de tu sesión no coincide con tu perfil. Cierra la sesión e iníciala de nuevo",
-        "NOT_FOUND,         NOT_FOUND,         Perfil de usuario no encontrado",
-        "UNAVAILABLE,       UNAVAILABLE,       El servicio de usuarios no está disponible",
-        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, El servicio de usuarios no respondió a tiempo",
+        "UNAUTHENTICATED,   UNAUTHENTICATED,   Authentication required",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The account is not active",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The email address is not verified",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The email of the session does not match the profile",
+        "NOT_FOUND,         NOT_FOUND,         User profile not found",
+        "UNAVAILABLE,       UNAVAILABLE,       The users service is not available",
+        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, The users service did not answer in time",
     })
     void identityErrorsArePreservedAndTheUseCaseIsNotInvoked(ErrorCode code, Status.Code expected, String message) {
         when(resolver.resolveWithTokenEmail()).thenThrow(new ServiceException(code, message));
@@ -152,11 +152,11 @@ class CompanyGrpcServiceAcceptInvitationTest {
     @ParameterizedTest
     @CsvSource({
         // Nonexistent, wrong token and different recipient: the same error.
-        "PERMISSION_DENIED, PERMISSION_DENIED, La invitación no es válida o no corresponde a tu cuenta",
-        "ALREADY_EXISTS,    ALREADY_EXISTS,    Ya es miembro de esta empresa",
-        "ALREADY_EXISTS,    ALREADY_EXISTS,    La invitación ya fue aceptada",
-        "ALREADY_EXISTS,    ALREADY_EXISTS,    La invitación fue modificada por otra operación; inténtalo de nuevo",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Su membresía en esta empresa no está activa",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The invitation is not valid or belongs to another account",
+        "ALREADY_EXISTS,    ALREADY_EXISTS,    Already a member of this company",
+        "ALREADY_EXISTS,    ALREADY_EXISTS,    The invitation was already accepted",
+        "ALREADY_EXISTS,    ALREADY_EXISTS,    The invitation was changed by another operation",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The membership in this company is not active",
     })
     void businessRuleErrorsAreMappedWithoutChange(ErrorCode code, Status.Code expected, String message) {
         when(resolver.resolveWithTokenEmail()).thenReturn(IDENTITY);
@@ -191,7 +191,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         var error = call(validRequest()).error();
 
         assertEquals(Status.Code.INTERNAL, error.getStatus().getCode());
-        assertEquals("Error interno del servidor", error.getStatus().getDescription());
+        assertEquals("Internal server error", error.getStatus().getDescription());
         assertEquals(1.0, meters.get(InvitationAcceptanceMetrics.FAILURE).tag("code", "INTERNAL").counter().count());
     }
 

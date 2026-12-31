@@ -109,7 +109,7 @@ class AssistantGatewayControllerTest {
         ask(Map.of("question", "hola")).expectStatus().isOk();
         assertEquals(List.of("en-US", ""), asked.stream().map(AskRequest::getLanguage).toList());
         ask(Map.of("question", "hola", "language", "fr-FR")).expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("language: Valor no permitido. Valores: es-DO, en-US");
+            .jsonPath("$.data").isEqualTo("language: Value not allowed. Values: es-DO, en-US");
         for (String language : List.of("en-US", "fr-FR")) {
             web.get().uri("/companies/10/assistant/capabilities?language=" + language).header("Authorization", TOKEN)
                 .exchange().expectStatus().isEqualTo(language.equals("en-US") ? 200 : 400);
@@ -146,7 +146,7 @@ class AssistantGatewayControllerTest {
         }
         ask(Map.of("question", "hola", "history", List.of(Map.of("author", "USER", "text", "x".repeat(4001)))))
             .expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("history[0].text: Debe tener como máximo 4000 caracteres");
+            .jsonPath("$.data").isEqualTo("history[0].text: Must be 4000 characters or fewer");
         web.get().uri("/companies/abc/assistant/capabilities").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         assertTrue(asked.isEmpty());
@@ -156,7 +156,7 @@ class AssistantGatewayControllerTest {
     void mapsServiceErrors() {
         failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene acceso a esta empresa"));
         ask(Map.of("question", "hola")).expectStatus().isForbidden();
-        failWith.set(Status.RESOURCE_EXHAUSTED.withDescription("Demasiadas preguntas"));
+        failWith.set(Status.RESOURCE_EXHAUSTED.withDescription("planLimitReached"));
         ask(Map.of("question", "hola")).expectStatus().isEqualTo(429);
         failWith.set(Status.UNAVAILABLE);
         ask(Map.of("question", "hola")).expectStatus().isEqualTo(503);

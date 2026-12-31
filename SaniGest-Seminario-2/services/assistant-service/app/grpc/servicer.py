@@ -61,7 +61,7 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
     @staticmethod
     async def _caller(company_id: int, context) -> Caller:
         if company_id <= 0:
-            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "company_id: Debe ser positivo")
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "company_id: mustBePositive")
         metadata = dict(context.invocation_metadata() or ())
         return Caller(company_id, metadata["authorization"], metadata.get("x-correlation-id"))
 
@@ -71,17 +71,17 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
         try:
             yield
         except BackendDenied:
-            await context.abort(grpc.StatusCode.PERMISSION_DENIED, "No tiene acceso a esta empresa")
+            await context.abort(grpc.StatusCode.PERMISSION_DENIED, "No access to this company")
         except BackendUnauthenticated:
-            await context.abort(grpc.StatusCode.UNAUTHENTICATED, "Se requiere autenticación")
+            await context.abort(grpc.StatusCode.UNAUTHENTICATED, "Authentication required")
         except (LimitExceeded, BackendExhausted) as e:
             await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, str(e))
         except ModelUnavailable as e:
             log.warning("The assistant could not answer: %s", e)
-            await context.abort(grpc.StatusCode.UNAVAILABLE, "El asistente no está disponible")
+            await context.abort(grpc.StatusCode.UNAVAILABLE, "The assistant is not available")
         except BackendUnavailable:
             log.warning("Could not verify the permissions with Company Service")
-            await context.abort(grpc.StatusCode.UNAVAILABLE, "Servicio de empresas no disponible")
+            await context.abort(grpc.StatusCode.UNAVAILABLE, "The companies service is not available")
 
     async def GetCapabilities(self, request, context):
         caller = await self._caller(request.company_id, context)
@@ -99,10 +99,10 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
         question = request.question.strip()
         if not 1 <= len(question) <= MAX_QUESTION:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT,
-                                f"question: Debe tener entre 1 y {MAX_QUESTION} caracteres")
+                                f"question: charactersBetween(min=1|max={MAX_QUESTION})")
         valid = all(m.author in _ROLES and m.text.strip() and len(m.text) <= MAX_HISTORY_TEXT for m in request.history)
         if len(request.history) > MAX_HISTORY or not valid:
-            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "history: Conversación no válida")
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "history: invalidConversation")
         history = [Turn(_ROLES[m.author], m.text) for m in request.history]
         async with self._errors(context):
             access = await self._permissions.access(caller, catalog.PERMISSIONS)

@@ -47,25 +47,21 @@ class ProductGrpcMapperTest {
 
     @Test
     void reportsEveryMissingField() {
-        assertInvalid("companyId: Debe ser un identificador positivo; cost: Es obligatorio; name: Es obligatorio; "
-            + "price: Es obligatorio; status: Es obligatorio; taxRate: Es obligatorio; type: Es obligatorio; "
-            + "unit: Es obligatorio", () -> mapper.toCommand(CreateProductRequest.getDefaultInstance()));
+        assertInvalid("companyId: positiveId; cost: required; name: required; price: required; status: required; taxRate: required; type: required; unit: required", () -> mapper.toCommand(CreateProductRequest.getDefaultInstance()));
     }
 
     @Test
     void rejectsInvalidAmountsQuantitiesAndLengths() {
         for (String amount : new String[] {"-1", "1.005", "1e5", "abc", "12345678901234", "1,000.00"}) {
-            assertInvalid("cost: Debe ser un monto válido, mayor o igual que 0, con 2 decimales",
+            assertInvalid("cost: invalidMoney",
                 () -> mapper.toCommand(valid().setCost(amount).build()));
         }
-        assertInvalid("initialStock: Debe ser una cantidad válida, mayor o igual que 0; maxStock: Debe ser una cantidad "
-            + "válida, mayor o igual que 0; minStock: Debe tener como máximo 4 decimales",
+        assertInvalid("initialStock: invalidQuantity; maxStock: invalidQuantity; minStock: maxDecimals(max=4)",
             () -> mapper.toCommand(valid().setTrackInventory(true).setInitialStock("-1").setMinStock("1.00001")
                 .setMaxStock("1234567890123").build()));
-        assertInvalid("taxRate: Valor no permitido. Valores: 18.00, 16.00, 0.00",
+        assertInvalid("taxRate: valueNotAllowedList(values=18.00, 16.00, 0.00)",
             () -> mapper.toCommand(valid().setTaxRate("17.00").build()));
-        assertInvalid("mainSupplierId: El proveedor no existe en la empresa; name: Debe tener como máximo 200 "
-            + "caracteres; sku: Debe tener como máximo 50 caracteres",
+        assertInvalid("mainSupplierId: supplierNotFound; name: maxCharacters(max=200); sku: maxCharacters(max=50)",
             () -> mapper.toCommand(valid().setName("a".repeat(201)).setSku("a".repeat(51)).setMainSupplierId("1-1-1-1-1")
                 .build()));
     }
@@ -75,7 +71,7 @@ class ProductGrpcMapperTest {
         var request = UpdateProductRequest.newBuilder().setProductId(SUPPLIER.toString()).setVersion(3)
             .setProduct(valid()).build();
         assertEquals(3, mapper.toCommand(request).expectedVersion());
-        assertInvalid("initialStock: campo no permitido", () -> mapper.toCommand(request.toBuilder()
+        assertInvalid("initialStock: fieldNotAllowed", () -> mapper.toCommand(request.toBuilder()
             .setProduct(valid().setTrackInventory(true).setInitialStock("5")).build()));
         for (String id : new String[] {"", "abc", "1-1-1-1-1"}) {
             assertEquals(ErrorCode.NOT_FOUND,

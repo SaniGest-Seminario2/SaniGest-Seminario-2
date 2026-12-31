@@ -21,7 +21,7 @@ public final class ImportRows {
     /** @throws ServiceException INVALID_ARGUMENT if any row fails; any other error is propagated as is */
     public static <S, T> List<T> map(List<S> rows, Function<S, T> step) {
         if (rows.isEmpty() || rows.size() > MAX) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "rows: Debe tener entre 1 y " + MAX + " elementos");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "rows: itemsBetween(min=1|max=" + MAX + ")");
         }
         var result = new ArrayList<T>(rows.size());
         var details = new StringBuilder();

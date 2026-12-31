@@ -72,7 +72,7 @@ public class QuoteGatewayController {
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
         if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + RequestShape.MAX_QUERY_LENGTH + " caracteres");
+            shape.add("search: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
         }
         var request = ListQuotesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -86,7 +86,7 @@ public class QuoteGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("ListQuotes", observer -> client.listQuotes(request, authorization, observer),
-            HttpStatus.OK, "Cotizaciones obtenidas", QuoteRestMapper::quotes);
+            HttpStatus.OK, "Quotes retrieved", QuoteRestMapper::quotes);
     }
 
     @GetMapping("/{quoteId}")
@@ -103,7 +103,7 @@ public class QuoteGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("GetQuote", observer -> client.getQuote(request, authorization, observer),
-            HttpStatus.OK, "Cotización obtenida", QuoteRestMapper::detail);
+            HttpStatus.OK, "Quote retrieved", QuoteRestMapper::detail);
     }
 
     /** It requires {@code Idempotency-Key}: repeating it with the same key returns the already created quote. */
@@ -121,7 +121,7 @@ public class QuoteGatewayController {
             var request = CreateQuoteRequest.newBuilder()
                 .setQuote(quoteInput(shape.companyId(companyId), json, shape, Set.of()));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(RequestShape.IDEMPOTENCY_KEY + ": Es obligatorio");
+                shape.add(RequestShape.IDEMPOTENCY_KEY + ": required");
             } else {
                 request.setIdempotencyKey(shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip()));
             }
@@ -129,7 +129,7 @@ public class QuoteGatewayController {
                 return Mono.just(shape.badRequest());
             }
             return unary("CreateQuote", observer -> client.createQuote(request.build(), authorization, observer),
-                HttpStatus.CREATED, "Cotización guardada correctamente", QuoteRestMapper::detail);
+                HttpStatus.CREATED, "Quote saved", QuoteRestMapper::detail);
         });
     }
 
@@ -154,7 +154,7 @@ public class QuoteGatewayController {
                 return Mono.just(shape.badRequest());
             }
             return unary("UpdateQuote", observer -> client.updateQuote(request, authorization, observer),
-                HttpStatus.OK, "Cotización actualizada correctamente", QuoteRestMapper::detail);
+                HttpStatus.OK, "Quote updated", QuoteRestMapper::detail);
         });
     }
 
@@ -182,7 +182,7 @@ public class QuoteGatewayController {
                 return Mono.just(shape.badRequest());
             }
             return unary("ChangeQuoteStatus", observer -> client.changeQuoteStatus(request, authorization, observer),
-                HttpStatus.OK, "Cotización actualizada correctamente", QuoteRestMapper::detail);
+                HttpStatus.OK, "Quote updated", QuoteRestMapper::detail);
         });
     }
 
@@ -211,7 +211,7 @@ public class QuoteGatewayController {
                 return Mono.just(shape.badRequest());
             }
             return unary("ConvertQuote", observer -> client.convertQuote(request, authorization, observer),
-                HttpStatus.OK, "Borrador de factura creado", QuoteRestMapper::detail);
+                HttpStatus.OK, "Invoice draft created", QuoteRestMapper::detail);
         });
     }
 
@@ -232,7 +232,7 @@ public class QuoteGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

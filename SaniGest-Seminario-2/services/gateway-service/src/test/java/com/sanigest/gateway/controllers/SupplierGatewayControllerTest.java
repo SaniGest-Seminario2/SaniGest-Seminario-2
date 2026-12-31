@@ -82,7 +82,7 @@ class SupplierGatewayControllerTest {
         web.post().uri("/companies/10/suppliers").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json")
             .exchange()
             .expectStatus().isUnauthorized()
-            .expectBody().jsonPath("$.message").isEqualTo("Se requiere autenticación");
+            .expectBody().jsonPath("$.message").isEqualTo("Authentication required");
         assertTrue(received.isEmpty());
     }
 
@@ -93,7 +93,7 @@ class SupplierGatewayControllerTest {
             .expectStatus().isCreated()
             .expectBody()
             .jsonPath("$.success").isEqualTo(true)
-            .jsonPath("$.message").isEqualTo("Proveedor registrado correctamente")
+            .jsonPath("$.message").isEqualTo("Supplier created")
             .jsonPath("$.data.id").isEqualTo(SUPPLIER_ID)
             .jsonPath("$.data.companyId").isEqualTo(10)
             .jsonPath("$.data.name").isEqualTo("Distribuidora Sol")
@@ -142,33 +142,30 @@ class SupplierGatewayControllerTest {
         post("/companies/abc/suppliers", body)
             .expectStatus().isBadRequest()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Error de validación")
-            .jsonPath("$.data").isEqualTo("companyId: Debe ser un identificador positivo; name: Es obligatorio; "
-                + "email: Debe ser texto; supplyType: Valor no permitido. Valores: PRODUCTS, SERVICES, BOTH; "
-                + "paymentTerm: Valor no permitido. Valores: CASH, CREDIT, BOTH; "
-                + "creditTermDays: Debe ser un número entero; createdBy: campo no permitido");
+            .jsonPath("$.message").isEqualTo("Validation error")
+            .jsonPath("$.data").isEqualTo("companyId: Must be a positive ID; name: Required; email: Must be text; supplyType: Value not allowed. Values: PRODUCTS, SERVICES, BOTH; paymentTerm: Value not allowed. Values: CASH, CREDIT, BOTH; creditTermDays: Must be a whole number; createdBy: Field not allowed");
         assertTrue(received.isEmpty());
 
         post("/companies/10/suppliers", Map.of("name", "Sol", "creditTermDays", 30.5))
             .expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("creditTermDays: Debe ser un número entero");
+            .expectBody().jsonPath("$.data").isEqualTo("creditTermDays: Must be a whole number");
         assertTrue(received.isEmpty());
     }
 
     @Test
     void mapsServiceErrors() {
-        failWith.set(Status.ALREADY_EXISTS.withDescription("Ya existe un proveedor con ese documento en la empresa"));
+        failWith.set(Status.ALREADY_EXISTS.withDescription("There is already a supplier with that document in the company"));
         post("/companies/10/suppliers", Map.of("name", "Sol")).expectStatus().isEqualTo(409);
 
         failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permisos"));
         post("/companies/10/suppliers", Map.of("name", "Sol")).expectStatus().isForbidden();
 
         failWith.set(Status.INVALID_ARGUMENT.withDescription(
-            "creditTermDays: Es obligatorio cuando la condición de pago es a crédito"));
+            "creditTermDays: requiredCreditTerm"));
         post("/companies/10/suppliers", Map.of("name", "Sol", "paymentTerm", "BOTH"))
             .expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data")
-            .isEqualTo("creditTermDays: Es obligatorio cuando la condición de pago es a crédito");
+            .isEqualTo("creditTermDays: Required when the payment terms are credit");
     }
 
     @Test
@@ -177,7 +174,7 @@ class SupplierGatewayControllerTest {
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Proveedores obtenidos")
+            .jsonPath("$.message").isEqualTo("Suppliers retrieved")
             .jsonPath("$.data.items[0].id").isEqualTo(SUPPLIER_ID)
             .jsonPath("$.data.items[0].name").isEqualTo("Distribuidora Sol")
             .jsonPath("$.data.items[0].taxId").isEqualTo("401007551")
@@ -218,10 +215,7 @@ class SupplierGatewayControllerTest {
         web.get().uri("/companies/10/suppliers?page=-1&size=500&status=active&sort=name,desc&q=" + "a".repeat(101))
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("q: No debe superar 100 caracteres; "
-                + "page: Debe ser un entero entre 0 y 10000; size: Debe ser un entero entre 1 y 100; "
-                + "status: Valor no permitido. Valores: ACTIVE, INACTIVE; "
-                + "sort: Valor no permitido. Valores: name,asc, createdAt,desc");
+            .expectBody().jsonPath("$.data").isEqualTo("q: Must be 100 characters or fewer; page: Must be a whole number between 0 and 10000; size: Must be a whole number between 1 and 100; status: Value not allowed. Values: ACTIVE, INACTIVE; sort: Value not allowed. Values: name,asc, createdAt,desc");
         assertTrue(listed.isEmpty());
 
         failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permisos"));
@@ -233,7 +227,7 @@ class SupplierGatewayControllerTest {
         web.get().uri(DETAIL).header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Proveedor obtenido")
+            .jsonPath("$.message").isEqualTo("Supplier retrieved")
             .jsonPath("$.data.id").isEqualTo(SUPPLIER_ID)
             .jsonPath("$.data.companyId").isEqualTo(10)
             .jsonPath("$.data.name").isEqualTo("Distribuidora Sol")
@@ -252,7 +246,7 @@ class SupplierGatewayControllerTest {
             .expectStatus().isBadRequest();
         assertTrue(read.isEmpty());
 
-        failWith.set(Status.NOT_FOUND.withDescription("El proveedor no existe en la empresa"));
+        failWith.set(Status.NOT_FOUND.withDescription("supplierNotFound"));
         web.get().uri("/companies/10/suppliers/abc").header("Authorization", TOKEN).exchange()
             .expectStatus().isNotFound();
         failWith.set(Status.PERMISSION_DENIED);
@@ -265,7 +259,7 @@ class SupplierGatewayControllerTest {
                 "creditTermDays", 30, "status", "INACTIVE"))
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Proveedor actualizado correctamente")
+            .jsonPath("$.message").isEqualTo("Supplier updated")
             .jsonPath("$.data.version").isEqualTo(7)
             .jsonPath("$.data.creditTermDays").isEqualTo(30);
 
@@ -285,15 +279,15 @@ class SupplierGatewayControllerTest {
         web.put().uri(DETAIL).contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
             .expectStatus().isUnauthorized();
         put(Map.of("createdBy", USER)).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
-            .isEqualTo("name: Es obligatorio; version: Es obligatorio; createdBy: campo no permitido");
+            .isEqualTo("name: Required; version: Required; createdBy: Field not allowed");
         for (Object version : List.of("1", 1.5, true)) {
             put(Map.of("name", "Sol", "version", version)).expectStatus().isBadRequest().expectBody()
-                .jsonPath("$.data").isEqualTo("version: Debe ser un número entero");
+                .jsonPath("$.data").isEqualTo("version: Must be a whole number");
         }
         assertTrue(updated.isEmpty());
         // The version only exists when editing.
         post("/companies/10/suppliers", Map.of("name", "Sol", "version", 1)).expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("version: campo no permitido");
+            .expectBody().jsonPath("$.data").isEqualTo("version: Field not allowed");
     }
 
     @Test
@@ -315,7 +309,7 @@ class SupplierGatewayControllerTest {
         var rows = List.of(Map.of("name", "Sol"), Map.of("name", "Luna", "paymentTerm", "CREDIT", "creditTermDays", 30));
         post("/companies/10/suppliers/import", Map.of("rows", rows, "validateOnly", true))
             .expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Archivo comprobado")
+            .jsonPath("$.message").isEqualTo("File checked")
             .jsonPath("$.data.newCount").isEqualTo(1)
             .jsonPath("$.data.existingRows[0]").isEqualTo(1);
         assertTrue(imported.get().getValidateOnly());
@@ -323,7 +317,7 @@ class SupplierGatewayControllerTest {
         assertEquals(30, imported.get().getRows(1).getCreditTermDays());
 
         post("/companies/10/suppliers/import", Map.of("rows", rows)).expectStatus().isOk()
-            .expectBody().jsonPath("$.message").isEqualTo("Importación completada");
+            .expectBody().jsonPath("$.message").isEqualTo("Import completed");
         assertFalse(imported.get().getValidateOnly());
     }
 
@@ -331,7 +325,7 @@ class SupplierGatewayControllerTest {
     void reportsImportProblemsWithTheRowPosition() {
         post("/companies/10/suppliers/import", Map.of("rows", List.of(Map.of("name", "Sol"), Map.of("id", "x"))))
             .expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
-                "rows[1].name: Es obligatorio; rows[1].id: campo no permitido");
+                "rows[1].name: Required; rows[1].id: Field not allowed");
         post("/companies/10/suppliers/import", Map.of("rows", List.of())).expectStatus().isBadRequest();
         post("/companies/10/suppliers/import", Map.of("rows", Collections.nCopies(101, Map.of())))
             .expectStatus().isBadRequest();

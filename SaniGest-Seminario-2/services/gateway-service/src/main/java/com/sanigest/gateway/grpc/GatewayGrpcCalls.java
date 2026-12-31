@@ -120,7 +120,7 @@ public final class GatewayGrpcCalls {
 
                         @Override public void onCompleted() {
                             if (result == null) {
-                                sink.error(Status.INTERNAL.withDescription("Respuesta gRPC vacía").asRuntimeException());
+                                sink.error(Status.INTERNAL.withDescription("Empty gRPC response").asRuntimeException());
                             } else {
                                 sink.success(result);
                             }
@@ -155,7 +155,7 @@ public final class GatewayGrpcCalls {
     }
 
     public static ResponseEntity<ApiResponse<?>> validation(String details) {
-        return error(HttpStatus.BAD_REQUEST.value(), "Error de validación", details);
+        return error(HttpStatus.BAD_REQUEST.value(), "Validation error", details);
     }
 
     private static long elapsedMillis(long started) {

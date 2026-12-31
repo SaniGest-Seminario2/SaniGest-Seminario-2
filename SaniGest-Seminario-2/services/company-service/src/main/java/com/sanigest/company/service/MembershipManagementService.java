@@ -51,9 +51,9 @@ public class MembershipManagementService {
     /** Cap on the members searched by text (four batches to User Service). Ample for a small business. */
     public static final int MAX_SEARCH_CANDIDATES = 2_000;
 
-    static final String MEMBER_NOT_FOUND = "Miembro no encontrado";
-    static final String ALREADY_OWNER = "El usuario indicado ya es el propietario de la empresa";
-    static final String NEW_OWNER_NOT_ACTIVE = "El nuevo propietario debe ser un miembro activo de la empresa";
+    static final String MEMBER_NOT_FOUND = "Member not found";
+    static final String ALREADY_OWNER = "alreadyOwner";
+    static final String NEW_OWNER_NOT_ACTIVE = "newOwnerNotActive";
 
     private static final Logger log = LoggerFactory.getLogger(MembershipManagementService.class);
 
@@ -111,7 +111,7 @@ public class MembershipManagementService {
             PageRequest.of(0, MAX_SEARCH_CANDIDATES + 1));
         if (ids.size() > MAX_SEARCH_CANDIDATES) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
-                "q: Hay demasiados miembros para buscar por texto; filtre por estado o rol");
+                "q: tooManyMembers");
         }
         return ids;
     }
@@ -223,7 +223,7 @@ public class MembershipManagementService {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NEW_OWNER_NOT_ACTIVE);
         }
         Company company = companies.findByIdForUpdate(companyId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Company not found"));
 
         CompanyRole targetPreviousRole = target.getRole();
         current.demoteFromOwner();

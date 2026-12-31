@@ -49,7 +49,7 @@ public class SalesTaxReportGatewayController {
     public Mono<ResponseEntity<ApiResponse<?>>> sales(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
-        return read(companyId, authorization, month, "GetSales607", client::getSales607, "Formato 607 obtenido",
+        return read(companyId, authorization, month, "GetSales607", client::getSales607, "Form 607 retrieved",
             SalesTaxReportRestMapper::report607);
     }
 
@@ -59,7 +59,7 @@ public class SalesTaxReportGatewayController {
     public Mono<ResponseEntity<ApiResponse<?>>> salesFile(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
-        return read(companyId, authorization, month, "ExportSales607", client::exportSales607, "Archivo del 607 generado",
+        return read(companyId, authorization, month, "ExportSales607", client::exportSales607, "607 file generated",
             SalesTaxReportRestMapper::file);
     }
 
@@ -68,7 +68,7 @@ public class SalesTaxReportGatewayController {
     public Mono<ResponseEntity<ApiResponse<?>>> voided(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
-        return read(companyId, authorization, month, "GetVoided608", client::getVoided608, "Formato 608 obtenido",
+        return read(companyId, authorization, month, "GetVoided608", client::getVoided608, "Form 608 retrieved",
             SalesTaxReportRestMapper::report608);
     }
 
@@ -78,7 +78,7 @@ public class SalesTaxReportGatewayController {
     public Mono<ResponseEntity<ApiResponse<?>>> voidedFile(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
-        return read(companyId, authorization, month, "ExportVoided608", client::exportVoided608, "Archivo del 608 generado",
+        return read(companyId, authorization, month, "ExportVoided608", client::exportVoided608, "608 file generated",
             SalesTaxReportRestMapper::file);
     }
 
@@ -86,7 +86,7 @@ public class SalesTaxReportGatewayController {
             String operation, Call<T> call, String message, Function<T, ?> body) {
         if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
         var shape = new RequestShape();
-        if (month == null || month.isBlank()) shape.add("month: Es obligatorio");
+        if (month == null || month.isBlank()) shape.add("month: required");
         var request = SalesTaxReportRequest.newBuilder().setCompanyId(shape.companyId(companyId))
             .setMonth(month == null ? "" : month.strip()).build();
         if (shape.hasProblems()) return Mono.just(shape.badRequest());

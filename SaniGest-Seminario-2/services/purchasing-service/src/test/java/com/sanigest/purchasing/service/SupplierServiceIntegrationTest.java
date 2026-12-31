@@ -67,7 +67,7 @@ class SupplierServiceIntegrationTest {
         service.create(cash(10, RNC), ACTOR);
         var e = assertThrows(ServiceException.class, () -> service.create(cash(10, RNC), ACTOR));
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals("Ya existe un proveedor con ese documento en la empresa", e.getMessage());
+        assertEquals("There is already a supplier with that document in the company", e.getMessage());
         assertEquals(1, repository.count());
     }
 

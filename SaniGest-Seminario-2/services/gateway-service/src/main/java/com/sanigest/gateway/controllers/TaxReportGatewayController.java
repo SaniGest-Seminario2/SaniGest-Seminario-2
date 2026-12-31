@@ -32,8 +32,8 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/reports/606")
 public class TaxReportGatewayController {
 
-    static final String READ_MESSAGE = "Formato 606 obtenido";
-    static final String FILE_MESSAGE = "Archivo del 606 generado";
+    static final String READ_MESSAGE = "Form 606 retrieved";
+    static final String FILE_MESSAGE = "606 file generated";
 
     private final PurchaseTaxReportServiceClient client;
 
@@ -69,7 +69,7 @@ public class TaxReportGatewayController {
     }
 
     private static Purchases606Request request(RequestShape shape, String companyId, String month) {
-        if (month == null || month.isBlank()) shape.add("month: Es obligatorio");
+        if (month == null || month.isBlank()) shape.add("month: required");
         return Purchases606Request.newBuilder().setCompanyId(shape.companyId(companyId))
             .setMonth(month == null ? "" : month.strip()).build();
     }

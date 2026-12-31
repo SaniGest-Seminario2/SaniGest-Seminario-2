@@ -133,7 +133,7 @@ class ReceivableServiceIntegrationTest {
         var tooMuch = assertThrows(ServiceException.class, () -> service.register(
             pay(invoice, invoice.getVersion(), "2624.01", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-"));
         assertEquals(ErrorCode.INVALID_ARGUMENT, tooMuch.getCode());
-        assertTrue(tooMuch.getMessage().contains("Supera el saldo pendiente"));
+        assertTrue(tooMuch.getMessage().contains("overBalanceDue"));
 
         var paid = service.register(pay(invoice, invoice.getVersion(), "2624.00", UUID.randomUUID()), ACTOR, "Ana",
             TODAY, "REC-");

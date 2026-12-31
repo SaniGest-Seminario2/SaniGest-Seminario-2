@@ -46,11 +46,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReconciliationService {
 
     /** Same message if it does not exist, if it belongs to another account or if the id is not a UUID. */
-    public static final String LINE_NOT_FOUND = "La línea del estado de cuenta no existe";
-    static final String CASH_ACCOUNT = "account: Una caja no tiene estado de cuenta";
-    static final String ALREADY_RECONCILED = "La línea o el movimiento ya están conciliados";
-    static final String UNKNOWN_MOVEMENT = "movementIds: Hay movimientos que no son de esta cuenta o están anulados";
-    static final String DIFFERENT_TOTAL = "movementIds: Los movimientos deben sumar exactamente el importe de la línea";
+    public static final String LINE_NOT_FOUND = "The bank statement line does not exist";
+    static final String CASH_ACCOUNT = "account: cashAccountStatement";
+    static final String ALREADY_RECONCILED = "The line or the movement is already reconciled";
+    static final String UNKNOWN_MOVEMENT = "movementIds: reconciliationUnknownMovement";
+    static final String DIFFERENT_TOTAL = "movementIds: reconciliationDifferentTotal";
     private static final BigDecimal ZERO = InvoiceCalculator.ZERO;
 
     private final StatementLineRepository lines;

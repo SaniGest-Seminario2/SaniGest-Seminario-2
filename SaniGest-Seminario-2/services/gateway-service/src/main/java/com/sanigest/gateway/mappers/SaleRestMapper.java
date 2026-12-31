@@ -85,7 +85,7 @@ public final class SaleRestMapper {
     private static String domainName(Enum<?> value, String prefix) {
         String name = value.name();
         if (!name.startsWith(prefix) || name.equals(prefix + "UNSPECIFIED")) {
-            throw Status.INTERNAL.withDescription("Respuesta de Billing Service no reconocida").asRuntimeException();
+            throw Status.INTERNAL.withDescription("Unrecognized response from Billing Service").asRuntimeException();
         }
         return name.substring(prefix.length());
     }

@@ -13,7 +13,7 @@ public final class StatementPolicy {
     public static final int MAX_DESCRIPTION = 200;
     /** More identical lines than the rows that fit in a file is a caller error. */
     static final int MAX_OCCURRENCE = 2000;
-    static final String NOT_ZERO = "Debe ser distinto de 0";
+    static final String NOT_ZERO = "notZero";
 
     private StatementPolicy() {}
 
@@ -35,8 +35,8 @@ public final class StatementPolicy {
         if (row.amount() == null) errors.reject("amount", PaymentPolicy.REQUIRED);
         else if (row.amount().signum() == 0) errors.reject("amount", NOT_ZERO);
         else if (row.amount().stripTrailingZeros().scale() > 2) errors.reject("amount", PaymentPolicy.AMOUNT_DECIMALS);
-        else if (row.amount().abs().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject("amount", "Excede el máximo permitido");
-        if (occurrence < 1 || occurrence > MAX_OCCURRENCE) errors.reject("occurrence", "Debe estar entre 1 y " + MAX_OCCURRENCE);
+        else if (row.amount().abs().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject("amount", "overMaximum");
+        if (occurrence < 1 || occurrence > MAX_OCCURRENCE) errors.reject("occurrence", "between(min=1|max=" + MAX_OCCURRENCE + ")");
         if (errors.hasErrors()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         return new StatementRow(row.date(), description, reference, InvoiceCalculator.round2(row.amount()), occurrence);
     }
@@ -47,6 +47,6 @@ public final class StatementPolicy {
     }
 
     private static void maxLength(String field, String value, int max, ValidationErrors errors) {
-        if (value.length() > max) errors.reject(field, "Debe tener como máximo " + max + " caracteres");
+        if (value.length() > max) errors.reject(field, "maxCharacters(max=" + max + ")");
     }
 }

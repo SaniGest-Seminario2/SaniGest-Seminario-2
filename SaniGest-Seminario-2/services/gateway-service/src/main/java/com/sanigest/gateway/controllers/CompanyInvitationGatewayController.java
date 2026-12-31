@@ -56,7 +56,7 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/invitations")
 public class CompanyInvitationGatewayController {
 
-    static final String CREATED_MESSAGE = "Invitación registrada correctamente";
+    static final String CREATED_MESSAGE = "Invitation created";
     private static final Logger log = LoggerFactory.getLogger(CompanyInvitationGatewayController.class);
 
     private final CompanyServiceClient client;
@@ -83,7 +83,7 @@ public class CompanyInvitationGatewayController {
                 var problems = new ArrayList<String>();
                 var value = parse(companyId, json, problems);
                 if (!problems.isEmpty()) {
-                    return Mono.just(error(400, "Error de validación", String.join("; ", problems)));
+                    return Mono.just(error(400, "Validation error", String.join("; ", problems)));
                 }
                 var request = CreateInvitationRequest.newBuilder()
                     .setCompanyId(Long.parseLong(companyId))
@@ -99,12 +99,12 @@ public class CompanyInvitationGatewayController {
     /** Response in the standard format when the Content-Type is not JSON (only for this controller). */
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 
     private static ResponseEntity<ApiResponse<?>> invalidBody() {
-        return error(400, "Error de validación", "body: El cuerpo de la solicitud debe ser un objeto JSON válido");
+        return error(400, "Validation error", "body: invalidBody");
     }
 
     private Mono<ResponseEntity<ApiResponse<?>>> send(CreateInvitationRequest request, String authorization) {
@@ -122,7 +122,7 @@ public class CompanyInvitationGatewayController {
 
                     @Override public void onCompleted() {
                         if (result == null) {
-                            sink.error(Status.INTERNAL.withDescription("Respuesta gRPC vacía").asRuntimeException());
+                            sink.error(Status.INTERNAL.withDescription("Empty gRPC response").asRuntimeException());
                         } else {
                             sink.success(result);
                         }
@@ -148,11 +148,11 @@ public class CompanyInvitationGatewayController {
      */
     CreateInvitationBody parse(String companyId, Map<String, Object> json, List<String> problems) {
         if (!isPositiveLong(companyId)) {
-            problems.add("companyId: Debe ser un identificador positivo");
+            problems.add("companyId: positiveId");
         }
         var typeErrors = new ArrayList<String>();
         var body = new CreateInvitationBody(text(json, "email", typeErrors), text(json, "role", typeErrors));
-        problems.addAll(typeErrors.stream().map(field -> field + ": Debe ser texto").toList());
+        problems.addAll(typeErrors.stream().map(field -> field + ": mustBeText").toList());
 
         var errors = new ValidationErrors();
         errors.validate(validator, body, typeErrors.toArray(String[]::new));
@@ -162,7 +162,7 @@ public class CompanyInvitationGatewayController {
         json.keySet().stream()
             .filter(name -> !CreateInvitationBody.ALLOWED_PROPERTIES.contains(name))
             .sorted()
-            .map(name -> truncate(name) + ": campo no permitido")
+            .map(name -> truncate(name) + ": fieldNotAllowed")
             .forEach(problems::add);
         return body;
     }
@@ -198,7 +198,7 @@ public class CompanyInvitationGatewayController {
             case "PURCHASING_MANAGER" -> CompanyRole.COMPANY_ROLE_PURCHASING_MANAGER;
             case "ACCOUNTANT" -> CompanyRole.COMPANY_ROLE_ACCOUNTANT;
             case "VIEWER" -> CompanyRole.COMPANY_ROLE_VIEWER;
-            default -> throw new IllegalArgumentException("Rol no reconocido");
+            default -> throw new IllegalArgumentException("Unknown role");
         };
     }
 
@@ -245,7 +245,7 @@ public class CompanyInvitationGatewayController {
 
     /** Company Service responded with a value this Gateway does not know (misaligned contracts). */
     private static StatusRuntimeException unexpected() {
-        return Status.INTERNAL.withDescription("Respuesta de Company Service no reconocida").asRuntimeException();
+        return Status.INTERNAL.withDescription("Unrecognized response from Company Service").asRuntimeException();
     }
 
     private static long elapsedMillis(long started) {

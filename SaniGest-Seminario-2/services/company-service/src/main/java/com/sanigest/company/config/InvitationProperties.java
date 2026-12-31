@@ -44,7 +44,7 @@ public record InvitationProperties(
         }
         if (ttl.compareTo(MIN_TTL) < 0 || ttl.compareTo(MAX_TTL) > 0) {
             throw new IllegalArgumentException(
-                "company.invitation.ttl must be between " + MIN_TTL + " y " + MAX_TTL + ": " + ttl);
+                "company.invitation.ttl must be between " + MIN_TTL + " and " + MAX_TTL + ": " + ttl);
         }
         if (resendCooldown == null) {
             resendCooldown = DEFAULT_RESEND_COOLDOWN;

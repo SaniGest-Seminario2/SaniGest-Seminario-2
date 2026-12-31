@@ -46,10 +46,10 @@ class FiscalSequenceFacadeTest {
 
     @Test
     void theTypeIsRequiredOnlyInATraditionalSeries() {
-        assertEquals("dgiiType: Es obligatorio", rejected("B01", ""));
+        assertEquals("dgiiType: required", rejected("B01", ""));
         // 05: product change. It belongs to an already issued invoice.
-        assertEquals("dgiiType: Valor no permitido. Valores: 01, 02, 03, 08, 09, 10", rejected("B01", "05"));
-        assertEquals("dgiiType: Solo se indica en una serie tradicional", rejected("E31", "01"));
+        assertEquals("dgiiType: valueNotAllowedList(values=01, 02, 03, 08, 09, 10)", rejected("B01", "05"));
+        assertEquals("dgiiType: onlyTraditionalSeries", rejected("E31", "01"));
         verifyNoInteractions(voids);
 
         facade.voidRange(10, "B01", 1, 5, "Robo", "10", TOKEN);

@@ -9,9 +9,9 @@ import java.math.BigDecimal;
 /** Form rules of a withholding. {@code WithholdingService} checks the available bases and the rates. */
 public final class WithholdingPolicy {
 
-    static final String BASE_REQUIRED = "Es obligatoria con un concepto de retención";
-    static final String CONCEPT_REQUIRED = "Es obligatorio con una base";
-    static final String WRONG_TAX = "No es un concepto de este impuesto";
+    static final String BASE_REQUIRED = "requiredWithWithholdingConcept";
+    static final String CONCEPT_REQUIRED = "requiredWithBase";
+    static final String WRONG_TAX = "withholdingWrongTax";
 
     private WithholdingPolicy() {}
 

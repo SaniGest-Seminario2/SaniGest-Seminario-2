@@ -40,7 +40,7 @@ class SupplierClientTest {
         fail(Status.NOT_FOUND);
         var e = assertThrows(ServiceException.class, () -> client.requireName(10, SUPPLIER, TOKEN));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("mainSupplierId: El proveedor no existe en la empresa", e.getMessage());
+        assertEquals("mainSupplierId: supplierNotFound", e.getMessage());
     }
 
     @Test

@@ -72,7 +72,7 @@ class InvitationGatewayControllerTest {
             public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> call, Metadata headers, ServerCallHandler<Q, R> next) {
                 receivedAuthorization.add(headers.get(AUTHORIZATION));
                 if (!JWT.equals(headers.get(AUTHORIZATION))) {
-                    call.close(Status.UNAUTHENTICATED.withDescription("Se requiere autenticación"), new Metadata());
+                    call.close(Status.UNAUTHENTICATED.withDescription("Authentication required"), new Metadata());
                     return new ServerCall.Listener<>() {};
                 }
                 return next.startCall(call, headers);
@@ -130,7 +130,7 @@ class InvitationGatewayControllerTest {
             .expectHeader().doesNotExist("Location")
             .expectBody()
             .jsonPath("$.success").isEqualTo(true)
-            .jsonPath("$.message").isEqualTo("Invitación aceptada correctamente")
+            .jsonPath("$.message").isEqualTo("Invitation accepted")
             .jsonPath("$.data.invitationId").isEqualTo(INVITATION_ID)
             .jsonPath("$.data.membershipId").isEqualTo(MEMBERSHIP_ID)
             .jsonPath("$.data.companyId").isEqualTo(10)
@@ -191,7 +191,7 @@ class InvitationGatewayControllerTest {
         web.post().uri(URI).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isUnauthorized()
             .expectHeader().valueEquals("Cache-Control", "no-store")
-            .expectBody().jsonPath("$.success").isEqualTo(false).jsonPath("$.message").isEqualTo("Se requiere autenticación");
+            .expectBody().jsonPath("$.success").isEqualTo(false).jsonPath("$.message").isEqualTo("Authentication required");
         web.post().uri(URI).header("Authorization", "  ").contentType(MediaType.APPLICATION_JSON).bodyValue("{not json")
             .exchange().expectStatus().isUnauthorized();
 
@@ -211,7 +211,7 @@ class InvitationGatewayControllerTest {
     @ValueSource(strings = {"no-es-uuid", "7b52d0d8-13dc-40a3-a227-784ce970de0", "7b52d0d813dc40a3a227784ce970de01", "1-2-3-4-5"})
     void invalidInvitationIdIs400(String id) {
         String details = expectValidationError("/invitations/" + id + "/accept", Map.of("token", TOKEN),
-            "invitationId: Debe ser un UUID válido");
+            "invitationId: Must be a valid UUID");
         assertFalse(details.contains(TOKEN));
     }
 
@@ -225,7 +225,7 @@ class InvitationGatewayControllerTest {
 
     @Test
     void emptyTokenIs400() {
-        expectValidationError(URI, Map.of("token", ""), "token: Es obligatorio");
+        expectValidationError(URI, Map.of("token", ""), "token: Required");
     }
 
     @ParameterizedTest
@@ -238,7 +238,7 @@ class InvitationGatewayControllerTest {
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAB=",
         "                                           "})
     void malformedTokenIs400WithoutEchoingIt(String token) {
-        String details = expectValidationError(URI, Map.of("token", token), "token: formato inválido");
+        String details = expectValidationError(URI, Map.of("token", token), "token: Invalid format");
         if (!token.isBlank()) {
             assertFalse(details.contains(token.strip()), details);
         }
@@ -247,7 +247,7 @@ class InvitationGatewayControllerTest {
     @Test
     void tooLongTokenIs400WithoutEchoingIt() {
         String token = "A".repeat(5_000);
-        String details = expectValidationError(URI, Map.of("token", token), "token: formato inválido");
+        String details = expectValidationError(URI, Map.of("token", token), "token: Invalid format");
         assertTrue(details.length() < 200, details);
     }
 
@@ -260,10 +260,10 @@ class InvitationGatewayControllerTest {
             body.put(field, "x");
         }
 
-        String details = expectValidationError(URI, body, "campo no permitido");
+        String details = expectValidationError(URI, body, "Field not allowed");
         for (String field : body.keySet()) {
             if (!field.equals("token")) {
-                assertTrue(details.contains(field + ": campo no permitido"), details);
+                assertTrue(details.contains(field + ": Field not allowed"), details);
             }
         }
         assertFalse(details.contains(TOKEN));
@@ -271,8 +271,8 @@ class InvitationGatewayControllerTest {
 
     @Test
     void nonTextTokenIsRejected() {
-        String details = expectValidationError(URI, Map.of("token", List.of(TOKEN)), "token: Debe ser texto");
-        assertFalse(details.contains("Es obligatorio"), details);
+        String details = expectValidationError(URI, Map.of("token", List.of(TOKEN)), "token: Must be text");
+        assertFalse(details.contains("Required"), details);
         assertFalse(details.contains(TOKEN));
     }
 
@@ -339,22 +339,22 @@ class InvitationGatewayControllerTest {
 
     @Test
     void invalidInvitationIsAUniformForbiddenWithoutDetails() {
-        failWith.set(Status.PERMISSION_DENIED.withDescription("La invitación no es válida o no corresponde a tu cuenta"));
+        failWith.set(Status.PERMISSION_DENIED.withDescription("The invitation is not valid or belongs to another account"));
 
         web.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isForbidden()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("No se pudo procesar la solicitud")
+            .jsonPath("$.message").isEqualTo("The request could not be processed")
             .jsonPath("$.data").doesNotExist();
     }
 
     @Test
     void expiredInvitationIs400WithTheSafeReason() {
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("La invitación expiró"));
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("The invitation expired"));
 
         web.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("La invitación expiró");
+            .expectBody().jsonPath("$.data").isEqualTo("The invitation expired");
     }
 
     @Test
@@ -411,7 +411,7 @@ class InvitationGatewayControllerTest {
             .expectHeader().valueEquals("Cache-Control", "no-store")
             .expectBody()
             .jsonPath("$.success").isEqualTo(false)
-            .jsonPath("$.message").isEqualTo("Error de validación")
+            .jsonPath("$.message").isEqualTo("Validation error")
             .jsonPath("$.data").value(v -> details.set(v.toString()));
         assertTrue(details.get().contains(expectedFragment), details.get());
         assertTrue(received.isEmpty(), "An invalid request does not reach Company Service");

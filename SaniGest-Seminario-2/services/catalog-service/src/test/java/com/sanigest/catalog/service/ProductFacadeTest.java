@@ -73,7 +73,7 @@ class ProductFacadeTest {
 
         var invalid = List.of(rows.get(0), tracked(10, "C", null, "1", null));
         var e = assertThrows(ServiceException.class, () -> facade.importAll(10, invalid, false, TOKEN));
-        assertEquals("rows[1].minStock: Es obligatorio", e.getMessage());
+        assertEquals("rows[1].minStock: required", e.getMessage());
         var withSupplier = List.of(withSupplier(rows.get(0), SUPPLIER));
         assertThrows(ServiceException.class, () -> facade.importAll(10, withSupplier, false, TOKEN));
         verifyNoMoreInteractions(service);

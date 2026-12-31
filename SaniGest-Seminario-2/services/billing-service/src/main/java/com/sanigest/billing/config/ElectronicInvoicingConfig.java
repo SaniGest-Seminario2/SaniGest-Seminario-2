@@ -22,7 +22,7 @@ public class ElectronicInvoicingConfig {
         return switch (provider) {
             case "none" -> new ElectronicInvoicing(null);
             case "simulated" -> new ElectronicInvoicing(new SimulatedElectronicInvoiceProvider(simulation, clock));
-            default -> throw new IllegalStateException("billing.electronic.provider desconocido: " + provider);
+            default -> throw new IllegalStateException("Unknown billing.electronic.provider: " + provider);
         };
     }
 }

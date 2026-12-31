@@ -85,7 +85,7 @@ class MovementFacadeTest {
             closedDay.plusDays(1));
         when(accounts.startingDate(10, id)).thenReturn(java.util.Optional.of(closedDay));
         var e = assertThrows(ServiceException.class, () -> facade.startWith(command, "Bearer t"));
-        assertEquals("date: El mes está cerrado: los libros están cerrados hasta el 30/11/2026", e.getMessage());
+        assertEquals("date: monthClosed(date=30/11/2026)", e.getMessage());
         verify(accounts, never()).startWith(any(), any());
 
         var movement = mock(com.sanigest.billing.entity.Movement.class);

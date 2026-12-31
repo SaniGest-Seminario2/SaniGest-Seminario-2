@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class OpeningPayableFacade {
 
-    static final String TYPE_DENIED = "No tienes acceso a este tipo de registro";
+    static final String TYPE_DENIED = "No access to this type of record";
     private static final String MANAGE = PurchasingPermission.PAYABLES_MANAGE.name();
 
     private final CurrentUserResolver currentUser;

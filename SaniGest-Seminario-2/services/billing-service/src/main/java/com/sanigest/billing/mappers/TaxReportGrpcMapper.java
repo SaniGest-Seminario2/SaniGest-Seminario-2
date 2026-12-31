@@ -40,7 +40,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class TaxReportGrpcMapper {
 
-    static final String INVALID_MONTH = "month: Debe ser un mes AAAA-MM";
+    static final String INVALID_MONTH = "month: invalidMonth";
     private static final Pattern MONTH = Pattern.compile("20\\d{2}-(0[1-9]|1[0-2])");
 
     public long companyId(SalesTaxReportRequest request) {

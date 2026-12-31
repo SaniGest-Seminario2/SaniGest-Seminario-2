@@ -36,12 +36,12 @@ class CompanyGrpcServiceTest {
 
     @ParameterizedTest
     @CsvSource({
-        "UNAUTHENTICATED,   UNAUTHENTICATED,   Se requiere autenticación",
-        "NOT_FOUND,         NOT_FOUND,         Usuario no encontrado",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Debes verificar tu correo electrónico",
-        "PERMISSION_DENIED, PERMISSION_DENIED, La cuenta no se encuentra activa",
-        "UNAVAILABLE,       UNAVAILABLE,       El servicio de usuarios no está disponible",
-        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, El servicio de usuarios no respondió a tiempo",
+        "UNAUTHENTICATED,   UNAUTHENTICATED,   Authentication required",
+        "NOT_FOUND,         NOT_FOUND,         User not found",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The email address is not verified",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The account is not active",
+        "UNAVAILABLE,       UNAVAILABLE,       The users service is not available",
+        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, The users service did not answer in time",
     })
     void preservesIdentityErrorsAndDoesNotPersist(ErrorCode code, Status.Code expected, String message) {
         when(resolver.resolve()).thenThrow(new ServiceException(code, message));
@@ -56,10 +56,10 @@ class CompanyGrpcServiceTest {
     @Test
     void taxIdIsCheckedAgainstTheCompanyType() {
         var wrongDigit = call(validRequest().toBuilder().setTaxId("401007552").build());
-        assertEquals("taxId: Debe ser un RNC válido (9 dígitos)", wrongDigit.getStatus().getDescription());
+        assertEquals("taxId: invalidRnc", wrongDigit.getStatus().getDescription());
 
         var cedula = call(validRequest().toBuilder().setTaxId("00113918205").build());
-        assertEquals("taxId: Debe ser un RNC válido (9 dígitos)", cedula.getStatus().getDescription());
+        assertEquals("taxId: invalidRnc", cedula.getStatus().getDescription());
         verifyNoInteractions(resolver, service);
     }
 

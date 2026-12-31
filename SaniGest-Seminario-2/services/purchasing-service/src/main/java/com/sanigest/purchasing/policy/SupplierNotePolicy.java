@@ -23,10 +23,10 @@ public final class SupplierNotePolicy {
     /** Margin over 18 %: the supplier rounds the ITBIS per line and its sum may vary by cents. */
     static final BigDecimal ITBIS_TOLERANCE = BigDecimal.ONE;
 
-    static final String REQUIRED = "Es obligatorio";
-    static final String ITBIS_OVER_RATE = "No puede superar el 18 % del importe";
-    static final String ONLY_CREDIT = "Solo una nota de crédito devuelve mercancía";
-    static final String REPEATED = "El producto está repetido";
+    static final String REQUIRED = "required";
+    static final String ITBIS_OVER_RATE = "itbisOverRate";
+    static final String ONLY_CREDIT = "onlyCreditNoteReturns";
+    static final String REPEATED = "productRepeated";
 
     private SupplierNotePolicy() {}
 
@@ -34,16 +34,16 @@ public final class SupplierNotePolicy {
         if (c.kind() == null) errors.reject("kind", REQUIRED);
         if (c.noteDate() == null) errors.reject("noteDate", REQUIRED);
         if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
-        if (c.purchaseVersion() < 0) errors.reject("purchaseVersion", "No puede ser negativa");
+        if (c.purchaseVersion() < 0) errors.reject("purchaseVersion", "notNegativeFeminine");
         if (c.reason() == null) errors.reject("reason", REQUIRED);
         else if (c.reason().length() > MAX_REASON) {
-            errors.reject("reason", "Debe tener como máximo " + MAX_REASON + " caracteres");
+            errors.reject("reason", "maxCharacters(max=" + MAX_REASON + ")");
         }
         if (c.ncf() == null) errors.reject("ncf", REQUIRED);
         else if (!PurchasePolicy.NCF.matcher(c.ncf()).matches()) {
-            errors.reject("ncf", "Formato inválido: B + 10 dígitos o E + 12 dígitos");
+            errors.reject("ncf", "invalidNcf");
         } else if (c.kind() != null && !c.kind().matches(c.ncf())) {
-            errors.reject("ncf", "Debe empezar con " + c.kind().series());
+            errors.reject("ncf", "ncfPrefix(series=" + c.kind().series() + ")");
         }
         amounts(c, errors);
         returned(c, errors);
@@ -51,7 +51,7 @@ public final class SupplierNotePolicy {
         String reference = c.settlement().reference();
         if (reference != null && reference.length() > SupplierPaymentPolicy.MAX_REFERENCE) {
             errors.reject("paymentReference",
-                "Debe tener como máximo " + SupplierPaymentPolicy.MAX_REFERENCE + " caracteres");
+                "maxCharacters(max=" + SupplierPaymentPolicy.MAX_REFERENCE + ")");
         } else if (c.settlement().method() != null && c.settlement().method().requiresReference() && reference == null) {
             errors.reject("paymentReference", SupplierPaymentPolicy.REFERENCE_REQUIRED);
         }
@@ -89,7 +89,7 @@ public final class SupplierNotePolicy {
             return;
         }
         if (c.returned().size() > PurchasePolicy.MAX_LINES) {
-            errors.reject("returned", "Debe tener como máximo " + PurchasePolicy.MAX_LINES + " líneas");
+            errors.reject("returned", "maxLines(max=" + PurchasePolicy.MAX_LINES + ")");
             return;
         }
         var seen = new HashSet<UUID>();

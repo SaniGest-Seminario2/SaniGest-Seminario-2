@@ -52,7 +52,7 @@ public class CatalogProductClient {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
-            throw RemoteErrors.translate(e.getStatus(), "catálogo");
+            throw RemoteErrors.translate(e.getStatus(), "catalog");
         }
     }
 
@@ -78,6 +78,6 @@ public class CatalogProductClient {
         if (status.getCode() == Status.Code.INVALID_ARGUMENT && detail != null && detail.startsWith("warehouseId: ")) {
             return new ServiceException(ErrorCode.INVALID_ARGUMENT, detail);
         }
-        return RemoteErrors.translate(status, "catálogo");
+        return RemoteErrors.translate(status, "catalog");
     }
 }

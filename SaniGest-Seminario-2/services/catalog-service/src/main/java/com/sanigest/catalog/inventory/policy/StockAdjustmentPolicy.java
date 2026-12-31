@@ -9,9 +9,9 @@ import com.sanigest.validation.ValidationErrors;
 /** Rules of an adjustment that do not depend on the stored stock. */
 public final class StockAdjustmentPolicy {
 
-    static final String NOTES_REQUIRED = "Explica el motivo del ajuste";
-    static final String NO_CHANGE = "Es igual a las existencias actuales";
-    static final String ONLY_DECREASES = "Con este motivo debe ser menor que las existencias actuales";
+    static final String NOTES_REQUIRED = "adjustmentNotes";
+    static final String NO_CHANGE = "adjustmentNoChange";
+    static final String ONLY_DECREASES = "adjustmentOnlyDecreases";
 
     private StockAdjustmentPolicy() {}
 

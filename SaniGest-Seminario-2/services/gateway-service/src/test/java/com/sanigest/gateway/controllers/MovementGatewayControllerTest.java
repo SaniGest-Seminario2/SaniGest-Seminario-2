@@ -101,7 +101,7 @@ class MovementGatewayControllerTest {
                 + "&category=Alquiler&page=1&size=5")
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Movimientos obtenidos")
+            .jsonPath("$.message").isEqualTo("Movements retrieved")
             .jsonPath("$.data.totalElements").isEqualTo(1)
             .jsonPath("$.data.items[0].type").isEqualTo("INTERNAL_TRANSFER")
             .jsonPath("$.data.items[0].method").isEmpty()
@@ -154,7 +154,7 @@ class MovementGatewayControllerTest {
 
         post(transfer(), KEY).expectStatus().isCreated()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Movimiento registrado correctamente")
+            .jsonPath("$.message").isEqualTo("Movement recorded")
             .jsonPath("$.data.id").isEqualTo(MOVEMENT);
         var request = registered.getFirst();
         assertEquals("Reposición de caja chica", request.getConcept());
@@ -191,7 +191,7 @@ class MovementGatewayControllerTest {
             .jsonPath("$.data.voidReason").isEqualTo("Duplicado")
             .jsonPath("$.data.voidedBy").isEqualTo("Ana")
             .jsonPath("$.data.voidedAt").isEqualTo("2027-01-15T08:00:00Z");
-        failWith.set(Status.ALREADY_EXISTS.withDescription("El movimiento ya está anulado"));
+        failWith.set(Status.ALREADY_EXISTS.withDescription("The movement is already voided"));
         voidIt(path, Map.of("reason", "x")).expectStatus().isEqualTo(409);
     }
 
@@ -227,7 +227,7 @@ class MovementGatewayControllerTest {
             .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")
             .expectHeader().value("Content-Disposition", v -> assertTrue(v.startsWith("attachment;"), v))
             .expectBody(byte[].class).isEqualTo(new byte[] {1, 2, 3});
-        failWith.set(Status.NOT_FOUND.withDescription("El movimiento no tiene soporte"));
+        failWith.set(Status.NOT_FOUND.withDescription("The movement has no document"));
         get("/" + MOVEMENT + "/support").expectStatus().isNotFound().expectBody().jsonPath("$.success").isEqualTo(false);
     }
 
@@ -245,11 +245,11 @@ class MovementGatewayControllerTest {
 
     @Test
     void mapsServiceErrors() {
-        failWith.set(Status.NOT_FOUND.withDescription("El movimiento no existe en la empresa"));
+        failWith.set(Status.NOT_FOUND.withDescription("The movement does not exist in the company"));
         get("/" + MOVEMENT).expectStatus().isNotFound();
         failWith.set(Status.PERMISSION_DENIED.withDescription("denied"));
         get("").expectStatus().isForbidden();
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("date: No puede ser posterior a hoy"));
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("date: dateInFuture"));
         post(transfer(), KEY).expectStatus().isBadRequest();
         failWith.set(Status.DEADLINE_EXCEEDED);
         post(transfer(), KEY).expectStatus().isEqualTo(504);
@@ -272,7 +272,7 @@ class MovementGatewayControllerTest {
         account("", Map.of("name", "X", "type", "OTRO")).expectStatus().isBadRequest();
         account("", Map.of("name", "X", "type", "BANK", "active", true)).expectStatus().isBadRequest();
         account("/" + CASH, Map.of("name", "X", "type", "BANK")).expectStatus().isBadRequest();
-        failWith.set(Status.ALREADY_EXISTS.withDescription("Ya existe una cuenta con ese nombre"));
+        failWith.set(Status.ALREADY_EXISTS.withDescription("There is already an account with that name"));
         account("", Map.of("name", "Banco BHD", "type", "BANK")).expectStatus().isEqualTo(409);
     }
 

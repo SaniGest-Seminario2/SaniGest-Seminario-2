@@ -26,7 +26,7 @@ public class SupplierClient {
     private static final Logger log = LoggerFactory.getLogger(SupplierClient.class);
 
     /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "El proveedor no existe en la empresa";
+    public static final String NOT_FOUND = "supplierNotFound";
 
     private final SupplierServiceClient client;
 

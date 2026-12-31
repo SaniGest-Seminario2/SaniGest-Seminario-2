@@ -302,6 +302,6 @@ public final class PurchaseRestMapper {
     }
 
     private static StatusRuntimeException unexpected() {
-        return Status.INTERNAL.withDescription("Respuesta de Purchasing Service no reconocida").asRuntimeException();
+        return Status.INTERNAL.withDescription("Unrecognized response from Purchasing Service").asRuntimeException();
     }
 }

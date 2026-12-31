@@ -34,10 +34,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class RecurringInvoiceService {
 
     /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "La factura recurrente no existe en la empresa";
+    public static final String NOT_FOUND = "The recurring invoice does not exist in the company";
     static final String VERSION_CONFLICT =
-        "La factura recurrente fue modificada por otro usuario; recárgala antes de continuar";
-    static final String WRONG_STATUS = "El estado de la factura recurrente no permite esta operación";
+        "The recurring invoice was changed by another user";
+    static final String WRONG_STATUS = "The state of the recurring invoice does not allow this operation";
 
     private final RecurringInvoiceRepository repository;
     private final InvoiceService invoices;

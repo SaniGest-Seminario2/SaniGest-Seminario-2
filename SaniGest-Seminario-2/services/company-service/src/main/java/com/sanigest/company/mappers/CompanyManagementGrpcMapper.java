@@ -110,13 +110,13 @@ public class CompanyManagementGrpcMapper {
         errors.companyId(request.getCompanyId());
         var permissions = new ArrayList<CompanyPermission>();
         if (request.getPermissionsCount() == 0 || request.getPermissionsCount() > 50) {
-            errors.put("permissions", "Debe indicar entre 1 y 50 permisos");
+            errors.put("permissions", "permissionsBetween(min=1|max=50)");
         } else {
             for (String name : request.getPermissionsList()) {
                 try {
                     permissions.add(CompanyPermission.valueOf(name));
                 } catch (IllegalArgumentException e) {
-                    errors.put("permissions", "contiene un permiso desconocido");
+                    errors.put("permissions", "unknownPermission");
                 }
             }
         }
@@ -138,11 +138,11 @@ public class CompanyManagementGrpcMapper {
         YearMonth month = errors.month(request.getMonth());
         String reason = request.getReason().strip();
         if (reason.isEmpty()) {
-            errors.put("reason", "Es obligatorio");
+            errors.put("reason", "required");
         } else if (reason.length() < 5 || reason.length() > 300) {
-            errors.put("reason", "Debe tener entre 5 y 300 caracteres");
+            errors.put("reason", "charactersBetween(min=5|max=300)");
         } else if (reason.chars().anyMatch(Character::isISOControl)) {
-            errors.put("reason", "Contiene caracteres no permitidos");
+            errors.put("reason", "unsupportedCharacters");
         }
         errors.throwIfAny();
         return new MonthRequest(request.getCompanyId(), month, reason);
@@ -213,7 +213,7 @@ public class CompanyManagementGrpcMapper {
             case INVITATION_STATUS_EXPIRED -> InvitationStatus.EXPIRED;
             case INVITATION_STATUS_REVOKED -> InvitationStatus.REVOKED;
             case INVITATION_STATUS_DECLINED -> InvitationStatus.DECLINED;
-            case UNRECOGNIZED -> { errors.put("status", "valor inválido"); yield null; }
+            case UNRECOGNIZED -> { errors.put("status", "invalidValue"); yield null; }
         };
         CompanyRole role = errors.optionalRole(request.getRole());
         InvitationQuery.Sort sort = switch (request.getSort()) {
@@ -221,11 +221,11 @@ public class CompanyManagementGrpcMapper {
             case INVITATION_SORT_CREATED_AT_ASC -> InvitationQuery.Sort.CREATED_AT_ASC;
             case INVITATION_SORT_EXPIRES_AT_ASC -> InvitationQuery.Sort.EXPIRES_AT_ASC;
             case INVITATION_SORT_EXPIRES_AT_DESC -> InvitationQuery.Sort.EXPIRES_AT_DESC;
-            case UNRECOGNIZED -> { errors.put("sort", "valor inválido"); yield null; }
+            case UNRECOGNIZED -> { errors.put("sort", "invalidValue"); yield null; }
         };
         String email = request.getEmail().isBlank() ? null : request.getEmail();
         if (email != null && email.length() > 254) {
-            errors.put("email", "Demasiado largo");
+            errors.put("email", "tooLong");
         }
         return new InvitationQuery(page, status, role, email, sort);
     }
@@ -246,11 +246,11 @@ public class CompanyManagementGrpcMapper {
             case MEMBERSHIP_STATUS_ACTIVE -> MembershipStatus.ACTIVE;
             case MEMBERSHIP_STATUS_SUSPENDED -> MembershipStatus.SUSPENDED;
             case MEMBERSHIP_STATUS_INACTIVE -> MembershipStatus.INACTIVE;
-            case UNRECOGNIZED -> { errors.put("status", "valor inválido"); yield null; }
+            case UNRECOGNIZED -> { errors.put("status", "invalidValue"); yield null; }
         };
         CompanyRole role = errors.optionalRole(request.getRole());
         if (request.getQuery().strip().length() > MemberQuery.MAX_TEXT_LENGTH) {
-            errors.put("q", "No debe superar " + MemberQuery.MAX_TEXT_LENGTH + " caracteres");
+            errors.put("q", "maxCharactersExceeded(max=" + MemberQuery.MAX_TEXT_LENGTH + ")");
         }
         errors.throwIfAny();
         return new MemberQuery(page, status, role, request.getQuery());
@@ -393,27 +393,27 @@ public class CompanyManagementGrpcMapper {
 
         void companyId(long companyId) {
             if (companyId <= 0) {
-                put("companyId", "Debe ser un identificador positivo");
+                put("companyId", "positiveId");
             }
         }
 
         UUID uuid(String field, String value) {
             if (value == null || value.isEmpty()) {
-                put(field, "Es obligatorio");
+                put(field, "required");
                 return null;
             }
             UUID parsed = parseCanonicalUuid(value);
             if (parsed == null) {
-                put(field, "Debe ser un UUID válido");
+                put(field, "invalidUuid");
             }
             return parsed;
         }
 
         YearMonth month(String value) {
             if (value.isEmpty()) {
-                put("month", "Es obligatorio");
+                put("month", "required");
             } else if (!MONTH.matcher(value).matches()) {
-                put("month", "Debe ser un mes AAAA-MM");
+                put("month", "invalidMonth");
             } else {
                 return YearMonth.parse(value);
             }
@@ -424,28 +424,28 @@ public class CompanyManagementGrpcMapper {
             try {
                 return TaxForm.ofCode(value);
             } catch (IllegalArgumentException e) {
-                put("form", value.isEmpty() ? "Es obligatorio" : "Debe ser 606, 607, 608 o IT1");
+                put("form", value.isEmpty() ? "required" : "taxForm");
                 return null;
             }
         }
 
         LocalDate date(String field, String value) {
             if (value.isEmpty()) {
-                put(field, "Es obligatorio");
+                put(field, "required");
                 return null;
             }
             try {
                 return LocalDate.parse(value);
             } catch (DateTimeException e) {
-                put(field, "Debe ser una fecha AAAA-MM-DD");
+                put(field, "invalidDate");
                 return null;
             }
         }
 
         CompanyRole requiredRole(com.sanigest.contract.company.v1.CompanyRole role) {
             return switch (role) {
-                case COMPANY_ROLE_UNSPECIFIED -> { put("role", "Es obligatorio"); yield null; }
-                case UNRECOGNIZED -> { put("role", "valor inválido"); yield null; }
+                case COMPANY_ROLE_UNSPECIFIED -> { put("role", "required"); yield null; }
+                case UNRECOGNIZED -> { put("role", "invalidValue"); yield null; }
                 default -> CompanyInvitationGrpcMapper.toDomain(role);
             };
         }
@@ -453,17 +453,17 @@ public class CompanyManagementGrpcMapper {
         CompanyRole optionalRole(com.sanigest.contract.company.v1.CompanyRole role) {
             return switch (role) {
                 case COMPANY_ROLE_UNSPECIFIED -> null;
-                case UNRECOGNIZED -> { put("role", "valor inválido"); yield null; }
+                case UNRECOGNIZED -> { put("role", "invalidValue"); yield null; }
                 default -> CompanyInvitationGrpcMapper.toDomain(role);
             };
         }
 
         PageQuery page(int page, int size) {
             if (page < 0 || page > PageQuery.MAX_PAGE) {
-                put("page", "Debe estar entre 0 y " + PageQuery.MAX_PAGE);
+                put("page", "between(min=0|max=" + PageQuery.MAX_PAGE + ")");
             }
             if (size < 0 || size > PageQuery.MAX_SIZE) {
-                put("size", "Debe estar entre 1 y " + PageQuery.MAX_SIZE);
+                put("size", "between(min=1|max=" + PageQuery.MAX_SIZE + ")");
             }
             return errors.containsKey("page") || errors.containsKey("size") ? null : PageQuery.of(page, size);
         }

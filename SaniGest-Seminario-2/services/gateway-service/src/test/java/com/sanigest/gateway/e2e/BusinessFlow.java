@@ -158,7 +158,7 @@ final class BusinessFlow {
         step("Step 4, the sale on credit", () -> {
             var tooMany = call("POST", company + "/invoices", sale("ISSUED", 21, 2));
             assertEquals(400, tooMany.statusCode(), () -> "selling 21 laptops with 20 in stock: " + tooMany.body());
-            assertTrue(tooMany.body().contains("Existencias insuficientes"), tooMany::body);
+            assertTrue(tooMany.body().contains("insufficientStock"), tooMany::body);
 
             JsonNode draft = send("POST", company + "/invoices", sale("DRAFT", 2, 2));
             invoice = id(draft);

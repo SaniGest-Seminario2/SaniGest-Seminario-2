@@ -16,7 +16,7 @@ import java.util.UUID;
  * {@code allProducts} adds, with 0 units, the products that have never been in an active warehouse.
  */
 public record StockLevelQuery(
-    @Positive(message = "Debe ser un identificador positivo")
+    @Positive(message = "positiveId")
     long companyId,
 
     UUID warehouseId,
@@ -24,17 +24,17 @@ public record StockLevelQuery(
     UUID productId,
 
     @NotNull
-    @Size(max = 100, message = "No debe superar 100 caracteres")
+    @Size(max = 100, message = "maxCharactersExceeded(max=100)")
     String text,
 
     StockStatus status,
 
     boolean allProducts,
 
-    @Min(value = 0, message = "Debe ser mayor o igual que 0")
+    @Min(value = 0, message = "atLeast(min=0)")
     int page,
 
-    @Min(value = 1, message = "Debe estar entre 1 y " + ProductQuery.MAX_SIZE)
-    @Max(value = ProductQuery.MAX_SIZE, message = "Debe estar entre 1 y " + ProductQuery.MAX_SIZE)
+    @Min(value = 1, message = "between(min=1|max=" + ProductQuery.MAX_SIZE + ")")
+    @Max(value = ProductQuery.MAX_SIZE, message = "between(min=1|max=" + ProductQuery.MAX_SIZE + ")")
     int size
 ) {}

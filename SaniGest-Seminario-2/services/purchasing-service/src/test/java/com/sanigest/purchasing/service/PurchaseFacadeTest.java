@@ -92,7 +92,7 @@ class PurchaseFacadeTest {
 
         var e = assertThrows(ServiceException.class, () -> facade.create(
             new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.REGISTERED), KEY), TOKEN));
-        assertEquals("documentDate: No puede ser posterior a hoy", e.getMessage());
+        assertEquals("documentDate: dateInFuture", e.getMessage());
 
         facade.create(new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.DRAFT), KEY), TOKEN);
         verify(service).create(any(), any(), any());
@@ -104,7 +104,7 @@ class PurchaseFacadeTest {
         when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
         var e = assertThrows(ServiceException.class, () -> facade.create(
             new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.REGISTERED), KEY), TOKEN));
-        assertTrue(e.getMessage().startsWith("documentDate: El mes está cerrado"), e.getMessage());
+        assertTrue(e.getMessage().startsWith("documentDate: monthClosed("), e.getMessage());
 
         var draft = stored(PurchaseType.EXPENSE, PurchaseStatus.DRAFT);
         when(service.get(10, ID)).thenReturn(draft);
@@ -138,11 +138,11 @@ class PurchaseFacadeTest {
 
         var e = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("lines[0].productId: Debe ser un producto (no un servicio)", e.getMessage());
+        assertEquals("lines[0].productId: notAProduct", e.getMessage());
 
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.empty());
         e = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
-        assertEquals("lines[0].productId: El producto no existe en la empresa", e.getMessage());
+        assertEquals("lines[0].productId: productNotFound", e.getMessage());
         verify(service, never()).create(any(), any(), any());
     }
 

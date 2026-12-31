@@ -156,17 +156,17 @@ class PayableServiceIntegrationTest {
         var tooMuch = assertThrows(ServiceException.class, () -> service.register(
             pay(purchase, purchase.getVersion(), "212.41", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY));
         assertEquals(ErrorCode.INVALID_ARGUMENT, tooMuch.getCode());
-        assertTrue(tooMuch.getMessage().contains("Supera el saldo pendiente"));
+        assertTrue(tooMuch.getMessage().contains("overBalanceDue"));
 
         var early = new RegisterSupplierPaymentCommand(10, purchase.getId(), BigDecimal.TEN, DATE.minusDays(1),
             SupplierPaymentMethod.CASH, ACCOUNT, null, null, purchase.getVersion(), UUID.randomUUID());
         var before = assertThrows(ServiceException.class, () -> service.register(early, ALL, ACTOR, "Ana", TODAY));
-        assertTrue(before.getMessage().contains("No puede ser anterior a la fecha del documento"));
+        assertTrue(before.getMessage().contains("beforeDocumentDate"));
 
         var future = new RegisterSupplierPaymentCommand(10, purchase.getId(), BigDecimal.TEN, TODAY.plusDays(1),
             SupplierPaymentMethod.CASH, ACCOUNT, null, null, purchase.getVersion(), UUID.randomUUID());
         var after = assertThrows(ServiceException.class, () -> service.register(future, ALL, ACTOR, "Ana", TODAY));
-        assertTrue(after.getMessage().contains("No puede ser posterior a hoy"));
+        assertTrue(after.getMessage().contains("dateInFuture"));
 
         var paid = service.register(pay(purchase, purchase.getVersion(), "212.40", UUID.randomUUID()), ALL, ACTOR,
             "Ana", TODAY);

@@ -289,11 +289,11 @@ public class CompanyInvitation {
 
     private static CompanyRole requireInvitableRole(CompanyRole role) {
         if (role == null) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "El rol es obligatorio");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "roleRequired");
         }
         if (role == CompanyRole.OWNER) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
-                "El rol OWNER no puede asignarse mediante invitaciones");
+                "ownerByInvitation");
         }
         return role;
     }

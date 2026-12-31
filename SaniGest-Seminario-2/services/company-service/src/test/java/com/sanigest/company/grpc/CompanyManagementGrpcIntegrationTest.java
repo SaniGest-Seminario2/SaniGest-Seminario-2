@@ -511,7 +511,7 @@ class CompanyManagementGrpcIntegrationTest {
         var shape = failure(owner, client::reopenMonth,
             ReopenMonthRequest.newBuilder().setCompanyId(company).setMonth("2026-13").setReason("ya").build());
         assertEquals(Status.Code.INVALID_ARGUMENT, shape.getCode());
-        assertEquals("month: Debe ser un mes AAAA-MM; reason: Debe tener entre 5 y 300 caracteres", shape.getDescription());
+        assertEquals("month: invalidMonth; reason: charactersBetween(min=5|max=300)", shape.getDescription());
     }
 
     @Test
@@ -536,7 +536,7 @@ class CompanyManagementGrpcIntegrationTest {
 
         var shape = failure(owner, client::markTaxFiling,
             MarkTaxFilingRequest.newBuilder().setCompanyId(company).setMonth(month).setForm("609").setFiledOn("ayer").build());
-        assertEquals("filedOn: Debe ser una fecha AAAA-MM-DD; form: Debe ser 606, 607, 608 o IT1", shape.getDescription());
+        assertEquals("filedOn: invalidDate; form: taxForm", shape.getDescription());
     }
 
     @Test
@@ -556,20 +556,20 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(Status.Code.INVALID_ARGUMENT, invalid.getCode());
         String details = invalid.getDescription();
         for (String expected : List.of(
-                "general.fiscalYearStartMonth: Debe ser 1, 4, 7 o 10",
-                "general.quantityDecimals: Debe estar entre 0 y 4",
-                "fiscal.itbisRate: Debe ser 18, 16 o 0",
-                "fiscal.enabledReceiptTypes: Valor no permitido. Valores: B01, B02, B14, B15",
-                "finance.defaultCreditTermDays: Debe ser un número entero entre 1 y 365",
-                "documents.quotePrefix: Solo letras mayúsculas, números y guion",
-                "documents.receiptPrefix: Es obligatorio",
-                "documents.invoiceFooter: Debe tener como máximo 300 caracteres")) {
+                "general.fiscalYearStartMonth: fiscalYearStart",
+                "general.quantityDecimals: between(min=0|max=4)",
+                "fiscal.itbisRate: itbisRate",
+                "fiscal.enabledReceiptTypes: valueNotAllowedList(values=B01, B02, B14, B15)",
+                "finance.defaultCreditTermDays: wholeNumberBetween(min=1|max=365)",
+                "documents.quotePrefix: invalidPrefix",
+                "documents.receiptPrefix: required",
+                "documents.invoiceFooter: maxCharacters(max=300)")) {
             assertTrue(details.contains(expected), () -> "Missing «" + expected + "» in: " + details);
         }
 
         var missingSection = failure(owner, client::updateCompanySettings,
             settingsRequest(company.getId(), 0).clearFinance().build());
-        assertEquals("finance: Es obligatorio", missingSection.getDescription());
+        assertEquals("finance: required", missingSection.getDescription());
 
         assertEquals(0, call(owner, client::getCompanySettings,
             GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build()).getVersion());

@@ -95,16 +95,16 @@ public class PurchaseGrpcMapper {
     private static final String NOTE_KIND = "SUPPLIER_NOTE_KIND_";
     /** Without sign or exponent; the number of decimals and the ranges are validated by {@link PurchasePolicy}. */
     private static final Pattern DECIMAL = Pattern.compile("^\\d{1,18}(\\.\\d{1,10})?$");
-    static final String INVALID_UUID = "Debe ser un UUID válido";
-    static final String INVALID_DATE = "Debe ser una fecha AAAA-MM-DD";
-    static final String INVALID_DECIMAL = "Debe ser un número decimal";
+    static final String INVALID_UUID = "invalidUuid";
+    static final String INVALID_DATE = "invalidDate";
+    static final String INVALID_DECIMAL = "mustBeDecimal";
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
     public CreatePurchaseCommand toCommand(CreatePurchaseRequest request) {
         var errors = new ValidationErrors();
         var values = toValues(request.getPurchase(), errors);
         UUID key = uuid(request.getIdempotencyKey(), "idempotencyKey", errors);
-        if (key == null) errors.reject("idempotencyKey", "Es obligatorio");
+        if (key == null) errors.reject("idempotencyKey", "required");
         throwIfInvalid(errors);
         return new CreatePurchaseCommand(values, key);
     }
@@ -119,7 +119,7 @@ public class PurchaseGrpcMapper {
         UUID id = toPurchaseId(request.getPurchaseId());
         var errors = new ValidationErrors();
         var values = toValues(request.getPurchase(), errors);
-        if (request.getVersion() < 0) errors.reject("version", "No puede ser negativa");
+        if (request.getVersion() < 0) errors.reject("version", "notNegativeFeminine");
         throwIfInvalid(errors);
         return new UpdatePurchaseCommand(id, request.getVersion(), values);
     }
@@ -139,20 +139,20 @@ public class PurchaseGrpcMapper {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
         if (request.getPage() < 0 || request.getPage() > PurchaseQuery.MAX_PAGE) {
-            errors.reject("page", "Debe estar entre 0 y " + PurchaseQuery.MAX_PAGE);
+            errors.reject("page", "between(min=0|max=" + PurchaseQuery.MAX_PAGE + ")");
         }
         int size = request.getSize() == 0 ? PurchaseQuery.DEFAULT_SIZE : request.getSize();
         if (size < 1 || size > PurchaseQuery.MAX_SIZE) {
-            errors.reject("size", "Debe estar entre 1 y " + PurchaseQuery.MAX_SIZE);
+            errors.reject("size", "between(min=1|max=" + PurchaseQuery.MAX_SIZE + ")");
         }
         String text = request.getQuery().strip();
         if (text.length() > PurchaseQuery.MAX_TEXT) {
-            errors.reject("query", "Debe tener como máximo " + PurchaseQuery.MAX_TEXT + " caracteres");
+            errors.reject("query", "maxCharacters(max=" + PurchaseQuery.MAX_TEXT + ")");
         }
         LocalDate from = date(request.getFrom(), "from", errors);
         LocalDate to = date(request.getTo(), "to", errors);
         if (from != null && to != null && from.isAfter(to)) {
-            errors.reject("from", "Debe ser anterior o igual a to");
+            errors.reject("from", "fromAfterTo");
         }
         var query = new PurchaseQuery(request.getCompanyId(), request.getPage(), size, text,
             toDomain(PurchaseType.class, request.getType(), "PURCHASE_TYPE_", null, "type", errors),

@@ -81,8 +81,8 @@ class PurchaseGrpcMapperTest {
 
     @Test
     void requiresTheIdempotencyKey() {
-        assertTrue(invalid(purchase(), "").getMessage().contains("idempotencyKey: Es obligatorio"));
-        assertTrue(invalid(purchase(), "not-a-uuid").getMessage().contains("idempotencyKey: Debe ser un UUID válido"));
+        assertTrue(invalid(purchase(), "").getMessage().contains("idempotencyKey: required"));
+        assertTrue(invalid(purchase(), "not-a-uuid").getMessage().contains("idempotencyKey: invalidUuid"));
     }
 
     @Test
@@ -91,11 +91,11 @@ class PurchaseGrpcMapperTest {
             .addLines(productLine().setQuantity("0").setUnitCost("1.234"))
             .addLines(productLine().setProductId("").setItbisRate("18.01").setDiscountPercent("x")));
         String details = e.getMessage();
-        assertTrue(details.contains("lines[0].quantity: Debe ser mayor que 0"), details);
-        assertTrue(details.contains("lines[0].unitCost: Debe tener como máximo 2 decimales"), details);
-        assertTrue(details.contains("lines[1].productId: Es obligatorio"), details);
-        assertTrue(details.contains("lines[1].itbisRate: Debe estar entre 0 y 18"), details);
-        assertTrue(details.contains("lines[1].discountPercent: Debe ser un número decimal"), details);
+        assertTrue(details.contains("lines[0].quantity: greaterThan(min=0)"), details);
+        assertTrue(details.contains("lines[0].unitCost: maxDecimals(max=2)"), details);
+        assertTrue(details.contains("lines[1].productId: required"), details);
+        assertTrue(details.contains("lines[1].itbisRate: between(min=0|max=18)"), details);
+        assertTrue(details.contains("lines[1].discountPercent: mustBeDecimal"), details);
     }
 
     @Test
@@ -103,40 +103,40 @@ class PurchaseGrpcMapperTest {
         mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
             .setPurchase(purchase().clearLines().addLines(productLine().setQuantity("1.2345"))).build());
         assertTrue(invalid(purchase().clearLines().addLines(productLine().setQuantity("1.23456")))
-            .getMessage().contains("lines[0].quantity: Debe tener como máximo 4 decimales"));
+            .getMessage().contains("lines[0].quantity: maxDecimals(max=4)"));
     }
 
     @Test
     void creditRequiresADueDateNotBeforeTheDocument() {
         var credit = purchase().setPaymentCondition(PaymentCondition.PAYMENT_CONDITION_CREDIT);
-        assertTrue(invalid(credit).getMessage().contains("dueDate: Es obligatorio"));
+        assertTrue(invalid(credit).getMessage().contains("dueDate: required"));
         assertTrue(invalid(credit.setDueDate("2026-03-09")).getMessage()
-            .contains("dueDate: Debe ser igual o posterior a documentDate"));
+            .contains("dueDate: dueBeforeDocument"));
         assertTrue(invalid(purchase().setDueDate("2026-04-09")).getMessage()
-            .contains("dueDate: No se admite con pago de contado"));
+            .contains("dueDate: notWithCash"));
     }
 
     @Test
     void aCashRecordSaysHowAndFromWhereItWasPaid() {
         var missing = purchase().clearPaymentMethod().clearPaymentAccountId();
         String details = invalid(missing).getMessage();
-        assertTrue(details.contains("paymentMethod: Es obligatorio"), details);
-        assertTrue(details.contains("paymentAccount: Es obligatorio"), details);
+        assertTrue(details.contains("paymentMethod: required"), details);
+        assertTrue(details.contains("paymentAccount: required"), details);
         assertTrue(invalid(purchase().setPaymentMethod(SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_CHECK))
-            .getMessage().contains("paymentReference: Es obligatoria con transferencia o cheque"));
+            .getMessage().contains("paymentReference: requiredForTransferOrCheck"));
         mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
             .setPurchase(missing.setStatus(PurchaseStatus.PURCHASE_STATUS_DRAFT)).build());
 
         String credit = invalid(purchase().setPaymentCondition(PaymentCondition.PAYMENT_CONDITION_CREDIT)
             .setDueDate("2026-04-09")).getMessage();
-        assertTrue(credit.contains("paymentAccount: Solo se admite con pago de contado"), credit);
+        assertTrue(credit.contains("paymentAccount: onlyWithCash"), credit);
     }
 
     @Test
     void ncfFormatAndReceiptOtro() {
-        assertTrue(invalid(purchase().setNcf("B01123")).getMessage().contains("ncf: Formato inválido"));
+        assertTrue(invalid(purchase().setNcf("B01123")).getMessage().contains("ncf: invalidNcf"));
         assertTrue(invalid(purchase().setReceiptType(ReceiptType.RECEIPT_TYPE_OTRO)).getMessage()
-            .contains("ncf: No se admite con el comprobante OTRO"));
+            .contains("ncf: ncfNotAllowedForOther"));
         // e-CF: E + 2 + 10 digits.
         mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
             .setPurchase(purchase().setNcf("E310000000001")).build());
@@ -146,8 +146,8 @@ class PurchaseGrpcMapperTest {
     void registeringRequiresTheNcfAndCostsAboveZeroButADraftDoesNot() {
         var incomplete = purchase().clearNcf().clearLines().addLines(productLine().setUnitCost("0"));
         String details = invalid(incomplete).getMessage();
-        assertTrue(details.contains("ncf: Es obligatorio con este tipo de comprobante"), details);
-        assertTrue(details.contains("lines[0].unitCost: Debe ser mayor que 0"), details);
+        assertTrue(details.contains("ncf: requiredForReceiptType"), details);
+        assertTrue(details.contains("lines[0].unitCost: greaterThan(min=0)"), details);
 
         mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
             .setPurchase(incomplete.setStatus(PurchaseStatus.PURCHASE_STATUS_DRAFT)).build());
@@ -159,23 +159,23 @@ class PurchaseGrpcMapperTest {
     @Test
     void aPartialReceptionIsRegisteredLaterWithItsQuantities() {
         assertTrue(invalid(purchase().setReceptionStatus(ReceptionStatus.RECEPTION_STATUS_PARTIAL)).getMessage()
-            .contains("receptionStatus: Regístrala pendiente y anota lo recibido en Recepciones"));
+            .contains("receptionStatus: partialReception"));
     }
 
     @Test
     void fieldsOfAnotherTypeAreRejected() {
         var e = invalid(purchase().setAssetCategory(AssetCategory.ASSET_CATEGORY_FURNITURE)
             .setExpense(ExpenseInput.newBuilder().setConcept("x")));
-        assertTrue(e.getMessage().contains("assetCategory: campo no permitido"), e.getMessage());
-        assertTrue(e.getMessage().contains("expense: campo no permitido"), e.getMessage());
+        assertTrue(e.getMessage().contains("assetCategory: fieldNotAllowed"), e.getMessage());
+        assertTrue(e.getMessage().contains("expense: fieldNotAllowed"), e.getMessage());
     }
 
     @Test
     void expenseNeedsItsBlockAndNoLines() {
         var expense = purchase().setType(PurchaseType.PURCHASE_TYPE_EXPENSE)
             .clearReceptionStatus().setReceiptType(ReceiptType.RECEIPT_TYPE_CONSUMO).setNcf("B0200000001");
-        assertTrue(invalid(expense).getMessage().contains("expense: Es obligatorio"));
-        assertTrue(invalid(expense).getMessage().contains("lines: campo no permitido"));
+        assertTrue(invalid(expense).getMessage().contains("expense: required"));
+        assertTrue(invalid(expense).getMessage().contains("lines: fieldNotAllowed"));
 
         var ok = expense.clearLines().setExpense(ExpenseInput.newBuilder()
             .setCategory(ExpenseCategory.EXPENSE_CATEGORY_RENT).setConcept("Alquiler").setAmount("25000")
@@ -193,7 +193,7 @@ class PurchaseGrpcMapperTest {
         assertEquals(com.sanigest.purchasing.enums.CostType.INSURANCE, services.costType());
         assertEquals(new BigDecimal("25000"), services.servicesAmount());
         assertTrue(invalid(ok.setServicesAmount("25000.01")).getMessage()
-            .contains("servicesAmount: No puede superar el importe sin ITBIS"));
+            .contains("servicesAmount: servicesOverNet"));
     }
 
     /** 25,000.00 with 18 % ITBIS: 4,500.00. */
@@ -211,18 +211,18 @@ class PurchaseGrpcMapperTest {
         assertEquals(new BigDecimal("0.00"), values.selectiveTax());
 
         taxes.setItbisProportional("500.01");
-        assertTrue(invalid(expense).getMessage().contains("taxes.itbisToCost: No puede superar el ITBIS facturado"));
+        assertTrue(invalid(expense).getMessage().contains("taxes.itbisToCost: withholdingOverItbis"));
         taxes.setItbisProportional("x").setOtherTaxes("0.001").setSelectiveTax("-1");
         var message = invalid(expense).getMessage();
-        assertTrue(message.contains("taxes.itbisProportional: Debe ser un número decimal"), message);
-        assertTrue(message.contains("taxes.otherTaxes: Debe tener como máximo 2 decimales"), message);
-        assertTrue(message.contains("taxes.selectiveTax: Debe ser un número decimal"), message);
+        assertTrue(message.contains("taxes.itbisProportional: mustBeDecimal"), message);
+        assertTrue(message.contains("taxes.otherTaxes: maxDecimals(max=2)"), message);
+        assertTrue(message.contains("taxes.selectiveTax: mustBeDecimal"), message);
     }
 
     @Test
     void aPurchaseOfProductsHasNoServices() {
         assertTrue(invalid(purchase().setServicesAmount("10")).getMessage()
-            .contains("servicesAmount: campo no permitido"));
+            .contains("servicesAmount: fieldNotAllowed"));
     }
 
     @Test
@@ -230,8 +230,8 @@ class PurchaseGrpcMapperTest {
         var asset = purchase().setType(PurchaseType.PURCHASE_TYPE_ASSET).clearReceptionStatus()
             .setAssetCategory(AssetCategory.ASSET_CATEGORY_IT_EQUIPMENT);
         var e = invalid(asset);
-        assertTrue(e.getMessage().contains("lines[0].description: Es obligatorio"), e.getMessage());
-        assertTrue(e.getMessage().contains("lines[0].productId: campo no permitido"), e.getMessage());
+        assertTrue(e.getMessage().contains("lines[0].description: required"), e.getMessage());
+        assertTrue(e.getMessage().contains("lines[0].productId: fieldNotAllowed"), e.getMessage());
     }
 
     @Test
@@ -243,18 +243,17 @@ class PurchaseGrpcMapperTest {
 
         var e = assertThrows(ServiceException.class, () -> mapper.toCommand(request.setReceptionDate("")
             .addLines(ReceptionLineInput.newBuilder().setProductId(PRODUCT).setQuantity("0")).build()));
-        assertEquals("lines[1].productId: El producto está repetido; lines[1].quantity: Debe ser mayor que 0; "
-            + "receptionDate: Es obligatorio", e.getMessage());
+        assertEquals("lines[1].productId: productRepeated; lines[1].quantity: greaterThan(min=0); receptionDate: required", e.getMessage());
         assertTrue(assertThrows(ServiceException.class, () -> mapper.toCommand(request.setReceptionDate("2026-03-11")
-            .clearLines().build())).getMessage().contains("lines: Debe tener entre 1 y 200 líneas"));
+            .clearLines().build())).getMessage().contains("lines: linesBetween(min=1|max=200)"));
     }
 
     @Test
     void linesAreBetweenOneAndTwoHundred() {
-        assertTrue(invalid(purchase().clearLines()).getMessage().contains("lines: Debe tener entre 1 y 200 líneas"));
+        assertTrue(invalid(purchase().clearLines()).getMessage().contains("lines: linesBetween(min=1|max=200)"));
         var many = purchase().clearLines();
         IntStream.range(0, 201).forEach(i -> many.addLines(productLine()));
-        assertTrue(invalid(many).getMessage().contains("lines: Debe tener entre 1 y 200 líneas"));
+        assertTrue(invalid(many).getMessage().contains("lines: linesBetween(min=1|max=200)"));
     }
 
     @Test
@@ -279,6 +278,6 @@ class PurchaseGrpcMapperTest {
 
         var e = assertThrows(ServiceException.class, () -> mapper.toQuery(ListPurchasesRequest.newBuilder()
             .setCompanyId(10).setFrom("2026-03-10").setTo("2026-03-01").build()));
-        assertEquals("from: Debe ser anterior o igual a to", e.getMessage());
+        assertEquals("from: fromAfterTo", e.getMessage());
     }
 }

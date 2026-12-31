@@ -37,11 +37,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PlatformPanel {
 
-    static final String REASON_LENGTH = "reason: Escribe el motivo, de 5 a 200 caracteres";
-    static final String NOT_EXTENDABLE = "Solo se extiende la prueba de una empresa sin plan pagado, sin Pro sin costo y sin suspender";
+    static final String REASON_LENGTH = "reason: platformReason(min=5|max=200)";
+    static final String NOT_EXTENDABLE = "Only the trial of a company without a paid plan, without free Pro and not suspended can be extended";
     static final int MAX_TRIAL_DAYS = 90;
-    static final String TRIAL_END = "endsOn: Elige una fecha posterior al fin actual de la prueba y a no más de "
-        + MAX_TRIAL_DAYS + " días de hoy";
+    static final String TRIAL_END = "endsOn: trialEnd(days=" + MAX_TRIAL_DAYS + ")";
     private static final int MIN_REASON = 5;
     private static final int MAX_REASON = 200;
     private static final int MONTHS = 6;
@@ -192,7 +191,7 @@ public class PlatformPanel {
     }
 
     private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada");
+        return new ServiceException(ErrorCode.NOT_FOUND, "Company not found");
     }
 
     private void viewed(CurrentUserIdentity actor, PlatformAction action) {

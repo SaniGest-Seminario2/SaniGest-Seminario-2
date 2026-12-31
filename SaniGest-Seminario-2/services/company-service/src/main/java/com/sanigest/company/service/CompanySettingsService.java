@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CompanySettingsService {
 
     static final String VERSION_CONFLICT =
-        "La configuración fue modificada por otro usuario; recárgala antes de guardar";
+        "The settings were changed by another user";
 
     private final CompanySettingsRepository settings;
     private final CompanyRepository companies;
@@ -103,7 +103,7 @@ public class CompanySettingsService {
         // The option is kept when downgrading, but it only has an effect if the plan includes it.
         boolean emailIncluded = access.plan() == null || access.plan().includesInvoiceEmail();
         var company = companies.findById(companyId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Company not found"));
         var values = settings.findById(companyId).map(CompanySettings::toValues)
             .orElseGet(() -> CompanySettingsValues.defaults(company.getName()));
         var documents = values.documents();
@@ -125,7 +125,7 @@ public class CompanySettingsService {
     @Transactional(readOnly = true)
     public Optional<ReminderSenderView> reminderSender(Long companyId) {
         var company = companies.findById(companyId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Company not found"));
         var plan = subscriptions.planOf(companyId);
         if (subscriptions.isReadOnly(companyId) || (plan != null && !plan.includesCollectionReminders())) {
             return Optional.empty();

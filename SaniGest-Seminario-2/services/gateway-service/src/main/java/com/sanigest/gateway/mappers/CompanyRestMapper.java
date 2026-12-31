@@ -178,6 +178,6 @@ public final class CompanyRestMapper {
     }
 
     private static StatusRuntimeException unexpected() {
-        return Status.INTERNAL.withDescription("Respuesta de Company Service no reconocida").asRuntimeException();
+        return Status.INTERNAL.withDescription("Unrecognized response from Company Service").asRuntimeException();
     }
 }

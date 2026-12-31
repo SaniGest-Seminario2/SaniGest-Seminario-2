@@ -44,15 +44,15 @@ public class ReceivedInvoiceGrpcMapper {
         requireCompany(request.getCompanyId());
         var errors = new ValidationErrors();
         if (request.getPage() < 0 || request.getPage() > PayableGrpcMapper.MAX_PAGE) {
-            errors.reject("page", "Debe estar entre 0 y " + PayableGrpcMapper.MAX_PAGE);
+            errors.reject("page", "between(min=0|max=" + PayableGrpcMapper.MAX_PAGE + ")");
         }
         int size = request.getSize() == 0 ? PayableGrpcMapper.DEFAULT_SIZE : request.getSize();
         if (size < 1 || size > PayableGrpcMapper.MAX_SIZE) {
-            errors.reject("size", "Debe estar entre 1 y " + PayableGrpcMapper.MAX_SIZE);
+            errors.reject("size", "between(min=1|max=" + PayableGrpcMapper.MAX_SIZE + ")");
         }
         String text = request.getQuery().strip();
         if (text.length() > PayableGrpcMapper.MAX_TEXT) {
-            errors.reject("query", "Debe tener como máximo " + PayableGrpcMapper.MAX_TEXT + " caracteres");
+            errors.reject("query", "maxCharacters(max=" + PayableGrpcMapper.MAX_TEXT + ")");
         }
         var status = toDomain(ReceivedInvoiceStatus.class, request.getStatus(), STATUS, null, "status", errors);
         throwIfInvalid(errors);
@@ -77,12 +77,12 @@ public class ReceivedInvoiceGrpcMapper {
             errors.reject("decision", "Valores: APPROVED, REJECTED");
         }
         if (decision == ReceivedInvoiceStatus.REJECTED) {
-            if (reason == null) errors.reject("reason", "Es obligatorio al rechazar");
+            if (reason == null) errors.reject("reason", "requiredWhenRejecting");
             else if (reason.length() > ReceivedInvoice.MAX_REASON) {
-                errors.reject("reason", "Debe tener como máximo " + ReceivedInvoice.MAX_REASON + " caracteres");
+                errors.reject("reason", "maxCharacters(max=" + ReceivedInvoice.MAX_REASON + ")");
             }
         } else if (decision == ReceivedInvoiceStatus.APPROVED && reason != null) {
-            errors.reject("reason", "Solo se admite al rechazar");
+            errors.reject("reason", "reasonOnlyWhenRejecting");
         }
         throwIfInvalid(errors);
         return reason;

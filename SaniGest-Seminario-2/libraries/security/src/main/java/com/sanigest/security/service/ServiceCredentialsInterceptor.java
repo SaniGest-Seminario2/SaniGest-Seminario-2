@@ -33,7 +33,7 @@ public final class ServiceCredentialsInterceptor implements ClientInterceptor {
                 try {
                     token = tokens.token();
                 } catch (ServiceTokenException e) {
-                    throw Status.UNAVAILABLE.withDescription("No se pudo obtener la credencial de servicio")
+                    throw Status.UNAVAILABLE.withDescription("The service credential could not be obtained")
                         .asRuntimeException();
                 }
                 headers.discardAll(ServiceAuthenticationInterceptor.SERVICE_AUTHORIZATION);

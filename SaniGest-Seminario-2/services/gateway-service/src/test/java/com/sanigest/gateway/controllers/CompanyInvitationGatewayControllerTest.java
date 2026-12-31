@@ -66,7 +66,7 @@ class CompanyInvitationGatewayControllerTest {
             public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> call, Metadata headers, ServerCallHandler<Q, R> next) {
                 receivedAuthorization.add(headers.get(AUTHORIZATION));
                 if (!TOKEN.equals(headers.get(AUTHORIZATION))) {
-                    call.close(Status.UNAUTHENTICATED.withDescription("Se requiere autenticación"), new Metadata());
+                    call.close(Status.UNAUTHENTICATED.withDescription("Authentication required"), new Metadata());
                     return new ServerCall.Listener<>() {};
                 }
                 return next.startCall(call, headers);
@@ -123,7 +123,7 @@ class CompanyInvitationGatewayControllerTest {
             .expectHeader().doesNotExist("Location")
             .expectBody()
             .jsonPath("$.success").isEqualTo(true)
-            .jsonPath("$.message").isEqualTo("Invitación registrada correctamente")
+            .jsonPath("$.message").isEqualTo("Invitation created")
             .jsonPath("$.data.id").isEqualTo(INVITATION_ID)
             .jsonPath("$.data.companyId").isEqualTo(10)
             .jsonPath("$.data.email").isEqualTo("accountant@example.com")
@@ -173,7 +173,7 @@ class CompanyInvitationGatewayControllerTest {
         web.post().uri("/companies/10/invitations")
             .bodyValue(Map.of("email", "accountant@example.com", "role", "ACCOUNTANT"))
             .exchange().expectStatus().isUnauthorized()
-            .expectBody().jsonPath("$.success").isEqualTo(false).jsonPath("$.message").isEqualTo("Se requiere autenticación");
+            .expectBody().jsonPath("$.success").isEqualTo(false).jsonPath("$.message").isEqualTo("Authentication required");
         web.post().uri("/companies/10/invitations").header("Authorization", "  ")
             .contentType(MediaType.APPLICATION_JSON).bodyValue("{not json")
             .exchange().expectStatus().isUnauthorized();
@@ -199,7 +199,7 @@ class CompanyInvitationGatewayControllerTest {
 
     @Test
     void missingEmailIs400() {
-        expectValidationError("/companies/10/invitations", Map.of("role", "ACCOUNTANT"), "email: Es obligatorio");
+        expectValidationError("/companies/10/invitations", Map.of("role", "ACCOUNTANT"), "email: Required");
     }
 
     @Test
@@ -211,20 +211,20 @@ class CompanyInvitationGatewayControllerTest {
 
     @Test
     void missingRoleIs400() {
-        expectValidationError("/companies/10/invitations", Map.of("email", "a@example.com"), "role: Es obligatorio");
+        expectValidationError("/companies/10/invitations", Map.of("email", "a@example.com"), "role: Required");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"SUPERADMIN", "accountant", "COMPANY_ROLE_ACCOUNTANT", "COMPANY_ROLE_UNSPECIFIED"})
     void unknownRoleIs400(String role) {
-        expectValidationError("/companies/10/invitations", Map.of("email", "a@example.com", "role", role), "role: valor inválido");
+        expectValidationError("/companies/10/invitations", Map.of("email", "a@example.com", "role", role), "role: Invalid value");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"0", "-5", "abc", "9223372036854775808", "1.5"})
     void invalidCompanyIdIs400(String companyId) {
         expectValidationError("/companies/" + companyId + "/invitations", Map.of("email", "a@example.com", "role", "VIEWER"),
-            "companyId: Debe ser un identificador positivo");
+            "companyId: Must be a positive ID");
     }
 
     @Test
@@ -237,9 +237,9 @@ class CompanyInvitationGatewayControllerTest {
         body.put("status", "ACCEPTED");
         body.put("tokenHash", "x");
 
-        String details = expectValidationError("/companies/10/invitations", body, "campo no permitido");
+        String details = expectValidationError("/companies/10/invitations", body, "Field not allowed");
         for (String field : new String[] {"companyId", "invitedBy", "status", "tokenHash"}) {
-            assertTrue(details.contains(field + ": campo no permitido"), details);
+            assertTrue(details.contains(field + ": Field not allowed"), details);
         }
     }
 
@@ -247,15 +247,15 @@ class CompanyInvitationGatewayControllerTest {
     void anyOtherPropertyIsRejectedEvenWhenEmpty() {
         expectValidationError("/companies/10/invitations",
             Map.of("email", "a@example.com", "role", "VIEWER", "unknownProperties", Map.of()),
-            "unknownProperties: campo no permitido");
+            "unknownProperties: Field not allowed");
     }
 
     @Test
     void nonTextValuesAreRejected() {
         String details = expectValidationError("/companies/10/invitations",
-            Map.of("email", List.of("a@example.com"), "role", 6), "email: Debe ser texto");
-        assertTrue(details.contains("role: Debe ser texto"), details);
-        assertFalse(details.contains("Es obligatorio"), details);
+            Map.of("email", List.of("a@example.com"), "role", 6), "email: Must be text");
+        assertTrue(details.contains("role: Must be text"), details);
+        assertFalse(details.contains("Required"), details);
     }
 
     @Test
@@ -356,7 +356,7 @@ class CompanyInvitationGatewayControllerTest {
             .exchange().expectStatus().isBadRequest()
             .expectBody()
             .jsonPath("$.success").isEqualTo(false)
-            .jsonPath("$.message").isEqualTo("Error de validación")
+            .jsonPath("$.message").isEqualTo("Validation error")
             .jsonPath("$.data").value(v -> details.set(v.toString()));
         assertTrue(details.get().contains(expectedFragment), details.get());
         assertTrue(received.isEmpty(), "An invalid request does not reach Company Service");

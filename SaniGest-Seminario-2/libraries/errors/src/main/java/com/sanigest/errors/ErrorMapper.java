@@ -15,24 +15,24 @@ public final class ErrorMapper {
         if (error instanceof StatusException e) return e.getStatus().asRuntimeException(e.getTrailers());
         if (error instanceof ServiceException e) {
             Status status = Status.fromCode(Status.Code.valueOf(e.getCode().name()));
-            return status.withDescription(e.getCode() == ErrorCode.INTERNAL ? "Error interno del servidor" : e.getMessage()).asRuntimeException();
+            return status.withDescription(e.getCode() == ErrorCode.INTERNAL ? "Internal server error" : e.getMessage()).asRuntimeException();
         }
         if (error instanceof IllegalArgumentException) return Status.INVALID_ARGUMENT.withDescription(error.getMessage()).asRuntimeException();
-        return Status.INTERNAL.withDescription("Error interno del servidor").withCause(error).asRuntimeException();
+        return Status.INTERNAL.withDescription("Internal server error").withCause(error).asRuntimeException();
     }
 
     public static HttpError toHttp(Status status) {
         return switch (status.getCode()) {
-            case INVALID_ARGUMENT -> new HttpError(400, "Error de validación", status.getDescription());
-            case UNAUTHENTICATED -> new HttpError(401, "Se requiere autenticación", null);
-            case PERMISSION_DENIED -> new HttpError(403, "No se pudo procesar la solicitud", null);
-            case NOT_FOUND -> new HttpError(404, "No se pudo procesar la solicitud", null);
-            case ALREADY_EXISTS -> new HttpError(409, "No se pudo procesar la solicitud", null);
-            case DEADLINE_EXCEEDED -> new HttpError(504, "No se pudo procesar la solicitud", null);
-            case UNAVAILABLE -> new HttpError(503, "No se pudo procesar la solicitud", null);
+            case INVALID_ARGUMENT -> new HttpError(400, "Validation error", status.getDescription());
+            case UNAUTHENTICATED -> new HttpError(401, "Authentication required", null);
+            case PERMISSION_DENIED -> new HttpError(403, "The request could not be processed", null);
+            case NOT_FOUND -> new HttpError(404, "The request could not be processed", null);
+            case ALREADY_EXISTS -> new HttpError(409, "The request could not be processed", null);
+            case DEADLINE_EXCEEDED -> new HttpError(504, "The request could not be processed", null);
+            case UNAVAILABLE -> new HttpError(503, "The request could not be processed", null);
             // The service's message describes the limit (without sensitive data) so that the client knows to wait.
-            case RESOURCE_EXHAUSTED -> new HttpError(429, "Demasiadas solicitudes", status.getDescription());
-            default -> new HttpError(500, "No se pudo procesar la solicitud", null);
+            case RESOURCE_EXHAUSTED -> new HttpError(429, "tooManyRequests", status.getDescription());
+            default -> new HttpError(500, "The request could not be processed", null);
         };
     }
 }

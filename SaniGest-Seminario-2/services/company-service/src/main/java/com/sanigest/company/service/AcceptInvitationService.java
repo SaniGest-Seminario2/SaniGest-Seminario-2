@@ -60,11 +60,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class AcceptInvitationService {
 
     /** Single message for a nonexistent invitation, a wrong token or a different recipient. */
-    static final String INVALID_INVITATION = "La invitación no es válida o no corresponde a tu cuenta";
-    static final String ALREADY_MEMBER = "Ya es miembro de esta empresa";
-    static final String MEMBERSHIP_NOT_ACTIVE = "Su membresía en esta empresa no está activa";
-    static final String ALREADY_ACCEPTED = "La invitación ya fue aceptada";
-    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; inténtalo de nuevo";
+    static final String INVALID_INVITATION = "The invitation is not valid or belongs to another account";
+    static final String ALREADY_MEMBER = "Already a member of this company";
+    static final String MEMBERSHIP_NOT_ACTIVE = "The membership in this company is not active";
+    static final String ALREADY_ACCEPTED = "The invitation was already accepted";
+    static final String CONCURRENT_CHANGE = "The invitation was changed by another operation";
 
     private static final Logger log = LoggerFactory.getLogger(AcceptInvitationService.class);
 
@@ -102,11 +102,11 @@ public class AcceptInvitationService {
             CurrentUserIdentity currentUser) {
         requireVerifiedActor(currentUser);
         if (command == null) {
-            throw invalid("La solicitud de aceptación es obligatoria");
+            throw invalid("acceptRequestRequired");
         }
         // Format before touching the database. The received token is never transformed.
         if (command.token() != null && !InvitationTokenGenerator.isWellFormedToken(command.token())) {
-            throw invalid("El token de invitación es inválido");
+            throw invalid("invalidInvitationToken");
         }
         UUID userId = currentUser.userId();
         String recipient = EmailNormalizer.canonical(currentUser.email());

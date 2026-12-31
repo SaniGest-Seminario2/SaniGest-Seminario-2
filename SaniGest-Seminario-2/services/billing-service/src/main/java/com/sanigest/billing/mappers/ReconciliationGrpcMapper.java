@@ -73,11 +73,11 @@ public class ReconciliationGrpcMapper {
         var errors = new ValidationErrors();
         var start = date(from, "from", errors);
         var end = date(to, "to", errors);
-        if (from.isBlank()) errors.reject("from", "Es obligatorio");
-        if (to.isBlank()) errors.reject("to", "Es obligatorio");
+        if (from.isBlank()) errors.reject("from", "required");
+        if (to.isBlank()) errors.reject("to", "required");
         if (start != null && end != null) {
-            if (start.isAfter(end)) errors.reject("from", "Debe ser anterior o igual a to");
-            else if (!end.isBefore(start.plusMonths(MAX_MONTHS))) errors.reject("to", "El período no puede superar " + MAX_MONTHS + " meses");
+            if (start.isAfter(end)) errors.reject("from", "fromAfterTo");
+            else if (!end.isBefore(start.plusMonths(MAX_MONTHS))) errors.reject("to", "periodTooLong(months=" + MAX_MONTHS + ")");
         }
         throwIfInvalid(errors);
         return new ReconciliationPeriod(companyId, account, start, end);
@@ -86,8 +86,8 @@ public class ReconciliationGrpcMapper {
     public Paging toPaging(int page, int requestedSize) {
         var errors = new ValidationErrors();
         int size = requestedSize == 0 ? MovementGrpcMapper.DEFAULT_SIZE : requestedSize;
-        if (page < 0 || page > MovementGrpcMapper.MAX_PAGE) errors.reject("page", "Debe estar entre 0 y " + MovementGrpcMapper.MAX_PAGE);
-        if (size < 1 || size > MovementGrpcMapper.MAX_SIZE) errors.reject("size", "Debe estar entre 1 y " + MovementGrpcMapper.MAX_SIZE);
+        if (page < 0 || page > MovementGrpcMapper.MAX_PAGE) errors.reject("page", "between(min=0|max=" + MovementGrpcMapper.MAX_PAGE + ")");
+        if (size < 1 || size > MovementGrpcMapper.MAX_SIZE) errors.reject("size", "between(min=1|max=" + MovementGrpcMapper.MAX_SIZE + ")");
         throwIfInvalid(errors);
         return new Paging(page, size);
     }
@@ -95,7 +95,7 @@ public class ReconciliationGrpcMapper {
     public String toSearch(ListUnreconciledMovementsRequest r) {
         String text = r.getQuery().strip();
         if (text.length() > MovementGrpcMapper.MAX_QUERY) {
-            throw invalid("search", "No debe superar " + MovementGrpcMapper.MAX_QUERY + " caracteres");
+            throw invalid("search", "maxCharactersExceeded(max=" + MovementGrpcMapper.MAX_QUERY + ")");
         }
         return text;
     }
@@ -106,7 +106,7 @@ public class ReconciliationGrpcMapper {
             case STATEMENT_LINE_STATUS_UNSPECIFIED -> null;
             case STATEMENT_LINE_STATUS_PENDING -> false;
             case STATEMENT_LINE_STATUS_RECONCILED -> true;
-            case UNRECOGNIZED -> throw invalid("status", "Valor no permitido");
+            case UNRECOGNIZED -> throw invalid("status", "valueNotAllowed");
         };
     }
 
@@ -126,12 +126,12 @@ public class ReconciliationGrpcMapper {
 
     public Set<UUID> toMovementIds(List<String> values) {
         if (values.isEmpty() || values.size() > MAX_MOVEMENTS) {
-            throw invalid("movementIds", "Debe tener entre 1 y " + MAX_MOVEMENTS + " elementos");
+            throw invalid("movementIds", "itemsBetween(min=1|max=" + MAX_MOVEMENTS + ")");
         }
         var ids = new LinkedHashSet<UUID>();
         for (String value : values) {
             UUID id = canonicalUuid(value);
-            if (id == null || !ids.add(id)) throw invalid("movementIds", "Deben ser UUID válidos, sin repetir");
+            if (id == null || !ids.add(id)) throw invalid("movementIds", "uuidsNoRepeats");
         }
         return ids;
     }

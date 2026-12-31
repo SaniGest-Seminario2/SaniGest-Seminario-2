@@ -59,7 +59,7 @@ public class FiscalSequenceGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("GetFiscalSequences", observer -> client.getFiscalSequences(request, authorization, observer),
-            HttpStatus.OK, "Comprobantes obtenidos", InvoiceRestMapper::sequences);
+            HttpStatus.OK, "Receipt ranges retrieved", InvoiceRestMapper::sequences);
     }
 
     /** Only with the simulated provider (404 otherwise): what the DGII will answer to the company's invoices. */
@@ -82,7 +82,7 @@ public class FiscalSequenceGatewayController {
             }
             return unary("SetElectronicSimulation",
                 observer -> client.setElectronicSimulation(request, authorization, observer),
-                HttpStatus.OK, "Simulación actualizada", InvoiceRestMapper::sequences);
+                HttpStatus.OK, "Simulation updated", InvoiceRestMapper::sequences);
         });
     }
 
@@ -106,7 +106,7 @@ public class FiscalSequenceGatewayController {
                 return Mono.just(shape.badRequest());
             }
             return unary("SetFiscalSequence", observer -> client.setFiscalSequence(request, authorization, observer),
-                HttpStatus.OK, "Rango guardado", InvoiceRestMapper::sequences);
+                HttpStatus.OK, "Range saved", InvoiceRestMapper::sequences);
         });
     }
 
@@ -134,7 +134,7 @@ public class FiscalSequenceGatewayController {
                 return Mono.just(shape.badRequest());
             }
             return unary("VoidFiscalRange", observer -> client.voidFiscalRange(request, authorization, observer),
-                HttpStatus.CREATED, "Números anulados", InvoiceRestMapper::sequences);
+                HttpStatus.CREATED, "Numbers voided", InvoiceRestMapper::sequences);
         });
     }
 
@@ -154,6 +154,6 @@ public class FiscalSequenceGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("ResendFiscalVoid", observer -> client.resendFiscalVoid(request, authorization, observer),
-            HttpStatus.OK, "Anulación reenviada a la DGII", InvoiceRestMapper::sequences);
+            HttpStatus.OK, "Void resent to the DGII", InvoiceRestMapper::sequences);
     }
 }

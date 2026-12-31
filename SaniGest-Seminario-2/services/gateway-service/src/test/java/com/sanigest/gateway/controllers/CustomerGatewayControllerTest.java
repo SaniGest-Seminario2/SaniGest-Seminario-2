@@ -79,7 +79,7 @@ class CustomerGatewayControllerTest {
         web.post().uri("/companies/10/customers").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json")
             .exchange()
             .expectStatus().isUnauthorized()
-            .expectBody().jsonPath("$.message").isEqualTo("Se requiere autenticación");
+            .expectBody().jsonPath("$.message").isEqualTo("Authentication required");
         assertTrue(received.isEmpty());
     }
 
@@ -90,7 +90,7 @@ class CustomerGatewayControllerTest {
             .expectStatus().isCreated()
             .expectBody()
             .jsonPath("$.success").isEqualTo(true)
-            .jsonPath("$.message").isEqualTo("Cliente registrado correctamente")
+            .jsonPath("$.message").isEqualTo("Customer created")
             .jsonPath("$.data.id").isEqualTo(CUSTOMER_ID)
             .jsonPath("$.data.companyId").isEqualTo(10)
             .jsonPath("$.data.customerType").isEqualTo("INDIVIDUAL")
@@ -131,17 +131,14 @@ class CustomerGatewayControllerTest {
                 "email", 5, "createdBy", USER))
             .expectStatus().isBadRequest()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Error de validación")
-            .jsonPath("$.data").isEqualTo("companyId: Debe ser un identificador positivo; "
-                + "customerType: Valor no permitido. Valores: INDIVIDUAL, LEGAL_ENTITY; fullName: Es obligatorio; "
-                + "email: Debe ser texto; paymentTerm: Valor no permitido. Valores: CASH, CREDIT, BOTH; "
-                + "createdBy: campo no permitido");
+            .jsonPath("$.message").isEqualTo("Validation error")
+            .jsonPath("$.data").isEqualTo("companyId: Must be a positive ID; customerType: Value not allowed. Values: INDIVIDUAL, LEGAL_ENTITY; fullName: Required; email: Must be text; paymentTerm: Value not allowed. Values: CASH, CREDIT, BOTH; createdBy: Field not allowed");
         assertTrue(received.isEmpty());
     }
 
     @Test
     void mapsServiceErrors() {
-        failWith.set(Status.ALREADY_EXISTS.withDescription("Ya existe un cliente con ese documento en la empresa"));
+        failWith.set(Status.ALREADY_EXISTS.withDescription("There is already a customer with that document in the company"));
         post("/companies/10/customers", Map.of("customerType", "INDIVIDUAL", "fullName", "Juan"))
             .expectStatus().isEqualTo(409);
 
@@ -149,17 +146,17 @@ class CustomerGatewayControllerTest {
         post("/companies/10/customers", Map.of("customerType", "INDIVIDUAL", "fullName", "Juan"))
             .expectStatus().isForbidden();
 
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("taxId: Debe ser un RNC válido (9 dígitos)"));
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("taxId: invalidRnc"));
         post("/companies/10/customers", Map.of("customerType", "LEGAL_ENTITY", "fullName", "X SRL"))
             .expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("taxId: Debe ser un RNC válido (9 dígitos)");
+            .expectBody().jsonPath("$.data").isEqualTo("taxId: Must be a valid RNC (9 digits)");
     }
 
     @Test
     void updatesWithTheVersionReadAndRequiresIt() {
         var body = Map.<String, Object>of("customerType", "INDIVIDUAL", "fullName", "Juan Pérez", "version", 3);
         put(body).expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Cliente actualizado correctamente")
+            .jsonPath("$.message").isEqualTo("Customer updated")
             .jsonPath("$.data.version").isEqualTo(4);
         var request = updated.get();
         assertEquals(CUSTOMER_ID, request.getCustomerId());
@@ -175,7 +172,7 @@ class CustomerGatewayControllerTest {
             Map.of("customerType", "LEGAL_ENTITY", "fullName", "X SRL"));
         post("/companies/10/customers/import", Map.of("rows", rows, "validateOnly", true))
             .expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Archivo comprobado")
+            .jsonPath("$.message").isEqualTo("File checked")
             .jsonPath("$.data.newCount").isEqualTo(1)
             .jsonPath("$.data.existingRows[0]").isEqualTo(1);
         assertTrue(imported.get().getValidateOnly());
@@ -183,7 +180,7 @@ class CustomerGatewayControllerTest {
         assertEquals("X SRL", imported.get().getRows(1).getFullName());
 
         post("/companies/10/customers/import", Map.of("rows", rows)).expectStatus().isOk()
-            .expectBody().jsonPath("$.message").isEqualTo("Importación completada");
+            .expectBody().jsonPath("$.message").isEqualTo("Import completed");
         assertFalse(imported.get().getValidateOnly());
     }
 
@@ -192,8 +189,7 @@ class CustomerGatewayControllerTest {
         post("/companies/10/customers/import", Map.of("rows", List.of(
                 Map.of("customerType", "INDIVIDUAL", "fullName", "Juan"), Map.of("customerType", "OTRO", "id", "x"), 5)))
             .expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
-                "rows[2]: Debe ser un objeto; rows[1].customerType: Valor no permitido. Valores: INDIVIDUAL, LEGAL_ENTITY; "
-                + "rows[1].fullName: Es obligatorio; rows[1].id: campo no permitido");
+                "rows[2]: Must be an object; rows[1].customerType: Value not allowed. Values: INDIVIDUAL, LEGAL_ENTITY; rows[1].fullName: Required; rows[1].id: Field not allowed");
         post("/companies/10/customers/import", Map.of("rows", List.of())).expectStatus().isBadRequest();
         post("/companies/10/customers/import", Map.of("rows", java.util.Collections.nCopies(101, Map.of())))
             .expectStatus().isBadRequest();

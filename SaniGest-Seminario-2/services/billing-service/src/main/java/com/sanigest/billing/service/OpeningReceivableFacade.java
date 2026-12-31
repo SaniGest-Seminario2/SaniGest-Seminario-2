@@ -26,9 +26,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class OpeningReceivableFacade {
 
-    static final String UNKNOWN_TAX_ID = "No hay un cliente con este documento. Regístralo antes";
-    static final String UNKNOWN_NAME = "No hay un cliente con este nombre. Regístralo antes";
-    static final String AMBIGUOUS_NAME = "Hay varios clientes con este nombre. Indica su cédula o RNC";
+    static final String UNKNOWN_TAX_ID = "unknownCustomerTaxId";
+    static final String UNKNOWN_NAME = "unknownCustomerName";
+    static final String AMBIGUOUS_NAME = "ambiguousCustomerName";
     private static final String MANAGE = BillingPermission.RECEIVABLES_MANAGE.name();
 
     private final CurrentUserResolver currentUser;

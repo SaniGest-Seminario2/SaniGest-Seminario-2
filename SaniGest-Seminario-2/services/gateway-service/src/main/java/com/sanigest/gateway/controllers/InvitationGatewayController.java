@@ -67,7 +67,7 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/invitations")
 public class InvitationGatewayController {
 
-    static final String ACCEPTED_MESSAGE = "Invitación aceptada correctamente";
+    static final String ACCEPTED_MESSAGE = "Invitation accepted";
     private static final Logger log = LoggerFactory.getLogger(InvitationGatewayController.class);
 
     private final CompanyServiceClient client;
@@ -94,7 +94,7 @@ public class InvitationGatewayController {
                 var problems = new ArrayList<String>();
                 var value = parse(invitationId, json, problems);
                 if (!problems.isEmpty()) {
-                    return Mono.just(error(400, "Error de validación", String.join("; ", problems)));
+                    return Mono.just(error(400, "Validation error", String.join("; ", problems)));
                 }
                 var request = AcceptInvitationRequest.newBuilder()
                     .setInvitationId(invitationId);
@@ -110,12 +110,12 @@ public class InvitationGatewayController {
     /** Response in the standard format when the Content-Type is not JSON (only for this controller). */
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 
     private static ResponseEntity<ApiResponse<?>> invalidBody() {
-        return error(400, "Error de validación", "body: El cuerpo de la solicitud debe ser un objeto JSON válido");
+        return error(400, "Validation error", "body: invalidBody");
     }
 
     private Mono<ResponseEntity<ApiResponse<?>>> send(AcceptInvitationRequest request, String authorization) {
@@ -133,7 +133,7 @@ public class InvitationGatewayController {
 
                     @Override public void onCompleted() {
                         if (result == null) {
-                            sink.error(Status.INTERNAL.withDescription("Respuesta gRPC vacía").asRuntimeException());
+                            sink.error(Status.INTERNAL.withDescription("Empty gRPC response").asRuntimeException());
                         } else {
                             sink.success(result);
                         }
@@ -160,11 +160,11 @@ public class InvitationGatewayController {
      */
     AcceptInvitationBody parse(String invitationId, Map<String, Object> json, List<String> problems) {
         if (!isCanonicalUuid(invitationId)) {
-            problems.add("invitationId: Debe ser un UUID válido");
+            problems.add("invitationId: invalidUuid");
         }
         var typeErrors = new ArrayList<String>();
         var body = new AcceptInvitationBody(text(json, "token", typeErrors));
-        problems.addAll(typeErrors.stream().map(field -> field + ": Debe ser texto").toList());
+        problems.addAll(typeErrors.stream().map(field -> field + ": mustBeText").toList());
 
         var errors = new ValidationErrors();
         errors.validate(validator, body, typeErrors.toArray(String[]::new));
@@ -174,7 +174,7 @@ public class InvitationGatewayController {
         json.keySet().stream()
             .filter(name -> !AcceptInvitationBody.ALLOWED_PROPERTIES.contains(name))
             .sorted()
-            .map(name -> truncate(name) + ": campo no permitido")
+            .map(name -> truncate(name) + ": fieldNotAllowed")
             .forEach(problems::add);
         return body;
     }
@@ -209,7 +209,7 @@ public class InvitationGatewayController {
             case MEMBERSHIP_STATUS_SUSPENDED -> "SUSPENDED";
             case MEMBERSHIP_STATUS_INACTIVE -> "INACTIVE";
             case MEMBERSHIP_STATUS_UNSPECIFIED, UNRECOGNIZED -> throw Status.INTERNAL
-                .withDescription("Respuesta de Company Service no reconocida").asRuntimeException();
+                .withDescription("Unrecognized response from Company Service").asRuntimeException();
         };
     }
 

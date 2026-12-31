@@ -32,8 +32,7 @@ class ProductPolicyTest {
         var command = new CreateProductCommand(10, ProductType.SERVICE, "X", null, ProductCategory.TECHNOLOGY, "746",
             ProductUnit.BOX, null, dec("1.00"), dec("1.00"), dec("18.00"), false, true, null, null, null, null, null,
             ProductStatus.ACTIVE, true, true);
-        assertInvalid("barcode: Solo aplica a productos; category: No corresponde al tipo de artículo; "
-            + "trackInventory: Solo aplica a productos; unit: No corresponde al tipo de artículo",
+        assertInvalid("barcode: onlyProducts; category: categoryTypeMismatch; trackInventory: onlyProducts; unit: categoryTypeMismatch",
             () -> ProductPolicy.check(command));
     }
 
@@ -42,11 +41,9 @@ class ProductPolicyTest {
         var base = untracked(10, "Caja", null);
         var withData = new CreateProductCommand(10, base.type(), "X", null, base.category(), null, base.unit(), null, base.cost(),
             base.price(), base.taxRate(), false, false, dec("0"), dec("1"), dec("2"), "A1", null, base.status(), true, true);
-        assertInvalid("initialStock: Solo aplica si se controlan existencias; location: Solo aplica si se controlan "
-            + "existencias; maxStock: Solo aplica si se controlan existencias; minStock: Solo aplica si se controlan "
-            + "existencias", () -> ProductPolicy.check(withData));
+        assertInvalid("initialStock: onlyTracked; location: onlyTracked; maxStock: onlyTracked; minStock: onlyTracked", () -> ProductPolicy.check(withData));
 
-        assertInvalid("maxStock: Debe ser mayor o igual que el stock mínimo", () -> ProductPolicy.check(limits("5", "4.9")));
+        assertInvalid("maxStock: maxBelowMin", () -> ProductPolicy.check(limits("5", "4.9")));
         assertDoesNotThrow(() -> ProductPolicy.check(limits("5", "5.00")));
     }
 
@@ -55,18 +52,15 @@ class ProductPolicyTest {
         var command = new CreateProductCommand(10, ProductType.PRODUCT, "X", "SKU 1", null, "746 001", ProductUnit.UNIT,
             null, dec("1.00"), dec("0.00"), dec("18.00"), false, true, null, null, null, null, null, ProductStatus.ACTIVE, true,
             true);
-        assertInvalid("barcode: Solo admite letras, números y guiones; category: Es obligatorio; "
-            + "minStock: Es obligatorio; price: Debe ser mayor que 0; "
-            + "sku: Solo admite letras, números, punto, guion, guion bajo y /", () -> ProductPolicy.check(command));
+        assertInvalid("barcode: invalidBarcode; category: required; minStock: required; price: greaterThan(min=0); sku: invalidSku", () -> ProductPolicy.check(command));
     }
 
     @Test
     void typeIsLockedAndTrackingCannotStopWhileThereIsStock() {
         var withStock = Product.create(tracked(10, "Tinta", "A", "3", null), "A", UUID.randomUUID());
-        assertInvalid("trackInventory: No se puede desactivar mientras haya existencias",
+        assertInvalid("trackInventory: itemHasStock",
             () -> ProductPolicy.checkChange(withStock, untracked(10, "Tinta", "A")));
-        assertInvalid("trackInventory: No se puede desactivar mientras haya existencias; "
-            + "type: No se puede cambiar el tipo de artículo",
+        assertInvalid("trackInventory: itemHasStock; type: itemTypeLocked",
             () -> ProductPolicy.checkChange(withStock, service(10, "Tinta", "A")));
 
         var empty = Product.create(tracked(10, "Tinta", "A", "0.0000", null), "A", UUID.randomUUID());
@@ -92,7 +86,7 @@ class ProductPolicyTest {
 
     @Test
     void onlyAZeroRateItemCanBeExempt() {
-        assertInvalid("taxRate: Un artículo exento debe tener tasa 0", () -> ProductPolicy.check(taxed("18.00", true)));
+        assertInvalid("taxRate: exemptItemRate", () -> ProductPolicy.check(taxed("18.00", true)));
         assertDoesNotThrow(() -> ProductPolicy.check(taxed("0.00", true)));
         // Taxed at 0% (exports): it is not exempt.
         assertDoesNotThrow(() -> ProductPolicy.check(taxed("0.00", false)));

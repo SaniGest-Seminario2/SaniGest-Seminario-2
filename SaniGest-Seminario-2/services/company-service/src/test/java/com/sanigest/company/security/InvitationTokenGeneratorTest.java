@@ -107,7 +107,7 @@ class InvitationTokenGeneratorTest {
     void rejectsMalformedTokens(String raw) {
         var e = assertThrows(ServiceException.class, () -> generator.hash(raw));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("El token de invitación es inválido", e.getMessage());
+        assertEquals("invalidInvitationToken", e.getMessage());
 
         var valid = generator.generate();
         assertFalse(generator.matches(raw, valid.tokenHash()));

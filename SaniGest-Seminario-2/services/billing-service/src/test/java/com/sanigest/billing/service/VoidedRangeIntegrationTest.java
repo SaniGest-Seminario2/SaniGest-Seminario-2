@@ -85,13 +85,13 @@ class VoidedRangeIntegrationTest {
     @Test
     void voidedNumbersAreNeverIssuedNorLoadedAgain() {
         jdbc.update("DELETE FROM ncf_sequences WHERE company_id = 10");
-        assertEquals("from: Carga primero el rango autorizado", rejected("B02", 1, 5));
+        assertEquals("from: rangeMissing", rejected("B02", 1, 5));
         sequences.setRange(10, "B02", 1, 100, null);
         assertEquals("B0200000001", issue());
 
-        assertTrue(rejected("B02", 1, 5).contains("del 2 al 100"));
-        assertTrue(rejected("B02", 90, 101).contains("del 2 al 100"));
-        assertTrue(rejected("B02", 10, 20).contains("(2)"));
+        assertTrue(rejected("B02", 1, 5).contains("rangeOutside(from=2|to=100)"));
+        assertTrue(rejected("B02", 90, 101).contains("rangeOutside(from=2|to=100)"));
+        assertTrue(rejected("B02", 10, 20).contains("rangeNotAtAnEnd(next=2|"));
 
         var head = voidRange("B02", 2, 10);
         assertNull(head.getStatus(), "a traditional series is not sent");
@@ -100,7 +100,7 @@ class VoidedRangeIntegrationTest {
         assertEquals(new FiscalSequence("B02", 12, 90L, null), b02());
 
         var again = assertThrows(ServiceException.class, () -> sequences.setRange(10, "B02", 12, 95, null));
-        assertEquals("from: Los números 91 a 100 están anulados", again.getMessage());
+        assertEquals("from: rangeVoided(from=91|to=100)", again.getMessage());
         assertEquals(new FiscalSequence("B02", 12, 90L, null), b02());
         sequences.setRange(10, "B02", 101, 200, null);
         assertEquals("B0200000101", issue());
@@ -112,8 +112,8 @@ class VoidedRangeIntegrationTest {
     void voidingTheWholeRestExhaustsTheRange() {
         sequences.setRange(10, "B02", 5, 9, null);
         voidRange("B02", 5, 9);
-        assertTrue(assertThrows(ServiceException.class, this::issue).getMessage().contains("agotada"));
-        assertTrue(rejected("B02", 10, 10).contains("No quedan"));
+        assertTrue(assertThrows(ServiceException.class, this::issue).getMessage().contains("sequenceExhausted"));
+        assertTrue(rejected("B02", 10, 10).contains("rangeNothingLeft"));
     }
 
     @Test

@@ -49,19 +49,19 @@ class CompanyInvitationGrpcMapperAcceptTest {
     @ValueSource(strings = {"no-es-uuid", "1-2-3-4-5", "7b52d0d8-13dc-40a3-a227-784ce970de0", " 7b52d0d8-13dc-40a3-a227-784ce970de01",
         "7b52d0d813dc40a3a227784ce970de01"})
     void rejectsInvalidInvitationId(String id) {
-        assertInvalid(request(id, TOKEN), "invitationId: Debe ser un UUID válido");
+        assertInvalid(request(id, TOKEN), "invitationId: invalidUuid");
     }
 
     @Test
     void rejectsMissingInvitationId() {
-        assertInvalid(AcceptInvitationRequest.getDefaultInstance(), "invitationId: Es obligatorio");
+        assertInvalid(AcceptInvitationRequest.getDefaultInstance(), "invitationId: required");
     }
 
     @Test
     void absentTokenIsAllowedButAnEmptyOneIsNot() {
         var withoutToken = AcceptInvitationRequest.newBuilder().setInvitationId(INVITATION.toString()).build();
         assertNull(mapper.toCommand(withoutToken).token());
-        assertInvalid(request(INVITATION.toString(), ""), "token: formato inválido");
+        assertInvalid(request(INVITATION.toString(), ""), "token: invalidFormat");
     }
 
     @ParameterizedTest
@@ -75,7 +75,7 @@ class CompanyInvitationGrpcMapperAcceptTest {
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAñ",     // not ASCII
         "                                           "})
     void rejectsMalformedTokenWithoutEchoingIt(String token) {
-        var e = assertInvalid(request(INVITATION.toString(), token), "token: formato inválido");
+        var e = assertInvalid(request(INVITATION.toString(), token), "token: invalidFormat");
         if (!token.isBlank()) {
             assertFalse(e.getMessage().contains(token.strip()), "The message does not repeat the value");
         }
@@ -84,7 +84,7 @@ class CompanyInvitationGrpcMapperAcceptTest {
     @Test
     void rejectsTooLongTokenWithoutEchoingIt() {
         String token = "A".repeat(10_000);
-        var e = assertInvalid(request(INVITATION.toString(), token), "token: formato inválido");
+        var e = assertInvalid(request(INVITATION.toString(), token), "token: invalidFormat");
         assertTrue(e.getMessage().length() < 200);
     }
 

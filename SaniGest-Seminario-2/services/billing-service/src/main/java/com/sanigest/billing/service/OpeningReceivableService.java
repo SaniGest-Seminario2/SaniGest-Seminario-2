@@ -26,8 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OpeningReceivableService {
 
-    static final String NOT_FOUND = "El saldo inicial no existe en la empresa";
-    static final String HAS_PAYMENTS = "El saldo inicial ya tiene cobros y no se puede eliminar";
+    static final String NOT_FOUND = "The opening balance does not exist in the company";
+    static final String HAS_PAYMENTS = "The opening balance already has collections and cannot be deleted";
 
     private final InvoiceRepository invoices;
 

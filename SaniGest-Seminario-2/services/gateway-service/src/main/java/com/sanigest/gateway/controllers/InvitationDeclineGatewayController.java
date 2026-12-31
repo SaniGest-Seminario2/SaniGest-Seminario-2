@@ -52,6 +52,6 @@ public class InvitationDeclineGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("DeclineInvitation", observer -> client.declineInvitation(request, authorization, observer),
-            HttpStatus.OK, "Invitación rechazada", CompanyRestMapper::declined);
+            HttpStatus.OK, "Invitation declined", CompanyRestMapper::declined);
     }
 }
