@@ -188,7 +188,7 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
       </div>
       <ListPanel
         caption={t('inSource')}
-        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: products('searchPlaceholder'), label: products('searchProduct') }}
+        search={{ value: list.searchText, onChange: list.setSearchText, placeholder: inventory('searchPlaceholder'), label: products('searchProduct') }}
         filter={[]} showTotal noun={products('nounProducts')} columns={columns} rowKey={(l) => l.productId} data={data}
         loading={isFetching || warehouses.isLoading} errorMessage={loadError ? getErrorMessage(loadError) : null}
         onRetry={() => void (warehouses.error ? warehouses.refetch() : refetch())} onPageChange={list.setPage}

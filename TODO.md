@@ -628,9 +628,10 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **Screen:** Kardex tab of the product: date, document (link), entry, exit, balance, unit cost, value. Hide costs without `PRODUCTS_COST_READ`, also in the CSV.
   - **Second golden case (rounding):** 3 units bought for 100.00 in total, sold one by one: exits of 33.33, 33.34 and 33.33; final value 0.00.
   - Done when: the "Moving average" golden case and the rounding one pass, redelivering or repeating an event changes nothing, and for every product the sum of its movements equals its stock and its value.
-- [ ] **INV-03 · Transfers between warehouses** · M · Needs: INV-02
+- [x] **INV-03 · Transfers between warehouses** · M · Needs: INV-02
   - In two PRs: API and screen.
     - Done, 1 of 2 (API): `V6__stock_transfers.sql`, `StockTransferService`. `products.current_stock` = its warehouses + `in_transit`. A transfer's movements are worth 0.00, so the history still adds up to the value, and the company's Kardex shows them without changing its balance. **What is lost goes back to the source and leaves with a `LOSS` adjustment there**: transfers always add up to zero, and only the loss is published for `ACC`. Each action carries the `version` that whoever does it saw. A warehouse with something on the way cannot be deactivated.
+    - Done, 2 of 2 (screen): Inventario → Transferencias, for who can manage the stock; those who only read reach it from Existencias. Sending is done from the page of a saved draft, not from the form. A draft may ask for more than there is, with a warning: sending it is what checks it. The product shows what is in transit, and its history links to the transfer.
   - **Data:** `stock_transfers (id, company_id, number, from_warehouse_id, to_warehouse_id, status, notes, sent_at, sent_by, received_at, version)` with lines (product, sent, received). Number `TRA-000001`.
   - **States:** `DRAFT` → `IN_TRANSIT` → `RECEIVED`, or `CANCELLED` before sending. Sending takes the goods out of the source; each reception puts them in the destination. Partial reception keeps it `IN_TRANSIT`; closing it with something missing requires a reason and creates an adjustment.
   - Goods in transit belong to no warehouse but still count in the company's quantity and value (D3), and cannot be sold. No journal entry, except for what was lost.

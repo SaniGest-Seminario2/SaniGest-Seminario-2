@@ -14,6 +14,7 @@ import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { Alert, BackLink, Badge, Button, DataTable, DetailList, LinkButton, PageHeader, Panel, type Column } from '@/shared/ui'
+import styles from './Inventory.module.css'
 import { useGetTransferQuery, type StockTransfer, type StockTransferLine, type TransferAction } from './api/transfersApi'
 import { pendingOf, TRANSFER_STATUS_LABELS, TRANSFER_STATUS_TONES } from './model/transfers'
 import { useWarehouses } from './model/useWarehouses'
@@ -76,7 +77,7 @@ function TransferCard({ companyId, transfer: r, listPath, saved }: CardProps) {
     ...(r.sentAt ? ARRIVED : [{ ...quantityColumn, header: doc('quantity') }]),
   ]
   return (
-    <Panel as="article" className={record.panel}>
+    <Panel as="article" className={`${record.panel} ${styles.record}`}>
       <BackLink to={listPath} />
       <div className={record.header}>
         <div>
