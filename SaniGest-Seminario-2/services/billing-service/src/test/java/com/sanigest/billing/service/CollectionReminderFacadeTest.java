@@ -46,7 +46,7 @@ class CollectionReminderFacadeTest {
 
     @BeforeEach
     void defaults() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         when(calendar.today()).thenReturn(TODAY);
         when(senders.forReminders(10, TOKEN)).thenReturn(Optional.of(SENDER));
         when(service.customerOf(10, INVOICE)).thenReturn(CUSTOMER);

@@ -3,7 +3,7 @@ import type { ImportSpec } from '@/features/data-import/model/importer'
 import { issuesByField } from '@/features/data-import/model/issues'
 import { restoreZeros } from '@/features/data-import/model/values'
 import { translator } from '@/shared/i18n'
-import { countryLabel, DEFAULT_COUNTRY, savedCountry } from '@/shared/lib/countries'
+import { countryCode, countryName, DEFAULT_COUNTRY } from '@/shared/lib/countries'
 import { isValidRnc } from '@/shared/lib/dominicanTaxId'
 import { toCreateCustomerRequest } from './mappers'
 import { CUSTOMER_FORM_DEFAULTS, customerSchema, type CustomerFormInput } from './schemas'
@@ -29,7 +29,7 @@ export const CUSTOMER_COLUMNS: readonly ImportColumn<Field>[] = [
   { field: 'address', ...columnTexts('address'), width: 34, example: text('example_address') },
   { field: 'province', ...columnTexts('province'), width: 18, example: 'Santiago' },
   { field: 'municipality', ...columnTexts('municipality'), width: 18, example: text('example_municipality') },
-  { field: 'country', ...columnTexts('country'), width: 20, example: countryLabel(DEFAULT_COUNTRY) },
+  { field: 'country', ...columnTexts('country'), width: 20, example: countryName(DEFAULT_COUNTRY) },
   {
     field: 'fiscalReceiptType', ...columnTexts('receipt'), width: 22, example: FISCAL_RECEIPT_LABELS.TAX_CREDIT,
     options: optionsOf(FISCAL_RECEIPT_LABELS, optionNames('customers', 'receipt')),
@@ -56,7 +56,7 @@ export const customerImport: ImportSpec<Field, CreateCustomerRequest> = {
     const taxId = restoreZeros(values.taxId)
     const parsed = customerSchema.safeParse({
       ...CUSTOMER_FORM_DEFAULTS, customerType: isValidRnc(taxId) ? 'LEGAL_ENTITY' : 'INDIVIDUAL', ...filled, taxId,
-      ...(values.country && { country: savedCountry(values.country) }),
+      ...(values.country && { country: countryCode(values.country) }),
     })
     return parsed.success ? { request: toCreateCustomerRequest(parsed.data) } : { errors: issuesByField(parsed.error) }
   },

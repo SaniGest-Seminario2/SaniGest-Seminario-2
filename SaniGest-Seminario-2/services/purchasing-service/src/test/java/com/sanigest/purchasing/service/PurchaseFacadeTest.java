@@ -50,7 +50,7 @@ class PurchaseFacadeTest {
 
     @BeforeEach
     void actor() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         when(calendar.today()).thenReturn(DATE);
         when(permissions.requirePermission(anyLong(), any(), any())).thenAnswer(call -> closed);
     }

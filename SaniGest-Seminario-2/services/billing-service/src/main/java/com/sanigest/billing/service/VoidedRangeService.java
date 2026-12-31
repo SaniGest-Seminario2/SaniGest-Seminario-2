@@ -91,7 +91,7 @@ public class VoidedRangeService {
     @Transactional
     public void postpone(UUID id) {
         var row = repository.findForUpdate(id).orElseThrow();
-        if (!row.getStatus().isFinal()) row.record(ElectronicStatus.PENDING, ElectronicInvoiceService.WAITING, now().plus(RETRY));
+        if (!row.getStatus().isFinal()) row.record(ElectronicStatus.PENDING, ElectronicInvoiceService.NOT_RESPONDING, now().plus(RETRY));
     }
 
     private Instant now() {

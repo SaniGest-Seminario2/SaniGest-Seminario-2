@@ -3,6 +3,7 @@ package com.sanigest.company.dtos;
 import com.sanigest.company.enums.FiscalReceiptType;
 import com.sanigest.company.enums.InvoicingMode;
 
+import com.sanigest.validation.LanguageTexts;
 import com.sanigest.validation.Languages;
 
 import java.math.BigDecimal;
@@ -19,6 +20,7 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
         Documents documents) {
 
     public static final String DEFAULT_TIMEZONE = "America/Santo_Domingo";
+    private static final LanguageTexts TEXTS = LanguageTexts.load("documents");
 
     public CompanySettingsValues {
         Objects.requireNonNull(general, "general");
@@ -58,15 +60,18 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
 
     /**
      * Default values of a company that never saved its settings (the mockup's): ITBIS 18%, fiscal year from January,
-     * 2 decimals, 30-day credit, prefixes COT- and REC-. The language is that of the company's country.
+     * 2 decimals, 30-day credit, prefixes COT- and REC-. The language, also that of the footer, is that of the company's
+     * country.
      */
     public static CompanySettingsValues defaults(String companyName, String country) {
+        String language = Languages.languageOf(country);
         return new CompanySettingsValues(
-            new General(Languages.languageOf(country), DEFAULT_TIMEZONE, 1, 2),
+            new General(language, DEFAULT_TIMEZONE, 1, 2),
             new Fiscal(new BigDecimal("18"), InvoicingMode.UNSET, List.of()),
             new Finance(30),
             new Inventory(true, false),
-            new Documents(companyName == null ? "" : companyName, "Gracias por su compra.", "COT-", "REC-", true, false));
+            new Documents(companyName == null ? "" : companyName, TEXTS.text(language, "invoiceFooter"), "COT-", "REC-",
+                true, false));
     }
 
     /** Scale 2 without implicit rounding: the validator already rejected more than 2 decimals. */

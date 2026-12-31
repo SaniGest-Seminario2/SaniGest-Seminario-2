@@ -65,7 +65,7 @@ public class SupplierNoteFacade {
         var complete = command.returned().isEmpty() ? command : command.withStock(products.warehouse(
             command.companyId(), command.warehouseId() != null ? command.warehouseId() : purchase.getWarehouseId(),
             authorization), grant.allowNegativeStock());
-        String author = actor.displayName() == null ? PayableFacade.UNKNOWN_AUTHOR : actor.displayName();
+        String author = actor.displayName();
         try {
             return service.register(complete, actor.userId(), author, calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {

@@ -214,7 +214,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | Assistant | The user's |
 
 - **A company can change its language** in its settings (user's decision, 2026-12-31). Everything changes: screens, errors, emails and documents, for everyone who has not chosen their own language in Mi perfil. What is stored in the database stays as it was written.
-- **No service writes text for people in its code.** An error is a code with its data (`maxCharacters(max=150)`); an email or a document takes its text from a file per language. `ErrorSourcesTest` fails if there is a Spanish text in the Java code, except in the classes that `LNG-02` and `LNG-03` still have to change.
+- **No service writes text for people in its code.** An error is a code with its data (`maxCharacters(max=150)`); an email or a document takes its text from a file per language. `ErrorSourcesTest` fails if there is a Spanish text in the Java code, except in the classes that `LNG-03` still has to change.
 - Never store a translated label as data, compare by it or put it in an event. Send the code.
 - A sentence with data is one key with variables, never joined pieces. Leave room in the design: Spanish is usually longer.
 - Dates stay `DD/MM/YYYY` and amounts `1,234.50` in both languages, as today. Review this when another country opens.
@@ -455,12 +455,14 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Done when: the five files exist in English and section 4 links to them.
 - [x] **LNG-00 · Errors without a language in the services** · M · all services, frontend
   - The services threw the error in Spanish, and the gateway recognized the sentence to find its code. Now they throw the code with its data, and the texts are only in the language files. What nobody sees on screen (403, 404 and 409, successes and startup errors) is in English.
-- [ ] **LNG-02 · System names as codes** · M · billing-service, catalog-service, purchasing-service, frontend · Needs: none
-  - **Part 1, done:** the movements store the codes below, plus one per expense and asset category of the purchases and the sales ones (`CUSTOMER_PAYMENT`, `CASH_SALE`, `CUSTOMER_REFUND`, `GOODS_PURCHASE`…, enum `MovementCategory`). The sentences nobody wrote ("Cobro de FAC-1") are a code and a number (`conceptCode`, `sourceNumber`). The names are in `texts/<list>_<language>.properties` of each service (`LanguageTexts`): the CSV and the search use them, and a frontend test requires them to be those of the screens.
-  - **Part 2, pending:** the message of the DGII, the author, the footer and the country of the customers.
+- [x] **LNG-02 · System names as codes** · M · billing-service, catalog-service, purchasing-service, frontend · Needs: none
+  - **Movements:** they store the codes below, plus one per expense and asset category of the purchases and the sales ones (`CUSTOMER_PAYMENT`, `CASH_SALE`, `CUSTOMER_REFUND`, `GOODS_PURCHASE`…, enum `MovementCategory`). The sentences nobody wrote ("Cobro de FAC-1") are a code and a number (`conceptCode`, `sourceNumber`). The names are in `texts/<list>_<language>.properties` of each service (`LanguageTexts`): the CSV and the search use them, and a frontend test requires them to be those of the screens.
+  - **Notice that the DGII does not answer:** the code `NOT_RESPONDING`. What the DGII writes stays as it arrives.
+  - **Author:** who has no name appears with their email. The rows that already say "Usuario" stay.
+  - **Footer:** a company starts with the one of its country's language (`texts/documents_<language>.properties`).
+  - **Country of a customer:** its ISO 3166-1 alpha-2 code. The migration recognizes the names in Spanish and English and stops with the ones it does not know.
   - **Codes for movements:** income `OWNER_CONTRIBUTION` (Aportación de socios), `LOAN_RECEIVED` (Préstamo recibido), `BANK_INTEREST` (Intereses bancarios), `OTHER_INCOME` (Otros ingresos); expense `OWNER_WITHDRAWAL` (Retiro de socios), `LOAN_REPAYMENT` (Amortización de préstamo), `BANK_FEES` (Comisiones bancarias), `TAX_PAYMENT` (Pago de impuestos), `OTHER_EXPENSE` (Otros egresos).
   - **Migration:** one `UPDATE` per value in both tables; then a CHECK with the codes. A text that is not in the list must stop the migration and be reported, not become "other".
-  - Also with a name in Spanish in the code: `ElectronicInvoiceService.WAITING` (stored, and the frontend compares it by its text), the author "Usuario" of a deleted user, the default invoice footer "Gracias por su compra." and the country "República Dominicana" of a customer.
   - Search finds a category by its name in either language, without accents.
   - Required before `FND-02`, `PRD-01`, `ACC-02` and `EXP-01`.
   - Done when: no table or event holds a translated category, cash flow gives the same totals before and after the migration, and searching "comisiones" and "bank fees" finds the same movements.

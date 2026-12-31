@@ -151,6 +151,6 @@ public class MovementFacade {
     }
 
     static String author(CurrentUserIdentity actor) {
-        return actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName();
+        return actor.displayName();
     }
 }

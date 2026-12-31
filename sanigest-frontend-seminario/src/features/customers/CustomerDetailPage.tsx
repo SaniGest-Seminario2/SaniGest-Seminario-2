@@ -6,7 +6,7 @@ import { RecordField as Field, RecordTabs } from '@/shared/components/RecordTabs
 import record from '@/shared/components/record.module.css'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
 import { translator } from '@/shared/i18n'
-import { countryLabel } from '@/shared/lib/countries'
+import { countryName } from '@/shared/lib/countries'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { initials } from '@/shared/lib/initials'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
@@ -105,7 +105,7 @@ function TabContent({ tab, customer: c }: { tab: TabId; customer: CustomerDetail
           <Field label={common('address')} value={c.address} />
           <Field label={t('province')} value={c.province} />
           <Field label={t('municipality')} value={c.municipality} />
-          <Field label={t('country')} value={c.country && countryLabel(c.country)} />
+          <Field label={t('country')} value={c.country && countryName(c.country)} />
           <Field label={t('usualReceipt')} value={FISCAL_RECEIPT_LABELS[c.fiscalReceiptType]} />
           <Field label={common('category')} value={CATEGORY_LABELS[c.category]} />
           <Field label={doc('remarks')} value={c.notes} />

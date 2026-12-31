@@ -65,6 +65,18 @@ class CurrentUserResolverCacheTest {
         assertTrue(cache.values.isEmpty());
     }
 
+    @Test
+    void theAuthorIsTheNameOrTheEmailOfWhoHasNone() {
+        when(client.getCurrentUser(anyString())).thenReturn(user(UserStatus.ACTIVE),
+            user(UserStatus.ACTIVE).toBuilder().setFirstName(" Ana ").setLastName("Prueba").build(),
+            user(UserStatus.ACTIVE).toBuilder().setEmail("a".repeat(254)).build());
+        var resolver = new CurrentUserResolver(client);
+
+        assertEquals("carlos@example.com", resolver.resolve("Bearer t1").displayName());
+        assertEquals("Ana Prueba", resolver.resolve("Bearer t1").displayName());
+        assertEquals(200, resolver.resolve("Bearer t1").displayName().length());
+    }
+
     private CurrentUserResolver resolver(Jwt jwt) {
         return new CurrentUserResolver(client, () -> jwt, cache, Duration.ofMinutes(1));
     }

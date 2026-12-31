@@ -53,7 +53,7 @@ class InvoiceFacadeTest {
 
     @BeforeEach
     void defaults() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         when(calendar.today()).thenReturn(ISSUE_DATE);
         closedThrough(null);
         when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());

@@ -33,7 +33,7 @@ class CustomerGrpcMapperTest {
         assertEquals("Juan Pérez", command.fullName());
         assertEquals("juan@example.com", command.email());
         assertNull(command.province());
-        assertEquals(CreateCustomerCommand.DEFAULT_COUNTRY, command.country());
+        assertEquals("DO", command.country());
         assertEquals(FiscalReceiptType.FINAL_CONSUMER, command.fiscalReceiptType());
         assertEquals(PaymentTerm.CASH, command.paymentTerm());
         assertEquals(CustomerCategory.REGULAR, command.category());
@@ -50,6 +50,17 @@ class CustomerGrpcMapperTest {
         assertTrue(e.getMessage().contains("fullName: required"), e.getMessage());
         assertTrue(e.getMessage().contains("email: invalidEmail"), e.getMessage());
         assertTrue(e.getMessage().contains("primaryPhone: invalidPhone"), e.getMessage());
+    }
+
+    @Test
+    void theCountryIsAnIsoCode() {
+        var request = CreateCustomerRequest.newBuilder().setCompanyId(1)
+            .setCustomerType(CustomerType.CUSTOMER_TYPE_INDIVIDUAL).setFullName("Juan");
+        assertEquals("US", mapper.toCommand(request.setCountry(" US ").build()).country());
+        for (String country : new String[] {"República Dominicana", "do", "XX", "USA"}) {
+            var e = assertThrows(ServiceException.class, () -> mapper.toCommand(request.setCountry(country).build()));
+            assertEquals("country: valueNotAllowed", e.getMessage());
+        }
     }
 
     @Test

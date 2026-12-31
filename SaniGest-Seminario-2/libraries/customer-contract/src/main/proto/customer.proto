@@ -77,7 +77,7 @@ message CreateCustomerRequest {
   string address = 8;
   string province = 9;
   string municipality = 10;
-  string country = 11;                        // Empty => "República Dominicana"
+  string country = 11;                        // ISO 3166-1 alpha-2. Empty => "DO"
   FiscalReceiptType fiscal_receipt_type = 12;
   PaymentTerm payment_term = 13;
   CustomerCategory category = 14;
@@ -98,7 +98,7 @@ message CustomerResponse {
   string address = 9;
   string province = 10;
   string municipality = 11;
-  string country = 12;
+  string country = 12;                        // ISO 3166-1 alpha-2
   FiscalReceiptType fiscal_receipt_type = 13;
   PaymentTerm payment_term = 14;
   CustomerCategory category = 15;

@@ -98,7 +98,7 @@ public class CurrentUserResolver {
         try {
             user = client.getCurrentUser(authorization);
         } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "usuarios");
+            throw RemoteErrors.translate(e.getStatus(), "users");
         }
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw CommonErrors.accountInactive();

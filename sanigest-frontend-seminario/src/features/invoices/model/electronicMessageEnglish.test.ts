@@ -9,6 +9,6 @@ vi.hoisted(() => {
 afterAll(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
 it("translates the known answers of the DGII and leaves the others as they arrive", () => {
-  expect(electronicMessage('La DGII no responde. Se reintenta automáticamente')).toBe('The DGII is not responding. It retries automatically')
+  expect(electronicMessage('NOT_RESPONDING')).toBe('The DGII is not responding. It retries automatically')
   expect(electronicMessage('Otro motivo')).toBe('Otro motivo')
 })

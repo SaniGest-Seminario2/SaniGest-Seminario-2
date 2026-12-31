@@ -46,7 +46,7 @@ class QuoteFacadeTest {
 
     @BeforeEach
     void defaults() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         when(calendar.today()).thenReturn(ISSUE_DATE);
         when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
         when(companies.quotePrefix(10, TOKEN)).thenReturn("PRE-");

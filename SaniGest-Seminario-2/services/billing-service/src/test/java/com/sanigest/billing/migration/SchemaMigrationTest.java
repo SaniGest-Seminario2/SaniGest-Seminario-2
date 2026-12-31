@@ -120,6 +120,21 @@ class SchemaMigrationTest {
     }
 
     @Test
+    void turnsTheNoticeOfTheDgiiIntoACodeAndKeepsWhatTheDgiiWrote() throws Exception {
+        execute("existing", new ClassPathResource("db/before-flyway.sql").getContentAsString(StandardCharsets.UTF_8));
+        var jdbc = jdbc("existing");
+        String waiting = "La DGII no responde. Se reintenta automáticamente";
+        jdbc.update("UPDATE ncf_voids SET message = ?", waiting);
+        jdbc.update("UPDATE electronic_invoices SET message = CASE WHEN document_type IS NULL THEN ? ELSE 'Otro motivo' END", waiting);
+
+        startService("existing");
+
+        assertEquals(List.of("NOT_RESPONDING"), jdbc.queryForList("SELECT message FROM ncf_voids", String.class));
+        assertEquals(List.of("NOT_RESPONDING", "Otro motivo"),
+            jdbc.queryForList("SELECT message FROM electronic_invoices ORDER BY document_type NULLS FIRST", String.class));
+    }
+
+    @Test
     void doesNotStartWithACategoryItDoesNotKnow() throws Exception {
         execute("existing", new ClassPathResource("db/before-flyway.sql").getContentAsString(StandardCharsets.UTF_8));
         supplierPayment(jdbc("existing"), "Papel", "Categoría rara", 1, null);

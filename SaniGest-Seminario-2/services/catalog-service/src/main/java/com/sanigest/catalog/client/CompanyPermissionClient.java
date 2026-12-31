@@ -68,7 +68,7 @@ public class CompanyPermissionClient {
             return client.checkPermissions(CheckPermissionsRequest.newBuilder()
                 .setCompanyId(companyId).addAllPermissions(Set.copyOf(permissions)).build(), authorization);
         } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "empresas");
+            throw RemoteErrors.translate(e.getStatus(), "companies");
         }
     }
 

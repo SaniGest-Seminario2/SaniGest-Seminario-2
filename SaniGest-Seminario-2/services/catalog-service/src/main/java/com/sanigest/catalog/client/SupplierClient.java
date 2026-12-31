@@ -47,7 +47,7 @@ public class SupplierClient {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "mainSupplierId: " + NOT_FOUND);
             }
-            throw RemoteErrors.translate(e.getStatus(), "proveedores");
+            throw RemoteErrors.translate(e.getStatus(), "suppliers");
         }
     }
 

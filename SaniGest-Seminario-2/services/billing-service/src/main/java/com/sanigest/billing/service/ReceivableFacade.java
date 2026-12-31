@@ -36,7 +36,6 @@ import org.springframework.stereotype.Component;
 public class ReceivableFacade {
 
     static final String DUPLICATE_SUBMISSION = "The collection is already being recorded";
-    static final String UNKNOWN_AUTHOR = "Usuario";
     private static final String READ = BillingPermission.RECEIVABLES_READ.name();
     private static final String PAYMENTS_READ = BillingPermission.PAYMENTS_READ.name();
     private static final String PAYMENTS_CREATE = BillingPermission.PAYMENTS_CREATE.name();
@@ -92,7 +91,7 @@ public class ReceivableFacade {
             return existing.get();
         }
         closedMonths.requireOpen("paymentDate", command.paymentDate());
-        String author = actor.displayName() == null ? UNKNOWN_AUTHOR : actor.displayName();
+        String author = actor.displayName();
         try {
             return service.register(command, actor.userId(), author, calendar.today(),
                 companies.receiptPrefix(command.companyId(), authorization));

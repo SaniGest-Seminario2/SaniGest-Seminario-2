@@ -40,6 +40,7 @@ import org.springframework.stereotype.Component;
 public class CurrentUserResolver {
 
     private static final Logger log = LoggerFactory.getLogger(CurrentUserResolver.class);
+    private static final int AUTHOR_LENGTH = 200;
 
     private final UserServiceClient client;
     private final Supplier<Jwt> contextJwt;
@@ -98,7 +99,7 @@ public class CurrentUserResolver {
         try {
             user = client.getCurrentUser(authorization);
         } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "usuarios");
+            throw RemoteErrors.translate(e.getStatus(), "users");
         }
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw CommonErrors.accountInactive();
@@ -107,7 +108,12 @@ public class CurrentUserResolver {
             throw CommonErrors.emailNotVerified();
         }
         String name = (user.getFirstName().strip() + " " + user.getLastName().strip()).strip();
-        return new CurrentUserIdentity(parseUserId(user.getId()), name.isEmpty() ? null : name);
+        return new CurrentUserIdentity(parseUserId(user.getId()), name.isEmpty() ? shortened(user.getEmail()) : name);
+    }
+
+    /** The columns of the author hold 200 characters and an email can have 254. */
+    private static String shortened(String email) {
+        return email.length() <= AUTHOR_LENGTH ? email : email.substring(0, AUTHOR_LENGTH);
     }
 
     private static UUID parseUserId(String id) {

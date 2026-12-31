@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { COUNTRY_NAMES, countryOptions, DEFAULT_COUNTRY } from './countries'
+import { COUNTRY_OPTIONS, countryCode, DEFAULT_COUNTRY, isCountry } from './countries'
 
 describe('countries', () => {
-  it('República Dominicana goes first and the names are in Spanish, without repeats', () => {
-    expect(COUNTRY_NAMES[0]).toBe(DEFAULT_COUNTRY)
-    expect(COUNTRY_NAMES).toContain('Estados Unidos')
-    expect(COUNTRY_NAMES).toContain('Haití')
-    expect(new Set(COUNTRY_NAMES).size).toBe(COUNTRY_NAMES.length)
+  it('offers each code once by its name, with República Dominicana first and the rest sorted', () => {
+    expect(COUNTRY_OPTIONS[0]).toEqual({ value: DEFAULT_COUNTRY, label: 'República Dominicana' })
+    expect(COUNTRY_OPTIONS).toContainEqual({ value: 'US', label: 'Estados Unidos' })
+    expect(COUNTRY_OPTIONS[1].label).toBe('Afganistán')
+    expect(new Set(COUNTRY_OPTIONS.map((o) => o.value)).size).toBe(COUNTRY_OPTIONS.length)
+    expect(new Set(COUNTRY_OPTIONS.map((o) => o.label)).size).toBe(COUNTRY_OPTIONS.length)
   })
 
-  it('keeps a saved value that is not in the list', () => {
-    const values = countryOptions('Rep. Dom.', 'Sin especificar').map((o) => o.value)
-    expect(values.slice(0, 3)).toEqual(['', 'Rep. Dom.', DEFAULT_COUNTRY])
-    expect(countryOptions(DEFAULT_COUNTRY).filter((o) => o.value === DEFAULT_COUNTRY)).toHaveLength(1)
+  it('recognizes a country by its name in either language or its code', () => {
+    expect(['Haití', 'haiti', 'United States', 'Estados Unidos', 'us'].map(countryCode)).toEqual(['HT', 'HT', 'US', 'US', 'US'])
+    expect(countryCode('Rep. Dom.')).toBe('Rep. Dom.')
+    expect([isCountry('HT'), isCountry('Rep. Dom.'), isCountry('XX')]).toEqual([true, false, false])
   })
 })

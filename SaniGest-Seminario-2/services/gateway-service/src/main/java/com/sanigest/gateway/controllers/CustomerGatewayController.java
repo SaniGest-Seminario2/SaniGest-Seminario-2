@@ -82,7 +82,7 @@ public class CustomerGatewayController {
 
     /**
      * Body: {@code customerType} and {@code fullName} required. Defaults: {@code fiscalReceiptType=FINAL_CONSUMER},
-     * {@code paymentTerm=CASH}, {@code category=REGULAR}, {@code status=ACTIVE}, {@code country="República Dominicana"}.
+     * {@code paymentTerm=CASH}, {@code category=REGULAR}, {@code status=ACTIVE}, {@code country="DO"}.
      */
     @PostMapping
     @Returns(CustomerBody.class)

@@ -55,7 +55,7 @@ class SupplierNoteFacadeTest {
         var expense = mock(Purchase.class);
         when(expense.getType()).thenReturn(PurchaseType.EXPENSE);
         when(purchaseService.get(10, ID)).thenReturn(expense);
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
         when(service.findByIdempotencyKey(10, ID)).thenReturn(Optional.empty());
         when(calendar.today()).thenReturn(TODAY);
     }

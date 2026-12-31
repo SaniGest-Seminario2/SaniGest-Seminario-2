@@ -39,6 +39,7 @@ export default {
   provinceOrState: 'Province or state',
   city: 'City',
   country: 'Country',
+  unknownCountry: 'Unknown country',
   usualReceipt: 'Usual tax receipt',
   customerType: 'Customer type',
   companyName: 'Company name',

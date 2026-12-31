@@ -170,7 +170,7 @@ class ElectronicInvoiceIntegrationTest {
         var invoice = issue();
         sender.sendDue();
         assertEquals(ElectronicStatus.PENDING, state(invoice).getStatus());
-        assertEquals(ElectronicInvoiceService.WAITING, state(invoice).getMessage());
+        assertEquals(ElectronicInvoiceService.NOT_RESPONDING, state(invoice).getMessage());
         var first = state(invoice).getNextAttemptAt();
         sender.sendDue();
         assertEquals(first, state(invoice).getNextAttemptAt(), "not time to retry yet");

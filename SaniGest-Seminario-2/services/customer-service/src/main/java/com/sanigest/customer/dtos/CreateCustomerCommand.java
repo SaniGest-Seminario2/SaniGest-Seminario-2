@@ -55,7 +55,6 @@ public record CreateCustomerCommand(
     String municipality,
 
     @NotBlank(message = "required")
-    @Size(max = 100, message = "maxCharacters(max=100)")
     String country,
 
     @NotNull(message = "required")
@@ -73,7 +72,8 @@ public record CreateCustomerCommand(
     @Size(max = 1000, message = "maxCharacters(max=1000)")
     String notes
 ) {
-    public static final String DEFAULT_COUNTRY = "República Dominicana";
+    /** ISO 3166-1 alpha-2, like every country of a customer. */
+    public static final String DEFAULT_COUNTRY = "DO";
 
     /** Copy with the document already normalized by the policy. */
     public CreateCustomerCommand withTaxId(String normalizedTaxId) {

@@ -48,7 +48,7 @@ class ReceptionFacadeTest {
 
     @Test
     void aReceptionIsNotRegisteredInAClosedMonth() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
         closedThrough(TODAY);
         assertThrows(ServiceException.class, () -> facade.register(command(), TOKEN));
         verify(service, never()).register(any(), any(), any(), any());
@@ -56,7 +56,7 @@ class ReceptionFacadeTest {
 
     @Test
     void eachOperationChecksItsPermission() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
         closedThrough(null);
         when(calendar.today()).thenReturn(TODAY);
 
@@ -65,12 +65,12 @@ class ReceptionFacadeTest {
 
         facade.register(command(), TOKEN);
         verify(permissions).requirePermission(10, "PURCHASES_UPDATE", TOKEN);
-        verify(service).register(any(), eq(ID), eq("Usuario"), eq(TODAY));
+        verify(service).register(any(), eq(ID), eq("Ana"), eq(TODAY));
     }
 
     @Test
     void withoutPermissionNothingIsRegistered() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x")).when(permissions)
             .requirePermission(10, "PURCHASES_UPDATE", TOKEN);
 
@@ -81,7 +81,7 @@ class ReceptionFacadeTest {
     /** The purchase's warehouse unless the reception says another one, and always the one Catalog Service confirms. */
     @Test
     void theGoodsEnterTheWarehouseOfThePurchaseUnlessAnotherOneIsChosen() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
         closedThrough(null);
         when(calendar.today()).thenReturn(TODAY);
         when(service.warehouseOf(10, ID)).thenReturn(java.util.Optional.of(WAREHOUSE));
@@ -96,7 +96,7 @@ class ReceptionFacadeTest {
 
     @Test
     void aWarehouseOfAnotherCompanyRegistersNothing() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
         closedThrough(null);
         when(products.warehouse(10, WAREHOUSE, TOKEN))
             .thenThrow(new ServiceException(ErrorCode.INVALID_ARGUMENT, "warehouseId: x"));
