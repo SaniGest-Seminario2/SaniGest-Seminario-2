@@ -111,6 +111,34 @@ class ReceptionFacadeTest {
     }
 
     @Test
+    void aSerializedProductSaysOneForEachUnitThatIsNotInStock() {
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
+        closedThrough(null);
+        when(products.find(10, ID, TOKEN)).thenReturn(java.util.Optional.of(new CatalogProduct("Laptop", true, true, false, true)));
+        when(products.find(10, WAREHOUSE, TOKEN)).thenReturn(java.util.Optional.of(new CatalogProduct("Papel", true, true)));
+        when(products.stockedSerials(10, ID, List.of("S1", "S2"), TOKEN))
+            .thenReturn(java.util.Map.of("S2", java.util.Optional.empty()));
+
+        assertEquals("lines[0].serials: serialsMustMatch(quantity=2); lines[1].serials: serialNotTracked",
+            rejected(serials(ID, "2"), serials(WAREHOUSE, "1", "S1")));
+        assertEquals("lines[0].quantity: mustBeInteger", rejected(serials(ID, "1.5", "S1")));
+        assertEquals("lines[0].serials: serialAlreadyInStock(serial=S2)", rejected(serials(ID, "2", "S1", "S2")));
+        verify(service, never()).register(any(), any(), any(), any());
+
+        facade.register(new RegisterReceptionCommand(10, ID, TODAY, null, List.of(serials(ID, "1", "S1")), 0, ID, null), TOKEN);
+        verify(service).register(any(), any(), any(), any());
+    }
+
+    private String rejected(ReceptionLineCommand... lines) {
+        var command = new RegisterReceptionCommand(10, ID, TODAY, null, List.of(lines), 0, ID, null);
+        return assertThrows(ServiceException.class, () -> facade.register(command, TOKEN)).getMessage();
+    }
+
+    private static ReceptionLineCommand serials(java.util.UUID product, String quantity, String... serials) {
+        return new ReceptionLineCommand(product, new BigDecimal(quantity), null, null, List.of(serials));
+    }
+
+    @Test
     void aWarehouseOfAnotherCompanyRegistersNothing() {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
         closedThrough(null);

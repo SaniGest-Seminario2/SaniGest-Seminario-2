@@ -228,14 +228,19 @@ class PurchaseFacadeTest {
         verify(service, never()).update(any(), any());
     }
 
-    /** The purchase does not say the lots: its receptions do. */
+    /** The purchase does not say the lots or the serial numbers: its receptions do. */
     @Test
-    void aPurchaseWithLotsIsNotRecordedAsAlreadyReceived() {
+    void aPurchaseWithLotsOrSerialsIsNotRecordedAsAlreadyReceived() {
         when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Leche", true, true, true)));
         var e = assertThrows(ServiceException.class, () -> facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER,
             PurchaseStatus.REGISTERED, PaymentCondition.CASH, ReceptionStatus.COMPLETE), KEY), TOKEN));
         assertEquals("receptionStatus: receptionNeedsLots", e.getMessage());
+
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Laptop", true, true, false, true)));
+        e = assertThrows(ServiceException.class, () -> facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER,
+            PurchaseStatus.REGISTERED, PaymentCondition.CASH, ReceptionStatus.COMPLETE), KEY), TOKEN));
+        assertEquals("receptionStatus: receptionNeedsSerials", e.getMessage());
 
         facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER, PurchaseStatus.REGISTERED, PaymentCondition.CASH,
             ReceptionStatus.PENDING), KEY), TOKEN);

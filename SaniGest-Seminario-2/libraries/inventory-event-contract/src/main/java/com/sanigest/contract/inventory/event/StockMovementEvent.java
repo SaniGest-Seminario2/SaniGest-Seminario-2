@@ -117,6 +117,12 @@ public record StockMovementEvent(
                 lot == null ? List.of() : List.of(new Lot(lot, expiresOn, quantity)));
         }
 
+        /** The same line with a serial number for each unit: each one is a lot of a single unit. */
+        public Line ofSerials(List<String> serials) {
+            return new Line(productId, quantity, warehouseId, cost,
+                serials.stream().map(serial -> new Lot(serial, null, BigDecimal.ONE)).toList());
+        }
+
         private Line plus(Line other) {
             if (!Objects.equals(warehouseId, other.warehouseId)) {
                 throw new IllegalArgumentException("a product cannot move in two warehouses at once");

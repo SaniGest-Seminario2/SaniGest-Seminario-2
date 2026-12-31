@@ -139,6 +139,22 @@ class InvoiceGatewayControllerTest {
     }
 
     @Test
+    void aLineSaysItsSerials() {
+        var body = invoiceBody();
+        var line = line();
+        line.put("serials", List.of("S1", "S2"));
+        body.put("lines", List.of(line, line()));
+        post(body, KEY).expectStatus().isCreated().expectBody().jsonPath("$.data.lines[0].serials[0]").isEqualTo("S1");
+        assertEquals(List.of("S1", "S2"), created.getFirst().getInvoice().getLines(0).getSerialsList());
+
+        for (Object wrong : List.of("S1", List.of(1))) {
+            line.put("serials", wrong);
+            post(body, KEY).expectStatus().isBadRequest();
+        }
+        assertEquals(1, created.size());
+    }
+
+    @Test
     void aLineCanSayItsLot() {
         var body = invoiceBody();
         var line = line();
@@ -311,7 +327,9 @@ class InvoiceGatewayControllerTest {
         var body = creditNoteBody();
         body.put("refundMethod", "CASH");
         body.put("refundAccount", PRODUCT);
+        body.put("lines", List.of(Map.of("line", 0, "quantity", "1", "serials", List.of("S1"))));
         postCreditNote(body, KEY).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.lines[0].serials[0]").isEqualTo("S1")
             .jsonPath("$.data.number").isEqualTo("NC-000001")
             .jsonPath("$.data.ncf").isEqualTo("B0400000001")
             .jsonPath("$.data.totals.total").isEqualTo("90.00")
@@ -326,6 +344,7 @@ class InvoiceGatewayControllerTest {
         assertEquals(KEY, sent.getIdempotencyKey());
         assertTrue(sent.getRestock());
         assertEquals("1", sent.getLines(0).getQuantity());
+        assertEquals(List.of("S1"), sent.getLines(0).getSerialsList());
         assertEquals(PaymentMethod.PAYMENT_METHOD_CASH, sent.getRefundMethod());
     }
 
@@ -455,7 +474,7 @@ class InvoiceGatewayControllerTest {
                         .setProductName("Instalación").setProductType(InvoiceProductType.INVOICE_PRODUCT_TYPE_SERVICE)
                         .setQuantity("1").setUnitPrice("100.00").setDiscountPercent("10.00").setItbisRate("0.00")
                         .setItbisExempt(true).setSubtotal("100.00").setDiscount("10.00").setItbis("0.00")
-                        .setTotal("90.00")));
+                        .setTotal("90.00").addSerials("S1")));
         }
 
         private InvoiceResponse response(InvoiceInput input, long version) {
@@ -480,7 +499,7 @@ class InvoiceGatewayControllerTest {
                     .setProductName("Instalación").setProductType(InvoiceProductType.INVOICE_PRODUCT_TYPE_SERVICE)
                     .setQuantity("2").setUnitPrice("100.00").setDiscountPercent("10.00").setItbisRate("0.00")
                     .setItbisExempt(true).setSubtotal("200.00").setDiscount("20.00").setItbis("0.00")
-                    .setTotal("180.00"));
+                    .setTotal("180.00").addSerials("S1"));
             return builder.build();
         }
     }

@@ -215,7 +215,7 @@ function toNotes(companyId: number, s: Stored): SupplierNotes {
   const notes = notesOf(s)
   const returnedOf = (id: string) => addQuantities('0', ...notes.flatMap((n) => n.returned).filter((l) => l.productId === id).map((l) => l.quantity))
   const returnable = s.request.type !== 'PURCHASE' ? [] : toReceptions(companyId, s).products
-    .map(({ productId, productName, received }) => ({ productId, productName, quantity: subtractQuantities(received, returnedOf(productId)) }))
+    .map(({ productId, productName, received }) => ({ productId, productName, quantity: subtractQuantities(received, returnedOf(productId)), serials: [] }))
     .filter((p) => p.quantity !== '0')
   return { purchaseId: s.id, purchaseVersion: s.version, notes, returnable }
 }
@@ -516,7 +516,7 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const reception: Reception = {
         id: crypto.randomUUID(), number: `RCP-${String(all.length + 1).padStart(6, '0')}`, receptionDate: body.receptionDate,
         notes: body.notes, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(), warehouseId: body.warehouseId ?? null,
-        lines: body.lines.map((l) => ({ ...l, lot: l.lot ?? null, expiresOn: l.expiresOn ?? null, productName: before.products.find((p) => p.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
+        lines: body.lines.map((l) => ({ ...l, lot: l.lot ?? null, expiresOn: l.expiresOn ?? null, serials: [], productName: before.products.find((p) => p.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
       }
       const updated: Stored = {
         ...found, receptionStatus: 'PARTIAL', receptions: [...found.receptions ?? [], { key, reception }],
@@ -557,7 +557,7 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
         id: crypto.randomUUID(), number: `NPR-${String(all.length + 1).padStart(6, '0')}`, ...amounts, ncf: body.ncf, noteDate: body.noteDate,
         reason: body.reason, total, settled, paymentMethod: body.paymentMethod ?? null, paymentAccount: body.paymentAccount ?? null,
         paymentReference: body.paymentReference ?? null, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(), warehouseId: body.warehouseId ?? null,
-        returned: (body.returned ?? []).map((l) => ({ ...l, productName: data.returnable.find((r) => r.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
+        returned: (body.returned ?? []).map((l) => ({ ...l, serials: [], productName: data.returnable.find((r) => r.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
       }
       const updated: Stored = {
         ...found, notes: [...found.notes ?? [], { key, note }], balanceOverride: balance, version: found.version + 1, updatedAt: note.createdAt,

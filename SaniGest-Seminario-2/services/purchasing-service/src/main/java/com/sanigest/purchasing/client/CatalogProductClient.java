@@ -1,10 +1,12 @@
 package com.sanigest.purchasing.client;
 
+import com.sanigest.contract.catalog.v1.FindStockedSerialsRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
+import com.sanigest.contract.catalog.v1.StockedSerial;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
@@ -14,9 +16,12 @@ import com.sanigest.purchasing.dtos.CatalogProduct;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -49,7 +54,8 @@ public class CatalogProductClient {
             return Optional.of(new CatalogProduct(product.getName(),
                 product.getType() == ProductType.PRODUCT_TYPE_PRODUCT,
                 product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE,
-                product.getTracking() == ProductTracking.PRODUCT_TRACKING_LOT));
+                product.getTracking() == ProductTracking.PRODUCT_TRACKING_LOT,
+                product.getTracking() == ProductTracking.PRODUCT_TRACKING_SERIAL));
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
@@ -71,6 +77,21 @@ public class CatalogProductClient {
             return UUID.fromString(inventory.getWarehouse(request, authorization).getId());
         } catch (StatusRuntimeException e) {
             throw warehouseError(e.getStatus());
+        }
+    }
+
+    /**
+     * Of some serial numbers, those that are in stock, with the warehouse they can leave from: empty if another document set them
+     * aside or if they are between two warehouses.
+     */
+    public Map<String, Optional<UUID>> stockedSerials(long companyId, UUID productId, List<String> serials, String authorization) {
+        var request = FindStockedSerialsRequest.newBuilder().setCompanyId(companyId).setProductId(productId.toString())
+            .addAllSerials(serials).build();
+        try {
+            return inventory.findStockedSerials(request, authorization).getSerialsList().stream().collect(Collectors.toMap(
+                StockedSerial::getSerial, s -> s.getWarehouseId().isEmpty() ? Optional.empty() : Optional.of(UUID.fromString(s.getWarehouseId()))));
+        } catch (StatusRuntimeException e) {
+            throw RemoteErrors.translate(e.getStatus(), "catalog");
         }
     }
 

@@ -102,8 +102,8 @@ public class PurchaseGatewayController {
     static final Set<String> LINE_AMOUNTS = Set.of("quantity", "unitCost", "discountPercent", "itbisRate");
     static final Set<String> RECEPTION_PROPERTIES = Set.of("receptionDate", "notes", "lines", "purchaseVersion",
         "warehouseId");
-    static final Set<String> RECEPTION_LINE_PROPERTIES = Set.of("productId", "quantity", "lot", "expiresOn");
-    static final Set<String> RETURNED_LINE_PROPERTIES = Set.of("productId", "quantity");
+    static final Set<String> RECEPTION_LINE_PROPERTIES = Set.of("productId", "quantity", "lot", "expiresOn", "serials");
+    static final Set<String> RETURNED_LINE_PROPERTIES = Set.of("productId", "quantity", "serials");
     static final Set<String> NOTE_PROPERTIES = Set.of("kind", "ncf", "noteDate", "reason", "goodsAmount",
         "servicesAmount", "itbis", "taxes", "returned", "paymentMethod", "paymentAccount", "paymentReference", "purchaseVersion",
         "warehouseId");
@@ -413,6 +413,7 @@ public class PurchaseGatewayController {
                 .setQuantity(lineShape.optionalText(line, "quantity"))
                 .setLot(lineShape.optionalText(line, "lot"))
                 .setExpiresOn(lineShape.optionalText(line, "expiresOn"))
+                .addAllSerials(lineShape.serials(line))
                 .build());
         }
         return result;

@@ -286,6 +286,41 @@ class CreditNoteServiceIntegrationTest {
             }).toList());
     }
 
+    /** The first line has 2 units. Those of a note are not credited again, and the rest need not be said. */
+    @Test
+    void theSerialsOfTheLineComeBackOnce() {
+        var base = invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT);
+        var lines = List.of(base.lines().getFirst().withSerials(List.of("S1", "S2")), base.lines().getLast());
+        var invoice = reload(invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, base.customerId(), base.receiptType(),
+            base.paymentCondition(), base.issueDate(), base.dueDate(), null, base.status(), lines, null, null, null, null),
+            UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR));
+        var sold = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).getFirst();
+        assertEquals(base.customerId(), sold.customerId());
+        assertEquals(List.of("S1", "S2"), serials(sold));
+
+        assertEquals("lines[0].serials: serialsMustMatch(quantity=1)",
+            rejected(invoice, List.of(new Line(0, BigDecimal.ONE)), CashPayment.NONE));
+        assertEquals("lines[0].serials: serialNotInDocument(serial=S9)",
+            rejected(invoice, List.of(new Line(0, BigDecimal.ONE, List.of("S9"))), CashPayment.NONE));
+        assertEquals("lines[0].serials: serialNotTracked",
+            rejected(invoice, List.of(new Line(1, BigDecimal.ONE, List.of("S1"))), CashPayment.NONE));
+
+        jdbc.update("TRUNCATE outbox_events");
+        var note = credit(invoice, List.of(new Line(0, BigDecimal.ONE, List.of("S2"))), CashPayment.NONE);
+        assertEquals(List.of("S2"), note.getLines().getFirst().getCredited().getSerials());
+        assertEquals(List.of("S2"), serials(events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).getFirst()));
+
+        invoice = reload(invoice);
+        assertEquals("lines[0].serials: serialNotInDocument(serial=S2)",
+            rejected(invoice, List.of(new Line(0, BigDecimal.ONE, List.of("S2"))), CashPayment.NONE));
+        var rest = credit(invoice, List.of(new Line(0, BigDecimal.ONE)), CashPayment.NONE);
+        assertEquals(List.of("S1"), rest.getLines().getFirst().getCredited().getSerials());
+    }
+
+    private static List<String> serials(StockMovementEvent event) {
+        return event.lines().getFirst().lots().stream().map(StockMovementEvent.Lot::lot).toList();
+    }
+
     @Test
     void severalPartialNotesAddUpExactlyToTheLine() {
         var line = new InvoiceLineCommand(PRODUCT, new BigDecimal("3"), new BigDecimal("33.35"), new BigDecimal("7.5"),

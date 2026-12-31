@@ -3,6 +3,7 @@ package com.sanigest.billing.messaging;
 import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.entity.CreditNoteLine;
 import com.sanigest.billing.entity.Invoice;
+import com.sanigest.billing.entity.InvoiceLine;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.ProductType;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
@@ -59,14 +60,14 @@ public class InvoiceStockOutbox {
         }
         List<Line> lines = invoice.getLines().stream()
             .filter(line -> line.getProductType() == ProductType.PRODUCT)
-            .map(line -> new Line(line.getProductId(), line.getQuantity(), invoice.getWarehouseId()).ofLot(line.getLot(), null))
+            .map(line -> line(line, invoice.getWarehouseId()))
             .toList();
         if (lines.isEmpty()) {
             return;
         }
         var event = StockMovementEvent.of(clock.instant(), invoice.getCompanyId(),
             new Source(SourceType.SALES_INVOICE, invoice.getId(), invoice.getNumber()), Direction.OUT, lines)
-            .datedOn(invoice.getIssueDate()).allowingNegative(allowNegative);
+            .datedOn(invoice.getIssueDate()).soldTo(invoice.getCustomerId()).allowingNegative(allowNegative);
         append(event, invoice.getId());
     }
 
@@ -79,7 +80,7 @@ public class InvoiceStockOutbox {
     public void returned(CreditNote note, UUID warehouseId) {
         List<Line> lines = note.getLines().stream().map(CreditNoteLine::getCredited)
             .filter(line -> line.getProductType() == ProductType.PRODUCT)
-            .map(line -> new Line(line.getProductId(), line.getQuantity(), warehouseId).ofLot(line.getLot(), null))
+            .map(line -> line(line, warehouseId))
             .toList();
         if (!note.isRestocked() || lines.isEmpty()) {
             return;
@@ -87,6 +88,11 @@ public class InvoiceStockOutbox {
         append(StockMovementEvent.ofPart(clock.instant(), note.getCompanyId(),
             new Source(SourceType.SALES_INVOICE, note.getInvoiceId(), note.getInvoiceNumber()), note.getId(),
             note.getNumber(), Direction.IN, lines).datedOn(note.getIssueDate()), note.getInvoiceId());
+    }
+
+    private static Line line(InvoiceLine line, UUID warehouseId) {
+        var moved = new Line(line.getProductId(), line.getQuantity(), warehouseId);
+        return line.getSerials().isEmpty() ? moved.ofLot(line.getLot(), null) : moved.ofSerials(line.getSerials());
     }
 
     private void append(StockMovementEvent event, UUID invoiceId) {

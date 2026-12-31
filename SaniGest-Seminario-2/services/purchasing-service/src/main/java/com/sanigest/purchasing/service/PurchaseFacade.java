@@ -22,11 +22,11 @@ import com.sanigest.validation.ValidationErrors;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -49,6 +49,7 @@ public class PurchaseFacade {
     static final String NOT_A_PRODUCT = "notAProduct";
     static final String PRODUCT_INACTIVE = "productInactive";
     static final String RECEPTION_NEEDS_LOTS = "receptionNeedsLots";
+    static final String RECEPTION_NEEDS_SERIALS = "receptionNeedsSerials";
     static final String DUPLICATE_SUBMISSION = "The operation is already being recorded";
     static final String FUTURE_DATE = "documentDate: dateInFuture";
     static final String DENIED = "No permission for this operation";
@@ -174,8 +175,8 @@ public class PurchaseFacade {
 
     /**
      * Name of each distinct product in a purchase's lines, checked in the catalog: it must exist in the company,
-     * be a product (not a service) and be active. The errors are reported on each line that uses it. One controlled by lot
-     * cannot be recorded as already received.
+     * be a product (not a service) and be active. The errors are reported on each line that uses it. One controlled by lot or
+     * by serial number cannot be recorded as already received.
      */
     private Map<UUID, String> productNames(PurchaseCommand values, String authorization) {
         if (values.type() != PurchaseType.PURCHASE) {
@@ -186,7 +187,7 @@ public class PurchaseFacade {
             lineIndexes.computeIfAbsent(values.lines().get(i).productId(), id -> new ArrayList<>()).add(i);
         }
         var names = new LinkedHashMap<UUID, String>();
-        var byLot = new HashSet<UUID>();
+        var needs = new TreeSet<String>();
         var errors = new ValidationErrors();
         lineIndexes.forEach((productId, indexes) -> {
             var product = products.find(values.companyId(), productId, authorization);
@@ -196,14 +197,15 @@ public class PurchaseFacade {
                 : null;
             if (problem == null) {
                 names.put(productId, product.get().name());
-                if (product.get().byLot()) byLot.add(productId);
+                if (product.get().byLot()) needs.add(RECEPTION_NEEDS_LOTS);
+                if (product.get().serialized()) needs.add(RECEPTION_NEEDS_SERIALS);
             } else {
                 indexes.forEach(i -> errors.reject("lines[" + i + "].productId", problem));
             }
         });
-        // The purchase does not say the lots: its receptions do.
-        if (!byLot.isEmpty() && values.status() == PurchaseStatus.REGISTERED && values.receptionStatus() == ReceptionStatus.COMPLETE) {
-            errors.reject("receptionStatus", RECEPTION_NEEDS_LOTS);
+        // The purchase does not say the lots or the serial numbers: its receptions do.
+        if (!needs.isEmpty() && values.status() == PurchaseStatus.REGISTERED && values.receptionStatus() == ReceptionStatus.COMPLETE) {
+            errors.reject("receptionStatus", needs.first());
         }
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());

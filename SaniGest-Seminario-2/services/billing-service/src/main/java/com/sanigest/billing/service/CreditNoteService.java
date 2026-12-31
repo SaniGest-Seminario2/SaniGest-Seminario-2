@@ -18,6 +18,7 @@ import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -168,8 +169,11 @@ public class CreditNoteService {
     private List<CreditNoteLine> lines(CreateCreditNoteCommand command, Invoice invoice, List<CreditNote> previous,
             boolean withoutItbis) {
         Map<Integer, BigDecimal> before = new HashMap<>();
-        previous.forEach(n -> n.getLines().forEach(l ->
-            before.merge(l.getInvoiceLine(), l.getCredited().getQuantity(), BigDecimal::add)));
+        Map<Integer, List<String>> back = new HashMap<>();
+        previous.forEach(n -> n.getLines().forEach(l -> {
+            before.merge(l.getInvoiceLine(), l.getCredited().getQuantity(), BigDecimal::add);
+            back.computeIfAbsent(l.getInvoiceLine(), line -> new ArrayList<>()).addAll(l.getCredited().getSerials());
+        }));
         var errors = new ValidationErrors();
         var lines = new ArrayList<CreditNoteLine>();
         for (int i = 0; i < command.lines().size(); i++) {
@@ -186,7 +190,16 @@ public class CreditNoteService {
                 errors.reject("lines[" + i + "].quantity", ONLY_LEFT.formatted(left.stripTrailingZeros().toPlainString()));
                 continue;
             }
-            lines.add(new CreditNoteLine(index, line, already, requested.quantity(), withoutItbis));
+            var serials = requested.serials();
+            if (line.getSerials().isEmpty()) {
+                if (!serials.isEmpty()) errors.reject("lines[" + i + "].serials", "serialNotTracked");
+            } else {
+                var remaining = line.getSerials().stream().filter(s -> !back.getOrDefault(index, List.of()).contains(s)).toList();
+                if (serials.isEmpty() && requested.quantity().compareTo(left) == 0) serials = remaining;
+                SerialNumbers.requireOnePerUnit(requested.quantity(), serials, "lines[" + i + "].", errors);
+                SerialNumbers.requireIn(remaining, serials, "lines[" + i + "].", errors);
+            }
+            lines.add(new CreditNoteLine(index, line, already, requested.quantity(), serials, withoutItbis));
         }
         if (errors.hasErrors()) throw invalid(errors.details());
         return lines;

@@ -5,6 +5,7 @@ import jakarta.persistence.Embeddable;
 import jakarta.persistence.Embedded;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /** What a credit note credits of an invoice line. */
 @Embeddable
@@ -21,12 +22,13 @@ public class CreditNoteLine {
 
     /**
      * @param before       quantity already credited by earlier notes
+     * @param serials      one for each unit credited, if the line has them
      * @param withoutItbis the note only returns the price
      */
     public CreditNoteLine(int invoiceLine, InvoiceLine line, BigDecimal before, BigDecimal quantity,
-            boolean withoutItbis) {
+            List<String> serials, boolean withoutItbis) {
         this.invoiceLine = invoiceLine;
-        this.credited = line.credit(before, quantity, withoutItbis);
+        this.credited = line.credit(before, quantity, serials, withoutItbis);
     }
 
     public int getInvoiceLine() { return invoiceLine; }

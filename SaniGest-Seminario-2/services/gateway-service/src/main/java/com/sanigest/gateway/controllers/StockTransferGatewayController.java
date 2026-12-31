@@ -65,8 +65,8 @@ public class StockTransferGatewayController {
     private static final int MAX_LINES = 200;
     private static final Set<String> CREATE_PROPERTIES = Set.of("fromWarehouseId", "toWarehouseId", "notes", "lines");
     private static final Set<String> UPDATE_PROPERTIES = Set.of("fromWarehouseId", "toWarehouseId", "notes", "lines", "version");
-    private static final Set<String> DRAFT_LINE_PROPERTIES = Set.of("productId", "quantity", "lot");
-    private static final Set<String> ARRIVED_LINE_PROPERTIES = Set.of("productId", "quantity");
+    private static final Set<String> DRAFT_LINE_PROPERTIES = Set.of("productId", "quantity", "lot", "serials");
+    private static final Set<String> ARRIVED_LINE_PROPERTIES = Set.of("productId", "quantity", "serials");
 
     private final InventoryServiceClient client;
 
@@ -247,7 +247,8 @@ public class StockTransferGatewayController {
             var lineShape = shape.nested("lines[" + i + "]");
             lineShape.onlyAllowed(line, properties);
             result.add(StockTransferQuantity.newBuilder().setProductId(lineShape.requiredUuid(line, "productId"))
-                .setQuantity(orEmpty(lineShape.requiredText(line, "quantity"))).setLot(lineShape.optionalText(line, "lot")).build());
+                .setQuantity(orEmpty(lineShape.requiredText(line, "quantity"))).setLot(lineShape.optionalText(line, "lot"))
+                .addAllSerials(lineShape.serials(line)).build());
         }
         return result;
     }

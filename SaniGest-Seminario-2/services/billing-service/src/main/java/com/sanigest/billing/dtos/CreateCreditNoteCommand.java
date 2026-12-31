@@ -16,8 +16,16 @@ import java.util.UUID;
 public record CreateCreditNoteCommand(long companyId, UUID invoiceId, long invoiceVersion, String reason, boolean restock,
         List<Line> lines, CashPayment refund, UUID idempotencyKey) {
 
-    /** @param invoiceLine position of the line on the invoice, from 0 */
-    public record Line(int invoiceLine, BigDecimal quantity) {}
+    /**
+     * @param invoiceLine position of the line on the invoice, from 0
+     * @param serials     those that come back, if the line has them; empty: all that are left, when all that is left is credited
+     */
+    public record Line(int invoiceLine, BigDecimal quantity, List<String> serials) {
+
+        public Line(int invoiceLine, BigDecimal quantity) {
+            this(invoiceLine, quantity, List.of());
+        }
+    }
 
     public CreateCreditNoteCommand {
         lines = List.copyOf(lines);

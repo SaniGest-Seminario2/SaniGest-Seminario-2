@@ -19,7 +19,7 @@ public final class InvoiceRequestMapper {
         "itbisRate", "itbisExempt");
 
     private static final Set<String> INVOICE_LINE_PROPERTIES = Set.of("productId", "quantity", "unitPrice", "discountPercent",
-        "itbisRate", "itbisExempt", "lot");
+        "itbisRate", "itbisExempt", "lot", "serials");
 
     private InvoiceRequestMapper() {}
 
@@ -29,7 +29,7 @@ public final class InvoiceRequestMapper {
             IncomeType.INCOME_TYPE_UNSPECIFIED, InvoiceRestMapper.INCOME_TYPES);
     }
 
-    /** Those of a quote or a recurring invoice: they do not say the lot. */
+    /** Those of a quote or a recurring invoice: they do not say the lot or the serial numbers. */
     public static List<InvoiceLineInput> lineInputs(Map<String, Object> json, RequestShape shape) {
         return lineInputs(json, shape, LINE_PROPERTIES);
     }
@@ -53,7 +53,7 @@ public final class InvoiceRequestMapper {
                 .setDiscountPercent(lineShape.optionalText(line, "discountPercent"))
                 .setItbisRate(lineShape.optionalText(line, "itbisRate"))
                 .setItbisExempt(lineShape.optionalBoolean(line, "itbisExempt"))
-                .setLot(lineShape.optionalText(line, "lot")).build());
+                .setLot(lineShape.optionalText(line, "lot")).addAllSerials(lineShape.serials(line)).build());
         }
         return inputs;
     }

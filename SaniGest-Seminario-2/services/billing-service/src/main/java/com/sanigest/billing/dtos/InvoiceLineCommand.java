@@ -9,6 +9,7 @@ import java.util.UUID;
  * Line already interpreted. A value that could not be interpreted arrives as {@code null} and its error is already recorded.
  *
  * @param lot the one all of the quantity leaves from, only in an invoice; {@code null}: what expires first
+ * @param serials one for each unit, only in an invoice of a product with serial numbers
  */
 public record InvoiceLineCommand(
     UUID productId,
@@ -17,22 +18,27 @@ public record InvoiceLineCommand(
     BigDecimal discountPercent,
     BigDecimal itbisRate,
     boolean itbisExempt,
-    String lot
+    String lot,
+    List<String> serials
 ) {
 
     public static final int MAX_LOT = 60;
 
     public InvoiceLineCommand(UUID productId, BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent,
             BigDecimal itbisRate, boolean itbisExempt) {
-        this(productId, quantity, unitPrice, discountPercent, itbisRate, itbisExempt, null);
+        this(productId, quantity, unitPrice, discountPercent, itbisRate, itbisExempt, null, List.of());
     }
 
     InvoiceLineCommand withUnitPrice(BigDecimal price) {
-        return new InvoiceLineCommand(productId, quantity, price, discountPercent, itbisRate, itbisExempt, lot);
+        return new InvoiceLineCommand(productId, quantity, price, discountPercent, itbisRate, itbisExempt, lot, serials);
     }
 
     public InvoiceLineCommand withLot(String chosen) {
-        return new InvoiceLineCommand(productId, quantity, unitPrice, discountPercent, itbisRate, itbisExempt, chosen);
+        return new InvoiceLineCommand(productId, quantity, unitPrice, discountPercent, itbisRate, itbisExempt, chosen, serials);
+    }
+
+    public InvoiceLineCommand withSerials(List<String> chosen) {
+        return new InvoiceLineCommand(productId, quantity, unitPrice, discountPercent, itbisRate, itbisExempt, lot, List.copyOf(chosen));
     }
 
     /**

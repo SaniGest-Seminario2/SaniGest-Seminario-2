@@ -1,5 +1,8 @@
 package com.sanigest.billing.entity;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.InvoiceLineCommand;
 import com.sanigest.billing.enums.ProductType;
@@ -69,11 +72,15 @@ public class InvoiceLine {
     @Column(length = 60)
     private String lot;
 
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(nullable = false)
+    private String[] serials = {};
+
     protected InvoiceLine() {}
 
     InvoiceLine(UUID productId, String productName, ProductType productType, String unit,
             BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal itbisRate, boolean itbisExempt,
-            BigDecimal subtotal, BigDecimal discount, BigDecimal itbis, BigDecimal total, String lot) {
+            BigDecimal subtotal, BigDecimal discount, BigDecimal itbis, BigDecimal total, String lot, List<String> serials) {
         this.productId = productId;
         this.productName = productName;
         this.productType = productType;
@@ -88,6 +95,7 @@ public class InvoiceLine {
         this.itbis = itbis;
         this.total = total;
         this.lot = lot;
+        this.serials = serials.toArray(String[]::new);
     }
 
     /** Already validated line of an invoice or quote, with the item's data that are stored. */
@@ -97,7 +105,7 @@ public class InvoiceLine {
         return new InvoiceLine(line.productId(), item.name(), item.type(), item.unit(), line.quantity(),
             InvoiceCalculator.round2(line.unitPrice()), InvoiceCalculator.round2(line.discountPercent()),
             InvoiceCalculator.round2(line.itbisRate()), line.itbisExempt(), amounts.subtotal(), amounts.discount(),
-            amounts.itbis(), amounts.total(), line.lot());
+            amounts.itbis(), amounts.total(), line.lot(), line.serials());
     }
 
     /** Price of each product. A repeated one has the same price on all its lines: the one it had when saved. */
@@ -115,9 +123,10 @@ public class InvoiceLine {
      * before: that way several partial notes add up exactly to the line, without a cent too many or too few.
      *
      * @param before       quantity already credited by earlier notes
+     * @param chosen       serial numbers it brings back
      * @param withoutItbis the note only returns the price ({@link com.sanigest.billing.policy.TaxRules})
      */
-    InvoiceLine credit(BigDecimal before, BigDecimal credited, boolean withoutItbis) {
+    InvoiceLine credit(BigDecimal before, BigDecimal credited, List<String> chosen, boolean withoutItbis) {
         var until = InvoiceCalculator.line(before.add(credited), unitPrice, discountPercent, itbisRate);
         var already = InvoiceCalculator.line(before, unitPrice, discountPercent, itbisRate);
         var creditedItbis = until.itbis().subtract(already.itbis());
@@ -125,7 +134,7 @@ public class InvoiceLine {
         return new InvoiceLine(productId, productName, productType, unit, credited, unitPrice, discountPercent, itbisRate,
             itbisExempt, until.subtotal().subtract(already.subtotal()), until.discount().subtract(already.discount()),
             withoutItbis ? InvoiceCalculator.ZERO : creditedItbis,
-            withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal, lot);
+            withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal, lot, chosen);
     }
 
     public UUID getProductId() { return productId; }
@@ -143,4 +152,6 @@ public class InvoiceLine {
     public BigDecimal getTotal() { return total; }
     /** The one chosen when invoicing; {@code null}: what expired first. */
     public String getLot() { return lot; }
+    /** One for each unit; empty without them. */
+    public List<String> getSerials() { return List.of(serials); }
 }

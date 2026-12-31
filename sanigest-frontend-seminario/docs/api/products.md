@@ -143,6 +143,19 @@ indicador de la maqueta (`stock <= mínimo`).
     `warrantyUntil`, el último día de garantía.
   - En el ajuste, un serial está (`"1"`) o no está (`"0"`): `serialOneUnit` si se cuenta otra cantidad, `serialInStock` si aparece
     uno que ya está en otro almacén y `serialRequired` si entra una unidad sin serial. No lleva `expiresOn`.
+  - En los documentos, `serials` es la lista de seriales de la línea: uno por unidad (`serialsMustMatch(quantity)`), con cantidades
+    enteras, hasta 500, y se guardan en mayúsculas. Un serial no puede llevar `, ; | ( ) =` (`invalidSerial`) ni repetirse
+    (`serialRepeated`). Si el artículo no lleva seriales, no se admite (`serialNotTracked`).
+  - Recepción de una compra: obligatorios. `serialAlreadyInStock` si uno ya está en existencia. Una compra con artículos con serial
+    no se puede registrar como ya recibida (`receptionStatus: receptionNeedsSerials`).
+  - Factura: obligatorios al emitirla; un borrador puede no tenerlos. `serialNotAvailable` si uno no está en el almacén o lo apartó
+    otro documento. Las cotizaciones y las facturas recurrentes no los admiten.
+  - Nota de crédito: los que vuelven, de los que quedan en la línea (`serialNotInDocument`). Si se acredita todo lo que queda, se
+    pueden omitir.
+  - Nota del suplidor: siempre obligatorios, de los que trajo la compra (`returnable[].serials`), y deben estar en el almacén del
+    que salen (`serialNotAvailable`).
+  - Transferencia: el borrador puede no tenerlos, pero hacen falta para enviarla; al recibir una parte se dice cuáles llegaron.
+    `receivedSerials` son los que ya llegaron.
 - **Kardex**: `GET /products/{id}/kardex?from&to&warehouseId&kind&page&size`, por fecha del documento. Los saldos se suman
   al leer: `kind` oculta filas, pero no cambia los saldos. Con un almacén elegido el saldo no lleva valor, porque el costo
   promedio es de toda la empresa. Sin `PRODUCTS_COST_READ` los costos y valores no llegan, tampoco en el CSV. El CSV usa los

@@ -16,6 +16,7 @@ import com.sanigest.catalog.inventory.repository.StockSerials;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -212,6 +213,8 @@ public class StockAdjustmentService {
         boolean known = !line.lot().equals(LotQuantity.NONE);
         if (line.expiresOn() != null) {
             errors.reject("lines[" + i + "].expiresOn", "fieldNotAllowed");
+        } else if (known && !SerialNumbers.valid(line.lot())) {
+            errors.reject("lines[" + i + "].lot", "invalidSerial");
         } else if (known && line.counted().compareTo(BigDecimal.ONE) > 0 || line.counted().stripTrailingZeros().scale() > 0) {
             errors.reject(StockAdjustmentPolicy.field(i), SERIAL_ONE_UNIT);
         } else if (known && line.counted().compareTo(line.expected()) > 0 && serials.inStock(line.productId(), line.lot())) {

@@ -227,7 +227,7 @@ class MoneyPropertiesTest {
                 .map(l -> l.getCredited().getQuantity()).reduce(BigDecimal.ZERO, BigDecimal::add);
             var left = line.getQuantity().subtract(before);
             var quantity = left.multiply(BigDecimal.valueOf(percent)).movePointLeft(2).setScale(4, RoundingMode.UP).min(left);
-            return new CreditNoteLine(i, line, before, quantity, late);
+            return new CreditNoteLine(i, line, before, quantity, List.of(), late);
         }).filter(l -> l.getCredited().getQuantity().signum() > 0).toList();
         if (lines.isEmpty()) return ZERO;
         var command = new CreateCreditNoteCommand(10, invoice.getId(), 0, "Devolución", false, List.of(), CashPayment.NONE,

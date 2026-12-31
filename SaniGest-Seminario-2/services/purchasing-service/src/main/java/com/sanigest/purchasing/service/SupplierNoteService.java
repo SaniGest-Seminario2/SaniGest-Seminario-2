@@ -21,6 +21,7 @@ import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierNoteNumberSequence;
 import com.sanigest.purchasing.repository.SupplierNoteRepository;
+import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -188,7 +189,14 @@ public class SupplierNoteService {
                 errors.reject("returned[" + i + "].quantity",
                     OVER_RECEIVED.formatted(product.quantity().stripTrailingZeros().toPlainString()));
             } else {
-                lines.add(new PurchaseReceptionLine(line.productId(), product.productName(), line.quantity()));
+                String path = "returned[" + i + "].";
+                if (product.serials().isEmpty()) {
+                    if (!line.serials().isEmpty()) errors.reject(path + "serials", "serialNotTracked");
+                } else {
+                    SerialNumbers.requireOnePerUnit(line.quantity(), line.serials(), path, errors);
+                    SerialNumbers.requireIn(product.serials(), line.serials(), path, errors);
+                }
+                lines.add(new PurchaseReceptionLine(line.productId(), product.productName(), line.quantity()).withSerials(line.serials()));
             }
         }
         return lines;
@@ -198,12 +206,19 @@ public class SupplierNoteService {
     private List<Returnable> returnable(Purchase purchase, List<SupplierNote> notes) {
         if (!purchase.isReceivable()) return List.of();
         Map<UUID, BigDecimal> returned = new HashMap<>();
-        notes.forEach(n -> n.getReturned().forEach(l ->
-            returned.merge(l.getProductId(), l.getQuantity(), BigDecimal::add)));
+        Map<UUID, List<String>> serials = new HashMap<>();
         var received = receptions.findByCompanyIdAndPurchaseIdOrderByNumberAsc(purchase.getCompanyId(), purchase.getId());
+        received.forEach(r -> r.getLines().forEach(l ->
+            serials.computeIfAbsent(l.getProductId(), id -> new ArrayList<>()).addAll(l.getSerials())));
+        notes.forEach(n -> n.getReturned().forEach(l -> {
+            returned.merge(l.getProductId(), l.getQuantity(), BigDecimal::add);
+            // Only once: the supplier may have sent it again in another reception.
+            l.getSerials().forEach(serials.getOrDefault(l.getProductId(), new ArrayList<>())::remove);
+        }));
         return PurchaseReceptions.of(purchase, received).products().stream()
             .map(p -> new Returnable(p.productId(), p.productName(),
-                p.received().subtract(returned.getOrDefault(p.productId(), BigDecimal.ZERO))))
+                p.received().subtract(returned.getOrDefault(p.productId(), BigDecimal.ZERO)),
+                List.copyOf(serials.getOrDefault(p.productId(), List.of()))))
             .filter(p -> p.quantity().signum() > 0)
             .toList();
     }

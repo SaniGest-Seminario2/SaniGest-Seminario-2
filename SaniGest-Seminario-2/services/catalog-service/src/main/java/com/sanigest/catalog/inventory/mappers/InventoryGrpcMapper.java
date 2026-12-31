@@ -76,9 +76,12 @@ import com.sanigest.validation.ValidationErrors;
 import com.google.protobuf.ByteString;
 import com.sanigest.catalog.inventory.dtos.StockSerial;
 import com.sanigest.catalog.inventory.dtos.StockSerialQuery;
+import com.sanigest.contract.catalog.v1.FindStockedSerialsResponse;
 import com.sanigest.contract.catalog.v1.ListStockSerialsRequest;
 import com.sanigest.contract.catalog.v1.ListStockSerialsResponse;
 import com.sanigest.contract.catalog.v1.SerialStatus;
+import com.sanigest.contract.catalog.v1.StockedSerial;
+import com.sanigest.validation.SerialNumbers;
 
 import jakarta.validation.Validator;
 
@@ -89,6 +92,8 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -114,7 +119,7 @@ public class InventoryGrpcMapper {
     }
 
     /** An id that is not a UUID does not identify any item: NOT_FOUND, like any other nonexistent one. */
-    private static UUID productId(String value) {
+    public static UUID productId(String value) {
         UUID id = parseUuid(value);
         if (id == null) {
             throw new ServiceException(ErrorCode.NOT_FOUND, ProductService.NOT_FOUND);
@@ -459,6 +464,20 @@ public class InventoryGrpcMapper {
     public ListStockLevelsResponse toLevelsResponse(PageResult<StockLevel> page) {
         return ListStockLevelsResponse.newBuilder().addAllLevels(page.items().stream().map(this::toResponse).toList())
             .setPage(pageInfo(page)).build();
+    }
+
+    public List<String> toSerials(List<String> values) {
+        var errors = new ValidationErrors();
+        var serials = SerialNumbers.parse(values, "serials", errors);
+        throwIfAny(errors);
+        return serials;
+    }
+
+    public FindStockedSerialsResponse toStockedResponse(Map<String, Optional<UUID>> stocked) {
+        var response = FindStockedSerialsResponse.newBuilder();
+        stocked.forEach((serial, warehouseId) -> response.addSerials(StockedSerial.newBuilder().setSerial(serial)
+            .setWarehouseId(warehouseId.map(UUID::toString).orElse(""))));
+        return response.build();
     }
 
     public StockSerialQuery toQuery(ListStockSerialsRequest request) {

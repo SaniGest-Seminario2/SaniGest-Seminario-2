@@ -18,6 +18,9 @@ import com.sanigest.errors.ServiceException;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -57,6 +60,11 @@ public class StockLevelService {
     public PageResult<StockSerial> serials(StockSerialQuery query) {
         checkWarehouse(query.companyId(), query.warehouseId());
         return serials.page(query);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Optional<UUID>> stockedSerials(long companyId, UUID productId, List<String> chosen) {
+        return serials.stocked(companyId, productId, chosen, now());
     }
 
     private void checkWarehouse(long companyId, UUID warehouseId) {

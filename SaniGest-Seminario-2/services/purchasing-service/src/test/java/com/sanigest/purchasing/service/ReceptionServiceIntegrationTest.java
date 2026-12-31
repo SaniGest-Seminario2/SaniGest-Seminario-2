@@ -169,6 +169,18 @@ class ReceptionServiceIntegrationTest {
             line.lots().stream().map(l -> l.lot() + " " + l.expiresOn() + " " + l.quantity().stripTrailingZeros().toPlainString()).toList());
     }
 
+    @Test
+    void theSerialsThatArriveAreKeptAndEnterAsSingleUnits() {
+        var purchase = registered(ReceptionStatus.PENDING);
+        service.register(receive(purchase, new ReceptionLineCommand(PRODUCT, new BigDecimal("2"), null, null, List.of("S1", "S2"))),
+            ACTOR, "Luis Almacén", DATE.plusDays(1));
+
+        assertEquals(List.of("S1", "S2"),
+            service.list(10, purchase.getId()).receptions().getFirst().getLines().getFirst().getSerials());
+        assertEquals(List.of("S1 1", "S2 1"), movements().getFirst().lines().getFirst().lots().stream()
+            .map(l -> l.lot() + " " + l.quantity().stripTrailingZeros().toPlainString()).toList());
+    }
+
     private static RegisterReceptionCommand receive(Purchase p, ReceptionLineCommand... lines) {
         return new RegisterReceptionCommand(p.getCompanyId(), p.getId(), DATE.plusDays(1), null, List.of(lines), p.getVersion(),
             UUID.randomUUID(), null);

@@ -12860,9 +12860,15 @@
           },
           "lot" : {
             "type" : [ "string", "null" ]
+          },
+          "serials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "line", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot" ]
+        "required" : [ "line", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot", "serials" ]
       },
       "CustomerAgingBody" : {
         "type" : "object",
@@ -13524,9 +13530,15 @@
           },
           "lot" : {
             "type" : [ "string", "null" ]
+          },
+          "serials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot" ]
+        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot", "serials" ]
       },
       "InvoiceListItemBody" : {
         "type" : "object",
@@ -16395,9 +16407,15 @@
           },
           "quantity" : {
             "type" : "string"
+          },
+          "serials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "productId", "productName", "quantity" ]
+        "required" : [ "productId", "productName", "quantity", "serials" ]
       },
       "ReceptionBody.ReceivedLine" : {
         "type" : "object",
@@ -16416,9 +16434,15 @@
           },
           "expiresOn" : {
             "type" : [ "string", "null" ]
+          },
+          "serials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "productId", "productName", "quantity", "lot", "expiresOn" ]
+        "required" : [ "productId", "productName", "quantity", "lot", "expiresOn", "serials" ]
       },
       "ReconciliationBody" : {
         "type" : "object",
@@ -17914,9 +17938,21 @@
           },
           "lot" : {
             "type" : [ "string", "null" ]
+          },
+          "serials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "receivedSerials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "productId", "productName", "sku", "unit", "quantity", "received", "lot" ]
+        "required" : [ "productId", "productName", "sku", "unit", "quantity", "received", "lot", "serials", "receivedSerials" ]
       },
       "SubscriptionBodies.Card" : {
         "type" : "object",

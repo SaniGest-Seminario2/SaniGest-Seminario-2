@@ -131,7 +131,7 @@ public class ReceptionService {
                     product.pending().signum() == 0 ? "0" : product.pending().stripTrailingZeros().toPlainString()));
             } else {
                 lines.add(new PurchaseReceptionLine(line.productId(), product.productName(), line.quantity(),
-                    line.lot(), line.expiresOn()));
+                    line.lot(), line.expiresOn()).withSerials(line.serials()));
             }
         }
         if (errors.hasErrors()) {

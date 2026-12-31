@@ -42,6 +42,9 @@ service InventoryService {
   rpc ListStockLots(ListStockLotsRequest) returns (ListStockLotsResponse);
   // Serial numbers, also those no longer in stock, by product name and serial. Requires INVENTORY_READ.
   rpc ListStockSerials(ListStockSerialsRequest) returns (ListStockSerialsResponse);
+  // Of some serial numbers of a product, those that are in stock, for the documents that receive or return them. Requires only
+  // PRODUCTS_READ, like GetWarehouse.
+  rpc FindStockedSerials(FindStockedSerialsRequest) returns (FindStockedSerialsResponse);
   // Minimum, maximum and location of a product in a warehouse. Requires INVENTORY_MANAGE. It does not change stock.
   // ALREADY_EXISTS if `version` is not the current one; 0 if the product has never been in that warehouse.
   rpc UpdateStockLevel(UpdateStockLevelRequest) returns (StockLevel);
@@ -308,6 +311,21 @@ message StockSerial {
   string warranty_until = 12;                 // YYYY-MM-DD, the last day covered; empty without a warranty
 }
 
+message FindStockedSerialsRequest {
+  int64 company_id = 1;
+  string product_id = 2;                      // UUID
+  repeated string serials = 3;                // Up to 500
+}
+
+message FindStockedSerialsResponse {
+  repeated StockedSerial serials = 1;         // Without those that are not in stock
+}
+
+message StockedSerial {
+  string serial = 1;
+  string warehouse_id = 2;                    // Empty if an invoice in progress set it aside, or if it is between two warehouses
+}
+
 message ListStockSerialsRequest {
   int64 company_id = 1;
   string warehouse_id = 2;                    // Empty = all of them
@@ -453,6 +471,8 @@ message StockTransferLine {
   string quantity = 5;                        // Sent, or to be sent
   string received = 6;                        // What has arrived so far
   string lot = 7;                             // The one it takes; empty = what expires first
+  repeated string serials = 8;                // One for each unit, if the product has serial numbers
+  repeated string received_serials = 9;
 }
 
 message ListStockTransfersRequest {
@@ -483,6 +503,9 @@ message StockTransferQuantity {
   string product_id = 1;                      // UUID of a product that tracks stock
   string quantity = 2;                        // > 0, up to 4 decimals
   string lot = 3;                             // Only in a draft: all the quantity from that lot; empty = what expires first
+  // One for each unit when sending, if the product has serial numbers (max. 500). Those that arrived; empty = all the pending ones,
+  // when all that is pending arrives.
+  repeated string serials = 4;
 }
 
 message CreateStockTransferRequest {
