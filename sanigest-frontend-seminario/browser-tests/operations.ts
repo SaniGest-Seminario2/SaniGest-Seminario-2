@@ -15,7 +15,7 @@ const payWith = (area: Page | Locator, texts: Texts) =>
   area.getByRole('combobox', { name: texts.common.account, exact: true }).selectOption({ label: ACCOUNT })
 
 async function addProduct(page: Page, texts: Texts) {
-  await openModule(page, texts, texts.layout.pos)
+  await openModule(page, texts, 'pos')
   await page.getByRole('textbox', { name: texts.pos.scanLabel }).fill(PRODUCT)
   await page.keyboard.press('Enter')
   await page.getByRole('list', { name: texts.pos.found }).getByRole('button', { name: PRODUCT }).click()
@@ -45,7 +45,7 @@ async function sellOnCredit(page: Page, texts: Texts): Promise<string> {
 /** Registers a purchase of 10 at RD$ 210.00: RD$ 2,478.00 with ITBIS. Returns its number. */
 async function buy(page: Page, texts: Texts, condition: 'CASH' | 'CREDIT'): Promise<string> {
   const { purchases, documents } = texts
-  await openModule(page, texts, texts.layout.purchases)
+  await openModule(page, texts, 'purchases')
   await page.getByRole('link', { name: purchases.newAction }).click()
   await page.getByRole('combobox', { name: documents.supplier, exact: true }).selectOption({ label: SUPPLIER })
   // Two purchases of a supplier cannot have the same receipt.
@@ -85,7 +85,7 @@ test('sell', async ({ page, texts }) => {
 
 test('collect', async ({ page, texts }) => {
   const invoice = await sellOnCredit(page, texts)
-  await openModule(page, texts, texts.layout.receivables)
+  await openModule(page, texts, 'receivables')
   await page.getByRole('searchbox').fill(invoice)
   const row = page.getByRole('row', { name: invoice })
   await expect(row).toContainText(PRICE_WITH_ITBIS)
@@ -103,7 +103,7 @@ test('buy', async ({ page, texts }) => {
 
 test('pay', async ({ page, texts }) => {
   const purchase = await buy(page, texts, 'CREDIT')
-  await openModule(page, texts, texts.layout.payables)
+  await openModule(page, texts, 'payables')
   await page.getByRole('searchbox').first().fill(purchase)
   const row = page.getByRole('row', { name: purchase })
   await expect(row).toContainText('2,478.00')
@@ -129,8 +129,8 @@ test('issue a credit note', async ({ page, texts }) => {
 })
 
 test('close the shift', async ({ page, texts }) => {
-  const { cash, common, layout } = texts
-  await openModule(page, texts, layout.cash)
+  const { cash, common } = texts
+  await openModule(page, texts, 'cash')
   const open = page.getByRole('button', { name: cash.open, exact: true })
   const close = page.getByRole('button', { name: cash.close, exact: true })
   await expect(open.or(close)).toBeEnabled()
@@ -143,7 +143,7 @@ test('close the shift', async ({ page, texts }) => {
   await expect(close).toBeVisible()
 
   await sellInCash(page, texts)
-  await openModule(page, texts, layout.cash)
+  await openModule(page, texts, 'cash')
   await closeShift(page, texts)
   const result = page.getByRole('article', { name: cash.closingResult })
   await expect(totalOf(result, cash.expected)).toContainText('1,383.50')

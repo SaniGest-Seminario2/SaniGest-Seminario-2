@@ -25,6 +25,7 @@ afterAll(() => { server.close(); vi.unstubAllEnvs(); localStorage.clear() })
 
 it('opens the register in English, without Spanish register texts', async () => {
   vi.stubEnv('VITE_FEATURE_CASH', 'true')
+  vi.stubEnv('VITE_FEATURE_RECEIVABLES', 'true')
   server.use(
     permissionsHandler({ 1: ['PAYMENTS_READ', 'PAYMENTS_CREATE', 'RECEIVABLES_READ'] }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
@@ -43,7 +44,7 @@ it('opens the register in English, without Spanish register texts', async () => 
   // The menu and the header too.
   const menu = screen.getByRole('complementary', { name: 'Main menu' })
   expect(within(menu).getByRole('link', { name: 'Cash register' })).toBeTruthy()
-  expect(within(menu).getByText('Collect')).toBeTruthy()
+  expect(within(menu).getByRole('button', { name: 'Collect' })).toBeTruthy()
   expect(document.title).toBe('Cash register · SaniGest')
   expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Invoice', 'Customer', 'Total', 'Balance due', 'Action'])
   await user.click(await screen.findByRole('button', { name: 'Open register' }))

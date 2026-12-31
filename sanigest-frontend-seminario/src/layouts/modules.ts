@@ -1,6 +1,7 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import {
-  faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faBuildingColumns, faCartShopping, faCashRegister, faChartLine, faDolly, faReceipt, faRightLeft, faTableCellsLarge, faTruck,
+  faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faBuildingColumns, faCartShopping, faCashRegister, faChartLine, faChartPie, faCoins, faCubes, faDolly,
+  faFileInvoiceDollar, faHandHoldingDollar, faReceipt, faRightLeft, faStore, faTableCellsLarge, faTags, faTruck,
   faUserPlus, faUsers, faWallet, faWarehouse, faBoxesStacked,
 } from '@fortawesome/free-solid-svg-icons'
 import { useCashAccess } from '@/features/cash/model/cashAccess'
@@ -30,7 +31,7 @@ export type AppModule = {
   label: string
   /** Font Awesome 6 icon (solid), the same as the mockup's (`components/sidebar.js`). */
   icon?: IconDefinition
-  /** Title it appears under in the menu. Those of the same group go one after another in the list. */
+  /** Section of the menu that has to be opened to see it. Those of the same group go one after another in the list. */
   group?: string
   permission?: Permission
   anyOf?: readonly Permission[]
@@ -61,6 +62,17 @@ const useCashVisible = () => useCashAccess().canOperate
 const useCashSessionsVisible = () => {
   const { canOperate, canReadAll } = useCashAccess()
   return canReadAll && !canOperate
+}
+
+/** Icon of each section. A section with a single visible module is not one: its module is shown directly. */
+export const GROUP_ICONS: Readonly<Record<string, IconDefinition>> = {
+  [t('groupSell')]: faStore,
+  [t('groupCollect')]: faHandHoldingDollar,
+  [t('groupBuy')]: faFileInvoiceDollar,
+  [t('groupCatalog')]: faTags,
+  [t('groupInventory')]: faCubes,
+  [t('groupMoney')]: faCoins,
+  [t('groupReports')]: faChartPie,
 }
 
 /**
