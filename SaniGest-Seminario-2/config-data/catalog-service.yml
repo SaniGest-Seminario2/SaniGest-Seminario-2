@@ -117,8 +117,6 @@ sanigest:
         - client-id: sanigest-billing-service
           methods:
             - sanigest.catalog.v1.ProductService/GetProduct
-            - sanigest.catalog.v1.ProductService/ReserveStock
-            - sanigest.catalog.v1.ProductService/ReleaseStock
             - sanigest.catalog.v1.InventoryService/ReserveStock
             - sanigest.catalog.v1.InventoryService/ReleaseStock
         # Assistant Service (Python): reads only, with the permissions of the user asking.

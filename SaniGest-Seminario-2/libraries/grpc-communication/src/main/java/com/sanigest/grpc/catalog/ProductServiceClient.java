@@ -1,6 +1,5 @@
 package com.sanigest.grpc.catalog;
 
-import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
@@ -8,15 +7,9 @@ import com.sanigest.contract.catalog.v1.ImportProductsRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
-import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
-import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductServiceGrpc;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
-import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
-import com.sanigest.contract.catalog.v1.ReserveStockRequest;
-import com.sanigest.contract.catalog.v1.ReserveStockResponse;
-import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
@@ -91,32 +84,10 @@ public class ProductServiceClient {
         return blockingStub(authorization).getProduct(request);
     }
 
-    /** Blocking. Idempotent by {@code reservation_id}. */
-    public ReserveStockResponse reserveStock(ReserveStockRequest request, String authorization) {
-        return blockingStub(authorization).reserveStock(request);
-    }
-
-    /** Blocking. Idempotent. */
-    public void releaseStock(ReleaseStockRequest request, String authorization) {
-        blockingStub(authorization).releaseStock(request);
-    }
-
     /** Write: it is never retried automatically. */
     public void updateProduct(UpdateProductRequest request, String authorization,
             StreamObserver<ProductResponse> observer) {
         authenticatedStub(authorization).updateProduct(request, observer);
-    }
-
-    /** Write idempotent by {@code idempotency_key}. */
-    public void adjustStock(AdjustStockRequest request, String authorization,
-            StreamObserver<StockAdjustmentResponse> observer) {
-        authenticatedStub(authorization).adjustStock(request, observer);
-    }
-
-    /** Reads an item's stock history. */
-    public void listStockMovements(ListStockMovementsRequest request, String authorization,
-            StreamObserver<ListStockMovementsResponse> observer) {
-        authenticatedStub(authorization).listStockMovements(request, observer);
     }
 
     private ProductServiceGrpc.ProductServiceBlockingStub blockingStub(String authorization) {

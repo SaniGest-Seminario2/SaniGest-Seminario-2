@@ -4,9 +4,9 @@ import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
-import com.sanigest.catalog.inventory.repository.DefaultWarehouse;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
+import com.sanigest.catalog.inventory.repository.Warehouses;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.errors.ErrorCode;
@@ -32,8 +32,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Applies stock movements to the default warehouse, each one only once.
+ * Applies stock movements, each one only once.
  * <ul>
+ *   <li>Each line goes to its warehouse; without one, to the default. An inactive warehouse is also accepted: the document
+ *       already exists. One that is not the company's violates a foreign key and nothing of the event is applied.</li>
  *   <li>The record in {@code processed_stock_movements}, the stock update and the product's history
  *       ({@link StockHistory}) go in the same transaction: a redelivery of the same {@code eventId} changes
  *       nothing.</li>
@@ -56,22 +58,22 @@ public class StockMovementService {
     private final JdbcClient jdbc;
     private final StockHistory history;
     private final StockLevels levels;
-    private final DefaultWarehouse defaultWarehouse;
+    private final Warehouses warehouses;
     private final ProductRepository products;
     private final Clock clock;
 
     @Autowired
     public StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels,
-            DefaultWarehouse defaultWarehouse, ProductRepository products) {
-        this(jdbc, history, levels, defaultWarehouse, products, Clock.systemUTC());
+            Warehouses warehouses, ProductRepository products) {
+        this(jdbc, history, levels, warehouses, products, Clock.systemUTC());
     }
 
-    StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, DefaultWarehouse defaultWarehouse,
+    StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, Warehouses warehouses,
             ProductRepository products, Clock clock) {
         this.jdbc = jdbc;
         this.history = history;
         this.levels = levels;
-        this.defaultWarehouse = defaultWarehouse;
+        this.warehouses = warehouses;
         this.products = products;
         this.clock = clock;
     }
@@ -95,10 +97,11 @@ public class StockMovementService {
         if (!first) {
             return Result.DUPLICATE;
         }
-        UUID warehouseId = defaultWarehouse.of(event.companyId());
+        UUID defaultWarehouse = warehouses.defaultOf(event.companyId());
         int applied = 0, skipped = 0, clamped = 0;
         List<Line> ordered = event.lines().stream().sorted(Comparator.comparing(Line::productId)).toList();
         for (Line line : ordered) {
+            UUID warehouseId = line.warehouseId() == null ? defaultWarehouse : line.warehouseId();
             var current = levels.lock(event.companyId(), line.productId(), warehouseId);
             if (current.isEmpty()) {
                 skipped++;

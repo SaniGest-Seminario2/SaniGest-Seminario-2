@@ -4,8 +4,11 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
 
-/** @param quantities positive quantity set aside of each product */
-public record StockReservation(long companyId, UUID id, Map<UUID, BigDecimal> quantities) {
+/**
+ * @param warehouseId {@code null}: the default one
+ * @param quantities positive quantity set aside of each product
+ */
+public record StockReservation(long companyId, UUID warehouseId, UUID id, Map<UUID, BigDecimal> quantities) {
 
     public static final int MAX_LINES = 200;
 

@@ -67,4 +67,15 @@ class StockMovementEventTest {
     private static StockMovementEvent event(Source source) {
         return StockMovementEvent.of(NOW, 7, source, Direction.OUT, List.of(new Line(P1, BigDecimal.ONE)));
     }
+
+    @Test
+    void eachLineKeepsItsWarehouseAndAProductCannotHaveTwo() {
+        UUID product = UUID.randomUUID(), warehouse = UUID.randomUUID();
+        var source = new Source(SourceType.SALES_INVOICE, UUID.randomUUID(), "FAC-1");
+        var event = StockMovementEvent.of(Instant.now(), 10, source, Direction.OUT,
+            List.of(new Line(product, BigDecimal.ONE, warehouse), new Line(product, BigDecimal.TEN, warehouse)));
+        assertEquals(List.of(new Line(product, new BigDecimal("11"), warehouse)), event.lines());
+        assertThrows(IllegalArgumentException.class, () -> StockMovementEvent.of(Instant.now(), 10, source, Direction.OUT,
+            List.of(new Line(product, BigDecimal.ONE, warehouse), new Line(product, BigDecimal.ONE))));
+    }
 }

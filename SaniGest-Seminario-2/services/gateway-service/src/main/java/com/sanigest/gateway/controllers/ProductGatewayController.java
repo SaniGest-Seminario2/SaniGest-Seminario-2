@@ -31,6 +31,7 @@ import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ProductRestMapper;
 import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -82,7 +83,7 @@ public class ProductGatewayController {
     static final String ADJUSTED_MESSAGE = "Existencias ajustadas";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_ADJUSTMENT_LINES = 200;
-    static final Set<String> ADJUSTMENT_PROPERTIES = Set.of("reason", "notes", "lines");
+    static final Set<String> ADJUSTMENT_PROPERTIES = Set.of("warehouseId", "reason", "notes", "lines");
     static final Set<String> ADJUSTMENT_LINE_PROPERTIES = Set.of("productId", "expectedStock", "countedStock");
     static final int MAX_QUERY_LENGTH = 100;
     static final int MAX_CODE_LENGTH = 50;
@@ -96,9 +97,11 @@ public class ProductGatewayController {
         .filter(name -> !name.equals("mainSupplierId")).collect(Collectors.toUnmodifiableSet());
 
     private final ProductServiceClient client;
+    private final InventoryServiceClient inventory;
 
-    public ProductGatewayController(ProductServiceClient client) {
+    public ProductGatewayController(ProductServiceClient client, InventoryServiceClient inventory) {
         this.client = client;
+        this.inventory = inventory;
     }
 
     /**
@@ -273,13 +276,13 @@ public class ProductGatewayController {
         if (shape.hasProblems()) {
             return Mono.just(shape.badRequest());
         }
-        return unary("ListStockMovements", observer -> client.listStockMovements(request, authorization, observer),
+        return unary("ListStockMovements", observer -> inventory.listStockMovements(request, authorization, observer),
             HttpStatus.OK, MOVEMENTS_MESSAGE, ProductRestMapper::movements);
     }
 
     /**
      * Corrects stock with what was counted: one product or a count of several. It requires {@code INVENTORY_MANAGE} and
-     * {@code Idempotency-Key}. 400 in {@code lines[i].countedStock} if the stock is no longer {@code expectedStock}.
+     * {@code Idempotency-Key}. Without {@code warehouseId}, in the default warehouse. 400 in {@code lines[i].countedStock} if the stock is no longer {@code expectedStock}.
      */
     @PostMapping("/stock-adjustments")
     @Returns(StockAdjustmentBody.class)
@@ -299,6 +302,7 @@ public class ProductGatewayController {
                     ProductRestMapper::parseAdjustmentReason, StockAdjustmentReason.STOCK_ADJUSTMENT_REASON_UNSPECIFIED,
                     ProductRestMapper.ADJUSTMENT_REASONS))
                 .setNotes(shape.optionalText(json, "notes"))
+                .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
                 .addAllLines(adjustmentLines(json, shape));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
                 shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
@@ -309,7 +313,7 @@ public class ProductGatewayController {
                 return Mono.just(shape.badRequest());
             }
             var request = builder.build();
-            return unary("AdjustStock", observer -> client.adjustStock(request, authorization, observer),
+            return unary("AdjustStock", observer -> inventory.adjustStock(request, authorization, observer),
                 HttpStatus.CREATED, ADJUSTED_MESSAGE, ProductRestMapper::adjustment);
         });
     }

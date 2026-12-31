@@ -3,9 +3,9 @@ package com.sanigest.catalog.inventory.service;
 import com.sanigest.catalog.inventory.Inventory;
 import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
-import com.sanigest.catalog.inventory.repository.DefaultWarehouse;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
+import com.sanigest.catalog.inventory.repository.Warehouses;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -19,12 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProductStockService implements Inventory {
 
-    private final DefaultWarehouse defaultWarehouse;
+    private final Warehouses warehouses;
     private final StockLevels levels;
     private final StockHistory history;
 
-    public ProductStockService(DefaultWarehouse defaultWarehouse, StockLevels levels, StockHistory history) {
-        this.defaultWarehouse = defaultWarehouse;
+    public ProductStockService(Warehouses warehouses, StockLevels levels, StockHistory history) {
+        this.warehouses = warehouses;
         this.levels = levels;
         this.history = history;
     }
@@ -32,8 +32,8 @@ public class ProductStockService implements Inventory {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void productCreated(StockSettings settings, BigDecimal stock, Instant createdAt) {
-        UUID warehouseId = defaultWarehouse.of(settings.companyId());
-        levels.save(settings, warehouseId, stock);
+        UUID warehouseId = warehouses.defaultOf(settings.companyId());
+        levels.enter(settings, warehouseId, stock);
         if (stock.signum() > 0) {
             history.append(settings.companyId(), settings.productId(), warehouseId, StockMovementKind.INITIAL, stock, stock,
                 null, null, createdAt);
@@ -43,7 +43,11 @@ public class ProductStockService implements Inventory {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void settingsChanged(StockSettings settings) {
-        levels.save(settings, defaultWarehouse.of(settings.companyId()), BigDecimal.ZERO);
+        UUID warehouseId = warehouses.defaultOf(settings.companyId());
+        levels.enter(settings, warehouseId, BigDecimal.ZERO);
+        if (warehouses.list(settings.companyId()).size() == 1) {
+            levels.save(settings, warehouseId);
+        }
     }
 
     @Override

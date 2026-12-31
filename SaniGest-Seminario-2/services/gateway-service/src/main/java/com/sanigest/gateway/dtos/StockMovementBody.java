@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Movement of the stock history. {@code quantity} is signed ({@code "-2.5"} is stock going out);
  * {@code documentId} and {@code documentNumber} are {@code null} if it was not caused by a purchase, an
- * invoice or an adjustment. {@code reason} and {@code notes} only come in an adjustment.
+ * invoice or an adjustment. {@code stockAfter} is the total of all the warehouses. {@code reason} and {@code notes} only come in an adjustment.
  */
 public record StockMovementBody(
     String id,
@@ -22,5 +22,6 @@ public record StockMovementBody(
     @Nullable String documentNumber,
     Instant occurredAt,
     @Values(of = StockAdjustmentReason.class) @Nullable String reason,
-    @Nullable String notes
+    @Nullable String notes,
+    String warehouseId
 ) {}

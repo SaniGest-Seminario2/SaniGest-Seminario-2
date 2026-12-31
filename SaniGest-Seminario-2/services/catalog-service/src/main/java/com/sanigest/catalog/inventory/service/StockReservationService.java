@@ -1,7 +1,6 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.inventory.dtos.StockReservation;
-import com.sanigest.catalog.inventory.repository.DefaultWarehouse;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 
 import java.math.BigDecimal;
@@ -23,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li>It locks the products in id order, same as {@link StockMovementService}: a product's reservations and movements
  *       are applied one at a time and without deadlocks.</li>
- *   <li>Available = units in the default warehouse − reservations there that have not expired. The units do not change
+ *   <li>Available = units in the invoice's warehouse − reservations there that have not expired. The units do not change
  *       until the movement arrives, which deletes the reservation in its same transaction.</li>
  *   <li>The {@code ttl} only matters if Billing could neither issue nor release (a crash halfway). It must exceed
  *   Kafka's tolerable
@@ -35,14 +34,14 @@ public class StockReservationService {
 
     private final JdbcClient jdbc;
     private final StockLevels levels;
-    private final DefaultWarehouse defaultWarehouse;
+    private final WarehouseService warehouses;
     private final Duration ttl;
 
-    public StockReservationService(JdbcClient jdbc, StockLevels levels, DefaultWarehouse defaultWarehouse,
+    public StockReservationService(JdbcClient jdbc, StockLevels levels, WarehouseService warehouses,
             @Value("${catalog.stock-reservation.ttl:24h}") Duration ttl) {
         this.jdbc = jdbc;
         this.levels = levels;
-        this.defaultWarehouse = defaultWarehouse;
+        this.warehouses = warehouses;
         this.ttl = ttl;
     }
 
@@ -54,7 +53,7 @@ public class StockReservationService {
      */
     @Transactional
     public Map<UUID, BigDecimal> reserve(StockReservation reservation) {
-        UUID warehouseId = defaultWarehouse.of(reservation.companyId());
+        UUID warehouseId = warehouses.resolve(reservation.companyId(), reservation.warehouseId());
         var stocks = new LinkedHashMap<UUID, BigDecimal>();
         new TreeMap<>(reservation.quantities()).keySet().forEach(productId ->
             levels.lock(reservation.companyId(), productId, warehouseId).ifPresent(stock -> stocks.put(productId, stock)));

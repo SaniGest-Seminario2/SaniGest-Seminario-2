@@ -60,6 +60,9 @@ function adjustmentsOf(companyId: number): Adjustments {
   return current
 }
 
+/** The default warehouse of every simulated company. */
+const WAREHOUSE_ID = '0b7f3a52-8c1d-4c55-9e0a-7d5f1c2b3a49'
+
 /** Applies an adjustment with the server's rules; the errors use the contract's paths. */
 function adjustStock(companyId: number, key: string, body: AdjustStockRequest): { errors: string[] } | { result: StockAdjustment } {
   const current = adjustmentsOf(companyId)
@@ -89,6 +92,7 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
     current.movements.push({
       id: crypto.randomUUID(), productId, before: expectedStock, kind: 'ADJUSTMENT', quantity: stockDifference(stockAfter, expectedStock),
       stockAfter, documentId: result.id, documentNumber: result.number, occurredAt: createdAt, reason: body.reason, notes: body.notes,
+      warehouseId: WAREHOUSE_ID,
     })
     store.set(companyId, productsOf(companyId).map((p) => (p.id === productId
       ? { ...p, currentStock: stockAfter, version: p.version + 1, updatedAt: createdAt } : p)))
@@ -388,7 +392,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const stock = adjusted[0]?.before ?? product.currentStock
       const initial: StockMovement[] = stock === null || compareQuantities(stock, '0') === 0 ? [] : [{
         id: product.id, kind: 'INITIAL', quantity: stock, stockAfter: stock, documentId: null, documentNumber: null,
-        occurredAt: product.createdAt, reason: null, notes: null,
+        occurredAt: product.createdAt, reason: null, notes: null, warehouseId: WAREHOUSE_ID,
       }]
       const items = [...initial, ...adjusted].reverse()
       return respond(200, true, 'Movimientos obtenidos', {

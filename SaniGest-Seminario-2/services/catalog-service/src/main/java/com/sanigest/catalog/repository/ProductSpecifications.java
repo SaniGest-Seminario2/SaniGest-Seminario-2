@@ -83,7 +83,12 @@ public final class ProductSpecifications {
         return cb.function("translate", String.class, cb.lower(column), cb.literal(ACCENTED), cb.literal(PLAIN));
     }
 
-    static String escape(String value) {
+    /** The same, for a query written by hand. {@code column}: never something the user sends. */
+    public static String foldedSql(String column) {
+        return "translate(lower(" + column + "), '" + ACCENTED + "', '" + PLAIN + "')";
+    }
+
+    public static String escape(String value) {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

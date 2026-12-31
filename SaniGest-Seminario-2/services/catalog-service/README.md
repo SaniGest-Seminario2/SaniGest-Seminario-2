@@ -15,10 +15,11 @@ Packages: `client` (User/Company/Purchasing Service), `policy` (cross-field rule
 
 `inventory` is a context of its own, with the same packages inside: movements, reservations, adjustments and the consumer
 of `inventory.stock-movements.v1`. The rest of the service only uses the interface `Inventory`; `ArchitectureTest` fails
-otherwise. The stock operations of `ProductService` only forward to `InventoryService` until their callers move.
+otherwise.
 
 Stock is kept by warehouse (`stock_levels`) and `products.current_stock` is the sum. Only `StockLevels` changes units. Every
-company has one default warehouse, `ALM-01`, created with its first product; for now everything enters and leaves there.
+company has one default warehouse, created as `ALM-01` with its first product: it is that of whatever does not say which one.
+A movement event with a warehouse of another company is rejected (`rejected_stock_messages`).
 
 ## Database
 

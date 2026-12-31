@@ -1,11 +1,24 @@
 package com.sanigest.catalog.inventory.repository;
 
+import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.enums.ProductUnit;
+import com.sanigest.catalog.enums.StockStatus;
 import com.sanigest.catalog.inventory.StockSettings;
+import com.sanigest.catalog.inventory.dtos.StockLevel;
+import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
+import com.sanigest.catalog.repository.ProductSpecifications;
+import com.sanigest.catalog.utils.Texts;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -21,6 +34,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 @Transactional(propagation = Propagation.MANDATORY)
 public class StockLevels {
+
+    private static final String SELECT = """
+        SELECT l.product_id, p.name, p.sku, p.unit, l.warehouse_id, l.on_hand, l.min_stock, l.max_stock, l.location, l.version,
+               COALESCE((SELECT sum(r.quantity) FROM stock_reservations r
+                         WHERE r.product_id = l.product_id AND r.warehouse_id = l.warehouse_id AND r.expires_at > :now), 0)
+                   AS reserved
+        FROM stock_levels l JOIN products p ON p.id = l.product_id JOIN warehouses w ON w.id = l.warehouse_id
+        """;
 
     private final JdbcClient jdbc;
 
@@ -62,7 +83,7 @@ public class StockLevels {
                 INSERT INTO stock_levels (company_id, product_id, warehouse_id, on_hand)
                 VALUES (:companyId, :productId, :warehouseId, :onHand)
                 ON CONFLICT (product_id, warehouse_id)
-                DO UPDATE SET on_hand = excluded.on_hand, version = stock_levels.version + 1
+                DO UPDATE SET on_hand = excluded.on_hand
                 """)
             .param("companyId", companyId).param("productId", productId).param("warehouseId", warehouseId)
             .param("onHand", onHand).update();
@@ -77,23 +98,103 @@ public class StockLevels {
             .query(BigDecimal.class).single();
     }
 
-    /** Saves the limits and the location. A product new to the warehouse enters with {@code initial} units. */
-    public void save(StockSettings settings, UUID warehouseId, BigDecimal initial) {
-        jdbc.sql("""
+    /** Puts a product in the warehouse with {@code onHand} units; if it was already there, it does nothing. */
+    public void enter(StockSettings settings, UUID warehouseId, BigDecimal onHand) {
+        limits(jdbc.sql("""
                 INSERT INTO stock_levels (company_id, product_id, warehouse_id, on_hand, min_stock, max_stock, location)
-                VALUES (:companyId, :productId, :warehouseId, :initial, :min, :max, :location)
+                VALUES (:companyId, :productId, :warehouseId, :onHand, :min, :max, :location)
+                ON CONFLICT (product_id, warehouse_id) DO NOTHING
+                """), settings)
+            .param("warehouseId", warehouseId).param("onHand", onHand).update();
+    }
+
+    /** Saves the limits and the location. Without changes, it does not raise the version. */
+    public void save(StockSettings settings, UUID warehouseId) {
+        limits(jdbc.sql("""
+                INSERT INTO stock_levels (company_id, product_id, warehouse_id, on_hand, min_stock, max_stock, location,
+                                          version)
+                VALUES (:companyId, :productId, :warehouseId, 0, :min, :max, :location, 1)
                 ON CONFLICT (product_id, warehouse_id)
                 DO UPDATE SET min_stock = excluded.min_stock, max_stock = excluded.max_stock,
                               location = excluded.location, version = stock_levels.version + 1
                 WHERE (stock_levels.min_stock, stock_levels.max_stock, stock_levels.location)
                     IS DISTINCT FROM (excluded.min_stock, excluded.max_stock, excluded.location)
-                """)
-            .param("companyId", settings.companyId()).param("productId", settings.productId())
-            .param("warehouseId", warehouseId).param("initial", initial)
+                """), settings)
+            .param("warehouseId", warehouseId).update();
+    }
+
+    /** Leaves the product's record with the same limits and location. */
+    public void copyToRecord(StockSettings settings, OffsetDateTime now) {
+        limits(jdbc.sql("""
+                UPDATE products SET min_stock = :min, max_stock = :max, location = :location, updated_at = :now,
+                                    version = version + 1
+                WHERE id = :productId AND company_id = :companyId
+                    AND (min_stock, max_stock, location) IS DISTINCT FROM (CAST(:min AS numeric), CAST(:max AS numeric), :location)
+                """), settings).param("now", now).update();
+    }
+
+    private static JdbcClient.StatementSpec limits(JdbcClient.StatementSpec sql, StockSettings settings) {
+        return sql.param("companyId", settings.companyId()).param("productId", settings.productId())
             .param("min", settings.minStock(), java.sql.Types.NUMERIC)
             .param("max", settings.maxStock(), java.sql.Types.NUMERIC)
-            .param("location", settings.location(), java.sql.Types.VARCHAR)
-            .update();
+            .param("location", settings.location(), java.sql.Types.VARCHAR);
+    }
+
+    /** Version of the limits; 0 if the product has never been in the warehouse. */
+    public long version(UUID productId, UUID warehouseId) {
+        return jdbc.sql("SELECT version FROM stock_levels WHERE product_id = :productId AND warehouse_id = :warehouseId")
+            .param("productId", productId).param("warehouseId", warehouseId)
+            .query(Long.class).optional().orElse(0L);
+    }
+
+    public Optional<StockLevel> find(long companyId, UUID productId, UUID warehouseId, OffsetDateTime now) {
+        return jdbc.sql(SELECT + "WHERE l.company_id = :companyId AND l.product_id = :productId AND l.warehouse_id = :warehouseId")
+            .param("companyId", companyId).param("productId", productId).param("warehouseId", warehouseId)
+            .param("now", now).query(StockLevels::map).optional();
+    }
+
+    /** By product name; the same product, by warehouse code. */
+    public PageResult<StockLevel> page(StockLevelQuery query, OffsetDateTime now) {
+        var where = new StringBuilder("WHERE l.company_id = :companyId");
+        var params = new HashMap<String, Object>(Map.of("companyId", query.companyId()));
+        if (query.warehouseId() != null) {
+            where.append(" AND l.warehouse_id = :warehouseId");
+            params.put("warehouseId", query.warehouseId());
+        }
+        String text = Texts.fold(query.text());
+        if (!text.isEmpty()) {
+            where.append(" AND (").append(Stream.of("p.name", "p.sku", "p.barcode")
+                .map(column -> ProductSpecifications.foldedSql(column) + " LIKE :text ESCAPE '\\'")
+                .collect(Collectors.joining(" OR "))).append(')');
+            params.put("text", "%" + ProductSpecifications.escape(text) + "%");
+        }
+        if (query.status() != null) {
+            where.append(" AND ").append(condition(query.status()));
+        }
+        long total = jdbc.sql("SELECT count(*) FROM stock_levels l JOIN products p ON p.id = l.product_id " + where)
+            .params(params).query(Long.class).single();
+        var items = jdbc.sql(SELECT + where + " ORDER BY lower(p.name), p.id, lower(w.code) LIMIT :size OFFSET :offset")
+            .params(params).param("now", now).param("size", query.size())
+            .param("offset", (long) query.page() * query.size()).query(StockLevels::map).list();
+        return new PageResult<>(items, query.page(), query.size(), total,
+            (int) ((total + query.size() - 1) / query.size()));
+    }
+
+    /** Same rule as {@link StockStatus#of}. */
+    private static String condition(StockStatus status) {
+        return switch (status) {
+            case OUT_OF_STOCK -> "l.on_hand = 0";
+            case LOW -> "l.on_hand <> 0 AND l.on_hand < COALESCE(l.min_stock, 0)";
+            case AT_MINIMUM -> "l.on_hand <> 0 AND l.on_hand = COALESCE(l.min_stock, 0)";
+            case AVAILABLE -> "l.on_hand > COALESCE(l.min_stock, 0)";
+        };
+    }
+
+    private static StockLevel map(ResultSet rs, int row) throws SQLException {
+        return new StockLevel(rs.getObject("product_id", UUID.class), rs.getString("name"), rs.getString("sku"),
+            ProductUnit.valueOf(rs.getString("unit")), rs.getObject("warehouse_id", UUID.class),
+            rs.getBigDecimal("on_hand"), rs.getBigDecimal("reserved"), rs.getBigDecimal("min_stock"),
+            rs.getBigDecimal("max_stock"), rs.getString("location"), rs.getLong("version"));
     }
 
     public void delete(long companyId, UUID productId) {

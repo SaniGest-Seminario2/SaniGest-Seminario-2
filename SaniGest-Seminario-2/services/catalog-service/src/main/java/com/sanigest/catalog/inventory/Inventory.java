@@ -13,7 +13,11 @@ public interface Inventory {
     /** A new product that tracks stock: its {@code stock} units enter the default warehouse, as its first movement. */
     void productCreated(StockSettings settings, BigDecimal stock, Instant createdAt);
 
-    /** The record of a product that tracks stock was saved. If it did not track it before, it starts at 0. */
+    /**
+     * The record of a product that tracks stock was saved. If it did not track it before, it starts at 0. With a single
+     * warehouse, the record's limits and location are also the warehouse's. With several, each warehouse keeps its own
+     * and the record's are those of the product's total.
+     */
     void settingsChanged(StockSettings settings);
 
     /** The product no longer tracks stock. Only without units in any warehouse. */
