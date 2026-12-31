@@ -1,7 +1,7 @@
-package com.sanigest.catalog.config;
+package com.sanigest.catalog.inventory.config;
 
-import com.sanigest.catalog.messaging.StockMovementConsumer;
-import com.sanigest.catalog.service.StockMovementService;
+import com.sanigest.catalog.inventory.messaging.StockMovementConsumer;
+import com.sanigest.catalog.inventory.service.StockMovementService;
 import com.sanigest.messaging.kafka.KafkaMessagingService;
 import com.sanigest.messaging.kafka.contract.ConsumerOptions;
 import com.sanigest.messaging.kafka.contract.MessagingService;

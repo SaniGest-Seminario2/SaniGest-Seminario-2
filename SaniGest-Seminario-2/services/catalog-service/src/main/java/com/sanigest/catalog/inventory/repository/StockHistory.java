@@ -1,10 +1,11 @@
-package com.sanigest.catalog.repository;
+package com.sanigest.catalog.inventory.repository;
 
 import com.sanigest.catalog.dtos.PageResult;
-import com.sanigest.catalog.dtos.StockMovement;
-import com.sanigest.catalog.dtos.StockMovementQuery;
-import com.sanigest.catalog.enums.StockAdjustmentReason;
-import com.sanigest.catalog.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.Inventory;
+import com.sanigest.catalog.inventory.dtos.StockMovement;
+import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
+import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.enums.StockMovementKind;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -19,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Stock history ({@code stock_movements}). Rows are only added: it is immutable. */
 @Repository
-public class StockHistory {
+public class StockHistory implements Inventory {
 
     private final JdbcClient jdbc;
 
@@ -47,8 +48,16 @@ public class StockHistory {
             .update();
     }
 
-    /** Stock the product was recorded with; 0 if it had none. */
-    public BigDecimal opening(long companyId, UUID productId) {
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void productCreated(long companyId, UUID productId, BigDecimal stock, Instant createdAt) {
+        if (stock.signum() > 0) {
+            append(companyId, productId, StockMovementKind.INITIAL, stock, stock, null, null, createdAt);
+        }
+    }
+
+    @Override
+    public BigDecimal openingStock(long companyId, UUID productId) {
         return jdbc.sql("""
                 SELECT coalesce(sum(quantity), 0) FROM stock_movements
                 WHERE company_id = :companyId AND product_id = :productId AND kind IN ('INITIAL', 'OPENING')

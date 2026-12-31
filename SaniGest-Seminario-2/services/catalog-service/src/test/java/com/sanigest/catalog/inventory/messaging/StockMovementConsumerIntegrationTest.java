@@ -1,14 +1,14 @@
-package com.sanigest.catalog.messaging;
+package com.sanigest.catalog.inventory.messaging;
 
 import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
-import com.sanigest.catalog.dtos.StockMovementQuery;
-import com.sanigest.catalog.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
+import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.service.ProductService;
-import com.sanigest.catalog.service.StockMovementService;
+import com.sanigest.catalog.inventory.service.StockMovementService;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Line;
@@ -85,7 +85,7 @@ class StockMovementConsumerIntegrationTest {
         consumer.onRecord(record(purchase));
         consumer.onRecord(record(movement(10, SourceType.SALES_INVOICE, Direction.OUT, new Line(ink, BigDecimal.TEN))));
 
-        var page = products.movements(new StockMovementQuery(10, ink, 0, 2));
+        var page = service.history(new StockMovementQuery(10, ink, 0, 2));
         assertEquals(3, page.totalElements());
         assertEquals(2, page.totalPages());
         var sale = page.items().getFirst();
@@ -98,11 +98,11 @@ class StockMovementConsumerIntegrationTest {
         assertEquals("DOC-1", received.documentNumber());
         assertEquals(0, received.stockAfter().compareTo(new BigDecimal("8")));
 
-        var initial = products.movements(new StockMovementQuery(10, ink, 1, 2)).items().getFirst();
+        var initial = service.history(new StockMovementQuery(10, ink, 1, 2)).items().getFirst();
         assertEquals(StockMovementKind.INITIAL, initial.kind());
         assertNull(initial.documentId());
 
-        assertThrows(ServiceException.class, () -> products.movements(new StockMovementQuery(20, ink, 0, 20)));
+        assertThrows(ServiceException.class, () -> service.history(new StockMovementQuery(20, ink, 0, 20)));
     }
 
     @Test

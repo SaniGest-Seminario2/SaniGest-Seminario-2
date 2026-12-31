@@ -5,17 +5,14 @@ import com.sanigest.catalog.dtos.ImportResult;
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.ProductSummary;
-import com.sanigest.catalog.dtos.StockMovement;
-import com.sanigest.catalog.dtos.StockMovementQuery;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.ProductSort;
-import com.sanigest.catalog.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.Inventory;
 import com.sanigest.catalog.messaging.ProductCostOutbox;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.catalog.repository.ProductSkuCounter;
-import com.sanigest.catalog.repository.StockHistory;
 import com.sanigest.catalog.repository.ProductSpecifications;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -53,14 +50,14 @@ public class ProductService {
 
     private final ProductRepository repository;
     private final ProductSkuCounter skuCounter;
-    private final StockHistory history;
+    private final Inventory inventory;
     private final ProductCostOutbox costs;
 
-    public ProductService(ProductRepository repository, ProductSkuCounter skuCounter, StockHistory history,
+    public ProductService(ProductRepository repository, ProductSkuCounter skuCounter, Inventory inventory,
             ProductCostOutbox costs) {
         this.repository = repository;
         this.skuCounter = skuCounter;
-        this.history = history;
+        this.inventory = inventory;
         this.costs = costs;
     }
 
@@ -78,9 +75,8 @@ public class ProductService {
             throw duplicateSku();
         }
         var product = save(Product.create(command, sku, actorId));
-        BigDecimal stock = product.getCurrentStock();
-        if (stock != null && stock.signum() > 0) {
-            history.append(product.getCompanyId(), product.getId(), StockMovementKind.INITIAL, stock, stock, null, null,
+        if (product.getCurrentStock() != null) {
+            inventory.productCreated(product.getCompanyId(), product.getId(), product.getCurrentStock(),
                 product.getCreatedAt());
         }
         costs.recorded(product);
@@ -129,13 +125,6 @@ public class ProductService {
     @Transactional(readOnly = true)
     public Product get(long companyId, UUID productId) {
         return repository.findByCompanyIdAndId(companyId, productId).orElseThrow(ProductService::notFound);
-    }
-
-    /** Stock history. NOT_FOUND if the item does not exist in the company. */
-    @Transactional(readOnly = true)
-    public PageResult<StockMovement> movements(StockMovementQuery query) {
-        get(query.companyId(), query.productId());
-        return history.page(query);
     }
 
     @Transactional(readOnly = true)

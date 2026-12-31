@@ -1,6 +1,6 @@
-package com.sanigest.catalog.dtos;
+package com.sanigest.catalog.inventory.dtos;
 
-import com.sanigest.catalog.enums.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
 
 import java.math.BigDecimal;
 import java.util.List;

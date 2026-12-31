@@ -1,11 +1,11 @@
-package com.sanigest.catalog.service;
+package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.dtos.AdjustStockCommand;
-import com.sanigest.catalog.dtos.StockAdjustment;
-import com.sanigest.catalog.enums.StockMovementKind;
-import com.sanigest.catalog.policy.StockAdjustmentPolicy;
+import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.StockAdjustment;
+import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
 import com.sanigest.catalog.repository.ProductRepository;
-import com.sanigest.catalog.repository.StockHistory;
+import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;

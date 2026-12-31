@@ -1,4 +1,4 @@
-package com.sanigest.catalog.enums;
+package com.sanigest.catalog.inventory.enums;
 
 /** Why the stock is corrected. */
 public enum StockAdjustmentReason {

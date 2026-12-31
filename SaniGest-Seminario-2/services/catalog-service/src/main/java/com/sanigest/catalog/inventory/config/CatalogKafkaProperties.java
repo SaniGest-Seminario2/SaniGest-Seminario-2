@@ -1,4 +1,4 @@
-package com.sanigest.catalog.config;
+package com.sanigest.catalog.inventory.config;
 
 import com.sanigest.contract.inventory.event.StockMovementEvent;
 

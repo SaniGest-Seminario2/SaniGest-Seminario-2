@@ -1,12 +1,14 @@
 package com.sanigest.catalog.metrics;
 
 import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.GrpcUnaryHandler;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 
 import java.time.Duration;
+import java.util.function.Consumer;
 
 import org.springframework.stereotype.Component;
 
@@ -25,6 +27,22 @@ public class CatalogOperationMetrics {
 
     public CatalogOperationMetrics(MeterRegistry registry) {
         this.registry = registry;
+    }
+
+    /** Measures one operation; {@code onSuccess} runs after recording it, to log what changed. */
+    public <T> GrpcUnaryHandler.Listener<T> listener(String operation, Consumer<T> onSuccess) {
+        return new GrpcUnaryHandler.Listener<>() {
+            @Override
+            public void succeeded(T response, Duration elapsed) {
+                CatalogOperationMetrics.this.succeeded(operation, elapsed);
+                onSuccess.accept(response);
+            }
+
+            @Override
+            public void failed(ErrorCode code, Duration elapsed) {
+                CatalogOperationMetrics.this.failed(operation, code, elapsed);
+            }
+        };
     }
 
     public void succeeded(String operation, Duration elapsed) {

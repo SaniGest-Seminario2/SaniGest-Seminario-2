@@ -1,7 +1,14 @@
-package com.sanigest.catalog.service;
+package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.enums.StockMovementKind;
-import com.sanigest.catalog.repository.StockHistory;
+import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.inventory.dtos.StockMovement;
+import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
+import com.sanigest.catalog.repository.ProductRepository;
+import com.sanigest.catalog.service.ProductService;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Line;
@@ -47,16 +54,18 @@ public class StockMovementService {
 
     private final JdbcClient jdbc;
     private final StockHistory history;
+    private final ProductRepository products;
     private final Clock clock;
 
     @Autowired
-    public StockMovementService(JdbcClient jdbc, StockHistory history) {
-        this(jdbc, history, Clock.systemUTC());
+    public StockMovementService(JdbcClient jdbc, StockHistory history, ProductRepository products) {
+        this(jdbc, history, products, Clock.systemUTC());
     }
 
-    StockMovementService(JdbcClient jdbc, StockHistory history, Clock clock) {
+    StockMovementService(JdbcClient jdbc, StockHistory history, ProductRepository products, Clock clock) {
         this.jdbc = jdbc;
         this.history = history;
+        this.products = products;
         this.clock = clock;
     }
 
@@ -130,6 +139,15 @@ public class StockMovementService {
         log.info("Stock movement applied: eventId={} source={} {} direction={} applied={} skipped={}",
             event.eventId(), event.source().type(), event.source().documentId(), event.direction(), applied, skipped);
         return Result.APPLIED;
+    }
+
+    /** A product's history. NOT_FOUND if it does not exist in the company. */
+    @Transactional(readOnly = true)
+    public PageResult<StockMovement> history(StockMovementQuery query) {
+        if (products.findByCompanyIdAndId(query.companyId(), query.productId()).isEmpty()) {
+            throw new ServiceException(ErrorCode.NOT_FOUND, ProductService.NOT_FOUND);
+        }
+        return history.page(query);
     }
 
     private static StockMovementKind kind(SourceType source) {

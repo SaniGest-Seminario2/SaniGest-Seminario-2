@@ -29,6 +29,9 @@ service ProductService {
   // it registers none. It skips those that already exist (same SKU or, without a SKU, same name), so repeating it
   // does not duplicate. It does not accept main_supplier_id.
   rpc ImportProducts(ImportProductsRequest) returns (ImportProductsResponse);
+  // ---- Moved to InventoryService (inventory.proto), which answers them. Deprecated: they are removed once every caller
+  // uses it. ----
+
   // An item's stock history, from most recent to oldest. Requires INVENTORY_READ. Read-only.
   // NOT_FOUND as in the record. Empty if it does not track stock.
   rpc ListStockMovements(ListStockMovementsRequest) returns (ListStockMovementsResponse);

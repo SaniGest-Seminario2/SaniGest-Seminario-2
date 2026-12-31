@@ -1,6 +1,6 @@
-package com.sanigest.catalog.messaging;
+package com.sanigest.catalog.inventory.messaging;
 
-import com.sanigest.catalog.service.StockMovementService;
+import com.sanigest.catalog.inventory.service.StockMovementService;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.messaging.kafka.contract.ConsumerOptions;
 import com.sanigest.messaging.kafka.contract.IncomingRecord;

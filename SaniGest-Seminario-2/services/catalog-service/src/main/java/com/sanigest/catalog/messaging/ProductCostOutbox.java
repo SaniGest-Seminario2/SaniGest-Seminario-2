@@ -2,7 +2,7 @@ package com.sanigest.catalog.messaging;
 
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.ProductType;
-import com.sanigest.catalog.repository.StockHistory;
+import com.sanigest.catalog.inventory.Inventory;
 import com.sanigest.contract.inventory.event.ProductCostEvent;
 import com.sanigest.outbox.OutboxMessage;
 import com.sanigest.outbox.OutboxWriter;
@@ -17,13 +17,13 @@ import org.springframework.stereotype.Component;
 public class ProductCostOutbox {
 
     private final OutboxWriter outbox;
-    private final StockHistory history;
+    private final Inventory inventory;
     private final String topic;
 
-    public ProductCostOutbox(OutboxWriter outbox, StockHistory history,
+    public ProductCostOutbox(OutboxWriter outbox, Inventory inventory,
             @Value("${catalog.events.product-costs-topic:" + ProductCostEvent.DEFAULT_TOPIC + "}") String topic) {
         this.outbox = outbox;
-        this.history = history;
+        this.inventory = inventory;
         this.topic = topic;
     }
 
@@ -31,7 +31,7 @@ public class ProductCostOutbox {
     public void recorded(Product product) {
         if (product.getType() != ProductType.PRODUCT) return;
         var event = ProductCostEvent.of(product.getUpdatedAt(), product.getVersion(), new ProductCostEvent.Data(
-            product.getId(), product.getCompanyId(), plain(history.opening(product.getCompanyId(), product.getId())),
+            product.getId(), product.getCompanyId(), plain(inventory.openingStock(product.getCompanyId(), product.getId())),
             plain(product.getCost())));
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             ProductCostEvent.AGGREGATE_TYPE, product.getId().toString(), topic, event.partitionKey(), event));

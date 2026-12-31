@@ -7,14 +7,12 @@ import static org.mockito.Mockito.*;
 import com.sanigest.catalog.client.CompanyPermissionClient;
 import com.sanigest.catalog.client.CurrentUserResolver;
 import com.sanigest.catalog.client.SupplierClient;
-import com.sanigest.catalog.dtos.AdjustStockCommand;
 import com.sanigest.catalog.dtos.CurrentUserIdentity;
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.ProductSort;
-import com.sanigest.catalog.enums.StockAdjustmentReason;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -39,10 +37,7 @@ class ProductFacadeTest {
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
     private final SupplierClient suppliers = mock(SupplierClient.class);
     private final ProductService service = mock(ProductService.class);
-    private final StockReservationService reservations = mock(StockReservationService.class);
-    private final StockAdjustmentService adjustments = mock(StockAdjustmentService.class);
-    private final ProductFacade facade = new ProductFacade(users, permissions, suppliers, service, reservations,
-        adjustments);
+    private final ProductFacade facade = new ProductFacade(users, permissions, suppliers, service);
 
     @BeforeEach
     void actor() {
@@ -67,53 +62,6 @@ class ProductFacadeTest {
         order.verify(permissions).requirePermission(10, "PRODUCTS_CREATE", TOKEN);
         order.verify(suppliers).requireName(10, SUPPLIER, TOKEN);
         order.verify(service).create(command, ACTOR);
-    }
-
-    @Test
-    void movementsRequireInventoryRead() {
-        var query = new com.sanigest.catalog.dtos.StockMovementQuery(10, ID, 0, 20);
-        facade.movements(query, TOKEN);
-        verify(permissions).requirePermission(10, "INVENTORY_READ", TOKEN);
-        verify(service).movements(query);
-
-        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
-            .when(permissions).requirePermission(10, "INVENTORY_READ", TOKEN);
-        assertThrows(ServiceException.class, () -> facade.movements(query, TOKEN));
-        verifyNoMoreInteractions(service);
-    }
-
-    @Test
-    void adjustingStockRequiresInventoryManageAndKeepsWhoDidIt() {
-        var command = adjustment(StockAdjustmentReason.LOSS, "Robo", "3", "1");
-        facade.adjustStock(command, TOKEN);
-        verify(permissions).requirePermission(10, "INVENTORY_MANAGE", TOKEN);
-        verify(adjustments).adjust(command, ACTOR);
-
-        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
-            .when(permissions).requirePermission(10, "INVENTORY_MANAGE", TOKEN);
-        assertThrows(ServiceException.class, () -> facade.adjustStock(command, TOKEN));
-        verifyNoMoreInteractions(adjustments);
-    }
-
-    @Test
-    void anAdjustmentNeedsAnExplanationAndADifferenceUnlessItIsACount() {
-        assertEquals("lines[0].countedStock: Es igual a las existencias actuales; notes: Explica el motivo del ajuste",
-            rejected(adjustment(StockAdjustmentReason.CORRECTION, null, "3", "3.0")));
-        assertEquals("lines[0].countedStock: Con este motivo debe ser menor que las existencias actuales",
-            rejected(adjustment(StockAdjustmentReason.DAMAGE, "Humedad", "3", "4")));
-        verifyNoInteractions(adjustments);
-
-        facade.adjustStock(adjustment(StockAdjustmentReason.COUNT, null, "3", "3"), TOKEN);
-        verify(adjustments).adjust(any(), eq(ACTOR));
-    }
-
-    private String rejected(AdjustStockCommand command) {
-        return assertThrows(ServiceException.class, () -> facade.adjustStock(command, TOKEN)).getMessage();
-    }
-
-    private static AdjustStockCommand adjustment(StockAdjustmentReason reason, String notes, String expected, String counted) {
-        return new AdjustStockCommand(10, ID, reason, notes,
-            List.of(new AdjustStockCommand.Line(ID, dec(expected), dec(counted))));
     }
 
     @Test
@@ -226,17 +174,5 @@ class ProductFacadeTest {
 
     private static Product stored(UUID supplierId) {
         return Product.create(withSupplier(service(10, "X", "A"), supplierId), "A", ACTOR);
-    }
-
-    @Test
-    void reservingStockRequiresPermissionToInvoice() {
-        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
-            .when(permissions).requirePermission(10, "INVOICES_CREATE", TOKEN);
-        var reservation = new com.sanigest.catalog.dtos.StockReservation(10, ID,
-            java.util.Map.of(ID, java.math.BigDecimal.ONE));
-
-        assertThrows(ServiceException.class, () -> facade.reserveStock(reservation, TOKEN));
-        assertThrows(ServiceException.class, () -> facade.releaseStock(10, ID, TOKEN));
-        verifyNoInteractions(reservations);
     }
 }
