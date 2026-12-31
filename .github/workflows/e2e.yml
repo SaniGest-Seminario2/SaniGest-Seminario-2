@@ -38,7 +38,7 @@ jobs:
             module: services/gateway-service
             tests: SaniGestFullStackE2ETest
             property: sanigest.e2e.images=true
-            services: config-service user-service company-service notification-service gateway-service
+            services: config-service user-service company-service notification-service customer-service purchasing-service catalog-service billing-service gateway-service
             images: postgres:17 axllent/mailpit:v1.35.1 quay.io/keycloak/keycloak:26.8.2 maven:3.9.11-eclipse-temurin-21-alpine
           - name: invitations
             module: services/company-service
