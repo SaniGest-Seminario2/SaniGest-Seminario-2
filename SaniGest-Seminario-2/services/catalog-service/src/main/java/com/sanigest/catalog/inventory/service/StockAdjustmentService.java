@@ -4,8 +4,10 @@ import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
 import com.sanigest.catalog.inventory.dtos.StockAdjustment;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
-import com.sanigest.catalog.repository.ProductRepository;
+import com.sanigest.catalog.inventory.repository.DefaultWarehouse;
 import com.sanigest.catalog.inventory.repository.StockHistory;
+import com.sanigest.catalog.inventory.repository.StockLevels;
+import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
@@ -28,11 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
  * Corrects stock with what was counted ({@code stock_adjustments}). All or nothing.
  * <ul>
  *   <li>It locks the products in id order, same as {@link StockMovementService} and {@link StockReservationService}.</li>
- *   <li>If the stock is no longer what whoever counted saw, it rejects the line: writing what was counted would erase the
- *   sale or the
- *       purchase that happened in the meantime.</li>
+ *   <li>It counts the default warehouse. If its stock is no longer what whoever counted saw, it rejects the line: writing
+ *       what was counted would erase the sale or the purchase that happened in the meantime.</li>
  *   <li>It also rejects it if there is an invoice whose movement has not arrived yet: those units are already gone, but
- *       {@code current_stock} still counts them, and they would be deducted twice.</li>
+ *       the stock still counts them, and they would be deducted twice.</li>
  *   <li>It raises {@code version}: a simultaneous edit of the record fails instead of overwriting the stock.</li>
  * </ul>
  */
@@ -45,11 +46,16 @@ public class StockAdjustmentService {
     private final JdbcClient jdbc;
     private final ProductRepository products;
     private final StockHistory history;
+    private final StockLevels levels;
+    private final DefaultWarehouse defaultWarehouse;
 
-    public StockAdjustmentService(JdbcClient jdbc, ProductRepository products, StockHistory history) {
+    public StockAdjustmentService(JdbcClient jdbc, ProductRepository products, StockHistory history, StockLevels levels,
+            DefaultWarehouse defaultWarehouse) {
         this.jdbc = jdbc;
         this.products = products;
         this.history = history;
+        this.levels = levels;
+        this.defaultWarehouse = defaultWarehouse;
     }
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code lines[i].countedStock: mensaje; ...} */
@@ -63,15 +69,18 @@ public class StockAdjustmentService {
             return existing.get();
         }
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        checkStock(command, now);
+        UUID warehouseId = defaultWarehouse.of(companyId);
+        checkStock(command, warehouseId, now);
 
         UUID id = UUID.randomUUID();
         String number = nextNumber(companyId);
         jdbc.sql("""
-                INSERT INTO stock_adjustments (id, company_id, number, reason, notes, idempotency_key, created_by, created_at)
-                VALUES (:id, :companyId, :number, :reason, :notes, :key, :actor, :now)
+                INSERT INTO stock_adjustments (id, company_id, warehouse_id, number, reason, notes, idempotency_key,
+                                               created_by, created_at)
+                VALUES (:id, :companyId, :warehouseId, :number, :reason, :notes, :key, :actor, :now)
                 """)
-            .param("id", id).param("companyId", companyId).param("number", number)
+            .param("id", id).param("companyId", companyId).param("warehouseId", warehouseId)
+            .param("number", number)
             .param("reason", command.reason().name())
             .param("notes", command.notes(), java.sql.Types.VARCHAR)
             .param("key", command.idempotencyKey()).param("actor", actorId).param("now", utc(now))
@@ -87,34 +96,27 @@ public class StockAdjustmentService {
                 .update();
             BigDecimal difference = line.counted().subtract(line.expected());
             if (difference.signum() == 0) continue;
-            jdbc.sql("UPDATE products SET current_stock = :stock, updated_at = :now, version = version + 1 WHERE id = :id")
-                .param("stock", line.counted()).param("now", utc(now)).param("id", line.productId()).update();
-            history.append(companyId, line.productId(), StockMovementKind.ADJUSTMENT, difference, line.counted(), id, number,
-                now);
+            BigDecimal total = levels.set(companyId, line.productId(), warehouseId, line.counted(), utc(now));
+            history.append(companyId, line.productId(), warehouseId, StockMovementKind.ADJUSTMENT, difference, total, id,
+                number, now);
             changed++;
         }
         return new StockAdjustment(id, number, command.lines().size(), changed, now);
     }
 
     /** Locks the products and checks that what was counted is still comparable. It reports all the lines at once. */
-    private void checkStock(AdjustStockCommand command, Instant now) {
+    private void checkStock(AdjustStockCommand command, UUID warehouseId, Instant now) {
         var errors = new ValidationErrors();
         var lines = command.lines();
         IntStream.range(0, lines.size()).boxed().sorted(Comparator.comparing(i -> lines.get(i).productId())).forEach(i -> {
             var line = lines.get(i);
-            var stock = jdbc.sql("""
-                    SELECT current_stock FROM products
-                    WHERE id = :id AND company_id = :companyId AND track_inventory AND current_stock IS NOT NULL
-                    FOR UPDATE
-                    """)
-                .param("id", line.productId()).param("companyId", command.companyId())
-                .query(BigDecimal.class).optional();
+            var stock = levels.lock(command.companyId(), line.productId(), warehouseId);
             if (stock.isEmpty()) {
                 errors.reject(StockAdjustmentPolicy.field(i), NOT_TRACKED);
             } else if (stock.get().compareTo(line.expected()) != 0) {
                 errors.reject(StockAdjustmentPolicy.field(i), "Las existencias cambiaron a "
                     + stock.get().stripTrailingZeros().toPlainString() + " mientras contabas; vuelve a contar");
-            } else if (hasPendingSale(line.productId(), now)) {
+            } else if (hasPendingSale(line.productId(), warehouseId, now)) {
                 errors.reject(StockAdjustmentPolicy.field(i), PENDING_SALE);
             }
         });
@@ -123,9 +125,12 @@ public class StockAdjustmentService {
         }
     }
 
-    private boolean hasPendingSale(UUID productId, Instant now) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM stock_reservations WHERE product_id = :id AND expires_at > :now)")
-            .param("id", productId).param("now", utc(now)).query(Boolean.class).single();
+    private boolean hasPendingSale(UUID productId, UUID warehouseId, Instant now) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM stock_reservations
+                               WHERE product_id = :id AND warehouse_id = :warehouseId AND expires_at > :now)
+                """)
+            .param("id", productId).param("warehouseId", warehouseId).param("now", utc(now)).query(Boolean.class).single();
     }
 
     private Optional<StockAdjustment> find(long companyId, UUID idempotencyKey) {

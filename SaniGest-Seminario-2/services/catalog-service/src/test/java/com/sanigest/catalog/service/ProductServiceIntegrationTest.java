@@ -14,6 +14,7 @@ import com.sanigest.catalog.enums.ProductSort;
 import com.sanigest.catalog.enums.ProductStatus;
 import com.sanigest.catalog.enums.ProductType;
 import com.sanigest.catalog.enums.StockStatus;
+import com.sanigest.catalog.support.StockChecks;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -26,12 +27,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Real persistence and queries in PostgreSQL with the schema of the Flyway migrations. */
@@ -50,7 +53,8 @@ class ProductServiceIntegrationTest {
 
     @BeforeEach
     void clean() {
-        jdbc.update("TRUNCATE products, product_sku_counters, stock_movements, outbox_events");
+        jdbc.update("TRUNCATE warehouses, stock_levels, stock_reservations, stock_adjustments, stock_adjustment_lines,"
+            + " products, product_sku_counters, stock_movements, outbox_events");
     }
 
     // === Cost to Analytics ===
@@ -190,6 +194,73 @@ class ProductServiceIntegrationTest {
         for (String change : List.of("current_stock = NULL", "current_stock = -1", "max_stock = 4")) {
             assertRejected(change, tracked);
         }
+    }
+
+    // === Default warehouse ===
+
+    @AfterEach
+    void theTotalIsTheSumOfTheWarehouses() {
+        StockChecks.assertTotalsMatchLevels(jdbc);
+    }
+
+    @Test
+    void theRecordsStockDataGoesToTheDefaultWarehouse() {
+        var ink = service.create(tracked(10, "Tinta", "TIN-1", "3", "5"), ACTOR);
+        service.create(service(10, "Consulta", "CON-1"), ACTOR);
+        assertEquals(List.of("ALM-01 3.0000 5.0000 Pasillo 1 v0"), levels(ink));
+
+        service.update(update(ink, 0, tracked(10, "Tinta negra", "TIN-1", null, "5")));
+        assertEquals(List.of("ALM-01 3.0000 5.0000 Pasillo 1 v0"), levels(ink)); // the name is not stock data
+        service.update(update(ink, 1, tracked(10, "Tinta negra", "TIN-1", null, "2")));
+        assertEquals(List.of("ALM-01 3.0000 2.0000 Pasillo 1 v1"), levels(ink));
+
+        var plain = service.create(untracked(10, "Folleto", "FOL-1"), ACTOR);
+        assertEquals(List.of(), levels(plain));
+        service.update(update(plain, 0, tracked(10, "Folleto", "FOL-1", null, "1")));
+        assertEquals(List.of("ALM-01 0.0000 1.0000 Pasillo 1 v0"), levels(plain));
+        service.update(update(plain, 1, untracked(10, "Folleto", "FOL-1")));
+        assertEquals(List.of(), levels(plain));
+    }
+
+    @Test
+    void simultaneousFirstProductsShareOneDefaultWarehousePerCompany() throws Exception {
+        var ready = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(6)) {
+            var results = new java.util.ArrayList<java.util.concurrent.Future<Product>>();
+            for (int i = 0; i < 6; i++) {
+                var command = tracked(i < 5 ? 10 : 20, "Artículo " + i, "ART-" + i, "1", "1");
+                results.add(pool.submit(() -> {
+                    ready.await();
+                    return service.create(command, ACTOR);
+                }));
+            }
+            ready.countDown();
+            for (var result : results) result.get();
+        }
+        assertEquals(List.of(10L, 20L), jdbc.queryForList("SELECT company_id FROM warehouses ORDER BY 1", Long.class));
+    }
+
+    @Test
+    void theDatabaseRejectsAnInvalidWarehouse() {
+        var ink = service.create(tracked(10, "Tinta", "TIN-1", "3", "5"), ACTOR);
+        UUID foreign = StockChecks.addWarehouse(jdbc, 20, "ALM-02", "Otra");
+        UUID second = StockChecks.addWarehouse(jdbc, 10, "ALM-02", "Sucursal");
+        // Another company's warehouse, a second default, an inactive default, and a repeated code and name.
+        assertThrows(DataIntegrityViolationException.class, () -> StockChecks.enter(jdbc, ink.getId(), foreign, "1"));
+        for (String change : List.of("is_default = TRUE", "code = 'alm-01'")) {
+            assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE warehouses SET " + change + " WHERE id = ?", second), change);
+        }
+        assertThrows(DataIntegrityViolationException.class,
+            () -> jdbc.update("UPDATE warehouses SET active = FALSE WHERE company_id = 10 AND is_default"));
+        assertThrows(DataIntegrityViolationException.class, () -> StockChecks.addWarehouse(jdbc, 10, "ALM-03", "SUCURSAL"));
+        // One with movements cannot be deleted.
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("DELETE FROM warehouses WHERE company_id = 10"));
+    }
+
+    private List<String> levels(Product product) {
+        return jdbc.queryForList("SELECT w.code || ' ' || l.on_hand || ' ' || l.min_stock || ' ' || l.location || ' v' || l.version"
+            + " FROM stock_levels l JOIN warehouses w ON w.id = l.warehouse_id WHERE l.product_id = ?", String.class, product.getId());
     }
 
     // === Edit ===

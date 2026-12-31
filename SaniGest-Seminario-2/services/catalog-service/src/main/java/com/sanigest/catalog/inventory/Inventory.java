@@ -6,12 +6,18 @@ import java.util.UUID;
 
 /**
  * What the catalog needs from the inventory. The rest of the service uses only this package's interface, so that the
- * inventory can become its own service. Both methods run in the caller's transaction.
+ * inventory can become its own service. Every method runs in the caller's transaction, with the product already saved.
  */
 public interface Inventory {
 
-    /** First movement of a product created with {@code stock} units; nothing if there are none. */
-    void productCreated(long companyId, UUID productId, BigDecimal stock, Instant createdAt);
+    /** A new product that tracks stock: its {@code stock} units enter the default warehouse, as its first movement. */
+    void productCreated(StockSettings settings, BigDecimal stock, Instant createdAt);
+
+    /** The record of a product that tracks stock was saved. If it did not track it before, it starts at 0. */
+    void settingsChanged(StockSettings settings);
+
+    /** The product no longer tracks stock. Only without units in any warehouse. */
+    void trackingStopped(long companyId, UUID productId);
 
     /** Stock that the product was recorded with; 0 if it had none. */
     BigDecimal openingStock(long companyId, UUID productId);

@@ -12,6 +12,7 @@ import com.sanigest.catalog.inventory.dtos.StockReservation;
 import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.service.ProductService;
+import com.sanigest.catalog.support.StockChecks;
 import com.sanigest.errors.ServiceException;
 
 import java.util.HashSet;
@@ -21,6 +22,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,10 +50,30 @@ class StockAdjustmentServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.update("TRUNCATE products, product_sku_counters, processed_stock_movements, stock_movements,"
+        jdbc.update("TRUNCATE warehouses, stock_levels, products, product_sku_counters, processed_stock_movements, stock_movements,"
             + " stock_reservations, stock_adjustments, stock_adjustment_lines, stock_adjustment_sequences");
         ink = products.create(tracked(10, "Tinta", "TIN-1", "3", "1"), ACTOR).getId();
         paper = products.create(tracked(10, "Papel", "PAP-1", "50", "1"), ACTOR).getId();
+    }
+
+    @AfterEach
+    void theTotalIsTheSumOfTheWarehouses() {
+        StockChecks.assertTotalsMatchLevels(jdbc);
+    }
+
+    /** The count is of one warehouse; the history keeps the product's total. */
+    @Test
+    void aCountDoesNotChangeOtherWarehouses() {
+        UUID other = StockChecks.addWarehouse(jdbc, 10, "ALM-02", "Sucursal");
+        StockChecks.enter(jdbc, ink, other, "15");
+
+        count(UUID.randomUUID(), line(ink, "3", "2"));
+
+        assertStock(ink, "17");
+        assertEquals(0, StockChecks.onHand(jdbc, ink, other).compareTo(dec("15")));
+        var movement = movements.history(new StockMovementQuery(10, ink, 0, 20)).items().getFirst();
+        assertEquals(0, movement.quantity().compareTo(dec("-1")));
+        assertEquals(0, movement.stockAfter().compareTo(dec("17")));
     }
 
     @Test

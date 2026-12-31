@@ -9,6 +9,7 @@ import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.ProductSort;
 import com.sanigest.catalog.inventory.Inventory;
+import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.messaging.ProductCostOutbox;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.repository.ProductRepository;
@@ -75,9 +76,8 @@ public class ProductService {
             throw duplicateSku();
         }
         var product = save(Product.create(command, sku, actorId));
-        if (product.getCurrentStock() != null) {
-            inventory.productCreated(product.getCompanyId(), product.getId(), product.getCurrentStock(),
-                product.getCreatedAt());
+        if (product.isTrackInventory()) {
+            inventory.productCreated(stockSettings(product), product.getCurrentStock(), product.getCreatedAt());
         }
         costs.recorded(product);
         return product;
@@ -153,8 +153,14 @@ public class ProductService {
             throw duplicateSku();
         }
         BigDecimal cost = product.getCost();
+        boolean tracked = product.isTrackInventory();
         product.update(values, sku);
         var saved = save(product);
+        if (saved.isTrackInventory()) {
+            inventory.settingsChanged(stockSettings(saved));
+        } else if (tracked) {
+            inventory.trackingStopped(saved.getCompanyId(), saved.getId());
+        }
         if (cost.compareTo(saved.getCost()) != 0) costs.recorded(saved);
         return saved;
     }
@@ -180,6 +186,11 @@ public class ProductService {
             sku = command.type().sku(skuCounter.next(command.companyId()));
         } while (repository.existsBySku(command.companyId(), sku));
         return sku;
+    }
+
+    private static StockSettings stockSettings(Product product) {
+        return new StockSettings(product.getCompanyId(), product.getId(), product.getMinStock(), product.getMaxStock(),
+            product.getLocation());
     }
 
     private Product save(Product product) {
