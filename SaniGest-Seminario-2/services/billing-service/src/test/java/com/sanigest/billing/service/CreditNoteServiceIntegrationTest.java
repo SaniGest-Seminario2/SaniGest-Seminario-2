@@ -199,6 +199,9 @@ class CreditNoteServiceIntegrationTest {
         assertEquals(2, stock.size());
         var in = stock.stream().filter(s -> s.direction() == StockMovementEvent.Direction.IN).findFirst().orElseThrow();
         assertEquals(invoice.getId(), in.source().documentId());
+        assertEquals(note.getId(), in.partId());
+        assertEquals(note.getNumber(), in.partNumber());
+        assertEquals(note.getIssueDate(), in.documentDate());
         assertEquals(PRODUCT, in.lines().getFirst().productId());
         assertEquals(0, BigDecimal.ONE.compareTo(in.lines().getFirst().quantity()));
 
