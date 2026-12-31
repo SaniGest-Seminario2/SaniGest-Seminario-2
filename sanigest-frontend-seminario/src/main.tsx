@@ -4,12 +4,14 @@ import { Provider } from 'react-redux'
 import { RouterProvider } from 'react-router'
 import './styles/global.css'
 import { createAppRouter } from './app/router'
+import { reloadOnStaleVersion } from './app/staleVersion'
 import { store } from './app/store'
 import { capturePendingInvitation } from './features/invitations/pendingInvitation'
 import { locale } from './shared/i18n'
 
 // Before starting Keycloak (SessionGate does it on mount): the login always returns to `/` and would lose the link.
 capturePendingInvitation()
+reloadOnStaleVersion()
 
 /**
  * The mocks are loaded before the first request and only in development. The condition reads

@@ -77,6 +77,10 @@ export default {
   noAccessText: 'Your role in this company doesn’t allow you to see this page.',
   notFound: 'Page not found',
   notFoundText: 'This address doesn’t exist.',
+  pageFailed: 'Something went wrong',
+  pageFailedText: 'This screen could not be shown. Reload the page or open another one from the menu.',
+  appFailedText: 'The application could not be shown. Reload the page to continue.',
+  reloadPage: 'Reload page',
 
   signIn: 'Sign in',
   signingIn: 'Signing in…',

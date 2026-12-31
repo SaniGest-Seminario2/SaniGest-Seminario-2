@@ -74,6 +74,10 @@ export default {
   noAccessText: 'Tu rol en esta empresa no permite ver esta página.',
   notFound: 'Página no encontrada',
   notFoundText: 'La dirección no existe.',
+  pageFailed: 'Algo salió mal',
+  pageFailedText: 'Esta pantalla no se pudo mostrar. Recarga la página o abre otra desde el menú.',
+  appFailedText: 'No se pudo mostrar la aplicación. Recarga la página para continuar.',
+  reloadPage: 'Recargar página',
 
   signIn: 'Iniciar sesión',
   signingIn: 'Iniciando sesión…',

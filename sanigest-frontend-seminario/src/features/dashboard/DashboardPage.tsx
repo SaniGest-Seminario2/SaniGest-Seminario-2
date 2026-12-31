@@ -9,7 +9,7 @@ import { formatMoney } from '@/shared/lib/money'
 import { Alert, Button, PageHeader } from '@/shared/ui'
 import { useGetAnalyticsSummaryQuery, useGetDailySalesQuery, useGetTopProductsQuery } from './api/analyticsApi'
 import { AlertsCard } from './AlertsCard'
-import { Card } from './Card'
+import { Card, CardBoundary } from './Card'
 import { DashboardGuard } from './DashboardGuard'
 import { bucketize, changeOf, granularityOf } from './model/days'
 import { ExpiringLotsCard } from './ExpiringLotsCard'
@@ -140,22 +140,22 @@ function Dashboard() {
 
       {(canReadReceivables || showLowStock || showExpiring) && (
         <div className={styles.columns}>
-          {canReadReceivables && <ReceivablesCard companyId={companyId} />}
+          {canReadReceivables && <CardBoundary><ReceivablesCard companyId={companyId} /></CardBoundary>}
           <div className={styles.stack}>
-            {showLowStock && <LowStockCard companyId={companyId} />}
-            {showExpiring && <ExpiringLotsCard companyId={companyId} alertDays={expiryAlertDays} />}
+            {showLowStock && <CardBoundary><LowStockCard companyId={companyId} /></CardBoundary>}
+            {showExpiring && <CardBoundary><ExpiringLotsCard companyId={companyId} alertDays={expiryAlertDays} /></CardBoundary>}
           </div>
         </div>
       )}
       {canReadInsights
         ? (
           <div className={styles.columns}>
-            <AlertsCard companyId={companyId} />
-            <ProjectionCard companyId={companyId} />
+            <CardBoundary><AlertsCard companyId={companyId} /></CardBoundary>
+            <CardBoundary><ProjectionCard companyId={companyId} /></CardBoundary>
           </div>
         )
         : <ProInsightsCard />}
-      <MonthlyCard companyId={companyId} />
+      <CardBoundary><MonthlyCard companyId={companyId} /></CardBoundary>
 
       <h2 className={styles.sectionTitle}>{t('byPeriod')}</h2>
       <RangeToolbar {...params} />

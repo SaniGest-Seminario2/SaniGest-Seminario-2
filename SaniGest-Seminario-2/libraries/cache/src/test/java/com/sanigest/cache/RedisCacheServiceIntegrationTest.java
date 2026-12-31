@@ -101,6 +101,28 @@ class RedisCacheServiceIntegrationTest {
         }
     }
 
+    /** Only the first operation waits for the timeout. */
+    @Test
+    void afterAFailureReadsAndWritesDoNotTouchRedisForAWhile() {
+        var down = connectionFactory("127.0.0.1", 1);
+        try {
+            var cache = new RedisCacheService(new StringRedisTemplate(down), JsonMapper.builder().build(),
+                new CacheProperties(true, "test"), meters);
+            for (int i = 0; i < 50; i++) {
+                assertThat(cache.get("k", Sample.class)).isEmpty();
+                cache.put("k", "v", Duration.ofMinutes(1));
+                assertThat(cache.exists("k")).isFalse();
+            }
+            assertThat(meters.find("sanigest.cache.error").counters()).singleElement()
+                .satisfies(errors -> assertThat(errors.count()).isEqualTo(1));
+
+            assertThat(cache.evict("k")).isFalse();
+            assertThat(meters.counter("sanigest.cache.error", "operation", "evict").count()).isEqualTo(1);
+        } finally {
+            down.destroy();
+        }
+    }
+
     private static LettuceConnectionFactory connectionFactory(String host, int port) {
         var client = LettuceClientConfiguration.builder().commandTimeout(Duration.ofMillis(300)).build();
         var f = new LettuceConnectionFactory(new RedisStandaloneConfiguration(host, port), client);
