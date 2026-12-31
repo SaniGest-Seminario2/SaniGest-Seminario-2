@@ -30,11 +30,14 @@ from plan import (
     BRANCH_STOCK,
     CUSTOMERS,
     ITEMS,
+    LOT_ITEMS,
+    LOTS,
     OWNER,
     REVALUATION,
     SUPPLIERS,
     TRANSFERS,
     Business,
+    Item,
     Line,
     Movement,
     Purchase,
@@ -377,9 +380,9 @@ def ensure(api: Session, path: str, name_field: str, wanted: dict[str, dict]) ->
     return out
 
 
-def product_bodies(suppliers: dict[str, dict]) -> dict[str, dict]:
+def product_bodies(items: dict[str, Item], suppliers: dict[str, dict], first: int = 1) -> dict[str, dict]:
     bodies = {}
-    for n, (key, item) in enumerate(ITEMS.items(), start=1):
+    for n, (key, item) in enumerate(items.items(), start=first):
         goods = item.type == "PRODUCT"
         bodies[key] = {
             "type": item.type,
@@ -494,7 +497,7 @@ class Recorder:
             self.ids[sale.key] = seller.call("POST", f"{self.base}/invoices", body, sale.key)["id"]
             self.note("invoices")
         except RuntimeError as err:
-            if "Existencias insuficientes" not in str(err):
+            if "Not enough stock" not in str(err):
                 raise
             log(f"No stock for a sale on {sale.day}: skipped")
             self.ids[sale.key] = None
@@ -749,6 +752,22 @@ def ensure_transfers(rec: Recorder) -> None:
         log(f"Transfer {transfer['number']}: {transfer['status']}")
 
 
+def ensure_lots(rec: Recorder, suppliers: dict[str, dict], today: date) -> None:
+    """Products controlled by lot, with what was counted of each one. Only once: the dates are those of the first time."""
+    bodies = product_bodies(LOT_ITEMS, suppliers, first=len(ITEMS) + 1)
+    for name, body in bodies.items():
+        body |= {"tracking": "LOT", "maxStock": str(2 * sum(units for _, _, units in LOTS[name]))}
+    products = ensure(rec.buyer, f"{rec.base}/products", "name", bodies)
+    for name, product in products.items():
+        if rec.buyer.all(f"{rec.base}/inventory/lots?productId={product['id']}"):
+            continue
+        lines = [{"productId": product["id"], "lot": lot, "expiresOn": str(today + timedelta(days=days)), "expectedStock": "0", "countedStock": str(units)}
+                 for lot, days, units in LOTS[name]]  # fmt: skip
+        body = {"reason": "COUNT", "notes": "Conteo inicial de los lotes", "lines": lines}
+        rec.buyer.call("POST", f"{rec.base}/products/stock-adjustments", body, rec.business.key("lots", name, today))
+        log(f"{product['name']}: {len(lines)} lots")
+
+
 def ensure_revaluation(rec: Recorder) -> None:
     """One change of the unit cost. The key makes a second run return the one already recorded."""
     name, cost, reason = REVALUATION
@@ -909,7 +928,7 @@ def main() -> None:
         ensure_team(owner, company)
     customers = ensure(owner, f"{base}/customers", "fullName", CUSTOMERS)
     suppliers = ensure(owner, f"{base}/suppliers", "name", SUPPLIERS)
-    products = ensure(owner, f"{base}/products", "name", product_bodies(suppliers))
+    products = ensure(owner, f"{base}/products", "name", product_bodies(ITEMS, suppliers))
     accounts = ensure_accounts(owner, base, start)
     ensure_sequences(owner, base, start)
     if not HISTORY:
@@ -933,6 +952,7 @@ def main() -> None:
     log(f"Cash register: {'shift ' + shift if shift else 'already opened today'}")
     ensure_branch(rec)
     ensure_transfers(rec)
+    ensure_lots(rec, suppliers, today)
     ensure_revaluation(rec)
     extras(rec, [p for p in plans if p.date <= today], today)
     log(

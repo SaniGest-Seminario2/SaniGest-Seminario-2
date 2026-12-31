@@ -40,6 +40,7 @@ export function initialCompanySettings(companyId: number, companyName = ''): Com
     inventory: {
       lowStockAlert: true,
       allowNegativeStock: false,
+      expiryAlertDays: [30, 15, 7],
     },
     documents: {
       invoiceDisplayName: companyName,

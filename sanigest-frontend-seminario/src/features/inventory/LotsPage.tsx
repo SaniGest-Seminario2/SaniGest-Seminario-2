@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/shared/api'
 import { ListPanel } from '@/shared/components/ListPanel'
 import { RecordLink } from '@/shared/components/RecordLink'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
+import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { translator } from '@/shared/i18n'
 import { BackLink, PageHeader, type Column } from '@/shared/ui'
 import { useGetStockLotsQuery, type StockLot } from './api/inventoryApi'
@@ -32,6 +33,7 @@ export function LotsRoute() {
 function LotsPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { warehouses, several, isLoading, nameOf } = useWarehouses(companyId)
+  const { expiryAlertDays } = useDocumentDefaults(companyId)
   const list = useListQueryParams<never, { warehouse: string; expiry: ExpiryFilter }>({
     filters: { warehouse: warehouses.map((w) => w.id), expiry: EXPIRY_FILTERS },
   })
@@ -45,7 +47,7 @@ function LotsPage() {
     lotColumn,
     { key: 'name', header: products('product'), render: (l) => <RecordLink to={`/products/${l.productId}`}>{l.productName}</RecordLink> },
     ...(several ? [warehouseColumn(nameOf)] : []),
-    ...lotStockColumns,
+    ...lotStockColumns(expiryAlertDays),
   ]
   const expiryFilter = {
     label: t('expiry'), value: expiry ?? '', options: EXPIRY_OPTIONS,

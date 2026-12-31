@@ -8,8 +8,9 @@ const t = translator('inventory')
 
 /** Limit of `LotQuantity`. */
 export const LOT_MAX = 60
-/** From how many days before its date a lot is marked. */
+/** From how many days before its date a lot is marked, if the company does not get warnings. */
 const EXPIRES_SOON_DAYS = 30
+export const soonDays = (alertDays: readonly number[]) => (alertDays.length > 0 ? Math.max(...alertDays) : EXPIRES_SOON_DAYS)
 
 /** What entered before the product was controlled by lot has none. */
 export const lotName = (lot: string | null) => lot ?? t('withoutLot')
@@ -18,11 +19,11 @@ export const lotWithDate = ({ lot, expiresOn }: Pick<StockLot, 'lot' | 'expiresO
   (expiresOn ? t('lotUntil', { lot: lotName(lot), date: formatBusinessDate(expiresOn) }) : lotName(lot))
 
 /** On its last day it can still be sold. */
-export function expiryStatus(expiresOn: string | null, today = todayIso()): { tone: 'danger' | 'warning' | 'success' | 'neutral'; label: string } {
+export function expiryStatus(expiresOn: string | null, soon: number, today = todayIso()): { tone: 'danger' | 'warning' | 'success' | 'neutral'; label: string } {
   if (expiresOn === null) return { tone: 'neutral', label: t('doesNotExpire') }
   if (expiresOn < today) return { tone: 'danger', label: t('expired') }
   if (expiresOn === today) return { tone: 'warning', label: t('expiresToday') }
-  if (expiresOn > addDays(today, EXPIRES_SOON_DAYS)) return { tone: 'success', label: t('notExpired') }
+  if (expiresOn > addDays(today, soon)) return { tone: 'success', label: t('notExpired') }
   return { tone: 'warning', label: t('expiresInDays', { count: Math.round((Date.parse(expiresOn) - Date.parse(today)) / 86_400_000) }) }
 }
 

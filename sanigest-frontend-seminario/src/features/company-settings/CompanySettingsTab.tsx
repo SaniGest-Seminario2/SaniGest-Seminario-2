@@ -21,7 +21,7 @@ import {
   QUANTITY_DECIMALS_OPTIONS, RECEIPT_TYPE_LABELS,
 } from './model/options'
 import {
-  companySettingsSchema, sectionOf, SETTINGS_FIELDS, toFormValues, type CompanySettingsForm,
+  companySettingsSchema, parseAlertDays, sectionOf, SETTINGS_FIELDS, toFormValues, type CompanySettingsForm,
   type CompanySettingsFormOutput, type SettingsField,
 } from './model/schema'
 import { useCompanySettingsAccess } from './model/settingsAccess'
@@ -340,6 +340,8 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
               <div className={styles.grid}>
                 {checkbox(t('lowStock'), 'inventory.lowStockAlert')}
                 {checkbox(t('negativeStock'), 'inventory.allowNegativeStock')}
+                <TextField label={t('expiryAlertDays')} placeholder={t('expiryAlertExample')} hint={t('expiryAlertHint')} error={err('inventory.expiryAlertDays')}
+                  {...register('inventory.expiryAlertDays', { setValueAs: parseAlertDays })} />
               </div>
               <p className={styles.note}>{t('stockNote')}</p>
             </section>

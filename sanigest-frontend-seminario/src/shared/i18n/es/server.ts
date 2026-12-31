@@ -288,6 +288,7 @@ export default {
   timezoneNotSupported: 'Zona horaria no soportada. Valores: {{values}}',
   fiscalYearStart: 'Debe ser 1, 4, 7 o 10',
   invalidPrefix: 'Solo letras mayúsculas, números y guion',
+  alertDays: 'Deben ser hasta {{count}} números enteros entre 1 y {{max}}',
   receiptTypesRepeated: 'No repitas comprobantes',
   roleRequired: 'El rol es obligatorio',
   ownerByInvitation: 'El rol OWNER no puede asignarse mediante invitaciones',

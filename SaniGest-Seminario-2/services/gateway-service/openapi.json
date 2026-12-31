@@ -12617,9 +12617,16 @@
           },
           "allowNegativeStock" : {
             "type" : "boolean"
+          },
+          "expiryAlertDays" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
           }
         },
-        "required" : [ "lowStockAlert", "allowNegativeStock" ]
+        "required" : [ "lowStockAlert", "allowNegativeStock", "expiryAlertDays" ]
       },
       "CreditNoteBody" : {
         "type" : "object",

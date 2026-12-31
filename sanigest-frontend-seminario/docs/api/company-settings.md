@@ -54,6 +54,8 @@ type CompanySettingsBody = {
   };
   inventory: {
     lowStockAlert: boolean;
+    allowNegativeStock: boolean;         // vender más de lo que hay; opcional en el PUT (false)
+    expiryAlertDays: number[];           // días antes de que venza un lote; hasta 5, de mayor a menor; vacía = no avisa
   };
   documents: {
     invoiceDisplayName: string;          // ≤ 150; vacío = nombre comercial
@@ -81,6 +83,7 @@ type CompanySettingsBody = {
 | `fiscal.itbisRate` | 18, 16 o 0 | `Debe ser 18, 16 o 0` |
 | `fiscal.enabledReceiptTypes` | solo B01, B02, B14, B15; sin repetidos; vacía permitida | `Valores permitidos: B01, B02, B14, B15` / `No repitas comprobantes` |
 | `finance.defaultCreditTermDays` | entero 1..365 | `Debe ser un número entero entre 1 y 365` |
+| `inventory.expiryAlertDays` | hasta 5, cada uno entero 1..365; los repetidos se unen; vacía permitida | `Deben ser hasta 5 números enteros entre 1 y 365` |
 | `documents.invoiceDisplayName` | ≤ 150 | `Debe tener como máximo 150 caracteres` |
 | `documents.invoiceFooter` | ≤ 300 | `Debe tener como máximo 300 caracteres` |
 | `documents.quotePrefix`, `receiptPrefix` | 1..10, `^[A-Z0-9-]+$` | `Solo letras mayúsculas, números y guion` |
@@ -97,7 +100,7 @@ Los de la maqueta (`data/empresa.js`, objeto `configuracion`), que también usa 
   "general": { "language": "es-DO", "timezone": "America/Santo_Domingo", "fiscalYearStartMonth": 1, "quantityDecimals": 2 },
   "fiscal": { "itbisRate": "18.00", "invoicingMode": "UNSET", "enabledReceiptTypes": [] },
   "finance": { "defaultCreditTermDays": 30 },
-  "inventory": { "lowStockAlert": true },
+  "inventory": { "lowStockAlert": true, "allowNegativeStock": false, "expiryAlertDays": [30, 15, 7] },
   "documents": { "invoiceDisplayName": "Mi Empresa", "invoiceFooter": "Gracias por su compra.", "quotePrefix": "COT-",
                  "receiptPrefix": "REC-", "showContact": true, "emailInvoiceOnIssue": false }
 }

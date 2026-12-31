@@ -22,6 +22,8 @@ public final class CompanySettingsValidator {
     public static final int MAX_QUANTITY_DECIMALS = 4;
     public static final int MIN_CREDIT_TERM_DAYS = 1;
     public static final int MAX_CREDIT_TERM_DAYS = 365;
+    public static final int MAX_EXPIRY_ALERTS = 5;
+    public static final int MAX_EXPIRY_ALERT_DAYS = 365;
     /** The ITBIS rates the DGII accepts. */
     public static final List<BigDecimal> ITBIS_RATES =
         List.of(new BigDecimal("18"), new BigDecimal("16"), BigDecimal.ZERO);
@@ -58,6 +60,12 @@ public final class CompanySettingsValidator {
         var fin = values.finance();
         if (fin.defaultCreditTermDays() < MIN_CREDIT_TERM_DAYS || fin.defaultCreditTermDays() > MAX_CREDIT_TERM_DAYS) {
             errors.putIfAbsent("finance.defaultCreditTermDays", "wholeNumberBetween(min=1|max=365)");
+        }
+
+        var alertDays = values.inventory().expiryAlertDays();
+        if (alertDays.size() > MAX_EXPIRY_ALERTS || alertDays.stream().anyMatch(n -> n < 1 || n > MAX_EXPIRY_ALERT_DAYS)) {
+            errors.putIfAbsent("inventory.expiryAlertDays",
+                "alertDays(count=" + MAX_EXPIRY_ALERTS + "|max=" + MAX_EXPIRY_ALERT_DAYS + ")");
         }
 
         var d = values.documents();

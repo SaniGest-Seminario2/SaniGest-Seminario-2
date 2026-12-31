@@ -421,6 +421,7 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(0, settings.getFiscal().getEnabledReceiptTypesCount());
         assertEquals(30, settings.getFinance().getDefaultCreditTermDays());
         assertTrue(settings.getInventory().getLowStockAlert());
+        assertEquals(List.of(30, 15, 7), settings.getInventory().getExpiryAlertDaysList());
         assertEquals(company.getName(), settings.getDocuments().getInvoiceDisplayName());
         assertEquals("COT-", settings.getDocuments().getQuotePrefix());
         assertFalse(settings.hasUpdatedAt());
@@ -478,6 +479,37 @@ class CompanyManagementGrpcIntegrationTest {
         assertTrue(saved.getInventory().getAllowNegativeStock());
         assertTrue(call(owner, checkPermissions(), check).getAllowNegativeStock());
         assertFalse(call(user("stranger"), checkPermissions(), check).getAllowNegativeStock());
+    }
+
+    @Test
+    void eachCompanyDecidesHowManyDaysBeforeExpiryItIsWarned() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+        long other = companyOwnedBy(owner).getId();
+
+        var saved = call(owner, client::updateCompanySettings, withAlertDays(company, 0, 10, 60, 10));
+        assertEquals(List.of(60, 10), saved.getInventory().getExpiryAlertDaysList(), "from most to fewest, without repeats");
+        assertEquals(1, call(owner, client::updateCompanySettings, withAlertDays(company, 1, 60, 10)).getVersion(),
+            "the same days are not a change");
+        assertEquals(List.of(30, 15, 7), call(owner, client::getCompanySettings,
+            GetCompanySettingsRequest.newBuilder().setCompanyId(other).build()).getInventory().getExpiryAlertDaysList());
+
+        for (int[] days : new int[][] {{0}, {-1}, {366}, {1, 2, 3, 4, 5, 6}}) {
+            var rejected = failure(owner, client::updateCompanySettings, withAlertDays(company, 1, days));
+            assertEquals(Status.Code.INVALID_ARGUMENT, rejected.getCode());
+            assertEquals("inventory.expiryAlertDays: alertDays(count=5|max=365)", rejected.getDescription());
+        }
+
+        assertEquals(List.of(), call(owner, client::updateCompanySettings, withAlertDays(company, 1)).getInventory()
+            .getExpiryAlertDaysList(), "none turns the warning off");
+        assertEquals(List.of(), call(owner, client::getCompanySettings,
+            GetCompanySettingsRequest.newBuilder().setCompanyId(company).build()).getInventory().getExpiryAlertDaysList());
+    }
+
+    private static UpdateCompanySettingsRequest withAlertDays(long company, long version, int... days) {
+        var inventory = InventorySettings.newBuilder();
+        for (int n : days) inventory.addExpiryAlertDays(n);
+        return settingsRequest(company, version).setInventory(inventory).build();
     }
 
     @Test

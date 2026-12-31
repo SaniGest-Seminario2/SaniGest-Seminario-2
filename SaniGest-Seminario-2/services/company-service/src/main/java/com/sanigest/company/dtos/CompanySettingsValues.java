@@ -8,12 +8,13 @@ import com.sanigest.validation.Languages;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
 /**
  * A company's settings in their 5 sections, already validated and normalized: money and the rate with scale 2, the
- * receipts without repeats and in the enum's order. That way two equal values are {@code equals} and saving without
+ * receipts without repeats and in the enum's order, and the alert days from most to fewest. That way two equal values are {@code equals} and saving without
  * changes is detected without comparing field by field.
  */
 public record CompanySettingsValues(General general, Fiscal fiscal, Finance finance, Inventory inventory,
@@ -47,8 +48,15 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
 
     public record Finance(int defaultCreditTermDays) {}
 
-    /** {@code allowNegativeStock}: selling more than there is leaves the stock below zero instead of being rejected. */
-    public record Inventory(boolean lowStockAlert, boolean allowNegativeStock) {}
+    /**
+     * {@code allowNegativeStock}: selling more than there is leaves the stock below zero instead of being rejected.
+     * {@code expiryAlertDays}: how many days before its expiry date a lot is warned about; empty = never.
+     */
+    public record Inventory(boolean lowStockAlert, boolean allowNegativeStock, List<Integer> expiryAlertDays) {
+        public Inventory {
+            expiryAlertDays = expiryAlertDays.stream().distinct().sorted(Comparator.reverseOrder()).toList();
+        }
+    }
 
     /**
      * Empty {@code invoiceDisplayName} = the trade name is used. {@code emailInvoiceOnIssue}: Billing Service emails the
@@ -69,7 +77,7 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
             new General(language, DEFAULT_TIMEZONE, 1, 2),
             new Fiscal(new BigDecimal("18"), InvoicingMode.UNSET, List.of()),
             new Finance(30),
-            new Inventory(true, false),
+            new Inventory(true, false, List.of(30, 15, 7)),
             new Documents(companyName == null ? "" : companyName, TEXTS.text(language, "invoiceFooter"), "COT-", "REC-",
                 true, false));
     }
