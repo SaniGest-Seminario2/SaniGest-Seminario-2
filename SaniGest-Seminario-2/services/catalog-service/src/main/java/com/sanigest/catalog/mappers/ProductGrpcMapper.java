@@ -2,6 +2,7 @@ package com.sanigest.catalog.mappers;
 
 import static com.sanigest.catalog.utils.ContractValues.REQUIRED;
 import static com.sanigest.catalog.utils.ContractValues.nameOrUnspecified;
+import static com.sanigest.catalog.utils.ContractValues.money;
 import static com.sanigest.catalog.utils.ContractValues.orEmpty;
 import static com.sanigest.catalog.utils.ContractValues.parseUuid;
 import static com.sanigest.catalog.utils.ContractValues.quantity;
@@ -61,8 +62,6 @@ import org.springframework.stereotype.Component;
 public class ProductGrpcMapper {
 
     /** Up to 13 integer digits, what {@code NUMERIC(15,2)} accepts. */
-    private static final Pattern MONEY = Pattern.compile("\\d{1,13}(\\.\\d{1,2})?");
-    static final String INVALID_MONEY = "invalidMoney";
 
     private final Validator validator;
 
@@ -152,7 +151,8 @@ public class ProductGrpcMapper {
             toDomain(ProductType.class, request.getType(), "PRODUCT_TYPE_", null, "type", errors),
             toDomain(StockStatus.class, request.getStockStatus(), "STOCK_STATUS_", null, "stockStatus", errors),
             toDomain(ProductStatus.class, request.getStatus(), "PRODUCT_STATUS_", null, "status", errors),
-            toDomain(ProductSort.class, request.getSort(), "PRODUCT_SORT_", ProductSort.NAME_ASC, "sort", errors));
+            toDomain(ProductSort.class, request.getSort(), "PRODUCT_SORT_", ProductSort.NAME_ASC, "sort", errors),
+            request.getWithoutCost());
         validate(query, errors);
         return query;
     }
@@ -242,18 +242,6 @@ public class ProductGrpcMapper {
     }
 
     /** Required, with scale 2: the same one the database returns. */
-    private static BigDecimal money(String value, String field, ValidationErrors errors) {
-        if (value.isBlank()) {
-            errors.reject(field, REQUIRED);
-            return null;
-        }
-        if (!MONEY.matcher(value.strip()).matches()) {
-            errors.reject(field, INVALID_MONEY);
-            return null;
-        }
-        return new BigDecimal(value.strip()).setScale(2);
-    }
-
     private static BigDecimal taxRate(String value, ValidationErrors errors) {
         if (value.isBlank()) {
             errors.reject("taxRate", REQUIRED);

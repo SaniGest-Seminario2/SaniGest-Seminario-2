@@ -45,6 +45,10 @@ public final class ProductSpecifications {
             if (query.stockStatus() != null) {
                 predicates.add(stockStatus(root, cb, query.stockStatus()));
             }
+            if (query.withoutCost()) {
+                predicates.add(cb.greaterThan(root.get("currentStock"), BigDecimal.ZERO));
+                predicates.add(cb.equal(root.get("inventoryValue"), BigDecimal.ZERO));
+            }
             if (!query.code().isEmpty()) {
                 String code = query.code().toLowerCase(Locale.ROOT);
                 predicates.add(cb.or(cb.equal(cb.lower(root.get("barcode")), code), cb.equal(cb.lower(root.get("sku")), code)));

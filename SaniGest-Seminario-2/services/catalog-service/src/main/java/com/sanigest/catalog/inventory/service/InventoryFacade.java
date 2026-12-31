@@ -6,6 +6,9 @@ import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.enums.CatalogPermission;
 import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.Kardex;
+import com.sanigest.catalog.inventory.dtos.KardexQuery;
+import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
 import com.sanigest.catalog.inventory.dtos.SaveWarehouseCommand;
 import com.sanigest.catalog.inventory.dtos.StockAdjustment;
 import com.sanigest.catalog.inventory.dtos.StockLevel;
@@ -13,6 +16,7 @@ import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
+import com.sanigest.catalog.inventory.dtos.StockRevaluation;
 import com.sanigest.catalog.inventory.dtos.Warehouse;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
 
@@ -20,6 +24,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
@@ -34,10 +39,13 @@ public class InventoryFacade {
     private final StockAdjustmentService adjustments;
     private final WarehouseService warehouses;
     private final StockLevelService levels;
+    private final KardexService kardex;
+    private final StockRevaluationService revaluations;
 
     public InventoryFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
             StockMovementService movements, StockReservationService reservations, StockAdjustmentService adjustments,
-            WarehouseService warehouses, StockLevelService levels) {
+            WarehouseService warehouses, StockLevelService levels, KardexService kardex,
+            StockRevaluationService revaluations) {
         this.currentUser = currentUser;
         this.permissions = permissions;
         this.movements = movements;
@@ -45,12 +53,36 @@ public class InventoryFacade {
         this.adjustments = adjustments;
         this.warehouses = warehouses;
         this.levels = levels;
+        this.kardex = kardex;
+        this.revaluations = revaluations;
     }
 
     /** Stock history: it only requires {@code INVENTORY_READ}. Without costs. */
     public PageResult<StockMovement> movements(StockMovementQuery query, String authorization) {
         require(query.companyId(), CatalogPermission.INVENTORY_READ, authorization);
         return movements.history(query);
+    }
+
+    /** Valued history: it requires {@code INVENTORY_READ}, and comes without costs if they cannot see them. */
+    public Kardex kardex(KardexQuery query, String authorization) {
+        boolean costs = grantsCosts(query.companyId(), authorization, CatalogPermission.INVENTORY_READ);
+        var result = kardex.page(query);
+        return costs ? result : result.withoutCosts();
+    }
+
+    /** The whole filter: it also requires {@code REPORTS_EXPORT}. */
+    public Kardex exportKardex(KardexQuery query, String authorization) {
+        boolean costs = grantsCosts(query.companyId(), authorization, CatalogPermission.INVENTORY_READ,
+            CatalogPermission.REPORTS_EXPORT);
+        var result = kardex.all(query);
+        return costs ? result : result.withoutCosts();
+    }
+
+    /** It requires {@code INVENTORY_MANAGE} and {@code PRODUCTS_COST_READ}, and stores who did it. */
+    public StockRevaluation revalue(RevalueStockCommand command, String authorization) {
+        var actor = currentUser.resolve(authorization);
+        grantsCosts(command.companyId(), authorization, CatalogPermission.INVENTORY_MANAGE, CatalogPermission.PRODUCTS_COST_READ);
+        return revaluations.revalue(command, actor.userId());
     }
 
     /** Adjustment or physical count: it requires {@code INVENTORY_MANAGE} and stores who did it. */
@@ -102,6 +134,16 @@ public class InventoryFacade {
     public StockLevel updateLevel(StockSettings settings, UUID warehouseId, long expectedVersion, String authorization) {
         require(settings.companyId(), CatalogPermission.INVENTORY_MANAGE, authorization);
         return levels.update(settings, warehouseId, expectedVersion);
+    }
+
+    /** Requires {@code required}, in a single call, and says whether they can also see the costs. */
+    private boolean grantsCosts(long companyId, String authorization, CatalogPermission... required) {
+        String cost = CatalogPermission.PRODUCTS_COST_READ.name();
+        var names = Stream.of(required).map(CatalogPermission::name).toList();
+        var granted = permissions.grantedPermissions(companyId, Stream.concat(names.stream(), Stream.of(cost)).distinct().toList(),
+            authorization);
+        names.forEach(name -> CompanyPermissionClient.require(granted, name));
+        return granted.contains(cost);
     }
 
     private void require(long companyId, CatalogPermission permission, String authorization) {

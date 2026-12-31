@@ -382,10 +382,21 @@ class ProductServiceIntegrationTest {
         assertEquals(new ProductSummary(1, 1, 0, 1), service.summary(20));
     }
 
+    /** Only with units: without them, the cost of the record is enough. */
+    @Test
+    void listsWhatHasStockWorthNothing() {
+        service.create(withCost(tracked(10, "Regalo", "REG", "5", "1"), "0.00"), ACTOR);
+        service.create(withCost(tracked(10, "Agotado", "AGO", "0", "1"), "0.00"), ACTOR);
+        service.create(withCost(tracked(20, "Regalo", "REG", "5", "1"), "0.00"), ACTOR);
+        service.create(tracked(10, "Café", "CAF", "5", "1"), ACTOR);
+        service.create(service(10, "Consultoría", null), ACTOR);
+        assertEquals(List.of("Regalo"), names(new ProductQuery(10, 0, 20, "", "", null, null, null, ProductSort.NAME_ASC, true)));
+    }
+
     @Test
     void paginatesNewestFirst() {
         seed();
-        var page = service.list(new ProductQuery(10, 1, 4, "", "", null, null, null, ProductSort.CREATED_AT_DESC),
+        var page = service.list(new ProductQuery(10, 1, 4, "", "", null, null, null, ProductSort.CREATED_AT_DESC, false),
             Product::getName);
         assertEquals(6, page.totalElements());
         assertEquals(2, page.totalPages());
@@ -405,11 +416,11 @@ class ProductServiceIntegrationTest {
     }
 
     private static ProductQuery query(String text, ProductType type, StockStatus stock, ProductStatus status) {
-        return new ProductQuery(10, 0, 20, text, "", type, stock, status, ProductSort.NAME_ASC);
+        return new ProductQuery(10, 0, 20, text, "", type, stock, status, ProductSort.NAME_ASC, false);
     }
 
     private static ProductQuery code(String code) {
-        return new ProductQuery(10, 0, 20, "", code, null, null, null, ProductSort.NAME_ASC);
+        return new ProductQuery(10, 0, 20, "", code, null, null, null, ProductSort.NAME_ASC, false);
     }
 
     private List<String> names(ProductQuery query) {

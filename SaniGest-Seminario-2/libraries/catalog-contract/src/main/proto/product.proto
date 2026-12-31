@@ -192,6 +192,8 @@ message ListProductsRequest {
   // Optional (max. 50): exact barcode or SKU, case-insensitive. There may be several with the same barcode: it is not
   // unique.
   string code = 9;
+  // Only what has stock worth nothing: it needs a cost before the accounting starts. Also requires PRODUCTS_COST_READ.
+  bool without_cost = 10;
 }
 
 message ProductListItem {

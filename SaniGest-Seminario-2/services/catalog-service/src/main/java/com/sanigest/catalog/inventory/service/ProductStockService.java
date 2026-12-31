@@ -4,6 +4,7 @@ import com.sanigest.catalog.inventory.Inventory;
 import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
 import com.sanigest.catalog.inventory.policy.InventoryValue;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
@@ -14,6 +15,7 @@ import com.sanigest.errors.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -27,11 +29,13 @@ public class ProductStockService implements Inventory {
     private final Warehouses warehouses;
     private final StockLevels levels;
     private final StockHistory history;
+    private final StockValueOutbox valued;
 
-    public ProductStockService(Warehouses warehouses, StockLevels levels, StockHistory history) {
+    public ProductStockService(Warehouses warehouses, StockLevels levels, StockHistory history, StockValueOutbox valued) {
         this.warehouses = warehouses;
         this.levels = levels;
         this.history = history;
+        this.valued = valued;
     }
 
     @Override
@@ -42,9 +46,9 @@ public class ProductStockService implements Inventory {
         if (stock.signum() > 0) {
             // The record is already saved with these units and their value: only the history is missing.
             var value = levels.value(settings.productId());
-            history.append(new StockEntry(settings.companyId(), settings.productId(), warehouseId, StockMovementKind.INITIAL,
+            valued.recorded(List.of(history.append(new StockEntry(settings.companyId(), settings.productId(), warehouseId, StockMovementKind.INITIAL,
                 stock, null, null, StockEntry.Document.NONE, StockLedger.dateOf(createdAt), createdAt),
-                new InventoryValue.Change(value, value.value(), value.average(), BigDecimal.ZERO));
+                new InventoryValue.Change(value, value.value(), value.average(), BigDecimal.ZERO))));
         }
     }
 

@@ -9,10 +9,12 @@ const java = (service: string, path: string) => readFileSync(new URL(`${SERVICES
 
 /** The services search a category by its name and write the CSV: a name that differs from the screen's would not be found. */
 it.each([
-  ['billing-service', 'movements'], ['catalog-service', 'products'], ['purchasing-service', 'suppliers'],
-] as const)('%s has the same names as the screens, in every language', (service, namespace) => {
+  ['billing-service', 'movements', 'movements', ''], ['catalog-service', 'products', 'products', ''],
+  ['catalog-service', 'kardex', 'products', 'movement_'], ['purchasing-service', 'suppliers', 'suppliers', ''],
+] as const)('%s has the same names in %s as the screens, in every language', (service, file, namespace, prefix) => {
   for (const [language, texts] of Object.entries(resources)) {
-    const lines = java(service, `resources/texts/${namespace}_${language}.properties`).split(/\r?\n/).filter((l) => l && !l.startsWith('#'))
+    const lines = java(service, `resources/texts/${file}_${language}.properties`).split(/\r?\n/)
+      .filter((l) => l && !l.startsWith('#') && l.startsWith(prefix))
     const shown = texts[namespace] as Record<string, string>
     expect(lines.length).toBeGreaterThan(5)
     for (const line of lines) {

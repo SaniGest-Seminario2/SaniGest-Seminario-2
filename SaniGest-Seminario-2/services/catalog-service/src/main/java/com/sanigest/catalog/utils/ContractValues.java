@@ -4,7 +4,10 @@ import com.google.protobuf.Timestamp;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -16,6 +19,8 @@ public final class ContractValues {
     private static final int QUANTITY_DECIMALS = 4;
     /** Up to 12 integer digits, what {@code NUMERIC(16,4)} accepts. The decimals are checked separately. */
     private static final Pattern QUANTITY = Pattern.compile("\\d{1,12}(\\.\\d{1,20})?");
+    private static final Pattern MONEY = Pattern.compile("\\d{1,13}(\\.\\d{1,2})?");
+    public static final String INVALID_MONEY = "invalidMoney";
     private static final String INVALID_QUANTITY = "invalidQuantity";
     private static final String TOO_MANY_DECIMALS = "maxDecimals(max=" + QUANTITY_DECIMALS + ")";
 
@@ -39,6 +44,30 @@ public final class ContractValues {
     public static BigDecimal requiredQuantity(String value, String field, ValidationErrors errors) {
         if (value.isBlank()) errors.reject(field, REQUIRED);
         return quantity(value, field, errors);
+    }
+
+    /** Required, never negative, with 2 decimals. */
+    public static BigDecimal money(String value, String field, ValidationErrors errors) {
+        if (value.isBlank()) {
+            errors.reject(field, REQUIRED);
+            return null;
+        }
+        if (!MONEY.matcher(value.strip()).matches()) {
+            errors.reject(field, INVALID_MONEY);
+            return null;
+        }
+        return new BigDecimal(value.strip()).setScale(2);
+    }
+
+    /** Optional, {@code YYYY-MM-DD}. */
+    public static LocalDate date(String value, String field, ValidationErrors errors) {
+        if (value.isBlank()) return null;
+        try {
+            return LocalDate.parse(value.strip());
+        } catch (DateTimeParseException e) {
+            errors.reject(field, "invalidDate");
+            return null;
+        }
     }
 
     /** Required; stock the system had, which can be negative. */
@@ -75,6 +104,18 @@ public final class ContractValues {
     /** Without trailing zeros or scientific notation: {@code 120}, {@code 2.5}. */
     public static String quantity(BigDecimal value) {
         return value == null ? "" : value.stripTrailingZeros().toPlainString();
+    }
+
+    /** With its 2 decimals; {@code ""} if there is none. */
+    public static String amount(BigDecimal value) {
+        return value == null ? "" : value.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
+    }
+
+    /** With at least 2 decimals: {@code 35400.00}, {@code 33.333333}. */
+    public static String unitCost(BigDecimal value) {
+        if (value == null) return "";
+        var cost = value.stripTrailingZeros();
+        return (cost.scale() < 2 ? cost.setScale(2) : cost).toPlainString();
     }
 
     public static String orEmpty(String value) {

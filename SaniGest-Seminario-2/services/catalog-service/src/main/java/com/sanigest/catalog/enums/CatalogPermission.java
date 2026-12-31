@@ -14,6 +14,8 @@ public enum CatalogPermission {
     INVENTORY_READ,
     /** Adjusting stock and recording physical counts. */
     INVENTORY_MANAGE,
+    /** Exporting the Kardex, besides reading it. */
+    REPORTS_EXPORT,
     /** Reserving stock: whoever can issue the invoice can set aside what they sell. */
     INVOICES_CREATE
 }

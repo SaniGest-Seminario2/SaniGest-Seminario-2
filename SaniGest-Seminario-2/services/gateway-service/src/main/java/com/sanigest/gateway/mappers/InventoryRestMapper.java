@@ -1,16 +1,24 @@
 package com.sanigest.gateway.mappers;
 
+import com.sanigest.contract.catalog.v1.GetKardexResponse;
+import com.sanigest.contract.catalog.v1.KardexBalance;
+import com.sanigest.contract.catalog.v1.KardexEntry;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
 import com.sanigest.contract.catalog.v1.ListWarehousesResponse;
 import com.sanigest.contract.catalog.v1.StockLevel;
+import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
 import com.sanigest.contract.catalog.v1.Warehouse;
+import com.sanigest.gateway.dtos.KardexBalanceBody;
+import com.sanigest.gateway.dtos.KardexEntryBody;
+import com.sanigest.gateway.dtos.KardexPageBody;
 import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.dtos.StockLevelBody;
+import com.sanigest.gateway.dtos.StockRevaluationBody;
 import com.sanigest.gateway.dtos.WarehouseBody;
 
 import java.util.List;
 
-/** REST ↔ gRPC translation of warehouses and stock by warehouse, with the names of {@link ProductRestMapper}. */
+/** REST ↔ gRPC translation of warehouses, stock by warehouse and Kardex, with the names of {@link ProductRestMapper}. */
 public final class InventoryRestMapper {
 
     private InventoryRestMapper() {}
@@ -35,6 +43,29 @@ public final class InventoryRestMapper {
             l.getWarehouseId(), l.getOnHand(), l.getReserved(), l.getAvailable(), emptyToNull(l.getMinStock()),
             emptyToNull(l.getMaxStock()), emptyToNull(l.getLocation()), ProductRestMapper.stockStatus(l.getStockStatus()),
             l.getVersion());
+    }
+
+    public static KardexPageBody kardex(GetKardexResponse r) {
+        var page = r.getPage();
+        return new KardexPageBody(r.getEntriesList().stream().map(InventoryRestMapper::entry).toList(), page.getPage(),
+            page.getSize(), page.getTotalElements(), page.getTotalPages(), balance(r.getOpening()), balance(r.getClosing()));
+    }
+
+    private static KardexEntryBody entry(KardexEntry e) {
+        return new KardexEntryBody(e.getId(), e.getDate(), ProductRestMapper.movementKind(e.getKind()),
+            emptyToNull(e.getDocumentId()), emptyToNull(e.getDocumentNumber()), emptyToNull(e.getPartId()),
+            emptyToNull(e.getPartNumber()), e.getWarehouseId(), e.getQuantity(), emptyToNull(e.getMissing()),
+            emptyToNull(e.getUnitCost()), emptyToNull(e.getValue()), emptyToNull(e.getCostDifference()), balance(e.getBalance()),
+            emptyToNull(e.getNotes()));
+    }
+
+    private static KardexBalanceBody balance(KardexBalance b) {
+        return new KardexBalanceBody(b.getQuantity(), emptyToNull(b.getValue()));
+    }
+
+    public static StockRevaluationBody revaluation(StockRevaluationResponse r) {
+        return new StockRevaluationBody(r.getId(), r.getNumber(), r.getProductId(), r.getPreviousUnitCost(), r.getUnitCost(),
+            r.getPreviousValue(), r.getValue(), ProductRestMapper.instant(r.getCreatedAt()));
     }
 
     private static String emptyToNull(String value) {

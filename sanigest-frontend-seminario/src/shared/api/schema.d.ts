@@ -420,6 +420,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/inventory/revaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Kardex.revalue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/invitations": {
         parameters: {
             query?: never;
@@ -1181,6 +1197,38 @@ export interface paths {
         };
         get: operations["Product.get"];
         put: operations["Product.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/products/{productId}/kardex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Kardex.kardex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/products/{productId}/kardex/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Kardex.export"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3069,6 +3117,41 @@ export interface components {
             informal18: string;
             informal16: string;
         };
+        KardexBalanceBody: {
+            quantity: string;
+            value: string | null;
+        };
+        KardexEntryBody: {
+            id: string;
+            date: string;
+            /** @enum {string} */
+            kind: "INITIAL" | "OPENING" | "PURCHASE" | "SALE" | "ADJUSTMENT" | "CUSTOMER_RETURN" | "SUPPLIER_RETURN" | "REVALUATION";
+            documentId: string | null;
+            documentNumber: string | null;
+            partId: string | null;
+            partNumber: string | null;
+            warehouseId: string;
+            quantity: string;
+            missing: string | null;
+            unitCost: string | null;
+            value: string | null;
+            costDifference: string | null;
+            balance: components["schemas"]["KardexBalanceBody"];
+            notes: string | null;
+        };
+        KardexPageBody: {
+            items: components["schemas"]["KardexEntryBody"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+            opening: components["schemas"]["KardexBalanceBody"];
+            closing: components["schemas"]["KardexBalanceBody"];
+        };
         MembershipBody: {
             membershipId: string;
             /** Format: int64 */
@@ -4375,6 +4458,17 @@ export interface components {
             notes: string | null;
             warehouseId: string;
             missing: string | null;
+        };
+        StockRevaluationBody: {
+            id: string;
+            number: string;
+            productId: string;
+            previousUnitCost: string;
+            unitCost: string;
+            previousValue: string;
+            value: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         "SubscriptionBodies.Card": {
             brand: string;
@@ -5772,6 +5866,48 @@ export interface operations {
                         success: true;
                         message: string;
                         data: components["schemas"]["StockLevelBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "Kardex.revalue": {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["StockRevaluationBody"];
                     };
                 };
             };
@@ -7846,6 +7982,7 @@ export interface operations {
                 type?: string;
                 stockStatus?: string;
                 status?: string;
+                withoutCost?: string;
                 sort?: string;
             };
             header?: never;
@@ -8104,6 +8241,88 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["ProductDetailBody"];
                     };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "Kardex.kardex": {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                warehouseId?: string;
+                kind?: string;
+                page?: string;
+                size?: string;
+            };
+            header?: never;
+            path: {
+                companyId: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["KardexPageBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "Kardex.export": {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                warehouseId?: string;
+                kind?: string;
+                language?: string;
+            };
+            header?: never;
+            path: {
+                companyId: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A file */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
             /** @description Error */

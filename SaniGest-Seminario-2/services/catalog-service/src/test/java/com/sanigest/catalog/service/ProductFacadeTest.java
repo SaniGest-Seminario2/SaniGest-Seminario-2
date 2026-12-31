@@ -31,7 +31,7 @@ class ProductFacadeTest {
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
     private static final UUID SUPPLIER = UUID.fromString("2c1f9a3e-5b7d-4e8f-9a0b-1c2d3e4f5a6b");
     private static final UUID ID = UUID.fromString("7d0c1c46-2a53-4f0e-8a39-6a2b7d1f9e10");
-    private static final ProductQuery QUERY = new ProductQuery(10, 0, 20, "", "", null, null, null, ProductSort.NAME_ASC);
+    private static final ProductQuery QUERY = new ProductQuery(10, 0, 20, "", "", null, null, null, ProductSort.NAME_ASC, false);
 
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
@@ -98,6 +98,15 @@ class ProductFacadeTest {
         verify(permissions, times(2)).grantedPermissions(10, Set.of("PRODUCTS_READ", "PRODUCTS_COST_READ"), TOKEN);
         verify(permissions).requirePermission(10, "PRODUCTS_READ", TOKEN);
         verifyNoInteractions(users, suppliers);
+    }
+
+    @Test
+    void theFilterOfWhatHasNoCostRequiresSeeingTheCosts() {
+        var query = new ProductQuery(10, 0, 20, "", "", null, null, null, ProductSort.NAME_ASC, true);
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
+            .when(permissions).requirePermission(10, "PRODUCTS_COST_READ", TOKEN);
+        assertThrows(ServiceException.class, () -> facade.list(query, TOKEN, (p, cost) -> p));
+        verifyNoInteractions(service);
     }
 
     @Test

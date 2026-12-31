@@ -5,8 +5,12 @@ import com.sanigest.catalog.inventory.service.InventoryFacade;
 import com.sanigest.catalog.metrics.CatalogOperationMetrics;
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
+import com.sanigest.contract.catalog.v1.ExportKardexRequest;
+import com.sanigest.contract.catalog.v1.GetKardexRequest;
+import com.sanigest.contract.catalog.v1.GetKardexResponse;
 import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.InventoryServiceGrpc;
+import com.sanigest.contract.catalog.v1.KardexExport;
 import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
@@ -17,8 +21,10 @@ import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReleaseStockResponse;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockResponse;
+import com.sanigest.contract.catalog.v1.RevalueStockRequest;
 import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockLevel;
+import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
 import com.sanigest.contract.catalog.v1.UpdateStockLevelRequest;
 import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
 import com.sanigest.contract.catalog.v1.Warehouse;
@@ -50,6 +56,9 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
     private static final String UPDATE_WAREHOUSE = "UpdateWarehouse";
     private static final String LEVELS = "ListStockLevels";
     private static final String UPDATE_LEVEL = "UpdateStockLevel";
+    private static final String KARDEX = "GetKardex";
+    private static final String EXPORT_KARDEX = "ExportKardex";
+    private static final String REVALUE = "RevalueStock";
 
     private final InventoryGrpcMapper mapper;
     private final InventoryFacade inventory;
@@ -141,6 +150,29 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
             () -> mapper.toResponse(inventory.updateLevel(mapper.toSettings(request),
                 mapper.toWarehouseId(request.getWarehouseId()), request.getVersion(), authorization())),
             metrics.listener(UPDATE_LEVEL, response -> {}));
+    }
+
+    @Override
+    public void getKardex(GetKardexRequest request, StreamObserver<GetKardexResponse> observer) {
+        GrpcUnaryHandler.unary(log, KARDEX, observer,
+            () -> mapper.toResponse(inventory.kardex(mapper.toQuery(request), authorization())),
+            metrics.listener(KARDEX, response -> {}));
+    }
+
+    @Override
+    public void exportKardex(ExportKardexRequest request, StreamObserver<KardexExport> observer) {
+        GrpcUnaryHandler.unary(log, EXPORT_KARDEX, observer, () -> {
+            String language = mapper.toLanguage(request);
+            return mapper.toExport(inventory.exportKardex(mapper.toQuery(request.getFilter()), authorization()), language);
+        }, metrics.listener(EXPORT_KARDEX, response -> {}));
+    }
+
+    @Override
+    public void revalueStock(RevalueStockRequest request, StreamObserver<StockRevaluationResponse> observer) {
+        GrpcUnaryHandler.unary(log, REVALUE, observer,
+            () -> mapper.toResponse(inventory.revalue(mapper.toCommand(request), authorization())),
+            metrics.listener(REVALUE, response -> log.info("RevalueStock: companyId={}, number={}", request.getCompanyId(),
+                response.getNumber())));
     }
 
     private static String authorization() {

@@ -59,7 +59,8 @@ catalog:
     group-id: ${CATALOG_KAFKA_GROUP_ID:sanigest-catalog-service-v1}
     stock-movements-topic: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:inventory.stock-movements.v1}
 
-# Transactional Outbox (libraries/outbox): product cost to Analytics Service. Without a broker the events wait in
+# Transactional Outbox (libraries/outbox): product cost to Analytics Service and value of the stock
+# to the accounting. Without a broker the events wait in
 # outbox_events and are published later (at-least-once).
 sanigest.outbox:
   enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
@@ -76,6 +77,8 @@ sanigest.outbox:
 catalog.events:
   # Cost and initial stock of each product. Key = companyId.
   product-costs-topic: ${CATALOG_PRODUCT_COSTS_TOPIC:catalog.product-costs.v1}
+  # What each document did to the value of the stock. Key = companyId.
+  valued-movements-topic: ${INVENTORY_VALUED_MOVEMENTS_TOPIC:inventory.valued-movements.v1}
 
 # gRPC dependencies (outside the transaction): actor identity and authorization (CheckPermissions).
 user:
