@@ -124,6 +124,14 @@ indicador de la maqueta (`stock <= mínimo`).
     lote. `expiresOn` cambia la fecha del lote en todos los almacenes. Sin `lot` solo se puede restar. El motivo `EXPIRED` solo
     resta y, con lotes, solo de los vencidos.
   - `lots` en el historial: qué lotes movió cada movimiento, con signo. En las existencias por almacén, `expired` es lo vencido.
+  - Recepción de una compra: cada línea lleva `lot` y `expiresOn` (opcional), y un artículo que llega en dos lotes va en dos líneas.
+    Con lotes, `lot` es obligatorio (`lotRequired`); sin lotes no se admite (`lotNotTracked`). Una compra con artículos por lote no se
+    puede registrar como ya recibida (`receptionStatus: receptionNeedsLots`): se registra pendiente y se recibe con sus lotes.
+  - Factura: cada línea puede llevar `lot`, y toda su cantidad sale de él; dos lotes son dos líneas. Sin `lot` sale lo que vence
+    primero. Si el lote venció, `lines[i].lot: lotExpired`; si no alcanza, `lines[i].quantity: insufficientStock`. Las cotizaciones y
+    las facturas recurrentes no lo admiten. Una nota de crédito devuelve al lote de la línea.
+  - Transferencia: cada línea del borrador puede llevar `lot`, con las mismas reglas que la factura (si no alcanza,
+    `transferNotAvailable`); al recibir no se indica.
 - **Kardex**: `GET /products/{id}/kardex?from&to&warehouseId&kind&page&size`, por fecha del documento. Los saldos se suman
   al leer: `kind` oculta filas, pero no cambia los saldos. Con un almacén elegido el saldo no lleva valor, porque el costo
   promedio es de toda la empresa. Sin `PRODUCTS_COST_READ` los costos y valores no llegan, tampoco en el CSV. El CSV usa los

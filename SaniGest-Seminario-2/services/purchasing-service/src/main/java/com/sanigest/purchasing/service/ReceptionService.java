@@ -18,8 +18,10 @@ import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.ReceptionNumberSequence;
 import com.sanigest.validation.ValidationErrors;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -108,7 +110,7 @@ public class ReceptionService {
         return new ReceptionResult(reception, PurchaseReceptions.of(purchase, all));
     }
 
-    /** Lines to save, with the product's name in the purchase; each one within what is pending. */
+    /** Lines to save, with the product's name in the purchase; those of each product, among all of them, within what is pending. */
     private static List<PurchaseReceptionLine> lines(RegisterReceptionCommand command, PurchaseReceptions current,
             LocalDate today) {
         var errors = new ValidationErrors();
@@ -118,16 +120,18 @@ public class ReceptionService {
         var products = current.products().stream()
             .collect(Collectors.toMap(ReceptionProduct::productId, Function.identity()));
         var lines = new ArrayList<PurchaseReceptionLine>();
+        var arrived = new HashMap<UUID, BigDecimal>();
         for (int i = 0; i < command.lines().size(); i++) {
             ReceptionLineCommand line = command.lines().get(i);
             var product = products.get(line.productId());
             if (product == null) {
                 errors.reject("lines[" + i + "].productId", ReceptionPolicy.NOT_IN_PURCHASE);
-            } else if (line.quantity().compareTo(product.pending()) > 0) {
+            } else if (arrived.merge(line.productId(), line.quantity(), BigDecimal::add).compareTo(product.pending()) > 0) {
                 errors.reject("lines[" + i + "].quantity", ReceptionPolicy.OVER_PENDING.formatted(
                     product.pending().signum() == 0 ? "0" : product.pending().stripTrailingZeros().toPlainString()));
             } else {
-                lines.add(new PurchaseReceptionLine(line.productId(), product.productName(), line.quantity()));
+                lines.add(new PurchaseReceptionLine(line.productId(), product.productName(), line.quantity(),
+                    line.lot(), line.expiresOn()));
             }
         }
         if (errors.hasErrors()) {

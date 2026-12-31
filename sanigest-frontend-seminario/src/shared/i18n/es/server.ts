@@ -232,6 +232,8 @@ export default {
   lotRequired: 'Indica el lote',
   lotNotTracked: 'Este producto no se controla por lote',
   lotNotExpired: 'Este lote no está vencido',
+  lotExpired: 'Este lote está vencido y no se puede vender',
+  receptionNeedsLots: 'Hay productos que se controlan por lote: guarda la mercancía como pendiente y recíbela indicando sus lotes',
   stockPendingSale: 'Hay una factura de este producto en proceso; espera unos segundos y vuelve a intentarlo',
   revaluationNoStock: 'No hay existencias que valorar. Cambia el costo en la ficha del producto',
   revaluationNoChange: 'Las existencias ya valen eso',

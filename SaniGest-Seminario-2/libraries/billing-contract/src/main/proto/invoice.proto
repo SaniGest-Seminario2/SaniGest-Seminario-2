@@ -195,6 +195,7 @@ message InvoiceLineInput {
   string discount_percent = 4;                // 0-100, up to 2 decimals; empty = 0
   string itbis_rate = 5;                      // "18.00", "16.00" o "0.00"
   bool itbis_exempt = 6;                      // Only with itbis_rate 0
+  string lot = 7;                             // Only in invoices, of a product controlled by lot: all the quantity leaves from it (max. 60). Empty = what expires first. Ignored in quotes and recurring invoices
 }
 
 enum PaymentMethod {
@@ -295,6 +296,7 @@ message InvoiceLine {
   string itbis = 11;
   string total = 12;
   string unit = 13;                           // Catalog unit when saved (UNIT, HOUR...); empty in those from before it was stored
+  string lot = 14;                            // The one chosen when invoicing; empty = what expired first
 }
 
 // SENSITIVE: fiscal data (NCF, customer's document, amounts).

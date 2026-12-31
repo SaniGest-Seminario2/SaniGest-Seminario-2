@@ -39,7 +39,7 @@ export function linesOf(companyId: number, inputs: readonly InvoiceLineInput[]):
     const line = { ...input, unitPrice: product?.price ?? input.unitPrice, discountPercent: input.discountPercent ?? '0.00' }
     return {
       ...line, itbisExempt: input.itbisExempt === true, productName: product?.name ?? 'Producto (nombre no disponible)',
-      productType: product?.type ?? 'PRODUCT', unit: product?.unit ?? null, ...calculateLineAmounts(line),
+      productType: product?.type ?? 'PRODUCT', unit: product?.unit ?? null, lot: null, ...calculateLineAmounts(line),
     }
   })
 }

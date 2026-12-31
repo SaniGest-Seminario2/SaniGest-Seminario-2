@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -20,6 +21,12 @@ public class PurchaseReceptionLine {
     @Column(nullable = false, precision = 18, scale = 4)
     private BigDecimal quantity;
 
+    @Column(length = 60)
+    private String lot;
+
+    @Column(name = "expires_on")
+    private LocalDate expiresOn;
+
     protected PurchaseReceptionLine() {}
 
     public PurchaseReceptionLine(UUID productId, String productName, BigDecimal quantity) {
@@ -28,7 +35,16 @@ public class PurchaseReceptionLine {
         this.quantity = Objects.requireNonNull(quantity, "quantity");
     }
 
+    public PurchaseReceptionLine(UUID productId, String productName, BigDecimal quantity, String lot, LocalDate expiresOn) {
+        this(productId, productName, quantity);
+        this.lot = lot;
+        this.expiresOn = expiresOn;
+    }
+
     public UUID getProductId() { return productId; }
     public String getProductName() { return productName; }
     public BigDecimal getQuantity() { return quantity; }
+    /** {@code null} if the product is not controlled by lot, and in a supplier note. */
+    public String getLot() { return lot; }
+    public LocalDate getExpiresOn() { return expiresOn; }
 }

@@ -266,6 +266,26 @@ class CreditNoteServiceIntegrationTest {
         assertEquals(warehouse, in.lines().getFirst().warehouseId());
     }
 
+    /** The line keeps the lot that was chosen, and what is credited goes back to it. */
+    @Test
+    void theGoodsReturnToTheLotOfTheirLine() {
+        var base = invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT);
+        var lines = List.of(base.lines().getFirst().withLot("MAY"), base.lines().getFirst());
+        var invoice = reload(invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, base.customerId(), base.receiptType(),
+            base.paymentCondition(), base.issueDate(), base.dueDate(), null, base.status(), lines, null, null, null, null),
+            UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR));
+        var note = credit(invoice, List.of(new Line(0, BigDecimal.ONE), new Line(1, BigDecimal.ONE)), CashPayment.NONE);
+
+        assertEquals("MAY", invoice.getLines().getFirst().getLot());
+        assertEquals("MAY", note.getLines().getFirst().getCredited().getLot());
+        assertEquals(List.of("OUT 4 MAY 2", "IN 2 MAY 1"), events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).stream()
+            .sorted(java.util.Comparator.comparing(StockMovementEvent::direction).reversed()).map(event -> {
+                var line = event.lines().getFirst();
+                return event.direction() + " " + line.quantity().stripTrailingZeros().toPlainString() + " " + line.lots().getFirst().lot()
+                    + " " + line.lots().getFirst().quantity().stripTrailingZeros().toPlainString();
+            }).toList());
+    }
+
     @Test
     void severalPartialNotesAddUpExactlyToTheLine() {
         var line = new InvoiceLineCommand(PRODUCT, new BigDecimal("3"), new BigDecimal("33.35"), new BigDecimal("7.5"),

@@ -3,6 +3,7 @@ package com.sanigest.purchasing.messaging;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Line;
+import com.sanigest.contract.inventory.event.StockMovementEvent.Lot;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Source;
 import com.sanigest.contract.inventory.event.StockMovementEvent.SourceType;
 import com.sanigest.outbox.OutboxMessage;
@@ -11,6 +12,7 @@ import com.sanigest.purchasing.dtos.PurchaseReceptions;
 import com.sanigest.purchasing.dtos.ReceptionProduct;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseReception;
+import com.sanigest.purchasing.entity.PurchaseReceptionLine;
 import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
@@ -19,6 +21,7 @@ import com.sanigest.purchasing.policy.PurchaseCosts;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -79,10 +82,17 @@ public class PurchaseStockOutbox {
         Map<UUID, BigDecimal> costs = PurchaseCosts.byProduct(purchase);
         Map<UUID, ReceptionProduct> products = before.stream()
             .collect(Collectors.toMap(ReceptionProduct::productId, Function.identity()));
-        List<Line> lines = reception.getLines().stream()
-            .map(line -> new Line(line.getProductId(), line.getQuantity(), reception.getWarehouseId(),
-                cost(products.get(line.getProductId()), costs, line.getQuantity())))
-            .toList();
+        // The lots of a product cost what all that arrived of it does.
+        Map<UUID, List<PurchaseReceptionLine>> arrived = reception.getLines().stream()
+            .collect(Collectors.groupingBy(PurchaseReceptionLine::getProductId, LinkedHashMap::new, Collectors.toList()));
+        List<Line> lines = arrived.entrySet().stream().map(product -> {
+            BigDecimal quantity = product.getValue().stream().map(PurchaseReceptionLine::getQuantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            var lots = product.getValue().stream().filter(line -> line.getLot() != null)
+                .map(line -> new Lot(line.getLot(), line.getExpiresOn(), line.getQuantity())).toList();
+            return new Line(product.getKey(), quantity, reception.getWarehouseId(),
+                cost(products.get(product.getKey()), costs, quantity), lots);
+        }).toList();
         append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
             reception.getId(), reception.getNumber(), Direction.IN, lines).datedOn(reception.getReceptionDate()));
     }

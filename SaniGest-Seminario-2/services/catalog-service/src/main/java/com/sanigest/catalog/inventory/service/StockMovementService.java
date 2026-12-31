@@ -1,6 +1,7 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.inventory.dtos.LotQuantity;
 import com.sanigest.catalog.inventory.dtos.PostedMovement;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
@@ -53,7 +54,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       net: issuing reserves the stock first ({@link StockReservationService}).</li>
  *   <li>What a purchase brings in is worth what it cost; what a customer returns, what it cost when it was sold; the rest
  *       moves at the average ({@link StockLedger}).</li>
- *   <li>A product controlled by lot never goes below zero, and a sale takes the lots that its reservation set aside.</li>
+ *   <li>A product controlled by lot never goes below zero, and a sale takes the lots that its reservation set aside. What a
+ *       purchase brings in enters the lots it says, with their expiry date.</li>
  *   <li>The invoice's reservation, if any, is deleted in the same transaction.</li>
  *   <li>What it did to the value of the stock goes to the outbox, for the accounting ({@link StockValueOutbox}).</li>
  *   <li>The products are locked in id order: no deadlocks between movements.</li>
@@ -168,19 +170,28 @@ public class StockMovementService {
     /** It never stops at zero: it can cover only a part of what was owed. */
     private StockEntry in(StockMovementEvent event, Line line, UUID warehouseId) {
         if (event.source().type() == SourceType.PURCHASE) {
-            return entry(event, line, warehouseId, StockMovementKind.PURCHASE, line.quantity(), null, line.cost());
+            if (lots.tracks(line.productId())) {
+                line.lots().forEach(lot -> lots.define(line.productId(), lot.lot(), lot.expiresOn()));
+            }
+            return entry(event, line, warehouseId, StockMovementKind.PURCHASE, line.quantity(), null, line.cost())
+                .withLots(lotsOf(line));
         }
         var sold = history.soldIn(event.companyId(), line.productId(), event.source().documentId()).orElse(null);
         return entry(event, line, warehouseId, StockMovementKind.CUSTOMER_RETURN, line.quantity(), null,
-            levels.value(line.productId()).costOfReturn(line.quantity(), sold));
+            levels.value(line.productId()).costOfReturn(line.quantity(), sold)).withLots(lotsOf(line));
     }
 
     private StockEntry out(StockMovementEvent event, Line line, UUID warehouseId, BigDecimal onHand) {
         var kind = event.source().type() == SourceType.PURCHASE ? StockMovementKind.SUPPLIER_RETURN : StockMovementKind.SALE;
         BigDecimal moved = event.allowNegative() && !lots.tracks(line.productId()) ? line.quantity() : line.quantity().min(onHand.max(BigDecimal.ZERO));
         BigDecimal missing = line.quantity().subtract(moved);
+        var reserved = lots.reservedBy(event.eventId(), line.productId());
         return entry(event, line, warehouseId, kind, moved.negate(), missing.signum() == 0 ? null : missing, null)
-            .withLots(lots.reservedBy(event.eventId(), line.productId()));
+            .withLots(reserved.isEmpty() ? lotsOf(line) : reserved);
+    }
+
+    private static List<LotQuantity> lotsOf(Line line) {
+        return line.lots().stream().map(lot -> new LotQuantity(lot.lot(), lot.quantity())).toList();
     }
 
     private static StockEntry entry(StockMovementEvent event, Line line, UUID warehouseId, StockMovementKind kind,

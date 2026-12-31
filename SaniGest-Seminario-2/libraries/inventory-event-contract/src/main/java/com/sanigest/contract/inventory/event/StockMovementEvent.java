@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Stock movement caused by another service's document: an issued invoice (out) or a purchase
@@ -53,6 +54,7 @@ public record StockMovementEvent(
     /** Maximum scale of a quantity (that of {@code products.current_stock}). */
     public static final int MAX_SCALE = 4;
     private static final int MONEY_SCALE = 2;
+    private static final int MAX_LOT = 60;
 
     /** {@code IN} adds stock; {@code OUT} subtracts it. */
     public enum Direction { IN, OUT }
@@ -73,9 +75,12 @@ public record StockMovementEvent(
      * @param warehouseId {@code null}: the company's default warehouse, as in the events from before there were several
      * @param cost what all of {@code quantity} cost, to the cent: a unit cost would have to be rounded and the parts of a
      *             document would not add up to it. Only in what a purchase brings in; {@code null}: not known
+     * @param lots which ones the document says; what they do not cover, Catalog Service decides. Empty in the events from
+     *             before there were lots
      */
-    public record Line(UUID productId, BigDecimal quantity, UUID warehouseId, BigDecimal cost) {
+    public record Line(UUID productId, BigDecimal quantity, UUID warehouseId, BigDecimal cost, List<Lot> lots) {
         public Line {
+            lots = lots == null ? List.of() : List.copyOf(lots);
             Objects.requireNonNull(productId, "productId");
             Objects.requireNonNull(quantity, "quantity");
             if (quantity.signum() <= 0) {
@@ -87,14 +92,27 @@ public record StockMovementEvent(
             if (cost != null && (cost.signum() < 0 || cost.stripTrailingZeros().scale() > MONEY_SCALE)) {
                 throw new IllegalArgumentException("cost must be an amount, not negative");
             }
+            if (lots.stream().map(Lot::quantity).reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(quantity) > 0) {
+                throw new IllegalArgumentException("the lots cannot exceed the quantity");
+            }
         }
 
         public Line(UUID productId, BigDecimal quantity) {
-            this(productId, quantity, null, null);
+            this(productId, quantity, null, null, List.of());
         }
 
         public Line(UUID productId, BigDecimal quantity, UUID warehouseId) {
-            this(productId, quantity, warehouseId, null);
+            this(productId, quantity, warehouseId, null, List.of());
+        }
+
+        public Line(UUID productId, BigDecimal quantity, UUID warehouseId, BigDecimal cost) {
+            this(productId, quantity, warehouseId, cost, List.of());
+        }
+
+        /** The same line, all of it of one lot; {@code null}: the document does not say which. */
+        public Line ofLot(String lot, LocalDate expiresOn) {
+            return new Line(productId, quantity, warehouseId, cost,
+                lot == null ? List.of() : List.of(new Lot(lot, expiresOn, quantity)));
         }
 
         private Line plus(Line other) {
@@ -103,7 +121,33 @@ public record StockMovementEvent(
             }
             // If the cost of a part is not known, neither is that of the whole.
             return new Line(productId, quantity.add(other.quantity), warehouseId,
-                cost == null || other.cost == null ? null : cost.add(other.cost));
+                cost == null || other.cost == null ? null : cost.add(other.cost), join(lots, other.lots));
+        }
+
+        private static List<Lot> join(List<Lot> some, List<Lot> others) {
+            Map<String, Lot> joined = new LinkedHashMap<>();
+            Stream.concat(some.stream(), others.stream()).forEach(lot -> joined.merge(lot.lot(), lot, Lot::plus));
+            return List.copyOf(joined.values());
+        }
+    }
+
+    /**
+     * Units of a lot.
+     *
+     * @param expiresOn the last day on which it can be sold; {@code null}: the document does not say it
+     */
+    public record Lot(String lot, LocalDate expiresOn, BigDecimal quantity) {
+        public Lot {
+            if (lot == null || lot.isBlank() || lot.length() > MAX_LOT) {
+                throw new IllegalArgumentException("lot must have between 1 and " + MAX_LOT + " characters");
+            }
+            if (quantity == null || quantity.signum() <= 0) {
+                throw new IllegalArgumentException("the quantity of a lot must be positive");
+            }
+        }
+
+        private Lot plus(Lot other) {
+            return new Lot(lot, other.expiresOn == null ? expiresOn : other.expiresOn, quantity.add(other.quantity));
         }
     }
 

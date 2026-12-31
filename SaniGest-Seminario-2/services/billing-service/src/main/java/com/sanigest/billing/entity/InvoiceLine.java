@@ -66,11 +66,14 @@ public class InvoiceLine {
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal total;
 
+    @Column(length = 60)
+    private String lot;
+
     protected InvoiceLine() {}
 
     InvoiceLine(UUID productId, String productName, ProductType productType, String unit,
             BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal itbisRate, boolean itbisExempt,
-            BigDecimal subtotal, BigDecimal discount, BigDecimal itbis, BigDecimal total) {
+            BigDecimal subtotal, BigDecimal discount, BigDecimal itbis, BigDecimal total, String lot) {
         this.productId = productId;
         this.productName = productName;
         this.productType = productType;
@@ -84,6 +87,7 @@ public class InvoiceLine {
         this.discount = discount;
         this.itbis = itbis;
         this.total = total;
+        this.lot = lot;
     }
 
     /** Already validated line of an invoice or quote, with the item's data that are stored. */
@@ -93,7 +97,7 @@ public class InvoiceLine {
         return new InvoiceLine(line.productId(), item.name(), item.type(), item.unit(), line.quantity(),
             InvoiceCalculator.round2(line.unitPrice()), InvoiceCalculator.round2(line.discountPercent()),
             InvoiceCalculator.round2(line.itbisRate()), line.itbisExempt(), amounts.subtotal(), amounts.discount(),
-            amounts.itbis(), amounts.total());
+            amounts.itbis(), amounts.total(), line.lot());
     }
 
     /** Price of each product. A repeated one has the same price on all its lines: the one it had when saved. */
@@ -121,7 +125,7 @@ public class InvoiceLine {
         return new InvoiceLine(productId, productName, productType, unit, credited, unitPrice, discountPercent, itbisRate,
             itbisExempt, until.subtotal().subtract(already.subtotal()), until.discount().subtract(already.discount()),
             withoutItbis ? InvoiceCalculator.ZERO : creditedItbis,
-            withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal);
+            withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal, lot);
     }
 
     public UUID getProductId() { return productId; }
@@ -137,4 +141,6 @@ public class InvoiceLine {
     public BigDecimal getDiscount() { return discount; }
     public BigDecimal getItbis() { return itbis; }
     public BigDecimal getTotal() { return total; }
+    /** The one chosen when invoicing; {@code null}: what expired first. */
+    public String getLot() { return lot; }
 }

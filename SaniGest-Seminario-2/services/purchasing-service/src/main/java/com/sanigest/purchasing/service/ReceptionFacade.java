@@ -6,11 +6,15 @@ import com.sanigest.purchasing.client.CatalogProductClient;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.config.BusinessCalendar;
+import com.sanigest.purchasing.dtos.CatalogProduct;
 import com.sanigest.purchasing.dtos.PurchaseReceptions;
 import com.sanigest.purchasing.dtos.ReceptionResult;
 import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
 import com.sanigest.purchasing.enums.PurchasingPermission;
+import com.sanigest.purchasing.policy.ReceptionPolicy;
+import com.sanigest.validation.ValidationErrors;
 
+import java.util.HashMap;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -24,6 +28,7 @@ import org.springframework.stereotype.Component;
 public class ReceptionFacade {
 
     static final String DUPLICATE_SUBMISSION = "The reception is already being recorded";
+    static final String LOT_NOT_TRACKED = "lotNotTracked";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -57,6 +62,7 @@ public class ReceptionFacade {
             return existing.get();
         }
         closedMonths.requireOpen("receptionDate", command.receptionDate());
+        requireLots(command, authorization);
         UUID requested = command.warehouseId() != null ? command.warehouseId()
             : service.warehouseOf(command.companyId(), command.purchaseId()).orElse(null);
         var complete = command.withWarehouse(products.warehouse(command.companyId(), requested, authorization));
@@ -66,6 +72,22 @@ public class ReceptionFacade {
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+        }
+    }
+
+    /** What arrives of a product controlled by lot says its lot, and only that. */
+    private void requireLots(RegisterReceptionCommand command, String authorization) {
+        var errors = new ValidationErrors();
+        var byLot = new HashMap<UUID, Boolean>();
+        for (int i = 0; i < command.lines().size(); i++) {
+            var line = command.lines().get(i);
+            boolean needed = byLot.computeIfAbsent(line.productId(), id ->
+                products.find(command.companyId(), id, authorization).map(CatalogProduct::byLot).orElse(false));
+            if (needed && line.lot() == null) errors.reject("lines[" + i + "].lot", ReceptionPolicy.LOT_REQUIRED);
+            if (!needed && line.lot() != null) errors.reject("lines[" + i + "].lot", LOT_NOT_TRACKED);
+        }
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
     }
 }

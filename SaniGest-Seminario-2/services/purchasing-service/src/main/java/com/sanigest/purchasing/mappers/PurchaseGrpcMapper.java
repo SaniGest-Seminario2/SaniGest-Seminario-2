@@ -388,8 +388,11 @@ public class PurchaseGrpcMapper {
         for (int i = 0; i < request.getLinesCount(); i++) {
             var line = request.getLines(i);
             String path = "lines[" + i + "].";
+            String lot = blankToNull(line.getLot());
+            // The same lot is written in uppercase or lowercase, depending on who reads the label.
             lines.add(new ReceptionLineCommand(uuid(line.getProductId(), path + "productId", errors),
-                decimal(line.getQuantity(), path + "quantity", errors)));
+                decimal(line.getQuantity(), path + "quantity", errors), lot == null ? null : lot.toUpperCase(Locale.ROOT),
+                date(line.getExpiresOn(), path + "expiresOn", errors)));
         }
         var command = new RegisterReceptionCommand(request.getCompanyId(), purchaseId,
             date(request.getReceptionDate(), "receptionDate", errors), blankToNull(request.getNotes()), lines,
@@ -431,7 +434,9 @@ public class PurchaseGrpcMapper {
         return ReceptionLine.newBuilder()
             .setProductId(line.getProductId().toString())
             .setProductName(line.getProductName())
-            .setQuantity(quantity(line.getQuantity()));
+            .setQuantity(quantity(line.getQuantity()))
+            .setLot(orEmpty(line.getLot()))
+            .setExpiresOn(line.getExpiresOn() == null ? "" : line.getExpiresOn().toString());
     }
 
     private static Reception reception(PurchaseReception r) {

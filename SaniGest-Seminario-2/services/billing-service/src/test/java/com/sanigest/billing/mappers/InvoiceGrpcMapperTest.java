@@ -1,6 +1,7 @@
 package com.sanigest.billing.mappers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -142,6 +143,15 @@ class InvoiceGrpcMapperTest {
         var max = InvoicePolicy.MAX_AMOUNT.subtract(new BigDecimal("0.01")).toPlainString();
         assertTrue(invalid(create(input().setTaxes(SaleTaxes.newBuilder().setOtherTaxes(max)))).getMessage()
             .contains("taxes: totalOverMaximum"));
+    }
+
+    @Test
+    void aLineCanSayItsLot() {
+        var lines = mapper.toCommand(create(input().clearLines().addLines(line().setLot(" may-1 ")).addLines(line()))).values().lines();
+        assertEquals("MAY-1", lines.getFirst().lot());
+        assertNull(lines.getLast().lot());
+        var e = invalid(create(input().clearLines().addLines(line().setLot("L".repeat(61)))));
+        assertTrue(e.getMessage().contains("lines[0].lot: maxCharacters(max=60)"), e.getMessage());
     }
 
     @Test

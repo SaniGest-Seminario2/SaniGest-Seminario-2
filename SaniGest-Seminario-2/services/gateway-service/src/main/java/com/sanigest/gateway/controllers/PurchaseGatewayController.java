@@ -102,7 +102,8 @@ public class PurchaseGatewayController {
     static final Set<String> LINE_AMOUNTS = Set.of("quantity", "unitCost", "discountPercent", "itbisRate");
     static final Set<String> RECEPTION_PROPERTIES = Set.of("receptionDate", "notes", "lines", "purchaseVersion",
         "warehouseId");
-    static final Set<String> RECEPTION_LINE_PROPERTIES = Set.of("productId", "quantity");
+    static final Set<String> RECEPTION_LINE_PROPERTIES = Set.of("productId", "quantity", "lot", "expiresOn");
+    static final Set<String> RETURNED_LINE_PROPERTIES = Set.of("productId", "quantity");
     static final Set<String> NOTE_PROPERTIES = Set.of("kind", "ncf", "noteDate", "reason", "goodsAmount",
         "servicesAmount", "itbis", "taxes", "returned", "paymentMethod", "paymentAccount", "paymentReference", "purchaseVersion",
         "warehouseId");
@@ -299,7 +300,7 @@ public class PurchaseGatewayController {
                 .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
                 .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
                 .setIdempotencyKey(key);
-            builder.addAllLines(quantities(json, "lines", shape));
+            builder.addAllLines(quantities(json, "lines", shape, RECEPTION_LINE_PROPERTIES));
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }
@@ -367,7 +368,7 @@ public class PurchaseGatewayController {
                 .setServicesAmount(shape.optionalText(json, "servicesAmount"))
                 .setItbis(shape.optionalText(json, "itbis"))
                 .setTaxes(noteTaxes(json, shape))
-                .addAllReturned(quantities(json, "returned", shape))
+                .addAllReturned(quantities(json, "returned", shape, RETURNED_LINE_PROPERTIES))
                 .setPaymentMethod(shape.enumParam("paymentMethod", shape.optionalText(json, "paymentMethod"),
                     PayableRestMapper::parseMethod, SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED,
                     PayableRestMapper.METHODS))
@@ -398,17 +399,20 @@ public class PurchaseGatewayController {
     }
 
     /** Products with their quantity: what was received in a receipt of goods or returned with a note. */
-    private static List<ReceptionLineInput> quantities(Map<String, Object> json, String field, RequestShape shape) {
+    private static List<ReceptionLineInput> quantities(Map<String, Object> json, String field, RequestShape shape,
+            Set<String> properties) {
         var result = new ArrayList<ReceptionLineInput>();
         var lines = shape.objectList(json, field, MAX_LINES);
         for (int i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
             if (line == null) continue;
             var lineShape = shape.nested(field + "[" + i + "]");
-            lineShape.onlyAllowed(line, RECEPTION_LINE_PROPERTIES);
+            lineShape.onlyAllowed(line, properties);
             result.add(ReceptionLineInput.newBuilder()
                 .setProductId(lineShape.optionalText(line, "productId"))
                 .setQuantity(lineShape.optionalText(line, "quantity"))
+                .setLot(lineShape.optionalText(line, "lot"))
+                .setExpiresOn(lineShape.optionalText(line, "expiresOn"))
                 .build());
         }
         return result;

@@ -233,8 +233,8 @@ public final class PurchaseRestMapper {
 
     private static ReceptionBody reception(Reception r) {
         return new ReceptionBody(r.getId(), r.getNumber(), r.getReceptionDate(), emptyToNull(r.getNotes()),
-            r.getLinesList().stream().map(l -> new ReceptionBody.Line(l.getProductId(), l.getProductName(),
-                l.getQuantity())).toList(),
+            r.getLinesList().stream().map(l -> new ReceptionBody.ReceivedLine(l.getProductId(), l.getProductName(),
+                l.getQuantity(), emptyToNull(l.getLot()), emptyToNull(l.getExpiresOn()))).toList(),
             r.getCreatedBy(), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null, emptyToNull(r.getWarehouseId()));
     }
 

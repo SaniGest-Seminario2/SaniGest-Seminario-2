@@ -48,10 +48,13 @@ public final class LotAllocation {
         return taking.result();
     }
 
-    /** Only from what can be sold: it may be less than {@code units}. */
-    public static List<LotQuantity> sellable(BigDecimal units, List<LotStock> stock, LocalDate today) {
+    /** From the lots of {@code wanted} first, and only from what can be sold: it may be less than {@code units}. */
+    public static List<LotQuantity> sellable(BigDecimal units, List<LotQuantity> wanted, List<LotStock> stock, LocalDate today) {
         var taking = new Taking(units);
-        stock.stream().filter(s -> !s.expired(today)).forEach(s -> taking.take(s.lot(), s.free()));
+        var sellable = stock.stream().filter(s -> !s.expired(today)).toList();
+        wanted.forEach(lot -> sellable.stream().filter(s -> s.lot().equals(lot.lot())).findFirst()
+            .ifPresent(s -> taking.take(s.lot(), lot.quantity().min(taking.leftIn(s, LotStock::free)))));
+        sellable.forEach(s -> taking.take(s.lot(), taking.leftIn(s, LotStock::free)));
         return taking.result();
     }
 

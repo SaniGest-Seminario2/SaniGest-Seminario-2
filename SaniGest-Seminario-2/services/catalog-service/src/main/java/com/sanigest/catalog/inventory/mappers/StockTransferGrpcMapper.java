@@ -4,6 +4,7 @@ import static com.sanigest.catalog.utils.ContractValues.*;
 
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
+import com.sanigest.catalog.inventory.dtos.LotQuantity;
 import com.sanigest.catalog.inventory.dtos.SaveStockTransferCommand;
 import com.sanigest.catalog.inventory.dtos.StockTransfer;
 import com.sanigest.catalog.inventory.dtos.StockTransferAction;
@@ -129,7 +130,9 @@ public class StockTransferGrpcMapper {
             else if (!seen.add(productId)) errors.reject(path + "productId", "repeated");
             BigDecimal quantity = requiredQuantity(quantities.get(i).getQuantity(), path + "quantity", errors);
             if (quantity != null && quantity.signum() == 0) errors.reject(path + "quantity", "greaterThan(min=0)");
-            lines.add(new SaveStockTransferCommand.Line(productId, quantity));
+            String lot = InventoryGrpcMapper.lot(quantities.get(i).getLot());
+            if (lot.length() > LotQuantity.MAX_LOT) errors.reject(path + "lot", "maxCharactersExceeded(max=" + LotQuantity.MAX_LOT + ")");
+            lines.add(new SaveStockTransferCommand.Line(productId, quantity, lot.isEmpty() ? null : lot));
         }
         return lines;
     }
@@ -151,7 +154,8 @@ public class StockTransferGrpcMapper {
         if (t.receivedAt() != null) builder.setReceivedAt(timestamp(t.receivedAt()));
         t.lines().forEach(line -> builder.addLines(StockTransferLine.newBuilder().setProductId(line.productId().toString())
             .setProductName(line.productName()).setSku(line.sku()).setUnit(ProductUnit.valueOf("PRODUCT_UNIT_" + line.unit().name()))
-            .setQuantity(quantity(line.quantity())).setReceived(quantity(line.received()))));
+            .setQuantity(quantity(line.quantity())).setReceived(quantity(line.received()))
+            .setLot(orEmpty(line.lot()))));
         return builder.build();
     }
 

@@ -1,10 +1,14 @@
 package com.sanigest.catalog.support;
 
+import com.sanigest.catalog.inventory.dtos.StockShortage;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -66,5 +70,10 @@ public final class StockChecks {
     public static BigDecimal onHand(JdbcTemplate jdbc, UUID productId, UUID warehouseId) {
         return jdbc.queryForObject("SELECT on_hand FROM stock_levels WHERE product_id = ? AND warehouse_id = ?",
             BigDecimal.class, productId, warehouseId);
+    }
+
+    /** What is available of each product that falls short. */
+    public static Map<UUID, BigDecimal> byProduct(List<StockShortage> shortages) {
+        return shortages.stream().collect(Collectors.toMap(StockShortage::productId, StockShortage::available));
     }
 }

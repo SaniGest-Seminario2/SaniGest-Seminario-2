@@ -19,12 +19,11 @@ import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
 import com.sanigest.catalog.inventory.dtos.StockRevaluation;
+import com.sanigest.catalog.inventory.dtos.StockShortage;
 import com.sanigest.catalog.inventory.dtos.Warehouse;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
 
-import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -95,8 +94,8 @@ public class InventoryFacade {
         return adjustments.adjust(command, actor.userId());
     }
 
-    /** @return what is available of each product that falls short; empty if it was reserved */
-    public Map<UUID, BigDecimal> reserve(StockReservation reservation, String authorization) {
+    /** @return the lots chosen and the products that fall short; empty if it was reserved */
+    public List<StockShortage> reserve(StockReservation reservation, String authorization) {
         boolean allowNegative = permissions.requirePermissionToSell(reservation.companyId(),
             CatalogPermission.INVOICES_CREATE.name(), authorization);
         return reservations.reserve(reservation, allowNegative);

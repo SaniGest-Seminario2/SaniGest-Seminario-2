@@ -21,6 +21,7 @@ import com.sanigest.purchasing.enums.PaymentCondition;
 import com.sanigest.purchasing.enums.PurchaseSort;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.enums.ReceptionStatus;
 
 import java.util.EnumSet;
 import java.util.Map;
@@ -225,6 +226,22 @@ class PurchaseFacadeTest {
             new UpdatePurchaseCommand(ID, 0, asset(10, SUPPLIER, PurchaseStatus.REGISTERED)), TOKEN));
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
         verify(service, never()).update(any(), any());
+    }
+
+    /** The purchase does not say the lots: its receptions do. */
+    @Test
+    void aPurchaseWithLotsIsNotRecordedAsAlreadyReceived() {
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Leche", true, true, true)));
+        var e = assertThrows(ServiceException.class, () -> facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER,
+            PurchaseStatus.REGISTERED, PaymentCondition.CASH, ReceptionStatus.COMPLETE), KEY), TOKEN));
+        assertEquals("receptionStatus: receptionNeedsLots", e.getMessage());
+
+        facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER, PurchaseStatus.REGISTERED, PaymentCondition.CASH,
+            ReceptionStatus.PENDING), KEY), TOKEN);
+        facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER, PurchaseStatus.DRAFT, PaymentCondition.CASH,
+            ReceptionStatus.COMPLETE), KEY), TOKEN);
+        verify(service, org.mockito.Mockito.times(2)).create(any(), any(), any());
     }
 
     @Test

@@ -2858,6 +2858,7 @@ export interface components {
             total: string;
             /** @enum {string|null} */
             unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT" | null;
+            lot: string | null;
         };
         CustomerAgingBody: {
             customerId: string;
@@ -3105,6 +3106,7 @@ export interface components {
             total: string;
             /** @enum {string|null} */
             unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT" | null;
+            lot: string | null;
         };
         InvoiceListItemBody: {
             id: string;
@@ -4136,7 +4138,7 @@ export interface components {
             number: string;
             receptionDate: string;
             notes: string | null;
-            lines: components["schemas"]["ReceptionBody.Line"][];
+            lines: components["schemas"]["ReceptionBody.ReceivedLine"][];
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
@@ -4146,6 +4148,13 @@ export interface components {
             productId: string;
             productName: string;
             quantity: string;
+        };
+        "ReceptionBody.ReceivedLine": {
+            productId: string;
+            productName: string;
+            quantity: string;
+            lot: string | null;
+            expiresOn: string | null;
         };
         ReconciliationBody: {
             items: components["schemas"]["ReconciliationBody.Line"][];
@@ -4658,6 +4667,7 @@ export interface components {
             unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT";
             quantity: string;
             received: string;
+            lot: string | null;
         };
         "SubscriptionBodies.Card": {
             brand: string;

@@ -306,7 +306,7 @@ class StockTransferServiceIntegrationTest {
     }
 
     private Map<UUID, BigDecimal> reserve(UUID warehouseId, String quantity) {
-        return reservations.reserve(new StockReservation(10, warehouseId, UUID.randomUUID(), Map.of(laptop, dec(quantity))), false);
+        return StockChecks.byProduct(reservations.reserve(new StockReservation(10, warehouseId, UUID.randomUUID(), Map.of(laptop, dec(quantity))), false));
     }
 
     private static void rejected(String message, Executable attempt) {

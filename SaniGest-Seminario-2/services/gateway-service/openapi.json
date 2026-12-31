@@ -12759,9 +12759,12 @@
           "unit" : {
             "type" : [ "string", "null" ],
             "enum" : [ "UNIT", "BOX", "PACKAGE", "POUND", "KILOGRAM", "LITER", "METER", "SERVICE", "HOUR", "DAY", "MONTH", "PROJECT", null ]
+          },
+          "lot" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "line", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit" ]
+        "required" : [ "line", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot" ]
       },
       "CustomerAgingBody" : {
         "type" : "object",
@@ -13420,9 +13423,12 @@
           "unit" : {
             "type" : [ "string", "null" ],
             "enum" : [ "UNIT", "BOX", "PACKAGE", "POUND", "KILOGRAM", "LITER", "METER", "SERVICE", "HOUR", "DAY", "MONTH", "PROJECT", null ]
+          },
+          "lot" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit" ]
+        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot" ]
       },
       "InvoiceListItemBody" : {
         "type" : "object",
@@ -16232,7 +16238,7 @@
           "lines" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/ReceptionBody.Line"
+              "$ref" : "#/components/schemas/ReceptionBody.ReceivedLine"
             }
           },
           "createdBy" : {
@@ -16262,6 +16268,27 @@
           }
         },
         "required" : [ "productId", "productName", "quantity" ]
+      },
+      "ReceptionBody.ReceivedLine" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "string"
+          },
+          "lot" : {
+            "type" : [ "string", "null" ]
+          },
+          "expiresOn" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "productId", "productName", "quantity", "lot", "expiresOn" ]
       },
       "ReconciliationBody" : {
         "type" : "object",
@@ -17707,9 +17734,12 @@
           },
           "received" : {
             "type" : "string"
+          },
+          "lot" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "productId", "productName", "sku", "unit", "quantity", "received" ]
+        "required" : [ "productId", "productName", "sku", "unit", "quantity", "received", "lot" ]
       },
       "SubscriptionBodies.Card" : {
         "type" : "object",

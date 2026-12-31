@@ -9,6 +9,7 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.config.BusinessCalendar;
+import com.sanigest.purchasing.dtos.CatalogProduct;
 import com.sanigest.purchasing.dtos.CurrentUserIdentity;
 import com.sanigest.purchasing.dtos.ReceptionLineCommand;
 import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
@@ -92,6 +93,21 @@ class ReceptionFacadeTest {
 
         facade.register(command().withWarehouse(ID), TOKEN);
         verify(service).register(eq(command().withWarehouse(ID)), any(), any(), any());
+    }
+
+    @Test
+    void onlyAProductByLotSaysItsLotAndItMust() {
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
+        closedThrough(null);
+        when(products.find(10, ID, TOKEN)).thenReturn(java.util.Optional.of(new CatalogProduct("Leche", true, true, true)));
+        when(products.find(10, WAREHOUSE, TOKEN)).thenReturn(java.util.Optional.of(new CatalogProduct("Papel", true, true)));
+        var command = new RegisterReceptionCommand(10, ID, TODAY, null, List.of(new ReceptionLineCommand(ID, BigDecimal.ONE),
+            new ReceptionLineCommand(ID, BigDecimal.ONE, "MAY", null), new ReceptionLineCommand(WAREHOUSE, BigDecimal.ONE, "MAY", null)),
+            0, ID, null);
+
+        var error = assertThrows(ServiceException.class, () -> facade.register(command, TOKEN));
+        assertEquals("lines[0].lot: lotRequired; lines[2].lot: lotNotTracked", error.getMessage());
+        verify(service, never()).register(any(), any(), any(), any());
     }
 
     @Test
