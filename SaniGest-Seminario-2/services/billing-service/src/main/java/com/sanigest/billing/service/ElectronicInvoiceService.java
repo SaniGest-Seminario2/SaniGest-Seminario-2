@@ -38,7 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ElectronicInvoiceService {
 
-    static final String WAITING = "La DGII no responde. Se reintenta automáticamente";
+    /** Code in place of a message of the DGII, which has not answered: the screens say it in the reader's language. */
+    static final String NOT_RESPONDING = "NOT_RESPONDING";
     /** Longer than the maximum time of a call to the provider. */
     private static final Duration LEASE = Duration.ofMinutes(2);
 
@@ -146,7 +147,7 @@ public class ElectronicInvoiceService {
         }
         long factor = 1L << Math.min(Math.max(row.getAttempts() - 1, 0), 20);
         var wait = initialBackoff.multipliedBy(factor);
-        row.postpone(WAITING, now().plus(wait.compareTo(maxBackoff) > 0 ? maxBackoff : wait));
+        row.postpone(NOT_RESPONDING, now().plus(wait.compareTo(maxBackoff) > 0 ? maxBackoff : wait));
     }
 
     /** PostgreSQL stores microseconds. */

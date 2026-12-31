@@ -2,9 +2,9 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('invoices')
 
-/** Texts billing-service stores in Spanish (`ElectronicInvoiceService` and `SimulatedElectronicInvoiceProvider`). */
+/** The code of `ElectronicInvoiceService` and the answers of the simulated DGII, which writes them in Spanish. */
 const MESSAGES = new Map([
-  ['La DGII no responde. Se reintenta automáticamente', 'electronic_WAITING'],
+  ['NOT_RESPONDING', 'electronic_WAITING'],
   ['El RNC del comprador no está activo en la DGII', 'electronic_BUYER_INACTIVE'],
   ['El rango no está autorizado para la empresa', 'electronic_RANGE_UNAUTHORIZED'],
   ['El correo del comprador no tiene un formato válido', 'electronic_BUYER_EMAIL'],

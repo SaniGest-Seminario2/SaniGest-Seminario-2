@@ -33,7 +33,7 @@ class SupplierFacadeTest {
 
     @Test
     void authorizesSuppliersCreateBeforePersistingWithTheResolvedActor() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
 
         facade.create(cash(10, "4-01-00755-1"), TOKEN);
 
@@ -45,7 +45,7 @@ class SupplierFacadeTest {
 
     @Test
     void deniedActorNeverPersists() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
             .when(permissions).requirePermission(10, "SUPPLIERS_CREATE", TOKEN);
 
@@ -56,7 +56,7 @@ class SupplierFacadeTest {
 
     @Test
     void importAuthorizesOnceAndNormalizesEveryRow() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
 
         facade.importAll(10, List.of(cash(10, "4-01-00755-1"), cash(10, CEDULA)), false, TOKEN);
 
@@ -70,7 +70,7 @@ class SupplierFacadeTest {
             () -> facade.importAll(10, List.of(cash(10, RNC), cash(10, null)), false, TOKEN));
         assertEquals("rows[1].taxId: required", e.getMessage());
 
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
             .when(permissions).requirePermission(10, "SUPPLIERS_CREATE", TOKEN);
         assertThrows(ServiceException.class, () -> facade.importAll(10, List.of(cash(10, RNC)), true, TOKEN));

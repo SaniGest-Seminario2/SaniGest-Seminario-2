@@ -26,6 +26,8 @@ class CompanySettingsValidatorTest {
         assertEquals(Map.of(), errorsOf(defaults));
         assertEquals("18.00", defaults.fiscal().itbisRate().toPlainString());
         assertEquals("Ferretería Sol", defaults.documents().invoiceDisplayName());
+        assertEquals("Gracias por su compra.", defaults.documents().invoiceFooter());
+        assertEquals("Thank you for your purchase.", CompanySettingsValues.defaults("Sun", "US").documents().invoiceFooter());
     }
 
     @ParameterizedTest

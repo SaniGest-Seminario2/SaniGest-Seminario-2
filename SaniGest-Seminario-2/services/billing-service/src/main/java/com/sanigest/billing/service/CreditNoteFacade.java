@@ -54,7 +54,7 @@ public class CreditNoteFacade {
         if (existing.isPresent()) return existing.get();
         var sender = senders.get(command.companyId(), authorization);
         var issuer = sender.issuer(electronic.available());
-        String author = actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName();
+        String author = actor.displayName();
         try {
             return service.create(command, issuer, actor.userId(), author, calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {

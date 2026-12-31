@@ -36,6 +36,7 @@ export default {
   provinceOrState: 'Provincia o estado',
   city: 'Ciudad',
   country: 'País',
+  unknownCountry: 'País no reconocido',
   usualReceipt: 'Comprobante habitual',
   customerType: 'Tipo de cliente',
   companyName: 'Razón social',

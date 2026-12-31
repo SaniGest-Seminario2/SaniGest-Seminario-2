@@ -123,7 +123,7 @@ class VoidedRangeIntegrationTest {
         voidRange("E31", 41, 50);
         sender.sendDue();
         assertEquals(ElectronicStatus.PENDING, only().getStatus());
-        assertEquals(ElectronicInvoiceService.WAITING, only().getMessage());
+        assertEquals(ElectronicInvoiceService.NOT_RESPONDING, only().getMessage());
 
         simulation.set(10, SimulatedResult.REJECTED);
         jdbc.update("UPDATE ncf_voids SET next_attempt_at = now() - interval '1 minute'");

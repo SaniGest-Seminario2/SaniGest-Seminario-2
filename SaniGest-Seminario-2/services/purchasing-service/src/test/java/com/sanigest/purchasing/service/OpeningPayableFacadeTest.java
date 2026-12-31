@@ -38,7 +38,7 @@ class OpeningPayableFacadeTest {
     private final OpeningPayableFacade facade = new OpeningPayableFacade(users, permissions, service, new BusinessCalendar(CLOCK));
 
     private void grant(String... granted) {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         when(permissions.grantedPermissions(eq(10L), anyCollection(), eq(TOKEN))).thenReturn(Set.of(granted));
     }
 

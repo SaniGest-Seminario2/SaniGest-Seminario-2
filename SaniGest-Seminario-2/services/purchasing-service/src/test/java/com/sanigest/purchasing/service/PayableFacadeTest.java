@@ -186,15 +186,4 @@ class PayableFacadeTest {
 
         assertSame(other, facade.register(pay(), TOKEN));
     }
-
-    @Test
-    void anUnknownAuthorNameFallsBackToUsuario() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
-        grant("PAYABLES_MANAGE", "PURCHASES_READ");
-        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
-
-        facade.register(pay(), TOKEN);
-
-        verify(service).register(any(), any(), eq(ACTOR), eq(PayableFacade.UNKNOWN_AUTHOR), any());
-    }
 }

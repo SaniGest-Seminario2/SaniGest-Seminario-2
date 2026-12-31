@@ -17,6 +17,6 @@ describe('toCreateCustomerRequest', () => {
     expect(request.taxId).toBe('00113918205')
     expect(request.email).toBe('ana@example.com')
     expect(request.primaryPhone).toBe('809-555-1234')
-    expect(request.country).toBe('República Dominicana')
+    expect(request.country).toBe('DO')
   })
 })

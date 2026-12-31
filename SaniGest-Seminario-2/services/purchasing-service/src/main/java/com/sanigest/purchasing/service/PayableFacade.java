@@ -40,7 +40,6 @@ import org.springframework.stereotype.Component;
 public class PayableFacade {
 
     static final String DUPLICATE_SUBMISSION = "The payment is already being recorded";
-    static final String UNKNOWN_AUTHOR = "Usuario";
     static final String DENIED = "No permission for this operation";
     private static final String READ = PurchasingPermission.PAYABLES_READ.name();
     private static final String MANAGE = PurchasingPermission.PAYABLES_MANAGE.name();
@@ -105,7 +104,7 @@ public class PayableFacade {
             return existing.get();
         }
         grant.closedMonths().requireOpen("paymentDate", command.paymentDate());
-        String author = actor.displayName() == null ? UNKNOWN_AUTHOR : actor.displayName();
+        String author = actor.displayName();
         try {
             return service.register(command, visible, actor.userId(), author, calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {

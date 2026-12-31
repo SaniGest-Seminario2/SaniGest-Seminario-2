@@ -35,7 +35,7 @@ class ReceivedInvoiceFacadeTest {
     private final ReceivedInvoiceService service = mock(ReceivedInvoiceService.class);
 
     private ReceivedInvoiceFacade facade(ElectronicReception reception) {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, null));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         grant("DGII_MODULES", "PURCHASES_READ", "PURCHASES_CREATE");
         return new ReceivedInvoiceFacade(users, permissions, service, reception, new BusinessCalendar(Clock.systemUTC()));
     }
@@ -46,12 +46,12 @@ class ReceivedInvoiceFacadeTest {
         facade.get(10, ID, TOKEN);
         verify(service).get(10, ID);
         facade.respond(10, ID, "No es mía", TOKEN);
-        verify(service).respond(10, ID, "No es mía", ACTOR, "Usuario");
+        verify(service).respond(10, ID, "No es mía", ACTOR, "Ana");
 
         grant("DGII_MODULES", "PURCHASES_READ");
         assertThrows(ServiceException.class, () -> facade.respond(10, ID, null, TOKEN));
         assertThrows(ServiceException.class, () -> facade.simulate(10, null, SimulatedInvoiceKind.SUPPLIES, TOKEN));
-        verify(service, never()).respond(10, ID, null, ACTOR, "Usuario");
+        verify(service, never()).respond(10, ID, null, ACTOR, "Ana");
         verify(service, never()).receive(anyLong(), any());
     }
 

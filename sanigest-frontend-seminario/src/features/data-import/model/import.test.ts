@@ -65,7 +65,9 @@ describe('customers', () => {
   it('infers the type and restores the zeros Excel strips from the cédula', () => {
     expect(customer({ Nombre: 'Ana', Cédula: '113918205' })).toMatchObject({ request: { customerType: 'INDIVIDUAL', taxId: '00113918205' } })
     expect(customer({ Nombre: 'X SRL', RNC: '401007551' })).toMatchObject({ request: { customerType: 'LEGAL_ENTITY', taxId: '401007551' } })
-    expect(customer({ Nombre: 'Ana' })).toMatchObject({ request: { customerType: 'INDIVIDUAL', country: 'República Dominicana', status: 'ACTIVE' } })
+    expect(customer({ Nombre: 'Ana' })).toMatchObject({ request: { customerType: 'INDIVIDUAL', country: 'DO', status: 'ACTIVE' } })
+    expect(customer({ Nombre: 'Ana', País: 'haiti' })).toMatchObject({ request: { country: 'HT' } })
+    expect(customer({ Nombre: 'Ana', País: 'Rep. Dom.' })).toMatchObject({ errors: { country: 'País no reconocido' } })
   })
 
   it('applies the creation rules', () => {

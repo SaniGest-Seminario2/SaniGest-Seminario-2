@@ -60,7 +60,7 @@ public class ReceptionFacade {
         UUID requested = command.warehouseId() != null ? command.warehouseId()
             : service.warehouseOf(command.companyId(), command.purchaseId()).orElse(null);
         var complete = command.withWarehouse(products.warehouse(command.companyId(), requested, authorization));
-        String author = actor.displayName() == null ? PayableFacade.UNKNOWN_AUTHOR : actor.displayName();
+        String author = actor.displayName();
         try {
             return service.register(complete, actor.userId(), author, calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {

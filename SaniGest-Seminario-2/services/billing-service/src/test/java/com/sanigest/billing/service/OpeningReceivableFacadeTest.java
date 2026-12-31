@@ -39,7 +39,7 @@ class OpeningReceivableFacadeTest {
 
     @BeforeEach
     void defaults() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         when(calendar.today()).thenReturn(TODAY);
     }
 

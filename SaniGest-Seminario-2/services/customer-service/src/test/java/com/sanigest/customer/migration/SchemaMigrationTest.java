@@ -47,10 +47,36 @@ class SchemaMigrationTest {
         startService("existing");
 
         assertEquals(schema("fresh"), schema("existing"));
-        assertEquals(before, rows("existing"));
+        var after = rows("existing");
+        assertEquals(before.stream().map(row -> row.replace("\"República Dominicana\"", "\"DO\"")).toList(), after);
         // Second startup: nothing pending and nothing changes.
         startService("existing");
-        assertEquals(before, rows("existing"));
+        assertEquals(after, rows("existing"));
+    }
+
+    @Test
+    void turnsTheNamesOfTheCountriesIntoCodesInEitherLanguage() throws Exception {
+        execute("existing", new ClassPathResource("db/before-flyway.sql").getContentAsString(StandardCharsets.UTF_8));
+        execute("existing", "UPDATE customers SET country = CASE customer_type WHEN 'INDIVIDUAL' THEN ' haití ' ELSE 'United States' END");
+
+        startService("existing");
+
+        assertEquals(List.of("HT", "US"), jdbc("existing").queryForList("SELECT country FROM customers ORDER BY country", String.class));
+    }
+
+    @Test
+    void doesNotStartWithACountryItDoesNotKnow() throws Exception {
+        execute("existing", new ClassPathResource("db/before-flyway.sql").getContentAsString(StandardCharsets.UTF_8));
+        execute("existing", "UPDATE customers SET country = 'Rep. Dom.' WHERE customer_type = 'INDIVIDUAL'");
+
+        var failure = assertThrows(Exception.class, () -> startService("existing"));
+
+        Throwable cause = failure;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        assertTrue(cause.getMessage().contains("Unknown countries in customers: Rep. Dom."), cause.getMessage());
+        assertEquals(1, jdbc("existing").queryForObject("SELECT count(*) FROM customers WHERE country = 'Rep. Dom.'", Integer.class));
     }
 
     @Test
@@ -89,8 +115,11 @@ class SchemaMigrationTest {
     }
 
     private static List<String> rows(String database) {
-        var source = new DriverManagerDataSource(url(database), POSTGRES.getUsername(), POSTGRES.getPassword());
-        return new JdbcTemplate(source).queryForList("SELECT to_jsonb(c)::text FROM customers c ORDER BY id", String.class);
+        return jdbc(database).queryForList("SELECT to_jsonb(c)::text FROM customers c ORDER BY id", String.class);
+    }
+
+    private static JdbcTemplate jdbc(String database) {
+        return new JdbcTemplate(new DriverManagerDataSource(url(database), POSTGRES.getUsername(), POSTGRES.getPassword()));
     }
 
     private static void execute(String database, String sql) throws Exception {

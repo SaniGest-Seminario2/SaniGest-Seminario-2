@@ -6,7 +6,7 @@ import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { CREDIT_CONTACT_HINT } from '@/shared/forms/fieldSchemas'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { translator } from '@/shared/i18n'
-import { countryOptions, DEFAULT_COUNTRY } from '@/shared/lib/countries'
+import { COUNTRY_OPTIONS, DEFAULT_COUNTRY } from '@/shared/lib/countries'
 import { municipalityOptions, provinceOptions } from '@/shared/lib/dominicanPlaces'
 import { formatTaxId, isValidRnc, isValidTaxId } from '@/shared/lib/dominicanTaxId'
 import { Button, formStyles as form, Panel, SelectField, TextAreaField, TextField } from '@/shared/ui'
@@ -130,8 +130,8 @@ export function CustomerForm({ mode, defaultValues, onSubmit, onCancel, notice }
               <TextField label={t('city')} {...register('municipality')} error={errors.municipality?.message} />
             </>
           )}
-          {/* Without an empty option: the contract uses República Dominicana if the country is not sent. */}
-          <SelectField label={t('country')} required options={countryOptions(defaultValues.country)} {...countryField} error={errors.country?.message} />
+          {/* Without an empty option: the contract uses the Dominican Republic if the country is not sent. */}
+          <SelectField label={t('country')} required options={COUNTRY_OPTIONS} {...countryField} error={errors.country?.message} />
         </div>
 
         <h3>{t('fiscalInfo')}</h3>

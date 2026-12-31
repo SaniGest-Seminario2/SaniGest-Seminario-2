@@ -59,7 +59,7 @@ public class ReceivedInvoiceFacade {
         var actor = currentUser.resolve(authorization);
         require(companyId, PurchasingPermission.PURCHASES_CREATE, authorization);
         return service.respond(companyId, id, rejection, actor.userId(),
-            actor.displayName() == null ? PayableFacade.UNKNOWN_AUTHOR : actor.displayName());
+            actor.displayName());
     }
 
     /**

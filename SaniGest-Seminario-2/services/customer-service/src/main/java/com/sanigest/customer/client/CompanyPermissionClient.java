@@ -36,7 +36,7 @@ public class CompanyPermissionClient {
             response = client.checkPermissions(CheckPermissionsRequest.newBuilder()
                 .setCompanyId(companyId).addPermissions(permission).build(), authorization);
         } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "empresas");
+            throw RemoteErrors.translate(e.getStatus(), "companies");
         }
         boolean granted = response.getAllowed()
             && response.getDecisionsList().stream()

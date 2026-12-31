@@ -220,7 +220,7 @@ class CustomerGatewayControllerTest {
             updated.set(request);
             observer.onNext(CustomerResponse.newBuilder().setCreatedAt(AT).setUpdatedAt(AT).setId(request.getCustomerId())
                 .setCompanyId(request.getCustomer().getCompanyId()).setCustomerType(request.getCustomer().getCustomerType())
-                .setFullName(request.getCustomer().getFullName()).setCountry("República Dominicana")
+                .setFullName(request.getCustomer().getFullName()).setCountry("DO")
                 .setFiscalReceiptType(FiscalReceiptType.FISCAL_RECEIPT_TYPE_FINAL_CONSUMER)
                 .setPaymentTerm(PaymentTerm.PAYMENT_TERM_CASH).setCategory(CustomerCategory.CUSTOMER_CATEGORY_REGULAR)
                 .setStatus(CustomerStatus.CUSTOMER_STATUS_ACTIVE).setCreatedBy(USER)
@@ -241,7 +241,7 @@ class CustomerGatewayControllerTest {
             observer.onNext(CustomerResponse.newBuilder()
                 .setId(CUSTOMER_ID).setCompanyId(request.getCompanyId()).setCustomerType(request.getCustomerType())
                 .setFullName(request.getFullName()).setTaxId("00113918205").setEmail(request.getEmail())
-                .setCountry("República Dominicana").setFiscalReceiptType(type)
+                .setCountry("DO").setFiscalReceiptType(type)
                 .setPaymentTerm(PaymentTerm.PAYMENT_TERM_CASH).setCategory(CustomerCategory.CUSTOMER_CATEGORY_REGULAR)
                 .setStatus(CustomerStatus.CUSTOMER_STATUS_ACTIVE).setCreatedBy(USER)
                 .setCreatedAt(Timestamp.newBuilder().setSeconds(1_797_256_800L))

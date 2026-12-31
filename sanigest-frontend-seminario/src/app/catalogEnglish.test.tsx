@@ -112,7 +112,7 @@ it('the country is shown in English and saved in Spanish', async () => {
   open('/customers/new')
   const country = await main().findByLabelText(/^Country/) as HTMLSelectElement
   expect(country.selectedOptions[0].text).toBe('Dominican Republic')
-  expect(country.value).toBe('República Dominicana')
+  expect(country.value).toBe('DO')
   expect(main().getByLabelText(/^Province/).tagName).toBe('SELECT')
 })
 
@@ -127,7 +127,7 @@ it('a file in Spanish or in English yields the same data', () => {
     { 'Nombre o razón social': 'Ana SRL', 'Tipo de cliente': 'Persona jurídica', RNC: '401-00755-1', Teléfono: '809-555-1234', País: 'República Dominicana', 'Comprobante habitual': 'Crédito fiscal', 'Condición de pago': 'Ambas', Categoría: 'Mayorista', Estado: 'Inactivo' },
     { 'Name or company name': 'Ana SRL', 'Customer type': 'Company', 'Tax ID': '401-00755-1', Phone: '809-555-1234', Country: 'Dominican Republic', 'Usual tax receipt': 'Tax credit', 'Payment terms': 'Both', Category: 'Wholesale', Status: 'Inactive' },
   ] as Record<string, string>[]).map((cells) => customerImport.parse(read(CUSTOMER_COLUMNS, cells)))
-  expect(customers[0]).toMatchObject({ request: { customerType: 'LEGAL_ENTITY', fiscalReceiptType: 'TAX_CREDIT', paymentTerm: 'BOTH', category: 'WHOLESALE', status: 'INACTIVE', country: 'República Dominicana' } })
+  expect(customers[0]).toMatchObject({ request: { customerType: 'LEGAL_ENTITY', fiscalReceiptType: 'TAX_CREDIT', paymentTerm: 'BOTH', category: 'WHOLESALE', status: 'INACTIVE', country: 'DO' } })
   expect(customers[1]).toEqual(customers[0])
 
   const suppliers = ([

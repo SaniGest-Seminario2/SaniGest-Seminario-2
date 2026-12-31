@@ -39,7 +39,7 @@ public class ReminderDirectoryClient {
             return sender.getAllowed() ? Optional.of(new InvoiceSender(sender.getDisplayName(), blankToNull(sender.getEmail()),
                 false, null, blankToNull(sender.getTaxId()), false)) : Optional.empty();
         } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "empresas");
+            throw RemoteErrors.translate(e.getStatus(), "companies");
         }
     }
 

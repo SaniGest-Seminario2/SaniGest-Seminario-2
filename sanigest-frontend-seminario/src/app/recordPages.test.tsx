@@ -392,7 +392,7 @@ describe('customers: detail page tabs', () => {
     setup(path)
     server.use(http.get(apiUrl(`/companies/1/customers/${CUSTOMER_ID(0)}`), () => ok({
       id: CUSTOMER_ID(0), companyId: 1, customerType: 'LEGAL_ENTITY', fullName: 'Comercial Duarte SRL', taxId: '130000002',
-      country: 'República Dominicana', fiscalReceiptType: 'TAX_CREDIT', paymentTerm: 'CREDIT', category: 'REGULAR',
+      country: 'DO', fiscalReceiptType: 'TAX_CREDIT', paymentTerm: 'CREDIT', category: 'REGULAR',
       status: 'ACTIVE', createdBy: 'u1', createdAt: '2026-12-14T14:00:00Z', updatedAt: '2026-12-14T14:00:00Z',
     })))
     expect(await screen.findByRole('heading', { level: 2, name: 'Comercial Duarte SRL' })).toBeTruthy()

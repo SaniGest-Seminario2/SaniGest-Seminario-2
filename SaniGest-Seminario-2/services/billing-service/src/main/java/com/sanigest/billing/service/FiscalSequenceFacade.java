@@ -111,7 +111,7 @@ public class FiscalSequenceFacade {
         }
         String issuer = electronicSeries ? senders.get(companyId, authorization).taxId() : null;
         voids.create(companyId, series, from, to, text, voidType, issuer, actor.userId(),
-            actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName());
+            actor.displayName());
         return view(companyId);
     }
 

@@ -66,7 +66,8 @@ public class Customer {
     @Column(length = 100)
     private String municipality;
 
-    @Column(nullable = false, length = 100)
+    /** ISO 3166-1 alpha-2. */
+    @Column(nullable = false, length = 2)
     private String country;
 
     @Enumerated(EnumType.STRING)

@@ -133,6 +133,6 @@ public class CashSessionFacade {
     }
 
     private static String name(CurrentUserIdentity actor) {
-        return actor.displayName() == null ? ReceivableFacade.UNKNOWN_AUTHOR : actor.displayName();
+        return actor.displayName();
     }
 }

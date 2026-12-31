@@ -5,16 +5,13 @@ import java.util.UUID;
 
 /**
  * Internal UUID (User Service) of the authenticated user. It is not Keycloak's {@code sub}. It is not persisted as
- * such. {@code displayName} (first and last name) is stored as a collection's visible author; it may be {@code null} (a
- * cache entry from before this field).
+ * such. {@code displayName} (first and last name, or the email of who has no name) is stored as
+ * a collection's visible author.
  */
 public record CurrentUserIdentity(UUID userId, String displayName) {
 
     public CurrentUserIdentity {
         Objects.requireNonNull(userId, "userId");
-    }
-
-    public CurrentUserIdentity(UUID userId) {
-        this(userId, null);
+        Objects.requireNonNull(displayName, "displayName");
     }
 }

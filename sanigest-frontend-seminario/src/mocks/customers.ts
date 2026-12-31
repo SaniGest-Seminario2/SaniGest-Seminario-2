@@ -34,7 +34,7 @@ const DAY_MS = 86_400_000
 
 const EMPTY_CUSTOMER: Editable = {
   customerType: 'INDIVIDUAL', fullName: '', taxId: null, primaryPhone: null, email: null, secondaryPhone: null,
-  address: null, province: null, municipality: null, country: 'República Dominicana', fiscalReceiptType: 'FINAL_CONSUMER',
+  address: null, province: null, municipality: null, country: 'DO', fiscalReceiptType: 'FINAL_CONSUMER',
   paymentTerm: 'CASH', category: 'REGULAR', status: 'ACTIVE', notes: null,
 }
 

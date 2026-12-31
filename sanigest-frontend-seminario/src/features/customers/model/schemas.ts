@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { CREDIT_CONTACT_REQUIRED, maxLengthMessage as max, optionalEmail, optionalPhone, optionalText, REQUIRED, RNC_MESSAGE, TAX_ID_MESSAGE } from '@/shared/forms/fieldSchemas'
 import { translator } from '@/shared/i18n'
-import { DEFAULT_COUNTRY } from '@/shared/lib/countries'
+import { DEFAULT_COUNTRY, isCountry } from '@/shared/lib/countries'
 import { isValidRnc, isValidTaxId, normalizeTaxId } from '@/shared/lib/dominicanTaxId'
 import {
   FISCAL_RECEIPT_SERIES, TAX_ID_REQUIRED, type CustomerCategory, type CustomerStatus, type CustomerType,
@@ -28,7 +28,7 @@ export const customerSchema = z.object({
   address: optionalText(300),
   province: optionalText(100),
   municipality: optionalText(100),
-  country: optionalText(100),
+  country: z.string().trim().refine((code) => code === '' || isCountry(code), t('unknownCountry')),
   fiscalReceiptType: z.enum(FISCAL_RECEIPT_TYPES, { error: REQUIRED }),
   paymentTerm: z.enum(PAYMENT_TERMS, { error: REQUIRED }),
   category: z.enum(CATEGORIES, { error: REQUIRED }),

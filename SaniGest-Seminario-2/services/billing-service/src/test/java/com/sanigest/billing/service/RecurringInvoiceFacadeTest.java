@@ -47,7 +47,7 @@ class RecurringInvoiceFacadeTest {
 
     @BeforeEach
     void defaults() {
-        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         when(calendar.today()).thenReturn(ISSUE_DATE);
         when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.of(WITH_TAX_ID));

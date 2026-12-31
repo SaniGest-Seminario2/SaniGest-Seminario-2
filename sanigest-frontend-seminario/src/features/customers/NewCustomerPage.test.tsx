@@ -18,7 +18,7 @@ afterAll(() => server.close())
 const customer = {
   id: 'c1', companyId: 1, customerType: 'INDIVIDUAL', fullName: 'Ana Pérez', taxId: '00113918205', primaryPhone: null,
   email: 'ana@example.com', secondaryPhone: null, address: null, province: null, municipality: null,
-  country: 'República Dominicana', fiscalReceiptType: 'TAX_CREDIT', paymentTerm: 'CASH', category: 'REGULAR',
+  country: 'DO', fiscalReceiptType: 'TAX_CREDIT', paymentTerm: 'CASH', category: 'REGULAR',
   status: 'ACTIVE', notes: null, createdBy: 'u1', createdAt: null, updatedAt: null,
 }
 
@@ -57,7 +57,7 @@ describe('NewCustomerPage', () => {
     expect(field(/^RNC/)).toBeTruthy()
     expect(screen.queryByLabelText(/Nombre comercial|Límite de crédito|Plazo de pago/)).toBeNull()
     expect(field(/Teléfono alternativo/)).toBeTruthy()
-    expect(field(/País/).value).toBe('República Dominicana')
+    expect(field(/País/).value).toBe('DO')
   })
 
   it('the municipality comes from the province; in another country they are typed in', async () => {
@@ -113,7 +113,7 @@ describe('NewCustomerPage', () => {
     expect(await screen.findByText('Cliente registrado correctamente')).toBeTruthy()
     expect(state.bodies[0]).toEqual({
       customerType: 'INDIVIDUAL', fullName: 'Ana Pérez', taxId: '00113918205', email: 'ana@example.com',
-      country: 'República Dominicana', fiscalReceiptType: 'TAX_CREDIT', paymentTerm: 'CASH', category: 'REGULAR', status: 'ACTIVE',
+      country: 'DO', fiscalReceiptType: 'TAX_CREDIT', paymentTerm: 'CASH', category: 'REGULAR', status: 'ACTIVE',
     })
     expect(screen.getByText('001-1391820-5')).toBeTruthy()
     expect(screen.getByText('Crédito fiscal')).toBeTruthy()

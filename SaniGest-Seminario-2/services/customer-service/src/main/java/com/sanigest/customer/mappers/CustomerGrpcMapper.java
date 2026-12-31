@@ -38,6 +38,7 @@ import jakarta.validation.Validator;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -53,6 +54,8 @@ import static com.sanigest.customer.utils.Texts.blankToNull;
 @Component
 public class CustomerGrpcMapper {
 
+    private static final Set<String> COUNTRIES = Set.of(Locale.getISOCountries());
+
     private final Validator validator;
 
     public CustomerGrpcMapper(Validator validator) {
@@ -63,6 +66,7 @@ public class CustomerGrpcMapper {
     public CreateCustomerCommand toCommand(CreateCustomerRequest request) {
         var errors = new ValidationErrors();
         String country = blankToNull(request.getCountry());
+        if (country != null && !COUNTRIES.contains(country)) errors.reject("country", "valueNotAllowed");
         var command = new CreateCustomerCommand(
             request.getCompanyId(),
             toDomain(CustomerType.class, request.getCustomerType(), "CUSTOMER_TYPE_", null, "customerType", errors),
