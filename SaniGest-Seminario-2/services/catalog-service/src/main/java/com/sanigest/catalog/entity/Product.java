@@ -85,6 +85,9 @@ public class Product {
     @Column(nullable = false, length = 10)
     private ProductTracking tracking = ProductTracking.NONE;
 
+    @Column(name = "warranty_months")
+    private Integer warrantyMonths;
+
     @Column(name = "current_stock", precision = 16, scale = 4)
     private BigDecimal currentStock;
 
@@ -176,6 +179,7 @@ public class Product {
         trackInventory = values.trackInventory();
         if (!trackInventory) tracking = ProductTracking.NONE;
         else if (values.tracking() != null) tracking = values.tracking();
+        warrantyMonths = tracking == ProductTracking.SERIAL ? values.warrantyMonths() : null;
         // Turning tracking on starts at 0; turning it off (only without stock) leaves it with none.
         if (!trackInventory) currentStock = null;
         else if (currentStock == null) currentStock = BigDecimal.ZERO;
@@ -225,6 +229,8 @@ public class Product {
     public boolean isTaxExempt() { return Boolean.TRUE.equals(taxExempt); }
     public boolean isTrackInventory() { return trackInventory; }
     public ProductTracking getTracking() { return tracking; }
+    /** {@code null} without a warranty. */
+    public Integer getWarrantyMonths() { return warrantyMonths; }
     public BigDecimal getCurrentStock() { return currentStock; }
     /** Zero in one just created. */
     public BigDecimal getInTransit() { return inTransit == null ? BigDecimal.ZERO : inTransit; }

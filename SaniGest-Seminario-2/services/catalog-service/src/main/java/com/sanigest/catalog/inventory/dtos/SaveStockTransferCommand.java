@@ -10,8 +10,15 @@ public record SaveStockTransferCommand(long companyId, UUID fromWarehouseId, UUI
     public static final int MAX_NOTES = 500;
     public static final int MAX_LINES = 200;
 
-    /** @param lot where all of the quantity comes from; {@code null}: what expires first */
-    public record Line(UUID productId, BigDecimal quantity, String lot) {
+    /**
+     * @param lot     where all of the quantity comes from; {@code null}: what expires first
+     * @param serials one for each unit, if the product has serial numbers
+     */
+    public record Line(UUID productId, BigDecimal quantity, String lot, List<String> serials) {
+
+        public Line(UUID productId, BigDecimal quantity, String lot) {
+            this(productId, quantity, lot, List.of());
+        }
 
         public Line(UUID productId, BigDecimal quantity) {
             this(productId, quantity, null);

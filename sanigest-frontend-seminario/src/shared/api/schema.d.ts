@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/inventory/serials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StockSerial.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/inventory/transfers": {
         parameters: {
             query?: never;
@@ -2860,6 +2876,7 @@ export interface components {
             /** @enum {string|null} */
             unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT" | null;
             lot: string | null;
+            serials: string[];
         };
         CustomerAgingBody: {
             customerId: string;
@@ -3108,6 +3125,7 @@ export interface components {
             /** @enum {string|null} */
             unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT" | null;
             lot: string | null;
+            serials: string[];
         };
         InvoiceListItemBody: {
             id: string;
@@ -3557,6 +3575,17 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        "PageBody.StockSerialBody": {
+            items: components["schemas"]["StockSerialBody"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         "PageBody.StockTransferBody": {
             items: components["schemas"]["StockTransferBody"][];
             /** Format: int32 */
@@ -3778,7 +3807,9 @@ export interface components {
             taxExempt: boolean;
             trackInventory: boolean;
             /** @enum {string} */
-            tracking: "NONE" | "LOT";
+            tracking: "NONE" | "LOT" | "SERIAL";
+            /** Format: int32 */
+            warrantyMonths: number | null;
             minStock: string | null;
             maxStock: string | null;
             location: string | null;
@@ -4149,6 +4180,7 @@ export interface components {
             productId: string;
             productName: string;
             quantity: string;
+            serials: string[];
         };
         "ReceptionBody.ReceivedLine": {
             productId: string;
@@ -4156,6 +4188,7 @@ export interface components {
             quantity: string;
             lot: string | null;
             expiresOn: string | null;
+            serials: string[];
         };
         ReconciliationBody: {
             items: components["schemas"]["ReconciliationBody.Line"][];
@@ -4579,7 +4612,7 @@ export interface components {
             /** @enum {string} */
             unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT";
             /** @enum {string} */
-            tracking: "NONE" | "LOT";
+            tracking: "NONE" | "LOT" | "SERIAL";
             warehouseId: string;
             onHand: string;
             reserved: string;
@@ -4640,6 +4673,21 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        StockSerialBody: {
+            productId: string;
+            productName: string;
+            sku: string;
+            serial: string;
+            /** @enum {string} */
+            status: "IN_STOCK" | "SOLD" | "RETURNED_TO_SUPPLIER" | "LOST";
+            warehouseId: string | null;
+            purchaseId: string | null;
+            purchaseNumber: string | null;
+            saleId: string | null;
+            saleNumber: string | null;
+            customerId: string | null;
+            warrantyUntil: string | null;
+        };
         StockTransferBody: {
             id: string;
             number: string;
@@ -4671,6 +4719,8 @@ export interface components {
             quantity: string;
             received: string;
             lot: string | null;
+            serials: string[];
+            receivedSerials: string[];
         };
         "SubscriptionBodies.Card": {
             brand: string;
@@ -6153,6 +6203,49 @@ export interface operations {
                         success: true;
                         message: string;
                         data: components["schemas"]["StockRevaluationBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "StockSerial.list": {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                productId?: string;
+                query?: string;
+                status?: string;
+                page?: string;
+                size?: string;
+            };
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["PageBody.StockSerialBody"];
                     };
                 };
             };

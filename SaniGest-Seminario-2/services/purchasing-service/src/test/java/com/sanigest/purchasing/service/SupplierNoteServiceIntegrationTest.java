@@ -14,6 +14,7 @@ import com.sanigest.purchasing.dtos.CashPayment;
 import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
 import com.sanigest.purchasing.dtos.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
 import com.sanigest.purchasing.entity.AddedTaxes;
@@ -26,6 +27,7 @@ import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
 import com.sanigest.purchasing.enums.SupplierNoteKind;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierNoteRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
@@ -65,6 +67,8 @@ class SupplierNoteServiceIntegrationTest {
     @Autowired private PurchaseService purchases;
     @Autowired private PayableService payables;
     @Autowired private SupplierNoteService service;
+    @Autowired private ReceptionService receptions;
+    @Autowired private PurchaseReceptionRepository receptionRepository;
     @Autowired private SupplierNoteRepository repository;
     @Autowired private PurchaseRepository purchaseRepository;
     @Autowired private SupplierPaymentRepository paymentRepository;
@@ -80,14 +84,16 @@ class SupplierNoteServiceIntegrationTest {
             ACTOR)).getId();
     }
 
-    /** Notes and payments have an FK to purchases: they are deleted before them, and also at the end. */
+    /** Notes, payments and receptions have an FK to purchases: they are deleted before them, and also at the end. */
     @AfterEach
     void reset() {
         repository.deleteAll();
+        receptionRepository.deleteAll();
         paymentRepository.deleteAll();
         purchaseRepository.deleteAll();
         suppliers.deleteAll();
-        for (String table : List.of("purchase_sequences", "supplier_payment_sequences", "supplier_note_sequences")) {
+        for (String table : List.of("purchase_sequences", "supplier_payment_sequences", "supplier_note_sequences",
+                "purchase_reception_sequences")) {
             jdbc.update("DELETE FROM " + table);
         }
         jdbc.update("TRUNCATE outbox_events");
@@ -246,6 +252,37 @@ class SupplierNoteServiceIntegrationTest {
         assertEquals("returned[0].productId: supplierNoteNotReceived", rejected(note(purchase,
             SupplierNoteKind.CREDIT, "B0400000002", "10.00", "1.80", NO_MONEY,
             new ReceptionLineCommand(UUID.randomUUID(), BigDecimal.ONE))));
+    }
+
+    @Test
+    void theSerialsReturnedAreThoseReceivedAndOnlyOnce() {
+        var purchase = create(purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT, ReceptionStatus.PENDING));
+        receptions.register(new RegisterReceptionCommand(10, purchase.getId(), DATE.plusDays(1), null,
+            List.of(serials("2", "S1", "S2")), purchase.getVersion(), UUID.randomUUID(), null), ACTOR, "Luis", DATE.plusDays(1));
+        assertEquals(List.of("S1", "S2"), service.list(10, purchase.getId()).returnable().getFirst().serials());
+
+        assertEquals("returned[0].serials: serialsMustMatch(quantity=1)", rejectedReturn(purchase, serials("1")));
+        assertEquals("returned[0].serials: serialNotInDocument(serial=S9)", rejectedReturn(purchase, serials("1", "S9")));
+        jdbc.update("TRUNCATE outbox_events");
+        var note = register(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "50.00", "9.00", NO_MONEY, serials("1", "S1"))
+            .withStock(PRODUCT, false));
+
+        assertEquals(List.of("S1"), note.getReturned().getFirst().getSerials());
+        assertEquals(List.of("S1"), events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).getFirst()
+            .lines().getFirst().lots().stream().map(StockMovementEvent.Lot::lot).toList());
+        assertEquals(List.of("S2"), service.list(10, purchase.getId()).returnable().getFirst().serials());
+        assertEquals("returned[0].serials: serialNotInDocument(serial=S1)", rejectedReturn(purchase, serials("1", "S1")));
+
+        var plain = registered(PaymentCondition.CREDIT);
+        assertEquals("returned[0].serials: serialNotTracked", rejectedReturn(plain, serials("1", "S1")));
+    }
+
+    private String rejectedReturn(Purchase purchase, ReceptionLineCommand returned) {
+        return rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000009", "10.00", "1.80", NO_MONEY, returned));
+    }
+
+    private static ReceptionLineCommand serials(String quantity, String... serials) {
+        return new ReceptionLineCommand(PRODUCT, new BigDecimal(quantity), null, null, List.of(serials));
     }
 
     @Test

@@ -59,7 +59,8 @@ public record CreditNoteBody(
         String itbis,
         String total,
         @Values(of = ProductUnit.class) @Nullable String unit,
-        @Nullable String lot
+        @Nullable String lot,
+        List<String> serials
     ) {}
 
     /** No fiscal data. */

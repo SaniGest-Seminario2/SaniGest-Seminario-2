@@ -6,6 +6,8 @@ import com.sanigest.catalog.enums.ProductTracking;
 import com.sanigest.catalog.enums.ProductType;
 import com.sanigest.catalog.enums.ProductUnit;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -80,8 +82,15 @@ public record CreateProductCommand(
     boolean availableForPurchase,
 
     /** Where {@code initialStock} enters; {@code null}: the default one. Only on creation. */
-    UUID warehouseId
+    UUID warehouseId,
+
+    /** Given to the customer from the date of the invoice; {@code null}: none. Only with {@link ProductTracking#SERIAL}. */
+    @Min(value = 1, message = "between(min=1|max=" + MAX_WARRANTY + ")")
+    @Max(value = MAX_WARRANTY, message = "between(min=1|max=" + MAX_WARRANTY + ")")
+    Integer warrantyMonths
 ) {
+    public static final int MAX_WARRANTY = 120;
+
     /** No prices or costs: an accidental log must not reveal them. */
     @Override
     public String toString() {

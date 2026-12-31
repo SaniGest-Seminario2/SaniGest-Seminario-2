@@ -74,6 +74,14 @@ import com.sanigest.validation.Languages;
 import com.sanigest.validation.ValidationErrors;
 
 import com.google.protobuf.ByteString;
+import com.sanigest.catalog.inventory.dtos.StockSerial;
+import com.sanigest.catalog.inventory.dtos.StockSerialQuery;
+import com.sanigest.contract.catalog.v1.FindStockedSerialsResponse;
+import com.sanigest.contract.catalog.v1.ListStockSerialsRequest;
+import com.sanigest.contract.catalog.v1.ListStockSerialsResponse;
+import com.sanigest.contract.catalog.v1.SerialStatus;
+import com.sanigest.contract.catalog.v1.StockedSerial;
+import com.sanigest.validation.SerialNumbers;
 
 import jakarta.validation.Validator;
 
@@ -84,6 +92,8 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -109,7 +119,7 @@ public class InventoryGrpcMapper {
     }
 
     /** An id that is not a UUID does not identify any item: NOT_FOUND, like any other nonexistent one. */
-    private static UUID productId(String value) {
+    public static UUID productId(String value) {
         UUID id = parseUuid(value);
         if (id == null) {
             throw new ServiceException(ErrorCode.NOT_FOUND, ProductService.NOT_FOUND);
@@ -454,6 +464,47 @@ public class InventoryGrpcMapper {
     public ListStockLevelsResponse toLevelsResponse(PageResult<StockLevel> page) {
         return ListStockLevelsResponse.newBuilder().addAllLevels(page.items().stream().map(this::toResponse).toList())
             .setPage(pageInfo(page)).build();
+    }
+
+    public List<String> toSerials(List<String> values) {
+        var errors = new ValidationErrors();
+        var serials = SerialNumbers.parse(values, "serials", errors);
+        throwIfAny(errors);
+        return serials;
+    }
+
+    public FindStockedSerialsResponse toStockedResponse(Map<String, Optional<UUID>> stocked) {
+        var response = FindStockedSerialsResponse.newBuilder();
+        stocked.forEach((serial, warehouseId) -> response.addSerials(StockedSerial.newBuilder().setSerial(serial)
+            .setWarehouseId(warehouseId.map(UUID::toString).orElse(""))));
+        return response.build();
+    }
+
+    public StockSerialQuery toQuery(ListStockSerialsRequest request) {
+        var errors = new ValidationErrors();
+        var query = new StockSerialQuery(request.getCompanyId(), optionalUuid(request.getWarehouseId(), "warehouseId", errors),
+            optionalUuid(request.getProductId(), "productId", errors),
+            toDomain(com.sanigest.catalog.inventory.enums.SerialStatus.class, request.getStatus(), "SERIAL_STATUS_", null, "status", errors),
+            request.getQuery().strip(), request.getPage(), request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
+        errors.validate(validator, query);
+        throwIfAny(errors);
+        return query;
+    }
+
+    public ListStockSerialsResponse toSerialsResponse(PageResult<StockSerial> page) {
+        return ListStockSerialsResponse.newBuilder()
+            .addAllSerials(page.items().stream().map(InventoryGrpcMapper::serial).toList()).setPage(pageInfo(page)).build();
+    }
+
+    private static com.sanigest.contract.catalog.v1.StockSerial serial(StockSerial s) {
+        var serial = com.sanigest.contract.catalog.v1.StockSerial.newBuilder().setProductId(s.productId().toString())
+            .setProductName(s.productName()).setSku(s.sku()).setSerial(s.serial())
+            .setStatus(SerialStatus.valueOf("SERIAL_STATUS_" + s.status().name()))
+            .setWarehouseId(s.warehouseId() == null ? "" : s.warehouseId().toString())
+            .setCustomerId(s.customerId() == null ? "" : s.customerId().toString()).setWarrantyUntil(isoDate(s.warrantyUntil()));
+        if (s.purchase() != null) serial.setPurchaseId(s.purchase().id().toString()).setPurchaseNumber(orEmpty(s.purchase().number()));
+        if (s.sale() != null) serial.setSaleId(s.sale().id().toString()).setSaleNumber(orEmpty(s.sale().number()));
+        return serial.build();
     }
 
     public StockLotQuery toQuery(ListStockLotsRequest request) {

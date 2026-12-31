@@ -90,8 +90,10 @@ public class PurchaseStockOutbox {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
             var lots = product.getValue().stream().filter(line -> line.getLot() != null)
                 .map(line -> new Lot(line.getLot(), line.getExpiresOn(), line.getQuantity())).toList();
-            return new Line(product.getKey(), quantity, reception.getWarehouseId(),
+            var serials = product.getValue().stream().flatMap(line -> line.getSerials().stream()).toList();
+            var moved = new Line(product.getKey(), quantity, reception.getWarehouseId(),
                 cost(products.get(product.getKey()), costs, quantity), lots);
+            return serials.isEmpty() ? moved : moved.ofSerials(serials);
         }).toList();
         append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
             reception.getId(), reception.getNumber(), Direction.IN, lines).datedOn(reception.getReceptionDate()));
@@ -104,7 +106,7 @@ public class PurchaseStockOutbox {
     /** Stock going out for what was returned to the supplier with {@code note}. Call within its transaction. */
     public void returned(Purchase purchase, SupplierNote note, boolean allowNegative) {
         List<Line> lines = note.getReturned().stream()
-            .map(line -> new Line(line.getProductId(), line.getQuantity(), note.getWarehouseId()))
+            .map(line -> new Line(line.getProductId(), line.getQuantity(), note.getWarehouseId()).ofSerials(line.getSerials()))
             .toList();
         append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
             note.getId(), note.getNumber(), Direction.OUT, lines).datedOn(note.getNoteDate())

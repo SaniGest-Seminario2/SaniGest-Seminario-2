@@ -5,5 +5,7 @@ public enum ProductTracking {
     /** They are all the same. */
     NONE,
     /** By lot, each one with its expiry date. */
-    LOT
+    LOT,
+    /** One by one, each with its serial number. */
+    SERIAL
 }

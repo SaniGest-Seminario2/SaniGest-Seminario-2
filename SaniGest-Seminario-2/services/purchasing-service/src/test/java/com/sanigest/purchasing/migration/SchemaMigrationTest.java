@@ -100,7 +100,7 @@ class SchemaMigrationTest {
                 String.class));
         }
         return rows.stream().map(row -> row.replace("\"warehouse_id\": null, ", "").replace("\"lot\": null, ", "")
-            .replace("\"expires_on\": null, ", "")).toList();
+            .replace("\"expires_on\": null, ", "").replace("\"serials\": [], ", "")).toList();
     }
 
     private static void execute(String database, String sql) throws Exception {

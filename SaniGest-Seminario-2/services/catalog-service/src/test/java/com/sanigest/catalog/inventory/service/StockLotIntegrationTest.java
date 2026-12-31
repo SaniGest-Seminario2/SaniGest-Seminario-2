@@ -143,7 +143,7 @@ class StockLotIntegrationTest {
     void aProductByLotNeverGoesBelowZero() {
         movements.apply(new StockMovementEvent(UUID.randomUUID(), StockMovementEvent.EVENT_TYPE, 1, Instant.now(), 10,
             new Source(SourceType.SALES_INVOICE, UUID.randomUUID(), "FAC-1"), Direction.OUT, List.of(new StockMovementEvent.Line(milk, dec("20"), a)),
-            true, null, null, null));
+            true, null, null, null, null));
         assertEquals("", stock(a));
         assertEquals("5", jdbc.queryForObject("SELECT trim_scale(missing)::text FROM stock_movements WHERE kind = 'SALE'", String.class));
     }
@@ -332,7 +332,7 @@ class StockLotIntegrationTest {
 
     private StockMovementEvent movement(SourceType type, Direction direction, UUID document, UUID eventId, StockMovementEvent.Line line) {
         return new StockMovementEvent(eventId, StockMovementEvent.EVENT_TYPE, StockMovementEvent.EVENT_VERSION, Instant.now(), 10,
-            new Source(type, document, "DOC-1"), direction, List.of(line), false, null, null, null);
+            new Source(type, document, "DOC-1"), direction, List.of(line), false, null, null, null, null);
     }
 
     private List<StockShortage> reserve(UUID id, String quantity, LotQuantity... chosen) {

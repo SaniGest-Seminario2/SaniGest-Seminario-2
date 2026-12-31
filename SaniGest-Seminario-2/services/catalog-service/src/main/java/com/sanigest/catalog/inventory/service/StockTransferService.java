@@ -13,11 +13,13 @@ import com.sanigest.catalog.inventory.enums.StockTransferStatus;
 import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.inventory.repository.StockLots;
+import com.sanigest.catalog.inventory.repository.StockSerials;
 import com.sanigest.catalog.inventory.repository.StockTransfers;
 import com.sanigest.catalog.inventory.repository.Warehouses;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -25,8 +27,10 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.IntStream;
@@ -55,6 +59,7 @@ public class StockTransferService {
     static final String SAME_WAREHOUSE = "transferSameWarehouse";
     static final String INACTIVE = "warehouseInactive";
     static final String LOT_EXPIRED = "lotExpired";
+    static final String SERIAL_NOT_TRACKED = "serialNotTracked";
     static final String NOT_IN_TRANSFER = "transferWithoutProduct";
 
     private final StockTransfers transfers;
@@ -63,17 +68,19 @@ public class StockTransferService {
     private final StockLevels levels;
     private final StockLedger ledger;
     private final StockLots lots;
+    private final StockSerials serials;
     private final StockReservationService reservations;
     private final StockAdjustmentService adjustments;
 
     public StockTransferService(StockTransfers transfers, ProductRepository products, Warehouses warehouses, StockLevels levels,
-            StockLedger ledger, StockLots lots, StockReservationService reservations, StockAdjustmentService adjustments) {
+            StockLedger ledger, StockLots lots, StockSerials serials, StockReservationService reservations, StockAdjustmentService adjustments) {
         this.transfers = transfers;
         this.products = products;
         this.warehouses = warehouses;
         this.levels = levels;
         this.ledger = ledger;
         this.lots = lots;
+        this.serials = serials;
         this.reservations = reservations;
         this.adjustments = adjustments;
     }
@@ -134,7 +141,11 @@ public class StockTransferService {
                     return;
                 }
                 onHand[i] = stock.get();
-                if (!checkLot(line.productId(), line.lot(), i, errors)) return;
+                if (!checkLot(line.productId(), line.lot(), line.serials(), i, errors)) return;
+                if (serials.tracks(line.productId())) {
+                    checkSerials(transfer, line, i, now, errors);
+                    return;
+                }
                 BigDecimal available;
                 if (line.lot() == null) {
                     available = reservations.available(line.productId(), transfer.fromWarehouseId(), stock.get(), utc(now));
@@ -154,7 +165,7 @@ public class StockTransferService {
             for (int i = 0; i < onHand.length; i++) {
                 var line = lines.get(i);
                 move(transfer, line.productId(), transfer.fromWarehouseId(), StockMovementKind.TRANSFER_OUT, line.quantity().negate(),
-                    onHand[i], line.lot() == null ? List.of() : List.of(new LotQuantity(line.lot(), line.quantity())), now);
+                    onHand[i], line.lot() == null ? units(line.serials()) : List.of(new LotQuantity(line.lot(), line.quantity())), now);
             }
             transfers.sent(transfer.id(), actorId, utc(now));
         });
@@ -165,20 +176,24 @@ public class StockTransferService {
     public StockTransfer receive(StockTransferAction action, List<SaveStockTransferCommand.Line> arrived, UUID actorId) {
         return act(action, "RECEIVE", actorId, StockTransferStatus.IN_TRANSIT, NOT_IN_TRANSIT, (transfer, now) -> {
             var errors = new ValidationErrors();
+            var came = new ArrayList<List<String>>();
             for (int i = 0; i < arrived.size(); i++) {
+                came.add(arrived.get(i).serials());
                 UUID productId = arrived.get(i).productId();
                 var line = transfer.lines().stream().filter(l -> l.productId().equals(productId)).findFirst();
                 if (line.isEmpty()) {
                     errors.reject("lines[" + i + "].productId", NOT_IN_TRANSFER);
                 } else if (arrived.get(i).quantity().compareTo(line.get().pending()) > 0) {
                     errors.reject("lines[" + i + "].quantity", "transferNotPending(pending=" + plain(line.get().pending()) + ")");
+                } else {
+                    came.set(i, arrived(line.get(), arrived.get(i), i, errors));
                 }
             }
             throwIfAny(errors);
             byProduct(arrived, SaveStockTransferCommand.Line::productId).forEach(i -> {
                 var line = arrived.get(i);
-                enter(transfer, line.productId(), transfer.toWarehouseId(), line.quantity(), now);
-                transfers.arrived(transfer.id(), line.productId(), line.quantity());
+                enter(transfer, line.productId(), transfer.toWarehouseId(), line.quantity(), units(came.get(i)), now);
+                transfers.arrived(transfer.id(), line.productId(), line.quantity(), came.get(i));
             });
             transfers.received(transfer.id(), utc(now));
         });
@@ -192,7 +207,8 @@ public class StockTransferService {
                 .sorted(Comparator.comparing(StockTransfer.Line::productId)).toList();
             // They come back in the lots in which they left, and are lost from them.
             var returned = missing.stream()
-                .map(line -> enter(transfer, line.productId(), transfer.fromWarehouseId(), line.pending(), now)).toList();
+                .map(line -> enter(transfer, line.productId(), transfer.fromWarehouseId(), line.pending(), units(line.pendingSerials()), now))
+                .toList();
             UUID adjustmentId = adjustments.lose(transfer.companyId(), transfer.fromWarehouseId(), returned, reason, actorId, now);
             transfers.closed(transfer.id(), reason, adjustmentId, utc(now));
         });
@@ -251,17 +267,49 @@ public class StockTransferService {
             if (!levels.tracks(values.companyId(), line.productId())) {
                 errors.reject("lines[" + i + "].productId", StockAdjustmentService.NOT_TRACKED);
             } else {
-                checkLot(line.productId(), line.lot(), i, errors);
+                checkLot(line.productId(), line.lot(), line.serials(), i, errors);
             }
         }
         throwIfAny(errors);
     }
 
-    /** @return {@code false} if the line says a lot and the product does not have them */
-    private boolean checkLot(UUID productId, String lot, int line, ValidationErrors errors) {
-        if (lot == null || lots.tracks(productId)) return true;
-        errors.reject("lines[" + line + "].lot", StockAdjustmentService.LOT_NOT_TRACKED);
-        return false;
+    /** @return {@code false} if the line says a lot or serial numbers and the product does not have them */
+    private boolean checkLot(UUID productId, String lot, List<String> chosen, int line, ValidationErrors errors) {
+        boolean serialized = serials.tracks(productId);
+        boolean wrongLot = lot != null && (serialized || !lots.tracks(productId));
+        boolean wrongSerials = !chosen.isEmpty() && !serialized;
+        if (wrongLot) errors.reject("lines[" + line + "].lot", StockAdjustmentService.LOT_NOT_TRACKED);
+        if (wrongSerials) errors.reject("lines[" + line + "].serials", SERIAL_NOT_TRACKED);
+        return !wrongLot && !wrongSerials;
+    }
+
+    /** One for each unit, all of them in the source and not set aside. */
+    private void checkSerials(StockTransfer transfer, StockTransfer.Line line, int i, Instant now, ValidationErrors errors) {
+        SerialNumbers.requireOnePerUnit(line.quantity(), line.serials(), "lines[" + i + "].", errors);
+        var stocked = serials.stocked(transfer.companyId(), line.productId(), line.serials(), utc(now));
+        for (String serial : line.serials()) {
+            if (!stocked.getOrDefault(serial, Optional.empty()).equals(Optional.of(transfer.fromWarehouseId()))) {
+                errors.reject("lines[" + i + "].serials", "serialNotAvailable(serial=" + serial + ")");
+            }
+        }
+    }
+
+    /** The serial numbers of what arrived. When all that was pending arrives, it is not necessary to say them. */
+    private static List<String> arrived(StockTransfer.Line sent, SaveStockTransferCommand.Line arrived, int i, ValidationErrors errors) {
+        if (sent.serials().isEmpty()) {
+            if (!arrived.serials().isEmpty()) errors.reject("lines[" + i + "].serials", SERIAL_NOT_TRACKED);
+            return List.of();
+        }
+        var pending = sent.pendingSerials();
+        if (arrived.serials().isEmpty() && arrived.quantity().compareTo(sent.pending()) == 0) return pending;
+        SerialNumbers.requireOnePerUnit(arrived.quantity(), arrived.serials(), "lines[" + i + "].", errors);
+        SerialNumbers.requireIn(pending, arrived.serials(), "lines[" + i + "].", errors);
+        return arrived.serials();
+    }
+
+    /** Each serial number is a lot of a single unit. */
+    private static List<LotQuantity> units(List<String> serials) {
+        return serials.stream().map(serial -> new LotQuantity(serial, BigDecimal.ONE)).toList();
     }
 
     /** Until the transaction ends they cannot be deactivated. */
@@ -277,10 +325,11 @@ public class StockTransferService {
         else if (!warehouse.get().active()) errors.reject(field, INACTIVE);
     }
 
-    private PostedMovement enter(StockTransfer transfer, UUID productId, UUID warehouseId, BigDecimal units, Instant now) {
+    private PostedMovement enter(StockTransfer transfer, UUID productId, UUID warehouseId, BigDecimal units, List<LotQuantity> chosen,
+            Instant now) {
         // While something of a product is in transit, its tracking cannot be turned off.
         BigDecimal onHand = levels.lock(transfer.companyId(), productId, warehouseId).orElseThrow();
-        return move(transfer, productId, warehouseId, StockMovementKind.TRANSFER_IN, units, onHand, List.of(), now);
+        return move(transfer, productId, warehouseId, StockMovementKind.TRANSFER_IN, units, onHand, chosen, now);
     }
 
     private PostedMovement move(StockTransfer transfer, UUID productId, UUID warehouseId, StockMovementKind kind, BigDecimal units,

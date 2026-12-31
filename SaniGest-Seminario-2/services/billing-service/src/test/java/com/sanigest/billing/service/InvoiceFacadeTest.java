@@ -426,6 +426,55 @@ class InvoiceFacadeTest {
             status == InvoiceStatus.ISSUED ? com.sanigest.billing.support.Invoices.paid(10) : null, null, null, null), KEY);
     }
 
+    @Test
+    void anIssuedLineSaysASerialForEachUnitAndNoOtherLineRepeatsIt() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(serialized("9")));
+        assertEquals("lines[0].serials: serialsMustMatch(quantity=2); lines[1].serials: serialRepeated(serial=S1)",
+            rejected(withSerials(InvoiceStatus.ISSUED, List.of("S1"), List.of("S1", "S2"))));
+        assertEquals("lines[1].serials: serialRepeated(serial=S1)",
+            rejected(withSerials(InvoiceStatus.DRAFT, List.of("S1"), List.of("S1"))));
+        // A draft can still lack them.
+        facade.create(withSerials(InvoiceStatus.DRAFT, List.of(), List.of("S1")), TOKEN);
+        verify(service).create(any(), any(), any(), any(), any());
+        verify(products, never()).reserve(anyLong(), any(), any(), any(), any());
+
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("9")));
+        assertEquals("lines[0].serials: serialNotTracked", rejected(withSerials(InvoiceStatus.DRAFT, List.of("S1"))));
+    }
+
+    /** Each one is reserved as a lot of a single unit. */
+    @Test
+    void theSerialsAreReservedAndTheOneThatIsGoneIsSaidOnItsLine() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(serialized("9")));
+        when(products.reserve(anyLong(), any(), any(), any(), any()))
+            .thenReturn(List.of(new StockShortage(PRODUCT, "S3", java.math.BigDecimal.ZERO, false)));
+
+        assertEquals("lines[1].serials: serialNotAvailable(serial=S3)",
+            rejected(withSerials(InvoiceStatus.ISSUED, List.of("S1", "S2"), List.of("S3", "S4"))));
+        verify(products).reserve(anyLong(), any(), any(), argThat(q -> q.get(PRODUCT).quantity().intValueExact() == 4
+            && q.get(PRODUCT).lots().keySet().equals(java.util.Set.of("S1", "S2", "S3", "S4"))
+            && q.get(PRODUCT).lots().values().stream().allMatch(java.math.BigDecimal.ONE::equals)), any());
+        verify(service, never()).create(any(), any(), any(), any(), any());
+    }
+
+    private String rejected(CreateInvoiceCommand command) {
+        return assertThrows(ServiceException.class, () -> facade.create(command, TOKEN)).getMessage();
+    }
+
+    /** A line of 2 units for each list. */
+    @SafeVarargs
+    private static CreateInvoiceCommand withSerials(InvoiceStatus status, List<String>... serials) {
+        var lines = java.util.Arrays.stream(serials).map(line -> lines().getFirst().withSerials(line)).toList();
+        return new CreateInvoiceCommand(new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER, InvoiceReceiptType.CONSUMIDOR_FINAL,
+            PaymentCondition.CASH, ISSUE_DATE, null, null, status, lines,
+            status == InvoiceStatus.ISSUED ? com.sanigest.billing.support.Invoices.paid(10) : null, null, null, null), KEY);
+    }
+
+    private static CatalogItem serialized(String stock) {
+        return new CatalogItem("Laptop", ProductType.PRODUCT, true, new java.math.BigDecimal(stock),
+            new java.math.BigDecimal("1000.00"), "UNIT", false, true);
+    }
+
     private static CatalogItem byLot(String stock) {
         return new CatalogItem("Leche", ProductType.PRODUCT, true, new java.math.BigDecimal(stock),
             new java.math.BigDecimal("1000.00"), "UNIT", true);

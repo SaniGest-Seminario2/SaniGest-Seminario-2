@@ -7,6 +7,7 @@ import com.sanigest.catalog.dtos.CreateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.ProductCategory;
 import com.sanigest.catalog.enums.ProductStatus;
+import com.sanigest.catalog.enums.ProductTracking;
 import com.sanigest.catalog.enums.ProductType;
 import com.sanigest.catalog.enums.ProductUnit;
 import com.sanigest.catalog.enums.StockStatus;
@@ -31,7 +32,7 @@ class ProductPolicyTest {
     void serviceRejectsEverythingThatOnlyAppliesToProducts() {
         var command = new CreateProductCommand(10, ProductType.SERVICE, "X", null, ProductCategory.TECHNOLOGY, "746",
             ProductUnit.BOX, null, dec("1.00"), dec("1.00"), dec("18.00"), false, true, null, null, null, null, null, null,
-            ProductStatus.ACTIVE, true, true, null);
+            ProductStatus.ACTIVE, true, true, null, null);
         assertInvalid("barcode: onlyProducts; category: categoryTypeMismatch; trackInventory: onlyProducts; unit: categoryTypeMismatch",
             () -> ProductPolicy.check(command));
     }
@@ -40,7 +41,7 @@ class ProductPolicyTest {
     void inventoryDataRequiresTrackingAndMaxMustNotBeBelowMin() {
         var base = untracked(10, "Caja", null);
         var withData = new CreateProductCommand(10, base.type(), "X", null, base.category(), null, base.unit(), null, base.cost(),
-            base.price(), base.taxRate(), false, false, null, dec("0"), dec("1"), dec("2"), "A1", null, base.status(), true, true, null);
+            base.price(), base.taxRate(), false, false, null, dec("0"), dec("1"), dec("2"), "A1", null, base.status(), true, true, null, null);
         assertInvalid("initialStock: onlyTracked; location: onlyTracked; maxStock: onlyTracked; minStock: onlyTracked", () -> ProductPolicy.check(withData));
 
         assertInvalid("maxStock: maxBelowMin", () -> ProductPolicy.check(limits("5", "4.9")));
@@ -51,7 +52,7 @@ class ProductPolicyTest {
     void categoryPriceAndMinimumStockAreRequiredAndCodesHaveAFormat() {
         var command = new CreateProductCommand(10, ProductType.PRODUCT, "X", "SKU 1", null, "746 001", ProductUnit.UNIT,
             null, dec("1.00"), dec("0.00"), dec("18.00"), false, true, null, null, null, null, null, null, ProductStatus.ACTIVE, true,
-            true, null);
+            true, null, null);
         assertInvalid("barcode: invalidBarcode; category: required; minStock: required; price: greaterThan(min=0); sku: invalidSku", () -> ProductPolicy.check(command));
     }
 
@@ -81,7 +82,7 @@ class ProductPolicyTest {
     private static CreateProductCommand limits(String min, String max) {
         return new CreateProductCommand(10, ProductType.PRODUCT, "X", null, ProductCategory.OTHER, null, ProductUnit.UNIT, null,
             dec("1.00"), dec("1.00"), dec("18.00"), false, true, null, null, dec(min), dec(max), null, null, ProductStatus.ACTIVE,
-            true, true, null);
+            true, true, null, null);
     }
 
     @Test
@@ -92,10 +93,19 @@ class ProductPolicyTest {
         assertDoesNotThrow(() -> ProductPolicy.check(taxed("0.00", false)));
     }
 
+    @Test
+    void onlyAProductWithSerialsHasAWarrantyAndItsUnitsEnterWithTheirs() {
+        assertDoesNotThrow(() -> ProductPolicy.check(serialized(10, "Laptop", null, 12)));
+        assertInvalid("warrantyMonths: onlySerialized",
+            () -> ProductPolicy.check(withTracking(serialized(10, "Laptop", null, 12), ProductTracking.LOT)));
+        assertInvalid("initialStock: serialInitialStock",
+            () -> ProductPolicy.check(withTracking(tracked(10, "Laptop", null, "3", "1"), ProductTracking.SERIAL)));
+    }
+
     private static CreateProductCommand taxed(String rate, boolean exempt) {
         return new CreateProductCommand(10, ProductType.SERVICE, "X", null, ProductCategory.CONSULTING, null, ProductUnit.HOUR,
             null, dec("1.00"), dec("1.00"), dec(rate), exempt, false, null, null, null, null, null, null, ProductStatus.ACTIVE, true,
-            true, null);
+            true, null, null);
     }
 
     private static void assertInvalid(String message, Executable action) {

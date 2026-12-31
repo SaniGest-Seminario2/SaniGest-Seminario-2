@@ -1993,6 +1993,97 @@
         }
       }
     },
+    "/companies/{companyId}/inventory/serials" : {
+      "get" : {
+        "operationId" : "StockSerial.list",
+        "tags" : [ "StockSerial" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "warehouseId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "productId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "query",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/PageBody.StockSerialBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/companies/{companyId}/inventory/transfers" : {
       "get" : {
         "operationId" : "StockTransfer.list",
@@ -12769,9 +12860,15 @@
           },
           "lot" : {
             "type" : [ "string", "null" ]
+          },
+          "serials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "line", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot" ]
+        "required" : [ "line", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot", "serials" ]
       },
       "CustomerAgingBody" : {
         "type" : "object",
@@ -13433,9 +13530,15 @@
           },
           "lot" : {
             "type" : [ "string", "null" ]
+          },
+          "serials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot" ]
+        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot", "serials" ]
       },
       "InvoiceListItemBody" : {
         "type" : "object",
@@ -14655,6 +14758,34 @@
         },
         "required" : [ "items", "page", "size", "totalElements", "totalPages" ]
       },
+      "PageBody.StockSerialBody" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StockSerialBody"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "totalElements", "totalPages" ]
+      },
       "PageBody.StockTransferBody" : {
         "type" : "object",
         "properties" : {
@@ -15246,7 +15377,11 @@
           },
           "tracking" : {
             "type" : "string",
-            "enum" : [ "NONE", "LOT" ]
+            "enum" : [ "NONE", "LOT", "SERIAL" ]
+          },
+          "warrantyMonths" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           },
           "minStock" : {
             "type" : [ "string", "null" ]
@@ -15311,7 +15446,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "id", "companyId", "type", "name", "sku", "category", "barcode", "unit", "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "minStock", "maxStock", "location", "mainSupplierId", "mainSupplierName", "status", "availableForSale", "availableForPurchase", "finalPrice", "grossProfit", "grossMargin", "currentStock", "inTransit", "stockStatus", "stockValue", "createdBy", "createdAt", "updatedAt", "version" ]
+        "required" : [ "id", "companyId", "type", "name", "sku", "category", "barcode", "unit", "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "warrantyMonths", "minStock", "maxStock", "location", "mainSupplierId", "mainSupplierName", "status", "availableForSale", "availableForPurchase", "finalPrice", "grossProfit", "grossMargin", "currentStock", "inTransit", "stockStatus", "stockValue", "createdBy", "createdAt", "updatedAt", "version" ]
       },
       "ProductListItemBody" : {
         "type" : "object",
@@ -16272,9 +16407,15 @@
           },
           "quantity" : {
             "type" : "string"
+          },
+          "serials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "productId", "productName", "quantity" ]
+        "required" : [ "productId", "productName", "quantity", "serials" ]
       },
       "ReceptionBody.ReceivedLine" : {
         "type" : "object",
@@ -16293,9 +16434,15 @@
           },
           "expiresOn" : {
             "type" : [ "string", "null" ]
+          },
+          "serials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "productId", "productName", "quantity", "lot", "expiresOn" ]
+        "required" : [ "productId", "productName", "quantity", "lot", "expiresOn", "serials" ]
       },
       "ReconciliationBody" : {
         "type" : "object",
@@ -17496,7 +17643,7 @@
           },
           "tracking" : {
             "type" : "string",
-            "enum" : [ "NONE", "LOT" ]
+            "enum" : [ "NONE", "LOT", "SERIAL" ]
           },
           "warehouseId" : {
             "type" : "string"
@@ -17667,6 +17814,49 @@
         },
         "required" : [ "id", "number", "productId", "previousUnitCost", "unitCost", "previousValue", "value", "createdAt" ]
       },
+      "StockSerialBody" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "serial" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "IN_STOCK", "SOLD", "RETURNED_TO_SUPPLIER", "LOST" ]
+          },
+          "warehouseId" : {
+            "type" : [ "string", "null" ]
+          },
+          "purchaseId" : {
+            "type" : [ "string", "null" ]
+          },
+          "purchaseNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "saleId" : {
+            "type" : [ "string", "null" ]
+          },
+          "saleNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "customerId" : {
+            "type" : [ "string", "null" ]
+          },
+          "warrantyUntil" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "productId", "productName", "sku", "serial", "status", "warehouseId", "purchaseId", "purchaseNumber", "saleId", "saleNumber", "customerId", "warrantyUntil" ]
+      },
       "StockTransferBody" : {
         "type" : "object",
         "properties" : {
@@ -17748,9 +17938,21 @@
           },
           "lot" : {
             "type" : [ "string", "null" ]
+          },
+          "serials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "receivedSerials" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "productId", "productName", "sku", "unit", "quantity", "received", "lot" ]
+        "required" : [ "productId", "productName", "sku", "unit", "quantity", "received", "lot", "serials", "receivedSerials" ]
       },
       "SubscriptionBodies.Card" : {
         "type" : "object",

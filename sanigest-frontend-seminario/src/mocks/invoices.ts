@@ -211,7 +211,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
   const lines: InvoiceLine[] = r.lines.map((input, i) => {
     const line = { ...input, discountPercent: input.discountPercent ?? '0.00' }
     return {
-      productId: line.productId, productName: s.products[i]?.name ?? UNKNOWN_PRODUCT, productType: s.products[i]?.type ?? 'PRODUCT',
+      serials: [], productId: line.productId, productName: s.products[i]?.name ?? UNKNOWN_PRODUCT, productType: s.products[i]?.type ?? 'PRODUCT',
       unit: s.products[i]?.unit ?? null,
       quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: line.itbisRate,
       itbisExempt: line.itbisExempt === true, lot: line.lot ?? null,

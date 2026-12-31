@@ -30,10 +30,12 @@ import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +69,7 @@ public class InvoiceFacade {
     static final String INSUFFICIENT_STOCK = "insufficientStock(available=%s)";
     static final String LOT_EXPIRED = "lotExpired";
     static final String LOT_NOT_TRACKED = "lotNotTracked";
+    static final String SERIAL_NOT_TRACKED = "serialNotTracked";
     static final String FUTURE_DATE = "dateInFuture";
     static final String DUPLICATE_SUBMISSION = "The invoice is already being recorded";
 
@@ -293,10 +296,22 @@ public class InvoiceFacade {
             errors.reject("receiptType", TAX_ID_REQUIRED);
         }
         var items = lookups.items(values.companyId(), values.lines(), authorization, errors);
+        var serials = new HashSet<String>();
         for (int i = 0; i < values.lines().size(); i++) {
-            var item = items.get(values.lines().get(i).productId());
-            if (values.lines().get(i).lot() != null && item != null && !item.byLot()) {
-                errors.reject("lines[" + i + "].lot", LOT_NOT_TRACKED);
+            var line = values.lines().get(i);
+            var item = items.get(line.productId());
+            if (item == null) continue;
+            if (line.lot() != null && !item.byLot()) errors.reject("lines[" + i + "].lot", LOT_NOT_TRACKED);
+            if (!item.serialized()) {
+                if (!line.serials().isEmpty()) errors.reject("lines[" + i + "].serials", SERIAL_NOT_TRACKED);
+                continue;
+            }
+            // The product may be on several lines. A draft can still lack them.
+            for (String serial : line.serials()) {
+                if (!serials.add(line.productId() + serial)) errors.reject("lines[" + i + "].serials", "serialRepeated(serial=" + serial + ")");
+            }
+            if (values.status() == InvoiceStatus.ISSUED) {
+                SerialNumbers.requireOnePerUnit(line.quantity(), line.serials(), "lines[" + i + "].", errors);
             }
         }
         if (values.status() == InvoiceStatus.ISSUED) {
@@ -309,7 +324,7 @@ public class InvoiceFacade {
             var shortages = new ArrayList<StockShortage>();
             stockDemand(values, items).forEach((productId, requested) -> {
                 var item = items.get(productId);
-                if ((!terms.allowNegativeStock() || item.byLot()) && requested.quantity().compareTo(item.stock()) > 0) {
+                if ((!terms.allowNegativeStock() || item.byLot() || item.serialized()) && requested.quantity().compareTo(item.stock()) > 0) {
                     shortages.add(new StockShortage(productId, null, item.stock().max(BigDecimal.ZERO), false));
                 }
             });
@@ -343,7 +358,7 @@ public class InvoiceFacade {
         return priced;
     }
 
-    /** The error goes on all the lines of the product, or of the lot, that falls short. */
+    /** The error goes on all the lines of the product, or of the lot or the serial number, that falls short. */
     private static void rejectInsufficientStock(InvoiceCommand values, List<StockShortage> shortages,
             ValidationErrors errors) {
         for (int i = 0; i < values.lines().size(); i++) {
@@ -352,6 +367,8 @@ public class InvoiceFacade {
             if (shortage.isEmpty()) continue;
             if (shortage.get().expired()) {
                 errors.reject("lines[" + i + "].lot", LOT_EXPIRED);
+            } else if (shortage.get().ofSerial(line)) {
+                errors.reject("lines[" + i + "].serials", "serialNotAvailable(serial=" + shortage.get().lot() + ")");
             } else {
                 errors.reject("lines[" + i + "].quantity",
                     INSUFFICIENT_STOCK.formatted(shortage.get().available().stripTrailingZeros().toPlainString()));

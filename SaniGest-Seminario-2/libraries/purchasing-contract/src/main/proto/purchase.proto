@@ -348,6 +348,9 @@ message ReceptionLineInput {
   string quantity = 2;                        // > 0, up to 4 decimals, without exceeding what is pending
   string lot = 3;                             // Max. 60. Required in receptions if the product is controlled by lot, and only then. Ignored in supplier notes: what is returned leaves from the lots the purchase brought
   string expires_on = 4;                      // YYYY-MM-DD, the last day it can be sold; only with a lot. Empty: it does not expire, or the lot keeps its date
+  // One for each unit, only if the product has serial numbers (max. 500). In a reception, none of them in stock; in a supplier
+  // note, of the purchase and in the warehouse they leave from.
+  repeated string serials = 5;
 }
 
 message RegisterReceptionRequest {
@@ -367,6 +370,7 @@ message ReceptionLine {
   string quantity = 3;
   string lot = 4;                             // Empty in a supplier note
   string expires_on = 5;                      // What the reception said
+  repeated string serials = 6;
 }
 
 message Reception {
@@ -503,6 +507,7 @@ message ReturnableProduct {
   string product_id = 1;
   string product_name = 2;
   string quantity = 3;                        // Received minus returned
+  repeated string serials = 4;                // Those of the units, if the product has them
 }
 
 message SupplierNotes {

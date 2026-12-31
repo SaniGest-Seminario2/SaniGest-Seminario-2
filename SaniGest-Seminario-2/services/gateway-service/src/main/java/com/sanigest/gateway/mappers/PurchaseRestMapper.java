@@ -234,7 +234,7 @@ public final class PurchaseRestMapper {
     private static ReceptionBody reception(Reception r) {
         return new ReceptionBody(r.getId(), r.getNumber(), r.getReceptionDate(), emptyToNull(r.getNotes()),
             r.getLinesList().stream().map(l -> new ReceptionBody.ReceivedLine(l.getProductId(), l.getProductName(),
-                l.getQuantity(), emptyToNull(l.getLot()), emptyToNull(l.getExpiresOn()))).toList(),
+                l.getQuantity(), emptyToNull(l.getLot()), emptyToNull(l.getExpiresOn()), l.getSerialsList())).toList(),
             r.getCreatedBy(), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null, emptyToNull(r.getWarehouseId()));
     }
 
@@ -242,7 +242,7 @@ public final class PurchaseRestMapper {
         return new SupplierNotesBody(r.getPurchaseId(), r.getPurchaseVersion(),
             r.getNotesList().stream().map(PurchaseRestMapper::note).toList(),
             r.getReturnableList().stream().map(p -> new ReceptionBody.Line(p.getProductId(), p.getProductName(),
-                p.getQuantity())).toList());
+                p.getQuantity(), p.getSerialsList())).toList());
     }
 
     public static SupplierNoteBody note(SupplierNote n) {
@@ -251,7 +251,7 @@ public final class PurchaseRestMapper {
             taxes(n.getTaxes()), n.getTotal(), n.getSettled(), paymentMethod(n.getPaymentMethod()), emptyToNull(n.getPaymentAccountId()),
             emptyToNull(n.getPaymentReference()),
             n.getReturnedList().stream().map(l -> new ReceptionBody.Line(l.getProductId(), l.getProductName(),
-                l.getQuantity())).toList(),
+                l.getQuantity(), l.getSerialsList())).toList(),
             n.getCreatedBy(), n.hasCreatedAt() ? instant(n.getCreatedAt()) : null, emptyToNull(n.getWarehouseId()));
     }
 

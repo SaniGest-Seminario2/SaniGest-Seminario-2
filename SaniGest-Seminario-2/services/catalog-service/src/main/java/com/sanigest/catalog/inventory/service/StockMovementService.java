@@ -56,6 +56,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       moves at the average ({@link StockLedger}).</li>
  *   <li>A product controlled by lot never goes below zero, and a sale takes the lots that its reservation set aside. What a
  *       purchase brings in enters the lots it says, with their expiry date.</li>
+ *   <li>One controlled by serial number moves like one by lot, and each serial follows it: which purchase brought it, and who has
+ *       it with which warranty ({@link com.sanigest.catalog.inventory.repository.StockSerials}).</li>
  *   <li>The invoice's reservation, if any, is deleted in the same transaction.</li>
  *   <li>What it did to the value of the stock goes to the outbox, for the accounting ({@link StockValueOutbox}).</li>
  *   <li>The products are locked in id order: no deadlocks between movements.</li>
@@ -198,7 +200,7 @@ public class StockMovementService {
             BigDecimal quantity, BigDecimal missing, BigDecimal cost) {
         return new StockEntry(event.companyId(), line.productId(), warehouseId, kind, quantity, missing, cost,
             new StockEntry.Document(event.source().documentId(), event.source().documentNumber(), event.partId(),
-                event.partNumber()),
+                event.partNumber(), event.customerId()),
             event.documentDate() == null ? BusinessDay.of(event.occurredAt()) : event.documentDate(), event.occurredAt());
     }
 

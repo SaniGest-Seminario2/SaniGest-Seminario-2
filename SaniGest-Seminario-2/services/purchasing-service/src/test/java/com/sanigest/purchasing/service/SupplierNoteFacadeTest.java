@@ -12,6 +12,7 @@ import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.CashPayment;
 import com.sanigest.purchasing.dtos.CurrentUserIdentity;
+import com.sanigest.purchasing.dtos.ReceptionLineCommand;
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.entity.AddedTaxes;
 import com.sanigest.purchasing.entity.Purchase;
@@ -21,6 +22,7 @@ import com.sanigest.purchasing.enums.SupplierNoteKind;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -96,6 +98,31 @@ class SupplierNoteFacadeTest {
         granted(null, "EXPENSES_UPDATE");
         facade.register(COMMAND, TOKEN);
         verify(service).register(eq(COMMAND), eq(ID), any(), eq(TODAY));
+    }
+
+    /** S1 is there, S2 in another warehouse, S3 set aside for a sale and S4 already sold. */
+    @Test
+    void theSerialsReturnedAreInTheWarehouseTheyLeaveFrom() {
+        granted(null, "EXPENSES_UPDATE");
+        when(products.warehouse(10, ID, TOKEN)).thenReturn(ID);
+        when(products.stockedSerials(anyLong(), any(), any(), any())).thenReturn(Map.of("S1", Optional.of(ID),
+            "S2", Optional.of(UUID.randomUUID()), "S3", Optional.empty()));
+
+        for (String gone : List.of("S2", "S3", "S4")) {
+            var e = assertThrows(ServiceException.class, () -> facade.register(returning("S1", gone), TOKEN));
+            assertEquals("returned[0].serials: serialNotAvailable(serial=" + gone + ")", e.getMessage());
+        }
+        verify(service, never()).register(any(), any(), any(), any());
+
+        facade.register(returning("S1"), TOKEN);
+        verify(service).register(any(), any(), any(), any());
+    }
+
+    private static RegisterSupplierNoteCommand returning(String... serials) {
+        return new RegisterSupplierNoteCommand(10, ID, 0, SupplierNoteKind.CREDIT, "B0400000001", TODAY, "Dañada", BigDecimal.TEN,
+            BigDecimal.ZERO, BigDecimal.ZERO, AddedTaxes.NONE,
+            List.of(new ReceptionLineCommand(ID, new BigDecimal(serials.length), null, null, List.of(serials))),
+            new CashPayment(null, null, null), ID, ID, false);
     }
 
     @Test

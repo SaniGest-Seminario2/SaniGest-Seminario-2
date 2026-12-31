@@ -5,10 +5,12 @@ import com.sanigest.contract.catalog.v1.KardexBalance;
 import com.sanigest.contract.catalog.v1.KardexEntry;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
 import com.sanigest.contract.catalog.v1.ListStockLotsResponse;
+import com.sanigest.contract.catalog.v1.ListStockSerialsResponse;
 import com.sanigest.contract.catalog.v1.ListWarehousesResponse;
 import com.sanigest.contract.catalog.v1.StockLevel;
 import com.sanigest.contract.catalog.v1.StockLot;
 import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
+import com.sanigest.contract.catalog.v1.StockSerial;
 import com.sanigest.contract.catalog.v1.Warehouse;
 import com.sanigest.gateway.dtos.KardexBalanceBody;
 import com.sanigest.gateway.dtos.KardexEntryBody;
@@ -17,6 +19,7 @@ import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.dtos.StockLevelBody;
 import com.sanigest.gateway.dtos.StockLotBody;
 import com.sanigest.gateway.dtos.StockRevaluationBody;
+import com.sanigest.gateway.dtos.StockSerialBody;
 import com.sanigest.gateway.dtos.WarehouseBody;
 
 import java.util.List;
@@ -58,6 +61,19 @@ public final class InventoryRestMapper {
         return new StockLotBody(l.getProductId(), l.getProductName(), l.getSku(), ProductRestMapper.unit(l.getUnit()),
             l.getWarehouseId(), emptyToNull(l.getLot()), emptyToNull(l.getExpiresOn()), l.getOnHand(), l.getReserved(), l.getAvailable(),
             l.getExpired());
+    }
+
+    public static PageBody<StockSerialBody> serials(ListStockSerialsResponse r) {
+        var page = r.getPage();
+        return new PageBody<>(r.getSerialsList().stream().map(InventoryRestMapper::serial).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    private static StockSerialBody serial(StockSerial s) {
+        return new StockSerialBody(s.getProductId(), s.getProductName(), s.getSku(), s.getSerial(),
+            ProductRestMapper.serialStatus(s.getStatus()), emptyToNull(s.getWarehouseId()), emptyToNull(s.getPurchaseId()),
+            emptyToNull(s.getPurchaseNumber()), emptyToNull(s.getSaleId()), emptyToNull(s.getSaleNumber()),
+            emptyToNull(s.getCustomerId()), emptyToNull(s.getWarrantyUntil()));
     }
 
     public static KardexPageBody kardex(GetKardexResponse r) {

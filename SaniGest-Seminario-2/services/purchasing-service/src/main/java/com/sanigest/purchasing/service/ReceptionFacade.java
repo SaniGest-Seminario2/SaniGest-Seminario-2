@@ -12,9 +12,11 @@ import com.sanigest.purchasing.dtos.ReceptionResult;
 import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
 import com.sanigest.purchasing.enums.PurchasingPermission;
 import com.sanigest.purchasing.policy.ReceptionPolicy;
+import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.HashMap;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -29,6 +31,7 @@ public class ReceptionFacade {
 
     static final String DUPLICATE_SUBMISSION = "The reception is already being recorded";
     static final String LOT_NOT_TRACKED = "lotNotTracked";
+    static final String SERIAL_NOT_TRACKED = "serialNotTracked";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -62,7 +65,7 @@ public class ReceptionFacade {
             return existing.get();
         }
         closedMonths.requireOpen("receptionDate", command.receptionDate());
-        requireLots(command, authorization);
+        requireLotsAndSerials(command, authorization);
         UUID requested = command.warehouseId() != null ? command.warehouseId()
             : service.warehouseOf(command.companyId(), command.purchaseId()).orElse(null);
         var complete = command.withWarehouse(products.warehouse(command.companyId(), requested, authorization));
@@ -75,16 +78,29 @@ public class ReceptionFacade {
         }
     }
 
-    /** What arrives of a product controlled by lot says its lot, and only that. */
-    private void requireLots(RegisterReceptionCommand command, String authorization) {
+    /**
+     * What arrives of a product controlled by lot says its lot, and only that; of one with serial numbers, one for each unit that is
+     * not in stock already.
+     */
+    private void requireLotsAndSerials(RegisterReceptionCommand command, String authorization) {
         var errors = new ValidationErrors();
-        var byLot = new HashMap<UUID, Boolean>();
+        var found = new HashMap<UUID, Optional<CatalogProduct>>();
         for (int i = 0; i < command.lines().size(); i++) {
             var line = command.lines().get(i);
-            boolean needed = byLot.computeIfAbsent(line.productId(), id ->
-                products.find(command.companyId(), id, authorization).map(CatalogProduct::byLot).orElse(false));
+            var product = found.computeIfAbsent(line.productId(), id -> products.find(command.companyId(), id, authorization));
+            boolean needed = product.map(CatalogProduct::byLot).orElse(false);
             if (needed && line.lot() == null) errors.reject("lines[" + i + "].lot", ReceptionPolicy.LOT_REQUIRED);
             if (!needed && line.lot() != null) errors.reject("lines[" + i + "].lot", LOT_NOT_TRACKED);
+            if (product.map(CatalogProduct::serialized).orElse(false)) {
+                SerialNumbers.requireOnePerUnit(line.quantity(), line.serials(), "lines[" + i + "].", errors);
+                if (line.serials().isEmpty()) continue;
+                var stocked = products.stockedSerials(command.companyId(), line.productId(), line.serials(), authorization);
+                for (String serial : stocked.keySet()) {
+                    errors.reject("lines[" + i + "].serials", "serialAlreadyInStock(serial=" + serial + ")");
+                }
+            } else if (!line.serials().isEmpty()) {
+                errors.reject("lines[" + i + "].serials", SERIAL_NOT_TRACKED);
+            }
         }
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());

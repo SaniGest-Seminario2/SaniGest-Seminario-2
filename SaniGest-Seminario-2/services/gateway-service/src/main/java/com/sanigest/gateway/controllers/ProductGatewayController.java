@@ -90,8 +90,8 @@ public class ProductGatewayController {
     static final int MAX_QUERY_LENGTH = 100;
     static final int MAX_CODE_LENGTH = 50;
     private static final Set<String> COMMON_PROPERTIES = Set.of("type", "name", "sku", "category", "barcode", "unit",
-        "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "minStock", "maxStock", "location",
-        "mainSupplierId", "status", "availableForSale", "availableForPurchase");
+        "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "warrantyMonths", "minStock", "maxStock",
+        "location", "mainSupplierId", "status", "availableForSale", "availableForPurchase");
     /** The initial stock is only set on creation. */
     static final Set<String> CREATE_PROPERTIES = with(with(COMMON_PROPERTIES, "initialStock"), "warehouseId");
     static final Set<String> UPDATE_PROPERTIES = with(COMMON_PROPERTIES, "version");
@@ -384,7 +384,7 @@ public class ProductGatewayController {
     /** Fields common to creation and editing; the form problems accumulate in {@code shape}. */
     private static CreateProductRequest.Builder productRequest(long companyId, Map<String, Object> json,
             RequestShape shape) {
-        return CreateProductRequest.newBuilder()
+        var request = CreateProductRequest.newBuilder()
             .setCompanyId(companyId)
             .setType(shape.enumParam("type", shape.requiredText(json, "type"), ProductRestMapper::parseType,
                 ProductType.PRODUCT_TYPE_UNSPECIFIED, ProductRestMapper.TYPES))
@@ -412,6 +412,7 @@ public class ProductGatewayController {
                 ProductStatus.PRODUCT_STATUS_UNSPECIFIED, ProductRestMapper.STATUSES))
             .setAvailableForSale(shape.requiredBoolean(json, "availableForSale"))
             .setAvailableForPurchase(shape.requiredBoolean(json, "availableForPurchase"));
+        return json.get("warrantyMonths") == null ? request : request.setWarrantyMonths(shape.optionalInt(json, "warrantyMonths"));
     }
 
     private static String orEmpty(String value) {

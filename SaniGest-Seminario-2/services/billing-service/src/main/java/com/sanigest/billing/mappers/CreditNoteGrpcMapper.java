@@ -14,6 +14,7 @@ import com.sanigest.contract.billing.v1.CreditNoteLine;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.ArrayList;
@@ -42,7 +43,8 @@ public class CreditNoteGrpcMapper {
         for (int i = 0; i < r.getLinesCount(); i++) {
             var line = r.getLines(i);
             lines.add(new CreateCreditNoteCommand.Line(line.getLine(),
-                decimal(line.getQuantity(), "lines[" + i + "].quantity", errors)));
+                decimal(line.getQuantity(), "lines[" + i + "].quantity", errors),
+                SerialNumbers.parse(line.getSerialsList(), "lines[" + i + "].serials", errors)));
         }
         var command = new CreateCreditNoteCommand(r.getCompanyId(), invoiceId, r.getInvoiceVersion(), text(r.getReason()),
             r.getRestock(), lines,
