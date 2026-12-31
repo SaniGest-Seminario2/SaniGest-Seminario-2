@@ -243,7 +243,7 @@ public class InventoryGrpcMapper {
     public UUID toWarehouseId(GetWarehouseRequest request) {
         var errors = new ValidationErrors();
         UUID id = optionalUuid(request.getWarehouseId(), "warehouseId", errors);
-        throwIfInvalid(errors);
+        throwIfAny(errors);
         return id;
     }
 
