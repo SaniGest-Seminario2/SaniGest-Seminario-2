@@ -1,6 +1,6 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { usedTaxes } from '@/features/shared-ledger/model/addedTaxes'
-import { spanishTranslator } from '@/shared/i18n'
+import { TAX_LANGUAGE, translatorIn } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { toCents } from '@/shared/lib/decimal'
 import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
@@ -14,7 +14,7 @@ import type { InvoiceDetail } from './model/types'
 import styles from './Receipt.module.css'
 
 /** Tax receipt: always in Spanish, in the preview too. */
-const doc = spanishTranslator('documents')
+const doc = translatorIn(TAX_LANGUAGE, 'documents')
 
 /** What the customer handed over and their change. SaniGest does not store it: it only comes out on the receipt printed when selling. */
 export type CashGiven = { received: string; change: string }

@@ -26,6 +26,14 @@ function readLanguage(): Language {
  */
 export const language: Language = readLanguage()
 
+/** Language of the active company, for what it prints. Unlike `language`, it changes with the company and without reloading. */
+let paper: Language = 'es'
+export const paperLanguage = (): Language => paper
+/** @param companyLocale `null` or unknown: Spanish */
+export function setPaperLanguage(companyLocale: string | null | undefined): void {
+  paper = languageOf(companyLocale) ?? 'es'
+}
+
 /** For `Intl`. Dates are still `DD/MM/YYYY` in both languages (see shared/lib/formatDate.ts). */
 export const locale: string = LOCALES[language]
 

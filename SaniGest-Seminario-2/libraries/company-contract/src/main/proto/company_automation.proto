@@ -18,4 +18,5 @@ message ReminderSenderResponse {
   string display_name = 2;                    // As on the invoices. Empty, this one and the following, if it cannot send them
   string email = 3;                           // Empty if they have none
   string tax_id = 4;
+  string language = 5;                        // That of the company, to write to its customers
 }

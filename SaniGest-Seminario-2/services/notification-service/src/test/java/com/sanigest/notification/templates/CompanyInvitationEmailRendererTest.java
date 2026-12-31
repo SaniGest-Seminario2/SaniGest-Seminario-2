@@ -334,13 +334,13 @@ class CompanyInvitationEmailRendererTest {
     }
 
     @Test
-    void everyInvitableRoleHasASpanishDisplayName() {
-        assertDoesNotThrow(CompanyInvitationLocalization::requireComplete);
-        var expected = java.util.Map.of("ADMIN", "Administrador", "BILLER", "Facturador", "CASHIER", "Cajero",
-            "SELLER", "Vendedor de mostrador",
-            "PURCHASING_MANAGER", "Encargado de compras", "ACCOUNTANT", "Contador", "VIEWER", "Usuario de solo lectura");
-        expected.forEach((role, name) -> assertEquals(name, CompanyInvitationLocalization.roleDisplayName(role, "es").orElseThrow()));
-        assertTrue(CompanyInvitationLocalization.roleDisplayName("OWNER", "es").isEmpty());
+    void everyInvitableRoleHasANameInEachLanguage() {
+        for (String language : com.sanigest.validation.Languages.SUPPORTED) {
+            var texts = new EmailTexts(java.util.Locale.forLanguageTag(language));
+            com.sanigest.contract.company.event.CompanyInvitationCreatedEvent.INVITABLE_ROLES
+                .forEach(role -> assertFalse(texts.text("role." + role).isBlank()));
+        }
+        assertEquals("Encargado de compras", new EmailTexts(java.util.Locale.forLanguageTag("es-DO")).text("role.PURCHASING_MANAGER"));
     }
 
     // ---------- 26-30: absence of effects and release of resources ----------

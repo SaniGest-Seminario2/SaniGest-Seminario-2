@@ -113,7 +113,8 @@ public class CompanySettingsService {
             company.getMunicipality(), company.getProvince(), documents.quotePrefix(),
             access.plan() == null || access.plan().includesCollectionReminders(),
             access.plan() == null || access.plan().includesBankReconciliation(),
-            documents.receiptPrefix(), values.fiscal().enabledReceiptTypes(), documents.showContact());
+            documents.receiptPrefix(), values.fiscal().enabledReceiptTypes(), documents.showContact(),
+            values.general().language());
     }
 
     /**
@@ -130,9 +131,10 @@ public class CompanySettingsService {
         if (subscriptions.isReadOnly(companyId) || (plan != null && !plan.includesCollectionReminders())) {
             return Optional.empty();
         }
-        var documents = settings.findById(companyId).map(CompanySettings::toValues)
-            .orElseGet(() -> CompanySettingsValues.defaults(company.getName(), company.getCountry())).documents();
-        return Optional.of(new ReminderSenderView(displayName(company, documents), company.getEmail(), company.getTaxId()));
+        var values = settings.findById(companyId).map(CompanySettings::toValues)
+            .orElseGet(() -> CompanySettingsValues.defaults(company.getName(), company.getCountry()));
+        return Optional.of(new ReminderSenderView(displayName(company, values.documents()), company.getEmail(), company.getTaxId(),
+            values.general().language()));
     }
 
     private static String displayName(Company company, CompanySettingsValues.Documents documents) {

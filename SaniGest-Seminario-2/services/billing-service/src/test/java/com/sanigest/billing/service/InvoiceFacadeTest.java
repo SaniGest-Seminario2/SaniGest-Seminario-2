@@ -164,7 +164,7 @@ class InvoiceFacadeTest {
     @Test
     void aReceiptTheCompanyDoesNotIssueIsRejectedOnlyWhenIssuing() {
         when(senders.get(10, TOKEN)).thenReturn(
-            new InvoiceSender("Ferretería Central", null, false, null, null, false, null, java.util.Set.of("B02", "B15")));
+            new InvoiceSender("Ferretería Central", null, false, null, null, false, null, java.util.Set.of("B02", "B15"), null));
 
         assertEquals("receiptType: " + InvoiceFacade.RECEIPT_NOT_ENABLED, invalid(InvoiceReceiptType.CREDITO_FISCAL).getMessage());
         facade.create(create(InvoiceReceiptType.GUBERNAMENTAL), TOKEN);

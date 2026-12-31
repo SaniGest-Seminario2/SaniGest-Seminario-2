@@ -81,8 +81,9 @@ public class CollectionReminderEmailRenderer implements NotificationRenderer {
 
     private RenderedEmail doRender(NotificationDeliveryData n, UUID claimId) {
         requireEligible(n, claimId);
-        TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), properties.locale());
         JsonNode t = read(n, CollectionReminderEventValidator.SOURCE_SERVICE);
+        TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), locale(t, properties));
+        var texts = EmailTexts.of(template);
         if (!text(t, "invoiceId").equals(n.referenceId()) || !recipientMatches(text(t, "recipientEmail"), n.recipient())) {
             throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
@@ -97,33 +98,35 @@ public class CollectionReminderEmailRenderer implements NotificationRenderer {
             LocalDate due = date(text(document, "dueDate"));
             boolean late = due.isBefore(sentOn);
             if (late) overdue++;
-            lines.add(text(document, "number") + " · " + (late ? "venció" : "vence") + " el " + DATE.format(due) + " · "
-                + money(text(document, "balance")));
+            lines.add(texts.text(late ? "reminder.documentOverdue" : "reminder.documentDue", Map.of(
+                "number", text(document, "number"), "date", DATE.format(due), "balance", money(text(document, "balance")))));
         }
 
         Map<String, Object> v = new HashMap<>();
         v.put("applicationName", CompanyInvitationEmailRenderer.APPLICATION_NAME);
         v.put("companyName", company);
         v.put("customerName", safeName(text(t, "customerName")));
-        v.put("message", message(company, lines.size(), overdue));
+        v.put("message", message(texts, company, lines.size(), overdue));
         v.put("documents", String.join("\n", lines));
         v.put("total", money(text(t, "total")));
         v.put("contact", replyTo == null
-            ? "Si ya realizó el pago o tiene alguna consulta, comuníquese con " + company + "."
-            : "Si ya realizó el pago o tiene alguna consulta, responda a este correo o escriba a " + replyTo + ".");
+            ? texts.text("reminder.contact", Map.of("company", company))
+            : texts.text("reminder.contactEmail", Map.of("email", replyTo)));
         String taxId = optional(t, "companyTaxId");
         if (taxId != null) v.put("issuerTaxId", taxId(taxId));
 
         return new RenderedEmail(n.notificationId(), template, n.recipient(),
-            EmailSubjectPolicy.requireSafe("Recordatorio de pago de " + company), templates.renderHtml(template, v),
+            EmailSubjectPolicy.requireSafe(texts.text("reminder.subject", Map.of("company", company))), templates.renderHtml(template, v),
             templates.renderText(template, v), null, replyTo);
     }
 
-    private static String message(String company, int documents, int overdue) {
+    private static String message(EmailTexts texts, String company, int documents, int overdue) {
+        boolean allOverdue = overdue == documents;
         if (documents == 1) {
-            return company + " le recuerda que tiene un pago " + (overdue == 1 ? "vencido." : "pendiente.");
+            return texts.text(allOverdue ? "reminder.oneOverdue" : "reminder.onePending", Map.of("company", company));
         }
-        return company + " le recuerda que tiene " + documents + " pagos " + (overdue == documents ? "vencidos." : "pendientes.");
+        return texts.text(allOverdue ? "reminder.overdue" : "reminder.pending",
+            Map.of("company", company, "count", Integer.toString(documents)));
     }
 
     private static LocalDate date(String text) {

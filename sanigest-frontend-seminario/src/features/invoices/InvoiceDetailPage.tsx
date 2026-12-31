@@ -81,7 +81,7 @@ function Issuer({ invoice: i }: { invoice: InvoiceDetail }) {
 }
 
 function InvoiceCard({ invoice: i, listPath, backLabel }: { invoice: InvoiceDetail; listPath: string; backLabel?: string }) {
-  const doc = usePrintTranslator('documents')
+  const doc = usePrintTranslator('documents', { taxDocument: true })
   const [crediting, setCrediting] = useState(false)
   const [receipt, setReceipt] = useState(false)
   const navigate = useNavigate()
@@ -127,8 +127,8 @@ function InvoiceCard({ invoice: i, listPath, backLabel }: { invoice: InvoiceDeta
         ]} />
         {/* For whoever works with it, not for the customer: it is not printed. */}
         {several && i.warehouseId && <p className={styles.screenOnly}>{inventory('goodsFrom')}: {nameOf(i.warehouseId)}</p>}
-        <DocumentLines lines={i.lines} />
-        <DocumentTotals lines={i.lines} totals={i.totals} taxes={i.taxes} totalLabel={doc('invoiceTotal')} />
+        <DocumentLines taxDocument lines={i.lines} />
+        <DocumentTotals taxDocument lines={i.lines} totals={i.totals} taxes={i.taxes} totalLabel={doc('invoiceTotal')} />
         {credited && <div className={styles.screenOnly}><CreditNotesSection invoice={i} /></div>}
       </div>
       <div className={`${styles.actions} ${styles.screenOnly}`}>
