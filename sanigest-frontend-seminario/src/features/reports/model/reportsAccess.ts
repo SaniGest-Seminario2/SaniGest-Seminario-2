@@ -4,7 +4,7 @@ import { featureFlags } from '@/shared/config/env'
 export type ReportsAccess = {
   /** The flag is active and the membership has `REPORTS_READ` and `FINANCE_READ`. */
   canRead: boolean
-  /** The 606: also `PURCHASES_READ` and `EXPENSES_READ`. */
+  /** The 606: also `PURCHASES_READ` and `EXPENSES_READ`. Like the other DGII formats, only in Dominican companies (`DGII_MODULES`). */
   canRead606: boolean
   /** The 607 and the 608: also `INVOICES_READ` and `PAYMENTS_READ`. */
   canReadSalesFormats: boolean
@@ -28,10 +28,11 @@ export function useReportsAccess(): ReportsAccess {
   const invoices = usePermission('INVOICES_READ')
   const payments = usePermission('PAYMENTS_READ')
   const exportReports = usePermission('REPORTS_EXPORT')
+  const dgii = usePermission('DGII_MODULES')
   const { isLoading } = useActivePermissions()
   const canRead = featureFlags.reports && reports && finance
-  const canRead606 = canRead && purchases && expenses
-  const canReadSalesFormats = canRead && invoices && payments
+  const canRead606 = canRead && dgii && purchases && expenses
+  const canReadSalesFormats = canRead && dgii && invoices && payments
   return {
     canRead, canRead606, canReadSalesFormats, canReadIt1: canRead606 && canReadSalesFormats,
     canExport: canRead && exportReports, isLoading,

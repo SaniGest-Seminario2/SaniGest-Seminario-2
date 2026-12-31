@@ -128,7 +128,7 @@ export const routes: RouteObject[] = [
                   { path: 'company', element: <RequirePermission permission="COMPANY_READ"><CompanyTab /></RequirePermission> },
                   // Behind VITE_FEATURE_COMPANY_SETTINGS: with the flag off it answers "Página no encontrada".
                   { path: 'settings', element: <CompanySettingsRoute /> },
-                  { path: 'receipts', element: <RequirePermission permission="COMPANY_SETTINGS_READ"><FiscalSequencesTab /></RequirePermission> },
+                  { path: 'receipts', element: <RequirePermission permission={['COMPANY_SETTINGS_READ', 'DGII_MODULES']}><FiscalSequencesTab /></RequirePermission> },
                   { path: 'subscription', element: <RequirePermission permission="SUBSCRIPTION_READ"><SubscriptionTab /></RequirePermission> },
                   { path: 'members', element: <RequirePermission permission="MEMBERS_READ"><MembersTab /></RequirePermission> },
                   { path: 'invitations', element: <RequirePermission permission="INVITATIONS_READ"><InvitationsTab /></RequirePermission> },

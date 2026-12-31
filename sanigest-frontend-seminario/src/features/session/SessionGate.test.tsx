@@ -29,7 +29,7 @@ const user = { id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@examp
   emailVerified: true, locale: 'es-DO', timezone: 'America/Santo_Domingo', status: 'ACTIVE', createdAt: null, updatedAt: null }
 
 function company(companyId: number, membershipStatus: MembershipStatus = 'ACTIVE'): MyCompanyBody {
-  return { companyId, companyName: `Empresa ${companyId}`, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus, joinedAt: '2026-01-10T14:00:00Z', language: 'es-DO' }
+  return { companyId, companyName: `Empresa ${companyId}`, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus, joinedAt: '2026-01-10T14:00:00Z', language: 'es-DO', country: 'DO' }
 }
 
 function useBackend(companies: MyCompanyBody[], permissions: Record<number, string[]> = {}) {

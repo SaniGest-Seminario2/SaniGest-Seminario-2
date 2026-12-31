@@ -252,6 +252,7 @@ message MyCompany {
   MembershipStatus membership_status = 5;
   google.protobuf.Timestamp joined_at = 6;
   string language = 7;                        // "es-DO" or "en-US": the company's, for whoever has not chosen theirs
+  string country = 8;                         // ISO 3166-1 alpha-2
 }
 
 message ListMyCompaniesResponse { repeated MyCompany companies = 1; }

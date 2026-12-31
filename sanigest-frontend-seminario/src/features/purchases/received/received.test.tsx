@@ -32,7 +32,7 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-const ALL = ['PURCHASES_READ', 'PURCHASES_CREATE', 'EXPENSES_READ', 'EXPENSES_CREATE', 'SUPPLIERS_READ', 'SUPPLIERS_CREATE', 'PRODUCTS_READ']
+const ALL = ['PURCHASES_READ', 'DGII_MODULES', 'PURCHASES_CREATE', 'EXPENSES_READ', 'EXPENSES_CREATE', 'SUPPLIERS_READ', 'SUPPLIERS_CREATE', 'PRODUCTS_READ']
 const URL = apiUrl('/companies/1/received-invoices')
 const INVOICE: ReceivedInvoice = {
   id: 'r1', issuerTaxId: '131000002', issuerName: 'Papelera del Sol SRL', ncf: 'E310000000042', issueDate: '2026-12-20',
@@ -105,7 +105,7 @@ describe('received invoices', () => {
   })
 
   it('without the simulator or the creation permission, it is view-only', async () => {
-    setup('/purchases/received/r1', { permissions: ['PURCHASES_READ'], simulated: false })
+    setup('/purchases/received/r1', { permissions: ['PURCHASES_READ', 'DGII_MODULES'], simulated: false })
     expect(await screen.findByRole('heading', { name: /E310000000042/ })).toBeTruthy()
     for (const name of ['Aprobar', 'Rechazar']) expect(screen.queryByRole('button', { name })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Registrar proveedor' })).toBeNull()

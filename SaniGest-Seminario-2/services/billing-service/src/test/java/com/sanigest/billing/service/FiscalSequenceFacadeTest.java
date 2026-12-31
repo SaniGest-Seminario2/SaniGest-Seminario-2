@@ -3,6 +3,7 @@ package com.sanigest.billing.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
@@ -18,8 +19,11 @@ import com.sanigest.billing.enums.VoidType;
 import com.sanigest.billing.repository.ElectronicSimulation;
 import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.billing.config.ElectronicInvoicing;
+import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.billing.client.CurrentUserResolver;
+
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,15 +33,30 @@ class FiscalSequenceFacadeTest {
 
     private static final String TOKEN = "Bearer t";
 
+    private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
     private final ElectronicInvoicing electronic = mock(ElectronicInvoicing.class);
     private final VoidedRangeService voids = mock(VoidedRangeService.class);
-    private final FiscalSequenceFacade facade = new FiscalSequenceFacade(mock(CompanyPermissionClient.class),
+    private final FiscalSequenceFacade facade = new FiscalSequenceFacade(permissions,
         mock(NcfSequence.class), mock(ElectronicSimulation.class), electronic, mock(BusinessCalendar.class),
         mock(CurrentUserResolver.class, RETURNS_DEEP_STUBS), mock(InvoiceSenderClient.class, RETURNS_DEEP_STUBS), voids);
 
     @BeforeEach
     void electronicAvailable() {
         when(electronic.available()).thenReturn(true);
+        grant("DGII_MODULES", "COMPANY_SETTINGS_READ", "COMPANY_SETTINGS_UPDATE");
+    }
+
+    private void grant(String... granted) {
+        when(permissions.grantedPermissions(eq(10L), anyCollection(), eq(TOKEN))).thenReturn(Set.of(granted));
+    }
+
+    @Test
+    void aCompanyOutsideTheDgiiHasNoReceiptRanges() {
+        grant("COMPANY_SETTINGS_READ", "COMPANY_SETTINGS_UPDATE");
+        assertEquals(ErrorCode.PERMISSION_DENIED, assertThrows(ServiceException.class, () -> facade.get(10, TOKEN)).getCode());
+        assertEquals(ErrorCode.PERMISSION_DENIED,
+            assertThrows(ServiceException.class, () -> facade.voidRange(10, "B01", 1, 5, "Robo", "10", TOKEN)).getCode());
+        verifyNoInteractions(voids);
     }
 
     private String rejected(String series, String type) {

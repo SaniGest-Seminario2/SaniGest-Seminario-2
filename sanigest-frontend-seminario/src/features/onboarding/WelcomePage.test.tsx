@@ -22,7 +22,7 @@ afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 const company = (companyId: number, companyName = `Empresa ${companyId}`, joinedAt = '2026-01-10T14:00:00Z'): MyCompanyBody =>
-  ({ companyId, companyName, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt, language: 'es-DO' })
+  ({ companyId, companyName, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt, language: 'es-DO', country: 'DO' })
 
 describe('WelcomePage', () => {
   it('without companies it only offers registering one and logging out', async () => {

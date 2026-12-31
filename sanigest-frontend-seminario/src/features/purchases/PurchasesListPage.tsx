@@ -63,7 +63,7 @@ export function PurchasesListRoute() {
 /** `#listado-compras` of the mockup (pages/compras.html): indicators of the filter and list paginated on the server. */
 function PurchasesListPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
-  const { canCreate, readableTypes } = usePurchasesAccess()
+  const { canCreate, canReadReceived, readableTypes } = usePurchasesAccess()
   const location = useLocation()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const { from, to } = list.dates
@@ -83,7 +83,7 @@ function PurchasesListPage() {
     <>
       <PageHeader title={PURCHASES_TITLE} description={PURCHASES_DESCRIPTION}
         actions={<>
-          {can('PURCHASE') && <LinkButton to="/purchases/received">{t('receivedInvoices')}</LinkButton>}
+          {canReadReceived && <LinkButton to="/purchases/received">{t('receivedInvoices')}</LinkButton>}
           {canCreate && <LinkButton variant="primary" to="/purchases/new" state={fromList}>{t('newAction')}</LinkButton>}
         </>} />
       <Indicators items={[

@@ -12,6 +12,7 @@ export default {
   dueNote: 'De {{month}}: el 606, el 607 y el 608 vencen el {{due}}, y el IT-1 el {{dueIt1}}.',
   noMatch: 'Ningún cliente coincide con la búsqueda.',
   it1Note: 'El resultado del IT-1 es el del borrador de cada empresa: incluye lo que hayas guardado en él, como aduanas o retenciones de tarjetas.',
+  notApplicable: 'No aplica en su país',
   unavailable: 'No disponible.',
   closed: 'Cerrado',
   open: 'Abierto',

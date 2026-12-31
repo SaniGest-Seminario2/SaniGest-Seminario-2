@@ -53,6 +53,7 @@ public class TaxFilingService {
     @Transactional(readOnly = true)
     public TaxFilings get(Long companyId, UUID actorId, YearMonth month) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.REPORTS_READ);
+        authorization.requirePermission(companyId, actorId, CompanyPermission.DGII_MODULES);
         return view(companyId, month);
     }
 
@@ -79,6 +80,7 @@ public class TaxFilingService {
     /** Authorizes and locks the company: two people do not mark the same thing at once. {@code true} if it is already filed. */
     private boolean lock(Long companyId, UUID actorId, YearMonth month, TaxForm form) {
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.REPORTS_EXPORT);
+        authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.DGII_MODULES);
         companies.findByIdForUpdate(companyId);
         return filings.current(companyId, month).stream().anyMatch(f -> f.form() == form);
     }

@@ -30,10 +30,10 @@ public class SalesTaxReportFacade {
     static final String WITHOUT_TAX_ID = "month: companyWithoutTaxId";
     static final String WITHOUT_ROWS = "month: reportWithoutRows";
     static final String TOO_MANY_ROWS = "month: reportTooManyRows(max=%d)";
-    private static final Set<String> READ = names(BillingPermission.REPORTS_READ, BillingPermission.INVOICES_READ,
-        BillingPermission.PAYMENTS_READ);
-    private static final Set<String> EXPORT = names(BillingPermission.REPORTS_READ, BillingPermission.INVOICES_READ,
-        BillingPermission.PAYMENTS_READ, BillingPermission.REPORTS_EXPORT);
+    private static final Set<String> READ = names(BillingPermission.DGII_MODULES, BillingPermission.REPORTS_READ,
+        BillingPermission.INVOICES_READ, BillingPermission.PAYMENTS_READ);
+    private static final Set<String> EXPORT = names(BillingPermission.DGII_MODULES, BillingPermission.REPORTS_READ,
+        BillingPermission.INVOICES_READ, BillingPermission.PAYMENTS_READ, BillingPermission.REPORTS_EXPORT);
 
     private final CompanyPermissionClient permissions;
     private final InvoiceSenderClient companies;

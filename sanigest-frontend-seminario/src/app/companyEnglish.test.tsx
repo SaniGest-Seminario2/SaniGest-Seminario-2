@@ -38,7 +38,7 @@ const NOW = new Date('2026-12-23T15:00:00Z')
 const SOON = '2026-12-28T15:00:00Z'
 const INVITATION_ID = '3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f'
 const PERMISSIONS = [
-  'COMPANY_READ', 'COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE', 'COMPANY_OWNERSHIP_TRANSFER', 'SUBSCRIPTION_READ', 'SUBSCRIPTION_MANAGE',
+  'COMPANY_READ', 'COMPANY_SETTINGS_READ', 'DGII_MODULES', 'COMPANY_SETTINGS_UPDATE', 'COMPANY_OWNERSHIP_TRANSFER', 'SUBSCRIPTION_READ', 'SUBSCRIPTION_MANAGE',
   'MEMBERS_READ', 'MEMBERS_INVITE', 'MEMBERS_UPDATE_ROLE', 'MEMBERS_UPDATE_STATUS', 'MEMBERS_REMOVE',
   'INVITATIONS_READ', 'INVITATIONS_REVOKE', 'INVITATIONS_RESEND',
 ]
@@ -93,7 +93,7 @@ function open(path: string, { accessToken = 't', subscription, readOnly = false,
   const save = async (request: Request) => { bodies.push(await request.json() as Record<string, unknown>) }
   vi.mocked(initAuth).mockImplementation(async (store) => { store.dispatch(tokenReceived(accessToken)); return true })
   const companies = (accountant ? [1, 2] : [1]).map((companyId) => ({
-    companyId, companyName: `Colmado ${companyId}`, membershipId: `m-${companyId}`, role: accountant ? 'ACCOUNTANT' : 'OWNER', membershipStatus: 'ACTIVE', joinedAt: SOON,
+    companyId, companyName: `Colmado ${companyId}`, membershipId: `m-${companyId}`, role: accountant ? 'ACCOUNTANT' : 'OWNER', membershipStatus: 'ACTIVE', joinedAt: SOON, country: 'DO',
   }))
   server.use(
     http.post(apiUrl('/users/me/bootstrap'), () => ok(ME)),

@@ -98,7 +98,7 @@ describe('IT-1 calculation', () => {
   })
 })
 
-const READ = ['REPORTS_READ', 'FINANCE_READ', 'INVOICES_READ', 'PAYMENTS_READ', 'PURCHASES_READ', 'EXPENSES_READ']
+const READ = ['REPORTS_READ', 'DGII_MODULES', 'FINANCE_READ', 'INVOICES_READ', 'PAYMENTS_READ', 'PURCHASES_READ', 'EXPENSES_READ']
 const ALL = [...READ, 'REPORTS_EXPORT']
 
 describe('IT-1 screen', () => {

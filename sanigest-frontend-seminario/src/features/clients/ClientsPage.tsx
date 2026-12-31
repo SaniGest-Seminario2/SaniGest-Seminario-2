@@ -29,6 +29,8 @@ const common = translator('common')
 const CLIENTS_TITLE = translator('layout')('myClients')
 /** Each client is six queries: only those of the visible page are requested. */
 export const PAGE_SIZE = 10
+/** The DGII's forms are only for Dominican companies; another country's would answer 403. */
+const DGII_COUNTRY = 'DO'
 const FRESH = { refetchOnMountOrArgChange: true } as const
 
 const STATES: Readonly<Record<FilingState, { tone: 'success' | 'warning' | 'danger' | 'neutral'; label: string }>> = {
@@ -74,10 +76,10 @@ export function ClientsPage() {
     { key: 'month', header: t('month'), render: (c) => <ClosingCell client={c} month={month} onOpen={() => open(c, '/reports/month-closing')} /> },
     ...TAX_FORMS.map((form): Column<MyCompanyBody> => ({
       key: form, header: FORM_LABELS[form],
-      render: (c) => (
+      render: (c) => (c.country !== DGII_COUNTRY ? <small>{t('notApplicable')}</small> : (
         <FormCell client={c} month={month} form={form} onOpen={() => open(c, `${FORM_PATHS[form]}?month=${month}`)}
           onMark={() => setMarking({ client: c, form })} />
-      ),
+      )),
     })),
   ]
   return (

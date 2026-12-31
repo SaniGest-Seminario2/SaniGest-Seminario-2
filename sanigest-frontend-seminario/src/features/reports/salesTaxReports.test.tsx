@@ -20,7 +20,7 @@ vi.mock('@/shared/lib/download', () => ({ downloadFile: vi.fn() }))
 
 /** 607 and 608 on their real route, with their mock. Today: 23/12/2026. */
 
-const READ = ['REPORTS_READ', 'FINANCE_READ', 'INVOICES_READ', 'PAYMENTS_READ']
+const READ = ['REPORTS_READ', 'DGII_MODULES', 'FINANCE_READ', 'INVOICES_READ', 'PAYMENTS_READ']
 const ALL = [...READ, 'REPORTS_EXPORT']
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))

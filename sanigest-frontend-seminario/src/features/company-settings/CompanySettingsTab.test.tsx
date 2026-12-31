@@ -28,7 +28,7 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-const EDITOR = ['COMPANY_READ', 'COMPANY_SETTINGS_READ', 'COMPANY_SETTINGS_UPDATE', 'MEMBERS_READ', 'INVITATIONS_READ']
+const EDITOR = ['COMPANY_READ', 'COMPANY_SETTINGS_READ', 'DGII_MODULES', 'COMPANY_SETTINGS_UPDATE', 'MEMBERS_READ', 'INVITATIONS_READ']
 
 /** Backend: the actor and the settings simulated by the same handlers the browser uses (without latency). */
 function setup(role: Role = 'ADMIN', permissions = EDITOR) {

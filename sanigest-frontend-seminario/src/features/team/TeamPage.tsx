@@ -13,7 +13,7 @@ export function TeamPage() {
   const canReadInvitations = usePermission('INVITATIONS_READ')
   // Includes the VITE_FEATURE_COMPANY_SETTINGS flag.
   const { canRead: canReadSettings } = useCompanySettingsAccess()
-  const canReadReceipts = usePermission('COMPANY_SETTINGS_READ')
+  const canReadReceipts = usePermission(['COMPANY_SETTINGS_READ', 'DGII_MODULES'])
   const canReadSubscription = usePermission('SUBSCRIPTION_READ')
   // The mockup's order: Mi empresa · Configuración · Usuarios · Invitaciones. Comprobantes and Suscripción were added later.
   const tabs: TabItem[] = [

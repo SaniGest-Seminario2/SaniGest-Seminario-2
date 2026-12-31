@@ -546,6 +546,7 @@ class CompanyInvitationServiceTest {
 
     private void givenMembership(long companyId, CompanyRole role, MembershipStatus status) {
         var membership = mock(CompanyMembership.class);
+        when(membership.getCompany()).thenReturn(mock(Company.class));
         when(membership.getId()).thenReturn(UUID.randomUUID());
         when(membership.getRole()).thenReturn(role);
         when(membership.getStatus()).thenReturn(status);

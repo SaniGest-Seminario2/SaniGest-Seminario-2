@@ -7,15 +7,17 @@ import com.sanigest.company.enums.SubscriptionPlan;
 import java.util.Objects;
 import java.util.UUID;
 import com.sanigest.company.policy.CompanyRolePermissions;
+import com.sanigest.company.policy.CountryPermissions;
 
 /**
  * A user's verified access to a company: it comes from a membership that was ACTIVE at the time of the query.
  * Immutable and without JPA entities, so it can be used outside the transaction that obtained it.
  * {@code readOnly}: the subscription expired or SaniGest suspended the company, and only the read permissions are
- * left. {@code plan}: the plan whose limits apply; {@code null} if none applies.
+ * left. {@code plan}: the plan whose limits apply; {@code null} if none applies. {@code country}: the
+ * company's, which decides the tax authority's modules.
  */
 public record CompanyAccess(UUID membershipId, Long companyId, UUID userId, CompanyRole role, boolean readOnly,
-                            SubscriptionPlan plan) {
+                            SubscriptionPlan plan, String country) {
 
     public CompanyAccess {
         Objects.requireNonNull(membershipId, "membershipId");
@@ -25,12 +27,13 @@ public record CompanyAccess(UUID membershipId, Long companyId, UUID userId, Comp
     }
 
     public CompanyAccess(UUID membershipId, Long companyId, UUID userId, CompanyRole role) {
-        this(membershipId, companyId, userId, role, false, null);
+        this(membershipId, companyId, userId, role, false, null, null);
     }
 
     public boolean can(CompanyPermission permission) {
         return CompanyRolePermissions.hasPermission(role, permission)
             && (!readOnly || CompanyRolePermissions.allowedWhenReadOnly(permission))
-            && (plan == null || plan.includes(permission));
+            && (plan == null || plan.includes(permission))
+            && CountryPermissions.includes(country, permission);
     }
 }

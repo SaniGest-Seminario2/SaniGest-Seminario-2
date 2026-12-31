@@ -27,7 +27,7 @@ vi.mock('@/features/auth/keycloak', () => ({
 
 /** "Mis clientes" on the real routes and startup, with the report mocks. Today: 16/12/2026, with the 606 overdue and the IT-1 not. */
 
-const REPORTS = ['REPORTS_READ', 'FINANCE_READ', 'PURCHASES_READ', 'EXPENSES_READ', 'INVOICES_READ', 'PAYMENTS_READ', 'REPORTS_EXPORT', 'MONTHS_CLOSE']
+const REPORTS = ['REPORTS_READ', 'DGII_MODULES', 'FINANCE_READ', 'PURCHASES_READ', 'EXPENSES_READ', 'INVOICES_READ', 'PAYMENTS_READ', 'REPORTS_EXPORT', 'MONTHS_CLOSE']
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
@@ -45,7 +45,7 @@ afterEach(() => {
 afterAll(() => server.close())
 
 const client = (companyId: number, role: Role = 'ACCOUNTANT', change: Partial<MyCompanyBody> = {}): MyCompanyBody =>
-  ({ companyId, companyName: `Cliente ${companyId}`, membershipId: `m-${companyId}`, role, membershipStatus: 'ACTIVE', joinedAt: '2026-01-10T14:00:00Z', language: 'es-DO', ...change })
+  ({ companyId, companyName: `Cliente ${companyId}`, membershipId: `m-${companyId}`, role, membershipStatus: 'ACTIVE', joinedAt: '2026-01-10T14:00:00Z', language: 'es-DO', country: 'DO', ...change })
 
 function setup(companies: MyCompanyBody[], path = '/') {
   const me = { id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' }
@@ -81,6 +81,14 @@ describe('My clients', () => {
     expect((await row.findAllByText(/con problemas/)).length).toBeGreaterThan(0)
     expect(await row.findByText(/A pagar RD\$|Saldo a favor RD\$/)).toBeTruthy()
     expect(screen.queryByText('Cliente 3')).toBeNull()
+  })
+
+  it('a client from another country only has the month closing', async () => {
+    setup([client(1), client(2, 'ACCOUNTANT', { country: 'US' })])
+    const row = await rowOf('Cliente 2')
+    expect(await row.findByText('Abierto')).toBeTruthy()
+    expect(row.getAllByText('No aplica en su país')).toHaveLength(4)
+    expect(row.queryByRole('button', { name: /606/ })).toBeNull()
   })
 
   it('marks a form as filed without entering the company', async () => {

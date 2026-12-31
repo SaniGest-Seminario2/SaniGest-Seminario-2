@@ -714,6 +714,24 @@ class CompanyManagementIntegrationTest {
         assertEquals("en-US", settings.get(american.getId(), user).values().general().language());
     }
 
+    /** Another country has another tax authority: its owner keeps everything except the DGII's modules. */
+    @Test
+    void onlyADominicanCompanyHasTheDgiiModules() {
+        UUID user = UUID.randomUUID();
+        var dominican = company("DO", user).getId();
+        var american = company("US", user).getId();
+        var month = java.time.YearMonth.from(clock.instant().atZone(java.time.ZoneId.of("America/Santo_Domingo"))).minusMonths(1);
+
+        var expected = new java.util.HashSet<>(queries.getMyPermissions(dominican, user).permissions());
+        assertTrue(expected.remove(CompanyPermission.DGII_MODULES));
+        assertEquals(expected, new java.util.HashSet<>(queries.getMyPermissions(american, user).permissions()));
+
+        assertEquals(0, filings.get(dominican, user, month).filings().size());
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.get(american, user, month));
+        assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> filings.mark(american, user, month, TaxForm.values()[0], month.plusMonths(1).atDay(1)));
+    }
+
     @Test
     void removedMemberRejoinsThroughANewInvitation() {
         var f = fixture();

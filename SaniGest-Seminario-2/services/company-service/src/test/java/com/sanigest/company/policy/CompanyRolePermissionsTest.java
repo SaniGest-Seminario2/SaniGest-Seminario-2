@@ -48,7 +48,7 @@ class CompanyRolePermissionsTest {
     void viewerHasExactlyTheAuthorizedReadPermissions() {
         assertEquals(Set.of(COMPANY_READ, CUSTOMERS_READ, PRODUCTS_READ, PRODUCTS_COST_READ, SUPPLIERS_READ, SALES_READ,
                 INVOICES_READ, PAYMENTS_READ, PURCHASES_READ, EXPENSES_READ, INVENTORY_READ, FINANCE_READ, RECEIVABLES_READ,
-                PAYABLES_READ, REPORTS_READ, INSIGHTS_READ),
+                PAYABLES_READ, REPORTS_READ, INSIGHTS_READ, DGII_MODULES),
             CompanyRolePermissions.getPermissions(CompanyRole.VIEWER));
     }
 
@@ -184,6 +184,17 @@ class CompanyRolePermissionsTest {
             var module = name.substring(0, name.indexOf('_'));
             if (Arrays.stream(CompanyPermission.values()).noneMatch(p -> p.name().equals(module + "_READ"))) continue;
             assertTrue(granted.contains(CompanyPermission.valueOf(module + "_READ")), role + " " + name);
+        }
+    }
+
+    /** Other countries have another tax authority: not even the owner sees the DGII's modules. */
+    @Test
+    void onlyDominicanCompaniesHaveTheDgiiModules() {
+        for (var permission : CompanyPermission.values()) {
+            assertTrue(CountryPermissions.includes("DO", permission), permission.name());
+            for (var country : new String[] {"US", "MX", "do", null}) {
+                assertEquals(permission != DGII_MODULES, CountryPermissions.includes(country, permission), country + " " + permission);
+            }
         }
     }
 
