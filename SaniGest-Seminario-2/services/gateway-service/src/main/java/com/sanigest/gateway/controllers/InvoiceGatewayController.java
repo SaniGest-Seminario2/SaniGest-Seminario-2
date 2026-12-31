@@ -79,7 +79,7 @@ public class InvoiceGatewayController {
 
     static final Set<String> PROPERTIES = Set.of("customerId", "receiptType", "paymentCondition", "issueDate",
         "dueDate", "notes", "status", "lines", "paymentMethod", "paymentAccount", "paymentReference",
-        "incomeType", "taxes");
+        "incomeType", "taxes", "warehouseId");
     static final Set<String> TAX_PROPERTIES = Set.of("selectiveTax", "otherTaxes", "legalTip");
 
     static final Set<String> CREDIT_NOTE_PROPERTIES = Set.of("invoiceVersion", "reason", "restock", "lines",
@@ -389,6 +389,7 @@ public class InvoiceGatewayController {
             .setPaymentReference(shape.optionalText(json, "paymentReference"))
             .setStatus(shape.requiredEnum(json, "status", InvoiceRestMapper::parseStatus,
                 InvoiceStatus.INVOICE_STATUS_UNSPECIFIED, InvoiceRestMapper.STATUSES))
+            .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
             .setIncomeType(InvoiceRequestMapper.incomeType(shape, json));
         var taxes = shape.optionalObject(json, "taxes");
         if (taxes != null) {

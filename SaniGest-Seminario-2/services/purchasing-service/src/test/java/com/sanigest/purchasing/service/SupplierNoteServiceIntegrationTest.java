@@ -115,7 +115,7 @@ class SupplierNoteServiceIntegrationTest {
             AddedTaxes taxes, CashPayment settlement, ReceptionLineCommand... returned) {
         return new RegisterSupplierNoteCommand(p.getCompanyId(), p.getId(), reload(p).getVersion(), kind, ncf,
             DATE.plusDays(5), "Mercancía dañada", new BigDecimal(goods), new BigDecimal("0.00"), new BigDecimal(itbis),
-            taxes, List.of(returned), settlement, UUID.randomUUID());
+            taxes, List.of(returned), settlement, UUID.randomUUID(), null);
     }
 
     private static AddedTaxes taxes(String selective, String other, String tip) {
@@ -225,9 +225,11 @@ class SupplierNoteServiceIntegrationTest {
         jdbc.update("TRUNCATE outbox_events");
 
         var note = register(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "50.00", "9.00", NO_MONEY,
-            new ReceptionLineCommand(PRODUCT, new BigDecimal("1.5"))));
+            new ReceptionLineCommand(PRODUCT, new BigDecimal("1.5"))).withWarehouse(PRODUCT));
+        assertEquals(PRODUCT, note.getWarehouseId());
         var movement = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).getFirst();
         assertEquals(StockMovementEvent.Direction.OUT, movement.direction());
+        assertEquals(PRODUCT, movement.lines().getFirst().warehouseId());
         assertEquals(purchase.getId(), movement.source().documentId());
         assertEquals(0, movement.lines().getFirst().quantity().compareTo(new BigDecimal("1.5")));
 
@@ -268,7 +270,7 @@ class SupplierNoteServiceIntegrationTest {
             p.supplierInvoiceNumber(), p.receiptType(), p.ncf(), p.paymentCondition(), p.dueDate(), p.notes(), p.status(),
             p.lines(), p.receptionStatus(), p.warehouse(), p.assetCategory(), p.expense(), p.cashPayment(), p.costType(),
             p.servicesAmount(), p.withholding(), new PurchaseTaxes(new BigDecimal("18.00"), new BigDecimal("3.60"),
-                BigDecimal.ZERO, null, null)));
+                BigDecimal.ZERO, null, null), null));
         assertMoney("234.00", purchase.getTotal());
 
         var note = register(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "100.00", "18.00",
@@ -299,7 +301,7 @@ class SupplierNoteServiceIntegrationTest {
 
         var stale = new RegisterSupplierNoteCommand(10, purchase.getId(), command.purchaseVersion(),
             SupplierNoteKind.CREDIT, "B0400000002", DATE, "Otra", BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO,
-            AddedTaxes.NONE, List.of(), NO_MONEY, UUID.randomUUID());
+            AddedTaxes.NONE, List.of(), NO_MONEY, UUID.randomUUID(), null);
         assertEquals(ErrorCode.ALREADY_EXISTS,
             assertThrows(ServiceException.class, () -> register(stale)).getCode());
     }

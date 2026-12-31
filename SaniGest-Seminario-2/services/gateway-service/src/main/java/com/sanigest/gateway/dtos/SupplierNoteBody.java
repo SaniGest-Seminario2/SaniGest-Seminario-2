@@ -31,7 +31,8 @@ public record SupplierNoteBody(
     @Nullable String paymentReference,
     List<ReceptionBody.Line> returned,
     String createdBy,
-    Instant createdAt
+    Instant createdAt,
+    @Nullable String warehouseId
 ) {
 
     /** Without NCF, reason or amounts. */

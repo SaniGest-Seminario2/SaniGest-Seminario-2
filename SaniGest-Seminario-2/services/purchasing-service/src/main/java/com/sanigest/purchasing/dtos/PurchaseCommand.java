@@ -18,7 +18,8 @@ import java.util.UUID;
  * Editable fields of a purchase, expense or asset, common to creation and edit. The gRPC mapper builds it and
  * {@code PurchasePolicy} validates it; the amounts do not travel: the service calculates them.
  * {@code costType} and {@code servicesAmount} without a value take the type's usual one. {@code withholding} is
- * only accepted when registering in cash: on credit it is withheld in each payment.
+ * only accepted when registering in cash: on credit it is withheld in each payment. {@code warehouse} is a note;
+ * {@code warehouseId}, where the goods enter ({@code null}: the default one when registering).
  */
 public record PurchaseCommand(
     long companyId,
@@ -41,10 +42,11 @@ public record PurchaseCommand(
     CostType costType,
     BigDecimal servicesAmount,
     WithholdingCommand withholding,
-    PurchaseTaxes taxes
+    PurchaseTaxes taxes,
+    UUID warehouseId
 ) {
 
-    /** Without withholdings or other taxes. */
+    /** Without withholdings, other taxes or a warehouse. */
     public PurchaseCommand(long companyId, PurchaseType type, UUID supplierId, LocalDate documentDate,
             String supplierInvoiceNumber, ReceiptType receiptType, String ncf, PaymentCondition paymentCondition,
             LocalDate dueDate, String notes, PurchaseStatus status, List<PurchaseLineCommand> lines,
@@ -52,7 +54,13 @@ public record PurchaseCommand(
             CashPayment cashPayment, CostType costType, BigDecimal servicesAmount) {
         this(companyId, type, supplierId, documentDate, supplierInvoiceNumber, receiptType, ncf, paymentCondition,
             dueDate, notes, status, lines, receptionStatus, warehouse, assetCategory, expense, cashPayment, costType,
-            servicesAmount, WithholdingCommand.NONE, PurchaseTaxes.NONE);
+            servicesAmount, WithholdingCommand.NONE, PurchaseTaxes.NONE, null);
+    }
+
+    public PurchaseCommand withWarehouse(UUID id) {
+        return new PurchaseCommand(companyId, type, supplierId, documentDate, supplierInvoiceNumber, receiptType, ncf,
+            paymentCondition, dueDate, notes, status, lines, receptionStatus, warehouse, assetCategory, expense,
+            cashPayment, costType, servicesAmount, withholding, taxes, id);
     }
 
     public PurchaseCommand {

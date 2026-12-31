@@ -3,6 +3,7 @@ package com.sanigest.billing.client;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.enums.ProductType;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
+import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
@@ -77,15 +78,42 @@ public class CatalogProductClient {
     }
 
     /**
+     * The warehouse a document is about to use.
+     *
+     * @param warehouseId {@code null}: the company's default one
+     * @throws ServiceException INVALID_ARGUMENT in {@code warehouseId} if it is not the company's or is inactive
+     */
+    public UUID warehouse(long companyId, UUID warehouseId, String authorization) {
+        var request = GetWarehouseRequest.newBuilder().setCompanyId(companyId)
+            .setWarehouseId(warehouseId == null ? "" : warehouseId.toString()).build();
+        try {
+            return UUID.fromString(inventory.getWarehouse(request, authorization).getId());
+        } catch (StatusRuntimeException e) {
+            throw warehouseError(e.getStatus());
+        }
+    }
+
+    /** Catalog Service already writes the warehouse's problem for the user; the rest is translated as always. */
+    private static ServiceException warehouseError(Status status) {
+        String detail = status.getDescription();
+        if (status.getCode() == Status.Code.INVALID_ARGUMENT && detail != null && detail.startsWith("warehouseId: ")) {
+            return new ServiceException(ErrorCode.INVALID_ARGUMENT, detail);
+        }
+        return RemoteErrors.translate(status, "catálogo");
+    }
+
+    /**
      * Sets stock aside for an invoice about to be issued (all or nothing, idempotent by {@code reservationId}).
      *
+     * @param warehouseId {@code null}: the company's default one
      * @return what is available of each product that falls short; empty if it was reserved
      * @throws ServiceException if Catalog Service denies, does not answer or fails: the invoice is not issued
      */
-    public Map<UUID, BigDecimal> reserve(long companyId, UUID reservationId, Map<UUID, BigDecimal> quantities,
-            String authorization) {
+    public Map<UUID, BigDecimal> reserve(long companyId, UUID reservationId, UUID warehouseId,
+            Map<UUID, BigDecimal> quantities, String authorization) {
         var request = ReserveStockRequest.newBuilder().setCompanyId(companyId)
-            .setReservationId(reservationId.toString());
+            .setReservationId(reservationId.toString())
+            .setWarehouseId(warehouseId == null ? "" : warehouseId.toString());
         quantities.forEach((productId, quantity) -> request.addLines(StockReservationLine.newBuilder()
             .setProductId(productId.toString()).setQuantity(quantity.stripTrailingZeros().toPlainString())));
         try {
@@ -94,7 +122,7 @@ public class CatalogProductClient {
                 .forEach(s -> shortages.put(UUID.fromString(s.getProductId()), new BigDecimal(s.getAvailable())));
             return shortages;
         } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "catálogo");
+            throw warehouseError(e.getStatus());
         }
     }
 

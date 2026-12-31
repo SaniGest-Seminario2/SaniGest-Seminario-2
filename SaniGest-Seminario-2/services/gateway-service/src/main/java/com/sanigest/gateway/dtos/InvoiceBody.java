@@ -18,7 +18,8 @@ import org.jspecify.annotations.Nullable;
  * {@code ncf} and {@code paymentStatus} are {@code null} in drafts; {@code credited} is the sum of its credit notes; {@code electronic}, if it is not electronic. {@code paymentMethod} and
  * {@code paymentAccount} (id) are only in cash ones that recorded them. {@code isrWithheld} and
  * {@code itbisWithheld} is what the customer withheld in their payments; {@code quote}, the quote it came from, and
- * {@code recurringInvoiceId}, the recurring invoice that created it. {@code taxes} is inside the total.
+ * {@code recurringInvoiceId}, the recurring invoice that created it. {@code taxes} is inside the total. {@code warehouseId} is the warehouse
+ * the goods left from.
  */
 public record InvoiceBody(
     String id,
@@ -55,7 +56,8 @@ public record InvoiceBody(
     @Nullable DocumentRefBody quote,
     @Nullable String recurringInvoiceId,
     @Values(of = IncomeType.class) String incomeType,
-    SaleTaxesBody taxes
+    SaleTaxesBody taxes,
+    @Nullable String warehouseId
 ) {
 
     /** Without NCF, document, notes or amounts: an accidental log must not record fiscal data. */

@@ -37,6 +37,7 @@ class PurchaseFacadeTest {
     private static final String TOKEN = "Bearer t";
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
     private static final UUID SUPPLIER = UUID.fromString("3f2504e0-4f89-41d3-9a0c-0305e82c3301");
+    private static final UUID WAREHOUSE = UUID.fromString("0b7e1d52-6a3c-4f18-9d24-5c8e7f1a2b3c");
     private static final UUID KEY = UUID.fromString("b6d0a3c2-1e4f-4a5b-8c7d-9e0f1a2b3c4d");
     private static final UUID ID = UUID.fromString("a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d");
 
@@ -224,5 +225,24 @@ class PurchaseFacadeTest {
             new UpdatePurchaseCommand(ID, 0, asset(10, SUPPLIER, PurchaseStatus.REGISTERED)), TOKEN));
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
         verify(service, never()).update(any(), any());
+    }
+
+    @Test
+    void aRegisteredPurchaseStoresItsWarehouseAndADraftOnlyIfItSaysIt() {
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Papel", true, true)));
+        when(products.warehouse(10, null, TOKEN)).thenReturn(WAREHOUSE);
+        var draft = purchase(10, SUPPLIER, PurchaseStatus.DRAFT, PaymentCondition.CASH);
+        var registered = purchase(10, SUPPLIER, PurchaseStatus.REGISTERED, PaymentCondition.CASH);
+
+        facade.create(new CreatePurchaseCommand(draft, KEY), TOKEN);
+        verify(products, never()).warehouse(anyLong(), any(), any());
+        facade.create(new CreatePurchaseCommand(registered, KEY), TOKEN);
+        verify(service).create(eq(new CreatePurchaseCommand(registered.withWarehouse(WAREHOUSE), KEY)), any(), any());
+
+        when(products.warehouse(10, ID, TOKEN))
+            .thenThrow(new ServiceException(ErrorCode.INVALID_ARGUMENT, "warehouseId: x"));
+        assertThrows(ServiceException.class,
+            () -> facade.create(new CreatePurchaseCommand(draft.withWarehouse(ID), KEY), TOKEN));
     }
 }

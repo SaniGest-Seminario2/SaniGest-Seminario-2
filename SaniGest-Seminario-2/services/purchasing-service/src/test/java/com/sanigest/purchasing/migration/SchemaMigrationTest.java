@@ -89,6 +89,7 @@ class SchemaMigrationTest {
         return dump.getStdout().lines().filter(line -> !line.startsWith("\\")).collect(Collectors.joining("\n"));
     }
 
+    /** Without the column V2 adds, but only while it is empty: a value in it would show up as a difference. */
     private static List<String> rows(String database) {
         var source = new DriverManagerDataSource(url(database), POSTGRES.getUsername(), POSTGRES.getPassword());
         var jdbc = new JdbcTemplate(source);
@@ -98,7 +99,7 @@ class SchemaMigrationTest {
             rows.addAll(jdbc.queryForList("SELECT '" + table + " ' || to_jsonb(t)::text FROM " + table + " t ORDER BY 1",
                 String.class));
         }
-        return rows;
+        return rows.stream().map(row -> row.replace("\"warehouse_id\": null, ", "")).toList();
     }
 
     private static void execute(String database, String sql) throws Exception {

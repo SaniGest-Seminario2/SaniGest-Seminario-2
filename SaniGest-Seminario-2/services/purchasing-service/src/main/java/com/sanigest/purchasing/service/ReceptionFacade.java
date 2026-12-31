@@ -2,6 +2,7 @@ package com.sanigest.purchasing.service;
 
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.client.CatalogProductClient;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.config.BusinessCalendar;
@@ -26,13 +27,15 @@ public class ReceptionFacade {
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
+    private final CatalogProductClient products;
     private final ReceptionService service;
     private final BusinessCalendar calendar;
 
-    public ReceptionFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions, ReceptionService service,
-            BusinessCalendar calendar) {
+    public ReceptionFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
+            CatalogProductClient products, ReceptionService service, BusinessCalendar calendar) {
         this.currentUser = currentUser;
         this.permissions = permissions;
+        this.products = products;
         this.service = service;
         this.calendar = calendar;
     }
@@ -54,9 +57,12 @@ public class ReceptionFacade {
             return existing.get();
         }
         closedMonths.requireOpen("receptionDate", command.receptionDate());
+        UUID requested = command.warehouseId() != null ? command.warehouseId()
+            : service.warehouseOf(command.companyId(), command.purchaseId()).orElse(null);
+        var complete = command.withWarehouse(products.warehouse(command.companyId(), requested, authorization));
         String author = actor.displayName() == null ? PayableFacade.UNKNOWN_AUTHOR : actor.displayName();
         try {
-            return service.register(command, actor.userId(), author, calendar.today());
+            return service.register(complete, actor.userId(), author, calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));

@@ -180,6 +180,7 @@ public final class PurchaseRestMapper {
             r.getReceptionStatus() == ReceptionStatus.RECEPTION_STATUS_UNSPECIFIED ? null
                 : domainName(r.getReceptionStatus(), RECEPTION_STATUS),
             emptyToNull(r.getWarehouse()),
+            emptyToNull(r.getWarehouseId()),
             r.getAssetCategory() == AssetCategory.ASSET_CATEGORY_UNSPECIFIED ? null
                 : domainName(r.getAssetCategory(), ASSET_CATEGORY),
             r.hasExpense() ? new PurchaseExpenseBody(
@@ -234,7 +235,7 @@ public final class PurchaseRestMapper {
         return new ReceptionBody(r.getId(), r.getNumber(), r.getReceptionDate(), emptyToNull(r.getNotes()),
             r.getLinesList().stream().map(l -> new ReceptionBody.Line(l.getProductId(), l.getProductName(),
                 l.getQuantity())).toList(),
-            r.getCreatedBy(), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null);
+            r.getCreatedBy(), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null, emptyToNull(r.getWarehouseId()));
     }
 
     public static SupplierNotesBody notes(SupplierNotes r) {
@@ -251,7 +252,7 @@ public final class PurchaseRestMapper {
             emptyToNull(n.getPaymentReference()),
             n.getReturnedList().stream().map(l -> new ReceptionBody.Line(l.getProductId(), l.getProductName(),
                 l.getQuantity())).toList(),
-            n.getCreatedBy(), n.hasCreatedAt() ? instant(n.getCreatedAt()) : null);
+            n.getCreatedBy(), n.hasCreatedAt() ? instant(n.getCreatedAt()) : null, emptyToNull(n.getWarehouseId()));
     }
 
     /** Without a method: on credit, or a note that moved no money. */

@@ -100,12 +100,14 @@ public final class PurchasePolicy {
                 required(c.assetCategory(), "assetCategory", errors);
                 notAllowed(c.receptionStatus(), "receptionStatus", errors);
                 notAllowed(c.warehouse(), "warehouse", errors);
+                notAllowed(c.warehouseId(), "warehouseId", errors);
                 notAllowed(c.expense(), "expense", errors);
                 lines(c, errors);
             }
             case EXPENSE -> {
                 notAllowed(c.receptionStatus(), "receptionStatus", errors);
                 notAllowed(c.warehouse(), "warehouse", errors);
+                notAllowed(c.warehouseId(), "warehouseId", errors);
                 notAllowed(c.assetCategory(), "assetCategory", errors);
                 if (!c.lines().isEmpty()) errors.reject("lines", NOT_ALLOWED);
                 expense(c, errors);

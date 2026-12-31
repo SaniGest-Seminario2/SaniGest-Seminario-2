@@ -99,7 +99,7 @@ class WithholdingIntegrationTest {
             condition, condition == PaymentCondition.CREDIT ? DOCUMENT.plusDays(30) : null, null,
             PurchaseStatus.REGISTERED, List.of(), null, null, null,
             new ExpenseCommand(ExpenseCategory.PROFESSIONAL_SERVICES, "Asesoría", new BigDecimal("1000.00"),
-                new BigDecimal("18")), cash, null, null, withholding, null);
+                new BigDecimal("18")), cash, null, null, withholding, null, null);
     }
 
     private Purchase credit(String taxId, String ncf) {
@@ -214,7 +214,7 @@ class WithholdingIntegrationTest {
         var version = pay(purchase, "1180.00", AFTER_REFORM, both("1000.00", "180.00")).purchase().getVersion();
         var note = notes.register(new RegisterSupplierNoteCommand(10, purchase.getId(), version, SupplierNoteKind.CREDIT,
             "B0400000001", AFTER_REFORM, "Servicio no prestado", BigDecimal.ZERO, new BigDecimal("1000.00"),
-            new BigDecimal("180.00"), AddedTaxes.NONE, List.of(), PAID, UUID.randomUUID()), ACTOR, "Ana", TODAY);
+            new BigDecimal("180.00"), AddedTaxes.NONE, List.of(), PAID, UUID.randomUUID(), null), ACTOR, "Ana", TODAY);
         assertEquals(new BigDecimal("850.00"), note.getSettled());
     }
 

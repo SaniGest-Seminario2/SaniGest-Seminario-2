@@ -194,7 +194,7 @@ function toDetail(companyId: number, s: Stored): PurchaseDetail {
     paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
     lines,
     receptionStatus: r.type === 'PURCHASE' ? s.receptionStatus ?? r.receptionStatus : null,
-    warehouse: r.type === 'PURCHASE' ? r.warehouse ?? null : null,
+    warehouse: r.type === 'PURCHASE' ? r.warehouse ?? null : null, warehouseId: null,
     assetCategory: r.type === 'ASSET' ? r.assetCategory : null,
     expense: r.type === 'EXPENSE' && expenseAmounts ? { ...r.expense, itbis: expenseAmounts.itbis, total: amounts.total } : null,
     costType: r.costType ?? defaultCostType(r.type, r.type === 'EXPENSE' ? r.expense.category : 'OTHER'),
@@ -513,7 +513,7 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       if (errors.length > 0 || !body) return invalid(errors)
       const reception: Reception = {
         id: crypto.randomUUID(), number: `RCP-${String(all.length + 1).padStart(6, '0')}`, receptionDate: body.receptionDate,
-        notes: body.notes, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(),
+        notes: body.notes, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(), warehouseId: null,
         lines: body.lines.map((l) => ({ ...l, productName: before.products.find((p) => p.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
       }
       const updated: Stored = {
@@ -554,7 +554,7 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const note: SupplierNote = {
         id: crypto.randomUUID(), number: `NPR-${String(all.length + 1).padStart(6, '0')}`, ...amounts, ncf: body.ncf, noteDate: body.noteDate,
         reason: body.reason, total, settled, paymentMethod: body.paymentMethod ?? null, paymentAccount: body.paymentAccount ?? null,
-        paymentReference: body.paymentReference ?? null, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(),
+        paymentReference: body.paymentReference ?? null, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(), warehouseId: null,
         returned: (body.returned ?? []).map((l) => ({ ...l, productName: data.returnable.find((r) => r.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
       }
       const updated: Stored = {

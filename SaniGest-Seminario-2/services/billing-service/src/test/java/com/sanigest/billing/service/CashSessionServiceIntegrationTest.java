@@ -349,7 +349,7 @@ class CashSessionServiceIntegrationTest {
         var c = Invoices.cash(10, InvoiceStatus.ISSUED);
         return new com.sanigest.billing.dtos.InvoiceCommand(c.companyId(), c.customerId(), c.receiptType(),
             c.paymentCondition(), c.issueDate(), c.dueDate(), c.notes(), c.status(), c.lines(),
-            new CashPayment(method, Invoices.account(10), null), c.incomeType(), c.taxes());
+            new CashPayment(method, Invoices.account(10), null), c.incomeType(), c.taxes(), null);
     }
 
     @Test

@@ -80,6 +80,17 @@ class InvoiceStockOutboxIntegrationTest {
     }
 
     @Test
+    void theMovementLeavesFromTheWarehouseOfTheInvoice() {
+        UUID warehouse = UUID.randomUUID();
+        var invoice = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED).withWarehouse(warehouse),
+            UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+
+        assertEquals(warehouse, service.get(10, invoice.getId()).getWarehouseId());
+        var event = JSON.readValue((String) outbox().getFirst().get("payload"), StockMovementEvent.class);
+        assertEquals(warehouse, event.lines().getFirst().warehouseId());
+    }
+
+    @Test
     void draftRegistersNothingUntilItIsIssued() {
         var draft = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID()),
             WITH_TAX_ID, ITEMS, ACTOR);
@@ -96,7 +107,7 @@ class InvoiceStockOutboxIntegrationTest {
         var onlyService = new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER,
             com.sanigest.billing.enums.InvoiceReceiptType.CONSUMIDOR_FINAL, com.sanigest.billing.enums.PaymentCondition.CASH,
             ISSUE_DATE, null, null, InvoiceStatus.ISSUED, List.of(lines().get(1)), Invoices.paid(10),
-            null, null);
+            null, null, null);
         service.create(new CreateInvoiceCommand(onlyService, UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
 
         assertTrue(outbox().isEmpty());

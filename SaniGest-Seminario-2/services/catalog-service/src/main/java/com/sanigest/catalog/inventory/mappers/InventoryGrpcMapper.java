@@ -28,6 +28,7 @@ import com.sanigest.catalog.inventory.service.WarehouseService;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
+import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
@@ -236,6 +237,14 @@ public class InventoryGrpcMapper {
         maxLength("name", values.name(), SaveWarehouseCommand.MAX_NAME, errors);
         maxLength("address", values.address(), SaveWarehouseCommand.MAX_ADDRESS, errors);
         return values;
+    }
+
+    /** @return {@code null}: the default one */
+    public UUID toWarehouseId(GetWarehouseRequest request) {
+        var errors = new ValidationErrors();
+        UUID id = optionalUuid(request.getWarehouseId(), "warehouseId", errors);
+        throwIfInvalid(errors);
+        return id;
     }
 
     /** An id that is not a UUID does not identify any warehouse: NOT_FOUND, like any other nonexistent one. */

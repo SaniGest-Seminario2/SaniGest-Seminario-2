@@ -12463,9 +12463,12 @@
           },
           "taxes" : {
             "$ref" : "#/components/schemas/SaleTaxesBody"
+          },
+          "warehouseId" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "id", "companyId", "number", "status", "receiptType", "ncf", "customerId", "customerName", "customerTaxId", "paymentCondition", "issueDate", "dueDate", "notes", "paymentMethod", "paymentAccount", "paymentReference", "lines", "totals", "balance", "paymentStatus", "version", "createdAt", "updatedAt", "electronic", "issuerName", "issuerTaxId", "credited", "issuer", "ncfExpiresOn", "isrWithheld", "itbisWithheld", "quote", "recurringInvoiceId", "incomeType", "taxes" ]
+        "required" : [ "id", "companyId", "number", "status", "receiptType", "ncf", "customerId", "customerName", "customerTaxId", "paymentCondition", "issueDate", "dueDate", "notes", "paymentMethod", "paymentAccount", "paymentReference", "lines", "totals", "balance", "paymentStatus", "version", "createdAt", "updatedAt", "electronic", "issuerName", "issuerTaxId", "credited", "issuer", "ncfExpiresOn", "isrWithheld", "itbisWithheld", "quote", "recurringInvoiceId", "incomeType", "taxes", "warehouseId" ]
       },
       "InvoiceLineBody" : {
         "type" : "object",
@@ -14342,6 +14345,9 @@
           "warehouse" : {
             "type" : [ "string", "null" ]
           },
+          "warehouseId" : {
+            "type" : [ "string", "null" ]
+          },
           "assetCategory" : {
             "type" : [ "string", "null" ],
             "enum" : [ "IT_EQUIPMENT", "FURNITURE", "MACHINERY", "VEHICLES", "OTHER", null ]
@@ -14413,7 +14419,7 @@
             "$ref" : "#/components/schemas/PurchaseTaxesBody"
           }
         },
-        "required" : [ "id", "companyId", "number", "type", "status", "supplierId", "supplierName", "documentDate", "supplierInvoiceNumber", "receiptType", "ncf", "paymentCondition", "dueDate", "notes", "paymentMethod", "paymentAccount", "paymentReference", "lines", "receptionStatus", "warehouse", "assetCategory", "expense", "costType", "goodsAmount", "servicesAmount", "subtotal", "discount", "itbis", "total", "credited", "debited", "balance", "paymentStatus", "version", "createdBy", "createdAt", "updatedAt", "isrWithheld", "itbisWithheld", "taxes" ]
+        "required" : [ "id", "companyId", "number", "type", "status", "supplierId", "supplierName", "documentDate", "supplierInvoiceNumber", "receiptType", "ncf", "paymentCondition", "dueDate", "notes", "paymentMethod", "paymentAccount", "paymentReference", "lines", "receptionStatus", "warehouse", "warehouseId", "assetCategory", "expense", "costType", "goodsAmount", "servicesAmount", "subtotal", "discount", "itbis", "total", "credited", "debited", "balance", "paymentStatus", "version", "createdBy", "createdAt", "updatedAt", "isrWithheld", "itbisWithheld", "taxes" ]
       },
       "PurchaseExpenseBody" : {
         "type" : "object",
@@ -15142,9 +15148,12 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "warehouseId" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "id", "number", "receptionDate", "notes", "lines", "createdBy", "createdAt" ]
+        "required" : [ "id", "number", "receptionDate", "notes", "lines", "createdBy", "createdAt", "warehouseId" ]
       },
       "ReceptionBody.Line" : {
         "type" : "object",
@@ -16858,9 +16867,12 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "warehouseId" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "id", "number", "kind", "ncf", "noteDate", "reason", "goodsAmount", "servicesAmount", "itbis", "taxes", "total", "settled", "paymentMethod", "paymentAccount", "paymentReference", "returned", "createdBy", "createdAt" ]
+        "required" : [ "id", "number", "kind", "ncf", "noteDate", "reason", "goodsAmount", "servicesAmount", "itbis", "taxes", "total", "settled", "paymentMethod", "paymentAccount", "paymentReference", "returned", "createdBy", "createdAt", "warehouseId" ]
       },
       "SupplierNotesBody" : {
         "type" : "object",

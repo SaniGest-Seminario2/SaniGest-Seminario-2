@@ -10,7 +10,7 @@ import java.util.UUID;
 
 /**
  * A supplier's credit or debit note, already validated in its form ({@code SupplierNotePolicy}). The amounts are the ones
- * the document carries. {@code returned}: goods that were returned to them. {@code settlement}: how the money moved, only if
+ * the document carries. {@code returned}: goods that were returned to them, from {@code warehouseId} (without it, the purchase's). {@code settlement}: how the money moved, only if
  * the note moves money. {@code SupplierNoteService} checks what depends on the purchase.
  */
 public record RegisterSupplierNoteCommand(
@@ -27,11 +27,17 @@ public record RegisterSupplierNoteCommand(
     AddedTaxes taxes,
     List<ReceptionLineCommand> returned,
     CashPayment settlement,
-    UUID idempotencyKey
+    UUID idempotencyKey,
+    UUID warehouseId
 ) {
 
     public RegisterSupplierNoteCommand {
         returned = List.copyOf(returned);
+    }
+
+    public RegisterSupplierNoteCommand withWarehouse(UUID id) {
+        return new RegisterSupplierNoteCommand(companyId, purchaseId, purchaseVersion, kind, ncf, noteDate, reason,
+            goodsAmount, servicesAmount, itbis, taxes, returned, settlement, idempotencyKey, id);
     }
 
     public BigDecimal net() {

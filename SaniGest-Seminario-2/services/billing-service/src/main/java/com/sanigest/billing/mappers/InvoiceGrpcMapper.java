@@ -168,7 +168,8 @@ public class InvoiceGrpcMapper {
                 uuid(input.getPaymentAccountId(), "paymentAccount", errors),
                 blankToNull(input.getPaymentReference())),
             incomeType(input.getIncomeType(), errors),
-            taxes(input.getTaxes(), errors));
+            taxes(input.getTaxes(), errors),
+            uuid(input.getWarehouseId(), "warehouseId", errors));
         InvoicePolicy.validate(values, errors);
         return values;
     }
@@ -334,6 +335,7 @@ public class InvoiceGrpcMapper {
         if (i.getIssuerDetails() != null) builder.setIssuer(issuer(i.getIssuerDetails()));
         if (i.getQuoteId() != null) builder.setQuoteId(i.getQuoteId().toString()).setQuoteNumber(i.getQuoteNumber());
         if (i.getRecurringInvoiceId() != null) builder.setRecurringInvoiceId(i.getRecurringInvoiceId().toString());
+        if (i.getWarehouseId() != null) builder.setWarehouseId(i.getWarehouseId().toString());
         if (i.getNcfExpiresOn() != null) builder.setNcfExpiresOn(i.getNcfExpiresOn().toString());
         if (i.getPaymentMethod() != null) {
             builder.setPaymentMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD,

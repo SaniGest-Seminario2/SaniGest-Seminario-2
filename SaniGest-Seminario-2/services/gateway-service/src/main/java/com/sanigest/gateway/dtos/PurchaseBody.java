@@ -43,6 +43,7 @@ public record PurchaseBody(
     List<PurchaseLineBody> lines,
     @Values(of = ReceptionStatus.class) @Nullable String receptionStatus,
     @Nullable String warehouse,
+    @Nullable String warehouseId,
     @Values(of = AssetCategory.class) @Nullable String assetCategory,
     @Nullable PurchaseExpenseBody expense,
     @Values(of = CostType.class) String costType,

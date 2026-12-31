@@ -55,7 +55,7 @@ public class PurchaseStockOutbox {
         }
         List<Line> lines = purchase.getLines().stream()
             .filter(line -> line.getProductId() != null)
-            .map(line -> new Line(line.getProductId(), line.getQuantity()))
+            .map(line -> new Line(line.getProductId(), line.getQuantity(), purchase.getWarehouseId()))
             .toList();
         if (lines.isEmpty()) {
             return;
@@ -70,7 +70,7 @@ public class PurchaseStockOutbox {
      */
     public void received(Purchase purchase, PurchaseReception reception) {
         List<Line> lines = reception.getLines().stream()
-            .map(line -> new Line(line.getProductId(), line.getQuantity()))
+            .map(line -> new Line(line.getProductId(), line.getQuantity(), reception.getWarehouseId()))
             .toList();
         append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
             reception.getId(), Direction.IN, lines));
@@ -79,7 +79,7 @@ public class PurchaseStockOutbox {
     /** Stock going out for what was returned to the supplier with {@code note}. Call within its transaction. */
     public void returned(Purchase purchase, SupplierNote note) {
         List<Line> lines = note.getReturned().stream()
-            .map(line -> new Line(line.getProductId(), line.getQuantity()))
+            .map(line -> new Line(line.getProductId(), line.getQuantity(), note.getWarehouseId()))
             .toList();
         append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
             note.getId(), Direction.OUT, lines));

@@ -109,14 +109,17 @@ sanigest:
           methods:
             - sanigest.catalog.v1.ProductService/*
             - sanigest.catalog.v1.InventoryService/*
-        # Products on the purchase lines: only the record, with the delegated user's PRODUCTS_READ permission.
+        # Products on the purchase lines and the warehouse they enter: only the record, with the delegated user's
+        # PRODUCTS_READ permission.
         - client-id: sanigest-purchasing-service
           methods:
             - sanigest.catalog.v1.ProductService/GetProduct
-        # Invoice lines: the record (PRODUCTS_READ) and the stock reservation when issuing (INVOICES_CREATE).
+            - sanigest.catalog.v1.InventoryService/GetWarehouse
+        # Invoice lines: the record and the warehouse (PRODUCTS_READ) and the stock reservation when issuing (INVOICES_CREATE).
         - client-id: sanigest-billing-service
           methods:
             - sanigest.catalog.v1.ProductService/GetProduct
+            - sanigest.catalog.v1.InventoryService/GetWarehouse
             - sanigest.catalog.v1.InventoryService/ReserveStock
             - sanigest.catalog.v1.InventoryService/ReleaseStock
         # Assistant Service (Python): reads only, with the permissions of the user asking.

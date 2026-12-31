@@ -198,7 +198,8 @@ public class PurchaseGrpcMapper {
             toDomain(CostType.class, p.getCostType(), COST_TYPE, null, "costType", errors),
             decimal(p.getServicesAmount(), "servicesAmount", errors),
             withholding(p.getWithholding(), errors),
-            taxes(p.getTaxes(), errors));
+            taxes(p.getTaxes(), errors),
+            uuid(p.getWarehouseId(), "warehouseId", errors));
         PurchasePolicy.validate(values, errors);
         return values;
     }
@@ -283,6 +284,7 @@ public class PurchaseGrpcMapper {
             .setPaymentAccountId(p.getPaymentAccountId() == null ? "" : p.getPaymentAccountId().toString())
             .setPaymentReference(orEmpty(p.getPaymentReference()))
             .setWarehouse(orEmpty(p.getWarehouse()))
+            .setWarehouseId(orEmpty(p.getWarehouseId()))
             .setCostType(proto(com.sanigest.contract.purchasing.v1.CostType.class, COST_TYPE, p.getCostType()))
             .setGoodsAmount(money(p.getGoodsAmount()))
             .setServicesAmount(money(p.getServicesAmount()))
@@ -391,7 +393,8 @@ public class PurchaseGrpcMapper {
         }
         var command = new RegisterReceptionCommand(request.getCompanyId(), purchaseId,
             date(request.getReceptionDate(), "receptionDate", errors), blankToNull(request.getNotes()), lines,
-            request.getPurchaseVersion(), uuid(request.getIdempotencyKey(), "idempotencyKey", errors));
+            request.getPurchaseVersion(), uuid(request.getIdempotencyKey(), "idempotencyKey", errors),
+            uuid(request.getWarehouseId(), "warehouseId", errors));
         ReceptionPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
@@ -437,6 +440,7 @@ public class PurchaseGrpcMapper {
             .setNumber(r.getNumber())
             .setReceptionDate(r.getReceptionDate().toString())
             .setNotes(orEmpty(r.getNotes()))
+            .setWarehouseId(orEmpty(r.getWarehouseId()))
             .setCreatedBy(r.getCreatedByName());
         r.getLines().forEach(line -> builder.addLines(line(line)));
         if (r.getCreatedAt() != null) builder.setCreatedAt(timestamp(r.getCreatedAt()));
@@ -470,7 +474,8 @@ public class PurchaseGrpcMapper {
                 toDomain(SupplierPaymentMethod.class, request.getPaymentMethod(), METHOD, null, "paymentMethod", errors),
                 uuid(request.getPaymentAccountId(), "paymentAccount", errors),
                 blankToNull(request.getPaymentReference())),
-            uuid(request.getIdempotencyKey(), "idempotencyKey", errors));
+            uuid(request.getIdempotencyKey(), "idempotencyKey", errors),
+            uuid(request.getWarehouseId(), "warehouseId", errors));
         SupplierNotePolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
@@ -508,6 +513,7 @@ public class PurchaseGrpcMapper {
             .setSettled(money(n.getSettled()))
             .setPaymentAccountId(n.getPaymentAccountId() == null ? "" : n.getPaymentAccountId().toString())
             .setPaymentReference(orEmpty(n.getPaymentReference()))
+            .setWarehouseId(orEmpty(n.getWarehouseId()))
             .setCreatedBy(n.getCreatedByName())
             .setCreatedAt(timestamp(n.getCreatedAt()));
         if (n.getPaymentMethod() != null) {
@@ -521,6 +527,10 @@ public class PurchaseGrpcMapper {
     static PurchasePaymentStatus paymentStatus(Purchase p) {
         return p.getPaymentStatus() == null ? PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_UNSPECIFIED
             : proto(PurchasePaymentStatus.class, "PURCHASE_PAYMENT_STATUS_", p.getPaymentStatus());
+    }
+
+    private static String orEmpty(UUID value) {
+        return value == null ? "" : value.toString();
     }
 
     static void throwIfInvalid(ValidationErrors errors) {

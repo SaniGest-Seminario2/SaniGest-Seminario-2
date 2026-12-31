@@ -25,17 +25,20 @@ class ReceptionFacadeTest {
 
     private static final String TOKEN = "Bearer t";
     private static final UUID ID = UUID.fromString("a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d");
+    private static final UUID WAREHOUSE = UUID.fromString("0b7e1d52-6a3c-4f18-9d24-5c8e7f1a2b3c");
     private static final LocalDate TODAY = LocalDate.of(2026, 3, 10);
 
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
+    private final com.sanigest.purchasing.client.CatalogProductClient products =
+        mock(com.sanigest.purchasing.client.CatalogProductClient.class);
     private final ReceptionService service = mock(ReceptionService.class);
     private final BusinessCalendar calendar = mock(BusinessCalendar.class);
-    private final ReceptionFacade facade = new ReceptionFacade(users, permissions, service, calendar);
+    private final ReceptionFacade facade = new ReceptionFacade(users, permissions, products, service, calendar);
 
     private static RegisterReceptionCommand command() {
         return new RegisterReceptionCommand(10, ID, TODAY, null, List.of(new ReceptionLineCommand(ID, BigDecimal.ONE)), 0,
-            ID);
+            ID, null);
     }
 
     private void closedThrough(LocalDate date) {
@@ -73,5 +76,32 @@ class ReceptionFacadeTest {
 
         assertThrows(ServiceException.class, () -> facade.register(command(), TOKEN));
         verifyNoInteractions(service);
+    }
+
+    /** The purchase's warehouse unless the reception says another one, and always the one Catalog Service confirms. */
+    @Test
+    void theGoodsEnterTheWarehouseOfThePurchaseUnlessAnotherOneIsChosen() {
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID));
+        closedThrough(null);
+        when(calendar.today()).thenReturn(TODAY);
+        when(service.warehouseOf(10, ID)).thenReturn(java.util.Optional.of(WAREHOUSE));
+        when(products.warehouse(anyLong(), any(), any())).thenAnswer(call -> call.getArgument(1));
+
+        facade.register(command(), TOKEN);
+        verify(service).register(eq(command().withWarehouse(WAREHOUSE)), any(), any(), any());
+
+        facade.register(command().withWarehouse(ID), TOKEN);
+        verify(service).register(eq(command().withWarehouse(ID)), any(), any(), any());
+    }
+
+    @Test
+    void aWarehouseOfAnotherCompanyRegistersNothing() {
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID));
+        closedThrough(null);
+        when(products.warehouse(10, WAREHOUSE, TOKEN))
+            .thenThrow(new ServiceException(ErrorCode.INVALID_ARGUMENT, "warehouseId: x"));
+
+        assertThrows(ServiceException.class, () -> facade.register(command().withWarehouse(WAREHOUSE), TOKEN));
+        verify(service, never()).register(any(), any(), any(), any());
     }
 }

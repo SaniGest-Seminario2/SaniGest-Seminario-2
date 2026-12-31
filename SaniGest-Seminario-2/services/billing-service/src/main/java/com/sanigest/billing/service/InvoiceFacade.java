@@ -180,7 +180,8 @@ public class InvoiceFacade {
         }
         UUID reservationId = InvoiceStockOutbox.reservationId(invoiceId);
         try {
-            var shortages = products.reserve(values.companyId(), reservationId, demand, authorization);
+            var shortages = products.reserve(values.companyId(), reservationId, values.warehouseId(), demand,
+                authorization);
             if (!shortages.isEmpty()) {
                 var errors = new ValidationErrors();
                 rejectInsufficientStock(values, shortages, errors);
@@ -303,7 +304,16 @@ public class InvoiceFacade {
         var prices = SaleReferences.prices(items);
         prices.putAll(agreed);
         var priced = withPrices(values, prices);
-        return new References(customer.get(), items, priced);
+        return new References(customer.get(), items, withWarehouse(priced, items, authorization));
+    }
+
+    /**
+     * An invoice that takes goods out stores the warehouse, also when it is the default one: that can change, and a
+     * credit note returns them to where they left from.
+     */
+    private InvoiceCommand withWarehouse(InvoiceCommand values, Map<UUID, CatalogItem> items, String authorization) {
+        if (values.warehouseId() == null && stockDemand(values, items).isEmpty()) return values;
+        return values.withWarehouse(products.warehouse(values.companyId(), values.warehouseId(), authorization));
     }
 
     /**

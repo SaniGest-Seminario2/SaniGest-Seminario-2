@@ -60,6 +60,12 @@ public class ReceptionService {
         return detail(receivable(purchases.findByCompanyIdAndId(companyId, purchaseId)));
     }
 
+    /** Warehouse of the purchase to receive; empty in one from before warehouses. */
+    @Transactional(readOnly = true)
+    public Optional<UUID> warehouseOf(long companyId, UUID purchaseId) {
+        return Optional.ofNullable(receivable(purchases.findByCompanyIdAndId(companyId, purchaseId)).getWarehouseId());
+    }
+
     @Transactional(readOnly = true)
     public Optional<ReceptionResult> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
         return receptions.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(this::result);
@@ -87,7 +93,7 @@ public class ReceptionService {
         var lines = lines(command, PurchaseReceptions.of(purchase, previous), today);
 
         var reception = PurchaseReception.create(purchase, numbers.next(command.companyId()), command.receptionDate(),
-            command.notes(), lines, command.idempotencyKey(), actorId, actorName);
+            command.notes(), command.warehouseId(), lines, command.idempotencyKey(), actorId, actorName);
         var all = new ArrayList<>(previous);
         all.add(reception);
         purchase.applyReception(PurchaseReceptions.of(purchase, all).nothingPending());

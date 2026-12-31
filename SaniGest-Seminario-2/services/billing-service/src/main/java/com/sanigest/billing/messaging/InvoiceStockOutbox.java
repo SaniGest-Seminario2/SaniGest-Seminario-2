@@ -55,7 +55,7 @@ public class InvoiceStockOutbox {
         }
         List<Line> lines = invoice.getLines().stream()
             .filter(line -> line.getProductType() == ProductType.PRODUCT)
-            .map(line -> new Line(line.getProductId(), line.getQuantity()))
+            .map(line -> new Line(line.getProductId(), line.getQuantity(), invoice.getWarehouseId()))
             .toList();
         if (lines.isEmpty()) {
             return;
@@ -68,11 +68,13 @@ public class InvoiceStockOutbox {
     /**
      * Products a credit note returns to stock. The document is the invoice, so the product's history links to it; the
      * event's id also comes from the note: each one produces its own movement.
+     *
+     * @param warehouseId the one of the invoice: the goods return to where they left from
      */
-    public void returned(CreditNote note) {
+    public void returned(CreditNote note, UUID warehouseId) {
         List<Line> lines = note.getLines().stream().map(CreditNoteLine::getCredited)
             .filter(line -> line.getProductType() == ProductType.PRODUCT)
-            .map(line -> new Line(line.getProductId(), line.getQuantity()))
+            .map(line -> new Line(line.getProductId(), line.getQuantity(), warehouseId))
             .toList();
         if (!note.isRestocked() || lines.isEmpty()) {
             return;

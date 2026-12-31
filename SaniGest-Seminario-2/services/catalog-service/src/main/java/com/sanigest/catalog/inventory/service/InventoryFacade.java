@@ -77,6 +77,12 @@ public class InventoryFacade {
         return warehouses.list(companyId);
     }
 
+    /** @param warehouseId {@code null}: the default one */
+    public Warehouse warehouse(long companyId, UUID warehouseId, String authorization) {
+        require(companyId, CatalogPermission.PRODUCTS_READ, authorization);
+        return warehouses.get(companyId, warehouseId);
+    }
+
     public Warehouse createWarehouse(SaveWarehouseCommand values, String authorization) {
         require(values.companyId(), CatalogPermission.INVENTORY_MANAGE, authorization);
         return warehouses.create(values);

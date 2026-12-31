@@ -241,6 +241,9 @@ message InvoiceInput {
   string payment_reference = 12;              // Required when issuing with TRANSFER and CHECK (max. 50)
   IncomeType income_type = 13;
   SaleTaxes taxes = 14;
+  // UUID of the warehouse the goods leave from. Empty: the company's default one when issuing. INVALID_ARGUMENT in
+  // warehouseId if it is not the company's or is inactive.
+  string warehouse_id = 15;
 }
 
 message CreateInvoiceRequest {
@@ -337,6 +340,9 @@ message InvoiceResponse {
   string recurring_invoice_id = 38;           // Recurring invoice that created it (its prices are honored); empty if none
   IncomeType income_type = 39;
   SaleTaxes taxes = 40;                       // Included in total
+  // Warehouse the goods left from, and to which a credit note returns them. Empty in drafts that do not say it, in
+  // invoices without goods and in those from before warehouses.
+  string warehouse_id = 41;
 }
 
 // Company data at issue time that the DGII requires on the printed document, besides the name and the RNC. Empty without a value.
