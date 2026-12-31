@@ -9,6 +9,8 @@ import com.sanigest.contract.billing.v1.MoneyAccount;
 import com.sanigest.contract.billing.v1.MoneyAccountRef;
 import com.sanigest.contract.billing.v1.MoneyAccountType;
 import com.sanigest.contract.billing.v1.Movement;
+import com.sanigest.contract.billing.v1.MovementCategory;
+import com.sanigest.contract.billing.v1.MovementConcept;
 import com.sanigest.contract.billing.v1.MovementDetailResponse;
 import com.sanigest.contract.billing.v1.MovementOrigin;
 import com.sanigest.contract.billing.v1.MovementSummary;
@@ -25,8 +27,10 @@ import com.sanigest.gateway.dtos.MovementSummaryBody;
 import io.grpc.Status;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * REST ↔ gRPC translation of income and expenses. In REST enums have no prefix ({@code INCOME}); in the contract, they
@@ -37,6 +41,9 @@ public final class MovementRestMapper {
     public static final String TYPES = "INCOME, EXPENSE, INTERNAL_TRANSFER";
     public static final String ORIGINS = "COLLECTION, SUPPLIER_PAYMENT, MANUAL, CASH_SALE, CASH_PURCHASE, "
         + "CREDIT_NOTE_REFUND, SUPPLIER_NOTE";
+    public static final String CATEGORIES = Arrays.stream(MovementCategory.values())
+        .filter(c -> c != MovementCategory.UNRECOGNIZED && c != MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED)
+        .map(MovementRestMapper::categoryName).collect(Collectors.joining(", "));
     public static final String ACCOUNT_TYPES = "CASH, BANK, CARD";
 
     private static final String TYPE = "MOVEMENT_TYPE_";
@@ -52,6 +59,19 @@ public final class MovementRestMapper {
 
     public static MovementOrigin parseOrigin(String value) {
         return parse(value, ORIGIN, MovementOrigin.class, MovementOrigin.MOVEMENT_ORIGIN_UNSPECIFIED);
+    }
+
+    public static MovementCategory parseCategory(String value) {
+        return parse(value, "MOVEMENT_CATEGORY_", MovementCategory.class, MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED);
+    }
+
+    static String categoryName(MovementCategory category) {
+        return domainName(category, "MOVEMENT_CATEGORY_");
+    }
+
+    /** {@code null} if a person wrote the concept. */
+    static String conceptName(MovementConcept concept) {
+        return concept == MovementConcept.MOVEMENT_CONCEPT_UNSPECIFIED ? null : domainName(concept, "MOVEMENT_CONCEPT_");
     }
 
     static String originName(MovementOrigin origin) {
@@ -89,7 +109,8 @@ public final class MovementRestMapper {
 
     public static MovementDetailBody detail(MovementDetailResponse r) {
         var m = row(r.getMovement());
-        return new MovementDetailBody(m.id(), m.number(), m.date(), m.concept(), m.category(), m.type(), m.origin(),
+        return new MovementDetailBody(m.id(), m.number(), m.date(), m.concept(), m.conceptCode(), m.sourceNumber(),
+            m.category(), m.type(), m.origin(),
             m.method(), m.amount(), m.voided(), r.hasAccount() ? ref(r.getAccount()) : null,
             r.hasDestinationAccount() ? ref(r.getDestinationAccount()) : null,
             emptyToNull(r.getParty()), emptyToNull(r.getReference()), emptyToNull(r.getNotes()),
@@ -99,7 +120,9 @@ public final class MovementRestMapper {
     }
 
     private static MovementBody row(Movement m) {
-        return new MovementBody(m.getId(), m.getNumber(), m.getDate(), m.getConcept(), emptyToNull(m.getCategory()),
+        return new MovementBody(m.getId(), m.getNumber(), m.getDate(), emptyToNull(m.getConcept()),
+            conceptName(m.getConceptCode()), emptyToNull(m.getSourceNumber()),
+            m.getCategory() == MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED ? null : categoryName(m.getCategory()),
             domainName(m.getType(), TYPE), domainName(m.getOrigin(), ORIGIN),
             m.getMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null : domainName(m.getMethod(), METHOD),
             m.getAmount(), m.getVoided());
@@ -116,8 +139,8 @@ public final class MovementRestMapper {
             s.getByDayList().stream()
                 .map(d -> new MovementSummaryBody.DayFlow(d.getDay(), d.getIncome(), d.getExpense())).toList(),
             s.getExpensesByCategoryList().stream()
-                .map(c -> new MovementSummaryBody.CategoryTotal(c.getCategory(), c.getTotal())).toList(),
-            s.getCategoriesList().stream().toList());
+                .map(c -> new MovementSummaryBody.CategoryTotal(categoryName(c.getCategory()), c.getTotal())).toList(),
+            s.getCategoriesList().stream().map(MovementRestMapper::categoryName).toList());
     }
 
     private static MoneyAccountBody.Ref ref(MoneyAccountRef account) {

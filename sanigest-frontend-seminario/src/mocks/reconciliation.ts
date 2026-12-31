@@ -1,4 +1,5 @@
 import { delay, http } from 'msw'
+import { conceptLabel } from '@/features/movements/model/labels'
 import type { AccountMovement, StatementLine, StatementRow } from '@/features/reconciliation/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays } from '@/shared/lib/businessDate'
@@ -39,7 +40,7 @@ export function createReconciliationHandlers({ latencyMs = MOCK_LATENCY_MS, incl
     const lines = store.get(accountId) as Line[]
     const movements: AccountMovement[] = rows.filter((m) => !m.voided && (m.account?.id === accountId || m.destinationAccount?.id === accountId))
       .map((m) => ({
-        id: m.id, number: m.number, date: m.date, concept: m.concept, party: m.party, reference: m.reference, origin: m.origin,
+        id: m.id, number: m.number, date: m.date, concept: m.concept, conceptCode: m.conceptCode, sourceNumber: m.sourceNumber, party: m.party, reference: m.reference, origin: m.origin,
         amount: m.type === 'INCOME' || m.destinationAccount?.id === accountId ? m.amount : `-${m.amount}`,
       }))
     const taken = new Set(lines.flatMap((l) => l.movementIds))
@@ -105,7 +106,7 @@ export function createReconciliationHandlers({ latencyMs = MOCK_LATENCY_MS, incl
       const size = queryInt(url, 'size', 1, 100, 20, errors)
       if (errors.length > 0) return invalid(errors.join('; '))
       const text = fold(url.searchParams.get('search') ?? '')
-      const found = current.free.filter((m) => within(m) && [m.number, m.concept, m.reference].some((v) => fold(v ?? '').includes(text)))
+      const found = current.free.filter((m) => within(m) && [m.number, conceptLabel(m), m.reference].some((v) => fold(v ?? '').includes(text)))
         .sort((a, b) => b.date.localeCompare(a.date))
       return respond(200, true, 'Movimientos obtenidos', paged(found, page, size))
     }),

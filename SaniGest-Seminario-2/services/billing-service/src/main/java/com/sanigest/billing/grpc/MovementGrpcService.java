@@ -11,6 +11,7 @@ import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
 import com.sanigest.contract.billing.v1.GetMovementRequest;
 import com.sanigest.contract.billing.v1.ListAccountBalancesRequest;
 import com.sanigest.contract.billing.v1.ListAccountBalancesResponse;
+import com.sanigest.contract.billing.v1.ExportMovementsRequest;
 import com.sanigest.contract.billing.v1.ListMoneyAccountsRequest;
 import com.sanigest.contract.billing.v1.ListMoneyAccountsResponse;
 import com.sanigest.contract.billing.v1.ListMovementsRequest;
@@ -127,9 +128,11 @@ public class MovementGrpcService extends MovementServiceGrpc.MovementServiceImpl
     }
 
     @Override
-    public void exportMovements(ListMovementsRequest request, StreamObserver<MovementExport> observer) {
-        GrpcUnaryHandler.unary(log, EXPORT, observer,
-            () -> movements.export(mapper.toQuery(request), bearer(), mapper::toExport), listener(EXPORT));
+    public void exportMovements(ExportMovementsRequest request, StreamObserver<MovementExport> observer) {
+        GrpcUnaryHandler.unary(log, EXPORT, observer, () -> {
+            String language = mapper.toLanguage(request);
+            return movements.export(mapper.toQuery(request.getFilter()), bearer(), rows -> mapper.toExport(rows, language));
+        }, listener(EXPORT));
     }
 
     @Override

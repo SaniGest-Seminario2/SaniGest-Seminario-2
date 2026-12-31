@@ -1,7 +1,6 @@
 import { baseApi, companyPath, isApiError, isUncertainWrite, type ApiError } from '@/shared/api'
-import { translator } from '@/shared/i18n'
+import { locale, translator } from '@/shared/i18n'
 import { downloadFile } from '@/shared/lib/download'
-import { localizedCsv } from '../model/exportCsv'
 import type {
   AccountBalance, CreateMovementRequest, MoneyAccount, MovementDetail, MovementListParams, MovementsPageData, StartingBalance,
 } from '../model/types'
@@ -50,11 +49,11 @@ export const movementsApi = baseApi.injectEndpoints({
       query: ({ companyId, id }) => companyPath(companyId, `/movements/${encodeURIComponent(id)}`),
       providesTags: (_result, _error, { id }) => ['MoneyAccount', { type: 'Movement', id }],
     }),
-    /** CSV of the whole filter, built by the server in Spanish and translated when saving it. 400 if it exceeds the maximum rows. */
+    /** CSV of the whole filter, built by the server in the screen's language. 400 if it exceeds the maximum rows. */
     exportMovements: build.mutation<null, Omit<MovementListParams, 'page' | 'size'>>({
       queryFn: async ({ companyId, ...params }, _api, _extra, baseQuery) => {
-        const result = await baseQuery(fileRequest(companyPath(companyId, '/movements/export'), withValue(params)))
-        return saved(result.error ? result : { data: await localizedCsv(result.data as Blob) }, CSV_FILE)
+        const query = { ...withValue(params), language: locale }
+        return saved(await baseQuery(fileRequest(companyPath(companyId, '/movements/export'), query)), CSV_FILE)
       },
     }),
     /** A 409 (already voided by someone else) or a 504 force reading again. */

@@ -1,6 +1,7 @@
 package com.sanigest.billing.entity;
 
 import com.sanigest.billing.dtos.RegisterMovementCommand;
+import com.sanigest.billing.enums.MovementCategory;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentMethod;
 
@@ -45,8 +46,9 @@ public class ManualMovement {
     @Column(name = "movement_date", nullable = false, updatable = false)
     private LocalDate date;
 
+    @Enumerated(EnumType.STRING)
     @Column(updatable = false, length = 100)
-    private String category;
+    private MovementCategory category;
 
     @Column(nullable = false, updatable = false, length = 200)
     private String concept;

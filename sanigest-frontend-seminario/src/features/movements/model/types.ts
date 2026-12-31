@@ -1,6 +1,7 @@
 import { PAYMENT_METHODS, type PaymentMethod } from '@/features/shared-ledger/model/types'
 import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
+import type { MovementCategory } from './labels'
 
 const t = translator('movements')
 
@@ -9,7 +10,7 @@ const t = translator('movements')
  * changes, this file, the mock (src/mocks/movements.ts) and those notes are updated in the same PR.
  */
 
-export { MANUAL_CATEGORIES } from './serverTexts'
+export { MANUAL_CATEGORIES, MOVEMENT_CATEGORIES, type MovementCategory } from './labels'
 export { PAYMENT_METHODS, type PaymentMethod }
 
 export const MOVEMENT_TYPES = ['INCOME', 'EXPENSE', 'INTERNAL_TRANSFER'] as const
@@ -72,7 +73,7 @@ export type MovementListParams = {
   type?: MovementType
   origin?: MovementOrigin
   method?: PaymentMethod
-  category?: string
+  category?: MovementCategory
 }
 
 export type MovementDetail = Schemas['MovementDetailBody']
@@ -88,5 +89,5 @@ type CreateCommon = {
 }
 /** Only the fields the form shows for that type travel. */
 export type CreateMovementRequest =
-  | (CreateCommon & { type: 'INCOME' | 'EXPENSE'; category: string; method: PaymentMethod; party: string | null })
+  | (CreateCommon & { type: 'INCOME' | 'EXPENSE'; category: MovementCategory; method: PaymentMethod; party: string | null })
   | (CreateCommon & { type: 'INTERNAL_TRANSFER'; destinationAccount: string })

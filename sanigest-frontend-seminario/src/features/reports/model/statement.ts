@@ -1,9 +1,9 @@
-import { categoryLabel } from '@/features/movements/model/serverTexts'
+import { categoryLabel } from '@/features/movements/model/labels'
 import { EXPENSE_CATEGORY_LABELS, type ExpenseCategory } from '@/features/purchases/model/types'
 import { translator } from '@/shared/i18n'
 import { csvAmount, csvContent, escapeCsv } from '@/shared/lib/csv'
 import { fromCents, signedCents, subtractMoney } from '@/shared/lib/decimal'
-import type { CashFlow, CashFlowActivity, CategoryTotal, IncomeStatement } from './types'
+import type { CashFlow, CashFlowActivity, IncomeStatement, MovementTotal } from './types'
 
 const t = translator('reports')
 const doc = translator('documents')
@@ -13,8 +13,8 @@ export type StatementRow = { label: string; amount?: string; kind: 'heading' | '
 
 const negative = (amount: string) => subtractMoney('0.00', amount)
 const line = (label: string, amount: string): StatementRow => ({ label, amount, kind: 'line' })
-const lines = (list: readonly CategoryTotal[], sign: 1 | -1, labelOf = categoryLabel as (category: string) => string) =>
-  list.map(({ category, total }) => line(labelOf(category), sign === 1 ? total : negative(total)))
+const lines = (list: readonly MovementTotal[], sign: 1 | -1) =>
+  list.map(({ category, total }) => line(categoryLabel(category), sign === 1 ? total : negative(total)))
 
 /** A category newer than the frontend is shown with its code. */
 const expenseLabel = (category: string) => EXPENSE_CATEGORY_LABELS[category as ExpenseCategory] ?? category
@@ -28,7 +28,7 @@ export function incomeRows(s: IncomeStatement): StatementRow[] {
     line(t('costOfSales'), negative(s.costOfSales)),
     { label: t('grossProfit'), amount: s.grossProfit, kind: 'subtotal' },
     { label: t('operatingExpenses'), kind: 'heading' },
-    ...lines(s.expenses, -1, expenseLabel),
+    ...s.expenses.map(({ category, total }) => line(expenseLabel(category), negative(total))),
     { label: t('totalOperatingExpenses'), amount: negative(s.totalExpenses), kind: 'subtotal' },
     { label: t('operatingProfit'), amount: s.operatingProfit, kind: 'subtotal' },
     ...(others.length > 0 ? [{ label: t('otherItems'), kind: 'heading' } as const, ...others] : []),

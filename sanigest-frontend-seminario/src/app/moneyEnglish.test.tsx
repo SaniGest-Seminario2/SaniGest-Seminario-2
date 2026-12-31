@@ -11,7 +11,7 @@ import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { initialCompanySettings } from '@/features/company-settings/support/companySettingsBackend'
 import { fold, readContent, templateSheets } from '@/features/data-import/model/columns'
-import { categoryLabel, conceptLabel, MANUAL_CATEGORIES } from '@/features/movements/model/serverTexts'
+import { categoryLabel, conceptLabel, MANUAL_CATEGORIES } from '@/features/movements/model/labels'
 import { STATEMENT_COLUMNS, statementImport } from '@/features/reconciliation/model/statementImport'
 import { calculateIt1, entriesFormValues, entriesOf, PAID_COLUMNS } from '@/features/reports/model/it1'
 import { monthLabel } from '@/features/reports/model/monthClosing'
@@ -187,7 +187,7 @@ it('the category is shown in English and saved in Spanish', async () => {
   await userEvent.type(dialog.getByLabelText(/^Amount/), '50')
   await userEvent.click(dialog.getByRole('button', { name: 'Record transaction' }))
   expect(await screen.findByText(/^Transaction MOV-\d+ recorded$/)).toBeTruthy()
-  expect(bodies).toMatchObject([{ category: 'Comisiones bancarias', concept: 'Monthly fee' }])
+  expect(bodies).toMatchObject([{ category: 'BANK_FEES', concept: 'Monthly fee' }])
 })
 
 it('a movement is shown in English and printed in Spanish', async () => {
@@ -207,11 +207,11 @@ it('only what the server wrote is translated', () => {
   const manual = Object.values(MANUAL_CATEGORIES).flat()
   expect(manual.map((c) => categoryLabel(c))).toEqual(['Owner contributions', 'Loan received', 'Bank interest', 'Other income',
     'Owner withdrawals', 'Loan repayment', 'Bank fees', 'Tax payments', 'Other expenses'])
-  expect(categoryLabel('Una nueva')).toBe('Una nueva')
-  const concepts = ['Cobro de FAC-1', 'Venta de contado', 'Devolución de FAC-1', 'Nota de débito de CMP-1', 'Pago de CMP-1', 'Pago de la luz de enero']
-  expect(concepts.map((concept) => conceptLabel({ origin: 'COLLECTION', concept })))
-    .toEqual(['Payment for FAC-1', 'Cash sale', 'Refund for FAC-1', 'Debit note for CMP-1', 'Payment for CMP-1', 'Pago de la luz de enero'])
-  expect(conceptLabel({ origin: 'MANUAL', concept: 'Pago de deuda' })).toBe('Pago de deuda')
+  const label = (conceptCode: 'COLLECTION' | 'CASH_SALE' | 'REFUND' | 'DEBIT_NOTE' | 'PAYMENT', sourceNumber: string) =>
+    conceptLabel({ concept: null, conceptCode, sourceNumber })
+  expect([label('COLLECTION', 'FAC-1'), label('CASH_SALE', 'FAC-1'), label('REFUND', 'FAC-1'), label('DEBIT_NOTE', 'CMP-1'), label('PAYMENT', 'CMP-1')])
+    .toEqual(['Payment for FAC-1', 'Cash sale', 'Refund for FAC-1', 'Debit note for CMP-1', 'Payment for CMP-1'])
+  expect(conceptLabel({ concept: 'Pago de CMP-1', conceptCode: null, sourceNumber: null })).toBe('Pago de CMP-1')
   expect(monthLabel('2026-01')).toBe('January 2026')
 })
 

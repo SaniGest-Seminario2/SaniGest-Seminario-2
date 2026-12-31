@@ -148,13 +148,13 @@ describe('financial reports', () => {
 const EMPTY = { income: [], expense: [], totalIncome: '0.00', totalExpense: '0.00', net: '0.00' }
 const flow = (over: Partial<CashFlow> = {}): CashFlow => ({
   range: { from: '2026-12-01', to: '2026-12-31' },
-  operating: { ...EMPTY, income: [{ category: 'Cobros de clientes', total: '100.00' }], totalIncome: '100.00', net: '100.00' },
+  operating: { ...EMPTY, income: [{ category: 'CUSTOMER_PAYMENT', total: '100.00' }], totalIncome: '100.00', net: '100.00' },
   investing: EMPTY, financing: EMPTY, net: '100.00', openingBalance: '10.00', closingBalance: '110.00', ...over,
 })
 const statement: IncomeStatement = {
   range: { from: '2026-12-01', to: '2026-12-31' }, sales: '100.00', discounts: '0.00', netSales: '100.00', costOfSales: '150.00',
   grossProfit: '-50.00', expenses: [{ category: 'RENT', total: '20.00' }, { category: 'NEW_ONE', total: '5.00' }], totalExpenses: '25.00',
-  operatingProfit: '-75.00', otherIncome: [], totalOtherIncome: '0.00', otherExpenses: [{ category: 'Otros egresos', total: '1.50' }],
+  operatingProfit: '-75.00', otherIncome: [], totalOtherIncome: '0.00', otherExpenses: [{ category: 'OTHER_EXPENSE', total: '1.50' }],
   totalOtherExpenses: '1.50', profitBeforeTax: '-76.50', uncosted: { sales: '0.00', products: 0 },
 }
 const linesTotal = (rows: readonly StatementRow[]) =>

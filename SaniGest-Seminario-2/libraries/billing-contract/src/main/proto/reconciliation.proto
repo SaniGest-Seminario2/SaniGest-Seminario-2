@@ -71,11 +71,13 @@ message AccountMovement {
   string id = 1;
   string number = 2;
   string date = 3;
-  string concept = 4;
+  string concept = 4;                         // Empty if nobody wrote it: concept_code says it
   string party = 5;
   string reference = 6;
   string amount = 7;                          // signed, from the account's point of view
   MovementOrigin origin = 8;
+  MovementConcept concept_code = 9;
+  string source_number = 10;
 }
 
 message StatementLine {
@@ -112,7 +114,7 @@ message ListUnreconciledMovementsRequest {
   string account_id = 2;
   string from = 3;
   string to = 4;
-  string query = 5;                           // number, concept or reference
+  string query = 5;                           // as in ListMovementsRequest
   int32 page = 6;
   int32 size = 7;
 }

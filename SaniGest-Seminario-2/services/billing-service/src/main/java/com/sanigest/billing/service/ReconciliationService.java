@@ -10,15 +10,15 @@ import com.sanigest.billing.entity.ReconciledMovement;
 import com.sanigest.billing.entity.StatementLine;
 import com.sanigest.billing.enums.MoneyAccountType;
 import com.sanigest.billing.policy.InvoiceCalculator;
+import com.sanigest.billing.policy.MovementTexts;
 import com.sanigest.billing.policy.ReconciliationMatcher;
 import com.sanigest.billing.policy.ReconciliationMatcher.Item;
-import com.sanigest.billing.repository.InvoiceSpecifications;
 import com.sanigest.billing.repository.ManualMovementRepository;
 import com.sanigest.billing.repository.MoneyAccountRepository;
 import com.sanigest.billing.repository.MovementRepository;
+import com.sanigest.billing.repository.MovementSpecifications;
 import com.sanigest.billing.repository.ReconciledMovementRepository;
 import com.sanigest.billing.repository.StatementLineRepository;
-import com.sanigest.billing.utils.SearchText;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -113,8 +113,10 @@ public class ReconciliationService {
     @Transactional(readOnly = true)
     public PageResult<Movement> pendingMovements(ReconciliationPeriod p, String text, int page, int size) {
         requireAccount(p.companyId(), p.accountId());
+        var search = MovementTexts.search(text);
         return PageResult.of(movements.searchUnreconciled(p.companyId(), p.accountId(), p.from(), p.to(),
-            "%" + InvoiceSpecifications.escape(SearchText.key(text)) + "%", PageRequest.of(page, size)), Function.identity());
+            MovementSpecifications.like(search.key()), search, MovementSpecifications.like(search.number()),
+            PageRequest.of(page, size)), Function.identity());
     }
 
     /** @param movementIds without repeats */

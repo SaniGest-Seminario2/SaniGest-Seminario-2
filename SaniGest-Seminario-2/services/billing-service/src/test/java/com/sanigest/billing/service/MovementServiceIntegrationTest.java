@@ -26,7 +26,9 @@ import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.MoneyAccountType;
+import com.sanigest.billing.enums.MovementConcept;
 import com.sanigest.billing.enums.MovementOrigin;
+import com.sanigest.billing.enums.MovementCategory;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.PaymentMethod;
@@ -104,7 +106,7 @@ class MovementServiceIntegrationTest {
     }
 
     private static MovementQuery query(String text, LocalDate from, MovementType type, MovementOrigin origin,
-            String category) {
+            MovementCategory category) {
         return new MovementQuery(10, 0, 20, text, from, null, type, origin, null, category);
     }
 
@@ -116,7 +118,7 @@ class MovementServiceIntegrationTest {
         return accounts.list(10).stream().filter(a -> a.getName().equals(name)).findFirst().orElseThrow().getId();
     }
 
-    private RegisterMovementCommand manual(MovementType type, String category, String concept, String amount,
+    private RegisterMovementCommand manual(MovementType type, MovementCategory category, String concept, String amount,
             String date, UUID key) {
         boolean transfer = type == MovementType.INTERNAL_TRANSFER;
         return new RegisterMovementCommand(10, type, LocalDate.parse(date), category, concept,
@@ -124,7 +126,7 @@ class MovementServiceIntegrationTest {
             transfer ? accountId("Caja chica") : null, null, null, new BigDecimal(amount), null, key);
     }
 
-    private Movement register(MovementType type, String category, String concept, String amount, String date) {
+    private Movement register(MovementType type, MovementCategory category, String concept, String amount, String date) {
         return service.register(manual(type, category, concept, amount, date, UUID.randomUUID()), ACTOR, "Carla", TODAY);
     }
 
@@ -159,7 +161,7 @@ class MovementServiceIntegrationTest {
         var invoice = collect("300.00", "2027-01-20", "TRX-77");
         receive(paid(UUID.randomUUID(), "PAG-000001", "120.00", "2027-01-21", PurchaseRecordedEvent.Type.EXPENSE,
             "RENT"), 1);
-        register(MovementType.EXPENSE, "Otros egresos", "Multa", "30.00", "2027-01-21");
+        register(MovementType.EXPENSE, MovementCategory.OTHER_EXPENSE, "Multa", "30.00", "2027-01-21");
         register(MovementType.INTERNAL_TRANSFER, null, "Reposición de caja", "5000.00", "2027-01-22");
 
         var result = list(all());
@@ -172,14 +174,16 @@ class MovementServiceIntegrationTest {
             new DayFlow(LocalDate.parse("2027-01-20"), new BigDecimal("300.00"), new BigDecimal("0.00")),
             new DayFlow(LocalDate.parse("2027-01-21"), new BigDecimal("0.00"), new BigDecimal("150.00"))),
             summary.byDay());
-        assertEquals(List.of(new CategoryTotal("Alquiler", new BigDecimal("120.00")),
-            new CategoryTotal("Otros egresos", new BigDecimal("30.00"))), summary.expensesByCategory());
-        assertEquals(List.of("Alquiler", "Cobros de clientes", "Otros egresos"), summary.categories());
+        assertEquals(List.of(new CategoryTotal(MovementCategory.RENT, new BigDecimal("120.00")),
+            new CategoryTotal(MovementCategory.OTHER_EXPENSE, new BigDecimal("30.00"))), summary.expensesByCategory());
+        assertEquals(List.of(MovementCategory.OTHER_EXPENSE, MovementCategory.CUSTOMER_PAYMENT, MovementCategory.RENT), summary.categories());
 
         var collection = service.list(query("", null, null, MovementOrigin.COLLECTION, null), m -> m).page().items()
             .getFirst();
         assertEquals(invoice.getId(), collection.getSourceId());
-        assertEquals("Cobro de " + invoice.getNumber(), collection.getConcept());
+        assertNull(collection.getConcept());
+        assertEquals(MovementConcept.COLLECTION, collection.getConceptCode());
+        assertEquals(invoice.getNumber(), collection.getSourceNumber());
         assertEquals("Caja general", collection.getAccountName());
         assertEquals("Ana", collection.getCreatedByName());
         assertEquals(collection.getId(), service.get(10, collection.getId()).getId());
@@ -236,17 +240,17 @@ class MovementServiceIntegrationTest {
         receive(paid(UUID.randomUUID(), "PAG-000003", "20.00", "2027-01-21", PurchaseRecordedEvent.Type.PURCHASE,
             null), 3);
         receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, null), 4);
-        register(MovementType.INCOME, "Préstamo recibido", "Banco", "900.00", "2027-01-21");
-        register(MovementType.EXPENSE, "Retiro de socios", "Retiro", "40.00", "2027-01-21");
-        register(MovementType.INCOME, "Intereses bancarios", "Enero", "5.00", "2027-01-21");
+        register(MovementType.INCOME, MovementCategory.LOAN_RECEIVED, "Banco", "900.00", "2027-01-21");
+        register(MovementType.EXPENSE, MovementCategory.OWNER_WITHDRAWAL, "Retiro", "40.00", "2027-01-21");
+        register(MovementType.INCOME, MovementCategory.BANK_INTEREST, "Enero", "5.00", "2027-01-21");
         register(MovementType.INTERNAL_TRANSFER, null, "Reposición de caja", "60.00", "2027-01-22");
-        voidIt(register(MovementType.EXPENSE, "Otros egresos", "Equivocado", "9.00", "2027-01-21").getId());
-        register(MovementType.EXPENSE, "Otros egresos", "Fuera del período", "7.00", "2027-01-23");
+        voidIt(register(MovementType.EXPENSE, MovementCategory.OTHER_EXPENSE, "Equivocado", "9.00", "2027-01-21").getId());
+        register(MovementType.EXPENSE, MovementCategory.OTHER_EXPENSE, "Fuera del período", "7.00", "2027-01-23");
 
-        assertEquals(List.of("OPERATING INCOME Cobros de clientes 350.00", "OPERATING INCOME Intereses bancarios 5.00 *",
-            "OPERATING EXPENSE Alquiler 120.00", "OPERATING EXPENSE Compras de mercancía 100.00",
-            "INVESTING EXPENSE Otros activos 700.00",
-            "FINANCING INCOME Préstamo recibido 900.00 *", "FINANCING EXPENSE Retiro de socios 40.00 *"),
+        assertEquals(List.of("OPERATING INCOME CUSTOMER_PAYMENT 350.00", "OPERATING INCOME BANK_INTEREST 5.00 *",
+            "OPERATING EXPENSE RENT 120.00", "OPERATING EXPENSE GOODS_PURCHASE 100.00",
+            "INVESTING EXPENSE OTHER_ASSET 700.00",
+            "FINANCING INCOME LOAN_RECEIVED 900.00 *", "FINANCING EXPENSE OWNER_WITHDRAWAL 40.00 *"),
             cashFlow("2027-01-20", "2027-01-22"));
         assertEquals(List.of(), cashFlow("2027-01-01", "2027-01-19"));
 
@@ -291,7 +295,7 @@ class MovementServiceIntegrationTest {
         var sale = byOrigin(MovementOrigin.CASH_SALE);
         assertEquals(invoice.getIssueDate(), sale.getDate());
         assertEquals(MovementType.INCOME, sale.getType());
-        assertEquals("Ventas de contado", sale.getCategory());
+        assertEquals(MovementCategory.CASH_SALE, sale.getCategory());
         assertEquals(PaymentMethod.CARD, sale.getMethod());
         assertEquals("Tarjetas por liquidar", sale.getAccountName());
         assertEquals(invoice.getId(), sale.getSourceId());
@@ -321,7 +325,7 @@ class MovementServiceIntegrationTest {
         var purchase = byOrigin(MovementOrigin.CASH_PURCHASE);
         assertEquals("CMP-000001", purchase.getNumber());
         assertEquals(MovementType.EXPENSE, purchase.getType());
-        assertEquals("Compras de mercancía", purchase.getCategory());
+        assertEquals(MovementCategory.GOODS_PURCHASE, purchase.getCategory());
         assertEquals("Caja chica", purchase.getAccountName());
 
         // From another company, and an old one without a method or account: none goes to quarantine.
@@ -347,14 +351,16 @@ class MovementServiceIntegrationTest {
         receive(refund, 2);
         var income = byOrigin(MovementOrigin.SUPPLIER_NOTE);
         assertEquals(MovementType.INCOME, income.getType());
-        assertEquals("Devoluciones de proveedores", income.getCategory());
-        assertEquals("Devolución de CMP-000001", income.getConcept());
+        assertEquals(MovementCategory.SUPPLIER_REFUND, income.getCategory());
+        assertNull(income.getConcept());
+        assertEquals(MovementConcept.REFUND, income.getConceptCode());
+        assertEquals("CMP-000001", income.getSourceNumber());
         assertEquals(refund.data().purchaseId(), income.getSourceId());
 
         receive(note(SupplierPaymentRegisteredEvent.NoteKind.DEBIT, PurchaseRecordedEvent.Type.PURCHASE, "11.80"), 3);
         receive(note(SupplierPaymentRegisteredEvent.NoteKind.CREDIT, PurchaseRecordedEvent.Type.ASSET, "500.00"), 4);
-        assertEquals(List.of("OPERATING INCOME Devoluciones de proveedores 118.00",
-            "OPERATING EXPENSE Compras de mercancía 11.80", "INVESTING INCOME Devoluciones de activos 500.00"),
+        assertEquals(List.of("OPERATING INCOME SUPPLIER_REFUND 118.00",
+            "OPERATING EXPENSE GOODS_PURCHASE 11.80", "INVESTING INCOME ASSET_REFUND 500.00"),
             cashFlow("2027-01-20", "2027-01-22"));
     }
 
@@ -372,7 +378,7 @@ class MovementServiceIntegrationTest {
     @Test
     void filtersAndSearches() {
         collect("300.00", "2027-01-20", "TRX-77");
-        register(MovementType.INCOME, "Préstamo recibido", "Préstamo 100% aprobado", "900.00", "2027-01-23");
+        register(MovementType.INCOME, MovementCategory.LOAN_RECEIVED, "Préstamo 100% aprobado", "900.00", "2027-01-23");
 
         assertEquals(List.of("REC-000001"), list(query("trx-77", null, null, null, null)).page().items());
         assertEquals(List.of("MOV-000001"), list(query("prestamo", null, null, null, null)).page().items());
@@ -382,15 +388,15 @@ class MovementServiceIntegrationTest {
         assertTrue(list(query("", null, MovementType.EXPENSE, null, null)).page().items().isEmpty());
 
         // When a category is chosen, the others are still available in the filter.
-        var byCategory = list(query("", null, null, null, "Préstamo recibido"));
+        var byCategory = list(query("", null, null, null, MovementCategory.LOAN_RECEIVED));
         assertEquals(List.of("MOV-000001"), byCategory.page().items());
         assertEquals(new BigDecimal("900.00"), byCategory.summary().income());
-        assertEquals(List.of("Cobros de clientes", "Préstamo recibido"), byCategory.summary().categories());
+        assertEquals(List.of(MovementCategory.LOAN_RECEIVED, MovementCategory.CUSTOMER_PAYMENT), byCategory.summary().categories());
     }
 
     @Test
     void otherCompaniesSeeNothing() {
-        var movement = register(MovementType.INCOME, "Otros ingresos", "Venta de equipo", "10.00", "2027-01-20");
+        var movement = register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Venta de equipo", "10.00", "2027-01-20");
         assertEquals(0, service.list(new MovementQuery(11, 0, 20, "", null, null, null, null, null, null), m -> m)
             .page().totalElements());
         var foreign = assertThrows(ServiceException.class, () -> service.get(11, movement.getId()));
@@ -400,7 +406,7 @@ class MovementServiceIntegrationTest {
     @Test
     void registersOncePerKeyAndNeverInTheFuture() {
         var key = UUID.randomUUID();
-        var command = manual(MovementType.INCOME, "Otros ingresos", "Reembolso", "10.00", "2027-01-25", key);
+        var command = manual(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Reembolso", "10.00", "2027-01-25", key);
         var first = service.register(command, ACTOR, "Carla", TODAY);
         assertEquals(first.getId(), service.register(command, ACTOR, "Carla", TODAY).getId());
         assertEquals("Caja general", first.getAccountName());
@@ -408,7 +414,7 @@ class MovementServiceIntegrationTest {
         assertNotNull(first.getCreatedAt());
 
         var future = assertThrows(ServiceException.class,
-            () -> register(MovementType.INCOME, "Otros ingresos", "Mañana", "10.00", "2027-01-26"));
+            () -> register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Mañana", "10.00", "2027-01-26"));
         assertEquals(ErrorCode.INVALID_ARGUMENT, future.getCode());
         assertEquals(1, list(all()).page().totalElements());
     }
@@ -448,9 +454,9 @@ class MovementServiceIntegrationTest {
 
     @Test
     void balancesCountMovementsFromTheStartingDate() {
-        register(MovementType.INCOME, "Otros ingresos", "Anterior", "999.00", "2027-01-09");
-        register(MovementType.INCOME, "Otros ingresos", "El mismo día", "100.00", "2027-01-10");
-        register(MovementType.EXPENSE, "Otros egresos", "Multa", "30.00", "2027-01-12");
+        register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Anterior", "999.00", "2027-01-09");
+        register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "El mismo día", "100.00", "2027-01-10");
+        register(MovementType.EXPENSE, MovementCategory.OTHER_EXPENSE, "Multa", "30.00", "2027-01-12");
         register(MovementType.INTERNAL_TRANSFER, null, "Reposición", "200.00", "2027-01-15");
         collect("300.00", "2027-01-20", "TRX-77");
         assertEquals(List.of("Caja chica: null → null", "Caja general: null → null", "Tarjetas por liquidar: null → null"),
@@ -490,8 +496,8 @@ class MovementServiceIntegrationTest {
     void aVoidedMovementStaysListedButCountsNowhere() {
         startWith("Caja general", "1000.00", "2027-01-10");
         startWith("Caja chica", "0.00", "2027-01-10");
-        register(MovementType.INCOME, "Otros ingresos", "Correcto", "100.00", "2027-01-12");
-        var wrong = register(MovementType.EXPENSE, "Otros egresos", "Equivocado", "30.00", "2027-01-12");
+        register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Correcto", "100.00", "2027-01-12");
+        var wrong = register(MovementType.EXPENSE, MovementCategory.OTHER_EXPENSE, "Equivocado", "30.00", "2027-01-12");
         var transfer = register(MovementType.INTERNAL_TRANSFER, null, "Reposición", "200.00", "2027-01-15");
         assertEquals(List.of("Caja chica: 0.00 → 200.00", "Caja general: 1000.00 → 870.00",
             "Tarjetas por liquidar: null → null"), balances(null, null));
@@ -524,14 +530,14 @@ class MovementServiceIntegrationTest {
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> voidIt(collection.getId()));
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> attach(collection.getId(), "a.pdf", PDF));
         assertFails(ErrorCode.NOT_FOUND, () -> voidIt(UUID.randomUUID()));
-        var mine = register(MovementType.INCOME, "Otros ingresos", "Mío", "1.00", "2027-01-12");
+        var mine = register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Mío", "1.00", "2027-01-12");
         assertFails(ErrorCode.NOT_FOUND,
             () -> service.voidMovement(new VoidMovementCommand(11, mine.getId(), "x"), ACTOR, "Ana"));
     }
 
     @Test
     void keepsOneSupportThatCanBeReplacedAndSurvivesTheVoid() {
-        var id = register(MovementType.INCOME, "Otros ingresos", "Con soporte", "1.00", "2027-01-12").getId();
+        var id = register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Con soporte", "1.00", "2027-01-12").getId();
         assertFails(ErrorCode.NOT_FOUND, () -> service.support(10, id));
         attach(id, "borrador.pdf", PDF);
         byte[] large = java.util.Arrays.copyOf(PDF, 5 * 1024 * 1024);
@@ -547,25 +553,62 @@ class MovementServiceIntegrationTest {
 
     @Test
     void exportsTheWholeFilterWithVoidedOnesMarked() {
-        register(MovementType.INCOME, "Otros ingresos", "=SUMA(A1); \"x\"", "1234.50", "2027-01-12");
+        register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "=SUMA(A1); \"x\"", "1234.50", "2027-01-12");
         voidIt(register(MovementType.INTERNAL_TRANSFER, null, "Reposición", "200.00", "2027-01-13").getId());
-        String csv = service.export(all(), movements -> new String(com.sanigest.billing.mappers.MovementCsv.of(movements),
-            java.nio.charset.StandardCharsets.UTF_8));
+        collect("300.00", "2027-01-11", "TRX-77");
+        String csv = csv("es-DO");
         assertEquals(String.join("\r\n",
             "\uFEFF\"Referencia\";\"Fecha\";\"Concepto\";\"Categoría\";\"Tipo\";\"Origen\";\"Medio\";\"Importe\";\"Cuenta\";"
                 + "\"Cuenta de destino\";\"Estado\"",
             "\"MOV-000002\";\"2027-01-13\";\"Reposición\";\"\";\"Transferencia interna\";\"Manual\";\"\";\"200.00\";"
                 + "\"Caja general\";\"Caja chica\";\"Anulado\"",
             "\"MOV-000001\";\"2027-01-12\";\"'=SUMA(A1); \"\"x\"\"\";\"Otros ingresos\";\"Ingreso\";\"Manual\";\"Efectivo\";"
-                + "\"1234.50\";\"Caja general\";\"\";\"Vigente\""), csv);
+                + "\"1234.50\";\"Caja general\";\"\";\"Vigente\"",
+            "\"REC-000001\";\"2027-01-11\";\"Cobro de FAC-000001\";\"Cobros de clientes\";\"Ingreso\";\"Cobros de clientes\";"
+                + "\"Transferencia bancaria\";\"300.00\";\"Caja general\";\"\";\"Vigente\""), csv);
+        var english = csv("en-US").split("\r\n");
+        assertEquals("\uFEFF\"Reference\";\"Date\";\"Description\";\"Category\";\"Type\";\"Source\";\"Method\";\"Amount\";"
+            + "\"Account\";\"To account\";\"Status\"", english[0]);
+        assertEquals("\"REC-000001\";\"2027-01-11\";\"Payment for FAC-000001\";\"Customer payments\";\"Income\";"
+            + "\"Customer payments\";\"Bank transfer\";\"300.00\";\"Caja general\";\"\";\"Active\"", english[3]);
 
         jdbc.update("INSERT INTO manual_movements (id, company_id, number, type, movement_date, category, concept, method, "
             + "account_id, amount, idempotency_key, created_by, created_by_name, created_at) SELECT gen_random_uuid(), 10, "
-            + "'X-' || n, 'INCOME', '2027-01-01', 'Otros ingresos', 'x', 'CASH', ?, 1, gen_random_uuid(), "
-            + "gen_random_uuid(), 'x', now() FROM generate_series(1, 4999) n", accountId("Caja general"));
+            + "'X-' || n, 'INCOME', '2027-01-01', 'OTHER_INCOME', 'x', 'CASH', ?, 1, gen_random_uuid(), "
+            + "gen_random_uuid(), 'x', now() FROM generate_series(1, 4998) n", accountId("Caja general"));
         var error = assertThrows(ServiceException.class, () -> service.export(all(), List::size));
         assertEquals("exportTooLarge(total=5,001|max=5,000)", error.getMessage());
         assertEquals(5000, service.export(query("", null, MovementType.INCOME, null, null), List::size).intValue());
+    }
+
+    private String csv(String language) {
+        return service.export(all(), movements -> new String(com.sanigest.billing.mappers.MovementCsv.of(movements, language),
+            java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void findsWhatNobodyWroteByItsNameInAnyLanguage() {
+        collect("300.00", "2027-01-20", "TRX-77");
+        register(MovementType.EXPENSE, MovementCategory.BANK_FEES, "Cargo mensual", "5.00", "2027-01-21");
+        receive(note(SupplierPaymentRegisteredEvent.NoteKind.CREDIT, PurchaseRecordedEvent.Type.PURCHASE, "118.00"), 1);
+        for (String text : List.of("comisiones", "bank fees")) {
+            assertEquals(List.of("MOV-000001"), list(query(text, null, null, null, null)).page().items(), text);
+        }
+        for (String text : List.of("Cobro de", "cobro de FAC-0", "payment for fac-000001", "fac-000001", "customer pay")) {
+            assertEquals(List.of("REC-000001"), list(query(text, null, null, null, null)).page().items(), text);
+        }
+        for (String text : List.of("devolucion de cmp-000001", "refund for CMP")) {
+            assertEquals(List.of("NPR-000001"), list(query(text, null, null, null, null)).page().items(), text);
+        }
+        assertTrue(list(query("cobro de cmp", null, null, null, null)).page().items().isEmpty());
+        assertTrue(list(query("pago de 100%", null, null, null, null)).page().items().isEmpty());
+    }
+
+    @Test
+    void aCategoryThisServiceDoesNotKnowGoesWithTheRest() {
+        receive(paid(UUID.randomUUID(), "PAG-000001", "1.00", "2027-01-21", PurchaseRecordedEvent.Type.EXPENSE, "OTHER"), 1);
+        receive(paid(UUID.randomUUID(), "PAG-000002", "1.00", "2027-01-21", PurchaseRecordedEvent.Type.EXPENSE, "ASSET_REFUND"), 2);
+        assertEquals(List.of(MovementCategory.OTHER_OPERATING_EXPENSE), list(all()).summary().categories());
     }
 
     @Test
@@ -598,7 +641,7 @@ class MovementServiceIntegrationTest {
 
     @Test
     void renamingAnAccountShowsInItsMovements() {
-        var movement = register(MovementType.INCOME, "Otros ingresos", "Venta", "10.00", "2027-01-20");
+        var movement = register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Venta", "10.00", "2027-01-20");
         accounts.update(new SaveMoneyAccountCommand(10, movement.getAccountId(), "Caja principal",
             MoneyAccountType.CASH, true));
         assertEquals("Caja principal", service.get(10, movement.getId()).getAccountName());
@@ -611,7 +654,7 @@ class MovementServiceIntegrationTest {
         receive(event, 1);
         receive(event, 2);
         assertEquals(1, list(all()).page().totalElements());
-        assertEquals(List.of("Compras de mercancía"), list(all()).summary().categories());
+        assertEquals(List.of(MovementCategory.GOODS_PURCHASE), list(all()).summary().categories());
 
         receive("{", null, 3);
         receive(JSON.writeValueAsString(event), UUID.randomUUID().toString(), 4);

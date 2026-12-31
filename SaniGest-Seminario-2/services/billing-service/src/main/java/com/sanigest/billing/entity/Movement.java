@@ -1,5 +1,7 @@
 package com.sanigest.billing.entity;
 
+import com.sanigest.billing.enums.MovementCategory;
+import com.sanigest.billing.enums.MovementConcept;
 import com.sanigest.billing.enums.MovementOrigin;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentMethod;
@@ -26,6 +28,8 @@ import org.hibernate.annotations.Synchronize;
  * ({@code manual_movements}), so nothing is stored twice. A register collection
  * ({@code RCJ-}) is already in its {@code REC-} ones and is not included.
  * <p>
+ * What nobody wrote has no concept: {@code conceptCode} and {@code sourceNumber}, the number of its document, say it.
+ * <p>
  * Only the money that came in counts from a collection, without what the customer withheld.
  * <p>
  * {@code searchText} replicates {@code SearchText.key} in SQL for Spanish accented letters.
@@ -38,11 +42,11 @@ import org.hibernate.annotations.Synchronize;
     SELECT m.*, a.name AS account_name, d.name AS destination_account_name,
            f.file_name AS support_name, f.content_type AS support_type, f.size AS support_size,
            f.uploaded_by_name AS support_uploaded_by_name, f.uploaded_at AS support_uploaded_at,
-           lower(translate(concat_ws(chr(10), m.number, m.concept, m.reference),
+           lower(translate(concat_ws(chr(10), m.number, m.concept, m.reference, m.source_number),
                                 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')) AS search_text
     FROM (
-        SELECT p.id, p.company_id, p.number, p.payment_date AS movement_date, 'Cobro de ' || i.number AS concept,
-               'Cobros de clientes' AS category, 'INCOME' AS type, 'COLLECTION' AS origin, p.method,
+        SELECT p.id, p.company_id, p.number, p.payment_date AS movement_date, CAST(NULL AS varchar) AS concept,
+               'COLLECTION' AS concept_code, i.number AS source_number, 'CUSTOMER_PAYMENT' AS category, 'INCOME' AS type, 'COLLECTION' AS origin, p.method,
                p.amount - COALESCE(p.isr_withheld, 0) - COALESCE(p.itbis_withheld, 0) AS amount,
                p.account_id, CAST(NULL AS uuid) AS destination_account_id,
                i.customer_name AS party, p.reference, p.notes, p.invoice_id AS source_id, p.created_by_name,
@@ -51,25 +55,27 @@ import org.hibernate.annotations.Synchronize;
         FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
         WHERE p.amount > COALESCE(p.isr_withheld, 0) + COALESCE(p.itbis_withheld, 0)
         UNION ALL
-        SELECT v.id, v.company_id, v.number, v.issue_date, 'Venta de contado', 'Ventas de contado', 'INCOME',
+        SELECT v.id, v.company_id, v.number, v.issue_date, NULL, 'CASH_SALE', v.number, 'CASH_SALE', 'INCOME',
                'CASH_SALE', v.payment_method, v.total, v.payment_account_id, NULL, v.customer_name,
                v.payment_reference, v.notes, v.id, NULL, v.created_at, NULL, NULL, NULL
         FROM invoices v WHERE v.status = 'ISSUED' AND v.payment_condition = 'CASH' AND v.total > 0
         UNION ALL
-        SELECT n.id, n.company_id, n.number, n.issue_date, 'Devolución de ' || n.invoice_number,
-               'Devoluciones a clientes', 'EXPENSE', 'CREDIT_NOTE_REFUND', n.refund_method, n.refunded,
+        SELECT n.id, n.company_id, n.number, n.issue_date, NULL, 'REFUND', n.invoice_number,
+               'CUSTOMER_REFUND', 'EXPENSE', 'CREDIT_NOTE_REFUND', n.refund_method, n.refunded,
                n.refund_account_id, NULL, n.customer_name, n.refund_reference, n.reason, n.invoice_id, n.created_by_name,
                n.created_at, NULL, NULL, NULL
         FROM credit_notes n WHERE n.refunded > 0
         UNION ALL
-        SELECT s.payment_id, s.company_id, s.number, s.payment_date, s.concept, s.category,
+        SELECT s.payment_id, s.company_id, s.number, s.payment_date, s.concept,
+               CASE WHEN s.concept IS NOT NULL THEN NULL WHEN s.note_kind = 'CREDIT' THEN 'REFUND'
+                    WHEN s.note_kind = 'DEBIT' THEN 'DEBIT_NOTE' ELSE 'PAYMENT' END, s.source_number, s.category,
                CASE WHEN s.note_kind = 'CREDIT' THEN 'INCOME' ELSE 'EXPENSE' END,
                CASE WHEN s.note_kind IS NOT NULL THEN 'SUPPLIER_NOTE' WHEN s.payment_id = s.purchase_id THEN 'CASH_PURCHASE' ELSE 'SUPPLIER_PAYMENT' END, s.method,
                s.amount, s.account_id, NULL, s.supplier_name, s.reference, s.notes, s.purchase_id, s.created_by_name,
                s.created_at, NULL, NULL, NULL
         FROM supplier_payment_movements s
         UNION ALL
-        SELECT o.id, o.company_id, o.number, o.movement_date, o.concept, o.category, o.type, 'MANUAL', o.method,
+        SELECT o.id, o.company_id, o.number, o.movement_date, o.concept, NULL, NULL, o.category, o.type, 'MANUAL', o.method,
                o.amount, o.account_id, o.destination_account_id, o.party, o.reference, o.notes, NULL, o.created_by_name,
                o.created_at, o.voided_at, o.voided_by_name, o.void_reason
         FROM manual_movements o
@@ -92,7 +98,15 @@ public class Movement {
 
     private String concept;
 
-    private String category;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "concept_code")
+    private MovementConcept conceptCode;
+
+    @Column(name = "source_number")
+    private String sourceNumber;
+
+    @Enumerated(EnumType.STRING)
+    private MovementCategory category;
 
     @Enumerated(EnumType.STRING)
     private MovementType type;
@@ -167,7 +181,11 @@ public class Movement {
     public LocalDate getDate() { return date; }
     public String getConcept() { return concept; }
     /** {@code null} in an internal transfer. */
-    public String getCategory() { return category; }
+    /** {@code null} if a person wrote the concept. */
+    public MovementConcept getConceptCode() { return conceptCode; }
+    /** Number of the invoice or purchase; {@code null} in a manual movement and in some old payments with a written concept. */
+    public String getSourceNumber() { return sourceNumber; }
+    public MovementCategory getCategory() { return category; }
     public MovementType getType() { return type; }
     public MovementOrigin getOrigin() { return origin; }
     /** {@code null} in an internal transfer and in cash sales and purchases that did not record it. */

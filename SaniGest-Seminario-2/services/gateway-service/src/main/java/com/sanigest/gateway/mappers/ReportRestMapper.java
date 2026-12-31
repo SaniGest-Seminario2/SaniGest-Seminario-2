@@ -5,9 +5,11 @@ import com.sanigest.contract.billing.v1.CashFlowActivity;
 import com.sanigest.contract.billing.v1.CashFlowLine;
 import com.sanigest.contract.billing.v1.CashFlowRequest;
 import com.sanigest.contract.billing.v1.CashFlowResponse;
+import com.sanigest.contract.billing.v1.MovementCategory;
 import com.sanigest.contract.billing.v1.MovementType;
 import com.sanigest.gateway.dtos.ReportBodies;
 import com.sanigest.gateway.dtos.ReportBodies.CategoryTotal;
+import com.sanigest.gateway.dtos.ReportBodies.MovementTotal;
 
 import io.grpc.Status;
 
@@ -49,10 +51,8 @@ public final class ReportRestMapper {
     }
 
     /** Paying the DGII is not an expense: the ITBIS and what was withheld belong to it, and the result is before taxes. */
-    private static final String TAX_PAYMENT = "Pago de impuestos";
-
     private static boolean isOther(CashFlowLine line) {
-        return line.getManual() && !TAX_PAYMENT.equals(line.getCategory())
+        return line.getManual() && line.getCategory() != MovementCategory.MOVEMENT_CATEGORY_TAX_PAYMENT
             && line.getActivity() == CashFlowActivity.CASH_FLOW_ACTIVITY_OPERATING;
     }
 
@@ -64,9 +64,9 @@ public final class ReportRestMapper {
             text(sum(income).subtract(sum(expense))));
     }
 
-    private static List<CategoryTotal> lines(CashFlowResponse flow, Predicate<CashFlowLine> filter) {
+    private static List<MovementTotal> lines(CashFlowResponse flow, Predicate<CashFlowLine> filter) {
         return flow.getLinesList().stream().filter(filter)
-            .map(l -> new CategoryTotal(l.getCategory(), l.getTotal())).toList();
+            .map(l -> new MovementTotal(MovementRestMapper.categoryName(l.getCategory()), l.getTotal())).toList();
     }
 
     /** A line that falls in no section would silently unbalance the report: misaligned contracts. */
@@ -84,7 +84,7 @@ public final class ReportRestMapper {
         }
     }
 
-    private static BigDecimal sum(List<CategoryTotal> lines) {
+    private static BigDecimal sum(List<MovementTotal> lines) {
         return lines.stream().map(l -> new BigDecimal(l.total())).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 

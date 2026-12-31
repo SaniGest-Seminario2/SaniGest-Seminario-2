@@ -16,7 +16,7 @@ import { formatMoney } from '@/shared/lib/money'
 import { runAfterUnsavedCheck } from '@/shared/lib/unsavedChanges'
 import { Actions, Alert, Button, Modal, MoneyInput, SelectField, TextAreaField, TextField } from '@/shared/ui'
 import { useCreateMovementMutation, useGetMoneyAccountsQuery } from './api/movementsApi'
-import { categoryLabel } from './model/serverTexts'
+import { categoryLabel } from './model/labels'
 import {
   CONCEPT_MAX, movementFormDefaults, movementSchema, NOTES_MAX, PARTY_MAX, REFERENCE_MAX, toMovementRequest, visibleFields,
   type MovementFormOutput, type MovementFormValues,

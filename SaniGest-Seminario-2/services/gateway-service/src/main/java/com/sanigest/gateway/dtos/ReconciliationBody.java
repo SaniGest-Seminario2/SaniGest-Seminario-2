@@ -1,5 +1,6 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.MovementConcept;
 import com.sanigest.contract.billing.v1.MovementOrigin;
 import com.sanigest.gateway.openapi.Values;
 
@@ -40,7 +41,9 @@ public record ReconciliationBody(List<Line> items, int page, int size, long tota
         String id,
         String number,
         String date,
-        String concept,
+        @Nullable String concept,
+        @Values(of = MovementConcept.class) @Nullable String conceptCode,
+        @Nullable String sourceNumber,
         @Nullable String party,
         @Nullable String reference,
         String amount,

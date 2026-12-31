@@ -269,6 +269,11 @@ class MovementArgs(ComparablePeriod):
     tipo: Literal["todos", "ingresos", "egresos"] = "todos"
 
 
+def _category(code):
+    """None in an internal transfer."""
+    return movement_pb2.MovementCategory.Name(code).removeprefix("MOVEMENT_CATEGORY_") if code else None
+
+
 async def movements(ctx: Context, a: MovementArgs) -> Result:
     kind = {"todos": movement_pb2.MOVEMENT_TYPE_UNSPECIFIED, "ingresos": movement_pb2.MOVEMENT_TYPE_INCOME,
             "egresos": movement_pb2.MOVEMENT_TYPE_EXPENSE}[a.tipo]
@@ -283,13 +288,15 @@ async def movements(ctx: Context, a: MovementArgs) -> Result:
     r = await fetch(a.desde, a.hasta, ROWS)
     data = {
         "moneda": "RD$", "periodo": view(r.summary, a.desde, a.hasta),
-        "egresos_por_categoria": [{"categoria": c.category, "total": c.total} for c in r.summary.expenses_by_category],
+        "egresos_por_categoria": [{"categoria": _category(c.category), "total": c.total}
+                                  for c in r.summary.expenses_by_category],
         "movimientos_encontrados": r.page.total_elements,
-        "mas_recientes": [_clean(numero=m.number, fecha=m.date, categoria=m.category,
+        "mas_recientes": [_clean(numero=m.number, fecha=m.date, categoria=_category(m.category),
                                  tipo=_MOVEMENT.get(m.type), importe=m.amount,
                                  estado="anulado (no suma)" if m.voided else None) for m in r.movements],
         "nota": "Dinero que entró y salió de verdad; no son las ventas facturadas. El concepto de cada movimiento no "
-                "se consulta aquí: se ve en la pantalla de ingresos y egresos.",
+                "se consulta aquí: se ve en la pantalla de ingresos y egresos. Las categorías vienen como código: "
+                "nómbralas en el idioma de la respuesta.",
     }
     if a.comparar_desde and a.comparar_hasta:
         p = (await fetch(a.comparar_desde, a.comparar_hasta, 1)).summary

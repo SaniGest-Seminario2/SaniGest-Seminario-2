@@ -13,6 +13,7 @@ import com.sanigest.contract.billing.v1.CashFlowLine;
 import com.sanigest.contract.billing.v1.CashFlowRequest;
 import com.sanigest.contract.billing.v1.CashFlowResponse;
 import com.sanigest.contract.billing.v1.MovementServiceGrpc;
+import com.sanigest.contract.billing.v1.MovementCategory;
 import com.sanigest.contract.billing.v1.MovementType;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
 import com.sanigest.gateway.openapi.ContractCheck;
@@ -55,14 +56,14 @@ class ReportGatewayControllerTest {
     @BeforeEach
     void start() throws Exception {
         flow.set(CashFlowResponse.newBuilder()
-            .addLines(line("OPERATING", "INCOME", "Cobros de clientes", "300.00", false))
-            .addLines(line("OPERATING", "INCOME", "Intereses bancarios", "5.00", true))
-            .addLines(line("OPERATING", "EXPENSE", "Alquiler", "1120.00", false))
-            .addLines(line("OPERATING", "EXPENSE", "Comisiones bancarias", "20.50", true))
-            .addLines(line("OPERATING", "EXPENSE", "Pago de impuestos", "100.00", true))
-            .addLines(line("INVESTING", "EXPENSE", "Mobiliario", "700.00", false))
-            .addLines(line("FINANCING", "INCOME", "Préstamo recibido", "900.00", true))
-            .addLines(line("FINANCING", "EXPENSE", "Retiro de socios", "40.00", true))
+            .addLines(line("OPERATING", "INCOME", "CUSTOMER_PAYMENT", "300.00", false))
+            .addLines(line("OPERATING", "INCOME", "BANK_INTEREST", "5.00", true))
+            .addLines(line("OPERATING", "EXPENSE", "RENT", "1120.00", false))
+            .addLines(line("OPERATING", "EXPENSE", "BANK_FEES", "20.50", true))
+            .addLines(line("OPERATING", "EXPENSE", "TAX_PAYMENT", "100.00", true))
+            .addLines(line("INVESTING", "EXPENSE", "FURNITURE", "700.00", false))
+            .addLines(line("FINANCING", "INCOME", "LOAN_RECEIVED", "900.00", true))
+            .addLines(line("FINANCING", "EXPENSE", "OWNER_WITHDRAWAL", "40.00", true))
             .setOpeningBalance("1000.00").setClosingBalance("324.50").build());
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Analytics(), new Billing()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
@@ -81,7 +82,7 @@ class ReportGatewayControllerTest {
 
     private static CashFlowLine line(String activity, String type, String category, String total, boolean manual) {
         return CashFlowLine.newBuilder().setActivity(CashFlowActivity.valueOf("CASH_FLOW_ACTIVITY_" + activity))
-            .setType(MovementType.valueOf("MOVEMENT_TYPE_" + type)).setCategory(category).setTotal(total)
+            .setType(MovementType.valueOf("MOVEMENT_TYPE_" + type)).setCategory(MovementCategory.valueOf("MOVEMENT_CATEGORY_" + category)).setTotal(total)
             .setManual(manual).build();
     }
 
@@ -100,7 +101,7 @@ class ReportGatewayControllerTest {
             .jsonPath("$.data.expenses[0].category").isEqualTo("RENT")
             .jsonPath("$.data.operatingProfit").isEqualTo("5050.00")
             .jsonPath("$.data.otherIncome.length()").isEqualTo(1)
-            .jsonPath("$.data.otherIncome[0].category").isEqualTo("Intereses bancarios")
+            .jsonPath("$.data.otherIncome[0].category").isEqualTo("BANK_INTEREST")
             .jsonPath("$.data.totalOtherIncome").isEqualTo("5.00")
             .jsonPath("$.data.otherExpenses.length()").isEqualTo(1)
             .jsonPath("$.data.totalOtherExpenses").isEqualTo("20.50")
@@ -138,7 +139,7 @@ class ReportGatewayControllerTest {
     @Test
     void anUnknownLineIsNeverDroppedSilently() {
         flow.set(CashFlowResponse.newBuilder().addLines(CashFlowLine.newBuilder().setActivityValue(9)
-            .setType(MovementType.MOVEMENT_TYPE_INCOME).setCategory("Nueva").setTotal("1.00")).build());
+            .setType(MovementType.MOVEMENT_TYPE_INCOME).setCategory(MovementCategory.MOVEMENT_CATEGORY_RENT).setTotal("1.00")).build());
         get("cash-flow" + RANGE).expectStatus().is5xxServerError();
         get("income-statement" + RANGE).expectStatus().is5xxServerError();
     }

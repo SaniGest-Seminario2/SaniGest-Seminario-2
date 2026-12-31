@@ -6,7 +6,7 @@ import { SUPPORT_MAX_BYTES, type MovementRow } from './types'
 
 const TODAY = '2026-12-23'
 const row = (changes: Partial<MovementRow> = {}): MovementRow => ({
-  id: '1', number: 'REC-000001', date: '2026-12-01', concept: 'Cobro', category: 'Ventas', type: 'INCOME', origin: 'COLLECTION',
+  id: '1', number: 'REC-000001', date: '2026-12-01', concept: 'Cobro', conceptCode: null, sourceNumber: null, category: 'CASH_SALE', type: 'INCOME', origin: 'COLLECTION',
   method: 'TRANSFER', amount: '1500.50', voided: false, ...changes,
 })
 
@@ -91,12 +91,12 @@ describe('mock summary', () => {
   it('excludes transfers from the totals and the charts, and adds without floating point', () => {
     expect(summaryOf([
       row({ amount: '0.10' }), row({ amount: '0.20' }),
-      row({ type: 'EXPENSE', category: 'Servicios', amount: '1.00', date: '2026-12-02' }),
+      row({ type: 'EXPENSE', category: 'MAINTENANCE', amount: '1.00', date: '2026-12-02' }),
       row({ type: 'INTERNAL_TRANSFER', category: null, amount: '999.00', date: '2026-12-03' }),
     ])).toEqual({
       income: '0.30', expense: '1.00', net: '-0.70', openingBalance: null, closingBalance: null,
       byDay: [{ day: '2026-12-01', income: '0.30', expense: '0.00' }, { day: '2026-12-02', income: '0.00', expense: '1.00' }],
-      expensesByCategory: [{ category: 'Servicios', total: '1.00' }], categories: ['Servicios', 'Ventas'],
+      expensesByCategory: [{ category: 'MAINTENANCE', total: '1.00' }], categories: ['CASH_SALE', 'MAINTENANCE'],
     })
   })
 })

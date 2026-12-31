@@ -1,5 +1,6 @@
 package com.sanigest.billing.dtos;
 
+import com.sanigest.billing.enums.MovementCategory;
 import com.sanigest.billing.enums.MovementOrigin;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentMethod;
@@ -20,14 +21,14 @@ public record MovementQuery(
     MovementType type,
     MovementOrigin origin,
     PaymentMethod method,
-    String category
+    MovementCategory category
 ) {
 
     public MovementQuery {
         text = text == null ? "" : text;
     }
 
-    /** The same filter without {@code category}: it gives the options of the Categoría filter. */
+    /** The same filter without {@code category}: it gives the options of the category filter. */
     public MovementQuery withoutCategory() {
         return new MovementQuery(companyId, page, size, text, from, to, type, origin, method, null);
     }

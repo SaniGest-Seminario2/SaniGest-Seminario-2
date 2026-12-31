@@ -4,33 +4,23 @@ import com.sanigest.billing.dtos.RegisterMovementCommand;
 import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
 import com.sanigest.billing.dtos.StartingBalanceCommand;
 import com.sanigest.billing.dtos.VoidMovementCommand;
+import com.sanigest.billing.enums.MovementCategory;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.validation.ValidationErrors;
 
-import java.util.List;
-import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Rules of a manual movement, without state or dependencies. The gRPC mapper already recorded the values it could not
  * interpret (they arrive as {@code null}). {@code MovementService}, which knows "today", checks that the date is not
- * in the future. The texts and the categories match the frontend's.
+ * in the future.
  */
 public final class MovementPolicy {
 
     public static final int MAX_CONCEPT = 200;
     public static final int MAX_PARTY = 200;
-    public static final int MAX_CATEGORY = 100;
     public static final int MAX_ACCOUNT_NAME = 60;
     public static final int MAX_VOID_REASON = 500;
-
-    /** Categories of a manual movement by type. An internal transfer has none. */
-    public static final Map<MovementType, List<String>> CATEGORIES = Map.of(
-        MovementType.INCOME,
-        List.of("Aportación de socios", "Préstamo recibido", "Intereses bancarios", "Otros ingresos"),
-        MovementType.EXPENSE,
-        List.of("Retiro de socios", "Amortización de préstamo", "Comisiones bancarias",
-            "Pago de impuestos", "Otros egresos"),
-        MovementType.INTERNAL_TRANSFER, List.of());
 
     static final String NOT_APPLICABLE = "notApplicableToType";
     static final String SAME_ACCOUNT = "sameAccount";
@@ -89,8 +79,9 @@ public final class MovementPolicy {
     private static void incomeOrExpense(RegisterMovementCommand c, ValidationErrors errors) {
         if (c.destinationAccountId() != null) errors.reject("destinationAccount", NOT_APPLICABLE);
         if (c.category() == null) errors.reject("category", REQUIRED);
-        else if (!CATEGORIES.get(c.type()).contains(c.category())) {
-            errors.reject("category", "valueNotAllowedList(values=" + String.join(", ", CATEGORIES.get(c.type())) + ")");
+        else if (!MovementCategory.manual(c.type()).contains(c.category())) {
+            errors.reject("category", "valueNotAllowedList(values=" + MovementCategory.manual(c.type()).stream()
+                .map(Enum::name).collect(Collectors.joining(", ")) + ")");
         }
         if (c.method() == null) errors.reject("method", REQUIRED);
         else if (c.method().requiresReference() && c.reference() == null) {

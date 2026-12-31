@@ -1,5 +1,7 @@
 package com.sanigest.billing.dtos;
 
+import com.sanigest.billing.enums.MovementCategory;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -14,7 +16,7 @@ public record MovementSummary(
     BigDecimal expense,
     List<DayFlow> byDay,
     List<CategoryTotal> expensesByCategory,
-    List<String> categories
+    List<MovementCategory> categories
 ) {
 
     public BigDecimal net() {
@@ -23,5 +25,5 @@ public record MovementSummary(
 
     public record DayFlow(LocalDate day, BigDecimal income, BigDecimal expense) {}
 
-    public record CategoryTotal(String category, BigDecimal total) {}
+    public record CategoryTotal(MovementCategory category, BigDecimal total) {}
 }

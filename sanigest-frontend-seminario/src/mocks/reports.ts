@@ -1,6 +1,6 @@
 import { delay, http } from 'msw'
 import { daysBetween, MAX_RANGE_DAYS } from '@/features/dashboard/model/period'
-import type { CashFlow, CashFlowActivity, CategoryTotal, IncomeStatement, ReportRange } from '@/features/reports/model/types'
+import type { CashFlow, CashFlowActivity, IncomeStatement, MovementTotal, ReportRange } from '@/features/reports/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addMoney, fromCents, signedCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import { companyOf, dateParam, MOCK_LATENCY_MS, respond } from './support'
@@ -11,15 +11,15 @@ import { companyOf, dateParam, MOCK_LATENCY_MS, respond } from './support'
  */
 
 const addSigned = (...amounts: string[]) => fromCents(amounts.reduce((n, a) => n + signedCents(a), 0n))
-const sum = (list: readonly CategoryTotal[]) => addMoney('0.00', ...list.map((c) => c.total))
+const sum = (list: readonly { total: string }[]) => addMoney('0.00', ...list.map((c) => c.total))
 
 function incomeStatement(range: ReportRange, perDay: (amount: string) => string): IncomeStatement {
   const sales = perDay('5200.00')
   const discounts = perDay('200.00')
   const costOfSales = perDay('2800.00')
   const expenses = [{ category: 'RENT', total: perDay('800.00') }, { category: 'ELECTRICITY', total: perDay('250.50') }]
-  const otherIncome = [{ category: 'Intereses bancarios', total: perDay('10.00') }]
-  const otherExpenses = [{ category: 'Comisiones bancarias', total: perDay('15.25') }]
+  const otherIncome: MovementTotal[] = [{ category: 'BANK_INTEREST', total: perDay('10.00') }]
+  const otherExpenses: MovementTotal[] = [{ category: 'BANK_FEES', total: perDay('15.25') }]
   const netSales = subtractMoney(sales, discounts)
   const grossProfit = subtractMoney(netSales, costOfSales)
   const operatingProfit = subtractMoney(grossProfit, sum(expenses))
@@ -31,17 +31,17 @@ function incomeStatement(range: ReportRange, perDay: (amount: string) => string)
   }
 }
 
-const activity = (income: CategoryTotal[], expense: CategoryTotal[]): CashFlowActivity => ({
+const activity = (income: MovementTotal[], expense: MovementTotal[]): CashFlowActivity => ({
   income, expense, totalIncome: sum(income), totalExpense: sum(expense), net: subtractMoney(sum(income), sum(expense)),
 })
 
 function cashFlow(range: ReportRange, perDay: (amount: string) => string): CashFlow {
   const operating = activity(
-    [{ category: 'Cobros de clientes', total: perDay('3100.00') }, { category: 'Ventas de contado', total: perDay('1900.00') }],
-    [{ category: 'Compras de mercancía', total: perDay('2600.00') }, { category: 'Alquiler', total: perDay('944.00') }],
+    [{ category: 'CUSTOMER_PAYMENT', total: perDay('3100.00') }, { category: 'CASH_SALE', total: perDay('1900.00') }],
+    [{ category: 'GOODS_PURCHASE', total: perDay('2600.00') }, { category: 'RENT', total: perDay('944.00') }],
   )
-  const investing = activity([], [{ category: 'Mobiliario', total: perDay('300.00') }])
-  const financing = activity([{ category: 'Préstamo recibido', total: perDay('500.00') }], [{ category: 'Retiro de socios', total: perDay('100.00') }])
+  const investing = activity([], [{ category: 'FURNITURE', total: perDay('300.00') }])
+  const financing = activity([{ category: 'LOAN_RECEIVED', total: perDay('500.00') }], [{ category: 'OWNER_WITHDRAWAL', total: perDay('100.00') }])
   const net = addSigned(operating.net, investing.net, financing.net)
   return { range, operating, investing, financing, net, openingBalance: '50000.00', closingBalance: addSigned('50000.00', net) }
 }

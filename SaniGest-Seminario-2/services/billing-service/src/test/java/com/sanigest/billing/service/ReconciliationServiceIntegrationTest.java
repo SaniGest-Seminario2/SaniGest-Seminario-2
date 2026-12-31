@@ -16,6 +16,7 @@ import com.sanigest.billing.dtos.StatementRow;
 import com.sanigest.billing.dtos.VoidMovementCommand;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.enums.MoneyAccountType;
+import com.sanigest.billing.enums.MovementCategory;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.repository.InvoiceRepository;
@@ -94,7 +95,7 @@ class ReconciliationServiceIntegrationTest {
 
     private Movement register(MovementType type, String amount, String date) {
         boolean transfer = type == MovementType.INTERNAL_TRANSFER;
-        String category = transfer ? null : type == MovementType.INCOME ? "Otros ingresos" : "Comisiones bancarias";
+        MovementCategory category = transfer ? null : type == MovementType.INCOME ? MovementCategory.OTHER_INCOME : MovementCategory.BANK_FEES;
         return movements.register(new RegisterMovementCommand(10, type, LocalDate.parse(date), category, "Movimiento",
             transfer ? null : PaymentMethod.CARD, bank, transfer ? otherBank : null, null, null, new BigDecimal(amount), null,
             UUID.randomUUID()), ACTOR, "Carla", TODAY);
@@ -226,6 +227,10 @@ class ReconciliationServiceIntegrationTest {
         assertEquals(List.of(income.getId()), service.pendingMovements(january(bank), income.getNumber(), 0, 20).items().stream()
             .map(Movement::getId).toList());
         assertEquals(0, service.pendingMovements(january(bank), "100%", 0, 20).totalElements());
+        for (String name : List.of("otros ingresos", "other income")) {
+            assertEquals(List.of(income.getId()), service.pendingMovements(january(bank), name, 0, 20).items().stream()
+                .map(Movement::getId).toList(), name);
+        }
 
         load(row("2027-01-10", "Depósito", "100.00", 1), row("2027-01-11", "Cargo", "-25.00", 1), row("2026-12-31", "Antes", "5.00", 1));
         reconcile("Depósito", income);

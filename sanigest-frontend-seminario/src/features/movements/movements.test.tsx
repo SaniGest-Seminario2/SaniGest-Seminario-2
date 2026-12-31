@@ -19,6 +19,7 @@ import { CSV_FILE } from './api/movementsApi'
 import { ALREADY_VOIDED, ATTACH, FILE_LABEL, MOCK_ORIGIN_HINT, NO_ACCOUNT, NO_SUPPORT, OPEN_ORIGIN, REPLACE, VOID_LABEL, VOID_UNCERTAIN, EXPENSES_TITLE, FILTERED_NOTE, FLOW_TITLE, NO_CHART_DATA, ACCOUNTS_TITLE, ADD_ACCOUNT, DUPLICATE_ACCOUNT, NO_ACCOUNT_BALANCE, ACCOUNTS_LABEL, EMPTY, EXPORT_LABEL, MOCK_BADGE, NEW_LABEL, NEW_NOTE, SUBMIT_LABEL, UNCERTAIN } from './model/texts'
 import { BEFORE_BALANCES, NO_STARTING_BALANCES, ONLY_DATES, VOIDED } from './model/format'
 import { SAME_ACCOUNT } from './model/schemas'
+import { categoryLabel } from './model/labels'
 import { MANUAL_CATEGORIES, type MovementDetail, type MovementsPageData } from './model/types'
 
 /** Income and expenses on the real routes, with the menu and the mock. Today: Wednesday 23/12/2026 in Santo Domingo. */
@@ -81,14 +82,14 @@ const field = (label: string | RegExp) => within(dialog()).getByLabelText(label)
 
 const pageData = (changes: Partial<MovementsPageData['summary']> = {}): MovementsPageData => ({
   items: [{
-    id: movementIdOf(1, 0), number: 'REC-900024', date: '2026-12-23', concept: 'Cobro', category: 'Ventas', type: 'INCOME',
+    id: movementIdOf(1, 0), number: 'REC-900024', date: '2026-12-23', concept: 'Cobro', conceptCode: null, sourceNumber: null, category: 'CUSTOMER_PAYMENT', type: 'INCOME',
     origin: 'COLLECTION', method: 'CASH', amount: '1.00', voided: false,
   }],
   page: 0, size: 20, totalElements: 77, totalPages: 4,
   summary: {
     income: '9999.99', expense: '1234.56', net: '8765.43', openingBalance: '100.00', closingBalance: '8865.43',
-    byDay: [{ day: '2026-12-20', income: '400.00', expense: '100.00' }], expensesByCategory: [{ category: 'Nómina', total: '1234.56' }],
-    categories: ['Nómina', 'Ventas'], ...changes,
+    byDay: [{ day: '2026-12-20', income: '400.00', expense: '100.00' }], expensesByCategory: [{ category: 'RENT', total: '1234.56' }],
+    categories: ['RENT', 'CUSTOMER_PAYMENT'], ...changes,
   },
 })
 
@@ -121,12 +122,12 @@ describe('list', () => {
 
   it('the URL filters go to the API (the search as search)', async () => {
     const urls: URL[] = []
-    setup('/movements?q=cobro&from=2026-12-01&to=2026-12-23&type=INCOME&origin=COLLECTION&method=CASH&category=Cobros+de+clientes&page=1')
+    setup('/movements?q=cobro&from=2026-12-01&to=2026-12-23&type=INCOME&origin=COLLECTION&method=CASH&category=CUSTOMER_PAYMENT&page=1')
     server.use(http.get(LIST_URL, ({ request }) => { urls.push(new URL(request.url)) }))
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))
     expect(Object.fromEntries(urls[0].searchParams)).toEqual({
       search: 'cobro', from: '2026-12-01', to: '2026-12-23', type: 'INCOME', origin: 'COLLECTION', method: 'CASH',
-      category: 'Cobros de clientes', page: '1', size: '20',
+      category: 'CUSTOMER_PAYMENT', page: '1', size: '20',
     })
   })
 
@@ -142,7 +143,7 @@ describe('list', () => {
     }
     for (const [label, option, name, value] of [
       ['Tipo', 'Egreso', 'type', 'EXPENSE'], ['Origen', 'Manual', 'origin', 'MANUAL'],
-      ['Medio', 'Transferencia bancaria', 'method', 'TRANSFER'], ['Categoría', 'Comisiones bancarias', 'category', 'Comisiones bancarias'],
+      ['Medio', 'Transferencia bancaria', 'method', 'TRANSFER'], ['Categoría', 'Comisiones bancarias', 'category', 'BANK_FEES'],
     ]) {
       await resetToPage1()
       await waitFor(() => expect(optionsOf(select(label))).toContain(option))
@@ -157,13 +158,13 @@ describe('list', () => {
   })
 
   it('the categories come from the summary and all remain after choosing one', async () => {
-    setup('/movements?category=Servicios')
+    setup('/movements?category=MAINTENANCE')
     await ready()
-    expect(select('Categoría').value).toBe('Servicios')
+    expect(select('Categoría').value).toBe('MAINTENANCE')
     expect(optionsOf(select('Categoría'))).toEqual([
-      'Todas las categorías', 'Aportación de socios', 'Cobros de clientes', 'Comisiones bancarias', 'Servicios', 'Suministros',
+      'Todas las categorías', 'Aportación de socios', 'Cobros de clientes', 'Comisiones bancarias', 'Equipos informáticos', 'Mantenimiento',
     ])
-    expect(rows().every((r) => within(r).queryByText('Servicios'))).toBe(true)
+    expect(rows().every((r) => within(r).queryByText('Mantenimiento'))).toBe(true)
   })
 
   it('pagination', async () => {
@@ -242,7 +243,7 @@ describe('indicators and charts', () => {
     expect(within(flow).getByText('20/12/2026 · Egreso: RD$ 100.00')).toBeTruthy()
     expect([...flow.querySelectorAll<HTMLElement>('[data-tone]')].map((b) => [b.dataset.tone, b.style.width]))
       .toEqual([['income', '100%'], ['expense', '25%']])
-    expect(within(screen.getByRole('group', { name: EXPENSES_TITLE })).getByText('Nómina: RD$ 1,234.56')).toBeTruthy()
+    expect(within(screen.getByRole('group', { name: EXPENSES_TITLE })).getByText('Alquiler: RD$ 1,234.56')).toBeTruthy()
   })
 
   it('a null balance is shown as "Sin datos"', async () => {
@@ -287,12 +288,12 @@ describe('new movement', () => {
     expect(within(dialog()).getByText(NEW_NOTE)).toBeTruthy()
     expect(field('Fecha*').value).toBe('2026-12-23')
     const categories = () => optionsOf(field('Categoría*') as unknown as HTMLSelectElement)
-    expect(categories()).toEqual(MANUAL_CATEGORIES.INCOME)
+    expect(categories()).toEqual(MANUAL_CATEGORIES.INCOME.map((c) => categoryLabel(c)))
     expect(field('Cuenta de destino*')).toBeTruthy()
     expect(within(dialog()).queryByLabelText(/Cuenta de origen/)).toBeNull()
 
     await user.selectOptions(field('Tipo'), 'Egreso')
-    expect(categories()).toEqual(MANUAL_CATEGORIES.EXPENSE)
+    expect(categories()).toEqual(MANUAL_CATEGORIES.EXPENSE.map((c) => categoryLabel(c)))
     expect(field('Cuenta de origen*')).toBeTruthy()
     expect(within(dialog()).queryByLabelText(/Cuenta de destino/)).toBeNull()
 
@@ -325,7 +326,7 @@ describe('new movement', () => {
   })
 
   it('income: exact body, a single submit, toast, close and reload of the list and the summary', async () => {
-    const { user } = await open('/movements?category=Otros+ingresos')
+    const { user } = await open('/movements?category=OTHER_INCOME')
     expect(card('Entradas')).toBe('RD$ 0.00')
     const posts = capturePosts()
     await user.selectOptions(field('Categoría*'), 'Otros ingresos')
@@ -338,7 +339,7 @@ describe('new movement', () => {
     expect(await screen.findByText(/^Movimiento MOV-\d{6} registrado$/)).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(posts.map((p) => p.body)).toEqual([{
-      type: 'INCOME', date: '2026-12-23', category: 'Otros ingresos', concept: 'Venta de chatarra', method: 'TRANSFER',
+      type: 'INCOME', date: '2026-12-23', category: 'OTHER_INCOME', concept: 'Venta de chatarra', method: 'TRANSFER',
       account: accountIdOf(1, 'BANRESERVAS'), party: null, reference: 'TRX-1', amount: '1500.50', notes: null,
     }])
     await waitFor(() => expect(card('Entradas')).toBe('RD$ 1,500.50'))
@@ -713,7 +714,7 @@ describe('export CSV', () => {
     server.use(http.get(`${LIST_URL}/export`, ({ request }) => { urls.push(new URL(request.url)) }))
     await user.click(screen.getByRole('button', { name: EXPORT_LABEL }))
     await waitFor(() => expect(names).toEqual([CSV_FILE]))
-    expect(urls.map((u) => u.search)).toEqual(['?origin=COLLECTION'])
+    expect(urls.map((u) => u.search)).toEqual(['?origin=COLLECTION&language=es-DO'])
     // 424 movements, 3 out of every 8 are collections: 159.
     const lines = (await blobs[0].text()).split('\r\n')
     expect(lines).toHaveLength(160)
@@ -769,7 +770,7 @@ describe('mock', () => {
   const total = async (companyId: number) =>
     ((await (await fetch(apiUrl(`/companies/${companyId}/movements`), { headers })).json()) as { data: MovementsPageData }).data.totalElements
   const BODY = {
-    type: 'EXPENSE', date: '2026-12-20', category: 'Otros egresos', concept: 'Multa', method: 'CASH', account: accountIdOf(1, 'PETTY_CASH'),
+    type: 'EXPENSE', date: '2026-12-20', category: 'OTHER_EXPENSE', concept: 'Multa', method: 'CASH', account: accountIdOf(1, 'PETTY_CASH'),
     party: null, reference: null, amount: '10.00', notes: null,
   }
 

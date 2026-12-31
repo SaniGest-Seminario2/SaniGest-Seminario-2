@@ -7,7 +7,7 @@ import { useGetMoneyAccountsQuery } from '@/features/movements/api/movementsApi'
 import { registeredToast } from '@/features/movements/model/format'
 import { useMovementsAccess } from '@/features/movements/model/movementsAccess'
 import type { MovementFormValues } from '@/features/movements/model/schemas'
-import { BANK_FEES, BANK_INTEREST, conceptLabel } from '@/features/movements/model/serverTexts'
+import { conceptLabel } from '@/features/movements/model/labels'
 import { MovementsGuard } from '@/features/movements/MovementsGuard'
 import { NewMovementModal } from '@/features/movements/NewMovementModal'
 import { getErrorMessage, isUncertainWrite } from '@/shared/api'
@@ -252,7 +252,7 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
 function movementFrom(line: StatementLine, accountId: string): Partial<MovementFormValues> {
   const expense = line.amount.startsWith('-')
   return {
-    type: expense ? 'EXPENSE' : 'INCOME', category: expense ? BANK_FEES : BANK_INTEREST, date: line.date,
+    type: expense ? 'EXPENSE' : 'INCOME', category: expense ? 'BANK_FEES' : 'BANK_INTEREST', date: line.date,
     concept: line.description, account: accountId, amount: line.amount.replace('-', ''), method: 'TRANSFER',
     // It is required with a transfer; not all banks give it.
     reference: line.reference ?? t('statementOf', { date: formatBusinessDate(line.date) }),

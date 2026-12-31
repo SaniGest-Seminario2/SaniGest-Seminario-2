@@ -1,4 +1,4 @@
-import { conceptLabel } from '@/features/movements/model/serverTexts'
+import { conceptLabel } from '@/features/movements/model/labels'
 import { getErrorMessage, isApiError } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
