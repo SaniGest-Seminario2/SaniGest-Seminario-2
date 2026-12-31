@@ -55,6 +55,8 @@ export type InvoiceLineFormValues = {
   itbis: string
   /** One the goods leave from. Empty: the server takes what expires first, or it is not controlled by lot. */
   lot?: string
+  /** Of the units that leave, one for each. A draft may lack them. */
+  serials?: string[]
 }
 
 /**
@@ -85,6 +87,7 @@ export const saleLinesField = (quantityDecimals: number) => z.array(z.object({
   discountPercent: z.string().trim().refine((v) => v === '' || isPercent(v), PERCENT_MESSAGE),
   itbis: z.string().refine(isItbisOption, ITBIS_MESSAGE),
   lot: z.string().optional(),
+  serials: z.array(z.string()).optional(),
 }), { error: LINES_MIN }).min(1, LINES_MIN).max(MAX_LINES, LINES_MAX)
 
 /**
@@ -142,7 +145,7 @@ export function invoiceFormDefaults({ issueDate, itbisRate }: { issueDate: strin
   }
 }
 
-const LINE_KEYS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbis', 'lot'] as const
+const LINE_KEYS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbis', 'lot', 'serials'] as const
 
 export const LINE_FORM_FIELDS = [
   'lines', ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),

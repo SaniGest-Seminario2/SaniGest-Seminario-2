@@ -35,6 +35,7 @@ export const toLineInput = (line: InvoiceLineFormValues): InvoiceLineInput => ({
   itbisRate: percentText(rateOf(line.itbis)),
   ...(line.itbis === EXEMPT ? { itbisExempt: true as const } : {}),
   ...(line.lot ? { lot: line.lot } : {}),
+  ...(line.serials?.length ? { serials: line.serials } : {}),
 })
 
 /** Stored line → form values. */
@@ -42,6 +43,7 @@ export const toLineFormValues = (line: InvoiceLine): InvoiceLineFormValues => ({
   productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice,
   discountPercent: trimPercent(line.discountPercent), itbis: line.itbisExempt ? EXEMPT : line.itbisRate,
   ...(line.lot ? { lot: line.lot } : {}),
+  ...(line.serials.length > 0 ? { serials: line.serials } : {}),
 })
 
 /** Stored draft → form values. */

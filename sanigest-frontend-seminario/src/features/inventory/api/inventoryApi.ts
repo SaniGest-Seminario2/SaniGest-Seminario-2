@@ -4,7 +4,8 @@ import type { StockStatus } from '@/features/products/model/types'
 export type Warehouse = Schemas['WarehouseBody']
 export type StockLevel = Schemas['StockLevelBody']
 export type StockLot = Schemas['StockLotBody']
-/** Page size when all the lots of a product are needed: the maximum. */
+export type StockSerial = Schemas['StockSerialBody']
+/** Page size when all the lots or serial numbers of a product are needed: the maximum. */
 export const LOTS_TO_CHOOSE = 100
 export type StockLotParams = {
   companyId: number
@@ -17,6 +18,7 @@ export type StockLotParams = {
   page?: number
   size?: number
 }
+export type StockSerialParams = Omit<StockLotParams, 'expiresUntil'> & { status?: StockSerial['status'] }
 export type StockLevelParams = {
   companyId: number
   warehouseId?: string
@@ -60,6 +62,28 @@ export const inventoryApi = baseApi.injectEndpoints({
       query: ({ companyId, ...params }) => ({ url: companyPath(companyId, '/inventory/lots'), params: filled(params) }),
       providesTags: ['Product'],
     }),
+    /** By product and serial number, also those that are no longer there. */
+    getStockSerials: build.query<Page<StockSerial>, StockSerialParams>({
+      query: ({ companyId, ...params }) => ({ url: companyPath(companyId, '/inventory/serials'), params: filled(params) }),
+      providesTags: ['Product'],
+    }),
+    /** All the ones in stock in a warehouse, to count them. */
+    getSerialsToCount: build.query<string[], { companyId: number; productId: string; warehouseId: string }>({
+      async queryFn({ companyId, ...params }, _api, _options, request) {
+        const serials: string[] = []
+        for (let page = 0, pages = 1; page < pages; page++) {
+          const { data, error } = await request({
+            url: companyPath(companyId, '/inventory/serials'), params: filled({ ...params, status: 'IN_STOCK', page, size: LOTS_TO_CHOOSE }),
+          })
+          if (error) return { error }
+          const result = data as Page<StockSerial>
+          pages = result.totalPages
+          serials.push(...result.items.map((s) => s.serial))
+        }
+        return { data: serials }
+      },
+      providesTags: ['Product'],
+    }),
     updateStockLevel: build.mutation<StockLevel, {
       companyId: number; productId: string; warehouseId: string; body: StockLimitsInput & { version: number }
     }>({
@@ -72,5 +96,6 @@ export const inventoryApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateWarehouseMutation, useGetStockLevelsQuery, useGetStockLotsQuery, useGetWarehousesQuery, useUpdateStockLevelMutation, useUpdateWarehouseMutation,
+  useCreateWarehouseMutation, useGetStockLevelsQuery, useGetSerialsToCountQuery, useGetStockLotsQuery, useGetStockSerialsQuery,
+  useLazyGetStockSerialsQuery, useGetWarehousesQuery, useUpdateStockLevelMutation, useUpdateWarehouseMutation,
 } = inventoryApi

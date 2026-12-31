@@ -12,6 +12,7 @@ import { formatQuantity, normalizeQuantity } from '@/shared/lib/quantity'
 import { StrongText } from '@/shared/components/StrongText'
 import { translator } from '@/shared/i18n'
 import { Actions, Alert, Button, Modal, SelectField, TextAreaField, TextField } from '@/shared/ui'
+import { AdjustSerialsForm } from './AdjustSerialsForm'
 import { useAdjustStockMutation, useLazyGetProductQuery } from './api/productsApi'
 import {
   ADJUSTMENT_NOTES_MAX, ADJUSTMENT_REASON_LABELS, ADJUSTMENT_REASONS, countedProblem, needsDifference, NOTES_REQUIRED,
@@ -45,7 +46,9 @@ export function AdjustStockModal({ open, onClose, ...rest }: Props) {
   const [busy, setBusy] = useState(false)
   return (
     <Modal open={open} title={TITLE} onClose={onClose} busy={busy}>
-      <AdjustStockForm onClose={onClose} onBusy={setBusy} {...rest} />
+      {rest.product.tracking === 'SERIAL'
+        ? <AdjustSerialsForm onClose={onClose} onBusy={setBusy} {...rest} />
+        : <AdjustStockForm onClose={onClose} onBusy={setBusy} {...rest} />}
     </Modal>
   )
 }

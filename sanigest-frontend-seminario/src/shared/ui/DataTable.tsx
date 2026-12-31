@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { getErrorMessage } from '@/shared/api'
 import { Alert } from './Alert'
 import { Button } from './Button'
@@ -28,6 +28,8 @@ type DataTableProps<T> = {
   /** Final column of actions; if it is omitted, it is not drawn. */
   actions?: (row: T) => ReactNode
   actionsHeader?: string
+  /** What does not fit in a cell, below the row and across the whole table. */
+  detail?: (row: T) => ReactNode
   footer?: ReactNode
   /** Without its own card: the table lives inside a panel (as in the mockup). */
   bare?: boolean
@@ -36,7 +38,7 @@ type DataTableProps<T> = {
 const SKELETON_ROWS = 3
 
 export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, error, onRetry, emptyState, actions,
-  actionsHeader = t('actions'), footer, bare = false }: DataTableProps<T>) {
+  actionsHeader = t('actions'), detail, footer, bare = false }: DataTableProps<T>) {
   const wrapper = bare ? styles.bare : styles.wrapper
   const columnCount = columns.length + (actions ? 1 : 0)
   const showSkeleton = loading && rows === undefined
@@ -62,12 +64,18 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
   } else if (!rows || rows.length === 0) {
     return <div className={wrapper}><div className={styles.state}>{emptyState ?? <p>{t('noRecords')}</p>}</div></div>
   } else {
-    body = rows.map((row) => (
-      <tr key={rowKey(row)}>
-        {columns.map((column) => <td key={column.key} className={column.align && styles.end}>{column.render(row)}</td>)}
-        {actions && <td className={styles.actionsCell}>{actions(row)}</td>}
-      </tr>
-    ))
+    body = rows.map((row) => {
+      const below = detail?.(row)
+      return (
+        <Fragment key={rowKey(row)}>
+          <tr>
+            {columns.map((column) => <td key={column.key} className={column.align && styles.end}>{column.render(row)}</td>)}
+            {actions && <td className={styles.actionsCell}>{actions(row)}</td>}
+          </tr>
+          {below && <tr><td colSpan={columnCount} className={styles.detail}>{below}</td></tr>}
+        </Fragment>
+      )
+    })
   }
 
   return (

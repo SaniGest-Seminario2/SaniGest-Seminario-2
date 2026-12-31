@@ -69,6 +69,11 @@
 .table td a:not([data-variant]):hover {
   text-decoration: underline;
 }
+.table .detail {
+  border-top: 0;
+  padding-top: 0;
+  font-weight: inherit;
+}
 /* The buttons of a row are shorter than the page's. */
 .table td [data-variant]:not([data-variant='link']) {
   min-height: 34px;

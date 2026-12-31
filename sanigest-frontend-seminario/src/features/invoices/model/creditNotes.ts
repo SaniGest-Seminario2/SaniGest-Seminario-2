@@ -27,7 +27,7 @@ export type CreateCreditNoteRequest = {
   invoiceVersion: number
   reason: string
   restock: boolean
-  lines: { line: number; quantity: string }[]
+  lines: { line: number; quantity: string; serials?: string[] }[]
   /** Only if the note exceeds the outstanding balance. */
   refundMethod?: PaymentMethod
   refundAccount?: string
@@ -62,6 +62,12 @@ export function quantitiesLeft(lines: readonly InvoiceLine[], notes: readonly Cr
     return subtractQuantities(normalizeQuantity(line.quantity) ?? '0', addQuantities(...credited))
   })
 }
+
+/** Serial numbers left to credit of each line. Empty if the line has none. */
+export const serialsLeft = (lines: readonly InvoiceLine[], notes: readonly CreditNote[]): string[][] => lines.map((line, i) => {
+  const credited = new Set(notes.flatMap((n) => n.lines).filter((l) => l.line === i).flatMap((l) => l.serials))
+  return line.serials.filter((serial) => !credited.has(serial))
+})
 
 /**
  * Amounts of crediting `quantity` of a line: the difference between what is credited after and before. That way
@@ -111,8 +117,8 @@ export function creditPreview(invoice: InvoiceDetail, left: readonly string[], q
 }
 
 export type CreditNoteFormValues = {
-  /** One per invoice line; empty, it is not credited. */
-  lines: { quantity: string }[]
+  /** One per invoice line; empty, it is not credited. With serial numbers, the quantity is how many come back. */
+  lines: { quantity: string; serials: string[] }[]
   reason: string
   restock: boolean
   refundMethod: PaymentMethod
@@ -121,7 +127,7 @@ export type CreditNoteFormValues = {
 }
 
 export const creditNoteSchema = (invoice: InvoiceDetail, left: readonly string[]) => z.object({
-  lines: z.array(z.object({ quantity: z.string().trim() })),
+  lines: z.array(z.object({ quantity: z.string().trim(), serials: z.array(z.string()) })),
   reason: z.string().trim().min(1, REQUIRED).max(REASON_MAX, maxLengthMessage(REASON_MAX)),
   restock: z.boolean(),
   refundMethod: z.enum(PAYMENT_METHODS, { error: REQUIRED }),
@@ -142,7 +148,8 @@ export const creditNoteSchema = (invoice: InvoiceDetail, left: readonly string[]
 
 export function toCreditNoteRequest(invoice: InvoiceDetail, left: readonly string[], v: CreditNoteFormValues): CreateCreditNoteRequest {
   const { refund } = creditPreview(invoice, left, v.lines.map((l) => l.quantity))
-  const lines = v.lines.flatMap(({ quantity }, line) => (quantity === '' ? [] : [{ line, quantity: normalizeQuantity(quantity) ?? quantity }]))
+  const lines = v.lines.flatMap(({ quantity, serials }, line) =>
+    (quantity === '' ? [] : [{ line, quantity: normalizeQuantity(quantity) ?? quantity, ...(serials.length > 0 && { serials }) }]))
   return {
     invoiceVersion: invoice.version, reason: v.reason, lines,
     // A service has no stock to return.

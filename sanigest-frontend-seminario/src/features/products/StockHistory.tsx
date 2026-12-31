@@ -30,14 +30,14 @@ function movementLabel({ kind, reason, notes }: StockMovement): string {
 }
 
 /** Stock movements of a product, from most recent to oldest. */
-export function StockHistory({ companyId, id }: { companyId: number; id: string }) {
+export function StockHistory({ companyId, id, serialized }: { companyId: number; id: string; serialized: boolean }) {
   const [page, setPage] = useState(0)
   const { several, nameOf } = useWarehouses(companyId)
   const { data, error, isFetching, refetch } = useGetStockMovementsQuery(
     { companyId, id, page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const columns: readonly Column<StockMovement>[] = [
     { key: 'date', header: doc('date'), render: (m) => formatDateTime(m.occurredAt) },
-    { key: 'kind', header: t('movement'), render: (m) => <MovementCell movement={m} /> },
+    { key: 'kind', header: t('movement'), render: (m) => <MovementCell movement={m} serialized={serialized} /> },
     { key: 'document', header: t('document'), render: (m) => <DocumentLink movement={m} /> },
     ...(several ? [{ key: 'warehouse', header: inventory('warehouse'), render: (m: StockMovement) => nameOf(m.warehouseId) ?? '—' }] : []),
     { key: 'quantity', header: doc('quantity'), render: (m) => formatSignedQuantity(m.quantity) },
@@ -53,14 +53,15 @@ export function StockHistory({ companyId, id }: { companyId: number; id: string 
   )
 }
 
-/** With its lots, if it has any, and a warning if the document takes out more than there was. */
-function MovementCell({ movement: m }: { movement: StockMovement }) {
-  const lots = m.lots.map((l) => `${lotWithDate(l)} ${formatSignedQuantity(l.quantity)}`).join(', ')
+/** With its lots or serial numbers, if it has any, and a warning if the document takes out more than there was. */
+function MovementCell({ movement: m, serialized }: { movement: StockMovement; serialized: boolean }) {
+  const lots = serialized ? t('movedSerials', { serials: m.lots.map((l) => l.lot).join(', ') })
+    : t('movedLots', { lots: m.lots.map((l) => `${lotWithDate(l)} ${formatSignedQuantity(l.quantity)}`).join(', ') })
   return (
     <>
       {movementLabel(m)}
       {m.missing !== null && <> <Badge tone="warning">{t('missingStock', { quantity: formatQuantity(m.missing) })}</Badge></>}
-      {lots && <p className={styles.lots}>{t('movedLots', { lots })}</p>}
+      {m.lots.length > 0 && <p className={styles.lots}>{lots}</p>}
     </>
   )
 }

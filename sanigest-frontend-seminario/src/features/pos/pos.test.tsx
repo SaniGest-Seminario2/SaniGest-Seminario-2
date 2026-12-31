@@ -104,7 +104,7 @@ const pickKnownCustomer = async () => {
 }
 
 describe('sale rules', () => {
-  const product: SaleProduct = { id: 'a', name: 'A', sku: 'A-1', type: 'PRODUCT', price: '10.05', finalPrice: '11.86', taxRate: '18.00', taxExempt: false, currentStock: '2' }
+  const product: SaleProduct = { id: 'a', name: 'A', sku: 'A-1', type: 'PRODUCT', price: '10.05', finalPrice: '11.86', taxRate: '18.00', taxExempt: false, currentStock: '2', tracking: 'NONE' }
 
   it("repeating an item adds one; the total uses the invoice's rounding", () => {
     const cart = addToCart(addToCart([], product), product)

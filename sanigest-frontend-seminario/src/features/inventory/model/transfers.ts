@@ -19,6 +19,10 @@ export const TRANSFER_NOTES_MAX = 500
 
 export const pendingOf = (line: Pick<StockTransferLine, 'quantity' | 'received'>) => subtractQuantities(line.quantity, line.received)
 
+/** The ones that have not arrived yet. */
+export const pendingSerials = (line: Pick<StockTransferLine, 'serials' | 'receivedSerials'>) =>
+  line.serials.filter((serial) => !line.receivedSerials.includes(serial))
+
 /** Problem of a quantity to move, or null. */
 export function quantityProblem(text: string, quantityDecimals: number): string | null {
   const quantity = normalizeQuantity(text)

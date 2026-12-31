@@ -1,6 +1,6 @@
 import { delay, http } from 'msw'
 import {
-  creditPreview, excludesItbis, quantitiesLeft, onlyLeft, type CreateCreditNoteRequest, type CreditNote,
+  creditPreview, excludesItbis, quantitiesLeft, onlyLeft, serialsLeft, type CreateCreditNoteRequest, type CreditNote,
 } from '@/features/invoices/model/creditNotes'
 import { toInvoiceRequest } from '@/features/invoices/model/mappers'
 import { EXEMPT, invoiceSchema, type InvoiceFormValues } from '@/features/invoices/model/schemas'
@@ -25,7 +25,8 @@ import { addMoney, calculateLineAmounts, halfOf, subtractMoney, sumAmounts } fro
 import { QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
 import { findMockCustomer } from './customers'
 import { insufficientStock, linesOverStock } from '@/features/invoices/model/stock'
-import { findMockProduct } from './products'
+import { defaultWarehouseOf, findMockProduct, moveMockSerials } from './products'
+import { isInStock, notAvailable, notInDocument, serialsError } from './serials'
 import {
   companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond, splitVersion,
 } from './support'
@@ -51,7 +52,7 @@ const NOT_ALLOWED = 'campo no permitido'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'lines', 'incomeType', 'taxes', 'warehouseId']
 const TEXT_FIELDS = FIELDS.filter((f) => f !== 'lines' && f !== 'taxes')
-const LINE_FIELDS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbisRate', 'itbisExempt', 'lot']
+const LINE_FIELDS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbisRate', 'itbisExempt', 'lot', 'serials']
 
 type Stored = {
   id: string
@@ -211,7 +212,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
   const lines: InvoiceLine[] = r.lines.map((input, i) => {
     const line = { ...input, discountPercent: input.discountPercent ?? '0.00' }
     return {
-      serials: [], productId: line.productId, productName: s.products[i]?.name ?? UNKNOWN_PRODUCT, productType: s.products[i]?.type ?? 'PRODUCT',
+      serials: line.serials ?? [], productId: line.productId, productName: s.products[i]?.name ?? UNKNOWN_PRODUCT, productType: s.products[i]?.type ?? 'PRODUCT',
       unit: s.products[i]?.unit ?? null,
       quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: line.itbisRate,
       itbisExempt: line.itbisExempt === true, lot: line.lot ?? null,
@@ -316,6 +317,7 @@ export function validateInvoice(companyId: number, raw: unknown):
       productId: text(l.productId), quantity: text(l.quantity), unitPrice: text(l.unitPrice),
       discountPercent: l.discountPercent === undefined ? '0' : text(l.discountPercent),
       itbis: l.itbisExempt === true ? EXEMPT : text(l.itbisRate), lot: text(l.lot),
+      serials: Array.isArray(l.serials) ? l.serials.map(String) : [],
     })),
   }
   const parsed = invoiceSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
@@ -336,6 +338,11 @@ export function validateInvoice(companyId: number, raw: unknown):
       const product = findMockProduct(companyId, l.productId)
       return [l.productId, product?.type === 'PRODUCT' ? product.currentStock ?? null : null]
     }))
+    input.lines.forEach((line, i) => {
+      const problem = serialsError(line.serials, line.quantity, findMockProduct(companyId, line.productId)?.tracking === 'SERIAL',
+        (serial) => (isInStock(companyId, line.productId, serial, input.warehouseId || defaultWarehouseOf(companyId)) ? null : notAvailable(serial)))
+      if (problem) add(`lines[${i}].serials`, problem)
+    })
     for (const { index, available } of linesOverStock(input.lines, stocks)) add(`lines[${index}].quantity`, insufficientStock(available))
   }
   if (errors.size > 0 || !parsed.success || !customer) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
@@ -347,6 +354,23 @@ export function validateInvoice(companyId: number, raw: unknown):
     lines: request.lines.map((l) => ({ ...l, unitPrice: findMockProduct(companyId, l.productId)?.price ?? l.unitPrice })),
   }
   return { request: priced, customer }
+}
+
+/** Issuing takes the units out and starts their warranty. */
+function sellSerials(companyId: number, invoice: Pick<Stored, 'id' | 'number' | 'request'>): void {
+  const { status, lines, customerId, issueDate, warehouseId } = invoice.request
+  if (status !== 'ISSUED') return
+  for (const { productId, serials = [] } of lines) {
+    const months = findMockProduct(companyId, productId)?.warrantyMonths
+    moveMockSerials(companyId, productId, serials, -1, warehouseId ?? defaultWarehouseOf(companyId), {
+      status: 'SOLD', saleId: invoice.id, saleNumber: invoice.number, customerId, warrantyUntil: months ? addMonths(issueDate, months) : null,
+    })
+  }
+}
+const addMonths = (date: string, months: number) => {
+  const [year, month, day] = date.split('-').map(Number)
+  const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, last))).toISOString().slice(0, 10)
 }
 
 const pricesOf = (lines: readonly InvoiceLine[]) => Object.fromEntries(lines.map((l) => [l.productId, l.unitPrice]))
@@ -456,6 +480,7 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       current.nextNumber += 1
       current.rows.push(created)
       current.idempotency.set(key, created.id)
+      sellSerials(companyId, created)
       return respond(201, true, 'Factura registrada correctamente', toDetail(companyId, created))
     }),
     // Without an invoice limit, like the backend without charging configured.
@@ -488,6 +513,17 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const left = quantitiesLeft(invoice.lines, notes)
       const over = body.lines.findIndex((l) => Number(l.quantity) > Number(left[l.line]))
       if (over >= 0) return invalid([`lines[${over}].quantity: ${onlyLeft(left[body.lines[over].line])}`])
+      const unsold = serialsLeft(invoice.lines, notes)
+      // Without them, all the ones that are left: there is nothing to choose.
+      const returned = (line: number) => {
+        const input = body.lines.find((l) => l.line === line)
+        return input ? input.serials ?? (input.quantity === left[line] ? unsold[line] : []) : []
+      }
+      const serialProblems = body.lines.flatMap(({ line, quantity }, i) => {
+        const problem = serialsError(returned(line), quantity, invoice.lines[line].serials.length > 0, (serial) => (unsold[line].includes(serial) ? null : notInDocument(serial)))
+        return problem ? [`lines[${i}].serials: ${problem}`] : []
+      })
+      if (serialProblems.length > 0) return invalid(serialProblems)
       const quantities = invoice.lines.map((_, i) => body.lines.find((l) => l.line === i)?.quantity ?? '')
       const { lines: credited, taxes, totals, refund } = creditPreview(invoice, left, quantities)
       if (refund !== '0.00' && !body.refundAccount) return invalid([`refundAccount: ${REQUIRED}`])
@@ -500,12 +536,14 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
         itbisExcluded: excludesItbis(invoice), issueDate: todayIso(), reason: body.reason, restocked: body.restock,
         lines: invoice.lines.flatMap((line, i) => {
           const amounts = credited[i]
-          return amounts ? [{ ...line, line: i, quantity: quantities[i], ...amounts }] : []
+          return amounts ? [{ ...line, line: i, quantity: quantities[i], serials: returned(i), ...amounts }] : []
         }),
         totals, taxes, refunded: refund, refundMethod: body.refundMethod ?? null, refundAccount: body.refundAccount ?? null,
         refundReference: body.refundReference ?? null, createdBy: 'Ana Pérez', createdAt: new Date().toISOString(), electronic: null,
       }
       current.rows = current.rows.map((s) => (s === found ? { ...found, creditNotes: [...notes, note], version: found.version + 1 } : s))
+      const warehouseId = invoice.warehouseId ?? defaultWarehouseOf(companyId)
+      if (body.restock) note.lines.forEach((l) => moveMockSerials(companyId, invoice.lines[l.line].productId, l.serials, 1, warehouseId, { status: 'IN_STOCK', warehouseId }))
       return respond(201, true, 'Nota de crédito emitida', note)
     }),
     http.put(`${collection}/:id`, async ({ params, request }) => {
@@ -533,6 +571,7 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
         version: found.version + 1, updatedAt: new Date().toISOString(),
       }
       current.rows = current.rows.map((s) => (s === found ? updated : s))
+      sellSerials(companyId, updated)
       return respond(200, true, 'Factura actualizada correctamente', toDetail(companyId, updated))
     }),
   ]

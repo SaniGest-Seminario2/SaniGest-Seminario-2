@@ -46,8 +46,10 @@ export type ProductInput = {
   taxExempt?: boolean
   /** Always `false` in `SERVICE`. */
   trackInventory: boolean
-  /** `LOT`: its stock is kept lot by lot, with their expiry dates. Only with `trackInventory`. */
+  /** `LOT`: its stock is kept lot by lot, with their expiry dates; `SERIAL`, unit by unit. Only with `trackInventory`. */
   tracking?: ProductDetail['tracking']
+  /** Given to the customer, from the date of the invoice. Only with `SERIAL`; without it, there is none. */
+  warrantyMonths?: number
   /** Quantities and location: only with `trackInventory`. */
   minStock?: string
   maxStock?: string
@@ -116,6 +118,7 @@ export const PRODUCT_STATUSES = ['ACTIVE', 'INACTIVE'] as const satisfies readon
 export const TAX_RATES = ['18.00', '16.00', '0.00'] as const satisfies readonly TaxRate[]
 export const TAX_OPTIONS = [...TAX_RATES, EXEMPT] as const satisfies readonly TaxOption[]
 
+export const TRACKING_LABELS: Readonly<Record<ProductDetail['tracking'], string>> = { NONE: t('tracking_NONE'), LOT: t('tracking_LOT'), SERIAL: t('tracking_SERIAL') }
 export const PRODUCT_TYPE_LABELS: Readonly<Record<ProductType, string>> = { PRODUCT: t('type_PRODUCT'), SERVICE: t('type_SERVICE') }
 export const STOCK_STATUS_LABELS: Readonly<Record<StockStatus, string>> = {
   AVAILABLE: t('stock_AVAILABLE'), AT_MINIMUM: t('stock_AT_MINIMUM'), LOW: t('stock_LOW'), OUT_OF_STOCK: t('stock_OUT_OF_STOCK'),

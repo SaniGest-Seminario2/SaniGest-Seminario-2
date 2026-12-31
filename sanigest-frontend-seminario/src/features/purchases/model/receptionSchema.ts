@@ -18,8 +18,15 @@ export const overPending = (pending: string) => t('overPending', { quantity: for
 export const LOT_REQUIRED = t('lotRequired')
 export const LOT_REPEATED = t('lotRepeated')
 
-/** `lot` and `expiresOn` only count in the products controlled by lot. */
-export type ReceivedLine = { productId: string; quantity: string; lot: string; expiresOn: string }
+/**
+ * `lot` and `expiresOn` only count in the products controlled by lot, and `serials` in those that have serial numbers: there,
+ * what arrived is how many there are, and `quantity` does not count.
+ */
+export type ReceivedLine = { productId: string; quantity: string; lot: string; expiresOn: string; serials: string[] }
+/** How each product is controlled, once it is known. */
+export type ControlledProducts = { byLot: ReadonlySet<string>; bySerial: ReadonlySet<string> }
+export const NOT_CONTROLLED: ControlledProducts = { byLot: new Set(), bySerial: new Set() }
+const quantityOf = (line: ReceivedLine, { bySerial }: ControlledProducts) => (bySerial.has(line.productId) ? String(line.serials.length) : line.quantity)
 export type ReceptionFormValues = {
   receptionDate: string
   /** Of each pending product, one line, or one for each lot that arrived. Quantity empty or 0: it did not arrive. */
@@ -30,13 +37,13 @@ export type ReceptionFormValues = {
 /**
  * What is pending may have more decimals than the current settings (if they changed): those are accepted.
  *
- * @param byLot the products controlled by lot
+ * @param controlled the products controlled by lot or by serial number
  */
 export const receptionSchema = (
-  pending: readonly ReceptionProduct[], quantityDecimals: number, today: string, byLot: ReadonlySet<string> = new Set(),
+  pending: readonly ReceptionProduct[], quantityDecimals: number, today: string, controlled: ControlledProducts = NOT_CONTROLLED,
 ) => z.object({
   receptionDate: z.string(),
-  lines: z.array(z.object({ productId: z.string(), quantity: z.string(), lot: z.string().trim(), expiresOn: z.string() })),
+  lines: z.array(z.object({ productId: z.string(), quantity: z.string(), lot: z.string().trim(), expiresOn: z.string(), serials: z.array(z.string()) })),
   notes: optionalText(RECEPTION_NOTES_MAX),
 }).superRefine((v, ctx) => {
   const fail = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message })
@@ -50,7 +57,7 @@ export const receptionSchema = (
   v.lines.forEach((line, i) => {
     const product = pending.find((p) => p.productId === line.productId)
     if (!product) return
-    const text = line.quantity.trim()
+    const text = quantityOf(line, controlled).trim()
     const value = text === '' ? '0' : normalizeQuantity(text)
     const decimals = Math.max(quantityDecimals, quantityScale(product.pending))
     const total = value === null ? '0' : addQuantities(totals.get(line.productId) ?? '0', value)
@@ -62,7 +69,7 @@ export const receptionSchema = (
       valid = false
       fail(['lines', i, 'quantity'], problem)
     } else if (value !== '0') received = true
-    if (value === '0' || !byLot.has(line.productId)) return
+    if (value === '0' || !controlled.byLot.has(line.productId)) return
     const key = JSON.stringify([line.productId, line.lot])
     if (line.lot === '') fail(['lines', i, 'lot'], LOT_REQUIRED)
     else if (lots.has(key)) fail(['lines', i, 'lot'], LOT_REPEATED)
@@ -73,7 +80,7 @@ export const receptionSchema = (
 
 export const pendingProducts = (data: PurchaseReceptions) => data.products.filter((p) => p.pending !== '0')
 
-export const receivedLine = (productId: string, quantity = ''): ReceivedLine => ({ productId, quantity, lot: '', expiresOn: '' })
+export const receivedLine = (productId: string, quantity = ''): ReceivedLine => ({ productId, quantity, lot: '', expiresOn: '', serials: [] })
 
 /** Everything pending is proposed: the usual case is that the delivery comes complete. */
 export const receptionDefaults = (pending: readonly ReceptionProduct[], today: string): ReceptionFormValues => ({
@@ -81,17 +88,18 @@ export const receptionDefaults = (pending: readonly ReceptionProduct[], today: s
 })
 
 /** The lines that arrived, with their position in the form. */
-export const arrivedLines = (lines: readonly ReceivedLine[]) => lines.flatMap((line, index) => {
-  const quantity = normalizeQuantity(line.quantity)
+export const arrivedLines = (lines: readonly ReceivedLine[], controlled: ControlledProducts) => lines.flatMap((line, index) => {
+  const quantity = normalizeQuantity(quantityOf(line, controlled))
   return quantity === null || quantity === '0' ? [] : [{ ...line, quantity, index }]
 })
 
 /** Validated form → body of the `POST`: only what arrived. */
-export function toReceptionRequest(values: ReceptionFormValues, purchaseVersion: number, byLot: ReadonlySet<string>): CreateReceptionRequest {
+export function toReceptionRequest(values: ReceptionFormValues, purchaseVersion: number, controlled: ControlledProducts): CreateReceptionRequest {
   return {
     receptionDate: values.receptionDate, notes: values.notes || null, purchaseVersion,
-    lines: arrivedLines(values.lines).map(({ productId, quantity, lot, expiresOn }) => ({
-      productId, quantity, ...(byLot.has(productId) && { lot, ...(expiresOn && { expiresOn }) }),
+    lines: arrivedLines(values.lines, controlled).map(({ productId, quantity, lot, expiresOn, serials }) => ({
+      productId, quantity, ...(controlled.byLot.has(productId) && { lot, ...(expiresOn && { expiresOn }) }),
+      ...(controlled.bySerial.has(productId) && { serials }),
     })),
   }
 }

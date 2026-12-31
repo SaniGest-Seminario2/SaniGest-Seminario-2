@@ -6,18 +6,21 @@ import { toCreateProductRequest } from '@/features/products/model/mappers'
 import { calculatePricing, calculateStockValue } from '@/features/products/model/pricing'
 import { productSchema, type ProductFormInput } from '@/features/products/model/schemas'
 import {
-  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_TYPES, STOCK_STATUSES, TAX_RATES, EXEMPT, unitsOf, type CreateProductRequest,
+  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_TYPES, STOCK_STATUSES, TAX_RATES, EXEMPT, TRACKINGS, unitsOf, type CreateProductRequest,
   type KardexEntry, type KardexPage, type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockMovement,
   type RevalueStockRequest, type StockRevaluation, type StockStatus,
 } from '@/features/products/model/types'
-import type { StockLevel, StockLot, Warehouse } from '@/features/inventory/api/inventoryApi'
+import type { StockLevel, StockLot, StockSerial, Warehouse } from '@/features/inventory/api/inventoryApi'
+import { SERIAL_STATUSES } from '@/features/inventory/model/serials'
 import { apiBaseUrl } from '@/shared/config/env'
+import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'
 import { subtractMoney } from '@/shared/lib/decimal'
 import { addQuantities, compareQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
 import {
   companyOf, fold, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respond, splitVersion,
 } from './support'
+import { isInStock, resetSerialsMock, saveSerials, serialsOf } from './serials'
 import { createStockTransferHandlers, inTransitOf, resetStockTransfersMock, type StockOfTransfers } from './stockTransfers'
 
 /**
@@ -37,6 +40,7 @@ const ONLY_TRACKED = 'Solo aplica si se controlan existencias'
 const TYPE_LOCKED = 'No se puede cambiar el tipo de artículo'
 const HAS_STOCK = 'No se puede desactivar mientras haya existencias'
 const LOT_HAS_STOCK = 'No se puede cambiar mientras haya existencias'
+const server = translator('server')
 const LOT_INITIAL_STOCK = 'Con lotes, las existencias entran con una compra o un conteo, no aquí'
 
 const TEXT = ['type', 'name', 'sku', 'category', 'barcode', 'unit', 'description', 'cost', 'price', 'taxRate',
@@ -157,12 +161,20 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
   body.lines.forEach((line, i) => {
     const product = products.find((p) => p.id === line.productId)
     const byLot = product?.tracking === 'LOT'
+    const bySerial = product?.tracking === 'SERIAL'
+    if (bySerial) {
+      if (!line.lot) errors.push(`lines[${i}].lot: ${server('serialRequired')}`)
+      else if (!['0', '1'].includes(line.countedStock)) errors.push(`lines[${i}].countedStock: ${server('serialOneUnit')}`)
+      else if (line.countedStock === '1' && isInStock(companyId, product.id, line.lot) && !isInStock(companyId, product.id, line.lot, warehouseId)) {
+        errors.push(`lines[${i}].lot: ${server('serialInStock')}`)
+      }
+    }
     const lot = byLot ? lotsOf(companyId, warehouseId, product.id).find((l) => l.lot === (line.lot ?? null)) : undefined
     if (byLot && !line.lot && compareQuantities(line.countedStock, line.expectedStock) > 0) errors.push(`lines[${i}].lot: Indica el lote`)
-    if (!byLot && line.lot) errors.push(`lines[${i}].lot: Este producto no se controla por lote`)
+    if (!byLot && !bySerial && line.lot) errors.push(`lines[${i}].lot: Este producto no se controla por lote`)
     if (byLot && body.reason === 'EXPIRED' && !(lot && isExpired(lot))) errors.push(`lines[${i}].lot: Este lote no está vencido`)
     const stock = !product || product.currentStock === null ? null
-      : byLot ? lot?.onHand ?? '0' : (levelOf(companyId, warehouseId, product) ?? NEVER_THERE).onHand
+      : byLot ? lot?.onHand ?? '0' : bySerial ? String(Number(isInStock(companyId, product.id, line.lot ?? '', warehouseId))) : (levelOf(companyId, warehouseId, product) ?? NEVER_THERE).onHand
     const problem = stock === null ? 'El producto no existe o no controla existencias'
       : compareQuantities(stock, line.expectedStock) !== 0 ? `Las existencias cambiaron a ${stock} mientras contabas; vuelve a contar`
         : countedProblem(line.countedStock, stock, body.reason, QUANTITY_MAX_DECIMALS)
@@ -188,6 +200,9 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
   for (const { productId, lot = null, expectedStock, countedStock } of changed) {
     const counted = normalizeQuantity(countedStock) as string
     const product = productsOf(companyId).find((p) => p.id === productId) as StoredProduct
+    if (product.tracking === 'SERIAL') {
+      saveSerials(companyId, serializedProduct(product), [lot as string], counted === '1' ? { status: 'IN_STOCK', warehouseId } : { status: 'LOST' })
+    }
     // The total: what there is in the other warehouses plus what was counted.
     const stockAfter = addQuantities(subtractQuantities(product.currentStock as string, expectedStock), counted)
     if (warehouseId !== WAREHOUSE_ID) {
@@ -198,7 +213,7 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
       id: crypto.randomUUID(), productId, before: product.currentStock as string, kind: 'ADJUSTMENT', quantity: stockDifference(counted, expectedStock),
       stockAfter, documentId: result.id, documentNumber: result.number, occurredAt: createdAt, reason: body.reason, notes: body.notes,
       warehouseId, missing: null,
-      lots: product.tracking !== 'LOT' ? [] : [{
+      lots: (product.tracking ?? 'NONE') === 'NONE' ? [] : [{
         lot, expiresOn: lotsOf(companyId, warehouseId, productId).find((l) => l.lot === lot)?.expiresOn ?? null, quantity: stockDifference(counted, expectedStock),
       }],
     })
@@ -207,6 +222,20 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
   }
   return { result }
 }
+
+const serializedProduct = (p: StoredProduct) => ({ productId: p.id, productName: p.name, sku: p.sku })
+
+/** Units with a serial number that enter or leave with a purchase or an invoice. The other products of those mocks do not move stock. */
+export function moveMockSerials(companyId: number, productId: string, serials: readonly string[], sign: 1 | -1, warehouseId: string, changes: Partial<StockSerial>): void {
+  const product = productsOf(companyId).find((p) => p.id === productId)
+  if (!product || serials.length === 0) return
+  saveSerials(companyId, serializedProduct(product), serials, changes)
+  const count = String(serials.length)
+  addToLevel(companyId, warehouseId, product, sign === 1 ? count : `-${count}`)
+  const currentStock = sign === 1 ? addQuantities(product.currentStock ?? '0', count) : subtractQuantities(product.currentStock ?? '0', count)
+  store.set(companyId, productsOf(companyId).map((p) => (p.id === productId ? { ...p, currentStock, version: p.version + 1 } : p)))
+}
+export const defaultWarehouseOf = (companyId: number) => (warehousesOf(companyId).find((w) => w.isDefault) as Warehouse).id
 
 /** Adds to what a warehouse has. What the first one has is calculated. */
 function addToLevel(companyId: number, warehouseId: string, product: StoredProduct, quantity: string): void {
@@ -223,6 +252,14 @@ const stockOfTransfers: StockOfTransfers = {
     const p = trackedProduct(companyId, id)
     return p ? { productName: p.name, sku: p.sku, unit: p.unit } : null
   },
+  serials: (companyId, productId) => {
+    const product = trackedProduct(companyId, productId) as StoredProduct
+    if (product.tracking !== 'SERIAL') return null
+    return {
+      isIn: (warehouseId, serial) => isInStock(companyId, productId, serial, warehouseId),
+      place: (serials, warehouseId) => saveSerials(companyId, serializedProduct(product), serials, { status: 'IN_STOCK', warehouseId }),
+    }
+  },
   isActive: (companyId, id) => warehousesOf(companyId).some((w) => w.id === id && w.active),
   available: (companyId, warehouseId, id) => levelOf(companyId, warehouseId, trackedProduct(companyId, id) as StoredProduct)?.onHand ?? '0',
   move: (companyId, warehouseId, productId, quantity, { id, number }) => {
@@ -236,7 +273,8 @@ const stockOfTransfers: StockOfTransfers = {
   },
   lose: (companyId, warehouseId, lines, reason) => {
     const outcome = adjustStock(companyId, crypto.randomUUID(), {
-      reason: 'LOSS', notes: reason, warehouseId, lines: lines.map(({ productId, quantity }) => {
+      reason: 'LOSS', notes: reason, warehouseId, lines: lines.flatMap(({ productId, quantity, serials = [] }) => {
+        if (serials.length > 0) return serials.map((lot) => ({ productId, lot, expectedStock: '1', countedStock: '0' }))
         const expectedStock = stockOfTransfers.available(companyId, warehouseId, productId)
         return { productId, expectedStock, countedStock: subtractQuantities(expectedStock, quantity) }
       }),
@@ -326,12 +364,13 @@ function productsOf(companyId: number): StoredProduct[] {
 }
 
 /** For other mocks (purchases, invoices): the item of the simulated data with that id, if it exists. */
-export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'unit' | 'currentStock' | 'tracking'> | null {
+export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'warrantyMonths' | 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'unit' | 'currentStock' | 'tracking'> | null {
   const product = productsOf(companyId).find((p) => p.id === id)
   return product
     ? { name: product.name, type: product.type, status: product.status, cost: product.cost, price: product.price, taxRate: product.taxRate,
         taxExempt: product.taxExempt, unit: product.unit,
-        currentStock: product.currentStock, tracking: product.tracking }
+        currentStock: product.currentStock, tracking: product.tracking,
+        warrantyMonths: product.warrantyMonths }
     : null
 }
 
@@ -342,6 +381,7 @@ export function resetProductsMock(): void {
   warehouses.clear()
   levels.clear()
   lots.clear()
+  resetSerialsMock()
   resetStockTransfersMock()
 }
 
@@ -351,7 +391,7 @@ function toDetail(companyId: number, p: StoredProduct): ProductDetail {
   return {
     id: p.id, companyId, type: p.type, name: p.name, sku: p.sku, category: p.category ?? null, barcode: p.barcode ?? null,
     unit: p.unit, description: p.description ?? null, cost: p.cost, price: p.price, taxRate: p.taxRate, taxExempt: p.taxExempt === true,
-    trackInventory: p.trackInventory, tracking: p.tracking ?? 'NONE', warrantyMonths: null, minStock: p.minStock ?? null, maxStock: p.maxStock ?? null, location: p.location ?? null,
+    trackInventory: p.trackInventory, tracking: p.tracking ?? 'NONE', warrantyMonths: p.warrantyMonths ?? null, minStock: p.minStock ?? null, maxStock: p.maxStock ?? null, location: p.location ?? null,
     mainSupplierId: p.mainSupplierId ?? null, mainSupplierName: null, status: p.status,
     availableForSale: p.availableForSale, availableForPurchase: p.availableForPurchase,
     ...calculatePricing(p),
@@ -390,7 +430,7 @@ export function validateProduct(
   const errors = new Map<string, string>()
   const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
 
-  const allowed = new Set<string>([...TEXT, ...BOOLEANS, OPTIONAL_BOOLEAN, 'tracking'])
+  const allowed = new Set<string>([...TEXT, ...BOOLEANS, OPTIONAL_BOOLEAN, 'tracking', 'warrantyMonths'])
   // The stock is only set on creation.
   if (current) for (const key of ['initialStock', 'warehouseId']) allowed.delete(key)
   for (const key of Object.keys(body)) if (!allowed.has(key)) add(key, 'campo no permitido')
@@ -403,7 +443,9 @@ export function validateProduct(
     ...BOOLEANS.map((key) => [key, body[key] === true]),
   ]) as ProductFormInput
   // Without it, the creation uses NONE and the edit keeps the one it had.
-  input.tracking = body.tracking === 'LOT' || body.tracking === 'NONE' ? body.tracking : current?.tracking ?? 'NONE'
+  input.tracking = TRACKINGS.find((tracking) => tracking === body.tracking) ?? current?.tracking ?? 'NONE'
+  input.warrantyMonths = typeof body.warrantyMonths === 'number' ? String(body.warrantyMonths) : ''
+  if (body.warrantyMonths !== undefined && input.tracking !== 'SERIAL') add('warrantyMonths', server('onlySerialized'))
   if (body.taxExempt === true) {
     if (body.taxRate === '0.00') input.taxRate = EXEMPT
     else add('taxRate', 'Un artículo exento debe tener tasa 0')
@@ -418,6 +460,7 @@ export function validateProduct(
   }
   if (!input.trackInventory) for (const key of TRACKED_FIELDS) if (body[key] !== undefined) add(key, ONLY_TRACKED)
   if (input.tracking === 'LOT' && body.initialStock !== undefined) add('initialStock', LOT_INITIAL_STOCK)
+  if (input.tracking === 'SERIAL' && body.initialStock !== undefined) add('initialStock', server('serialInitialStock'))
   if (current) {
     if (input.type !== current.type) add('type', TYPE_LOCKED)
     const hasStock = current.currentStock !== null && compareQuantities(current.currentStock, '0') !== 0
@@ -451,6 +494,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
   const detailsOf = (companyId: number) => productsOf(companyId).map((p) => toDetail(companyId, p))
   const warehousePath = `${apiBaseUrl}/companies/:companyId/warehouses`
   const lotsPath = `${apiBaseUrl}/companies/:companyId/inventory/lots`
+  const serialsPath = `${apiBaseUrl}/companies/:companyId/inventory/serials`
   const levelsPath = `${apiBaseUrl}/companies/:companyId/inventory/levels`
   const repeated = (companyId: number, body: Partial<Warehouse>, id?: string) => {
     const others = warehousesOf(companyId).filter((w) => w.id !== id)
@@ -534,6 +578,23 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
         .sort((a, b) => (a.expiresOn ?? '9999').localeCompare(b.expiresOn ?? '9999') || (a.lot ?? '').localeCompare(b.lot ?? ''))
       return respond(200, true, 'Lotes obtenidos', {
         items: rows.slice(page * size, (page + 1) * size), page, size, totalElements: rows.length, totalPages: Math.ceil(rows.length / size),
+      })
+    }),
+    http.get(serialsPath, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const url = new URL(request.url)
+      const [warehouseId, productId, q = ''] = ['warehouseId', 'productId', 'query'].map((name) => url.searchParams.get(name) ?? undefined)
+      const errors: string[] = []
+      const status = enumParam(url, 'status', SERIAL_STATUSES, errors)
+      if (errors.length > 0) return invalid(errors)
+      const [page, size] = [Number(url.searchParams.get('page') ?? 0), Number(url.searchParams.get('size') ?? 20)]
+      const found = serialsOf(companyId).filter((s) => (!warehouseId || s.warehouseId === warehouseId) && (!productId || s.productId === productId)
+        && (!status || s.status === status) && [s.serial, s.productName, s.sku].some((text) => fold(text).includes(fold(q))))
+        .sort((a, b) => a.productName.localeCompare(b.productName, 'es') || a.serial.localeCompare(b.serial))
+      return respond(200, true, 'Números de serie obtenidos', {
+        items: found.slice(page * size, (page + 1) * size), page, size, totalElements: found.length, totalPages: Math.ceil(found.length / size),
       })
     }),
     http.put(`${levelsPath}/:productId/:warehouseId`, async ({ params, request }) => {

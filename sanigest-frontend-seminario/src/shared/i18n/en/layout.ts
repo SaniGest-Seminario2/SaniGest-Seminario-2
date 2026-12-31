@@ -94,4 +94,5 @@ export default {
   loadingCompanies: 'Loading your companies…',
   permissionsFailed: 'We couldn’t load your permissions',
   loadingPermissions: 'Loading permissions…',
+  serials: 'Serial numbers',
 } satisfies Translation<typeof es>

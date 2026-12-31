@@ -83,4 +83,6 @@ export default {
   changed: 'Someone else changed this transfer. Open it again to see the current data.',
   uncertain: 'We don’t know if it was recorded: the connection took too long. Try again: it won’t be recorded twice.',
   inTransit: 'In transit between warehouses',
+  serialsLater: 'You can add them later, before sending it',
+  arrivedSerialsOf: 'Serial numbers of {{name}} that arrived',
 } satisfies Translation<typeof es>

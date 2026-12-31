@@ -4,7 +4,9 @@ import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-
 import { Link } from 'react-router'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { LotSelect } from '@/features/inventory/LotSelect'
+import { quantityWith } from '@/features/inventory/model/serials'
 import { StockReader } from '@/features/inventory/StockReader'
+import { StockSerialsField } from '@/features/inventory/StockSerialsField'
 import { useGetProductsQuery, useLazyGetProductQuery } from '@/features/products/api/productsApi'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductPicker } from '@/features/products/ProductPicker'
@@ -40,7 +42,7 @@ type Props = {
   amounts: readonly (Amounts | undefined)[]
   /** The one the goods leave from, if there are several and the document says it: its stock is the one that counts. */
   warehouseId?: string
-  /** In the documents that take goods out: the lot of each line can be chosen. */
+  /** In the documents that take goods out: the lot or the serial numbers of each line can be chosen. */
   chooseLots?: boolean
   stocks: StockByProduct
   onStocks: Dispatch<SetStateAction<StockByProduct>>
@@ -51,7 +53,7 @@ type Props = {
 
 /** Items of an invoice or quote. It goes inside a `FormProvider` whose form has `lines`. */
 export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, savedLines, amounts, warehouseId, chooseLots = false, stocks, onStocks, fixedPrices, fixedPriceHint }: Props) {
-  const { control, register, setValue, getValues, formState: { errors } } = useFormContext<{ lines: InvoiceLineFormValues[] }>()
+  const { control, register, setValue, getValues, clearErrors, formState: { errors } } = useFormContext<{ lines: InvoiceLineFormValues[] }>()
   const lines = useFieldArray({ control, name: 'lines' })
   const watchedLines = useWatch({ control, name: 'lines' })
   const { allowNegativeStock } = useDocumentDefaults(companyId)
@@ -83,6 +85,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
     setValue(`lines.${index}.unitPrice`, fixedPrices?.[id] ?? price ?? '0.00', { shouldDirty: true })
     setValue(`lines.${index}.itbis`, defaultItbis, { shouldDirty: true })
     setValue(`lines.${index}.lot`, '', { shouldDirty: true })
+    setValue(`lines.${index}.serials`, [], { shouldDirty: true })
     if (id) await loadItbis(index, id)
   }
 
@@ -172,6 +175,19 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
                 <Controller control={control} name={`lines.${index}.lot`} render={({ field }) => (
                   <LotSelect className={styles.lot} companyId={companyId} productId={productId} warehouseId={warehouseId} value={field.value ?? ''} onChange={field.onChange}
                     error={lineErrors?.lot?.message} />
+                )} />
+              )}
+              {chooseLots && (
+                <Controller control={control} name={`lines.${index}.serials`} render={({ field }) => (
+                  <StockSerialsField className={styles.serials} companyId={companyId} productId={productId} warehouseId={warehouseId} value={field.value ?? []}
+                    quantity={watchedLines[index]?.quantity ?? ''} error={lineErrors?.serials?.message} onChange={(serials) => {
+                      const before = field.value ?? []
+                      field.onChange(serials)
+                      clearErrors(`lines.${index}.serials`)
+                      const quantity = getValues(`lines.${index}.quantity`)
+                      const next = quantityWith(quantity, before, serials)
+                      if (next !== quantity) setValue(`lines.${index}.quantity`, next, { shouldDirty: true, shouldValidate: true })
+                    }} />
                 )} />
               )}
             </div>

@@ -91,4 +91,5 @@ export default {
   loadingCompanies: 'Cargando tus empresas…',
   permissionsFailed: 'No se pudieron cargar tus permisos',
   loadingPermissions: 'Cargando permisos…',
+  serials: 'Números de serie',
 } as const

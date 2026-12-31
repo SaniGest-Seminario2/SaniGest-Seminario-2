@@ -26,7 +26,8 @@ import { REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { todayIso } from '@/shared/lib/businessDate'
 import { addQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
-import { findMockProduct } from './products'
+import { defaultWarehouseOf, findMockProduct, moveMockSerials } from './products'
+import { alreadyInStock, isInStock, notAvailable, serialsError } from './serials'
 import { findMockSupplier, MOCK_CREATED_BY } from './suppliers'
 import { mockWithhold, withholdingRatesHandler, withholdingValuesOf } from './withholding'
 import {
@@ -215,7 +216,9 @@ function toNotes(companyId: number, s: Stored): SupplierNotes {
   const notes = notesOf(s)
   const returnedOf = (id: string) => addQuantities('0', ...notes.flatMap((n) => n.returned).filter((l) => l.productId === id).map((l) => l.quantity))
   const returnable = s.request.type !== 'PURCHASE' ? [] : toReceptions(companyId, s).products
-    .map(({ productId, productName, received }) => ({ productId, productName, quantity: subtractQuantities(received, returnedOf(productId)), serials: [] }))
+    .map(({ productId, productName, received }) => ({ productId, productName, quantity: subtractQuantities(received, returnedOf(productId)),
+      serials: (s.receptions ?? []).flatMap((r) => r.reception.lines).filter((l) => l.productId === productId).flatMap((l) => l.serials)
+        .filter((serial) => !notes.some((n) => n.returned.some((l) => l.productId === productId && l.serials.includes(serial)))) }))
     .filter((p) => p.quantity !== '0')
   return { purchaseId: s.id, purchaseVersion: s.version, notes, returnable }
 }
@@ -245,7 +248,7 @@ function validateNote(raw: unknown, purchase: PurchaseDetail, data: SupplierNote
     goodsAmount: text('goodsAmount', '0.00'), servicesAmount: text('servicesAmount', '0.00'), itbis: text('itbis', '0.00'),
     taxes: addedTaxesFormValues(taxes),
     returned: Object.fromEntries(returned.map((l) => [l.productId, l.quantity])),
-    paymentMethod: text('paymentMethod', 'CASH') as PaymentMethod, paymentAccount: text('paymentAccount'), paymentReference: text('paymentReference'),
+    paymentMethod: text('paymentMethod', 'CASH') as PaymentMethod, paymentAccount: text('paymentAccount'), paymentReference: text('paymentReference'), returnedSerials: {},
   }
   const parsed = supplierNoteSchema({ purchase, data, quantityDecimals: QUANTITY_MAX_DECIMALS, today: todayIso() }).safeParse(values)
   for (const { path, message } of parsed.error?.issues ?? []) {
@@ -281,7 +284,7 @@ function validateReception(companyId: number, raw: unknown, current: PurchaseRec
   const body = raw as Record<string, unknown>
   const errors = Object.keys(body).filter((k) => !['receptionDate', 'notes', 'lines', 'purchaseVersion', 'warehouseId'].includes(k)).map((k) => `${k}: ${NOT_ALLOWED}`)
   if (typeof body.purchaseVersion !== 'number') errors.push('purchaseVersion: Es obligatorio')
-  const lines = (Array.isArray(body.lines) ? body.lines : []) as { productId?: string; quantity?: string; lot?: string; expiresOn?: string }[]
+  const lines = (Array.isArray(body.lines) ? body.lines : []) as { productId?: string; quantity?: string; lot?: string; expiresOn?: string; serials?: string[] }[]
   if (lines.length === 0) return [...errors, 'lines: Debe tener entre 1 y 200 líneas']
   const products = lines.map((l) => current.products.find((p) => p.productId === l.productId))
   products.forEach((product, i) => {
@@ -289,11 +292,18 @@ function validateReception(companyId: number, raw: unknown, current: PurchaseRec
     else if (lines.findIndex((l) => l.productId === lines[i].productId && l.lot === lines[i].lot) !== i) errors.push(`lines[${i}].productId: El producto está repetido`)
     else if (!/[1-9]/.test(lines[i].quantity ?? '')) errors.push(`lines[${i}].quantity: Debe ser mayor que 0`)
   })
-  const byLot = new Set(products.flatMap((p) => (p && findMockProduct(companyId, p.productId)?.tracking === 'LOT' ? [p.productId] : [])))
+  const controlledBy = (tracking: 'LOT' | 'SERIAL') =>
+    new Set(products.flatMap((p) => (p && findMockProduct(companyId, p.productId)?.tracking === tracking ? [p.productId] : [])))
+  const byLot = controlledBy('LOT')
+  const bySerial = controlledBy('SERIAL')
+  lines.forEach(({ productId = '', quantity = '', serials }, i) => {
+    const problem = serialsError(serials, quantity, bySerial.has(productId), (serial) => (isInStock(companyId, productId, serial) ? alreadyInStock(serial) : null))
+    if (problem) errors.push(`lines[${i}].serials: ${problem}`)
+  })
   lines.forEach((l, i) => { if (l.lot && !byLot.has(l.productId ?? '')) errors.push(`lines[${i}].lot: Este producto no se controla por lote`) })
   if (errors.length > 0) return errors
-  const parsed = receptionSchema(products.flatMap((p) => p ?? []), QUANTITY_MAX_DECIMALS, todayIso(), byLot).safeParse({
-    receptionDate: String(body.receptionDate ?? ''), notes: body.notes ?? '', lines: lines.map((l) => ({ lot: '', expiresOn: '', ...l })),
+  const parsed = receptionSchema(products.flatMap((p) => p ?? []), QUANTITY_MAX_DECIMALS, todayIso(), { byLot, bySerial }).safeParse({
+    receptionDate: String(body.receptionDate ?? ''), notes: body.notes ?? '', lines: lines.map((l) => ({ lot: '', expiresOn: '', serials: [], ...l })),
   })
   return (parsed.error?.issues ?? []).map(({ path, message }) =>
     `${toApiPath(path)}: ${message}`)
@@ -516,7 +526,7 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const reception: Reception = {
         id: crypto.randomUUID(), number: `RCP-${String(all.length + 1).padStart(6, '0')}`, receptionDate: body.receptionDate,
         notes: body.notes, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(), warehouseId: body.warehouseId ?? null,
-        lines: body.lines.map((l) => ({ ...l, lot: l.lot ?? null, expiresOn: l.expiresOn ?? null, serials: [], productName: before.products.find((p) => p.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
+        lines: body.lines.map((l) => ({ ...l, lot: l.lot ?? null, expiresOn: l.expiresOn ?? null, serials: l.serials ?? [], productName: before.products.find((p) => p.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
       }
       const updated: Stored = {
         ...found, receptionStatus: 'PARTIAL', receptions: [...found.receptions ?? [], { key, reception }],
@@ -524,6 +534,10 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       }
       if (toReceptions(companyId, updated).products.every((p) => p.pending === '0')) updated.receptionStatus = 'COMPLETE'
       current.rows = current.rows.map((s) => (s === found ? updated : s))
+      const arrivedAt = reception.warehouseId ?? toDetail(companyId, found).warehouseId ?? defaultWarehouseOf(companyId)
+      reception.lines.forEach((l) => moveMockSerials(companyId, l.productId, l.serials, 1, arrivedAt, {
+        status: 'IN_STOCK', warehouseId: arrivedAt, purchaseId: found.id, purchaseNumber: toDetail(companyId, found).number,
+      }))
       return registered(updated, reception)
     }),
     http.get(`${collection}/:id/supplier-notes`, async ({ params, request }) => {
@@ -551,18 +565,26 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const data = toNotes(companyId, found)
       const errors = validateNote(body, purchase, data, all.filter((n) => n.s.request.supplierId === purchase.supplierId).map((n) => n.note))
       if (errors.length > 0 || !body) return invalid(errors)
+      const returnedFrom = body.warehouseId ?? purchase.warehouseId ?? defaultWarehouseOf(companyId)
+      const serialProblems = (body.returned ?? []).flatMap(({ productId, quantity, serials }, i) => {
+        const problem = serialsError(serials, quantity, findMockProduct(companyId, productId)?.tracking === 'SERIAL',
+          (serial) => (isInStock(companyId, productId, serial, returnedFrom) ? null : notAvailable(serial)))
+        return problem ? [`returned[${i}].serials: ${problem}`] : []
+      })
+      if (serialProblems.length > 0) return invalid(serialProblems)
       const amounts = { kind: body.kind, goodsAmount: body.goodsAmount ?? '0.00', servicesAmount: body.servicesAmount ?? '0.00', itbis: body.itbis ?? '0.00', taxes: noteTaxes(body) }
       const { total, balance, settled } = notePreview(purchase, amounts)
       const note: SupplierNote = {
         id: crypto.randomUUID(), number: `NPR-${String(all.length + 1).padStart(6, '0')}`, ...amounts, ncf: body.ncf, noteDate: body.noteDate,
         reason: body.reason, total, settled, paymentMethod: body.paymentMethod ?? null, paymentAccount: body.paymentAccount ?? null,
         paymentReference: body.paymentReference ?? null, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(), warehouseId: body.warehouseId ?? null,
-        returned: (body.returned ?? []).map((l) => ({ ...l, serials: [], productName: data.returnable.find((r) => r.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
+        returned: (body.returned ?? []).map((l) => ({ ...l, serials: l.serials ?? [], productName: data.returnable.find((r) => r.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
       }
       const updated: Stored = {
         ...found, notes: [...found.notes ?? [], { key, note }], balanceOverride: balance, version: found.version + 1, updatedAt: note.createdAt,
       }
       current.rows = current.rows.map((s) => (s === found ? updated : s))
+      note.returned.forEach((l) => moveMockSerials(companyId, l.productId, l.serials, -1, returnedFrom, { status: 'RETURNED_TO_SUPPLIER' }))
       return respond(201, true, 'Nota registrada correctamente', note)
     }),
     http.put(`${collection}/:id`, async ({ params, request }) => {

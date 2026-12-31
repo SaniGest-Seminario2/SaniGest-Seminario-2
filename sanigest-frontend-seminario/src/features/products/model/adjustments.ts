@@ -31,7 +31,7 @@ export type CountEntry = {
   productId: string
   sku: string
   name: string
-  /** `null`: the units without a lot of a product controlled by lot. Absent if it is not controlled by lot. */
+  /** Or its serial number. `null`: the units without a lot of a product controlled by lot. Absent if it has neither. */
   lot?: string | null
   expiresOn?: string
   /** SaniGest did not have it in the warehouse. */
@@ -63,6 +63,33 @@ export function countedProblem(text: string, expected: string, reason: Adjustmen
   const difference = compareQuantities(counted, expected)
   if (difference === 0) return NO_CHANGE
   return difference > 0 && reason !== 'CORRECTION' ? ONLY_DECREASES : null
+}
+
+/** A serial number is there or not: it is a lot of a single unit. */
+export const serialLine = (productId: string, serial: string, enters: boolean): AdjustedLine =>
+  ({ productId, lot: serial, expectedStock: enters ? '0' : '1', countedStock: enters ? '1' : '0' })
+
+/** Between the ones SaniGest has and the ones that are there. */
+export const serialDifferences = (known: readonly string[], present: readonly string[]) => ({
+  missing: known.filter((serial) => !present.includes(serial)), added: present.filter((serial) => !known.includes(serial)),
+})
+
+/** Only the differences are recorded; without them, one serial number is enough to record that the product was counted. */
+export function countSerials(
+  { productId, sku, productName }: { productId: string; sku: string; productName: string }, known: readonly string[], present: readonly string[],
+): CountEntry[] {
+  const entry = (serial: string, expected: string, text: string): CountEntry =>
+    ({ key: `${productId}:${serial}`, productId, sku, name: productName, lot: serial, expected, text })
+  const { missing, added } = serialDifferences(known, present)
+  const entries = [...missing.map((serial) => entry(serial, '1', '0')), ...added.map((serial) => entry(serial, '0', '1'))]
+  return entries.length === 0 && known.length > 0 ? [entry(known[0], '1', '1')] : entries
+}
+
+/** The ones scanned in an earlier count that was not recorded yet. */
+export function scannedBefore(known: readonly string[], entries: readonly CountEntry[]): string[] {
+  if (entries.length === 0) return []
+  const missing = entries.filter((e) => e.text === '0').map((e) => e.lot)
+  return [...known.filter((serial) => !missing.includes(serial)), ...entries.flatMap((e) => (e.expected === '0' && e.lot ? [e.lot] : []))]
 }
 
 /** Counted − expected, signed as in the history: `"-2.5"`, `"3"`, `"0"`. */

@@ -23,9 +23,11 @@ import {
 } from './api/transfersApi'
 import styles from './Inventory.module.css'
 import { LotSelect } from './LotSelect'
+import { quantityWith } from './model/serials'
 import { quantityProblem, TRANSFER_MAX_LINES, TRANSFER_NOTES_MAX } from './model/transfers'
 import { useWarehouses } from './model/useWarehouses'
 import { SingleWarehouseNotice } from './SingleWarehouseNotice'
+import { StockSerialsField } from './StockSerialsField'
 import { WarehouseField } from './WarehouseField'
 
 const t = translator('transfers')
@@ -81,6 +83,8 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
   /** By product, apart from the quantities: correcting one does not lose the lot. */
   const [lots, setLots] = useState<Readonly<Record<string, string>>>(
     () => Object.fromEntries(transfer?.lines.map((l) => [l.productId, l.lot ?? '']) ?? []))
+  const [serials, setSerials] = useState<Readonly<Record<string, readonly string[]>>>(
+    () => Object.fromEntries(transfer?.lines.map((l) => [l.productId, l.serials]) ?? []))
   const [touched, setTouched] = useState(false)
   const [checked, setChecked] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -106,6 +110,12 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
     change()
     setLots((all) => ({ ...all, [id]: lot }))
     setEntries((all) => all.map((e) => (e.id === id ? { ...e, serverError: undefined } : e)))
+  }
+
+  const chooseSerials = (id: string, next: string[]) => {
+    change()
+    setSerials((all) => ({ ...all, [id]: next }))
+    setEntries((all) => all.map((e) => (e.id === id ? { ...e, text: quantityWith(e.text, serials[id] ?? [], next), serverError: undefined } : e)))
   }
 
   function chooseSource(id: string) {
@@ -148,7 +158,8 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
     if (to === '' || to === from || entries.length === 0 || tooMany || entries.some((e) => problemOf(e) !== null)) return
     void submit({
       fromWarehouseId: from, toWarehouseId: to, ...(notes.trim() && { notes: notes.trim() }),
-      lines: entries.map((e) => ({ productId: e.id, quantity: normalizeQuantity(e.text) as string, ...(lots[e.id] && { lot: lots[e.id] }) })),
+      lines: entries.map((e) => ({ productId: e.id, quantity: normalizeQuantity(e.text) as string, ...(lots[e.id] && { lot: lots[e.id] }),
+        ...(serials[e.id]?.length && { serials: [...serials[e.id]] }) })),
     })
   }
 
@@ -182,6 +193,8 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
             {e.sku} · {e.name}
             <LotSelect companyId={companyId} productId={e.id} warehouseId={from} label={t('lotOf', { name: e.name })} value={lots[e.id] ?? ''} disabled={saving}
               onChange={(lot) => chooseLot(e.id, lot)} />
+            <StockSerialsField companyId={companyId} productId={e.id} warehouseId={from} label={inventory('serialsOf', { name: e.name })} value={serials[e.id] ?? []}
+              quantity={e.text} hint={t('serialsLater')} disabled={saving} onChange={(next) => chooseSerials(e.id, next)} />
             {problem && <p className={counting.error}>{problem}</p>}
           </>
         )

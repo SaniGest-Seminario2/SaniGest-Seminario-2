@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { Controller, useForm, useWatch, type Control } from 'react-hook-form'
+import { SerialsField } from '@/features/inventory/SerialsField'
 import { WarehouseField } from '@/features/inventory/WarehouseField'
 import { useQuantityDecimals } from '@/features/products/model/useQuantityDecimals'
 import { AccountField } from '@/features/shared-ledger/AccountField'
@@ -63,11 +64,11 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
   const [create] = useCreateSupplierNoteMutation()
   const idempotency = useIdempotencyKey()
   const [notice, setNotice] = useState<{ text: string; retry?: CreateSupplierNoteRequest; version?: number } | null>(null)
-  const { control, register, handleSubmit, setError, setValue, formState: { errors } } = useForm<SupplierNoteFormValues>({
+  const { control, register, handleSubmit, setError, setValue, clearErrors, formState: { errors } } = useForm<SupplierNoteFormValues>({
     resolver: zodResolver(supplierNoteSchema({ purchase: p, data, quantityDecimals, today })),
     defaultValues: {
       kind: 'CREDIT', ncf: '', noteDate: today, reason: '', goodsAmount: '0.00', servicesAmount: '0.00', itbis: '0.00',
-      taxes: addedTaxesFormValues(), returned: {},
+      taxes: addedTaxesFormValues(), returned: {}, returnedSerials: {},
       paymentMethod: 'CASH', paymentAccount: '', paymentReference: '',
     },
     mode: 'onTouched',
@@ -75,6 +76,7 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
   const [kind, goodsAmount, servicesAmount, itbis, taxes, method] = useWatch({
     control, name: ['kind', 'goodsAmount', 'servicesAmount', 'itbis', 'taxes', 'paymentMethod'],
   })
+  const returnedSerials = useWatch({ control, name: 'returnedSerials' })
   const [rate, setRate] = useState<NoteItbisRate>(() => itbisRateOf(p))
   /** With «Otro monto» what was typed is kept. */
   const updateItbis = (goods: string, services: string, next: NoteItbisRate) => {
@@ -171,11 +173,19 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
           <p>{t('returnedHint')}</p>
           <WarehouseField companyId={p.companyId} label={inventory('goodsFrom')} value={warehouse} onChange={setWarehouse} disabled={saving} />
           <div className={styles.grid}>
-            {data.returnable.map((r) => (
+            {data.returnable.map((r) => (r.serials.length > 0 ? (
+              <SerialsField key={r.productId} label={t('serialsOf', { product: r.productName })} hint={t('returnedSerialsHint')} options={r.serials} disabled={saving}
+                value={returnedSerials[r.productId] ?? []} error={errors.returned?.[r.productId]?.message}
+                onChange={(serials) => {
+                  clearErrors(`returned.${r.productId}`)
+                  setValue(`returnedSerials.${r.productId}`, serials, { shouldDirty: true })
+                  setValue(`returned.${r.productId}`, serials.length === 0 ? '' : String(serials.length), { shouldDirty: true })
+                }} />
+            ) : (
               <TextField key={r.productId} label={r.productName} inputMode="decimal" autoComplete="off" placeholder="0"
                 hint={t('returnableOf', { quantity: formatQuantity(r.quantity) })} error={errors.returned?.[r.productId]?.message}
                 {...register(`returned.${r.productId}`)} />
-            ))}
+            )))}
           </div>
         </fieldset>
       )}

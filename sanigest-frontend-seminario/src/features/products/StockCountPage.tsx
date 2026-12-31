@@ -24,6 +24,7 @@ import {
 import { STOCK_STATUS_LABELS, STOCK_STATUSES, type StockStatus } from './model/types'
 import { useQuantityDecimals } from './model/useQuantityDecimals'
 import { ProductsGuard } from './ProductsGuard'
+import { SerialCountModal } from './SerialCountModal'
 import styles from './StockAdjustments.module.css'
 
 const t = translator('products')
@@ -117,6 +118,15 @@ function StockCountPage() {
     {
       key: 'counted', header: t('counted'), align: 'end',
       render: (p) => {
+        if (p.tracking === 'SERIAL') {
+          const counted = entries.filter((e) => e.productId === p.productId)
+          return (
+            <>
+              <Button variant="link" disabled={saving} onClick={() => setCountingLots(p)} aria-label={t('countSerialsOf', { name: p.productName })}>{t('countSerials')}</Button>
+              {counted.length > 0 && <p className={styles.lots}>{t('serialDifferences', { count: counted.filter((e) => e.text !== e.expected).length })}</p>}
+            </>
+          )
+        }
         if (p.tracking === 'LOT') {
           const lots = entries.filter((e) => e.productId === p.productId).length
           return (
@@ -195,7 +205,12 @@ function StockCountPage() {
           </Actions>
         </Panel>
       )}
-      {countingLots && (
+      {countingLots?.tracking === 'SERIAL' && (
+        <SerialCountModal companyId={companyId} warehouseId={warehouseId} product={countingLots}
+          entries={entries.filter((e) => e.productId === countingLots.productId)} onClose={() => setCountingLots(null)}
+          onCounted={(counted) => writeLots(countingLots, counted)} />
+      )}
+      {countingLots?.tracking === 'LOT' && (
         <LotCountModal companyId={companyId} warehouseId={warehouseId} product={countingLots} quantityDecimals={decimals}
           entries={entries.filter((e) => e.productId === countingLots.productId)} onClose={() => setCountingLots(null)}
           onCounted={(counted) => writeLots(countingLots, counted)} />

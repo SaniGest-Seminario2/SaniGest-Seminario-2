@@ -25,6 +25,7 @@ export function toProductInput(values: ProductFormOutput): ProductInput {
   if (isProduct && values.barcode) input.barcode = values.barcode
   if (input.trackInventory) {
     input.tracking = values.tracking
+    if (values.tracking === 'SERIAL' && values.warrantyMonths) input.warrantyMonths = Number(values.warrantyMonths)
     const minStock = normalizeQuantity(values.minStock)
     const maxStock = normalizeQuantity(values.maxStock)
     if (minStock !== null) input.minStock = minStock
@@ -34,7 +35,7 @@ export function toProductInput(values: ProductFormOutput): ProductInput {
   return input
 }
 
-/** Body of the `POST`: the only one that carries the initial stock. By lot it enters with a purchase or a count, which say the lot. */
+/** Body of the `POST`: the only one that carries the initial stock. By lot or serial number it enters with a purchase or a count, which say them. */
 export function toCreateProductRequest(values: ProductFormOutput): CreateProductRequest {
   const input = toProductInput(values)
   const initialStock = input.trackInventory && values.tracking === 'NONE' ? normalizeQuantity(values.initialStock) : null
@@ -59,6 +60,7 @@ export function toProductFormValues(product: ProductDetail): ProductFormInput {
     taxRate: taxOptionOf(product),
     trackInventory: product.trackInventory,
     tracking: product.tracking,
+    warrantyMonths: product.warrantyMonths === null ? '' : String(product.warrantyMonths),
     // It is neither edited nor sent: see `toCreateProductRequest`.
     initialStock: '',
     warehouseId: '',
