@@ -9,6 +9,7 @@ import com.sanigest.contract.inventory.event.StockMovementEvent.SourceType;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -45,11 +46,14 @@ class StockMovementEventTest {
     void eachPartOfADocumentHasItsOwnStableIdAndKeepsTheSource() {
         var purchase = new Source(SourceType.PURCHASE, DOC, "CMP-1");
         var lines = List.of(new Line(P1, BigDecimal.ONE));
-        var first = StockMovementEvent.ofPart(NOW, 7, purchase, P1, Direction.IN, lines);
-        assertEquals(first, StockMovementEvent.ofPart(NOW, 7, purchase, P1, Direction.IN, lines));
-        assertNotEquals(first.eventId(), StockMovementEvent.ofPart(NOW, 7, purchase, P2, Direction.IN, lines).eventId());
+        var first = StockMovementEvent.ofPart(NOW, 7, purchase, P1, "RCP-1", Direction.IN, lines);
+        assertEquals(first, StockMovementEvent.ofPart(NOW, 7, purchase, P1, "RCP-1", Direction.IN, lines));
+        assertNotEquals(first.eventId(), StockMovementEvent.ofPart(NOW, 7, purchase, P2, "RCP-2", Direction.IN, lines).eventId());
         assertNotEquals(first.eventId(), StockMovementEvent.eventIdFor(purchase));
         assertEquals(purchase, first.source());
+        assertEquals(P1, first.partId());
+        assertEquals("RCP-1", first.partNumber());
+        assertNull(StockMovementEvent.of(NOW, 7, purchase, Direction.IN, lines).partId());
     }
 
     @Test
@@ -76,7 +80,30 @@ class StockMovementEventTest {
         assertEquals(event, event.allowingNegative(true).allowingNegative(false));
         // An event from before the setting does not carry it.
         assertFalse(new StockMovementEvent(event.eventId(), event.eventType(), 1, NOW, 7, event.source(), event.direction(),
-            event.lines(), null).allowNegative());
+            event.lines(), null, null, null, null).allowNegative());
+    }
+
+    @Test
+    void theDateAndTheSettingDoNotEraseEachOther() {
+        var date = LocalDate.of(2026, 12, 20);
+        var event = StockMovementEvent.ofPart(NOW, 7, new Source(SourceType.SALES_INVOICE, DOC, "FAC-1"), P1, "NC-1",
+            Direction.IN, List.of(new Line(P1, BigDecimal.ONE))).datedOn(date).allowingNegative(true);
+        assertEquals(date, event.documentDate());
+        assertEquals("NC-1", event.partNumber());
+        assertTrue(event.datedOn(date).allowNegative());
+    }
+
+    @Test
+    void theCostOfARepeatedProductIsAddedUnlessAPartIsUnknown() {
+        var source = new Source(SourceType.PURCHASE, DOC, "CMP-1");
+        var known = new Line(P1, BigDecimal.TWO, null, new BigDecimal("66.67"));
+        var other = new Line(P1, BigDecimal.ONE, null, new BigDecimal("33.33"));
+        assertEquals(new BigDecimal("100.00"), StockMovementEvent.of(NOW, 7, source, Direction.IN, List.of(known, other))
+            .lines().getFirst().cost());
+        assertNull(StockMovementEvent.of(NOW, 7, source, Direction.IN, List.of(known, new Line(P1, BigDecimal.ONE)))
+            .lines().getFirst().cost());
+        assertThrows(IllegalArgumentException.class, () -> new Line(P1, BigDecimal.ONE, null, new BigDecimal("-0.01")));
+        assertThrows(IllegalArgumentException.class, () -> new Line(P1, BigDecimal.ONE, null, new BigDecimal("0.001")));
     }
 
     @Test

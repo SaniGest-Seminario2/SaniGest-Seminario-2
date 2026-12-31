@@ -137,6 +137,12 @@ class ReceptionServiceIntegrationTest {
             && e.direction() == StockMovementEvent.Direction.IN));
         assertEquals(0, events.stream().map(e -> e.lines().getFirst().quantity()).reduce(BigDecimal.ZERO,
             BigDecimal::add).compareTo(new BigDecimal("2")));
+        // 200.00 less 10 %, by what arrives each time.
+        assertEquals(List.of(new BigDecimal("45.00"), new BigDecimal("90.00"), new BigDecimal("45.00")),
+            events.stream().map(e -> e.lines().getFirst().cost()).toList());
+        assertEquals(List.of("RCP-000001", "RCP-000002", "RCP-000003"),
+            events.stream().map(StockMovementEvent::partNumber).toList());
+        assertTrue(events.stream().allMatch(e -> e.documentDate().equals(DATE.plusDays(1)) && e.partId() != null));
     }
 
     @Test

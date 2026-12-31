@@ -79,6 +79,9 @@ class PurchaseStockOutboxIntegrationTest {
         assertEquals(1, event.lines().size());
         assertEquals(PRODUCT, event.lines().getFirst().productId());
         assertEquals(0, event.lines().getFirst().quantity().compareTo(new BigDecimal("2")));
+        assertEquals(new BigDecimal("180.00"), event.lines().getFirst().cost());
+        assertEquals(DATE, event.documentDate());
+        assertNull(event.partId());
     }
 
     @Test

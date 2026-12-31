@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sanigest.purchasing.dtos.ExpenseCommand;
 import com.sanigest.purchasing.dtos.PurchaseCommand;
+import com.sanigest.purchasing.dtos.PurchaseLineCommand;
+import com.sanigest.purchasing.dtos.PurchaseReceptions;
 import com.sanigest.purchasing.entity.AddedTaxes;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseTaxes;
@@ -15,14 +17,19 @@ import com.sanigest.purchasing.enums.PaymentStatus;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceiptType;
+import com.sanigest.purchasing.enums.ReceptionStatus;
 import com.sanigest.purchasing.enums.SupplierNoteKind;
 import com.sanigest.purchasing.enums.WithholdingConcept;
 import com.sanigest.purchasing.support.PurchaseCommands;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
@@ -91,6 +98,29 @@ class MoneyPropertiesTest {
         assertEquals(taxes.itbisProportional(), credited.itbisProportional());
     }
 
+    /** The goods cost what the invoice charges and is not recovered, whatever the number of products and deliveries. */
+    @Property
+    void theCostOfWhatIsReceivedAddsUpToTheInvoice(@ForAll("lines") List<Line> lines, @ForAll("money") BigDecimal tip,
+            @ForAll("deliveries") List<Integer> deliveries) {
+        var purchase = goods(lines, tip);
+        var costs = PurchaseCosts.byProduct(purchase);
+        assertEquals(purchase.getNetAmount().add(tip), costs.values().stream().reduce(ZERO, BigDecimal::add));
+        for (var product : PurchaseReceptions.of(purchase, List.of()).products()) {
+            var cost = costs.get(product.productId());
+            BigDecimal before = BigDecimal.ZERO, received = ZERO;
+            for (int i = 0; i <= deliveries.size(); i++) {
+                var left = product.ordered().subtract(before);
+                var quantity = i == deliveries.size() ? left
+                    : left.multiply(BigDecimal.valueOf(deliveries.get(i))).movePointLeft(2).setScale(4, RoundingMode.DOWN);
+                var part = PurchaseCosts.received(cost, product.ordered(), before, quantity);
+                assertNotNegative(part);
+                before = before.add(quantity);
+                received = received.add(part);
+            }
+            assertEquals(cost, received);
+        }
+    }
+
     @Property
     void theBalanceIsNeverNegativeNorIsMoreReturnedThanPaid(@ForAll("money") BigDecimal amount,
             @ForAll PaymentCondition condition, @ForAll("steps") List<Step> steps) {
@@ -133,6 +163,11 @@ class MoneyPropertiesTest {
     }
 
     @Provide
+    Arbitrary<List<Integer>> deliveries() {
+        return Arbitraries.integers().between(0, 100).list().ofMaxSize(5);
+    }
+
+    @Provide
     Arbitrary<Itbis> itbis() {
         var percent = Arbitraries.integers().between(0, 100);
         return Combinators.combine(money(), percent, percent).as((invoiced, toCost, proportional) -> {
@@ -165,6 +200,20 @@ class MoneyPropertiesTest {
             new ExpenseCommand(ExpenseCategory.ELECTRICITY, "Electricidad", amount, new BigDecimal("18")),
             cash ? PurchaseCommands.PAID : null, null, null);
         return Purchase.create(command, "GAS-000001", "Edesur", Map.of(), UUID.randomUUID(), UUID.randomUUID());
+    }
+
+    /** The first two lines repeat the product. */
+    private static Purchase goods(List<Line> lines, BigDecimal tip) {
+        var products = Stream.generate(UUID::randomUUID).limit(lines.size()).toList();
+        var commands = IntStream.range(0, lines.size()).mapToObj(i -> new PurchaseLineCommand(products.get(Math.max(0, i - 1)),
+            null, lines.get(i).quantity(), lines.get(i).unitCost(), lines.get(i).discountPercent(),
+            lines.get(i).itbisRate())).toList();
+        var command = new PurchaseCommand(10, PurchaseType.PURCHASE, UUID.randomUUID(), PurchaseCommands.DATE, null,
+            ReceiptType.CREDITO_FISCAL, "B0100000001", PaymentCondition.CASH, null, null, PurchaseStatus.REGISTERED, commands,
+            ReceptionStatus.PENDING, null, null, null, PurchaseCommands.PAID, null,
+            null, null, new PurchaseTaxes(null, null, tip, null, null), null);
+        return Purchase.create(command, "CMP-000001", "Papelera", products.stream().distinct()
+            .collect(Collectors.toMap(p -> p, p -> "Producto")), UUID.randomUUID(), UUID.randomUUID());
     }
 
     private static BigDecimal part(BigDecimal amount, int percent) {

@@ -231,6 +231,10 @@ class SupplierNoteServiceIntegrationTest {
         assertEquals(StockMovementEvent.Direction.OUT, movement.direction());
         assertEquals(PRODUCT, movement.lines().getFirst().warehouseId());
         assertEquals(purchase.getId(), movement.source().documentId());
+        assertEquals(note.getId(), movement.partId());
+        assertEquals(note.getNumber(), movement.partNumber());
+        assertEquals(note.getNoteDate(), movement.documentDate());
+        assertNull(movement.lines().getFirst().cost());
         assertEquals(0, movement.lines().getFirst().quantity().compareTo(new BigDecimal("1.5")));
 
         var read = service.list(10, purchase.getId());

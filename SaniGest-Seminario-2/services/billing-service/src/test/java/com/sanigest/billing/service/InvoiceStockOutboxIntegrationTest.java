@@ -72,6 +72,9 @@ class InvoiceStockOutboxIntegrationTest {
         assertEquals(10, event.companyId());
         assertEquals(StockMovementEvent.SourceType.SALES_INVOICE, event.source().type());
         assertEquals(invoice.getNumber(), event.source().documentNumber());
+        assertEquals(ISSUE_DATE, event.documentDate());
+        assertNull(event.partId());
+        assertNull(event.lines().getFirst().cost());
         // The service (Instalación) does not move stock.
         assertEquals(1, event.lines().size());
         assertEquals(PRODUCT, event.lines().getFirst().productId());

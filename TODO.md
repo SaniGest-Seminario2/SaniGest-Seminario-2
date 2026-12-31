@@ -575,7 +575,7 @@ Copied to each company, which can then adapt it. Only accounts without children 
 
 ### Phase 2. Inventory and catalog
 
-- [ ] **INV-01 · Inventory package and warehouses** · L · catalog-service, billing-service, purchasing-service, frontend · Needs: STK-03, STK-04
+- [x] **INV-01 · Inventory package and warehouses** · L · catalog-service, billing-service, purchasing-service, frontend · Needs: STK-03, STK-04
   - **Today:** one stock per product in `products.current_stock`, with `min_stock`, `max_stock` and `location` in the same row; reservations by product; `purchases.warehouse` is free text.
   - Move stock, movements, reservations and adjustments to the package `inventory`, with its own `InventoryService` in the proto. Keep the old RPCs until their callers move. Split it in PRs: package, tables and migration, events and callers, screens.
     - Done, 1 of 4 (package): `InventoryService` is in `inventory.proto` and answers the four stock operations; the ones in `ProductService` forward to it. The gateway and billing still call the old ones: they move in part 3, which also removes the old ones.
@@ -597,6 +597,8 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Done when: the "Stock by warehouse" golden case passes, two simultaneous sales cannot sell the same unit, and for every product of the demo data the sum by warehouse equals the total before and after the migration.
 - [ ] **INV-02 · Valued Kardex with moving average** · L · catalog-service, billing-service, purchasing-service · Needs: INV-01, FND-02
   - **Today:** `stock_movements` stores quantity and stock after, without cost. If more goes out than there is, `StockMovementService` leaves the stock at 0 but stores the full quantity, so the history does not add up: fix it here.
+  - In four PRs: event, valuation, API and revaluation, screen. It does not wait for `FND-02`: what the Kardex needs from billing and purchasing travels in its own event.
+    - Done, 1 of 4 (event): `documentDate`, `partId` and `partNumber`, and in each purchase line `cost`, the amount of all its units to the cent, **instead of `unitCost`**: a rounded unit cost does not add up to the invoice when the quantity is large or arrives in several receptions. `PurchaseCosts` splits it, and the parts always add up to the net amount plus the taxes that are not recovered. The unit cost is `cost / quantity`. A null cost means unknown, as in the events from before.
   - **Event** `inventory.stock.movement` on `inventory.stock-movements.v1`: add `documentDate` (accounting needs it; today only `occurredAt` travels), `partId` and `partNumber` (the reception or note), and per line `warehouseId` and, for purchases, `unitCost` = (net of the line + its share of non-deductible taxes) / quantity. The share is by net amount, and the last line takes the rounding.
   - **Data:** per product `inventory_value numeric(18,2)` and `average_cost numeric(18,6)`; per movement `unit_cost`, `value`, `quantity_after`, `value_after`, `average_after`, `document_date`, `part_id`, `warehouse_id`.
   - **Calculation**, with the product row locked and in order of arrival:

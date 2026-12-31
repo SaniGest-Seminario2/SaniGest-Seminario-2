@@ -7,15 +7,23 @@ import com.sanigest.contract.inventory.event.StockMovementEvent.Source;
 import com.sanigest.contract.inventory.event.StockMovementEvent.SourceType;
 import com.sanigest.outbox.OutboxMessage;
 import com.sanigest.outbox.OutboxWriter;
+import com.sanigest.purchasing.dtos.PurchaseReceptions;
+import com.sanigest.purchasing.dtos.ReceptionProduct;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseReception;
 import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.policy.PurchaseCosts;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -53,27 +61,34 @@ public class PurchaseStockOutbox {
         if (purchase.getType() != PurchaseType.PURCHASE || purchase.getReceptionStatus() != ReceptionStatus.COMPLETE) {
             return;
         }
-        List<Line> lines = purchase.getLines().stream()
-            .filter(line -> line.getProductId() != null)
-            .map(line -> new Line(line.getProductId(), line.getQuantity(), purchase.getWarehouseId()))
+        Map<UUID, BigDecimal> costs = PurchaseCosts.byProduct(purchase);
+        List<Line> lines = PurchaseReceptions.of(purchase, List.of()).products().stream()
+            .map(p -> new Line(p.productId(), p.ordered(), purchase.getWarehouseId(), costs.get(p.productId())))
             .toList();
-        if (lines.isEmpty()) {
-            return;
-        }
         append(purchase, StockMovementEvent.of(clock.instant(), purchase.getCompanyId(), source(purchase), Direction.IN,
-            lines));
+            lines).datedOn(purchase.getDocumentDate()));
     }
 
     /**
      * Stock coming in from a receipt of goods after registration. Call within its transaction. The movement's document
      * is the purchase (it is what the product's history shows); the event belongs to the receipt.
+     *
+     * @param before what each product had received
      */
-    public void received(Purchase purchase, PurchaseReception reception) {
+    public void received(Purchase purchase, PurchaseReception reception, List<ReceptionProduct> before) {
+        Map<UUID, BigDecimal> costs = PurchaseCosts.byProduct(purchase);
+        Map<UUID, ReceptionProduct> products = before.stream()
+            .collect(Collectors.toMap(ReceptionProduct::productId, Function.identity()));
         List<Line> lines = reception.getLines().stream()
-            .map(line -> new Line(line.getProductId(), line.getQuantity(), reception.getWarehouseId()))
+            .map(line -> new Line(line.getProductId(), line.getQuantity(), reception.getWarehouseId(),
+                cost(products.get(line.getProductId()), costs, line.getQuantity())))
             .toList();
         append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
-            reception.getId(), Direction.IN, lines));
+            reception.getId(), reception.getNumber(), Direction.IN, lines).datedOn(reception.getReceptionDate()));
+    }
+
+    private static BigDecimal cost(ReceptionProduct product, Map<UUID, BigDecimal> costs, BigDecimal quantity) {
+        return PurchaseCosts.received(costs.get(product.productId()), product.ordered(), product.received(), quantity);
     }
 
     /** Stock going out for what was returned to the supplier with {@code note}. Call within its transaction. */
@@ -82,7 +97,8 @@ public class PurchaseStockOutbox {
             .map(line -> new Line(line.getProductId(), line.getQuantity(), note.getWarehouseId()))
             .toList();
         append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
-            note.getId(), Direction.OUT, lines).allowingNegative(allowNegative));
+            note.getId(), note.getNumber(), Direction.OUT, lines).datedOn(note.getNoteDate())
+            .allowingNegative(allowNegative));
     }
 
     private static Source source(Purchase purchase) {

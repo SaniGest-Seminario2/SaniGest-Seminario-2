@@ -66,7 +66,7 @@ public class InvoiceStockOutbox {
         }
         var event = StockMovementEvent.of(clock.instant(), invoice.getCompanyId(),
             new Source(SourceType.SALES_INVOICE, invoice.getId(), invoice.getNumber()), Direction.OUT, lines)
-            .allowingNegative(allowNegative);
+            .datedOn(invoice.getIssueDate()).allowingNegative(allowNegative);
         append(event, invoice.getId());
     }
 
@@ -86,7 +86,7 @@ public class InvoiceStockOutbox {
         }
         append(StockMovementEvent.ofPart(clock.instant(), note.getCompanyId(),
             new Source(SourceType.SALES_INVOICE, note.getInvoiceId(), note.getInvoiceNumber()), note.getId(),
-            Direction.IN, lines), note.getInvoiceId());
+            note.getNumber(), Direction.IN, lines).datedOn(note.getIssueDate()), note.getInvoiceId());
     }
 
     private void append(StockMovementEvent event, UUID invoiceId) {

@@ -90,7 +90,8 @@ public class ReceptionService {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
         }
         var previous = receptions.findByCompanyIdAndPurchaseIdOrderByNumberAsc(command.companyId(), purchase.getId());
-        var lines = lines(command, PurchaseReceptions.of(purchase, previous), today);
+        var before = PurchaseReceptions.of(purchase, previous);
+        var lines = lines(command, before, today);
 
         var reception = PurchaseReception.create(purchase, numbers.next(command.companyId()), command.receptionDate(),
             command.notes(), command.warehouseId(), lines, command.idempotencyKey(), actorId, actorName);
@@ -103,7 +104,7 @@ public class ReceptionService {
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateIdempotencyKeyException(e);
         }
-        stockOutbox.received(purchase, reception);
+        stockOutbox.received(purchase, reception, before.products());
         return new ReceptionResult(reception, PurchaseReceptions.of(purchase, all));
     }
 

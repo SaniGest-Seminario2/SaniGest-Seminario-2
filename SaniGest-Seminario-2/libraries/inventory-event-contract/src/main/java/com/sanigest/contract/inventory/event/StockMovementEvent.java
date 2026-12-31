@@ -5,6 +5,7 @@ import com.sanigest.messaging.kafka.contract.DomainEvent;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,10 +22,14 @@ import java.util.UUID;
  * consumer deduplicates by
  * {@code eventId}, so a redelivery (at-least-once) never moves the stock twice.
  *
- * <p>It only carries identifiers and quantities: no prices, customers or suppliers.
+ * <p>It carries no sale prices, customers or suppliers. What is bought says what it cost ({@link Line#cost}).
  *
  * @param allowNegative the company let stock go below zero when the document was issued; absent, as in the events from
  *                      before that setting, it is {@code false}
+ * @param documentDate  business date of what moved the goods: that of the part, if there is one. {@code null} in the events
+ *                      from before it existed, like the two that follow
+ * @param partId        credit note, reception or supplier note; {@code null} if it is the document itself
+ * @param partNumber    its visible number, only for traceability
  */
 public record StockMovementEvent(
     UUID eventId,
@@ -35,7 +40,10 @@ public record StockMovementEvent(
     Source source,
     Direction direction,
     List<Line> lines,
-    Boolean allowNegative
+    Boolean allowNegative,
+    LocalDate documentDate,
+    UUID partId,
+    String partNumber
 ) implements DomainEvent {
 
     public static final String EVENT_TYPE = "inventory.stock.movement";
@@ -44,6 +52,7 @@ public record StockMovementEvent(
     public static final String DEFAULT_TOPIC = "inventory.stock-movements.v1";
     /** Maximum scale of a quantity (that of {@code products.current_stock}). */
     public static final int MAX_SCALE = 4;
+    private static final int MONEY_SCALE = 2;
 
     /** {@code IN} adds stock; {@code OUT} subtracts it. */
     public enum Direction { IN, OUT }
@@ -62,8 +71,10 @@ public record StockMovementEvent(
     /**
      * @param quantity positive; {@link Direction} gives the direction
      * @param warehouseId {@code null}: the company's default warehouse, as in the events from before there were several
+     * @param cost what all of {@code quantity} cost, to the cent: a unit cost would have to be rounded and the parts of a
+     *             document would not add up to it. Only in what a purchase brings in; {@code null}: not known
      */
-    public record Line(UUID productId, BigDecimal quantity, UUID warehouseId) {
+    public record Line(UUID productId, BigDecimal quantity, UUID warehouseId, BigDecimal cost) {
         public Line {
             Objects.requireNonNull(productId, "productId");
             Objects.requireNonNull(quantity, "quantity");
@@ -73,17 +84,26 @@ public record StockMovementEvent(
             if (quantity.stripTrailingZeros().scale() > MAX_SCALE) {
                 throw new IllegalArgumentException("quantity allows at most " + MAX_SCALE + " decimals");
             }
+            if (cost != null && (cost.signum() < 0 || cost.stripTrailingZeros().scale() > MONEY_SCALE)) {
+                throw new IllegalArgumentException("cost must be an amount, not negative");
+            }
         }
 
         public Line(UUID productId, BigDecimal quantity) {
-            this(productId, quantity, null);
+            this(productId, quantity, null, null);
+        }
+
+        public Line(UUID productId, BigDecimal quantity, UUID warehouseId) {
+            this(productId, quantity, warehouseId, null);
         }
 
         private Line plus(Line other) {
             if (!Objects.equals(warehouseId, other.warehouseId)) {
                 throw new IllegalArgumentException("a product cannot move in two warehouses at once");
             }
-            return new Line(productId, quantity.add(other.quantity), warehouseId);
+            // If the cost of a part is not known, neither is that of the whole.
+            return new Line(productId, quantity.add(other.quantity), warehouseId,
+                cost == null || other.cost == null ? null : cost.add(other.cost));
         }
     }
 
@@ -112,7 +132,7 @@ public record StockMovementEvent(
      */
     public static StockMovementEvent of(Instant occurredAt, long companyId, Source source, Direction direction,
             List<Line> lines) {
-        return create(eventIdFor(source), occurredAt, companyId, source, direction, lines);
+        return create(eventIdFor(source), occurredAt, companyId, source, direction, lines, null, null);
     }
 
     /**
@@ -120,25 +140,31 @@ public record StockMovementEvent(
      * traceability, and the {@code eventId} is also derived from {@code partId}.
      */
     public static StockMovementEvent ofPart(Instant occurredAt, long companyId, Source source, UUID partId,
-            Direction direction, List<Line> lines) {
+            String partNumber, Direction direction, List<Line> lines) {
         return create(uuid(nameOf(source) + ":" + Objects.requireNonNull(partId, "partId")), occurredAt, companyId, source,
-            direction, lines);
+            direction, lines, partId, partNumber);
     }
 
     private static StockMovementEvent create(UUID eventId, Instant occurredAt, long companyId, Source source,
-            Direction direction, List<Line> lines) {
+            Direction direction, List<Line> lines, UUID partId, String partNumber) {
         Map<UUID, Line> totals = new LinkedHashMap<>();
         for (Line line : lines) {
             totals.merge(line.productId(), line, Line::plus);
         }
         return new StockMovementEvent(eventId, EVENT_TYPE, EVENT_VERSION, occurredAt, companyId, source,
-            direction, List.copyOf(totals.values()), false);
+            direction, List.copyOf(totals.values()), false, null, partId, partNumber);
     }
 
     /** The same movement with the company's setting. It only matters going out. */
     public StockMovementEvent allowingNegative(boolean allowed) {
         return new StockMovementEvent(eventId, eventType, eventVersion, occurredAt, companyId, source, direction, lines,
-            allowed);
+            allowed, documentDate, partId, partNumber);
+    }
+
+    /** The same movement with the business date of its document. */
+    public StockMovementEvent datedOn(LocalDate date) {
+        return new StockMovementEvent(eventId, eventType, eventVersion, occurredAt, companyId, source, direction, lines,
+            allowNegative, date, partId, partNumber);
     }
 
     /** Stable identifier of a document's movement: the same document always produces the same id. */
