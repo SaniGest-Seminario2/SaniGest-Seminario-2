@@ -72,20 +72,36 @@
 }
 .navGroup {
   display: grid;
-  gap: 2px;
+}
+/* From a height of 0 to that of its content, which CSS can only animate as a row of a grid. */
+.navFold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 0.22s ease, opacity 0.22s ease, visibility 0.22s;
+}
+.navFoldOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+.navClip {
+  min-height: 0;
+  overflow: hidden;
 }
 /* The modules of an open section, tied to it by a line under its icon. */
 .navItems {
   display: grid;
   gap: 2px;
-  margin: 2px 0 6px 21px;
+  margin: 4px 0 6px 21px;
   padding-left: 8px;
   border-left: 1px solid var(--color-borde-sidebar);
 }
 .navChevron {
   margin-left: auto;
   font-size: 11px;
-  transition: transform 0.15s;
+  transition: transform 0.22s ease;
 }
 .navChevronOpen { transform: rotate(180deg); }
 .navLink {
@@ -439,7 +455,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sidebar {
+  .sidebar,
+  .navFold,
+  .navChevron {
     transition: none;
   }
 }

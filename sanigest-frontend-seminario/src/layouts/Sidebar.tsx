@@ -78,12 +78,17 @@ function ModuleGroup({ title, open, current, onToggle, children }: ModuleGroupPr
   return (
     <div className={styles.navGroup}>
       <button type="button" className={current && !open ? `${styles.navLink} ${styles.active}` : styles.navLink} aria-expanded={open}
-        aria-controls={open ? id : undefined} onClick={onToggle}>
+        aria-controls={id} onClick={onToggle}>
         <span className={styles.navIcon}>{GROUP_ICONS[title] && <Icon icon={GROUP_ICONS[title]} />}</span>
         {title}
         <Icon icon={faChevronDown} className={open ? `${styles.navChevron} ${styles.navChevronOpen}` : styles.navChevron} />
       </button>
-      {open && <div id={id} role="group" aria-label={title} className={styles.navItems}>{children}</div>}
+      {/* Closed it stays in the page, so that its height can change little by little, but nobody reaches it. */}
+      <div className={open ? `${styles.navFold} ${styles.navFoldOpen}` : styles.navFold} aria-hidden={!open} inert={!open}>
+        <div className={styles.navClip}>
+          <div id={id} role="group" aria-label={title} className={styles.navItems}>{children}</div>
+        </div>
+      </div>
     </div>
   )
 }
