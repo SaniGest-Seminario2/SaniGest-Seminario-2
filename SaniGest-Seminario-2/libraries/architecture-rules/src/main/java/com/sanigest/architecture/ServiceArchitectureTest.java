@@ -32,6 +32,16 @@ public abstract class ServiceArchitectureTest {
     }
 
     @Test
+    void onlyRepositoriesAccessTheDatabase() {
+        ArchitectureRules.persistenceStaysInRepositories(base).check(production);
+    }
+
+    @Test
+    void onlyServicesUseRepositories() {
+        ArchitectureRules.repositoriesAreUsedByServices(base).check(production);
+    }
+
+    @Test
     void grpcSignaturesHaveNoEntities() {
         ArchitectureRules.grpcSignaturesHaveNoEntities(base).check(production);
     }

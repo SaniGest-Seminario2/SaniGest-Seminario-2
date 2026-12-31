@@ -21,7 +21,7 @@ public class ElectronicInvoicingConfig {
             ElectronicSimulation simulation, Clock clock) {
         return switch (provider) {
             case "none" -> new ElectronicInvoicing(null);
-            case "simulated" -> new ElectronicInvoicing(new SimulatedElectronicInvoiceProvider(simulation, clock));
+            case "simulated" -> new ElectronicInvoicing(new SimulatedElectronicInvoiceProvider(simulation::get, clock));
             default -> throw new IllegalStateException("Unknown billing.electronic.provider: " + provider);
         };
     }

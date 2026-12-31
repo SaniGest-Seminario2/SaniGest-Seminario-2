@@ -21,13 +21,12 @@ import com.sanigest.billing.policy.CashPolicy;
 import com.sanigest.billing.repository.CashCollectionRepository;
 import com.sanigest.billing.repository.CashNumberSequence;
 import com.sanigest.billing.repository.CashSessionRepository;
+import com.sanigest.billing.repository.CashSessionSpecifications;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentNumberSequence;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
-
-import jakarta.persistence.criteria.Predicate;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -44,7 +43,6 @@ import java.util.function.Function;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -148,20 +146,7 @@ public class CashSessionService {
     /** By descending opening; stable order. */
     @Transactional(readOnly = true)
     public <T> PageResult<T> list(CashSessionQuery query, Function<CashSession, T> mapper) {
-        Specification<CashSession> spec = (root, q, cb) -> {
-            var predicates = new ArrayList<Predicate>();
-            predicates.add(cb.equal(root.get("companyId"), query.companyId()));
-            if (query.status() != null) predicates.add(cb.equal(root.get("status"), query.status()));
-            if (query.cashierId() != null) predicates.add(cb.equal(root.get("cashierId"), query.cashierId()));
-            if (query.from() != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("openedAt"), query.from().atStartOfDay(ZONE).toInstant()));
-            }
-            if (query.to() != null) {
-                predicates.add(cb.lessThan(root.get("openedAt"), query.to().plusDays(1).atStartOfDay(ZONE).toInstant()));
-            }
-            return cb.and(predicates.toArray(Predicate[]::new));
-        };
-        var page = sessions.findAll(spec, PageRequest.of(query.page(), query.size(),
+        var page = sessions.findAll(CashSessionSpecifications.matching(query), PageRequest.of(query.page(), query.size(),
             Sort.by(Sort.Order.desc("openedAt"), Sort.Order.desc("number"), Sort.Order.asc("id"))));
         return PageResult.of(page, mapper);
     }

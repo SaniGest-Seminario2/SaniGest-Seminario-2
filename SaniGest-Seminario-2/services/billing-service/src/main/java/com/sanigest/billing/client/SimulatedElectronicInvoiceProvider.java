@@ -5,12 +5,12 @@ import com.sanigest.billing.dtos.ElectronicInvoiceResult;
 import com.sanigest.billing.entity.VoidedRange;
 import com.sanigest.billing.enums.ElectronicStatus;
 import com.sanigest.billing.enums.SimulatedResult;
-import com.sanigest.billing.repository.ElectronicSimulation;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.UUID;
+import java.util.function.LongFunction;
 
 /**
  * Simulated provider (development only): it neither signs nor sends anything. It answers what the company chose
@@ -23,11 +23,12 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
     static final String VOID_REJECTED = "El rango no está autorizado para la empresa";
     static final String CONDITIONAL = "El correo del comprador no tiene un formato válido";
 
-    private final ElectronicSimulation simulation;
+    /** The answer each company chose. */
+    private final LongFunction<SimulatedResult> chosen;
     private final Clock clock;
 
-    public SimulatedElectronicInvoiceProvider(ElectronicSimulation simulation, Clock clock) {
-        this.simulation = simulation;
+    public SimulatedElectronicInvoiceProvider(LongFunction<SimulatedResult> chosen, Clock clock) {
+        this.chosen = chosen;
         this.clock = clock;
     }
 
@@ -72,7 +73,7 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
     }
 
     private SimulatedResult resultFor(long companyId) {
-        var result = simulation.get(companyId);
+        var result = chosen.apply(companyId);
         if (result == SimulatedResult.UNAVAILABLE) {
             throw new ElectronicProviderUnavailableException("Simulated DGII without a response");
         }

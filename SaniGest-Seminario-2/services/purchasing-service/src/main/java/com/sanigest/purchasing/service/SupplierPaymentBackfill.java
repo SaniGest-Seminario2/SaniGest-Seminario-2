@@ -1,7 +1,8 @@
-package com.sanigest.purchasing.messaging;
+package com.sanigest.purchasing.service;
 
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
 import com.sanigest.purchasing.entity.Purchase;
+import com.sanigest.purchasing.messaging.SupplierPaymentOutbox;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 

@@ -1,5 +1,6 @@
-package com.sanigest.catalog.messaging;
+package com.sanigest.catalog.service;
 
+import com.sanigest.catalog.messaging.ProductCostOutbox;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.contract.inventory.event.ProductCostEvent;
 

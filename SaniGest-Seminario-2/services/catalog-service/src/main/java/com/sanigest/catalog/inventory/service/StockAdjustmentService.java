@@ -10,8 +10,10 @@ import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
 import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
+import com.sanigest.catalog.inventory.repository.StockAdjustments;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.inventory.repository.StockLots;
+import com.sanigest.catalog.inventory.repository.StockReservations;
 import com.sanigest.catalog.inventory.repository.StockSerials;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.errors.ErrorCode;
@@ -20,7 +22,6 @@ import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
-import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -29,12 +30,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,7 +66,8 @@ public class StockAdjustmentService {
     static final String SERIAL_ONE_UNIT = "serialOneUnit";
     static final String SERIAL_IN_STOCK = "serialInStock";
 
-    private final JdbcClient jdbc;
+    private final StockAdjustments adjustments;
+    private final StockReservations reservations;
     private final ProductRepository products;
     private final StockLedger ledger;
     private final StockLevels levels;
@@ -76,9 +76,10 @@ public class StockAdjustmentService {
     private final WarehouseService warehouses;
     private final StockValueOutbox valued;
 
-    public StockAdjustmentService(JdbcClient jdbc, ProductRepository products, StockLedger ledger, StockLevels levels,
-            StockLots lots, StockSerials serials, WarehouseService warehouses, StockValueOutbox valued) {
-        this.jdbc = jdbc;
+    public StockAdjustmentService(StockAdjustments adjustments, StockReservations reservations, ProductRepository products,
+            StockLedger ledger, StockLevels levels, StockLots lots, StockSerials serials, WarehouseService warehouses, StockValueOutbox valued) {
+        this.adjustments = adjustments;
+        this.reservations = reservations;
         this.products = products;
         this.ledger = ledger;
         this.levels = levels;
@@ -94,7 +95,7 @@ public class StockAdjustmentService {
         long companyId = command.companyId();
         // A company's adjustments go one at a time: two submissions with the same key do not cross.
         products.lock("stock-adjustment-" + companyId);
-        var existing = find(companyId, command.idempotencyKey());
+        var existing = adjustments.find(companyId, command.idempotencyKey());
         if (existing.isPresent()) {
             return existing.get();
         }
@@ -132,28 +133,11 @@ public class StockAdjustmentService {
     private StockAdjustment record(AdjustStockCommand command, UUID warehouseId, UUID actorId, Instant now) {
         long companyId = command.companyId();
         UUID id = UUID.randomUUID();
-        String number = nextNumber(companyId);
-        jdbc.sql("""
-                INSERT INTO stock_adjustments (id, company_id, warehouse_id, number, reason, notes, idempotency_key,
-                                               created_by, created_at)
-                VALUES (:id, :companyId, :warehouseId, :number, :reason, :notes, :key, :actor, :now)
-                """)
-            .param("id", id).param("companyId", companyId).param("warehouseId", warehouseId)
-            .param("number", number)
-            .param("reason", command.reason().name())
-            .param("notes", command.notes(), Types.VARCHAR)
-            .param("key", command.idempotencyKey()).param("actor", actorId).param("now", utc(now))
-            .update();
+        String number = adjustments.nextNumber(companyId);
+        adjustments.insert(id, number, warehouseId, command, actorId, utc(now));
         var posted = new ArrayList<PostedMovement>();
         for (var line : command.lines()) {
-            jdbc.sql("""
-                    INSERT INTO stock_adjustment_lines (adjustment_id, product_id, lot, expires_on, expected_stock, counted_stock)
-                    VALUES (:id, :productId, :lot, :expiresOn, :expected, :counted)
-                    """)
-                .param("lot", line.lot()).param("expiresOn", line.expiresOn(), Types.DATE)
-                .param("id", id).param("productId", line.productId())
-                .param("expected", line.expected()).param("counted", line.counted())
-                .update();
+            adjustments.addLine(id, line);
             if (!line.lot().equals(LotQuantity.NONE)) lots.define(line.productId(), line.lot(), line.expiresOn());
             BigDecimal difference = line.counted().subtract(line.expected());
             if (difference.signum() == 0) continue;
@@ -187,7 +171,7 @@ public class StockAdjustmentService {
                 errors.reject("lines[" + i + "].lot", wrongLot);
             } else if (stock.compareTo(line.expected()) != 0) {
                 errors.reject(StockAdjustmentPolicy.field(i), "stockChanged(stock=" + stock.stripTrailingZeros().toPlainString() + ")");
-            } else if (hasPendingSale(line.productId(), warehouseId, now)) {
+            } else if (reservations.anyActive(line.productId(), warehouseId, utc(now))) {
                 errors.reject(StockAdjustmentPolicy.field(i), PENDING_SALE);
             } else if (serials.tracks(line.productId())) {
                 checkSerial(line, i, errors);
@@ -220,39 +204,6 @@ public class StockAdjustmentService {
         } else if (known && line.counted().compareTo(line.expected()) > 0 && serials.inStock(line.productId(), line.lot())) {
             errors.reject("lines[" + i + "].lot", SERIAL_IN_STOCK);
         }
-    }
-
-    private boolean hasPendingSale(UUID productId, UUID warehouseId, Instant now) {
-        return jdbc.sql("""
-                SELECT EXISTS (SELECT 1 FROM stock_reservations
-                               WHERE product_id = :id AND warehouse_id = :warehouseId AND expires_at > :now)
-                """)
-            .param("id", productId).param("warehouseId", warehouseId).param("now", utc(now)).query(Boolean.class).single();
-    }
-
-    private Optional<StockAdjustment> find(long companyId, UUID idempotencyKey) {
-        return jdbc.sql("""
-                SELECT a.id, a.number, a.created_at, count(DISTINCT l.product_id) AS counted,
-                       count(DISTINCT l.product_id) FILTER (WHERE l.counted_stock <> l.expected_stock) AS changed
-                FROM stock_adjustments a JOIN stock_adjustment_lines l ON l.adjustment_id = a.id
-                WHERE a.company_id = :companyId AND a.idempotency_key = :key
-                GROUP BY a.id
-                """)
-            .param("companyId", companyId).param("key", idempotencyKey)
-            .query((rs, row) -> new StockAdjustment(rs.getObject("id", UUID.class), rs.getString("number"),
-                rs.getInt("counted"), rs.getInt("changed"), rs.getObject("created_at", OffsetDateTime.class).toInstant()))
-            .optional();
-    }
-
-    /** {@code AJU-000001}. If the transaction is rolled back, the number is not consumed. */
-    private String nextNumber(long companyId) {
-        long value = jdbc.sql("""
-                INSERT INTO stock_adjustment_sequences (company_id, last_value) VALUES (:companyId, 1)
-                ON CONFLICT (company_id) DO UPDATE SET last_value = stock_adjustment_sequences.last_value + 1
-                RETURNING last_value
-                """)
-            .param("companyId", companyId).query(Long.class).single();
-        return "AJU-" + String.format("%06d", value);
     }
 
     private static OffsetDateTime utc(Instant instant) {

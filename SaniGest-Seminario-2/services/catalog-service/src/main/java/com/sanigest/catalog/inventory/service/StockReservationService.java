@@ -7,7 +7,9 @@ import com.sanigest.catalog.inventory.dtos.StockShortage;
 import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.policy.LotAllocation;
 import com.sanigest.catalog.inventory.repository.StockLevels;
+import com.sanigest.catalog.inventory.repository.ProcessedStockMovements;
 import com.sanigest.catalog.inventory.repository.StockLots;
+import com.sanigest.catalog.inventory.repository.StockReservations;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -20,7 +22,6 @@ import java.util.TreeMap;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,15 +42,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StockReservationService {
 
-    private final JdbcClient jdbc;
+    private final StockReservations reservations;
+    private final ProcessedStockMovements processed;
     private final StockLevels levels;
     private final StockLots lots;
     private final WarehouseService warehouses;
     private final Duration ttl;
 
-    public StockReservationService(JdbcClient jdbc, StockLevels levels, StockLots lots, WarehouseService warehouses,
+    public StockReservationService(StockReservations reservations, ProcessedStockMovements processed, StockLevels levels,
+            StockLots lots, WarehouseService warehouses,
             @Value("${catalog.stock-reservation.ttl:24h}") Duration ttl) {
-        this.jdbc = jdbc;
+        this.reservations = reservations;
+        this.processed = processed;
         this.levels = levels;
         this.lots = lots;
         this.warehouses = warehouses;
@@ -71,15 +75,14 @@ public class StockReservationService {
             levels.lock(reservation.companyId(), productId, warehouseId).ifPresent(stock -> stocks.put(productId, stock)));
 
         // With the products locked: a late retry does not set aside again what its movement already deducted.
-        if (alreadyApplied(reservation.id())) {
+        if (processed.contains(reservation.id())) {
             return List.of();
         }
-        release(reservation.companyId(), reservation.id());
+        reservations.delete(reservation.companyId(), reservation.id());
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         var shortages = new ArrayList<StockShortage>();
         stocks.forEach((productId, stock) -> {
-            jdbc.sql("DELETE FROM stock_reservations WHERE product_id = :id AND expires_at <= :now")
-                .param("id", productId).param("now", now).update();
+            reservations.deleteExpired(productId, now);
             boolean byLot = lots.tracks(productId);
             var chosen = byLot ? shortLots(reservation, productId, warehouseId, now) : List.<StockShortage>of();
             shortages.addAll(chosen);
@@ -118,18 +121,7 @@ public class StockReservationService {
         var chosen = lots.tracks(productId)
             ? LotAllocation.sellable(quantity, reservation.lotsOf(productId), lots.in(productId, warehouseId, now),
                 BusinessDay.of(now.toInstant())) : List.<LotQuantity>of();
-        jdbc.sql("""
-                INSERT INTO stock_reservations (reservation_id, company_id, product_id, warehouse_id, quantity,
-                                                expires_at)
-                VALUES (:id, :companyId, :productId, :warehouseId, :quantity, :expiresAt)
-                """)
-            .param("id", reservation.id())
-            .param("companyId", reservation.companyId())
-            .param("productId", productId)
-            .param("warehouseId", warehouseId)
-            .param("quantity", quantity)
-            .param("expiresAt", now.plus(ttl))
-            .update();
+        reservations.insert(reservation.id(), reservation.companyId(), productId, warehouseId, quantity, now.plus(ttl));
         lots.reserve(reservation.id(), productId, chosen);
     }
 
@@ -141,26 +133,12 @@ public class StockReservationService {
         if (lots.tracks(productId)) {
             return LotAllocation.available(lots.in(productId, warehouseId, now), BusinessDay.of(now.toInstant()));
         }
-        return onHand.subtract(reserved(productId, warehouseId, now)).max(BigDecimal.ZERO);
-    }
-
-    private BigDecimal reserved(UUID productId, UUID warehouseId, OffsetDateTime now) {
-        return jdbc.sql("""
-                SELECT COALESCE(SUM(quantity), 0) FROM stock_reservations
-                WHERE product_id = :id AND warehouse_id = :warehouseId AND expires_at > :now
-                """)
-            .param("id", productId).param("warehouseId", warehouseId).param("now", now).query(BigDecimal.class).single();
+        return onHand.subtract(reservations.reserved(productId, warehouseId, now)).max(BigDecimal.ZERO);
     }
 
     /** Idempotent: releasing a reservation that does not exist does nothing. */
     @Transactional
     public void release(long companyId, UUID reservationId) {
-        jdbc.sql("DELETE FROM stock_reservations WHERE reservation_id = :id AND company_id = :companyId")
-            .param("id", reservationId).param("companyId", companyId).update();
-    }
-
-    private boolean alreadyApplied(UUID eventId) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM processed_stock_movements WHERE event_id = :id)")
-            .param("id", eventId).query(Boolean.class).single();
+        reservations.delete(companyId, reservationId);
     }
 }

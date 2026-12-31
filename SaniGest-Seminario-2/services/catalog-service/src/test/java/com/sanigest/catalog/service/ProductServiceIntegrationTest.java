@@ -49,7 +49,7 @@ class ProductServiceIntegrationTest {
 
     @Autowired private ProductService service;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private com.sanigest.catalog.messaging.ProductCostBackfill backfill;
+    @Autowired private ProductCostBackfill backfill;
 
     @BeforeEach
     void clean() {

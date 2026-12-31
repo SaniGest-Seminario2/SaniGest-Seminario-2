@@ -1,6 +1,7 @@
 package com.sanigest.company.service;
 
-import java.sql.Timestamp;
+import com.sanigest.company.repository.CompanyActivityRepository;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -10,7 +11,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
@@ -24,12 +24,12 @@ public class CompanyActivity {
     static final Duration INTERVAL = Duration.ofMinutes(10);
     private static final Logger log = LoggerFactory.getLogger(CompanyActivity.class);
 
-    private final JdbcClient jdbc;
+    private final CompanyActivityRepository repository;
     private final Clock clock;
     private final Map<Long, Instant> written = new ConcurrentHashMap<>();
 
-    public CompanyActivity(JdbcClient jdbc, Clock clock) {
-        this.jdbc = jdbc;
+    public CompanyActivity(CompanyActivityRepository repository, Clock clock) {
+        this.repository = repository;
         this.clock = clock;
     }
 
@@ -41,9 +41,7 @@ public class CompanyActivity {
         }
         written.put(companyId, now);
         try {
-            jdbc.sql("INSERT INTO company_activity (company_id, last_used_at) VALUES (:companyId, :now) "
-                    + "ON CONFLICT (company_id) DO UPDATE SET last_used_at = GREATEST(company_activity.last_used_at, :now)")
-                .param("companyId", companyId).param("now", Timestamp.from(now)).update();
+            repository.used(companyId, now);
         } catch (DataAccessException e) {
             log.warn("Could not record the activity: companyId={}, type={}", companyId, e.getClass().getSimpleName());
         }

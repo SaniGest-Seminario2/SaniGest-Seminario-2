@@ -15,7 +15,6 @@ import com.sanigest.purchasing.enums.PaymentCondition;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
-import com.sanigest.purchasing.messaging.SupplierPaymentBackfill;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;

@@ -25,7 +25,8 @@ class ArchitectureRulesTest {
         var classes = new ClassFileImporter().importPackages(TIDY);
 
         var failures = Stream.concat(
-            Stream.of(ArchitectureRules.policiesArePure(TIDY), ArchitectureRules.grpcSignaturesHaveNoEntities(TIDY),
+            Stream.of(ArchitectureRules.policiesArePure(TIDY), ArchitectureRules.persistenceStaysInRepositories(TIDY),
+                ArchitectureRules.repositoriesAreUsedByServices(TIDY), ArchitectureRules.grpcSignaturesHaveNoEntities(TIDY),
                 ArchitectureRules.controllersAreIndependent(TIDY), ArchitectureRules.facadesDoNotOpenTransactions(TIDY)),
             ArchitectureRules.internalContextsAreUsedThroughTheirInterface(TIDY).stream())
             .flatMap(rule -> rule.evaluate(classes).getFailureReport().getDetails().stream()).toList();
@@ -37,6 +38,18 @@ class ArchitectureRulesTest {
     @ValueSource(strings = {"RepositoryPolicy", "ClientPolicy", "SpringPolicy", "JpaPolicy"})
     void aPolicyWithAccessToDataOrSpringFails(String policy) {
         assertReported(ArchitectureRules.policiesArePure(UNTIDY), policy);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SqlService", "JpaService"})
+    void aServiceThatQueriesTheDatabaseFails(String service) {
+        assertReported(ArchitectureRules.persistenceStaysInRepositories(UNTIDY), service);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"RepositoryGrpcService", "RepositoryConsumer"})
+    void anEntryPointThatSkipsTheServiceFails(String entryPoint) {
+        assertReported(ArchitectureRules.repositoriesAreUsedByServices(UNTIDY), entryPoint);
     }
 
     @ParameterizedTest

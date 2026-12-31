@@ -9,9 +9,11 @@ import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
 import com.sanigest.catalog.inventory.policy.BusinessDay;
+import com.sanigest.catalog.inventory.repository.ProcessedStockMovements;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.inventory.repository.StockLots;
+import com.sanigest.catalog.inventory.repository.StockReservations;
 import com.sanigest.catalog.inventory.repository.Warehouses;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.catalog.service.ProductService;
@@ -34,7 +36,6 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,7 +71,8 @@ public class StockMovementService {
 
     public enum Result { APPLIED, DUPLICATE }
 
-    private final JdbcClient jdbc;
+    private final ProcessedStockMovements processed;
+    private final StockReservations reservations;
     private final StockHistory history;
     private final StockLevels levels;
     private final StockLots lots;
@@ -81,14 +83,17 @@ public class StockMovementService {
     private final Clock clock;
 
     @Autowired
-    public StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, StockLots lots, StockLedger ledger,
+    public StockMovementService(ProcessedStockMovements processed, StockReservations reservations, StockHistory history,
+            StockLevels levels, StockLots lots, StockLedger ledger,
             Warehouses warehouses, ProductRepository products, StockValueOutbox valued) {
-        this(jdbc, history, levels, lots, ledger, warehouses, products, valued, Clock.systemUTC());
+        this(processed, reservations, history, levels, lots, ledger, warehouses, products, valued, Clock.systemUTC());
     }
 
-    StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, StockLots lots, StockLedger ledger,
+    StockMovementService(ProcessedStockMovements processed, StockReservations reservations, StockHistory history,
+            StockLevels levels, StockLots lots, StockLedger ledger,
             Warehouses warehouses, ProductRepository products, StockValueOutbox valued, Clock clock) {
-        this.jdbc = jdbc;
+        this.processed = processed;
+        this.reservations = reservations;
         this.history = history;
         this.levels = levels;
         this.lots = lots;
@@ -102,20 +107,7 @@ public class StockMovementService {
     @Transactional
     public Result apply(StockMovementEvent event) {
         OffsetDateTime now = OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC);
-        boolean first = jdbc.sql("""
-                INSERT INTO processed_stock_movements (event_id, company_id, source_type, source_id, direction,
-                                                       applied_lines, skipped_lines, clamped_lines, processed_at)
-                VALUES (:id, :companyId, :sourceType, :sourceId, :direction, 0, 0, 0, :now)
-                ON CONFLICT (event_id) DO NOTHING
-                """)
-            .param("id", event.eventId())
-            .param("companyId", event.companyId())
-            .param("sourceType", event.source().type().name())
-            .param("sourceId", event.source().documentId())
-            .param("direction", event.direction().name())
-            .param("now", now)
-            .update() == 1;
-        if (!first) {
+        if (!processed.register(event, now)) {
             return Result.DUPLICATE;
         }
         UUID defaultWarehouse = warehouses.defaultOf(event.companyId());
@@ -138,16 +130,8 @@ public class StockMovementService {
         }
         valued.recorded(posted);
         // The units going out are already deducted: their reservation stops counting in the same transaction.
-        jdbc.sql("DELETE FROM stock_reservations WHERE reservation_id = :id AND company_id = :companyId")
-            .param("id", event.eventId()).param("companyId", event.companyId()).update();
-        jdbc.sql("""
-                UPDATE processed_stock_movements
-                SET applied_lines = :applied, skipped_lines = :skipped, clamped_lines = :clamped
-                WHERE event_id = :id
-                """)
-            .param("applied", posted.size()).param("skipped", skipped).param("clamped", clamped)
-            .param("id", event.eventId())
-            .update();
+        reservations.delete(event.companyId(), event.eventId());
+        processed.complete(event.eventId(), posted.size(), skipped, clamped);
         if (clamped > 0) {
             log.warn("Movement {} ({} {}): {} products with more units going out than in stock; not left below zero",
                 event.eventId(), event.source().type(), event.source().documentId(), clamped);
@@ -207,17 +191,7 @@ public class StockMovementService {
     /** Stores an invalid message for review. Repeating it for the same coordinates does nothing. */
     @Transactional
     public void quarantine(String topic, int partition, long offset, String eventId, String reason) {
-        jdbc.sql("""
-                INSERT INTO rejected_stock_messages (topic, partition_no, kafka_offset, event_id, reason, received_at)
-                VALUES (:topic, :partition, :offset, :eventId, :reason, :now)
-                ON CONFLICT DO NOTHING
-                """)
-            .param("topic", topic)
-            .param("partition", partition)
-            .param("offset", offset)
-            .param("eventId", eventId == null || eventId.length() > 100 ? null : eventId)
-            .param("reason", reason.length() > 200 ? reason.substring(0, 200) : reason)
-            .param("now", OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC))
-            .update();
+        processed.reject(topic, partition, offset, eventId, reason,
+            OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC));
     }
 }

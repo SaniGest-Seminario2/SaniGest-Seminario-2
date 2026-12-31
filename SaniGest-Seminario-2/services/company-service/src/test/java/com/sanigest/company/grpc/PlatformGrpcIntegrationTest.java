@@ -68,7 +68,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @DataJpaTest(properties = "company.subscription.gateway=simulated")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({PlatformPanel.class, PlatformRepository.class, CompanyActivity.class, SubscriptionConfig.class,
+@Import({PlatformPanel.class, PlatformRepository.class, CompanyActivity.class,
+    com.sanigest.company.repository.CompanyActivityRepository.class, SubscriptionConfig.class,
     SubscriptionService.class, SubscriptionBilling.class, SubscriptionAccess.class, SimulatedPaymentGateway.class,
     CompanyService.class, CompanyAuthorizationService.class, AuditTrail.class, SubscriptionNotices.class,
     OutboxEventService.class, com.sanigest.company.mappers.OutboxPayloadSerializer.class,

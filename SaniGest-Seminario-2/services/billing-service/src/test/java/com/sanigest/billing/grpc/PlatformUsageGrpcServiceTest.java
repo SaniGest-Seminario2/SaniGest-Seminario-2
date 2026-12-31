@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.sanigest.billing.client.CurrentUserResolver;
 import com.sanigest.billing.repository.InvoiceQuota;
+import com.sanigest.billing.service.PlatformUsageFacade;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesRequest;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesResponse;
 import com.sanigest.errors.CommonErrors;
@@ -44,7 +45,7 @@ class PlatformUsageGrpcServiceTest {
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), ServerInterceptors.intercept(
-            new PlatformUsageGrpcService(quota, currentUser), new GrpcAuthenticationInterceptor(token -> {
+            new PlatformUsageGrpcService(new PlatformUsageFacade(quota, currentUser)), new GrpcAuthenticationInterceptor(token -> {
                 var jwt = Jwt.withTokenValue(token).header("alg", "RS256").subject("s").issuer("http://keycloak.test");
                 if (token.startsWith("admin")) jwt.claim("realm_access", Map.of("roles", List.of("PLATFORM_ADMIN")));
                 if (token.endsWith("otp")) jwt.claim("amr", List.of("otp"));

@@ -44,6 +44,28 @@ public final class ArchitectureRules {
             .allowEmptyShould(true);
     }
 
+    /**
+     * SQL, JPA and criteria queries. {@code entity} is mapped with JPA and {@code config} wires it. Not included:
+     * {@code org.springframework.dao}, the exceptions a service translates, and the paging of {@code org.springframework.data.domain}.
+     */
+    public static ArchRule persistenceStaysInRepositories(String base) {
+        return noClasses().that().resideInAPackage(base + "..")
+            .and().resideOutsideOfPackages(base + "..repository..", base + "..entity..", base + "..config..")
+            .should().dependOnClassesThat().resideInAnyPackage("java.sql..", "javax.sql..", "org.springframework.jdbc..",
+                "org.springframework.orm..", "org.springframework.data.jpa..", "jakarta.persistence..")
+            .because("only 'repository' knows how the data is stored: a service asks it for what it needs")
+            .allowEmptyShould(true);
+    }
+
+    /** What comes in (gRPC, HTTP, Kafka), what goes out ({@code client}) and what only transforms or carries data. */
+    public static ArchRule repositoriesAreUsedByServices(String base) {
+        return noClasses().that().resideInAnyPackage(Stream.of("grpc", "controllers", "messaging", "client", "mappers", "utils",
+                "dtos", "enums", "entity").map(layer -> base + ".." + layer + "..").toArray(String[]::new))
+            .should().dependOnClassesThat().resideInAPackage(base + "..repository..")
+            .because("the use case belongs to a service, which opens the transaction and applies the rules")
+            .allowEmptyShould(true);
+    }
+
     /** Private methods too: the conversion belongs to 'mappers'. */
     public static ArchRule grpcSignaturesHaveNoEntities(String base) {
         return codeUnits().that().areDeclaredInClassesThat().resideInAPackage(base + "..grpc..")

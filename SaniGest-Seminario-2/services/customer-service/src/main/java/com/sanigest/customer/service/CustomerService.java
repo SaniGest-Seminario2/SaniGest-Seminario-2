@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -121,6 +122,12 @@ public class CustomerService {
         } catch (DataIntegrityViolationException e) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
         }
+    }
+
+    /** Where to send a customer's payment reminders; empty if it does not exist or has no email. */
+    @Transactional(readOnly = true)
+    public Optional<String> reminderEmail(long companyId, UUID customerId) {
+        return repository.findByCompanyIdAndId(companyId, customerId).map(Customer::getEmail);
     }
 
     @Transactional(readOnly = true)
