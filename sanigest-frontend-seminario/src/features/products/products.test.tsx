@@ -71,7 +71,7 @@ async function callApi(method: string, path: string, body?: Json): Promise<Json>
   expect(response.ok).toBe(true)
   return (await response.json() as { data: Json }).data
 }
-const READ_ONLY = ['id', 'companyId', 'finalPrice', 'grossProfit', 'grossMargin', 'currentStock', 'stockStatus', 'stockValue',
+const READ_ONLY = ['id', 'companyId', 'finalPrice', 'grossProfit', 'grossMargin', 'currentStock', 'inTransit', 'stockStatus', 'stockValue',
   'mainSupplierName', 'createdBy', 'createdAt', 'updatedAt']
 async function editElsewhere(path: string, changes: Json) {
   const detail = await callApi('GET', path)
