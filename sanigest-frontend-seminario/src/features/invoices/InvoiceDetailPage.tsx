@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { useWarehouses } from '@/features/inventory/model/useWarehouses'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { quotePath } from '@/features/quotes/model/types'
@@ -35,6 +36,7 @@ import styles from './InvoiceDetailPage.module.css'
 
 const t = translator('invoices')
 const common = translator('common')
+const inventory = translator('inventory')
 
 
 export function InvoiceDetailRoute() {
@@ -85,6 +87,7 @@ function InvoiceCard({ invoice: i, listPath, backLabel }: { invoice: InvoiceDeta
   const navigate = useNavigate()
   const { canUpdate, canResend, canCredit, createBlockedReason } = useInvoicesAccess()
   const paymentItems = useCashPaymentItems(i, doc)
+  const { several, nameOf } = useWarehouses(i.companyId)
   const from: FromList = { from: listPath }
   const isDraft = i.status === 'DRAFT'
   const credited = toCents(i.credited) > 0n
@@ -122,6 +125,8 @@ function InvoiceCard({ invoice: i, listPath, backLabel }: { invoice: InvoiceDeta
           ...(i.recurringInvoiceId ? [{ label: doc('origin'), value: <Link to={recurringPath(i.recurringInvoiceId)}>{doc('recurringInvoice')}</Link> }] : []),
           { label: doc('remarks'), value: i.notes },
         ]} />
+        {/* For whoever works with it, not for the customer: it is not printed. */}
+        {several && i.warehouseId && <p className={styles.screenOnly}>{inventory('goodsFrom')}: {nameOf(i.warehouseId)}</p>}
         <DocumentLines lines={i.lines} />
         <DocumentTotals lines={i.lines} totals={i.totals} taxes={i.taxes} totalLabel={doc('invoiceTotal')} />
         {credited && <div className={styles.screenOnly}><CreditNotesSection invoice={i} /></div>}

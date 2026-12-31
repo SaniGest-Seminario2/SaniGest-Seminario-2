@@ -4,6 +4,8 @@ import {
   Controller, FormProvider, useForm, useWatch, type Control, type Resolver, type UseFormSetError, type UseFormSetValue,
 } from 'react-hook-form'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
+import { useWarehouses } from '@/features/inventory/model/useWarehouses'
+import { WarehouseField } from '@/features/inventory/WarehouseField'
 import { useLazyGetCustomerQuery } from '@/features/customers/api/customersApi'
 import { CustomerPicker, type PickedCustomer } from '@/features/customers/CustomerPicker'
 import { AddedTaxesFields } from '@/features/shared-ledger/AddedTaxesFields'
@@ -43,6 +45,7 @@ import { PRELIMINARY_NOTE, SERVER_TOTALS_NOTE, ADDED_TAXES_LABEL, NO_TAX_ID_HINT
 const t = translator('invoices')
 const common = translator('common')
 const doc = translator('documents')
+const inventory = translator('inventory')
 
 export type InvoiceSubmit = { values: InvoiceFormOutput; status: InvoiceStatus }
 
@@ -83,6 +86,8 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
   const watchedLines = useWatch({ control, name: 'lines' })
   const watchedTaxes = useWatch({ control, name: 'taxes' })
   const [stocks, setStocks] = useState<StockByProduct>({})
+  const warehouseId = useWatch({ control, name: 'warehouseId' })
+  const { several, defaultId } = useWarehouses(companyId)
 
   /**
    * Issuing requires stock for the sum of each product's lines. It is reported on the field before submitting; the
@@ -200,10 +205,13 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
             <CashPaymentFields control={control as unknown as Control<CashPaymentValues>}
               setValue={setValue as unknown as UseFormSetValue<CashPaymentValues>} />
           )}
+          <Controller control={control} name="warehouseId" render={({ field }) => (
+            <WarehouseField companyId={companyId} label={inventory('goodsFrom')} value={field.value} onChange={field.onChange} error={errors.warehouseId?.message} />
+          )} />
         </div>
 
         <SaleLinesFields companyId={companyId} itbisRate={itbisRate} withoutItbis={receiptType === 'REGIMEN_ESPECIAL'} savedLines={draft?.lines} amounts={lineAmounts}
-          stocks={stocks} onStocks={setStocks} fixedPrices={agreed?.prices} fixedPriceHint={agreed?.hint} />
+          warehouseId={several || warehouseId ? warehouseId || defaultId : undefined} stocks={stocks} onStocks={setStocks} fixedPrices={agreed?.prices} fixedPriceHint={agreed?.hint} />
 
         <div className={styles.section}><h3>{t('data607')}</h3></div>
         <div className={styles.taxes}>

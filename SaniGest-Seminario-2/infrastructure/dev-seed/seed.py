@@ -26,6 +26,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from plan import (
+    BRANCH,
+    BRANCH_STOCK,
     CUSTOMERS,
     ITEMS,
     OWNER,
@@ -710,6 +712,19 @@ def cash_shift(rec: Recorder, upcoming: list, today: date) -> str | None:
     return f"{session['number']} with {collected} collections"
 
 
+def ensure_branch(rec: Recorder) -> None:
+    """The second warehouse and what was counted in it. That of the main one is not touched: the plan of each day counts on it."""
+    base, buyer = rec.base, rec.buyer
+    warehouses = buyer.call("GET", f"{base}/warehouses")
+    branch = next((w for w in warehouses if w["code"] == BRANCH["code"]), None) or buyer.call("POST", f"{base}/warehouses", BRANCH)
+    if buyer.all(f"{base}/inventory/levels?warehouseId={branch['id']}"):
+        return
+    lines = [{"productId": rec.products[name], "expectedStock": "0", "countedStock": str(units)} for name, units in BRANCH_STOCK.items()]
+    body = {"warehouseId": branch["id"], "reason": "COUNT", "notes": "Conteo inicial de la sucursal", "lines": lines}
+    buyer.call("POST", f"{base}/products/stock-adjustments", body, rec.business.key("branch", branch["id"]))
+    log(f"{BRANCH['name']}: {len(lines)} products")
+
+
 def extras(rec: Recorder, plans: list, today: date) -> None:
     """Once: what can only be dated today, so that no module is left empty. The quotes go last and mark that it finished."""
     base, key = rec.base, rec.business.key
@@ -884,6 +899,7 @@ def main() -> None:
     log("Recorded: " + ", ".join(f"{n} {what}" for what, n in rec.count.items()))
     shift = cash_shift(rec, [s for p in plans if p.date > today for s in p.collections], today)
     log(f"Cash register: {'shift ' + shift if shift else 'already opened today'}")
+    ensure_branch(rec)
     extras(rec, [p for p in plans if p.date <= today], today)
     log(
         f"Done in {time.monotonic() - started:.0f}s. Users (password DEV_SEED_PASSWORD): {EMAIL} (OWNER), "

@@ -5682,8 +5682,10 @@ export interface operations {
         parameters: {
             query?: {
                 warehouseId?: string;
+                productId?: string;
                 query?: string;
                 stockStatus?: string;
+                allProducts?: string;
                 page?: string;
                 size?: string;
             };

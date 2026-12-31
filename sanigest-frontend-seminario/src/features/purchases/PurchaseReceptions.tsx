@@ -67,7 +67,7 @@ function RegisteredReceptions({ purchase: p }: { purchase: PurchaseDetail }) {
       {!complete && updatableTypes.includes('PURCHASE') && (
         <div><Button onClick={() => { setRegistered(null); setOpen(true) }}>{RECEPTION_TITLE}</Button></div>
       )}
-      <ReceptionModal open={open} companyId={p.companyId} data={data} refetch={refetch} onClose={() => setOpen(false)} onRegistered={setRegistered} />
+      <ReceptionModal open={open} companyId={p.companyId} warehouseId={p.warehouseId} data={data} refetch={refetch} onClose={() => setOpen(false)} onRegistered={setRegistered} />
     </div>
   )
 }

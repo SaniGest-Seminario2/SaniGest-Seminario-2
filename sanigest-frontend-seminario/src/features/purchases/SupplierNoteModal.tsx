@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { Controller, useForm, useWatch, type Control } from 'react-hook-form'
+import { WarehouseField } from '@/features/inventory/WarehouseField'
 import { useQuantityDecimals } from '@/features/products/model/useQuantityDecimals'
 import { AccountField } from '@/features/shared-ledger/AccountField'
 import { AddedTaxesFields } from '@/features/shared-ledger/AddedTaxesFields'
@@ -30,6 +31,7 @@ import { NOTE_TITLE, NOTE_TAXES_LABEL, NOTE_CHANGED, NOTE_UNCERTAIN } from './mo
 const t = translator('purchases')
 const common = translator('common')
 const doc = translator('documents')
+const inventory = translator('inventory')
 
 const KIND_OPTIONS = NOTE_KINDS.map((value) => ({ value, label: NOTE_KIND_LABELS[value] }))
 const RATE_OPTIONS = NOTE_ITBIS_RATES.map((value) => ({ value, label: NOTE_ITBIS_LABELS[value] }))
@@ -57,6 +59,7 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
   const quantityDecimals = useQuantityDecimals(p.companyId)
   const { refetch: refetchPurchase } = useGetPurchaseQuery({ companyId: p.companyId, id: p.id })
   const { refetch: refetchNotes } = useGetSupplierNotesQuery({ companyId: p.companyId, purchaseId: p.id })
+  const [warehouse, setWarehouse] = useState(p.warehouseId ?? '')
   const [create] = useCreateSupplierNoteMutation()
   const idempotency = useIdempotencyKey()
   const [notice, setNotice] = useState<{ text: string; retry?: CreateSupplierNoteRequest; version?: number } | null>(null)
@@ -120,7 +123,8 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
   const updating = notice?.version !== undefined && version < notice.version
   const onSubmit = handleSubmit((values) => {
     setNotice(null)
-    return submit(toSupplierNoteRequest(values, p, data.returnable, version))
+    const body = toSupplierNoteRequest(values, p, data.returnable, version)
+    return submit(body.returned && warehouse ? { ...body, warehouseId: warehouse } : body)
   })
 
   return (
@@ -165,6 +169,7 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
         <fieldset className={styles.group}>
           <legend>{t('returnedGoods')}</legend>
           <p>{t('returnedHint')}</p>
+          <WarehouseField companyId={p.companyId} label={inventory('goodsFrom')} value={warehouse} onChange={setWarehouse} disabled={saving} />
           <div className={styles.grid}>
             {data.returnable.map((r) => (
               <TextField key={r.productId} label={r.productName} inputMode="decimal" autoComplete="off" placeholder="0"

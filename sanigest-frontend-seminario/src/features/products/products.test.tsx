@@ -234,7 +234,7 @@ describe('creation', () => {
       type: 'SERVICE', name: 'Asesoría', category: 'OTHER', unit: 'SERVICE', cost: '0.00', price: '100.00', taxRate: '18.00',
       trackInventory: false, status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
     }])
-    expect(screen.queryByText('Existencias')).toBeNull()
+    expect(within(screen.getByRole('main')).queryByText('Existencias')).toBeNull()
   })
 
   it('live calculations and a below-cost warning', async () => {
@@ -600,7 +600,7 @@ describe('detail page', () => {
     expect(screen.getByText('Precio final')).toBeTruthy()
     for (const label of ['Costo', 'Beneficio bruto', 'Margen bruto']) expect(screen.queryByText(label)).toBeNull()
     await userEvent.click(button('Inventario'))
-    expect(screen.getByText('Existencias')).toBeTruthy()
+    expect(within(screen.getByRole('main')).getByText('Existencias')).toBeTruthy()
     expect(screen.queryByText('Valor estimado')).toBeNull()
   })
 

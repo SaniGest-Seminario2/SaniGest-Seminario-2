@@ -36,11 +36,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class StockLevels {
 
     private static final String SELECT = """
-        SELECT l.product_id, p.name, p.sku, p.unit, l.warehouse_id, l.on_hand, l.min_stock, l.max_stock, l.location, l.version,
+        SELECT p.id AS product_id, p.name, p.sku, p.unit, w.id AS warehouse_id, COALESCE(l.on_hand, 0) AS on_hand,
+               l.min_stock, l.max_stock, l.location, COALESCE(l.version, 0) AS version,
                COALESCE((SELECT sum(r.quantity) FROM stock_reservations r
                          WHERE r.product_id = l.product_id AND r.warehouse_id = l.warehouse_id AND r.expires_at > :now), 0)
                    AS reserved
-        FROM stock_levels l JOIN products p ON p.id = l.product_id JOIN warehouses w ON w.id = l.warehouse_id
+        """;
+
+    /** {@code l} is empty if the product has never been in the warehouse. */
+    private static final String FROM = """
+        FROM products p JOIN warehouses w ON w.company_id = p.company_id
+            LEFT JOIN stock_levels l ON l.product_id = p.id AND l.warehouse_id = w.id
         """;
 
     private final JdbcClient jdbc;
@@ -148,18 +154,23 @@ public class StockLevels {
     }
 
     public Optional<StockLevel> find(long companyId, UUID productId, UUID warehouseId, OffsetDateTime now) {
-        return jdbc.sql(SELECT + "WHERE l.company_id = :companyId AND l.product_id = :productId AND l.warehouse_id = :warehouseId")
+        return jdbc.sql(SELECT + FROM + "WHERE l.company_id = :companyId AND l.product_id = :productId AND l.warehouse_id = :warehouseId")
             .param("companyId", companyId).param("productId", productId).param("warehouseId", warehouseId)
             .param("now", now).query(StockLevels::map).optional();
     }
 
     /** By product name; the same product, by warehouse code. */
     public PageResult<StockLevel> page(StockLevelQuery query, OffsetDateTime now) {
-        var where = new StringBuilder("WHERE l.company_id = :companyId");
+        var where = new StringBuilder("WHERE p.company_id = :companyId AND ")
+            .append(query.allProducts() ? "p.track_inventory AND (w.active OR l.product_id IS NOT NULL)" : "l.product_id IS NOT NULL");
         var params = new HashMap<String, Object>(Map.of("companyId", query.companyId()));
         if (query.warehouseId() != null) {
-            where.append(" AND l.warehouse_id = :warehouseId");
+            where.append(" AND w.id = :warehouseId");
             params.put("warehouseId", query.warehouseId());
+        }
+        if (query.productId() != null) {
+            where.append(" AND p.id = :productId");
+            params.put("productId", query.productId());
         }
         String text = Texts.fold(query.text());
         if (!text.isEmpty()) {
@@ -171,9 +182,9 @@ public class StockLevels {
         if (query.status() != null) {
             where.append(" AND ").append(condition(query.status()));
         }
-        long total = jdbc.sql("SELECT count(*) FROM stock_levels l JOIN products p ON p.id = l.product_id " + where)
+        long total = jdbc.sql("SELECT count(*) " + FROM + where)
             .params(params).query(Long.class).single();
-        var items = jdbc.sql(SELECT + where + " ORDER BY lower(p.name), p.id, lower(w.code) LIMIT :size OFFSET :offset")
+        var items = jdbc.sql(SELECT + FROM + where + " ORDER BY lower(p.name), p.id, lower(w.code) LIMIT :size OFFSET :offset")
             .params(params).param("now", now).param("size", query.size())
             .param("offset", (long) query.page() * query.size()).query(StockLevels::map).list();
         return new PageResult<>(items, query.page(), query.size(), total,
@@ -183,7 +194,7 @@ public class StockLevels {
     /** Same rule as {@link StockStatus#of}. */
     private static String condition(StockStatus status) {
         return switch (status) {
-            case OUT_OF_STOCK -> "l.on_hand <= 0";
+            case OUT_OF_STOCK -> "COALESCE(l.on_hand, 0) <= 0";
             case LOW -> "l.on_hand > 0 AND l.on_hand < COALESCE(l.min_stock, 0)";
             case AT_MINIMUM -> "l.on_hand > 0 AND l.on_hand = COALESCE(l.min_stock, 0)";
             case AVAILABLE -> "l.on_hand > COALESCE(l.min_stock, 0)";

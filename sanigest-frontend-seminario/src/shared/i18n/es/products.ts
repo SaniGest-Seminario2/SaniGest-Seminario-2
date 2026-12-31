@@ -135,7 +135,6 @@ export default {
   inSaniGest: 'En SaniGest',
   counted: 'Contado',
   countedOf: 'Contado de {{name}}',
-  untracked: 'No controla existencias',
   difference: 'Diferencia',
   productsToCount: 'Productos por contar',
   countSummary: 'Resumen del conteo',

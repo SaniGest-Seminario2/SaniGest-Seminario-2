@@ -1,0 +1,7 @@
+.form {
+  display: grid;
+  gap: 16px;
+}
+.form > p {
+  margin: 0;
+}

@@ -248,10 +248,32 @@ class WarehouseServiceIntegrationTest {
             var expected = levels.page(query(null, "", null)).items().stream().filter(l -> l.status() == status).toList();
             assertEquals(expected, levels.page(query(null, "", status)).items(), status.name());
         }
-        var page = levels.page(new StockLevelQuery(10, null, "", null, 1, 2));
+        assertEquals(List.of(a.id(), b.id()), levels.page(new StockLevelQuery(10, null, laptop, "", null, false, 0, 20)).items()
+            .stream().map(StockLevel::warehouseId).toList());
+        assertTrue(levels.page(new StockLevelQuery(20, null, laptop, "", null, false, 0, 20)).items().isEmpty());
+        var page = levels.page(new StockLevelQuery(10, null, null, "", null, false, 1, 2));
         assertEquals(1, page.items().size());
         assertEquals(3, page.totalElements());
         assertEquals(2, page.totalPages());
+    }
+
+    /** To count in a warehouse what has never been there. */
+    @Test
+    void allProductsAddsWhatHasNeverBeenInTheWarehouse() {
+        var b = create("ALM-02", "Sucursal");
+        products.create(untracked(10, "Servicio", "SRV-1"), ACTOR);
+        assertTrue(show(b.id(), "", null).isEmpty());
+        var all = levels.page(new StockLevelQuery(10, b.id(), laptop, "", StockStatus.OUT_OF_STOCK, true, 0, 20));
+        assertEquals(1, all.totalElements());
+        var row = all.items().getFirst();
+        assertEquals(List.of(laptop, b.id(), 0L), List.of(row.productId(), row.warehouseId(), row.version()));
+        assertEquals(0, row.onHand().signum());
+        assertEquals(StockStatus.OUT_OF_STOCK, row.status());
+
+        // Untracked ones do not appear, nor inactive warehouses the product has never been in.
+        assertEquals(0, levels.page(new StockLevelQuery(10, b.id(), null, "Servicio", null, true, 0, 20)).totalElements());
+        warehouses.update(b.id(), new SaveWarehouseCommand(10, "ALM-02", "Sucursal", null, false, false), b.version());
+        assertEquals(0, levels.page(new StockLevelQuery(10, b.id(), null, "", null, true, 0, 20)).totalElements());
     }
 
     /** With one warehouse, its limits are those of the product's record. With two, each one has its own. */
@@ -316,7 +338,7 @@ class WarehouseServiceIntegrationTest {
     }
 
     private static StockLevelQuery query(UUID warehouse, String text, StockStatus status) {
-        return new StockLevelQuery(10, warehouse, text, status, 0, 20);
+        return new StockLevelQuery(10, warehouse, null, text, status, false, 0, 20);
     }
 
     private List<String> show(UUID warehouse, String text, StockStatus status) {

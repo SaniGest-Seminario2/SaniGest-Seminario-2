@@ -69,6 +69,8 @@ export type InvoiceFormValues = CashPaymentValues & {
   notes: string
   incomeType: IncomeType
   taxes: AddedTaxesFormValues
+  /** Empty: the default one. */
+  warehouseId: string
   lines: InvoiceLineFormValues[]
 }
 
@@ -97,6 +99,7 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
   notes: optionalText(NOTES_MAX),
   incomeType: z.enum(INCOME_TYPES, { error: REQUIRED }),
   taxes: z.object(addedTaxesShape),
+  warehouseId: z.string(),
   lines: saleLinesField(quantityDecimals),
 }).superRefine((v, ctx) => {
   const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
@@ -131,7 +134,7 @@ export function invoiceFormDefaults({ issueDate, itbisRate }: { issueDate: strin
   return {
     customerId: '', customerTaxId: '', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CASH', issueDate, dueDate: '', notes: '',
     ...cashPaymentValues(),
-    incomeType: 'OPERATIONS', taxes: addedTaxesFormValues(),
+    incomeType: 'OPERATIONS', taxes: addedTaxesFormValues(), warehouseId: '',
     lines: [emptyInvoiceLine(itbisRate)],
   }
 }
@@ -145,5 +148,5 @@ export const LINE_FORM_FIELDS = [
 /** Fields that can receive a server error; the rest goes to the general notice. */
 export const INVOICE_FORM_FIELDS = [
   'customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'incomeType',
-  'taxes.selectiveTax', 'taxes.otherTaxes', 'taxes.legalTip', ...LINE_FORM_FIELDS,
+  'taxes.selectiveTax', 'taxes.otherTaxes', 'taxes.legalTip', 'warehouseId', ...LINE_FORM_FIELDS,
 ] as Path<InvoiceFormValues>[]

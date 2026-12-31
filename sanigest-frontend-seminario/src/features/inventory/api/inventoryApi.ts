@@ -1,0 +1,57 @@
+import { baseApi, companyPath, type Page, type Schemas } from '@/shared/api'
+import type { StockStatus } from '@/features/products/model/types'
+
+export type Warehouse = Schemas['WarehouseBody']
+export type StockLevel = Schemas['StockLevelBody']
+export type StockLevelParams = {
+  companyId: number
+  warehouseId?: string
+  productId?: string
+  /** Name, SKU or barcode. */
+  query?: string
+  stockStatus?: StockStatus
+  /** Also, with 0, the products that have never been in the warehouse. */
+  allProducts?: boolean
+  page?: number
+  size?: number
+}
+export type WarehouseInput = { code: string; name: string; address: string }
+export type StockLimitsInput = { minStock: string; maxStock: string; location: string }
+
+const filled = (values: object) => Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined && v !== ''))
+
+/** Warehouses and stock by warehouse (catalog-service). The levels change with the same things as the products: same tag. */
+export const inventoryApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    getWarehouses: build.query<Warehouse[], number>({
+      query: (companyId) => companyPath(companyId, '/warehouses'),
+      providesTags: ['Warehouse'],
+    }),
+    createWarehouse: build.mutation<Warehouse, { companyId: number; body: WarehouseInput }>({
+      query: ({ companyId, body }) => ({ url: companyPath(companyId, '/warehouses'), method: 'POST', body: filled(body) }),
+      invalidatesTags: ['Warehouse'],
+    }),
+    updateWarehouse: build.mutation<Warehouse, {
+      companyId: number; id: string; body: WarehouseInput & { active: boolean; isDefault: boolean; version: number }
+    }>({
+      query: ({ companyId, id, body }) => ({ url: companyPath(companyId, `/warehouses/${id}`), method: 'PUT', body: filled(body) }),
+      invalidatesTags: ['Warehouse'],
+    }),
+    getStockLevels: build.query<Page<StockLevel>, StockLevelParams>({
+      query: ({ companyId, ...params }) => ({ url: companyPath(companyId, '/inventory/levels'), params: filled(params) }),
+      providesTags: ['Product'],
+    }),
+    updateStockLevel: build.mutation<StockLevel, {
+      companyId: number; productId: string; warehouseId: string; body: StockLimitsInput & { version: number }
+    }>({
+      query: ({ companyId, productId, warehouseId, body }) => ({
+        url: companyPath(companyId, `/inventory/levels/${productId}/${warehouseId}`), method: 'PUT', body: filled(body),
+      }),
+      invalidatesTags: ['Product'],
+    }),
+  }),
+})
+
+export const {
+  useCreateWarehouseMutation, useGetStockLevelsQuery, useGetWarehousesQuery, useUpdateStockLevelMutation, useUpdateWarehouseMutation,
+} = inventoryApi

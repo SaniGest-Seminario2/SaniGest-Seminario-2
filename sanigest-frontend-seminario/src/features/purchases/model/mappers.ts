@@ -43,6 +43,7 @@ export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseSt
         ...common, type: 'PURCHASE', receptionStatus: values.receptionStatus,
         lines: values.lines.map((line) => ({ productId: line.productId, ...amounts(line) })),
         ...(values.warehouse ? { warehouse: values.warehouse } : {}),
+        ...(values.warehouseId ? { warehouseId: values.warehouseId } : {}),
       }
     case 'ASSET':
       return {
@@ -76,6 +77,7 @@ export function toPurchaseFormValues(detail: PurchaseDetail, itbisRate: string):
     // An old draft may have been saved as partial: now what is partial is noted in Recepciones.
     receptionStatus: detail.receptionStatus === 'COMPLETE' ? 'COMPLETE' : 'PENDING',
     warehouse: detail.warehouse ?? '',
+    warehouseId: detail.warehouseId ?? '',
     assetCategory: detail.assetCategory ?? defaults.assetCategory,
     expense: detail.expense
       ? { category: detail.expense.category, concept: detail.expense.concept, amount: detail.expense.amount, itbisRate: detail.expense.itbisRate }

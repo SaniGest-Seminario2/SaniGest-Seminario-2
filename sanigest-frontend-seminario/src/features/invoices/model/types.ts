@@ -41,6 +41,8 @@ export type InvoiceLineInput = {
 
 /** Body of the `POST`. The client never sends the NCF: the server assigns it when issuing. */
 export type CreateInvoiceRequest = CashPaymentInput & {
+  /** Where the goods come from. Without it, the company's default warehouse. */
+  warehouseId?: string
   customerId: string
   receiptType: ReceiptType
   paymentCondition: PaymentCondition

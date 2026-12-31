@@ -74,7 +74,6 @@ export default {
   unitCostField: 'Unit cost (RD$)',
   discountField: 'Discount (%)',
   itemTotal: 'Item total:',
-  mainWarehouse: 'Main warehouse',
   otherTaxesAndTip: 'Other taxes and tip',
   withholdings: 'Withholdings',
   documentation: 'Notes',

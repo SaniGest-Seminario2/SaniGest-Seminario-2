@@ -142,6 +142,7 @@ describe('physical count', () => {
     await type('Contado de Papel bond A4', '115')
     await type('Buscar producto', 'cartucho')
     await waitFor(() => expect(screen.queryByLabelText('Contado de Papel bond A4')).toBeNull())
+    await screen.findByLabelText('Contado de Cartucho de tinta')
     await type('Contado de Cartucho de tinta', '3')
     expect(cells(review())).toEqual([
       ['PRO-004 · Papel bond A4', '120', '115', '−5'], ['PRO-005 · Cartucho de tinta', '3', '3', '0'],

@@ -10,7 +10,7 @@ export type ProductsAccess = {
   canUpdate: boolean
   /** Besides reading, it has `PRODUCTS_COST_READ`: cost, profit, margin and stock value. */
   canSeeCosts: boolean
-  /** Besides reading, it has `INVENTORY_READ`: stock history. */
+  /** Besides reading, it has `INVENTORY_READ`: stock history, warehouses and stock by warehouse. */
   canSeeHistory: boolean
   /** Besides reading, it has `INVENTORY_MANAGE` (OWNER, ADMIN and PURCHASING_MANAGER): adjustments and physical count. */
   canAdjustStock: boolean

@@ -1,7 +1,7 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import {
   faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faBuildingColumns, faCartShopping, faCashRegister, faChartLine, faReceipt, faRightLeft, faTableCellsLarge, faTruck,
-  faUserPlus, faUsers, faWallet,
+  faUserPlus, faUsers, faWallet, faWarehouse, faBoxesStacked,
 } from '@fortawesome/free-solid-svg-icons'
 import { useCashAccess } from '@/features/cash/model/cashAccess'
 import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
@@ -45,6 +45,8 @@ const useNewCustomerVisible = () => {
 }
 const useSuppliersVisible = () => useSuppliersAccess().canRead
 const useProductsVisible = () => useProductsAccess().canRead
+const useStockVisible = () => useProductsAccess().canSeeHistory
+const useWarehousesVisible = () => useProductsAccess().canAdjustStock
 const usePurchasesVisible = () => usePurchasesAccess().canRead
 const useDashboardVisible = () => useDashboardAccess().canRead
 const useSalesVisible = () => useSalesAccess().canRead
@@ -89,6 +91,9 @@ export const APP_MODULES: readonly AppModule[] = [
   { to: '/suppliers', label: t('suppliers'), icon: faTruck, group: t('groupCatalog'), useVisible: useSuppliersVisible },
   // Behind VITE_FEATURE_PRODUCTS and PRODUCTS_READ (`useProductsAccess` decides it).
   { to: '/products', label: t('products'), icon: faBox, group: t('groupCatalog'), useVisible: useProductsVisible },
+  // Behind VITE_FEATURE_PRODUCTS and INVENTORY_READ. The warehouses, in the menu only for whoever can change them.
+  { to: '/inventory', label: t('stock'), icon: faBoxesStacked, group: t('groupInventory'), useVisible: useStockVisible },
+  { to: '/inventory/warehouses', label: t('warehouses'), icon: faWarehouse, group: t('groupInventory'), useVisible: useWarehousesVisible },
   // Behind VITE_FEATURE_MOVEMENTS and FINANCE_READ (`useMovementsAccess` decides it), both of them.
   { to: '/movements', label: t('movements'), icon: faRightLeft, group: t('groupMoney'), useVisible: useMovementsVisible },
   { to: '/movements/reconciliation', label: t('reconciliation'), icon: faBuildingColumns, group: t('groupMoney'), useVisible: useMovementsVisible },

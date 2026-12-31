@@ -71,7 +71,6 @@ export default {
   unitCostField: 'Costo unitario (RD$)',
   discountField: 'Descuento (%)',
   itemTotal: 'Total del artículo:',
-  mainWarehouse: 'Almacén principal',
   otherTaxesAndTip: 'Otros impuestos y propina',
   withholdings: 'Retenciones',
   documentation: 'Documentación',

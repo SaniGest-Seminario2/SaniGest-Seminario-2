@@ -138,7 +138,6 @@ export default {
   inSaniGest: 'In SaniGest',
   counted: 'Counted',
   countedOf: 'Counted for {{name}}',
-  untracked: 'Stock not tracked',
   difference: 'Difference',
   productsToCount: 'Products to count',
   countSummary: 'Count summary',

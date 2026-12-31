@@ -1,0 +1,31 @@
+import { skipToken } from '@reduxjs/toolkit/query'
+import { useEffect } from 'react'
+import { useGetProductQuery } from '@/features/products/api/productsApi'
+import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useGetStockLevelsQuery } from './api/inventoryApi'
+
+type Props = {
+  companyId: number
+  id: string
+  /** Without it, what counts is the total: there is only one warehouse, or the document does not say which. */
+  warehouseId?: string
+  /** `stock`: `null` if the item does not track it. */
+  onStock: (id: string, stock: string | null, price: string) => void
+}
+
+/** Reads the stock and the price of a product on sale and communicates them. In a warehouse, what is set aside does not count. */
+export function StockReader({ companyId, id, warehouseId, onStock }: Props) {
+  const { canRead } = useProductsAccess()
+  const { data } = useGetProductQuery(canRead ? { companyId, id } : skipToken)
+  const tracked = data?.type === 'PRODUCT' && data.currentStock !== null
+  const { currentData: levels } = useGetStockLevelsQuery(
+    tracked && warehouseId ? { companyId, warehouseId, productId: id } : skipToken, { refetchOnMountOrArgChange: true })
+  // `undefined`: not known yet.
+  const stock = data === undefined ? undefined : !tracked ? null
+    : !warehouseId ? data.currentStock : levels && (levels.items[0]?.available ?? '0')
+  const price = data?.price
+  useEffect(() => {
+    if (stock !== undefined && price !== undefined) onStock(id, stock, price)
+  }, [stock, price, id, onStock])
+  return null
+}

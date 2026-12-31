@@ -161,7 +161,7 @@ describe('payload', () => {
     expect(toInvoiceFormValues(detail, '18.00')).toEqual({
       customerId: 'c1', customerTaxId: '', receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CREDIT', issueDate: '2026-12-01',
       dueDate: '2026-12-31', paymentMethod: 'CASH', paymentAccount: '', paymentReference: '', notes: '',
-      incomeType: 'RENTAL', taxes: { ...NO_ADDED_TAXES, legalTip: '1.00', added: true },
+      incomeType: 'RENTAL', taxes: { ...NO_ADDED_TAXES, legalTip: '1.00', added: true }, warehouseId: '',
       lines: [{ productId: 'p1', quantity: '2', unitPrice: '5.00', discountPercent: '10', itbis: EXEMPT }],
     })
   })

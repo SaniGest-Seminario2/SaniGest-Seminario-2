@@ -343,15 +343,15 @@ class ProductGatewayControllerTest {
 
     @Test
     void listsAndUpdatesStockByWarehouse() {
-        web.get().uri("/companies/10/inventory/levels?warehouseId=" + WAREHOUSE_ID + "&query= tin &stockStatus=LOW&page=1&size=5")
+        web.get().uri("/companies/10/inventory/levels?warehouseId=" + WAREHOUSE_ID + "&productId=" + PRODUCT_ID + "&query= tin &stockStatus=LOW&allProducts=true&page=1&size=5")
             .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data.items[0].available").isEqualTo("2")
             .jsonPath("$.data.items[0].unit").isEqualTo("BOX")
             .jsonPath("$.data.items[0].stockStatus").isEqualTo("LOW")
             .jsonPath("$.data.items[0].location").isEqualTo(null)
             .jsonPath("$.data.totalElements").isEqualTo(6);
-        assertEquals(ListStockLevelsRequest.newBuilder().setCompanyId(10).setWarehouseId(WAREHOUSE_ID).setQuery("tin")
-            .setStockStatus(StockStatus.STOCK_STATUS_LOW).setPage(1).setSize(5).build(), received.getLast());
+        assertEquals(ListStockLevelsRequest.newBuilder().setCompanyId(10).setWarehouseId(WAREHOUSE_ID).setProductId(PRODUCT_ID)
+            .setQuery("tin").setStockStatus(StockStatus.STOCK_STATUS_LOW).setAllProducts(true).setPage(1).setSize(5).build(), received.getLast());
 
         send("PUT", "/companies/10/inventory/levels/" + PRODUCT_ID + "/" + WAREHOUSE_ID,
             Map.of("minStock", "4", "location", "A1", "version", 2)).expectStatus().isOk()
@@ -361,6 +361,8 @@ class ProductGatewayControllerTest {
 
         received.clear();
         web.get().uri("/companies/10/inventory/levels?warehouseId=x&stockStatus=NONE").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+        web.get().uri("/companies/10/inventory/levels?productId=x").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         // The stock is not edited here: only with an adjustment.
         send("PUT", "/companies/10/inventory/levels/" + PRODUCT_ID + "/" + WAREHOUSE_ID,
