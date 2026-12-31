@@ -755,7 +755,9 @@ def ensure_transfers(rec: Recorder) -> None:
 def ensure_lots(rec: Recorder, suppliers: dict[str, dict], today: date) -> None:
     """Products controlled by lot, with what was counted of each one. Only once: the dates are those of the first time."""
     bodies = product_bodies(LOT_ITEMS, suppliers, first=len(ITEMS) + 1)
-    products = ensure(rec.buyer, f"{rec.base}/products", "name", {name: {**body, "tracking": "LOT"} for name, body in bodies.items()})
+    for name, body in bodies.items():
+        body |= {"tracking": "LOT", "maxStock": str(2 * sum(units for _, _, units in LOTS[name]))}
+    products = ensure(rec.buyer, f"{rec.base}/products", "name", bodies)
     for name, product in products.items():
         if rec.buyer.all(f"{rec.base}/inventory/lots?productId={product['id']}"):
             continue

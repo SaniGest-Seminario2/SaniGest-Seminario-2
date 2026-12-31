@@ -141,8 +141,10 @@ function Dashboard() {
       {(canReadReceivables || showLowStock || showExpiring) && (
         <div className={styles.columns}>
           {canReadReceivables && <ReceivablesCard companyId={companyId} />}
-          {showLowStock && <LowStockCard companyId={companyId} />}
-          {showExpiring && <ExpiringLotsCard companyId={companyId} alertDays={expiryAlertDays} />}
+          <div className={styles.stack}>
+            {showLowStock && <LowStockCard companyId={companyId} />}
+            {showExpiring && <ExpiringLotsCard companyId={companyId} alertDays={expiryAlertDays} />}
+          </div>
         </div>
       )}
       {canReadInsights
