@@ -26,6 +26,7 @@ import {
 } from './model/types'
 import { ProductsGuard } from './ProductsGuard'
 import { StockHistory } from './StockHistory'
+import { StockKardex } from './StockKardex'
 
 const t = translator('products')
 const common = translator('common')
@@ -37,6 +38,7 @@ const TABS = [
   { id: 'suppliers', label: t('suppliers') },
   { id: 'inventory', label: t('inventory') },
   { id: 'history', label: t('history') },
+  { id: 'kardex', label: t('kardex') },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -69,7 +71,7 @@ function ProductCard({ product, listPath }: { product: ProductDetail; listPath: 
   const { canRead: canReadSuppliers } = useSuppliersAccess()
   const isService = product.type === 'SERVICE'
   const visible: Readonly<Record<TabId, boolean>> = {
-    info: true, suppliers: canReadSuppliers, inventory: !isService, history: !isService && canSeeHistory,
+    info: true, suppliers: canReadSuppliers, inventory: !isService, history: !isService && canSeeHistory, kardex: !isService && canSeeHistory,
   }
   const tabs = TABS.filter(({ id }) => visible[id])
   const from: FromList = { from: listPath }
@@ -123,6 +125,8 @@ function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: Pro
       )
     case 'history':
       return <div className={record.wide}><StockHistory companyId={p.companyId} id={p.id} /></div>
+    case 'kardex':
+      return <div className={record.wide}><StockKardex product={p} /></div>
     case 'info':
       return (
         <>

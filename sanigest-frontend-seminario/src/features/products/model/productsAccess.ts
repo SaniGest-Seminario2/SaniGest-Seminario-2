@@ -14,6 +14,10 @@ export type ProductsAccess = {
   canSeeHistory: boolean
   /** Besides reading, it has `INVENTORY_MANAGE` (OWNER, ADMIN and PURCHASING_MANAGER): adjustments and physical count. */
   canAdjustStock: boolean
+  /** It can adjust the stock and see the costs: it can correct what the stock is worth. */
+  canRevalue: boolean
+  /** Besides seeing the history, it has `REPORTS_EXPORT`: the Kardex CSV. */
+  canExportKardex: boolean
   /** Permissions still loading: do not show "Sin acceso" yet. */
   isLoading: boolean
 }
@@ -30,6 +34,7 @@ export function useProductsAccess(): ProductsAccess {
   const canReadCosts = usePermission('PRODUCTS_COST_READ')
   const canReadInventory = usePermission('INVENTORY_READ')
   const canManageInventory = usePermission('INVENTORY_MANAGE')
+  const canExport = usePermission('REPORTS_EXPORT')
   const { isLoading } = useActivePermissions()
   return {
     canRead: featureFlags.products && canReadProducts,
@@ -38,6 +43,8 @@ export function useProductsAccess(): ProductsAccess {
     canSeeCosts: featureFlags.products && canReadProducts && canReadCosts,
     canSeeHistory: featureFlags.products && canReadProducts && canReadInventory,
     canAdjustStock: featureFlags.products && canReadProducts && canManageInventory,
+    canRevalue: featureFlags.products && canReadProducts && canManageInventory && canReadCosts,
+    canExportKardex: featureFlags.products && canReadProducts && canReadInventory && canExport,
     isLoading,
   }
 }

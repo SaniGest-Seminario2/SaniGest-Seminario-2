@@ -1,4 +1,4 @@
-import { delay, http } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import {
   ADJUSTMENT_REASONS, countedProblem, needsDifference, NOTES_REQUIRED, stockDifference, type AdjustStockRequest, type StockAdjustment,
 } from '@/features/products/model/adjustments'
@@ -7,11 +7,12 @@ import { calculatePricing, calculateStockValue } from '@/features/products/model
 import { productSchema, type ProductFormInput } from '@/features/products/model/schemas'
 import {
   categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_TYPES, STOCK_STATUSES, TAX_RATES, EXEMPT, unitsOf, type CreateProductRequest,
-  type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockMovement,
-  type StockStatus,
+  type KardexEntry, type KardexPage, type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockMovement,
+  type RevalueStockRequest, type StockRevaluation, type StockStatus,
 } from '@/features/products/model/types'
 import type { StockLevel, Warehouse } from '@/features/inventory/api/inventoryApi'
 import { apiBaseUrl } from '@/shared/config/env'
+import { subtractMoney } from '@/shared/lib/decimal'
 import { addQuantities, compareQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
 import {
   companyOf, fold, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respond, splitVersion,
@@ -52,7 +53,7 @@ type StoredProduct = Omit<CreateProductRequest, 'initialStock' | 'sku'> & {
 
 const store = new Map<number, StoredProduct[]>()
 /** Adjustments per company: the result by idempotency key and its movements, from oldest to most recent. */
-type Adjustments = { byKey: Map<string, StockAdjustment>; movements: (StockMovement & { productId: string; before: string })[] }
+type Adjustments = { byKey: Map<string, StockAdjustment>; movements: (StockMovement & { productId: string; before: string; costs?: { from: string; to: string } })[] }
 const adjustments = new Map<number, Adjustments>()
 
 function adjustmentsOf(companyId: number): Adjustments {
@@ -99,6 +100,41 @@ function toLevel(p: StoredProduct, warehouseId: string, l: StoredLevel): StockLe
 }
 
 /** Applies an adjustment with the server's rules; the errors use the contract's paths. */
+/** From oldest to most recent: the one the product was born with, its adjustments and its corrections of value. */
+function movementsOf(companyId: number, product: StoredProduct): Adjustments['movements'] {
+  const later = adjustmentsOf(companyId).movements.filter((m) => m.productId === product.id)
+  const stock = later[0]?.before ?? product.currentStock
+  const initial: Adjustments['movements'] = stock === null || compareQuantities(stock, '0') === 0 ? [] : [{
+    id: product.id, productId: product.id, before: '0', kind: 'INITIAL', quantity: stock, stockAfter: stock, documentId: null,
+    documentNumber: null, occurredAt: product.createdAt, reason: null, notes: null, warehouseId: WAREHOUSE_ID, missing: null,
+  }]
+  return [...initial, ...later]
+}
+
+function kardexOf(companyId: number, product: StoredProduct, query: URLSearchParams): KardexPage {
+  const movements = movementsOf(companyId, product)
+  let cost = movements.find((m) => m.costs)?.costs?.from ?? product.cost
+  let balance = { quantity: '0', value: '0.00' as string | null }
+  const entries = movements.map((m): KardexEntry => {
+    const before = balance.value as string
+    cost = m.costs?.to ?? cost
+    balance = { quantity: m.stockAfter, value: calculateStockValue(m.stockAfter, cost) }
+    return {
+      id: m.id, date: m.occurredAt.slice(0, 10), kind: m.kind, documentId: m.documentId, documentNumber: m.documentNumber, partId: null,
+      partNumber: null, warehouseId: m.warehouseId, quantity: m.quantity, missing: null, unitCost: cost,
+      value: subtractMoney(balance.value as string, before), costDifference: null, balance, notes: m.notes,
+    }
+  })
+  const from = query.get('from') ?? ''
+  const to = query.get('to') ?? '9999-12-31'
+  const items = entries.filter((e) => e.date >= from && e.date <= to && (!query.get('kind') || e.kind === query.get('kind')))
+  const none = { quantity: '0', value: '0.00' }
+  return {
+    items, page: 0, size: 20, totalElements: items.length, totalPages: Math.min(items.length, 1),
+    opening: entries.findLast((e) => e.date < from)?.balance ?? none, closing: entries.findLast((e) => e.date <= to)?.balance ?? none,
+  }
+}
+
 function adjustStock(companyId: number, key: string, body: AdjustStockRequest): { errors: string[] } | { result: StockAdjustment } {
   const current = adjustmentsOf(companyId)
   const repeated = current.byKey.get(key)
@@ -438,6 +474,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       if (errors.length > 0) return invalid(errors)
       const matching = detailsOf(companyId).filter((p) => (!query.status || p.status === query.status)
         && (!type || p.type === type) && (!stockStatus || p.stockStatus === stockStatus) && (!query.q || matches(p, query.q))
+        && (url.searchParams.get('withoutCost') !== 'true' || (p.currentStock !== null && compareQuantities(p.currentStock, '0') > 0 && p.stockValue === '0.00'))
         && (!code || [p.barcode, p.sku].some((v) => v?.toLowerCase() === code)))
       return respond(200, true, 'Artículos obtenidos', pageOf(matching, query, (p) => p.name, toListItem))
     }),
@@ -516,16 +553,42 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       if (typeof companyId !== 'number') return companyId
       const product = productsOf(companyId).find((p) => p.id === params.id)
       if (!product) return respond(404, false, NOT_FOUND, null)
-      const adjusted = adjustmentsOf(companyId).movements.filter((m) => m.productId === product.id)
-      const stock = adjusted[0]?.before ?? product.currentStock
-      const initial: StockMovement[] = stock === null || compareQuantities(stock, '0') === 0 ? [] : [{
-        id: product.id, kind: 'INITIAL', quantity: stock, stockAfter: stock, documentId: null, documentNumber: null,
-        occurredAt: product.createdAt, reason: null, notes: null, warehouseId: WAREHOUSE_ID, missing: null,
-      }]
-      const items = [...initial, ...adjusted].reverse()
+      const items = movementsOf(companyId, product).reverse()
       return respond(200, true, 'Movimientos obtenidos', {
         items, page: 0, size: 20, totalElements: items.length, totalPages: Math.min(items.length, 1),
       })
+    }),
+    // At the cost of the record, which a simulated correction changes: here there is no moving average.
+    http.get(`${collection}/:id/kardex`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const product = productsOf(companyId).find((p) => p.id === params.id)
+      if (!product) return respond(404, false, NOT_FOUND, null)
+      return respond(200, true, 'Kardex obtenido', kardexOf(companyId, product, new URL(request.url).searchParams))
+    }),
+    http.get(`${collection}/:id/kardex/export`, () => new HttpResponse('Kardex', { headers: { 'Content-Type': 'text/csv;charset=UTF-8' } })),
+    http.post(`${apiBaseUrl}/companies/:companyId/inventory/revaluations`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { productId, unitCost, reason } = await request.json() as RevalueStockRequest
+      const product = productsOf(companyId).find((p) => p.id === productId)
+      if (!product || product.currentStock === null) return invalid(['productId: El producto no existe o no controla existencias'])
+      if (product.cost === unitCost) return invalid(['unitCost: Las existencias ya valen eso'])
+      const { movements } = adjustmentsOf(companyId)
+      const result: StockRevaluation = {
+        id: crypto.randomUUID(), number: `REV-${String(movements.filter((m) => m.costs).length + 1).padStart(6, '0')}`, productId,
+        previousUnitCost: product.cost, unitCost, previousValue: calculateStockValue(product.currentStock, product.cost),
+        value: calculateStockValue(product.currentStock, unitCost), createdAt: new Date().toISOString(),
+      }
+      movements.push({
+        id: crypto.randomUUID(), productId, before: product.currentStock, kind: 'REVALUATION', quantity: '0', stockAfter: product.currentStock,
+        documentId: result.id, documentNumber: result.number, occurredAt: result.createdAt, reason: null, notes: reason,
+        warehouseId: WAREHOUSE_ID, missing: null, costs: { from: product.cost, to: unitCost },
+      })
+      store.set(companyId, productsOf(companyId).map((p) => (p === product ? { ...p, cost: unitCost, version: p.version + 1 } : p)))
+      return respond(201, true, 'Existencias valoradas', result)
     }),
     http.put(`${collection}/:id`, async ({ params, request }) => {
       await delay(latencyMs)

@@ -32,8 +32,9 @@ const STOCK_CLASSES: Readonly<Record<StockStatus, string>> = {
   AVAILABLE: styles.ok, AT_MINIMUM: styles.minimum, LOW: styles.low, OUT_OF_STOCK: styles.low,
 }
 
-type ProductFilters = { type: ProductType; stockStatus: StockStatus }
-const FILTERS = { type: PRODUCT_TYPES, stockStatus: STOCK_STATUSES } as const
+type ProductFilters = { type: ProductType; stockStatus: StockStatus; withoutCost: 'true' }
+const FILTERS = { type: PRODUCT_TYPES, stockStatus: STOCK_STATUSES, withoutCost: ['true'] } as const
+const COST_OPTIONS = [{ value: '', label: t('anyCost') }, { value: 'true', label: t('withoutCost') }]
 const TYPE_OPTIONS = [
   { value: '', label: t('allTypes') }, ...PRODUCT_TYPES.map((value) => ({ value, label: PRODUCT_TYPE_LABELS[value] })),
 ]
@@ -86,7 +87,8 @@ function ProductsListPage() {
   const location = useLocation()
   const list = useListQueryParams<never, ProductFilters>({ filters: FILTERS })
   const { data, error, isFetching, refetch } = useGetProductsQuery({
-    companyId, page: list.page, size: PRODUCTS_PAGE_SIZE, q: list.q || undefined, ...list.filters,
+    companyId, page: list.page, size: PRODUCTS_PAGE_SIZE, q: list.q || undefined, type: list.filters.type, stockStatus: list.filters.stockStatus,
+    withoutCost: canSeeCosts && list.filters.withoutCost === 'true' ? true : undefined,
   })
   // Creation, record and edit carry it so as to return to the list with the same filters.
   const from: FromList = { from: location.pathname + location.search }
@@ -116,6 +118,10 @@ function ProductsListPage() {
             label: t('stock'), value: list.filters.stockStatus ?? '', options: STOCK_OPTIONS,
             onChange: (value) => list.setFilter('stockStatus', value === '' ? undefined : (value as StockStatus)),
           },
+          ...(canSeeCosts ? [{
+            label: t('cost'), value: list.filters.withoutCost ?? '', options: COST_OPTIONS,
+            onChange: (value: string) => list.setFilter('withoutCost', value === '' ? undefined : 'true'),
+          }] : []),
         ]}
         note={featureFlags.mockProducts && t('demoData')}
         columns={canSeeCosts ? COLUMNS : COLUMNS_WITHOUT_COST}

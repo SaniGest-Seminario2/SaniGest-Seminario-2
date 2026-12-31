@@ -18,6 +18,9 @@ Sigue las convenciones de [proveedores](suppliers.md): ruta bajo `/companies/{co
 | `POST` | `/companies/{companyId}/products/import` | 200 → `{newCount, existingRows}`; ver `docs/product-api.md` del backend | `PRODUCTS_CREATE` |
 | `GET` | `/companies/{companyId}/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_READ` |
 | `PUT` | `/companies/{companyId}/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_UPDATE` |
+| `GET` | `/companies/{companyId}/products/{id}/kardex` | 200 → página de movimientos con saldos | `INVENTORY_READ` |
+| `GET` | `/companies/{companyId}/products/{id}/kardex/export` | 200 → CSV | `INVENTORY_READ` y `REPORTS_EXPORT` |
+| `POST` | `/companies/{companyId}/inventory/revaluations` | 201 → `StockRevaluation` | `INVENTORY_MANAGE` y `PRODUCTS_COST_READ` |
 
 `PRODUCTS_READ` lo tienen todos los roles; `PRODUCTS_CREATE` y `PRODUCTS_UPDATE`, OWNER, ADMIN y PURCHASING_MANAGER.
 
@@ -85,6 +88,7 @@ En las respuestas, los opcionales sin valor son `null`.
 | `type` | `PRODUCT`, `SERVICE` | todos |
 | `stockStatus` | `AVAILABLE`, `AT_MINIMUM`, `LOW`, `OUT_OF_STOCK`. Excluye lo que no controla existencias | todos |
 | `status` | `ACTIVE`, `INACTIVE` (la pantalla aún no lo ofrece) | todos |
+| `withoutCost` | `true`: solo los que tienen existencias valoradas en 0.00. Exige `PRODUCTS_COST_READ` | `false` |
 | `sort` | `name,asc` \| `createdAt,desc` | `name,asc` |
 
 El resumen cuenta toda la empresa, sin filtros. `lowOrOutOfStock` incluye los que están **en el mínimo**, como el
@@ -104,10 +108,18 @@ indicador de la maqueta (`stock <= mínimo`).
   activar el control en un artículo existente, parte de 0.
 - **Historial**: `GET /products/{id}/stock-movements?page&size` (`INVENTORY_READ`), del más reciente al más antiguo:
   `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt, reason, notes}`. `quantity` lleva signo; `kind` es
-  `INITIAL`, `OPENING`, `PURCHASE`, `SALES_INVOICE` o `ADJUSTMENT`. `reason` y `notes` solo vienen en un ajuste.
+  `INITIAL`, `OPENING`, `PURCHASE`, `SALE`, `CUSTOMER_RETURN`, `SUPPLIER_RETURN`, `ADJUSTMENT` o `REVALUATION`. `reason` y
+  `notes` solo vienen en un ajuste.
 - **Ajuste y conteo físico**: `POST /products/stock-adjustments` (`INVENTORY_MANAGE`, con `Idempotency-Key`):
   `{reason, notes, lines: [{productId, expectedStock, countedStock}]}`. Si las existencias ya no son `expectedStock`, 400 en
   `lines[i].countedStock` y no se registra nada.
+- **Kardex**: `GET /products/{id}/kardex?from&to&warehouseId&kind&page&size`, por fecha del documento. Los saldos se suman
+  al leer: `kind` oculta filas, pero no cambia los saldos. Con un almacén elegido el saldo no lleva valor, porque el costo
+  promedio es de toda la empresa. Sin `PRODUCTS_COST_READ` los costos y valores no llegan, tampoco en el CSV. El CSV usa los
+  mismos filtros, `language` y un máximo de 5000 filas.
+- **Revalorización**: `POST /inventory/revaluations` (con `Idempotency-Key`): `{productId, unitCost, reason}`. Cambia lo que
+  vale cada unidad en todos los almacenes, sin mover existencias. 400 en `unitCost` si no hay existencias o no cambia nada.
+  Editar el costo en la ficha no revaloriza lo que ya hay.
 - `type` no cambia tras el alta. `trackInventory` no puede desactivarse si hay existencias. Ambos responden 400.
 - **SKU**: único por empresa sin distinguir mayúsculas. Si falta, también en el `PUT`, lo genera el servidor
   (`PRO-007`, `SER-008`).

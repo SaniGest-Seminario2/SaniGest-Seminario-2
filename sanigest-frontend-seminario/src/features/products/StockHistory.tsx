@@ -18,6 +18,7 @@ const inventory = translator('inventory')
 const PAGE_SIZE = 20
 const NO_MOVEMENTS = t('noMovements')
 const HISTORY_HINT = t('historyHint')
+
 function movementLabel({ kind, reason, notes }: StockMovement): string {
   if (kind === 'ADJUSTMENT' && reason) {
     const label = ADJUSTMENT_REASON_LABELS[reason]
@@ -57,7 +58,7 @@ function MovementCell({ movement: m }: { movement: StockMovement }) {
 }
 
 /** Link to the purchase or the invoice, also from its returns, if the user can open it; if not, only the number. */
-function DocumentLink({ movement: m }: { movement: StockMovement }) {
+export function DocumentLink({ movement: m }: { movement: Pick<StockMovement, 'kind' | 'documentId' | 'documentNumber'> }) {
   const { readableTypes } = usePurchasesAccess()
   const { canRead: canReadInvoices } = useInvoicesAccess()
   if (m.documentId === null) return <>—</>

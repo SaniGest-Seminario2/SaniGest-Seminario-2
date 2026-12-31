@@ -31,6 +31,7 @@ from plan import (
     CUSTOMERS,
     ITEMS,
     OWNER,
+    REVALUATION,
     SUPPLIERS,
     Business,
     Line,
@@ -726,6 +727,14 @@ def ensure_branch(rec: Recorder) -> None:
     log(f"{BRANCH['name']}: {len(lines)} products")
 
 
+def ensure_revaluation(rec: Recorder) -> None:
+    """One change of the unit cost. The key makes a second run return the one already recorded."""
+    name, cost, reason = REVALUATION
+    body = {"productId": rec.products[name], "unitCost": cost, "reason": reason}
+    done = rec.buyer.call("POST", f"{rec.base}/inventory/revaluations", body, rec.business.key("revaluation", name))
+    log(f"Revaluation {done['number']}")
+
+
 def extras(rec: Recorder, plans: list, today: date) -> None:
     """Once: what can only be dated today, so that no module is left empty. The quotes go last and mark that it finished."""
     base, key = rec.base, rec.business.key
@@ -901,6 +910,7 @@ def main() -> None:
     shift = cash_shift(rec, [s for p in plans if p.date > today for s in p.collections], today)
     log(f"Cash register: {'shift ' + shift if shift else 'already opened today'}")
     ensure_branch(rec)
+    ensure_revaluation(rec)
     extras(rec, [p for p in plans if p.date <= today], today)
     log(
         f"Done in {time.monotonic() - started:.0f}s. Users (password DEV_SEED_PASSWORD): {EMAIL} (OWNER), "

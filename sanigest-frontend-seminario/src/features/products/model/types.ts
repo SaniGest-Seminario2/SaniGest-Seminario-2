@@ -78,6 +78,17 @@ export const STOCK_MOVEMENT_LABELS: Readonly<Record<StockMovementKind, string>> 
   ADJUSTMENT: t('movement_ADJUSTMENT'), REVALUATION: t('movement_REVALUATION'),
 }
 
+export const STOCK_MOVEMENT_KINDS = Object.keys(STOCK_MOVEMENT_LABELS) as readonly StockMovementKind[]
+
+export type KardexEntry = Schemas['KardexEntryBody']
+/** Page of `GET /products/{id}/kardex`, from oldest to most recent. */
+export type KardexPage = Schemas['KardexPageBody']
+export type KardexParams = { companyId: number; id: string; from?: string; to?: string; warehouseId?: string; kind?: StockMovementKind }
+
+export type RevalueStockRequest = { productId: string; unitCost: string; reason: string }
+export type StockRevaluation = Schemas['StockRevaluationBody']
+export const REVALUATION_REASON_MAX = 500
+
 export type ProductSummary = Schemas['ProductSummaryBody']
 
 export type ProductListParams = {
@@ -90,6 +101,8 @@ export type ProductListParams = {
   type?: ProductType
   stockStatus?: StockStatus
   status?: ProductStatus
+  /** Only what has stock worth nothing. It requires seeing the costs. */
+  withoutCost?: boolean
   sort?: 'name,asc' | 'createdAt,desc'
 }
 
