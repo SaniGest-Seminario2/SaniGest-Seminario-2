@@ -1,0 +1,88 @@
+package com.sanigest.catalog.inventory.policy;
+
+import com.sanigest.catalog.inventory.dtos.LotQuantity;
+import com.sanigest.catalog.inventory.dtos.LotStock;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+/**
+ * Which lots the units of a movement leave or enter. What expires first goes out first (FEFO).
+ * <p>
+ * The {@code stock} always comes in that order: by expiry date, and at the end what does not expire.
+ */
+public final class LotAllocation {
+
+    private LotAllocation() {}
+
+    /** In the lots of {@code wanted}, in its order; what exceeds them, without a lot. */
+    public static List<LotQuantity> in(BigDecimal units, List<LotQuantity> wanted) {
+        var taking = new Taking(units);
+        wanted.forEach(lot -> taking.take(lot.lot(), lot.quantity()));
+        taking.take(LotQuantity.NONE, taking.left);
+        return taking.result();
+    }
+
+    /**
+     * From the lots of {@code wanted}, as far as they reach. Then, from what can be sold, by expiry date; then, from the expired;
+     * and only if there is nothing else, from what other invoices set aside.
+     *
+     * @throws IllegalStateException if there are not so many units
+     */
+    public static List<LotQuantity> out(BigDecimal units, List<LotQuantity> wanted, List<LotStock> stock, LocalDate today) {
+        var taking = new Taking(units);
+        for (var lot : wanted) {
+            stock.stream().filter(s -> s.lot().equals(lot.lot())).findFirst()
+                .ifPresent(s -> taking.take(s.lot(), lot.quantity().min(taking.leftIn(s, LotStock::onHand))));
+        }
+        stock.stream().filter(s -> !s.expired(today)).forEach(s -> taking.take(s.lot(), taking.leftIn(s, LotStock::free)));
+        stock.forEach(s -> taking.take(s.lot(), taking.leftIn(s, LotStock::free)));
+        stock.forEach(s -> taking.take(s.lot(), taking.leftIn(s, LotStock::onHand)));
+        if (taking.left.signum() > 0) {
+            throw new IllegalStateException("The lots of the product do not add up to its stock");
+        }
+        return taking.result();
+    }
+
+    /** Only from what can be sold: it may be less than {@code units}. */
+    public static List<LotQuantity> sellable(BigDecimal units, List<LotStock> stock, LocalDate today) {
+        var taking = new Taking(units);
+        stock.stream().filter(s -> !s.expired(today)).forEach(s -> taking.take(s.lot(), s.free()));
+        return taking.result();
+    }
+
+    /** What can be sold: neither expired nor set aside. */
+    public static BigDecimal available(List<LotStock> stock, LocalDate today) {
+        return stock.stream().filter(s -> !s.expired(today)).map(LotStock::free).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static final class Taking {
+
+        private final Map<String, BigDecimal> taken = new LinkedHashMap<>();
+        private BigDecimal left;
+
+        Taking(BigDecimal units) {
+            left = units;
+        }
+
+        /** What this movement can still take from a lot. */
+        BigDecimal leftIn(LotStock stock, Function<LotStock, BigDecimal> limit) {
+            return limit.apply(stock).subtract(taken.getOrDefault(stock.lot(), BigDecimal.ZERO));
+        }
+
+        void take(String lot, BigDecimal most) {
+            BigDecimal units = most.min(left);
+            if (units.signum() <= 0) return;
+            taken.merge(lot, units, BigDecimal::add);
+            left = left.subtract(units);
+        }
+
+        List<LotQuantity> result() {
+            return taken.entrySet().stream().map(e -> new LotQuantity(e.getKey(), e.getValue())).toList();
+        }
+    }
+}

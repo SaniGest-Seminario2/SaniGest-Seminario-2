@@ -4,8 +4,10 @@ import com.sanigest.contract.catalog.v1.GetKardexResponse;
 import com.sanigest.contract.catalog.v1.KardexBalance;
 import com.sanigest.contract.catalog.v1.KardexEntry;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
+import com.sanigest.contract.catalog.v1.ListStockLotsResponse;
 import com.sanigest.contract.catalog.v1.ListWarehousesResponse;
 import com.sanigest.contract.catalog.v1.StockLevel;
+import com.sanigest.contract.catalog.v1.StockLot;
 import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
 import com.sanigest.contract.catalog.v1.Warehouse;
 import com.sanigest.gateway.dtos.KardexBalanceBody;
@@ -13,6 +15,7 @@ import com.sanigest.gateway.dtos.KardexEntryBody;
 import com.sanigest.gateway.dtos.KardexPageBody;
 import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.dtos.StockLevelBody;
+import com.sanigest.gateway.dtos.StockLotBody;
 import com.sanigest.gateway.dtos.StockRevaluationBody;
 import com.sanigest.gateway.dtos.WarehouseBody;
 
@@ -40,9 +43,21 @@ public final class InventoryRestMapper {
 
     public static StockLevelBody level(StockLevel l) {
         return new StockLevelBody(l.getProductId(), l.getProductName(), l.getSku(), ProductRestMapper.unit(l.getUnit()),
-            l.getWarehouseId(), l.getOnHand(), l.getReserved(), l.getAvailable(), emptyToNull(l.getMinStock()),
+            l.getWarehouseId(), l.getOnHand(), l.getReserved(), l.getExpired(), l.getAvailable(), emptyToNull(l.getMinStock()),
             emptyToNull(l.getMaxStock()), emptyToNull(l.getLocation()), ProductRestMapper.stockStatus(l.getStockStatus()),
             l.getVersion());
+    }
+
+    public static PageBody<StockLotBody> lots(ListStockLotsResponse r) {
+        var page = r.getPage();
+        return new PageBody<>(r.getLotsList().stream().map(InventoryRestMapper::lot).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    private static StockLotBody lot(StockLot l) {
+        return new StockLotBody(l.getProductId(), l.getProductName(), l.getSku(), ProductRestMapper.unit(l.getUnit()),
+            l.getWarehouseId(), emptyToNull(l.getLot()), emptyToNull(l.getExpiresOn()), l.getOnHand(), l.getReserved(), l.getAvailable(),
+            l.getExpired());
     }
 
     public static KardexPageBody kardex(GetKardexResponse r) {

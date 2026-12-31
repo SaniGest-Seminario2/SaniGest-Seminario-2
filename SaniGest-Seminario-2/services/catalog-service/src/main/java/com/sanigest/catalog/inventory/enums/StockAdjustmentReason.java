@@ -4,15 +4,17 @@ package com.sanigest.catalog.inventory.enums;
 public enum StockAdjustmentReason {
     /** Physical count: it can confirm there are no differences. */
     COUNT,
-    /** Damage or expiry. */
+    /** Damaged goods. */
     DAMAGE,
     /** Loss or theft. */
     LOSS,
     /** Correction of a recording error. */
-    CORRECTION;
+    CORRECTION,
+    /** Its expiry date has passed. By lot, only the expired ones. */
+    EXPIRED;
 
     /** Goods that are no longer there: it never adds stock. */
     public boolean onlyDecreases() {
-        return this == DAMAGE || this == LOSS;
+        return this == DAMAGE || this == LOSS || this == EXPIRED;
     }
 }

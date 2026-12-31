@@ -22,11 +22,15 @@ import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
 import com.sanigest.catalog.inventory.dtos.Kardex;
 import com.sanigest.catalog.inventory.dtos.KardexQuery;
+import com.sanigest.catalog.inventory.dtos.LotQuantity;
+import com.sanigest.catalog.inventory.dtos.MovedLot;
 import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
 import com.sanigest.catalog.inventory.dtos.SaveWarehouseCommand;
 import com.sanigest.catalog.inventory.dtos.StockAdjustment;
 import com.sanigest.catalog.inventory.dtos.StockLevel;
 import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
+import com.sanigest.catalog.inventory.dtos.StockLot;
+import com.sanigest.catalog.inventory.dtos.StockLotQuery;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
@@ -46,6 +50,8 @@ import com.sanigest.contract.catalog.v1.KardexEntry;
 import com.sanigest.contract.catalog.v1.KardexExport;
 import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
+import com.sanigest.contract.catalog.v1.ListStockLotsRequest;
+import com.sanigest.contract.catalog.v1.ListStockLotsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
 import com.sanigest.contract.catalog.v1.PageInfo;
@@ -55,6 +61,7 @@ import com.sanigest.contract.catalog.v1.ReserveStockResponse;
 import com.sanigest.contract.catalog.v1.RevalueStockRequest;
 import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockMovementKind;
+import com.sanigest.contract.catalog.v1.StockMovementLot;
 import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
 import com.sanigest.contract.catalog.v1.StockShortage;
 import com.sanigest.contract.catalog.v1.UpdateStockLevelRequest;
@@ -74,6 +81,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -165,14 +173,19 @@ public class InventoryGrpcMapper {
             errors.reject("lines", "itemsBetween(min=1|max=" + AdjustStockCommand.MAX_LINES + ")");
         }
         var lines = new ArrayList<AdjustStockCommand.Line>();
-        var seen = new HashSet<UUID>();
+        var seen = new HashSet<LotOf>();
         for (int i = 0; i < request.getLinesCount(); i++) {
             var line = request.getLines(i);
             String path = "lines[" + i + "].";
             UUID productId = parseUuid(line.getProductId());
+            String lot = lot(line.getLot());
+            String repeatable = path + (lot.isEmpty() ? "productId" : "lot");
+            LocalDate expiresOn = date(line.getExpiresOn(), path + "expiresOn", errors);
             if (productId == null) errors.reject(path + "productId", "mustBeUuid");
-            else if (!seen.add(productId)) errors.reject(path + "productId", "repeated");
-            lines.add(new AdjustStockCommand.Line(productId,
+            else if (!seen.add(new LotOf(productId, lot))) errors.reject(repeatable, "repeated");
+            maxLength(path + "lot", lot, LotQuantity.MAX_LOT, errors);
+            if (expiresOn != null && lot.isEmpty()) errors.reject(path + "lot", REQUIRED);
+            lines.add(new AdjustStockCommand.Line(productId, lot, expiresOn,
                 requiredStock(line.getExpectedStock(), path + "expectedStock", errors),
                 requiredQuantity(line.getCountedStock(), path + "countedStock", errors)));
         }
@@ -180,6 +193,13 @@ public class InventoryGrpcMapper {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
         return new AdjustStockCommand(companyId, warehouseId, key, reason, notes, lines);
+    }
+
+    private record LotOf(UUID productId, String lot) {}
+
+    /** The same lot is written in uppercase or lowercase, depending on who reads the label. */
+    private static String lot(String value) {
+        return value.strip().toUpperCase(Locale.ROOT);
     }
 
     public StockAdjustmentResponse toResponse(StockAdjustment adjustment) {
@@ -224,7 +244,17 @@ public class InventoryGrpcMapper {
             .setNotes(orEmpty(m.notes()))
             .setWarehouseId(m.warehouseId().toString())
             .setMissing(m.missing() == null ? "" : quantity(m.missing()))
+            .addAllLots(m.lots().stream().map(InventoryGrpcMapper::movementLot).toList())
             .build();
+    }
+
+    private static StockMovementLot movementLot(MovedLot lot) {
+        return StockMovementLot.newBuilder().setLot(lot.lot()).setExpiresOn(isoDate(lot.expiresOn()))
+            .setQuantity(quantity(lot.quantity())).build();
+    }
+
+    private static String isoDate(LocalDate date) {
+        return date == null ? "" : date.toString();
     }
 
     // === Kardex and revaluations ===
@@ -393,6 +423,7 @@ public class InventoryGrpcMapper {
             .setUnit(ProductUnit.valueOf("PRODUCT_UNIT_" + level.unit().name()))
             .setWarehouseId(level.warehouseId().toString())
             .setOnHand(quantity(level.onHand())).setReserved(quantity(level.reserved()))
+            .setExpired(quantity(level.expired()))
             .setAvailable(quantity(level.available())).setMinStock(quantity(level.minStock()))
             .setMaxStock(quantity(level.maxStock())).setLocation(orEmpty(level.location()))
             .setStockStatus(com.sanigest.contract.catalog.v1.StockStatus.valueOf("STOCK_STATUS_" + level.status().name()))
@@ -402,6 +433,31 @@ public class InventoryGrpcMapper {
     public ListStockLevelsResponse toLevelsResponse(PageResult<StockLevel> page) {
         return ListStockLevelsResponse.newBuilder().addAllLevels(page.items().stream().map(this::toResponse).toList())
             .setPage(pageInfo(page)).build();
+    }
+
+    public StockLotQuery toQuery(ListStockLotsRequest request) {
+        var errors = new ValidationErrors();
+        var query = new StockLotQuery(request.getCompanyId(), optionalUuid(request.getWarehouseId(), "warehouseId", errors),
+            optionalUuid(request.getProductId(), "productId", errors), request.getQuery().strip(),
+            date(request.getExpiresUntil(), "expiresUntil", errors), request.getPage(),
+            request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
+        errors.validate(validator, query);
+        throwIfAny(errors);
+        return query;
+    }
+
+    public ListStockLotsResponse toLotsResponse(PageResult<StockLot> page) {
+        return ListStockLotsResponse.newBuilder().addAllLots(page.items().stream().map(InventoryGrpcMapper::lot).toList())
+            .setPage(pageInfo(page)).build();
+    }
+
+    private static com.sanigest.contract.catalog.v1.StockLot lot(StockLot lot) {
+        var stock = lot.stock();
+        return com.sanigest.contract.catalog.v1.StockLot.newBuilder()
+            .setProductId(lot.productId().toString()).setProductName(lot.productName()).setSku(lot.sku())
+            .setUnit(ProductUnit.valueOf("PRODUCT_UNIT_" + lot.unit().name())).setWarehouseId(lot.warehouseId().toString())
+            .setLot(stock.lot()).setExpiresOn(isoDate(stock.expiresOn())).setOnHand(quantity(stock.onHand()))
+            .setReserved(quantity(stock.reserved())).setAvailable(quantity(lot.available())).setExpired(lot.expired()).build();
     }
 
     private static PageInfo pageInfo(PageResult<?> page) {

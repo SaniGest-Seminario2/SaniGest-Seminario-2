@@ -5,6 +5,7 @@ import com.sanigest.catalog.inventory.enums.StockMovementKind;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -15,7 +16,14 @@ import java.util.UUID;
  * @param missing what the document takes out and there was not, to be corrected with a count; {@code null} if nothing is missing
  * @param documentId {@code null} if it was not caused by a purchase, an invoice or an adjustment
  * @param reason reason for the adjustment; {@code null} in the other movements, same as {@code notes}
+ * @param lots which ones it moved; empty if the product was not controlled by lot
  */
 public record StockMovement(long id, UUID warehouseId, StockMovementKind kind, BigDecimal quantity, BigDecimal stockAfter,
         UUID documentId, String documentNumber, Instant occurredAt, StockAdjustmentReason reason,
-        String notes, BigDecimal missing) {}
+        String notes, BigDecimal missing, List<MovedLot> lots) {
+
+    public StockMovement withLots(List<MovedLot> moved) {
+        return new StockMovement(id, warehouseId, kind, quantity, stockAfter, documentId, documentNumber, occurredAt, reason, notes,
+            missing, moved);
+    }
+}

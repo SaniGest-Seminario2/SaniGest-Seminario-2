@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -93,7 +94,7 @@ public class StockHistory {
             .query(BigDecimal.class).single();
     }
 
-    /** From most recent to oldest, in the order in which the stock changed. */
+    /** From most recent to oldest, in the order in which the stock changed. Without the lots. */
     public PageResult<StockMovement> page(StockMovementQuery query) {
         long total = jdbc.sql("SELECT count(*) FROM stock_movements WHERE company_id = :companyId AND product_id = :productId")
             .param("companyId", query.companyId())
@@ -118,7 +119,7 @@ public class StockHistory {
                 rs.getObject("document_id", UUID.class), rs.getString("document_number"),
                 rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
                 rs.getString("reason") == null ? null : StockAdjustmentReason.valueOf(rs.getString("reason")),
-                rs.getString("notes"), rs.getBigDecimal("missing")))
+                rs.getString("notes"), rs.getBigDecimal("missing"), List.of()))
             .list();
         int pages = (int) ((total + query.size() - 1) / query.size());
         return new PageResult<>(items, query.page(), query.size(), total, pages);

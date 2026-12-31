@@ -7,10 +7,11 @@ const t = translator('products')
 
 /** Stock adjustments: rules of `StockAdjustmentPolicy`, shared by the screens and the mock. */
 
-export const ADJUSTMENT_REASONS = ['COUNT', 'DAMAGE', 'LOSS', 'CORRECTION'] as const
+export const ADJUSTMENT_REASONS = ['COUNT', 'DAMAGE', 'LOSS', 'EXPIRED', 'CORRECTION'] as const
 export type AdjustmentReason = (typeof ADJUSTMENT_REASONS)[number]
 export const ADJUSTMENT_REASON_LABELS: Readonly<Record<AdjustmentReason, string>> = {
-  COUNT: t('reason_COUNT'), DAMAGE: t('reason_DAMAGE'), LOSS: t('reason_LOSS'), CORRECTION: t('reason_CORRECTION'),
+  COUNT: t('reason_COUNT'), DAMAGE: t('reason_DAMAGE'), LOSS: t('reason_LOSS'), EXPIRED: t('reason_EXPIRED'),
+  CORRECTION: t('reason_CORRECTION'),
 }
 
 export type AdjustStockRequest = {
@@ -42,7 +43,7 @@ export function countedProblem(text: string, expected: string, reason: Adjustmen
   if (!needsDifference(reason)) return null
   const difference = compareQuantities(counted, expected)
   if (difference === 0) return NO_CHANGE
-  return difference > 0 && (reason === 'DAMAGE' || reason === 'LOSS') ? ONLY_DECREASES : null
+  return difference > 0 && reason !== 'CORRECTION' ? ONLY_DECREASES : null
 }
 
 /** Counted − expected, signed as in the history: `"-2.5"`, `"3"`, `"0"`. */

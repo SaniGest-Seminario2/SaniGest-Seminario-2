@@ -7,8 +7,10 @@ import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
+import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
+import com.sanigest.catalog.inventory.repository.StockLots;
 import com.sanigest.catalog.inventory.repository.Warehouses;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.catalog.service.ProductService;
@@ -51,6 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
  *       net: issuing reserves the stock first ({@link StockReservationService}).</li>
  *   <li>What a purchase brings in is worth what it cost; what a customer returns, what it cost when it was sold; the rest
  *       moves at the average ({@link StockLedger}).</li>
+ *   <li>A product controlled by lot never goes below zero, and a sale takes the lots that its reservation set aside.</li>
  *   <li>The invoice's reservation, if any, is deleted in the same transaction.</li>
  *   <li>What it did to the value of the stock goes to the outbox, for the accounting ({@link StockValueOutbox}).</li>
  *   <li>The products are locked in id order: no deadlocks between movements.</li>
@@ -66,6 +69,7 @@ public class StockMovementService {
     private final JdbcClient jdbc;
     private final StockHistory history;
     private final StockLevels levels;
+    private final StockLots lots;
     private final StockLedger ledger;
     private final Warehouses warehouses;
     private final ProductRepository products;
@@ -73,16 +77,17 @@ public class StockMovementService {
     private final Clock clock;
 
     @Autowired
-    public StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, StockLedger ledger,
+    public StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, StockLots lots, StockLedger ledger,
             Warehouses warehouses, ProductRepository products, StockValueOutbox valued) {
-        this(jdbc, history, levels, ledger, warehouses, products, valued, Clock.systemUTC());
+        this(jdbc, history, levels, lots, ledger, warehouses, products, valued, Clock.systemUTC());
     }
 
-    StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, StockLedger ledger,
+    StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, StockLots lots, StockLedger ledger,
             Warehouses warehouses, ProductRepository products, StockValueOutbox valued, Clock clock) {
         this.jdbc = jdbc;
         this.history = history;
         this.levels = levels;
+        this.lots = lots;
         this.ledger = ledger;
         this.warehouses = warehouses;
         this.products = products;
@@ -148,13 +153,16 @@ public class StockMovementService {
         return Result.APPLIED;
     }
 
-    /** A product's history. NOT_FOUND if it does not exist in the company. */
+    /** A product's history, with the lots of each movement. NOT_FOUND if it does not exist in the company. */
     @Transactional(readOnly = true)
     public PageResult<StockMovement> history(StockMovementQuery query) {
         if (products.findByCompanyIdAndId(query.companyId(), query.productId()).isEmpty()) {
             throw new ServiceException(ErrorCode.NOT_FOUND, ProductService.NOT_FOUND);
         }
-        return history.page(query);
+        var page = history.page(query);
+        var moved = lots.ofMovements(page.items().stream().map(StockMovement::id).toList());
+        return new PageResult<>(page.items().stream().map(m -> m.withLots(moved.getOrDefault(m.id(), List.of()))).toList(),
+            page.page(), page.size(), page.totalElements(), page.totalPages());
     }
 
     /** It never stops at zero: it can cover only a part of what was owed. */
@@ -167,11 +175,12 @@ public class StockMovementService {
             levels.value(line.productId()).costOfReturn(line.quantity(), sold));
     }
 
-    private static StockEntry out(StockMovementEvent event, Line line, UUID warehouseId, BigDecimal onHand) {
+    private StockEntry out(StockMovementEvent event, Line line, UUID warehouseId, BigDecimal onHand) {
         var kind = event.source().type() == SourceType.PURCHASE ? StockMovementKind.SUPPLIER_RETURN : StockMovementKind.SALE;
-        BigDecimal moved = event.allowNegative() ? line.quantity() : line.quantity().min(onHand.max(BigDecimal.ZERO));
+        BigDecimal moved = event.allowNegative() && !lots.tracks(line.productId()) ? line.quantity() : line.quantity().min(onHand.max(BigDecimal.ZERO));
         BigDecimal missing = line.quantity().subtract(moved);
-        return entry(event, line, warehouseId, kind, moved.negate(), missing.signum() == 0 ? null : missing, null);
+        return entry(event, line, warehouseId, kind, moved.negate(), missing.signum() == 0 ? null : missing, null)
+            .withLots(lots.reservedBy(event.eventId(), line.productId()));
     }
 
     private static StockEntry entry(StockMovementEvent event, Line line, UUID warehouseId, StockMovementKind kind,
@@ -179,7 +188,7 @@ public class StockMovementService {
         return new StockEntry(event.companyId(), line.productId(), warehouseId, kind, quantity, missing, cost,
             new StockEntry.Document(event.source().documentId(), event.source().documentNumber(), event.partId(),
                 event.partNumber()),
-            event.documentDate() == null ? StockLedger.dateOf(event.occurredAt()) : event.documentDate(), event.occurredAt());
+            event.documentDate() == null ? BusinessDay.of(event.occurredAt()) : event.documentDate(), event.occurredAt());
     }
 
     /** Stores an invalid message for review. Repeating it for the same coordinates does nothing. */

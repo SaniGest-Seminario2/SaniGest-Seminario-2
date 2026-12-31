@@ -4,7 +4,10 @@ import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.StockLevel;
 import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
+import com.sanigest.catalog.inventory.dtos.StockLot;
+import com.sanigest.catalog.inventory.dtos.StockLotQuery;
 import com.sanigest.catalog.inventory.repository.StockLevels;
+import com.sanigest.catalog.inventory.repository.StockLots;
 import com.sanigest.catalog.inventory.repository.Warehouses;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.errors.ErrorCode;
@@ -17,26 +20,38 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Stock by warehouse: reading it, and its limits and location. */
+/** Stock by warehouse and by lot: reading it, and its limits and location. */
 @Service
 public class StockLevelService {
 
     static final String VERSION_CONFLICT = "Another user changed this data";
 
     private final StockLevels levels;
+    private final StockLots lots;
     private final Warehouses warehouses;
 
-    public StockLevelService(StockLevels levels, Warehouses warehouses) {
+    public StockLevelService(StockLevels levels, StockLots lots, Warehouses warehouses) {
         this.levels = levels;
+        this.lots = lots;
         this.warehouses = warehouses;
     }
 
     @Transactional(readOnly = true)
     public PageResult<StockLevel> page(StockLevelQuery query) {
-        if (query.warehouseId() != null && !warehouses.exists(query.companyId(), query.warehouseId())) {
+        checkWarehouse(query.companyId(), query.warehouseId());
+        return levels.page(query, now());
+    }
+
+    @Transactional(readOnly = true)
+    public PageResult<StockLot> lots(StockLotQuery query) {
+        checkWarehouse(query.companyId(), query.warehouseId());
+        return lots.page(query, now());
+    }
+
+    private void checkWarehouse(long companyId, UUID warehouseId) {
+        if (warehouseId != null && !warehouses.exists(companyId, warehouseId)) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseService.FOREIGN);
         }
-        return levels.page(query, now());
     }
 
     /**

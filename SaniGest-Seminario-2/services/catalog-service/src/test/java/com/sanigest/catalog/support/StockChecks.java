@@ -21,6 +21,20 @@ public final class StockChecks {
             GROUP BY p.id HAVING p.current_stock IS DISTINCT FROM sum(l.on_hand) + p.in_transit""", String.class));
     }
 
+    /** The lots of each warehouse add up to its units, and each one to what its movements brought and took. */
+    public static void assertLotsAddUp(JdbcTemplate jdbc) {
+        assertEquals(List.of(), jdbc.queryForList("""
+            SELECT p.sku || ': ' || l.on_hand || ' <> ' || coalesce(sum(s.on_hand)::text, 'none')
+            FROM products p JOIN stock_levels l ON l.product_id = p.id
+                LEFT JOIN stock_lots s ON s.product_id = l.product_id AND s.warehouse_id = l.warehouse_id
+            WHERE p.tracking = 'LOT' GROUP BY p.sku, l.product_id, l.warehouse_id, l.on_hand
+            HAVING l.on_hand <> coalesce(sum(s.on_hand), 0)""", String.class));
+        assertEquals(List.of(), jdbc.queryForList("""
+            SELECT s.lot || ': ' || s.on_hand FROM stock_lots s WHERE s.on_hand <> (
+                SELECT coalesce(sum(ml.quantity), 0) FROM stock_movement_lots ml JOIN stock_movements m ON m.id = ml.movement_id
+                WHERE m.product_id = s.product_id AND m.warehouse_id = s.warehouse_id AND ml.lot = s.lot)""", String.class));
+    }
+
     /** The movements of each product add up to the units of its warehouses and its value, with no value left if there are no units. */
     public static void assertHistoryAddsUp(JdbcTemplate jdbc) {
         assertEquals(List.of(), jdbc.queryForList("""

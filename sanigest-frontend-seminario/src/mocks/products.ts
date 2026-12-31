@@ -95,7 +95,7 @@ const NEVER_THERE: StoredLevel = { onHand: '0', minStock: null, maxStock: null, 
 
 function toLevel(p: StoredProduct, warehouseId: string, l: StoredLevel): StockLevel {
   return {
-    productId: p.id, productName: p.name, sku: p.sku, unit: p.unit, warehouseId, reserved: '0', available: l.onHand, ...l,
+    productId: p.id, productName: p.name, sku: p.sku, unit: p.unit, warehouseId, reserved: '0', expired: '0', available: l.onHand, ...l,
     stockStatus: stockStatusOf(l.onHand, l.minStock),
   }
 }
@@ -107,7 +107,7 @@ function movementsOf(companyId: number, product: StoredProduct): Adjustments['mo
   const stock = later[0]?.before ?? product.currentStock
   const initial: Adjustments['movements'] = stock === null || compareQuantities(stock, '0') === 0 ? [] : [{
     id: product.id, productId: product.id, before: '0', kind: 'INITIAL', quantity: stock, stockAfter: stock, documentId: null,
-    documentNumber: null, occurredAt: product.createdAt, reason: null, notes: null, warehouseId: WAREHOUSE_ID, missing: null,
+    documentNumber: null, occurredAt: product.createdAt, reason: null, notes: null, warehouseId: WAREHOUSE_ID, missing: null, lots: [],
   }]
   return [...initial, ...later]
 }
@@ -172,7 +172,7 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
     current.movements.push({
       id: crypto.randomUUID(), productId, before: product.currentStock as string, kind: 'ADJUSTMENT', quantity: stockDifference(counted, expectedStock),
       stockAfter, documentId: result.id, documentNumber: result.number, occurredAt: createdAt, reason: body.reason, notes: body.notes,
-      warehouseId, missing: null,
+      warehouseId, missing: null, lots: [],
     })
     store.set(companyId, productsOf(companyId).map((p) => (p.id === productId
       ? { ...p, currentStock: stockAfter, version: p.version + 1, updatedAt: createdAt } : p)))
@@ -203,7 +203,7 @@ const stockOfTransfers: StockOfTransfers = {
     addToLevel(companyId, warehouseId, product, quantity)
     adjustmentsOf(companyId).movements.push({
       id: crypto.randomUUID(), productId, before: total, kind: quantity.startsWith('-') ? 'TRANSFER_OUT' : 'TRANSFER_IN', quantity, stockAfter: total,
-      documentId: id, documentNumber: number, occurredAt: new Date().toISOString(), reason: null, notes: null, warehouseId, missing: null,
+      documentId: id, documentNumber: number, occurredAt: new Date().toISOString(), reason: null, notes: null, warehouseId, missing: null, lots: [],
     })
   },
   lose: (companyId, warehouseId, lines, reason) => {
@@ -322,7 +322,7 @@ function toDetail(companyId: number, p: StoredProduct): ProductDetail {
   return {
     id: p.id, companyId, type: p.type, name: p.name, sku: p.sku, category: p.category ?? null, barcode: p.barcode ?? null,
     unit: p.unit, description: p.description ?? null, cost: p.cost, price: p.price, taxRate: p.taxRate, taxExempt: p.taxExempt === true,
-    trackInventory: p.trackInventory, minStock: p.minStock ?? null, maxStock: p.maxStock ?? null, location: p.location ?? null,
+    trackInventory: p.trackInventory, tracking: 'NONE', minStock: p.minStock ?? null, maxStock: p.maxStock ?? null, location: p.location ?? null,
     mainSupplierId: p.mainSupplierId ?? null, mainSupplierName: null, status: p.status,
     availableForSale: p.availableForSale, availableForPurchase: p.availableForPurchase,
     ...calculatePricing(p),
@@ -625,7 +625,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       movements.push({
         id: crypto.randomUUID(), productId, before: product.currentStock, kind: 'REVALUATION', quantity: '0', stockAfter: product.currentStock,
         documentId: result.id, documentNumber: result.number, occurredAt: result.createdAt, reason: null, notes: reason,
-        warehouseId: WAREHOUSE_ID, missing: null, costs: { from: product.cost, to: unitCost },
+        warehouseId: WAREHOUSE_ID, missing: null, lots: [], costs: { from: product.cost, to: unitCost },
       })
       store.set(companyId, productsOf(companyId).map((p) => (p === product ? { ...p, cost: unitCost, version: p.version + 1 } : p)))
       return respond(201, true, 'Existencias valoradas', result)

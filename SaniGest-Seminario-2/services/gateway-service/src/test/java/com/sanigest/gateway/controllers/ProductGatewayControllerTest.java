@@ -72,6 +72,7 @@ class ProductGatewayControllerTest {
                     new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new WarehouseGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new StockLevelGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
+                new StockLotGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new KardexGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -100,6 +101,7 @@ class ProductGatewayControllerTest {
         var body = product();
         body.putAll(Map.of("sku", "TIN-1", "category", "TECHNOLOGY", "barcode", "746", "description", "D",
             "initialStock", "3", "minStock", "5", "maxStock", "10", "location", "A1", "mainSupplierId", SUPPLIER_ID));
+        body.put("tracking", "LOT");
         send("POST", COLLECTION, body).expectStatus().isCreated().expectBody()
             .jsonPath("$.success").isEqualTo(true)
             .jsonPath("$.message").isEqualTo("Item created")
@@ -109,6 +111,7 @@ class ProductGatewayControllerTest {
             .jsonPath("$.data.unit").isEqualTo("BOX")
             .jsonPath("$.data.finalPrice").isEqualTo("1475.00")
             .jsonPath("$.data.stockStatus").isEqualTo("LOW")
+            .jsonPath("$.data.tracking").isEqualTo("LOT")
             .jsonPath("$.data.version").isEqualTo(0)
             .jsonPath("$.data.createdAt").isEqualTo("2026-12-19T14:00:00Z");
 
@@ -116,7 +119,7 @@ class ProductGatewayControllerTest {
         assertEquals(CreateProductRequest.newBuilder().setCompanyId(10).setType(ProductType.PRODUCT_TYPE_PRODUCT)
             .setName("Tinta").setSku("TIN-1").setCategory(ProductCategory.PRODUCT_CATEGORY_TECHNOLOGY).setBarcode("746")
             .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setDescription("D").setCost("850.00").setPrice("1250.00")
-            .setTaxRate("18.00").setTrackInventory(true).setInitialStock("3").setMinStock("5").setMaxStock("10")
+            .setTaxRate("18.00").setTrackInventory(true).setTracking(ProductTracking.PRODUCT_TRACKING_LOT).setInitialStock("3").setMinStock("5").setMaxStock("10")
             .setLocation("A1").setMainSupplierId(SUPPLIER_ID).setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE)
             .setAvailableForSale(true).build(), received.get(0));
     }
@@ -260,6 +263,10 @@ class ProductGatewayControllerTest {
             .jsonPath("$.data.items[0].quantity").isEqualTo("-2.5")
             .jsonPath("$.data.items[0].documentNumber").isEqualTo("FAC-000001")
             .jsonPath("$.data.items[0].warehouseId").isEqualTo(WAREHOUSE_ID)
+            .jsonPath("$.data.items[0].lots[0].lot").isEqualTo("L1")
+            .jsonPath("$.data.items[0].lots[0].expiresOn").isEqualTo("2027-03-31")
+            .jsonPath("$.data.items[0].lots[1].lot").isEqualTo(null)
+            .jsonPath("$.data.items[1].lots").isEmpty()
             .jsonPath("$.data.items[1].kind").isEqualTo("INITIAL")
             .jsonPath("$.data.items[0].missing").isEqualTo("1")
             .jsonPath("$.data.items[1].documentId").isEqualTo(null)
@@ -272,7 +279,7 @@ class ProductGatewayControllerTest {
     @Test
     void adjustsStockWithItsIdempotencyKey() {
         var body = Map.<String, Object>of("warehouseId", WAREHOUSE_ID, "reason", "LOSS", "notes", " Robo ", "lines",
-            List.of(Map.of("productId", PRODUCT_ID, "expectedStock", "3", "countedStock", "2.5")));
+            List.of(Map.of("productId", PRODUCT_ID, "lot", "L1", "expiresOn", "2027-03-31", "expectedStock", "3", "countedStock", "2.5")));
         web.post().uri(COLLECTION + "/stock-adjustments").header("Authorization", TOKEN).header("Idempotency-Key", SUPPLIER_ID)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
             .expectStatus().isCreated().expectBody()
@@ -280,7 +287,8 @@ class ProductGatewayControllerTest {
             .jsonPath("$.data.changedProducts").isEqualTo(1);
         assertEquals(AdjustStockRequest.newBuilder().setCompanyId(10).setIdempotencyKey(SUPPLIER_ID)
             .setReason(StockAdjustmentReason.STOCK_ADJUSTMENT_REASON_LOSS).setNotes("Robo").setWarehouseId(WAREHOUSE_ID)
-            .addLines(StockAdjustmentLine.newBuilder().setProductId(PRODUCT_ID).setExpectedStock("3").setCountedStock("2.5"))
+            .addLines(StockAdjustmentLine.newBuilder().setProductId(PRODUCT_ID).setLot("L1").setExpiresOn("2027-03-31")
+                .setExpectedStock("3").setCountedStock("2.5"))
             .build(), received.getLast());
     }
 
@@ -302,7 +310,7 @@ class ProductGatewayControllerTest {
 
     @Test
     void warehousesRequireAuthorization() {
-        for (String uri : List.of("/companies/10/warehouses", "/companies/10/inventory/levels")) {
+        for (String uri : List.of("/companies/10/warehouses", "/companies/10/inventory/levels", "/companies/10/inventory/lots")) {
             web.get().uri(uri).exchange().expectStatus().isUnauthorized();
         }
         web.post().uri("/companies/10/warehouses").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
@@ -363,6 +371,27 @@ class ProductGatewayControllerTest {
         // The stock is not edited here: only with an adjustment.
         send("PUT", "/companies/10/inventory/levels/" + PRODUCT_ID + "/" + WAREHOUSE_ID,
             Map.of("minStock", "4", "onHand", "9", "version", 2)).expectStatus().isBadRequest();
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    void listsTheLots() {
+        web.get().uri("/companies/10/inventory/lots?warehouseId=" + WAREHOUSE_ID + "&productId=" + PRODUCT_ID
+                + "&query= l1 &expiresUntil=2027-04-30&page=1&size=5")
+            .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+            .jsonPath("$.data.items[0].lot").isEqualTo("L1")
+            .jsonPath("$.data.items[0].expiresOn").isEqualTo("2027-03-31")
+            .jsonPath("$.data.items[0].available").isEqualTo("3")
+            .jsonPath("$.data.items[0].expired").isEqualTo(false)
+            .jsonPath("$.data.items[1].lot").isEqualTo(null)
+            .jsonPath("$.data.items[1].expiresOn").isEqualTo(null)
+            .jsonPath("$.data.totalElements").isEqualTo(7);
+        assertEquals(ListStockLotsRequest.newBuilder().setCompanyId(10).setWarehouseId(WAREHOUSE_ID).setProductId(PRODUCT_ID)
+            .setQuery("l1").setExpiresUntil("2027-04-30").setPage(1).setSize(5).build(), received.getLast());
+
+        received.clear();
+        web.get().uri("/companies/10/inventory/lots?warehouseId=x&size=500").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
         assertTrue(received.isEmpty());
     }
 
@@ -454,7 +483,9 @@ class ProductGatewayControllerTest {
             return ProductResponse.newBuilder().setUpdatedAt(AT).setId(PRODUCT_ID).setCompanyId(p.getCompanyId()).setType(p.getType())
                 .setName(p.getName()).setSku("PRO-001").setCategory(p.getCategory()).setUnit(p.getUnit())
                 .setCost(p.getCost()).setPrice(p.getPrice()).setTaxRate(p.getTaxRate())
-                .setTrackInventory(p.getTrackInventory()).setStatus(p.getStatus()).setFinalPrice("1475.00")
+                .setTrackInventory(p.getTrackInventory())
+                .setTracking(p.getTracking() == ProductTracking.PRODUCT_TRACKING_UNSPECIFIED ? ProductTracking.PRODUCT_TRACKING_NONE : p.getTracking())
+                .setStatus(p.getStatus()).setFinalPrice("1475.00")
                 .setGrossProfit("400.00").setCurrentStock("3").setStockStatus(StockStatus.STOCK_STATUS_LOW)
                 .setStockValue("2550.00").setVersion(version)
                 .setCreatedAt(Timestamp.newBuilder().setSeconds(java.time.Instant.parse("2026-12-19T14:00:00Z")
@@ -500,7 +531,9 @@ class ProductGatewayControllerTest {
             respond(request, ListStockMovementsResponse.newBuilder()
                 .addMovements(StockMovement.newBuilder().setId("2").setQuantity("-2.5").setStockAfter("0.5")
                     .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_SALE).setDocumentId("d").setMissing("1")
-                    .setDocumentNumber("FAC-000001").setWarehouseId(WAREHOUSE_ID))
+                    .setDocumentNumber("FAC-000001").setWarehouseId(WAREHOUSE_ID)
+                    .addLots(StockMovementLot.newBuilder().setLot("L1").setExpiresOn("2027-03-31").setQuantity("-2"))
+                    .addLots(StockMovementLot.newBuilder().setQuantity("-0.5")))
                 .addMovements(StockMovement.newBuilder().setId("1").setQuantity("3").setStockAfter("3")
                     .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_INITIAL).setWarehouseId(WAREHOUSE_ID))
                 .setPage(PageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize()).setTotalElements(7)
@@ -534,6 +567,17 @@ class ProductGatewayControllerTest {
         }
 
         @Override
+        public void listStockLots(ListStockLotsRequest request, StreamObserver<ListStockLotsResponse> observer) {
+            respond(request, ListStockLotsResponse.newBuilder()
+                .addLots(StockLot.newBuilder().setProductId(PRODUCT_ID).setProductName("Leche").setSku("LEC-1")
+                    .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setWarehouseId(WAREHOUSE_ID).setLot("L1").setExpiresOn("2027-03-31")
+                    .setOnHand("5").setReserved("2").setAvailable("3"))
+                .addLots(StockLot.newBuilder().setProductId(PRODUCT_ID).setProductName("Leche").setSku("LEC-1")
+                    .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setWarehouseId(WAREHOUSE_ID).setOnHand("1").setReserved("0").setAvailable("1"))
+                .setPage(PageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(7).setTotalPages(2)).build(), observer);
+        }
+
+        @Override
         public void updateStockLevel(UpdateStockLevelRequest request, StreamObserver<StockLevel> observer) {
             respond(request, level(request.getMinStock(), request.getVersion() + 1), observer);
         }
@@ -541,7 +585,7 @@ class ProductGatewayControllerTest {
         private static StockLevel level(String min, long version) {
             return StockLevel.newBuilder().setProductId(PRODUCT_ID).setProductName("Tinta").setSku("TIN-1")
                 .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setWarehouseId(WAREHOUSE_ID).setOnHand("3").setReserved("1")
-                .setAvailable("2").setMinStock(min).setStockStatus(StockStatus.STOCK_STATUS_LOW).setVersion(version).build();
+                .setExpired("0").setAvailable("2").setMinStock(min).setStockStatus(StockStatus.STOCK_STATUS_LOW).setVersion(version).build();
         }
     }
 

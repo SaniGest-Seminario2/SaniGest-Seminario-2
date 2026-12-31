@@ -13,6 +13,7 @@ import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ProductCategory;
 import com.sanigest.contract.catalog.v1.ProductSort;
 import com.sanigest.contract.catalog.v1.ProductStatus;
+import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.StockAdjustmentLine;
@@ -85,11 +86,11 @@ public class ProductGatewayController {
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_ADJUSTMENT_LINES = 200;
     static final Set<String> ADJUSTMENT_PROPERTIES = Set.of("warehouseId", "reason", "notes", "lines");
-    static final Set<String> ADJUSTMENT_LINE_PROPERTIES = Set.of("productId", "expectedStock", "countedStock");
+    static final Set<String> ADJUSTMENT_LINE_PROPERTIES = Set.of("productId", "lot", "expiresOn", "expectedStock", "countedStock");
     static final int MAX_QUERY_LENGTH = 100;
     static final int MAX_CODE_LENGTH = 50;
     private static final Set<String> COMMON_PROPERTIES = Set.of("type", "name", "sku", "category", "barcode", "unit",
-        "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "minStock", "maxStock", "location",
+        "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "minStock", "maxStock", "location",
         "mainSupplierId", "status", "availableForSale", "availableForPurchase");
     /** The initial stock is only set on creation. */
     static final Set<String> CREATE_PROPERTIES = with(COMMON_PROPERTIES, "initialStock");
@@ -288,6 +289,7 @@ public class ProductGatewayController {
     /**
      * Corrects stock with what was counted: one product or a count of several. It requires {@code INVENTORY_MANAGE} and
      * {@code Idempotency-Key}. Without {@code warehouseId}, in the default warehouse. 400 in {@code lines[i].countedStock} if the stock is no longer {@code expectedStock}.
+     * A product controlled by lot is counted lot by lot, with {@code lot}; {@code expiresOn} sets its expiry date.
      */
     @PostMapping("/stock-adjustments")
     @Returns(StockAdjustmentBody.class)
@@ -333,6 +335,8 @@ public class ProductGatewayController {
             lineShape.onlyAllowed(line, ADJUSTMENT_LINE_PROPERTIES);
             result.add(StockAdjustmentLine.newBuilder()
                 .setProductId(lineShape.requiredUuid(line, "productId"))
+                .setLot(lineShape.optionalText(line, "lot"))
+                .setExpiresOn(lineShape.optionalText(line, "expiresOn"))
                 .setExpectedStock(orEmpty(lineShape.requiredText(line, "expectedStock")))
                 .setCountedStock(orEmpty(lineShape.requiredText(line, "countedStock")))
                 .build());
@@ -343,7 +347,7 @@ public class ProductGatewayController {
     /**
      * Body: the creation one without {@code initialStock} and with {@code version} (required, that of the last record
      * read); it requires {@code PRODUCTS_UPDATE}. It replaces all the editable fields: an optional one that is not sent
-     * becomes empty. 409 if the version is not the current one or if the SKU belongs to another item of the company.
+     * becomes empty, except {@code tracking}, which stays as it is. 409 if the version is not the current one or if the SKU belongs to another item of the company.
      */
     @PutMapping("/{productId}")
     @Returns(ProductDetailBody.class)
@@ -397,6 +401,8 @@ public class ProductGatewayController {
             .setTaxRate(orEmpty(shape.requiredText(json, "taxRate")))
             .setTaxExempt(shape.optionalBoolean(json, "taxExempt"))
             .setTrackInventory(shape.requiredBoolean(json, "trackInventory"))
+            .setTracking(shape.enumParam("tracking", shape.optionalText(json, "tracking"), ProductRestMapper::parseTracking,
+                ProductTracking.PRODUCT_TRACKING_UNSPECIFIED, ProductRestMapper.TRACKINGS))
             .setMinStock(shape.optionalText(json, "minStock"))
             .setMaxStock(shape.optionalText(json, "maxStock"))
             .setLocation(shape.optionalText(json, "location"))

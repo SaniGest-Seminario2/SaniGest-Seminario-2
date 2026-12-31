@@ -13,6 +13,8 @@ import com.sanigest.catalog.inventory.dtos.SaveWarehouseCommand;
 import com.sanigest.catalog.inventory.dtos.StockAdjustment;
 import com.sanigest.catalog.inventory.dtos.StockLevel;
 import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
+import com.sanigest.catalog.inventory.dtos.StockLot;
+import com.sanigest.catalog.inventory.dtos.StockLotQuery;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
@@ -129,6 +131,11 @@ public class InventoryFacade {
     public PageResult<StockLevel> levels(StockLevelQuery query, String authorization) {
         require(query.companyId(), CatalogPermission.INVENTORY_READ, authorization);
         return levels.page(query);
+    }
+
+    public PageResult<StockLot> lots(StockLotQuery query, String authorization) {
+        require(query.companyId(), CatalogPermission.INVENTORY_READ, authorization);
+        return levels.lots(query);
     }
 
     public StockLevel updateLevel(StockSettings settings, UUID warehouseId, long expectedVersion, String authorization) {

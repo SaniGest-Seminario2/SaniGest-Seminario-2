@@ -101,7 +101,7 @@ describe('adjusting a product', () => {
     await userEvent.click(button('Historial'))
     const table = await screen.findByRole('table', { name: 'Historial de existencias' })
     await waitFor(() => expect(cells(table).map((row) => row.slice(1))).toEqual([
-      ['Ajuste: Daño o vencimiento — Humedad', 'AJU-000001', '−2'], ['Existencia inicial', '—', '+120'],
+      ['Ajuste: Daño — Humedad', 'AJU-000001', '−2'], ['Existencia inicial', '—', '+120'],
     ]))
   })
 

@@ -2,6 +2,7 @@ package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.catalog.v1.ProductCategory;
 import com.sanigest.contract.catalog.v1.ProductStatus;
+import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.StockStatus;
@@ -33,6 +34,7 @@ public record ProductDetailBody(
     @Values({"18.00", "16.00", "0.00"}) String taxRate,
     boolean taxExempt,
     boolean trackInventory,
+    @Values(of = ProductTracking.class) String tracking,
     @Nullable String minStock,
     @Nullable String maxStock,
     @Nullable String location,

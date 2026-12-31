@@ -88,6 +88,13 @@ enum ProductSort {
 }
 
 // The actor never travels in the message.
+// How the units of a product that tracks stock are told apart.
+enum ProductTracking {
+  PRODUCT_TRACKING_UNSPECIFIED = 0;           // On creation, NONE; when editing, the one it has
+  PRODUCT_TRACKING_NONE = 1;
+  PRODUCT_TRACKING_LOT = 2;                   // By lot, each one with its expiry date; without initial_stock
+}
+
 message CreateProductRequest {
   int64 company_id = 1;
   ProductType type = 2;
@@ -110,6 +117,7 @@ message CreateProductRequest {
   bool available_for_sale = 19;
   bool available_for_purchase = 20;
   bool tax_exempt = 21;                       // Exempt, different from taxed at 0%; only with tax_rate 0
+  ProductTracking tracking = 22;              // LOT only with track_inventory. It does not change while there is stock
 }
 
 message ImportProductsRequest {
@@ -179,6 +187,7 @@ message ProductResponse {
   int64 version = 31;                         // Optimistic lock; 0 on creation
   bool tax_exempt = 32;
   string in_transit = 33;                     // Part of current_stock that is between two warehouses; empty like it
+  ProductTracking tracking = 34;
 }
 
 message ListProductsRequest {

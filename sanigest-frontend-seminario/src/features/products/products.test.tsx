@@ -72,7 +72,7 @@ async function callApi(method: string, path: string, body?: Json): Promise<Json>
   return (await response.json() as { data: Json }).data
 }
 const READ_ONLY = ['id', 'companyId', 'finalPrice', 'grossProfit', 'grossMargin', 'currentStock', 'inTransit', 'stockStatus', 'stockValue',
-  'mainSupplierName', 'createdBy', 'createdAt', 'updatedAt']
+  'tracking', 'mainSupplierName', 'createdBy', 'createdAt', 'updatedAt']
 async function editElsewhere(path: string, changes: Json) {
   const detail = await callApi('GET', path)
   const editable = Object.fromEntries(Object.entries(detail).filter(([key, value]) => value !== null && !READ_ONLY.includes(key)))
