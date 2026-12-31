@@ -49,6 +49,7 @@ class CompanyGrpcIntegrationTest {
         when(company.getCompanyType()).thenReturn(CompanyType.PERSONA_JURIDICA);
         when(company.getEconomicActivity()).thenReturn(EconomicActivity.SERVICIOS);
         when(company.getEmail()).thenReturn("test@example.com");
+        when(company.getCountry()).thenReturn("DO");
         when(company.getProvince()).thenReturn("Santo Domingo");
         when(company.getMunicipality()).thenReturn("Santo Domingo");
         when(company.getCurrency()).thenReturn("DOP");
@@ -66,7 +67,7 @@ class CompanyGrpcIntegrationTest {
                 var request = CreateCompanyRequest.newBuilder().setName("Acme").setLegalName("Acme SRL")
                         .setTaxId("401007551")
                         .setCompanyType("PERSONA_JURIDICA").setEconomicActivity("SERVICIOS").setEmail("test@example.com")
-                        .setProvince("Santo Domingo").setMunicipality("Santo Domingo").setCurrency("DOP")
+                        .setCountry("DO").setProvince("Santo Domingo").setMunicipality("Santo Domingo").setCurrency("DOP")
                         .setAddress("Street").build();
                 assertEquals(Status.Code.UNAUTHENTICATED,
                         assertThrows(StatusRuntimeException.class, () -> stub.createCompany(request)).getStatus()
@@ -87,8 +88,8 @@ class CompanyGrpcIntegrationTest {
                 var empty = assertThrows(StatusRuntimeException.class,
                         () -> validStub.createCompany(CreateCompanyRequest.getDefaultInstance()));
                 var details = description(empty);
-                for (var field : new String[] { "name", "taxId", "companyType", "economicActivity", "email", "province",
-                        "municipality", "currency" }) {
+                for (var field : new String[] { "name", "taxId", "companyType", "economicActivity", "email", "country",
+                        "province", "municipality", "currency" }) {
                     assertTrue(details.contains(field + ": required"), details);
                 }
                 assertFalse(details.contains("legalName:"));
@@ -104,6 +105,12 @@ class CompanyGrpcIntegrationTest {
                                 .setEmail("correo-invalido").setCurrency("ZZZ").build()));
                 assertTrue(description(invalidContact).contains("email:"));
                 assertTrue(description(invalidContact).contains("currency:"));
+                // No other country can open a company yet, whatever its form.
+                for (var country : new String[] { "US", "do", "República Dominicana" }) {
+                    var unavailable = assertThrows(StatusRuntimeException.class,
+                            () -> validStub.createCompany(request.toBuilder().setCountry(country).build()));
+                    assertTrue(description(unavailable).contains("country: countryNotAvailable"), country);
+                }
                 var invalidType = assertThrows(StatusRuntimeException.class,
                         () -> validStub.createCompany(request.toBuilder().setCompanyType("INVALIDO").build()));
                 assertTrue(description(invalidType).contains("companyType: invalidValue"));

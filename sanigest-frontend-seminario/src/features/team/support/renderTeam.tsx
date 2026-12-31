@@ -26,7 +26,7 @@ export const page = (items: MembershipBody[]) => ({ items, page: 0, size: 20, to
 
 export const company = {
   id: 1, name: 'Ferretería Sol', legalName: 'Ferretería Sol SRL', taxId: '131234567', companyType: 'SRL',
-  economicActivity: 'RETAIL', email: null, phone: null, province: null, municipality: null, address: null, currency: 'DOP',
+  economicActivity: 'RETAIL', email: null, phone: null, country: 'DO', province: null, municipality: null, address: null, currency: 'DOP',
 }
 
 /** Actor with their role and permissions in company 1; it counts the calls to permissions to verify invalidations. */

@@ -5,11 +5,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.config.InvitationConfig;
 import com.sanigest.company.dtos.AcceptCompanyInvitationCommand;
+import com.sanigest.company.dtos.CompanySettingsValues;
 import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
 import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.dtos.InvitationQuery;
 import com.sanigest.company.dtos.MemberQuery;
+import com.sanigest.company.dtos.MyCompanyView;
 import com.sanigest.company.dtos.PageQuery;
+import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.mappers.OutboxPayloadSerializer;
 import com.sanigest.company.entity.CompanyMembership;
@@ -37,12 +40,14 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -79,7 +84,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
-    MembershipManagementService.class, InvitationManagementService.class, CompanyQueryService.class,
+    MembershipManagementService.class, InvitationManagementService.class, CompanyQueryService.class, CompanySettingsService.class,
     CompanyInvitationService.class, AcceptInvitationService.class, AuditTrail.class, InvitationDeliveryOutbox.class,
     CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
@@ -113,6 +118,7 @@ class CompanyManagementIntegrationTest {
     @Autowired private MembershipManagementService members;
     @Autowired private InvitationManagementService invitationManagement;
     @Autowired private CompanyQueryService queries;
+    @Autowired private CompanySettingsService settings;
     @Autowired private MonthClosingService months;
     @Autowired private TaxFilingService filings;
     @Autowired private CompanyInvitationService invitations;
@@ -687,6 +693,27 @@ class CompanyManagementIntegrationTest {
         assertCode(ErrorCode.PERMISSION_DENIED, () -> queries.getCompany(f.id(), user));
     }
 
+    /** The application uses it for whoever has not chosen a language: it is that of the country until the company saves another. */
+    @Test
+    void eachCompanyIsListedWithItsOwnLanguage() {
+        UUID user = UUID.randomUUID();
+        var dominican = company("DO", user);
+        var american = company("US", user);
+        var changed = company("DO", user);
+        var values = settings.get(changed.getId(), user).values();
+        var general = values.general();
+        assertEquals("es-DO", general.language());
+        settings.update(changed.getId(), user, new UpdateCompanySettingsCommand(0, new CompanySettingsValues(
+            new CompanySettingsValues.General("en-US", general.timezone(), general.fiscalYearStartMonth(),
+                general.quantityDecimals()), values.fiscal(), values.finance(), values.inventory(), values.documents())));
+
+        var languages = queries.listMyCompanies(user).stream()
+            .collect(Collectors.toMap(MyCompanyView::companyId, MyCompanyView::language));
+
+        assertEquals(Map.of(dominican.getId(), "es-DO", american.getId(), "en-US", changed.getId(), "en-US"), languages);
+        assertEquals("en-US", settings.get(american.getId(), user).values().general().language());
+    }
+
     @Test
     void removedMemberRejoinsThroughANewInvitation() {
         var f = fixture();
@@ -883,11 +910,15 @@ class CompanyManagementIntegrationTest {
 
     private Fixture fixture() {
         UUID owner = UUID.randomUUID();
+        return new Fixture(company("DO", owner), owner);
+    }
+
+    private Company company(String country, UUID owner) {
         var company = companies.saveAndFlush(new Company("Empresa", "Empresa SRL", "123456789",
-            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo",
+            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", country, "Santo Domingo",
             "Santo Domingo Este", "DOP", "Calle principal 1", owner));
         memberships.saveAndFlush(new CompanyMembership(company, owner, CompanyRole.OWNER));
-        return new Fixture(company, owner);
+        return company;
     }
 
     private UUID member(Company company, CompanyRole role) {

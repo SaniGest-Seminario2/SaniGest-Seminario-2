@@ -118,7 +118,7 @@ class CompanyGrpcServiceTest {
     static CreateCompanyRequest validRequest() {
         return CreateCompanyRequest.newBuilder().setName("Acme").setLegalName("Acme SRL").setTaxId("401007551")
             .setCompanyType("PERSONA_JURIDICA").setEconomicActivity("SERVICIOS").setEmail("test@example.com")
-            .setProvince("Santo Domingo").setMunicipality("Santo Domingo").setCurrency("DOP")
+            .setCountry("DO").setProvince("Santo Domingo").setMunicipality("Santo Domingo").setCurrency("DOP")
             .setAddress("Street").build();
     }
 }

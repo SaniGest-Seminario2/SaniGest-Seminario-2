@@ -11553,6 +11553,9 @@
           "email" : {
             "type" : "string"
           },
+          "country" : {
+            "type" : "string"
+          },
           "province" : {
             "type" : "string"
           },
@@ -11569,7 +11572,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "id", "name", "legalName", "taxId", "companyType", "economicActivity", "email", "province", "municipality", "currency", "address", "ownerId" ]
+        "required" : [ "id", "name", "legalName", "taxId", "companyType", "economicActivity", "email", "country", "province", "municipality", "currency", "address", "ownerId" ]
       },
       "CompanyInvitationBody" : {
         "type" : "object",
@@ -13273,9 +13276,13 @@
           "joinedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "language" : {
+            "type" : "string",
+            "enum" : [ "es-DO", "en-US" ]
           }
         },
-        "required" : [ "companyId", "companyName", "membershipId", "role", "membershipStatus", "joinedAt" ]
+        "required" : [ "companyId", "companyName", "membershipId", "role", "membershipStatus", "joinedAt", "language" ]
       },
       "MyInvitationBody" : {
         "type" : "object",

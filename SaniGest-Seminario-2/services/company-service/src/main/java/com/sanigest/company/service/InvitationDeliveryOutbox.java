@@ -50,7 +50,7 @@ public class InvitationDeliveryOutbox {
         UUID eventId = UUID.randomUUID();
         var data = new CompanyInvitationCreatedEvent.Data(invitation.getId(), company.getId(), company.getName(),
             invitation.getEmail(), invitation.getRole().name(), invitation.getInvitedBy(), invitation.getExpiresAt(),
-            settings.languageOf(company.getId()));
+            settings.languageOf(company));
         var protectedToken = encryption.encrypt(rawToken, InvitationEncryptionContext.forCreatedEvent(eventId, data));
         var event = CompanyInvitationCreatedEvent.of(eventId, now, data, protectedToken);
         String invitationId = invitation.getId().toString();

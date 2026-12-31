@@ -18,7 +18,7 @@ export default {
   language: 'Idioma',
   spanish: 'Español',
   english: 'Inglés',
-  languageHint: 'De los correos de invitación y de la suscripción. Las facturas y los recordatorios de cobro salen en español.',
+  languageHint: 'De la aplicación, para quien no eligió otro en su perfil, y de los correos de invitación y de la suscripción. Las facturas y los recordatorios de cobro salen en español.',
   timezone: 'Zona horaria',
   fiscalYearStart: 'Inicio ejercicio fiscal',
   decimals: 'Decimales',

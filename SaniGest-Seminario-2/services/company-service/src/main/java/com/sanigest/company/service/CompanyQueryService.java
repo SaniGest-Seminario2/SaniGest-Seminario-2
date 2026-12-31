@@ -6,6 +6,7 @@ import com.sanigest.company.dtos.MembershipView;
 import com.sanigest.company.dtos.MyCompanyView;
 import com.sanigest.company.dtos.PermissionCheck;
 import com.sanigest.company.entity.Company;
+import com.sanigest.company.entity.CompanySettings;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.MembershipStatus;
 import com.sanigest.company.enums.SubscriptionPlan;
@@ -17,6 +18,7 @@ import com.sanigest.company.repository.MonthClosingRepository;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.Languages;
 
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -24,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -69,16 +72,20 @@ public class CompanyQueryService {
 
     /**
      * Companies in which the user has an ACTIVE or SUSPENDED membership (suspended ones are shown so that the frontend
-     * explains why they cannot get in). INACTIVE ones (removed) do not appear. One query with JOIN FETCH, no N+1.
+     * explains why they cannot get in). INACTIVE ones (removed) do not appear. One query with JOIN FETCH and another
+     * for the languages, no N+1.
      */
     @Transactional(readOnly = true)
     public List<MyCompanyView> listMyCompanies(UUID userId) {
         Objects.requireNonNull(userId, "userId");
-        return memberships.findWithCompanyByUserIdAndStatusIn(userId,
-                EnumSet.of(MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED), PageRequest.of(0, MAX_COMPANIES))
-            .stream()
+        var found = memberships.findWithCompanyByUserIdAndStatusIn(userId,
+            EnumSet.of(MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED), PageRequest.of(0, MAX_COMPANIES));
+        var languages = settings.findAllById(found.stream().map(m -> m.getCompany().getId()).toList()).stream()
+            .collect(Collectors.toMap(CompanySettings::getCompanyId, CompanySettings::getLanguage));
+        return found.stream()
             .map(m -> new MyCompanyView(m.getCompany().getId(), m.getCompany().getName(), m.getId(), m.getRole(),
-                m.getStatus(), m.getCreatedAt()))
+                m.getStatus(), m.getCreatedAt(), languages.getOrDefault(m.getCompany().getId(),
+                    Languages.languageOf(m.getCompany().getCountry()))))
             .toList();
     }
 

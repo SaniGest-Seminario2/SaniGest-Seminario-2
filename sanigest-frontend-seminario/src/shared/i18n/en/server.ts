@@ -68,6 +68,7 @@ export default {
   invalidDate: 'Must be a date in YYYY-MM-DD format',
   invalidMonth: 'Must be a month in YYYY-MM format',
   invalidPhone: 'Must be a valid phone number (10 digits starting with 809, 829 or 849, or an international number with + and the country code)',
+  countryNotAvailable: 'SaniGest is not available in this country yet',
   invalidCurrency: 'Must be a valid currency code of three capital letters, e.g. DOP',
   invalidEmail: 'Must be a valid email',
   emailRequired: 'Enter an email',

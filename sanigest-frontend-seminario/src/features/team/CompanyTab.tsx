@@ -3,6 +3,7 @@ import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { usePermission, useRole } from '@/features/company/usePermission'
 import { getErrorMessage } from '@/shared/api'
 import { translator } from '@/shared/i18n'
+import { countryName } from '@/shared/lib/countries'
 import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
 import { initials } from '@/shared/lib/initials'
 import { COMPANY_TYPE_LABELS, ECONOMIC_ACTIVITY_LABELS, type CompanyType, type EconomicActivity } from '@/shared/types/company'
@@ -43,6 +44,7 @@ export function CompanyTab() {
     { label: t('currency'), value: CURRENCY_LABELS[company.currency] ?? company.currency },
     { label: common('address'), value: company.address },
     { label: common('emailShort'), value: company.email },
+    { label: common('country'), value: countryName(company.country) },
     { label: common('province'), value: company.province },
     { label: common('municipality'), value: company.municipality },
     { label: common('companyType'), value: COMPANY_TYPE_LABELS[company.companyType as CompanyType] ?? company.companyType },

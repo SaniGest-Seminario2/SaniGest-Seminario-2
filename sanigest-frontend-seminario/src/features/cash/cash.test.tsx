@@ -589,7 +589,7 @@ describe('contract with the backend', () => {
     await user.type(within(dialog).getByLabelText(/^Efectivo/), '500')
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }))
     await waitFor(() => expect(status().textContent).toBe(`Caja abierta · CAJ-000003 desde el ${formatDateTime(NOW)} · Fondo RD$ 750.00 · Vence hoy a las 6:03 p. m.`))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await screen.findByText(ALREADY_OPEN)).toBeTruthy()
   })
 

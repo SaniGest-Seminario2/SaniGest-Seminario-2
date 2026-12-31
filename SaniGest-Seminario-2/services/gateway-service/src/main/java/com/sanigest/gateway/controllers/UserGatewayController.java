@@ -96,7 +96,8 @@ public class UserGatewayController {
 
     /**
      * The user's own phone number and language (docs/user-profile.md). Body: {@code {phone, locale}}, at least one;
-     * an absent one does not change. A null or empty {@code phone} removes the phone number. Name and email belong to
+     * an absent one does not change. A null or empty {@code phone} removes the phone number, and a
+     * null or empty {@code locale} goes back to the company's language. Name and email belong to
      * Keycloak: here they are 400.
      */
     @PatchMapping
@@ -119,10 +120,7 @@ public class UserGatewayController {
                 request.setPhone(shape.optionalText(json, "phone"));
             }
             if (json.containsKey("locale")) {
-                String locale = shape.requiredText(json, "locale");
-                if (locale != null) {
-                    request.setLocale(locale);
-                }
+                request.setLocale(shape.optionalText(json, "locale"));
             }
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());

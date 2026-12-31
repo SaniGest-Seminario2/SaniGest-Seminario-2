@@ -334,7 +334,7 @@ class OutboxPublisherIntegrationTest {
         UUID actorId = UUID.randomUUID();
         var actor = new CurrentUserIdentity(actorId, "actor-" + actorId + "@example.com", true);
         Company company = companies.saveAndFlush(new Company("Empresa", "Empresa SRL", "123456789",
-            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo",
+            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo",
             "Santo Domingo Este", "DOP", "Calle principal 1", UUID.randomUUID()));
         memberships.saveAndFlush(new CompanyMembership(company, actorId, CompanyRole.OWNER));
         return invitations.createInvitation(new CreateCompanyInvitationCommand(company.getId(), email, CompanyRole.VIEWER), actor);

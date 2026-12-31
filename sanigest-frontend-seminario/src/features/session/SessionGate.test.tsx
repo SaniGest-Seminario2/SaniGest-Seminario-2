@@ -29,7 +29,7 @@ const user = { id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@examp
   emailVerified: true, locale: 'es-DO', timezone: 'America/Santo_Domingo', status: 'ACTIVE', createdAt: null, updatedAt: null }
 
 function company(companyId: number, membershipStatus: MembershipStatus = 'ACTIVE'): MyCompanyBody {
-  return { companyId, companyName: `Empresa ${companyId}`, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus, joinedAt: '2026-01-10T14:00:00Z' }
+  return { companyId, companyName: `Empresa ${companyId}`, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus, joinedAt: '2026-01-10T14:00:00Z', language: 'es-DO' }
 }
 
 function useBackend(companies: MyCompanyBody[], permissions: Record<number, string[]> = {}) {
@@ -56,6 +56,7 @@ beforeEach(() => {
   sessionStorage.clear()
 })
 afterEach(() => {
+  vi.unstubAllEnvs()
   server.resetHandlers()
   vi.clearAllMocks()
 })
@@ -83,6 +84,22 @@ describe('SessionGate', () => {
     await waitFor(() => expect(switchLanguage).toHaveBeenCalledWith('es-DO'))
     expect(await screen.findByText('Iniciando sesión…')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/')
+  })
+
+  it.each([
+    ['', 'en-US', "the company's, if the user has not chosen one"],
+    ['es-DO', 'es-DO', "the user's, even if the company's is another"],
+  ])('with the user locale "%s" the language is %s: %s', async (locale, expected) => {
+    vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
+    sessionStorage.setItem('sanigest.lastCompanyId', '2')
+    useBackend([company(1), { ...company(2), language: 'en-US' }], { 2: ['MEMBERS_READ'] })
+    server.use(
+      http.post(apiUrl('/users/me/bootstrap'), () => ok({ ...user, locale })),
+      http.get(apiUrl('/users/me'), () => ok({ ...user, locale })),
+    )
+    renderApp('/')
+    expect(await screen.findByRole('heading', { name: 'Empresa y equipo' })).toBeTruthy()
+    await waitFor(() => expect(switchLanguage).toHaveBeenLastCalledWith(expected))
   })
 
   it('without companies it goes to /welcome', async () => {

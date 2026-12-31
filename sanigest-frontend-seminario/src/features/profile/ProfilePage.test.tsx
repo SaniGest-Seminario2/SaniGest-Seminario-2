@@ -116,6 +116,17 @@ describe('ProfilePage', () => {
     expect(bodies).toEqual([{ locale: 'en-US' }])
   })
 
+  it("goes back to the company's language", async () => {
+    vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
+    me = { ...me, locale: 'en-US' }
+    renderPage('/profile', <ProfilePage />)
+    const select = await screen.findByLabelText<HTMLSelectElement>('Idioma')
+    expect(select.value).toBe('en-US')
+    await userEvent.selectOptions(select, 'El de la empresa')
+    await waitFor(() => expect(bodies).toEqual([{ locale: null }]))
+    expect(screen.queryByText(/este navegador no permite/)).toBeNull()
+  })
+
   it('if the language is not saved it warns and does not apply it', async () => {
     vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
     server.use(http.patch(apiUrl('/users/me'), () => fail(503)))

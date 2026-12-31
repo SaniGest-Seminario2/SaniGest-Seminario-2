@@ -6,12 +6,16 @@ import com.sanigest.gateway.openapi.Values;
 
 import java.time.Instant;
 
-/** The authenticated user's company with their role and the status of their membership (for the company selector). */
+/**
+ * The authenticated user's company with their role and the status of their membership (for the company selector).
+ * {@code language} is the company's: the application uses it if the user has not chosen theirs.
+ */
 public record MyCompanyBody(
     long companyId,
     String companyName,
     String membershipId,
     @Values(of = CompanyRole.class) String role,
     @Values(of = MembershipStatus.class) String membershipStatus,
-    Instant joinedAt
+    Instant joinedAt,
+    @Values({"es-DO", "en-US"}) String language
 ) {}

@@ -1,6 +1,7 @@
 export default {
   registerTitle: 'Registra tu empresa',
   registerSubtitle: 'Completa los datos básicos de tu negocio.',
+  countryHint: 'De él dependen los impuestos, los comprobantes y el idioma inicial.',
   registerForbidden: 'Tu correo debe estar verificado y tu cuenta activa para crear una empresa.',
   registerUncertain: 'No pudimos confirmar si la empresa se creó. Revisa tus empresas antes de intentarlo otra vez.',
   nameExample: 'Ej.: Ferretería El Progreso',

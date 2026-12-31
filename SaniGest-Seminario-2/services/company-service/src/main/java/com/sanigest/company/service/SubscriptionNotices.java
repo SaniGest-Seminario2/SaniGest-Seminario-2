@@ -1,7 +1,6 @@
 package com.sanigest.company.service;
 
 import com.sanigest.company.config.OutboxProperties;
-import com.sanigest.company.dtos.CompanySettingsValues;
 import com.sanigest.company.dtos.OutboxMessage;
 import com.sanigest.company.entity.CompanySubscription;
 import com.sanigest.company.enums.SubscriptionPlan;
@@ -9,6 +8,7 @@ import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.contract.company.event.SubscriptionNoticeEvent;
 import com.sanigest.contract.company.event.SubscriptionNoticeEvent.Kind;
+import com.sanigest.validation.Languages;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -79,8 +79,8 @@ public class SubscriptionNotices {
         if (company.getEmail() == null || company.getEmail().isBlank()) {
             return;
         }
-        String language = settings.languageOf(company.getId());
-        boolean english = CompanySettingsValues.ENGLISH.equals(language);
+        String language = settings.languageOf(company);
+        boolean english = Languages.ENGLISH.equals(language);
         // The card goes along with the amount: in expiries there is neither.
         append(new SubscriptionNoticeEvent.Data(company.getId(), kind, company.getName(), company.getEmail(), plan.name(),
             date, amount == null ? null : amount.toPlainString(), amount == null ? null : card(s, english),

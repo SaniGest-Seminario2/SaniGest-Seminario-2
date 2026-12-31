@@ -48,7 +48,7 @@ const PLATFORM = token({ realm_access: { roles: ['PLATFORM_ADMIN'] }, amr: ['otp
 const ME = { id: 'u1', firstName: 'Ana', lastName: 'Lora', email: 'ana@example.com', locale: 'en-US' }
 const COMPANY = {
   id: 1, name: 'Colmado Uno', legalName: 'Colmado Uno SRL', taxId: '131234567', companyType: 'PERSONA_JURIDICA', economicActivity: 'COMERCIO',
-  email: 'uno@example.com', province: 'Azua', municipality: 'Azua', address: 'Duarte 1', currency: 'DOP', ownerId: 'u1',
+  email: 'uno@example.com', country: 'DO', province: 'Azua', municipality: 'Azua', address: 'Duarte 1', currency: 'DOP', ownerId: 'u1',
 }
 const MEMBER = { membershipId: 'm2', companyId: 1, userId: 'u2', role: 'CASHIER', status: 'ACTIVE', joinedAt: SOON, updatedAt: SOON, firstName: 'Luis', lastName: 'Mota', email: 'luis@example.com' }
 const INVITATION = {
@@ -211,7 +211,7 @@ it('settings: options, tabs with changes and errors in English', async () => {
   await click('Edit')
   const language = screen.getByRole('combobox', { name: /Language/ })
   expect(within(language).getAllByRole('option').map((o) => o.textContent)).toEqual(['Spanish', 'English'])
-  expect(screen.getByText(/^For invitation and subscription emails/)).toBeTruthy()
+  expect(screen.getByText(/^For the application, unless a user chose another one/)).toBeTruthy()
   const start = screen.getByRole('combobox', { name: /Fiscal year start/ })
   expect(within(start).getAllByRole('option').map((o) => o.textContent)).toEqual(['January', 'April', 'July', 'October'])
   expect(within(screen.getByRole('combobox', { name: /Decimals/ })).getAllByRole('option').map((o) => o.textContent))

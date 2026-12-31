@@ -37,7 +37,7 @@ public class CompanyService {
     @Transactional
     public Company create(CompanyRequest request, UUID ownerId) {
         Objects.requireNonNull(ownerId, "ownerId");
-        var company = repository.save(new Company(request.name(), request.legalName(), request.taxId(), request.companyType(), request.economicActivity(), request.email(), request.province(), request.municipality(), request.currency(), request.address(), ownerId));
+        var company = repository.save(new Company(request.name(), request.legalName(), request.taxId(), request.companyType(), request.economicActivity(), request.email(), request.country(), request.province(), request.municipality(), request.currency(), request.address(), ownerId));
         var owner = memberships.save(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
         audit.record(AuditAction.COMPANY_CREATED, ownerId, company.getId(), ownerId, "MEMBERSHIP", owner.getId(),
             "role=OWNER");

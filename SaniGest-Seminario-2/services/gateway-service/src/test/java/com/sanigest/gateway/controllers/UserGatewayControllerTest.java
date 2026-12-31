@@ -110,8 +110,15 @@ class UserGatewayControllerTest {
         assertTrue(!received.getFirst().hasPhone());
     }
 
+    @Test
+    void nullGoesBackToTheCompanyLanguage() {
+        patch("{\"locale\":null}").expectStatus().isOk();
+        assertTrue(received.getFirst().hasLocale());
+        assertEquals("", received.getFirst().getLocale());
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"{}", "[]", "{", "{\"locale\":null}", "{\"locale\":1}", "{\"phone\":8095550100}",
+    @ValueSource(strings = {"{}", "[]", "{", "{\"locale\":1}", "{\"phone\":8095550100}",
         "{\"phone\":\"809-555-0100\",\"email\":\"x@example.com\"}"})
     void invalidBodiesNeverReachTheService(String json) {
         patch(json).expectStatus().isBadRequest();

@@ -22,7 +22,7 @@ class CompanySettingsValidatorTest {
 
     @Test
     void defaultsAreValidAndNormalized() {
-        var defaults = CompanySettingsValues.defaults("Ferretería Sol");
+        var defaults = CompanySettingsValues.defaults("Ferretería Sol", "DO");
         assertEquals(Map.of(), errorsOf(defaults));
         assertEquals("18.00", defaults.fiscal().itbisRate().toPlainString());
         assertEquals("Ferretería Sol", defaults.documents().invoiceDisplayName());
@@ -31,7 +31,7 @@ class CompanySettingsValidatorTest {
     @ParameterizedTest
     @CsvSource({"0, true", "16, true", "18.00, true", "18.5, false", "100, false", "-0.01, false"})
     void itbisRateIsOneOfTheDgiiRates(String rate, boolean valid) {
-        var d = CompanySettingsValues.defaults("");
+        var d = CompanySettingsValues.defaults("", "DO");
         var values = new CompanySettingsValues(d.general(),
             new CompanySettingsValues.Fiscal(new BigDecimal(rate), d.fiscal().invoicingMode(), d.fiscal().enabledReceiptTypes()),
             d.finance(), d.inventory(), d.documents());
@@ -41,7 +41,7 @@ class CompanySettingsValidatorTest {
     @ParameterizedTest
     @CsvSource({"1, 0, 1, true", "10, 4, 365, true", "2, 2, 30, false", "1, 5, 30, false", "1, 2, 0, false", "1, 2, 366, false"})
     void rangesOfMonthsDecimalsAndCreditTerm(int month, int decimals, int days, boolean valid) {
-        var d = CompanySettingsValues.defaults("");
+        var d = CompanySettingsValues.defaults("", "DO");
         var g = d.general();
         var values = new CompanySettingsValues(
             new CompanySettingsValues.General(g.language(), g.timezone(), month, decimals), d.fiscal(),
@@ -54,8 +54,8 @@ class CompanySettingsValidatorTest {
     @CsvSource(value = {"COT-|", "R1|", "cot|invalidPrefix", "|required",
         "ABCDEFGHIJK|maxCharacters(max=10)"}, delimiter = '|')
     void prefixes(String prefix, String message) {
-        var d = CompanySettingsValues.defaults("").documents();
-        var base = CompanySettingsValues.defaults("");
+        var d = CompanySettingsValues.defaults("", "DO").documents();
+        var base = CompanySettingsValues.defaults("", "DO");
         var values = new CompanySettingsValues(base.general(), base.fiscal(), base.finance(), base.inventory(),
             new CompanySettingsValues.Documents(d.invoiceDisplayName(), d.invoiceFooter(), prefix == null ? "" : prefix,
                 d.receiptPrefix(), d.showContact(), d.emailInvoiceOnIssue()));
@@ -64,7 +64,7 @@ class CompanySettingsValidatorTest {
 
     @Test
     void theCompanyEmailsCanBeInEnglish() {
-        var d = CompanySettingsValues.defaults("");
+        var d = CompanySettingsValues.defaults("", "DO");
         var g = d.general();
         assertTrue(errorsOf(new CompanySettingsValues(
             new CompanySettingsValues.General("en-US", g.timezone(), g.fiscalYearStartMonth(), g.quantityDecimals()),
@@ -73,7 +73,7 @@ class CompanySettingsValidatorTest {
 
     @Test
     void unsupportedLanguageAndTimezoneAreRejected() {
-        var d = CompanySettingsValues.defaults("");
+        var d = CompanySettingsValues.defaults("", "DO");
         var g = d.general();
         var values = new CompanySettingsValues(
             new CompanySettingsValues.General("fr-FR", "UTC", g.fiscalYearStartMonth(), g.quantityDecimals()),

@@ -139,13 +139,14 @@ class SaniGestFullStackE2ETest {
     // =========================================================================================
     @Test @Order(2)
     void e2e02_companyCreation() throws Exception {
-        JsonNode resp = gatewayPost(gw(), "/companies", ownerTokens.access(), Map.of(
+        JsonNode resp = gatewayPost(gw(), "/companies", ownerTokens.access(), BusinessFlow.fields(
             "name", "E2E Company",
             "legalName", "E2E Company SRL",
             "taxId", taxId(),
             "companyType", "PERSONA_JURIDICA",
             "economicActivity", "SERVICIOS",
             "email", "contact@e2e.test",
+            "country", "DO",
             "province", "Santo Domingo",
             "municipality", "Santo Domingo Este",
             "currency", "DOP",
@@ -247,13 +248,14 @@ class SaniGestFullStackE2ETest {
         existingUserId = bootstrapAndGetId(existingTokens);
 
         // OWNER creates a second company for this scenario
-        JsonNode c2 = gatewayPost(gw(), "/companies", ownerTokens.access(), Map.of(
+        JsonNode c2 = gatewayPost(gw(), "/companies", ownerTokens.access(), BusinessFlow.fields(
             "name", "E2E Company 2",
             "legalName", "E2E Company 2 SRL",
             "taxId", taxId(),
             "companyType", "PERSONA_JURIDICA",
             "economicActivity", "SERVICIOS",
             "email", "c2@e2e.test",
+            "country", "DO",
             "province", "Santo Domingo",
             "municipality", "Santo Domingo Este",
             "currency", "DOP",

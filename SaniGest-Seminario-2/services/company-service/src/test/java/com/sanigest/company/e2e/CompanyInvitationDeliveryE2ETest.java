@@ -233,7 +233,7 @@ class CompanyInvitationDeliveryE2ETest {
         UUID ownerId = UUID.randomUUID();
         var owner = new CurrentUserIdentity(ownerId, "owner-" + ownerId + "@example.com", true);
         Company company = companies.saveAndFlush(new Company("Empresa Entrega", "Empresa Entrega SRL", "123456780",
-            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo",
+            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo",
             "Santo Domingo Este", "DOP", "Calle principal 1", UUID.randomUUID()));
         memberships.saveAndFlush(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
 
@@ -352,7 +352,7 @@ class CompanyInvitationDeliveryE2ETest {
         UUID ownerId = UUID.randomUUID();
         var owner = new CurrentUserIdentity(ownerId, "owner-" + ownerId + "@example.com", true);
         Company company = companies.saveAndFlush(new Company("Empresa Cierre", "Empresa Cierre SRL", "123456781",
-            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "cierre@example.com", "Santo Domingo",
+            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "cierre@example.com", "DO", "Santo Domingo",
             "Santo Domingo Este", "DOP", "Calle principal 2", UUID.randomUUID()));
         memberships.saveAndFlush(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
         UUID invitationId = invitations.createInvitation(

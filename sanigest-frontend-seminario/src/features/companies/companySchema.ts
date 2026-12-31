@@ -9,7 +9,11 @@ const requiredText = (limit: number) => z.string().trim().min(1, REQUIRED).max(l
 export const COMPANY_TYPES = ['PERSONA_JURIDICA', 'PERSONA_FISICA'] as const satisfies readonly CompanyType[]
 export const ECONOMIC_ACTIVITIES = ['COMERCIO', 'SERVICIOS', 'MANUFACTURA', 'OTRO'] as const satisfies readonly EconomicActivity[]
 
+/** Countries a company can be opened in: the backend rejects any other (`countryNotAvailable`). */
+export const COMPANY_COUNTRIES = ['DO'] as const
+
 export const companySchema = z.object({
+  country: z.enum(COMPANY_COUNTRIES, { error: REQUIRED }),
   name: requiredText(150),
   legalName: z.string().trim().max(150, max(150)),
   // The user can type hyphens or spaces; only the digits are sent.
@@ -34,5 +38,5 @@ export type CompanyFormInput = z.input<typeof companySchema>
 export type CompanyFormOutput = z.output<typeof companySchema>
 
 export const COMPANY_FORM_FIELDS = [
-  'name', 'legalName', 'taxId', 'companyType', 'economicActivity', 'email', 'province', 'municipality', 'address',
+  'country', 'name', 'legalName', 'taxId', 'companyType', 'economicActivity', 'email', 'province', 'municipality', 'address',
 ] as const satisfies readonly (keyof CompanyFormInput)[]

@@ -158,7 +158,7 @@ class CompanyAuthorizationIntegrationTest {
 
     private static CompanyRequest request(String name) {
         return new CompanyRequest(name, name + " SRL", "123456789", CompanyType.PERSONA_JURIDICA,
-            EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo", "Santo Domingo Este", "DOP",
+            EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
             "Calle principal 1");
     }
 }

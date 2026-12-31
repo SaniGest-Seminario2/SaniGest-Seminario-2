@@ -148,6 +148,7 @@ export default {
   legalName: 'Razón social',
   tradeName: 'Nombre comercial',
   rncOrCedula: 'RNC o cédula',
+  country: 'País',
   province: 'Provincia',
   municipality: 'Municipio',
   selectProvince: 'Selecciona una provincia',

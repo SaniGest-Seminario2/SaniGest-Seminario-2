@@ -151,6 +151,7 @@ export default {
   legalName: 'Legal name',
   tradeName: 'Trade name',
   rncOrCedula: 'RNC or cédula',
+  country: 'Country',
   province: 'Province',
   municipality: 'Municipality',
   selectProvince: 'Select a province',

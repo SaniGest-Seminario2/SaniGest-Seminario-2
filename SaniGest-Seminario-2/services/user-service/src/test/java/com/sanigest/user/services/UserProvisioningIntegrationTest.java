@@ -161,6 +161,24 @@ class UserProvisioningIntegrationTest {
                                 .isInstanceOfSatisfying(ServiceException.class,
                                                 e -> assertThat(e.getCode()).isEqualTo(ErrorCode.INVALID_ARGUMENT));
                 assertThat(findPersistedUser().getLocale()).isEqualTo("en-US");
+
+                assertThat(userService.updateCurrentUser(validIdentity(), null, "").locale())
+                                .as("back to the company's language").isNull();
+                assertThat(findPersistedUser().getLocale()).isNull();
+        }
+
+        @Test
+        @DisplayName("Should not change anyone else's language")
+        void shouldUpdateOnlyTheirOwnLocale() {
+                provisioningService.provision(validIdentity());
+                var colleague = new AuthenticatedIdentity(ISSUER, "colleague", "Ana", LAST_NAME, "ana@example.com", true,
+                                ISSUED_AT);
+                provisioningService.provision(colleague);
+
+                userService.updateCurrentUser(validIdentity(), null, "en-US");
+
+                assertThat(userService.getCurrentUser(validIdentity()).locale()).isEqualTo("en-US");
+                assertThat(userService.getCurrentUser(colleague).locale()).isNull();
         }
 
         @Test

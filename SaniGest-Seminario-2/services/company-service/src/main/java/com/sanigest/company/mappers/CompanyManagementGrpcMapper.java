@@ -263,7 +263,7 @@ public class CompanyManagementGrpcMapper {
             .setLegalName(company.getLegalName()).setTaxId(company.getTaxId())
             .setCompanyType(company.getCompanyType().name())
             .setEconomicActivity(company.getEconomicActivity().name()).setEmail(company.getEmail())
-            .setProvince(company.getProvince()).setMunicipality(company.getMunicipality())
+            .setCountry(company.getCountry()).setProvince(company.getProvince()).setMunicipality(company.getMunicipality())
             .setCurrency(company.getCurrency()).setAddress(company.getAddress())
             .setOwnerId(company.getOwnerId()).build();
     }
@@ -273,7 +273,8 @@ public class CompanyManagementGrpcMapper {
         for (var c : companies) {
             builder.addCompanies(MyCompany.newBuilder().setCompanyId(c.companyId()).setCompanyName(c.companyName())
                 .setMembershipId(c.membershipId().toString()).setRole(toProto(c.role()))
-                .setMembershipStatus(toProto(c.membershipStatus())).setJoinedAt(toTimestamp(c.joinedAt())));
+                .setMembershipStatus(toProto(c.membershipStatus())).setJoinedAt(toTimestamp(c.joinedAt()))
+                .setLanguage(c.language()));
         }
         return builder.build();
     }

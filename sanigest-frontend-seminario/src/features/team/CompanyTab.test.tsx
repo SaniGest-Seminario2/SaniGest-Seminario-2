@@ -25,7 +25,7 @@ describe('CompanyTab', () => {
     expect(screen.getByText('Empresa activa')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Editar empresa' })).toBeNull()
     expect(screen.getAllByRole('term').map((dt) => dt.textContent)).toEqual([
-      'Razón social', 'RNC', 'Actividad económica', 'Moneda', 'Dirección', 'Correo', 'Provincia', 'Municipio', 'Tipo de empresa',
+      'Razón social', 'RNC', 'Actividad económica', 'Moneda', 'Dirección', 'Correo', 'País', 'Provincia', 'Municipio', 'Tipo de empresa',
     ])
     const values = screen.getAllByRole('definition').map((dd) => dd.textContent)
     expect(values.slice(0, 2)).toEqual(['Ferretería Sol SRL', '131-23456-7'])

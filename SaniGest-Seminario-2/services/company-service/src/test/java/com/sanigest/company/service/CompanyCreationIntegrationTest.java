@@ -93,6 +93,8 @@ class CompanyCreationIntegrationTest {
 
         assertEquals(USER.toString(), response.getOwnerId());
         assertNotEquals(KEYCLOAK_SUBJECT, response.getOwnerId());
+        assertEquals("DO", response.getCountry());
+        assertEquals("DO", jdbc.queryForObject("SELECT country FROM companies", String.class));
         assertEquals(1, count("companies"));
         assertEquals(USER.toString(),
             jdbc.queryForObject("SELECT owner_id FROM companies WHERE id = ?", String.class, response.getId()));
@@ -201,7 +203,7 @@ class CompanyCreationIntegrationTest {
     private static CreateCompanyRequest request(String name) {
         return CreateCompanyRequest.newBuilder().setName(name).setLegalName(name + " SRL").setTaxId("401007551")
             .setCompanyType("PERSONA_JURIDICA").setEconomicActivity("SERVICIOS").setEmail("contacto@example.com")
-            .setProvince("Santo Domingo").setMunicipality("Santo Domingo Este").setCurrency("DOP")
+            .setCountry("DO").setProvince("Santo Domingo").setMunicipality("Santo Domingo Este").setCurrency("DOP")
             .setAddress("Calle principal 1").build();
     }
 

@@ -500,12 +500,13 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **Screens:** Empresa → Auditoría (`/team/audit`) with those filters and detail before/after, and a "Historial" tab on invoices, quotes, purchases, products, customers and suppliers.
   - **Edge cases:** saving without changes records nothing; a duplicate event records nothing; two edits in the same second keep their order.
   - Done when: changing a **draft** invoice from RD$50,000 to RD$45,000 shows who, when, before and after; an **issued** invoice cannot be edited and its change appears as a credit note; a CASHIER gets 403; and `UPDATE` or `DELETE` on the table fails in the database.
-- [ ] **LNG-01 · Company country and initial language** · M · company-service, user-service, frontend · Needs: none
+- [x] **LNG-01 · Company country and initial language** · M · company-service, user-service, frontend · Needs: none
   - **Data:** `companies.country char(2) NOT NULL`, ISO 3166-1 alpha-2. Existing ones are `DO`. It cannot change once the company has documents.
   - **Rule:** one pure function `languageOf(country)` in `libraries/validation`, with the list in [Languages](#languages); any other or unknown code gives `en-US`. The values stay `es-DO` and `en-US`, those already used by `general.language`.
   - It sets the company's `general.language` on creation. Changing it later changes the application for every member who has not chosen a language; a choice made by the user always wins. For that, `users.locale` must be able to say "not chosen": today it always has a value.
   - **API:** `country` in `POST /companies` (required, only `DO` accepted for now, with its own error code) and in the company response.
   - **Screen:** sign-up shows the country first, with only the Dominican Republic available; province, RNC and tax fields depend on it. Read-only in Empresa.
+  - Done: the language is not stored on creation: it is that of the country until the company saves another one. `users.locale` was already nullable, so user-service needed no migration; `locale: null` goes back to the company's. The frontend gets it in `language` of `GET /users/me/companies`.
   - Done when: a test gives Spanish for each of the 21 listed countries and English for US, BR, HT, FR and an unknown code; and changing one's own language does not affect other users.
 - [ ] **LNG-03 · Documents and emails by language** · M · notification-service, billing-service, frontend · Needs: LNG-01
   - The emails of notification-service and `SubscriptionNotices` have the texts of both languages inside the code: move them to one file per language.

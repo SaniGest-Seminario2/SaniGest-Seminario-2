@@ -438,7 +438,7 @@ class CompanyInvitationServiceTest {
     @Test
     void theInvitationTravelsInTheLanguageOfTheCompanySettings() {
         givenMembership(COMPANY_ID, CompanyRole.OWNER, MembershipStatus.ACTIVE);
-        when(settings.languageOf(COMPANY_ID)).thenReturn("en-US");
+        when(settings.languageOf(any(Company.class))).thenReturn("en-US");
 
         service.createInvitation(command("nuevo@example.com", CompanyRole.CASHIER), IDENTITY);
 

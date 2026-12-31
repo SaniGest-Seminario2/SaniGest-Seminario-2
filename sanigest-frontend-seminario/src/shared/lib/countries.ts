@@ -21,6 +21,9 @@ const collator = new Intl.Collator(language)
 /** Name that is stored, always in Spanish → name in the screen's language. */
 const SHOWN = new Map(REGION_CODES.map((code) => [names.of(code) ?? code, shownNames.of(code) ?? code]))
 
+/** Name of an ISO code, in the screen's language: `"DO"` → `"República Dominicana"`. */
+export const countryName = (code: string) => shownNames.of(code) ?? code
+
 /** The name of a stored country, in the screen's language; as is if it was typed by hand. */
 export const countryLabel = (saved: string) => SHOWN.get(saved) ?? saved
 
