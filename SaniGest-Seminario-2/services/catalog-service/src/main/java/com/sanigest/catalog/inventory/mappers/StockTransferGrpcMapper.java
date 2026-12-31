@@ -21,6 +21,7 @@ import com.sanigest.contract.catalog.v1.StockTransferLine;
 import com.sanigest.contract.catalog.v1.StockTransferQuantity;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
 import jakarta.validation.Validator;
@@ -132,7 +133,8 @@ public class StockTransferGrpcMapper {
             if (quantity != null && quantity.signum() == 0) errors.reject(path + "quantity", "greaterThan(min=0)");
             String lot = InventoryGrpcMapper.lot(quantities.get(i).getLot());
             if (lot.length() > LotQuantity.MAX_LOT) errors.reject(path + "lot", "maxCharactersExceeded(max=" + LotQuantity.MAX_LOT + ")");
-            lines.add(new SaveStockTransferCommand.Line(productId, quantity, lot.isEmpty() ? null : lot));
+            lines.add(new SaveStockTransferCommand.Line(productId, quantity, lot.isEmpty() ? null : lot,
+                SerialNumbers.parse(quantities.get(i).getSerialsList(), path + "serials", errors)));
         }
         return lines;
     }
@@ -155,7 +157,7 @@ public class StockTransferGrpcMapper {
         t.lines().forEach(line -> builder.addLines(StockTransferLine.newBuilder().setProductId(line.productId().toString())
             .setProductName(line.productName()).setSku(line.sku()).setUnit(ProductUnit.valueOf("PRODUCT_UNIT_" + line.unit().name()))
             .setQuantity(quantity(line.quantity())).setReceived(quantity(line.received()))
-            .setLot(orEmpty(line.lot()))));
+            .setLot(orEmpty(line.lot())).addAllSerials(line.serials()).addAllReceivedSerials(line.receivedSerials())));
         return builder.build();
     }
 

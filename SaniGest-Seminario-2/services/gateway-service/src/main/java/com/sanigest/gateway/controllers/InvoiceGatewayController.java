@@ -84,7 +84,7 @@ public class InvoiceGatewayController {
 
     static final Set<String> CREDIT_NOTE_PROPERTIES = Set.of("invoiceVersion", "reason", "restock", "lines",
         "refundMethod", "refundAccount", "refundReference");
-    static final Set<String> CREDIT_NOTE_LINE_PROPERTIES = Set.of("line", "quantity");
+    static final Set<String> CREDIT_NOTE_LINE_PROPERTIES = Set.of("line", "quantity", "serials");
 
     private final InvoiceServiceClient client;
 
@@ -332,7 +332,8 @@ public class InvoiceGatewayController {
                 lineShape.onlyAllowed(line, CREDIT_NOTE_LINE_PROPERTIES);
                 builder.addLines(CreditNoteLineInput.newBuilder()
                     .setLine((int) Math.clamp(lineShape.requiredLong(line, "line"), -1, InvoiceRequestMapper.MAX_LINES))
-                    .setQuantity(lineShape.optionalText(line, "quantity")));
+                    .setQuantity(lineShape.optionalText(line, "quantity"))
+                    .addAllSerials(lineShape.serials(line)));
             }
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());

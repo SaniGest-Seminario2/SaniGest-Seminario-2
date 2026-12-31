@@ -63,14 +63,15 @@ public class StockTransfers {
 
     private List<StockTransfer.Line> lines(UUID id) {
         return jdbc.sql("""
-                SELECT l.product_id, p.name, p.sku, p.unit, l.quantity, l.received, l.lot
+                SELECT l.product_id, p.name, p.sku, p.unit, l.quantity, l.received, l.lot, l.serials,
+                       l.received_serials
                 FROM stock_transfer_lines l JOIN products p ON p.id = l.product_id
                 WHERE l.transfer_id = :id ORDER BY l.position
                 """)
             .param("id", id)
             .query((rs, row) -> new StockTransfer.Line(rs.getObject("product_id", UUID.class), rs.getString("name"),
                 rs.getString("sku"), ProductUnit.valueOf(rs.getString("unit")), rs.getBigDecimal("quantity"),
-                rs.getBigDecimal("received"), rs.getString("lot")))
+                rs.getBigDecimal("received"), rs.getString("lot"), texts(rs, "serials"), texts(rs, "received_serials")))
             .list();
     }
 
@@ -114,11 +115,12 @@ public class StockTransfers {
     private void insertLines(UUID id, List<SaveStockTransferCommand.Line> lines) {
         for (int i = 0; i < lines.size(); i++) {
             jdbc.sql("""
-                    INSERT INTO stock_transfer_lines (transfer_id, product_id, position, quantity, lot)
-                    VALUES (:id, :productId, :position, :quantity, :lot)
+                    INSERT INTO stock_transfer_lines (transfer_id, product_id, position, quantity, lot, serials)
+                    VALUES (:id, :productId, :position, :quantity, :lot, :serials)
                     """)
                 .param("id", id).param("productId", lines.get(i).productId()).param("position", i)
-                .param("quantity", lines.get(i).quantity()).param("lot", lines.get(i).lot(), Types.VARCHAR).update();
+                .param("quantity", lines.get(i).quantity()).param("lot", lines.get(i).lot(), Types.VARCHAR)
+                .param("serials", lines.get(i).serials().toArray(String[]::new), Types.ARRAY).update();
         }
     }
 
@@ -131,9 +133,13 @@ public class StockTransfers {
         jdbc.sql("UPDATE stock_transfers SET status = 'CANCELLED', version = version + 1 WHERE id = :id").param("id", id).update();
     }
 
-    public void arrived(UUID id, UUID productId, BigDecimal quantity) {
-        jdbc.sql("UPDATE stock_transfer_lines SET received = received + :quantity WHERE transfer_id = :id AND product_id = :productId")
-            .param("id", id).param("productId", productId).param("quantity", quantity).update();
+    public void arrived(UUID id, UUID productId, BigDecimal quantity, List<String> serials) {
+        jdbc.sql("""
+                UPDATE stock_transfer_lines SET received = received + :quantity, received_serials = received_serials || :serials
+                WHERE transfer_id = :id AND product_id = :productId
+                """)
+            .param("id", id).param("productId", productId).param("quantity", quantity)
+            .param("serials", serials.toArray(String[]::new), Types.ARRAY).update();
     }
 
     /** After one or more {@link #arrived}: with nothing left to arrive, it is finished. */
@@ -175,6 +181,10 @@ public class StockTransfers {
             StockTransferStatus.valueOf(rs.getString("status")), rs.getString("notes"), rs.getString("close_reason"),
             rs.getString("adjustment_number"), instant(rs, "created_at"), instant(rs, "sent_at"), instant(rs, "received_at"),
             rs.getLong("version"), rs.getInt("line_count"), List.of());
+    }
+
+    private static List<String> texts(ResultSet rs, String column) throws SQLException {
+        return List.of((String[]) rs.getArray(column).getArray());
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

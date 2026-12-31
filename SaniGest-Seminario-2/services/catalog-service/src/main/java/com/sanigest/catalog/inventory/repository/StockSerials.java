@@ -14,8 +14,11 @@ import com.sanigest.catalog.utils.Texts;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -51,6 +54,25 @@ public class StockSerials {
                                WHERE product_id = :productId AND serial = :serial AND status = 'IN_STOCK')
                 """)
             .param("productId", productId).param("serial", serial).query(Boolean.class).single();
+    }
+
+    /**
+     * Of some serial numbers, those that are in stock, with the warehouse they can leave from: empty if an invoice in progress set
+     * them aside or if they are between two warehouses.
+     */
+    public Map<String, Optional<UUID>> stocked(long companyId, UUID productId, Collection<String> serials, OffsetDateTime now) {
+        if (serials.isEmpty()) return Map.of();
+        return jdbc.sql("""
+                SELECT s.serial, CASE WHEN EXISTS (
+                        SELECT 1 FROM stock_reservation_lots l JOIN stock_reservations r USING (reservation_id, product_id)
+                        WHERE l.product_id = s.product_id AND l.lot = s.serial AND r.expires_at > :now) THEN NULL ELSE s.warehouse_id END AS warehouse_id
+                FROM stock_serials s
+                WHERE s.company_id = :companyId AND s.product_id = :productId AND s.serial IN (:serials) AND s.status = 'IN_STOCK'
+                ORDER BY s.serial
+                """)
+            .param("companyId", companyId).param("productId", productId).param("serials", serials).param("now", now)
+            .query((rs, row) -> Map.entry(rs.getString("serial"), Optional.ofNullable(rs.getObject("warehouse_id", UUID.class)))).list()
+            .stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (first, same) -> first, LinkedHashMap::new));
     }
 
     /** Follows a movement whose lots, those of {@code entry}, already moved. The units without a serial are not recorded. */

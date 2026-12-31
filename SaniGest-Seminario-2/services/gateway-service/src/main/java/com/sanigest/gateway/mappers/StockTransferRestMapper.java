@@ -38,7 +38,7 @@ public final class StockTransferRestMapper {
 
     private static StockTransferLineBody line(StockTransferLine l) {
         return new StockTransferLineBody(l.getProductId(), l.getProductName(), l.getSku(), ProductRestMapper.unit(l.getUnit()),
-            l.getQuantity(), l.getReceived(), emptyToNull(l.getLot()));
+            l.getQuantity(), l.getReceived(), emptyToNull(l.getLot()), l.getSerialsList(), l.getReceivedSerialsList());
     }
 
     private static String emptyToNull(String value) {

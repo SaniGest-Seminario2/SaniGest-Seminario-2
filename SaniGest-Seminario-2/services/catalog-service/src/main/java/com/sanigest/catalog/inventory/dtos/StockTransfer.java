@@ -22,13 +22,19 @@ public record StockTransfer(UUID id, long companyId, String number, UUID fromWar
     /**
      * @param received what has arrived so far
      * @param lot      the one it takes; {@code null}: what expires first
+     * @param serials  one for each unit, if the product has serial numbers
+     * @param receivedSerials those that have arrived
      */
     public record Line(UUID productId, String productName, String sku, ProductUnit unit, BigDecimal quantity, BigDecimal received,
-            String lot) {
+            String lot, List<String> serials, List<String> receivedSerials) {
 
         /** What has not arrived. */
         public BigDecimal pending() {
             return quantity.subtract(received);
+        }
+
+        public List<String> pendingSerials() {
+            return serials.stream().filter(serial -> !receivedSerials.contains(serial)).toList();
         }
     }
 

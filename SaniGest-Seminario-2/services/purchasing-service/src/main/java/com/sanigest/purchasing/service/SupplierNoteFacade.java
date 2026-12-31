@@ -9,7 +9,9 @@ import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.dtos.SupplierNotes;
 import com.sanigest.purchasing.entity.SupplierNote;
+import com.sanigest.validation.ValidationErrors;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -65,6 +67,7 @@ public class SupplierNoteFacade {
         var complete = command.returned().isEmpty() ? command : command.withStock(products.warehouse(
             command.companyId(), command.warehouseId() != null ? command.warehouseId() : purchase.getWarehouseId(),
             authorization), grant.allowNegativeStock());
+        requireSerials(complete, authorization);
         String author = actor.displayName();
         try {
             return service.register(complete, actor.userId(), author, calendar.today());
@@ -72,5 +75,21 @@ public class SupplierNoteFacade {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
         }
+    }
+
+    /** The serial numbers returned are in the warehouse they leave from: neither sold nor sent to another one. */
+    private void requireSerials(RegisterSupplierNoteCommand command, String authorization) {
+        var errors = new ValidationErrors();
+        for (int i = 0; i < command.returned().size(); i++) {
+            var line = command.returned().get(i);
+            if (line.serials().isEmpty()) continue;
+            var stocked = products.stockedSerials(command.companyId(), line.productId(), line.serials(), authorization);
+            for (String serial : line.serials()) {
+                if (!stocked.getOrDefault(serial, Optional.empty()).equals(Optional.of(command.warehouseId()))) {
+                    errors.reject("returned[" + i + "].serials", "serialNotAvailable(serial=" + serial + ")");
+                }
+            }
+        }
+        if (errors.hasErrors()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
     }
 }

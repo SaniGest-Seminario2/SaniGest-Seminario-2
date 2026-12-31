@@ -1,5 +1,7 @@
 package com.sanigest.gateway.dtos;
 
+import java.util.List;
+
 import com.sanigest.contract.billing.v1.InvoiceProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.gateway.openapi.Values;
@@ -9,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Line of an invoice: product or service with its name, type and unit when saved ({@code unit} is {@code null} in old ones).
  * {@code lot} is the one chosen when invoicing; {@code null}: what expired first, or a product without lots.
+ * {@code serials}: one for each unit, if the product has serial numbers.
  */
 public record InvoiceLineBody(
     String productId,
@@ -24,5 +27,6 @@ public record InvoiceLineBody(
     String itbis,
     String total,
     @Values(of = ProductUnit.class) @Nullable String unit,
-    @Nullable String lot
+    @Nullable String lot,
+    List<String> serials
 ) {}

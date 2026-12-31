@@ -196,6 +196,8 @@ message InvoiceLineInput {
   string itbis_rate = 5;                      // "18.00", "16.00" o "0.00"
   bool itbis_exempt = 6;                      // Only with itbis_rate 0
   string lot = 7;                             // Only in invoices, of a product controlled by lot: all the quantity leaves from it (max. 60). Empty = what expires first. Ignored in quotes and recurring invoices
+  // Only in invoices, of a product with serial numbers: one for each unit when issuing (max. 500). A draft can lack them.
+  repeated string serials = 8;
 }
 
 enum PaymentMethod {
@@ -297,6 +299,7 @@ message InvoiceLine {
   string total = 12;
   string unit = 13;                           // Catalog unit when saved (UNIT, HOUR...); empty in those from before it was stored
   string lot = 14;                            // The one chosen when invoicing; empty = what expired first
+  repeated string serials = 15;               // One for each unit; empty without them
 }
 
 // SENSITIVE: fiscal data (NCF, customer's document, amounts).
@@ -359,6 +362,7 @@ message IssuerDetails {
 message CreditNoteLineInput {
   int32 line = 1;                             // Position of the line on the invoice, from 0
   string quantity = 2;                        // > 0 and not greater than what is left to credit
+  repeated string serials = 3;                // Those that come back, if the line has them. Empty: all that are left, when all that is left is credited
 }
 
 message CreateCreditNoteRequest {

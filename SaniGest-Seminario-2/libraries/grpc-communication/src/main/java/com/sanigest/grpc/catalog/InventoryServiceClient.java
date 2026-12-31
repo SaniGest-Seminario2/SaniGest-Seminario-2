@@ -5,6 +5,8 @@ import com.sanigest.contract.catalog.v1.CloseStockTransferRequest;
 import com.sanigest.contract.catalog.v1.CreateStockTransferRequest;
 import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ExportKardexRequest;
+import com.sanigest.contract.catalog.v1.FindStockedSerialsRequest;
+import com.sanigest.contract.catalog.v1.FindStockedSerialsResponse;
 import com.sanigest.contract.catalog.v1.GetKardexRequest;
 import com.sanigest.contract.catalog.v1.GetKardexResponse;
 import com.sanigest.contract.catalog.v1.GetStockTransferRequest;
@@ -134,6 +136,11 @@ public class InventoryServiceClient {
 
     public void listStockLots(ListStockLotsRequest request, String authorization, StreamObserver<ListStockLotsResponse> observer) {
         stub(authorization).listStockLots(request, observer);
+    }
+
+    /** Read. */
+    public FindStockedSerialsResponse findStockedSerials(FindStockedSerialsRequest request, String authorization) {
+        return blockingStub(authorization).findStockedSerials(request);
     }
 
     /** Read. */

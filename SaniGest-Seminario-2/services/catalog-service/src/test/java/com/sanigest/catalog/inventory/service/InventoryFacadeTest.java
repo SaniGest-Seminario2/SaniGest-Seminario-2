@@ -64,6 +64,14 @@ class InventoryFacadeTest {
         verifyNoMoreInteractions(movements);
     }
 
+    /** Purchases ask for them on behalf of who receives the goods, who may not see the inventory. */
+    @Test
+    void theStockedSerialsOnlyRequireReadingProducts() {
+        facade.stockedSerials(10, ID, List.of("S1"), TOKEN);
+        verify(permissions).requirePermission(10, "PRODUCTS_READ", TOKEN);
+        verifyNoMoreInteractions(permissions);
+    }
+
     @Test
     void adjustingStockRequiresInventoryManageAndKeepsWhoDidIt() {
         var command = adjustment(StockAdjustmentReason.LOSS, "Robo", "3", "1");

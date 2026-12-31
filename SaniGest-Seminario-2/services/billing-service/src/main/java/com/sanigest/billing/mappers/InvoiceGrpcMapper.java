@@ -45,6 +45,7 @@ import com.sanigest.contract.billing.v1.VoidedFiscalRange;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -194,10 +195,11 @@ public class InvoiceGrpcMapper {
             .setOtherTaxes(money(t.otherTaxes())).setLegalTip(money(t.legalTip())).build();
     }
 
-    /** Those of an invoice: only it takes goods out. */
+    /** Those of an invoice: only it takes goods out. A lot, or a serial number for each unit. */
     private static List<InvoiceLineCommand> linesWithLots(List<InvoiceLineInput> input, ValidationErrors errors) {
         var lines = lines(input, errors);
         for (int i = 0; i < lines.size(); i++) {
+            lines.set(i, lines.get(i).withSerials(SerialNumbers.parse(input.get(i).getSerialsList(), "lines[" + i + "].serials", errors)));
             // The same lot is written in uppercase or lowercase, depending on who reads the label.
             String lot = input.get(i).getLot().strip().toUpperCase(Locale.ROOT);
             if (lot.isEmpty()) continue;
@@ -385,7 +387,7 @@ public class InvoiceGrpcMapper {
             .setItbis(money(line.getItbis()))
             .setTotal(money(line.getTotal()))
             .setUnit(orEmpty(line.getUnit()))
-            .setLot(orEmpty(line.getLot())).build();
+            .setLot(orEmpty(line.getLot())).addAllSerials(line.getSerials()).build();
     }
 
     public InvoiceSummary toSummary(Invoice i) {

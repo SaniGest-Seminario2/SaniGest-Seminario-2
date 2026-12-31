@@ -185,7 +185,7 @@ public final class InvoiceRestMapper {
                 return new CreditNoteBody.Line(l.getLine(), c.getProductName(), domainName(c.getProductType(), PRODUCT_TYPE),
                     c.getQuantity(), c.getUnitPrice(), c.getDiscountPercent(), c.getItbisRate(), c.getItbisExempt(),
                     c.getSubtotal(), c.getDiscount(), c.getItbis(), c.getTotal(), emptyToNull(c.getUnit()),
-                    emptyToNull(c.getLot()));
+                    emptyToNull(c.getLot()), c.getSerialsList());
             }).toList(),
             new InvoiceAmountsBody(n.getSubtotal(), n.getDiscount(), n.getItbis(), n.getTotal()), n.getRefunded(),
             n.getRefundMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null
@@ -224,7 +224,8 @@ public final class InvoiceRestMapper {
     static InvoiceLineBody line(InvoiceLine l) {
         return new InvoiceLineBody(l.getProductId(), l.getProductName(), domainName(l.getProductType(), PRODUCT_TYPE),
             l.getQuantity(), l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate(), l.getItbisExempt(),
-            l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal(), emptyToNull(l.getUnit()), emptyToNull(l.getLot()));
+            l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal(), emptyToNull(l.getUnit()), emptyToNull(l.getLot()),
+            l.getSerialsList());
     }
 
     /** Drafts have no collection status. */

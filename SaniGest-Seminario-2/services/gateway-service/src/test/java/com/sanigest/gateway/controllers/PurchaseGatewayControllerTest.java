@@ -178,6 +178,9 @@ class PurchaseGatewayControllerTest {
         reception(body, KEY).expectStatus().isCreated();
         assertEquals("MAY 2027-05-31", received.getLast().getLines(0).getLot() + " " + received.getLast().getLines(0).getExpiresOn());
         assertEquals(PRODUCT, received.getLast().getWarehouseId());
+        body.put("lines", List.of(Map.of("productId", PRODUCT, "quantity", "2", "serials", List.of("S1", "S2"))));
+        reception(body, KEY).expectStatus().isCreated().expectBody().jsonPath("$.data.reception.lines[0].serials[0]").isEqualTo("S1");
+        assertEquals(List.of("S1", "S2"), received.removeLast().getLines(0).getSerialsList());
         body.put("warehouseId", "main");
         reception(body, KEY).expectStatus().isBadRequest();
         body.remove("warehouseId");
@@ -208,7 +211,7 @@ class PurchaseGatewayControllerTest {
     void registersASupplierNoteForwardingItsAmountsAndReturnedGoods() {
         var body = new HashMap<String, Object>(Map.of("kind", "CREDIT", "ncf", "B0400000001", "noteDate", "2026-03-15",
             "reason", "Dañada", "goodsAmount", "50.00", "itbis", "9.00", "purchaseVersion", 3,
-            "returned", List.of(Map.of("productId", PRODUCT, "quantity", "0.5"))));
+            "returned", List.of(Map.of("productId", PRODUCT, "quantity", "0.5", "serials", List.of("S1")))));
         note(body, KEY).expectStatus().isCreated()
             .expectBody()
             .jsonPath("$.message").isEqualTo("Note recorded")
@@ -219,6 +222,7 @@ class PurchaseGatewayControllerTest {
         var request = noted.getFirst();
         assertEquals(KEY, request.getIdempotencyKey());
         assertEquals(SupplierNoteKind.SUPPLIER_NOTE_KIND_CREDIT, request.getKind());
+        assertEquals(List.of("S1"), request.getReturned(0).getSerialsList());
         assertEquals("50.00", request.getGoodsAmount());
         assertEquals("", request.getServicesAmount());
         assertEquals(3, request.getPurchaseVersion());
@@ -479,7 +483,7 @@ class PurchaseGatewayControllerTest {
                     .setOrdered("2").setReceived("0.5").setPending("1.5"))
                 .addReceptions(Reception.newBuilder().setCreatedAt(AT).setId(KEY).setNumber("RCP-000001").setReceptionDate("2026-03-12")
                     .setCreatedBy("Luis Gómez").addLines(ReceptionLine.newBuilder().setProductId(PRODUCT)
-                        .setProductName("Papel bond").setQuantity("0.5").setLot("MAY").setExpiresOn("2027-05-31")))
+                        .setProductName("Papel bond").setQuantity("0.5").setLot("MAY").setExpiresOn("2027-05-31").addSerials("S1")))
                 .build();
         }
 

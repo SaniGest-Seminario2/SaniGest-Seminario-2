@@ -2876,6 +2876,7 @@ export interface components {
             /** @enum {string|null} */
             unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT" | null;
             lot: string | null;
+            serials: string[];
         };
         CustomerAgingBody: {
             customerId: string;
@@ -3124,6 +3125,7 @@ export interface components {
             /** @enum {string|null} */
             unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT" | null;
             lot: string | null;
+            serials: string[];
         };
         InvoiceListItemBody: {
             id: string;
@@ -4178,6 +4180,7 @@ export interface components {
             productId: string;
             productName: string;
             quantity: string;
+            serials: string[];
         };
         "ReceptionBody.ReceivedLine": {
             productId: string;
@@ -4185,6 +4188,7 @@ export interface components {
             quantity: string;
             lot: string | null;
             expiresOn: string | null;
+            serials: string[];
         };
         ReconciliationBody: {
             items: components["schemas"]["ReconciliationBody.Line"][];
@@ -4715,6 +4719,8 @@ export interface components {
             quantity: string;
             received: string;
             lot: string | null;
+            serials: string[];
+            receivedSerials: string[];
         };
         "SubscriptionBodies.Card": {
             brand: string;

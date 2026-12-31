@@ -64,7 +64,8 @@ public class CatalogProductClient {
             return Optional.of(new CatalogItem(product.getName(), type,
                 product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE, stock(product.getCurrentStock()),
                 price(product.getPrice()),
-                unit(product.getUnit()), product.getTracking() == ProductTracking.PRODUCT_TRACKING_LOT));
+                unit(product.getUnit()), product.getTracking() == ProductTracking.PRODUCT_TRACKING_LOT,
+                product.getTracking() == ProductTracking.PRODUCT_TRACKING_SERIAL));
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();

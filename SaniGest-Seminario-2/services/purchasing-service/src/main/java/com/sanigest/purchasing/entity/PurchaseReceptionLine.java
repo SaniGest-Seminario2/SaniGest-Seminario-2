@@ -1,10 +1,14 @@
 package com.sanigest.purchasing.entity;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -27,6 +31,10 @@ public class PurchaseReceptionLine {
     @Column(name = "expires_on")
     private LocalDate expiresOn;
 
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(nullable = false)
+    private String[] serials = {};
+
     protected PurchaseReceptionLine() {}
 
     public PurchaseReceptionLine(UUID productId, String productName, BigDecimal quantity) {
@@ -41,10 +49,17 @@ public class PurchaseReceptionLine {
         this.expiresOn = expiresOn;
     }
 
+    public PurchaseReceptionLine withSerials(List<String> chosen) {
+        serials = chosen.toArray(String[]::new);
+        return this;
+    }
+
     public UUID getProductId() { return productId; }
     public String getProductName() { return productName; }
     public BigDecimal getQuantity() { return quantity; }
     /** {@code null} if the product is not controlled by lot, and in a supplier note. */
     public String getLot() { return lot; }
     public LocalDate getExpiresOn() { return expiresOn; }
+    /** One for each unit; empty without them. */
+    public List<String> getSerials() { return List.of(serials); }
 }

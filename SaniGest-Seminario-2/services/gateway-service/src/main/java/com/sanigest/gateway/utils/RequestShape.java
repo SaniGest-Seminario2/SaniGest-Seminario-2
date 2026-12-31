@@ -2,6 +2,7 @@ package com.sanigest.gateway.utils;
 
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.http.response.ApiResponse;
+import com.sanigest.validation.SerialNumbers;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -277,6 +278,22 @@ public final class RequestShape {
         }
         problems.add(prefix + field + ": mustBeBoolean");
         return false;
+    }
+
+    /** Optional list of texts of a JSON body; the service validates each one. Absent or {@code null} ⇒ empty. */
+    public List<String> optionalTextList(Map<String, Object> json, String field, int max) {
+        Object value = json.get(field);
+        if (value == null) return List.of();
+        if (!(value instanceof List<?> list) || list.size() > max || !list.stream().allMatch(String.class::isInstance)) {
+            problems.add(prefix + field + ": listUpTo(max=" + max + ")");
+            return List.of();
+        }
+        return list.stream().map(String.class::cast).toList();
+    }
+
+    /** Serial numbers of a line, one for each unit. */
+    public List<String> serials(Map<String, Object> line) {
+        return optionalTextList(line, "serials", SerialNumbers.MAX_COUNT);
     }
 
     /** Required list of texts of a JSON body, with a size between 1 and {@code max}. */

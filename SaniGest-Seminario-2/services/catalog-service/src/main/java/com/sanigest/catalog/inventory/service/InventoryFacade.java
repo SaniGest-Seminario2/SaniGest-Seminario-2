@@ -26,6 +26,8 @@ import com.sanigest.catalog.inventory.dtos.Warehouse;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -142,6 +144,12 @@ public class InventoryFacade {
     public PageResult<StockSerial> serials(StockSerialQuery query, String authorization) {
         require(query.companyId(), CatalogPermission.INVENTORY_READ, authorization);
         return levels.serials(query);
+    }
+
+    /** Only {@code PRODUCTS_READ}, like {@link #warehouse}: whoever receives or returns does not need to see the inventory. */
+    public Map<String, Optional<UUID>> stockedSerials(long companyId, UUID productId, List<String> serials, String authorization) {
+        require(companyId, CatalogPermission.PRODUCTS_READ, authorization);
+        return levels.stockedSerials(companyId, productId, serials);
     }
 
     public StockLevel updateLevel(StockSettings settings, UUID warehouseId, long expectedVersion, String authorization) {

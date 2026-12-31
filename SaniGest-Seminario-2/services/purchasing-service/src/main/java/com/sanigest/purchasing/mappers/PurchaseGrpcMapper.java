@@ -65,6 +65,7 @@ import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 import com.sanigest.purchasing.enums.WithholdingConcept;
 import com.sanigest.purchasing.policy.PurchasePolicy;
 import com.sanigest.purchasing.service.PurchaseService;
+import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -392,7 +393,8 @@ public class PurchaseGrpcMapper {
             // The same lot is written in uppercase or lowercase, depending on who reads the label.
             lines.add(new ReceptionLineCommand(uuid(line.getProductId(), path + "productId", errors),
                 decimal(line.getQuantity(), path + "quantity", errors), lot == null ? null : lot.toUpperCase(Locale.ROOT),
-                date(line.getExpiresOn(), path + "expiresOn", errors)));
+                date(line.getExpiresOn(), path + "expiresOn", errors),
+                SerialNumbers.parse(line.getSerialsList(), path + "serials", errors)));
         }
         var command = new RegisterReceptionCommand(request.getCompanyId(), purchaseId,
             date(request.getReceptionDate(), "receptionDate", errors), blankToNull(request.getNotes()), lines,
@@ -436,6 +438,7 @@ public class PurchaseGrpcMapper {
             .setProductName(line.getProductName())
             .setQuantity(quantity(line.getQuantity()))
             .setLot(orEmpty(line.getLot()))
+            .addAllSerials(line.getSerials())
             .setExpiresOn(line.getExpiresOn() == null ? "" : line.getExpiresOn().toString());
     }
 
@@ -462,7 +465,8 @@ public class PurchaseGrpcMapper {
             var line = request.getReturned(i);
             String path = "returned[" + i + "].";
             returned.add(new ReceptionLineCommand(uuid(line.getProductId(), path + "productId", errors),
-                decimal(line.getQuantity(), path + "quantity", errors)));
+                decimal(line.getQuantity(), path + "quantity", errors), null, null,
+                SerialNumbers.parse(line.getSerialsList(), path + "serials", errors)));
         }
         String ncf = blankToNull(request.getNcf());
         var command = new RegisterSupplierNoteCommand(request.getCompanyId(), purchaseId, request.getPurchaseVersion(),
@@ -498,7 +502,7 @@ public class PurchaseGrpcMapper {
         detail.returnable().forEach(p -> builder.addReturnable(ReturnableProduct.newBuilder()
             .setProductId(p.productId().toString())
             .setProductName(p.productName())
-            .setQuantity(quantity(p.quantity()))));
+            .setQuantity(quantity(p.quantity())).addAllSerials(p.serials())));
         return builder.build();
     }
 
