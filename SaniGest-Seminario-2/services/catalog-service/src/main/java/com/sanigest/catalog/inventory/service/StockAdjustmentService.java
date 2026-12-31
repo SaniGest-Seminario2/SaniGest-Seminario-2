@@ -4,7 +4,6 @@ import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
 import com.sanigest.catalog.inventory.dtos.StockAdjustment;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
-import com.sanigest.catalog.inventory.repository.DefaultWarehouse;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.repository.ProductRepository;
@@ -30,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Corrects stock with what was counted ({@code stock_adjustments}). All or nothing.
  * <ul>
  *   <li>It locks the products in id order, same as {@link StockMovementService} and {@link StockReservationService}.</li>
- *   <li>It counts the default warehouse. If its stock is no longer what whoever counted saw, it rejects the line: writing
+ *   <li>It counts one warehouse. If its stock is no longer what whoever counted saw, it rejects the line: writing
  *       what was counted would erase the sale or the purchase that happened in the meantime.</li>
  *   <li>It also rejects it if there is an invoice whose movement has not arrived yet: those units are already gone, but
  *       the stock still counts them, and they would be deducted twice.</li>
@@ -47,15 +46,15 @@ public class StockAdjustmentService {
     private final ProductRepository products;
     private final StockHistory history;
     private final StockLevels levels;
-    private final DefaultWarehouse defaultWarehouse;
+    private final WarehouseService warehouses;
 
     public StockAdjustmentService(JdbcClient jdbc, ProductRepository products, StockHistory history, StockLevels levels,
-            DefaultWarehouse defaultWarehouse) {
+            WarehouseService warehouses) {
         this.jdbc = jdbc;
         this.products = products;
         this.history = history;
         this.levels = levels;
-        this.defaultWarehouse = defaultWarehouse;
+        this.warehouses = warehouses;
     }
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code lines[i].countedStock: mensaje; ...} */
@@ -69,7 +68,7 @@ public class StockAdjustmentService {
             return existing.get();
         }
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        UUID warehouseId = defaultWarehouse.of(companyId);
+        UUID warehouseId = warehouses.resolve(companyId, command.warehouseId());
         checkStock(command, warehouseId, now);
 
         UUID id = UUID.randomUUID();

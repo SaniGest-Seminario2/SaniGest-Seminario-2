@@ -29,23 +29,6 @@ service ProductService {
   // it registers none. It skips those that already exist (same SKU or, without a SKU, same name), so repeating it
   // does not duplicate. It does not accept main_supplier_id.
   rpc ImportProducts(ImportProductsRequest) returns (ImportProductsResponse);
-  // ---- Moved to InventoryService (inventory.proto), which answers them. Deprecated: they are removed once every caller
-  // uses it. ----
-
-  // An item's stock history, from most recent to oldest. Requires INVENTORY_READ. Read-only.
-  // NOT_FOUND as in the record. Empty if it does not track stock.
-  rpc ListStockMovements(ListStockMovementsRequest) returns (ListStockMovementsResponse);
-  // Corrects stock with what was counted: one product or a count of several. Requires INVENTORY_MANAGE. All or
-  // nothing, and idempotent by idempotency_key: repeating it returns the adjustment already recorded. INVALID_ARGUMENT
-  // in lines[i].countedStock if the stock is no longer expected_stock: something was sold or bought during the count.
-  rpc AdjustStock(AdjustStockRequest) returns (StockAdjustmentResponse);
-  // Sets stock aside for an invoice about to be issued. Requires INVOICES_CREATE. All or nothing: if any product falls
-  // short, it sets nothing aside and returns the shortages. Idempotent by reservation_id: repeating it replaces the
-  // previous one.
-  // The stock movement with that same id consumes it; if it does not arrive, it expires. See docs/stock-movements.md.
-  rpc ReserveStock(ReserveStockRequest) returns (ReserveStockResponse);
-  // Returns what was set aside if the invoice was not issued. Requires INVOICES_CREATE. Idempotent.
-  rpc ReleaseStock(ReleaseStockRequest) returns (ReleaseStockResponse);
 }
 
 enum ProductType {
@@ -150,96 +133,6 @@ message GetProductRequest {
   int64 company_id = 1;
   string product_id = 2;                      // UUID
 }
-
-message ListStockMovementsRequest {
-  int64 company_id = 1;
-  string product_id = 2;                      // UUID
-  int32 page = 3;                             // 0-based
-  int32 size = 4;                             // 0 = 20; maximum 100
-}
-
-enum StockMovementKind {
-  STOCK_MOVEMENT_KIND_UNSPECIFIED = 0;
-  STOCK_MOVEMENT_KIND_INITIAL = 1;            // Initial stock on creation
-  STOCK_MOVEMENT_KIND_OPENING = 2;            // Stock that already existed when the history started being stored
-  STOCK_MOVEMENT_KIND_PURCHASE = 3;           // Purchase recorded with the goods received
-  STOCK_MOVEMENT_KIND_SALES_INVOICE = 4;      // Issued invoice
-  STOCK_MOVEMENT_KIND_ADJUSTMENT = 5;         // Manual adjustment or physical count
-}
-
-enum StockAdjustmentReason {
-  STOCK_ADJUSTMENT_REASON_UNSPECIFIED = 0;    // Invalid in writes; on a movement, it is not an adjustment
-  STOCK_ADJUSTMENT_REASON_COUNT = 1;          // Physical count
-  STOCK_ADJUSTMENT_REASON_DAMAGE = 2;         // Damage or expiry: only subtracts
-  STOCK_ADJUSTMENT_REASON_LOSS = 3;           // Loss or theft: only subtracts
-  STOCK_ADJUSTMENT_REASON_CORRECTION = 4;     // Correction of an error
-}
-
-message AdjustStockRequest {
-  int64 company_id = 1;
-  string idempotency_key = 2;                 // UUID
-  StockAdjustmentReason reason = 3;
-  string notes = 4;                           // Max. 500; required except for COUNT
-  repeated StockAdjustmentLine lines = 5;     // 1 to 200, without repeated products
-}
-
-message StockAdjustmentLine {
-  string product_id = 1;                      // UUID of a product that tracks stock
-  string expected_stock = 2;                  // The stock seen by whoever counted
-  string counted_stock = 3;                   // What there is: it becomes the product's stock. Equal, only for COUNT
-}
-
-message StockAdjustmentResponse {
-  string id = 1;                              // UUID
-  string number = 2;                          // AJU-000001
-  int32 counted_products = 3;
-  int32 changed_products = 4;                 // Those that had a different quantity
-  google.protobuf.Timestamp created_at = 5;
-}
-
-message StockMovement {
-  string id = 1;
-  StockMovementKind kind = 2;
-  string quantity = 3;                        // Signed: "3" in, "-2.5" out
-  string stock_after = 4;                     // Stock after the movement (never negative)
-  string document_id = 5;                     // UUID of the purchase, the invoice or the adjustment; empty for INITIAL and OPENING
-  string document_number = 6;                 // CMP-000001, FAC-000001, AJU-000001; empty if there is no document
-  google.protobuf.Timestamp occurred_at = 7;
-  StockAdjustmentReason adjustment_reason = 8; // Only for ADJUSTMENT
-  string notes = 9;                           // Only for ADJUSTMENT; empty if it has none
-}
-
-message ListStockMovementsResponse {
-  repeated StockMovement movements = 1;
-  PageInfo page = 2;
-}
-
-message ReserveStockRequest {
-  int64 company_id = 1;
-  string reservation_id = 2;                  // UUID: the eventId of the invoice's stock movement
-  repeated StockReservationLine lines = 3;    // 1 to 200, without repeated products
-}
-
-message StockReservationLine {
-  string product_id = 1;                      // UUID
-  string quantity = 2;                        // > 0, up to 4 decimals
-}
-
-message ReserveStockResponse {
-  repeated StockShortage shortages = 1;       // Empty: reserved
-}
-
-message StockShortage {
-  string product_id = 1;
-  string available = 2;                       // Stock minus what other invoices set aside; never negative
-}
-
-message ReleaseStockRequest {
-  int64 company_id = 1;
-  string reservation_id = 2;                  // UUID
-}
-
-message ReleaseStockResponse {}
 
 message GetProductSummaryRequest {
   int64 company_id = 1;

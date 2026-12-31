@@ -231,6 +231,15 @@ export default {
   stockPendingSale: 'An invoice with this product is being processed. Wait a few seconds and try again',
   stockChanged: 'The stock changed to {{stock}} while you were counting. Count again',
 
+  // Warehouses
+  warehouseNotFound: 'The warehouse doesn’t exist in the company',
+  warehouseInactive: 'The warehouse is inactive',
+  warehouseCodeTaken: 'The company already has a warehouse with that code',
+  warehouseNameTaken: 'The company already has a warehouse with that name',
+  warehouseDefaultRequired: 'Set another warehouse as the main one',
+  warehouseDefaultInactive: 'The main warehouse can’t be deactivated',
+  warehouseInUse: 'It can’t be deactivated while it has stock or invoices in progress',
+
   // Purchases and suppliers
   supplierNotFound: 'The supplier doesn’t exist in the company',
   supplierInactive: 'The supplier is inactive',

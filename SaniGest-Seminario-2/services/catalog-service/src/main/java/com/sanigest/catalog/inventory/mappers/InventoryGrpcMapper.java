@@ -12,22 +12,35 @@ import static com.sanigest.catalog.utils.Texts.blankToNull;
 
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
+import com.sanigest.catalog.enums.StockStatus;
+import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.SaveWarehouseCommand;
 import com.sanigest.catalog.inventory.dtos.StockAdjustment;
+import com.sanigest.catalog.inventory.dtos.StockLevel;
+import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
+import com.sanigest.catalog.inventory.dtos.Warehouse;
 import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.service.WarehouseService;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
+import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
+import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
+import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
 import com.sanigest.contract.catalog.v1.PageInfo;
+import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockResponse;
 import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockMovementKind;
 import com.sanigest.contract.catalog.v1.StockShortage;
+import com.sanigest.contract.catalog.v1.UpdateStockLevelRequest;
+import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -41,12 +54,15 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
 
 /** Translates between the inventory's gRPC contract and the domain, and validates the <b>form</b>. */
 @Component
 public class InventoryGrpcMapper {
+
+    private static final Pattern CODE = Pattern.compile("[A-Za-z0-9._/-]+");
 
     private final Validator validator;
 
@@ -87,6 +103,7 @@ public class InventoryGrpcMapper {
         long companyId = companyId(request.getCompanyId());
         UUID id = toReservationId(request.getReservationId());
         var errors = new ValidationErrors();
+        UUID warehouseId = optionalUuid(request.getWarehouseId(), "warehouseId", errors);
         if (request.getLinesCount() == 0 || request.getLinesCount() > StockReservation.MAX_LINES) {
             errors.reject("lines", "Debe tener entre 1 y " + StockReservation.MAX_LINES + " elementos");
         }
@@ -106,7 +123,7 @@ public class InventoryGrpcMapper {
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
-        return new StockReservation(companyId, id, quantities);
+        return new StockReservation(companyId, warehouseId, id, quantities);
     }
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
@@ -117,6 +134,7 @@ public class InventoryGrpcMapper {
         if (key == null) errors.reject("Idempotency-Key", "Debe ser un UUID");
         var reason = toDomain(StockAdjustmentReason.class, request.getReason(), "STOCK_ADJUSTMENT_REASON_", null, "reason", errors);
         if (reason == null && !errors.hasErrors()) errors.reject("reason", REQUIRED);
+        UUID warehouseId = optionalUuid(request.getWarehouseId(), "warehouseId", errors);
         String notes = blankToNull(request.getNotes());
         if (notes != null && notes.length() > AdjustStockCommand.MAX_NOTES) {
             errors.reject("notes", "No debe superar " + AdjustStockCommand.MAX_NOTES + " caracteres");
@@ -139,7 +157,7 @@ public class InventoryGrpcMapper {
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
-        return new AdjustStockCommand(companyId, key, reason, notes, lines);
+        return new AdjustStockCommand(companyId, warehouseId, key, reason, notes, lines);
     }
 
     public StockAdjustmentResponse toResponse(StockAdjustment adjustment) {
@@ -166,8 +184,7 @@ public class InventoryGrpcMapper {
     public ListStockMovementsResponse toMovementsResponse(PageResult<StockMovement> page) {
         return ListStockMovementsResponse.newBuilder()
             .addAllMovements(page.items().stream().map(InventoryGrpcMapper::movement).toList())
-            .setPage(PageInfo.newBuilder().setPage(page.page()).setSize(page.size())
-                .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
+            .setPage(pageInfo(page))
             .build();
     }
 
@@ -183,6 +200,125 @@ public class InventoryGrpcMapper {
             .setAdjustmentReason(com.sanigest.contract.catalog.v1.StockAdjustmentReason.valueOf(
                 "STOCK_ADJUSTMENT_REASON_" + nameOrUnspecified(m.reason())))
             .setNotes(orEmpty(m.notes()))
+            .setWarehouseId(m.warehouseId().toString())
             .build();
+    }
+
+    // === Warehouses and stock by warehouse ===
+
+    public SaveWarehouseCommand toCommand(CreateWarehouseRequest request) {
+        var errors = new ValidationErrors();
+        var values = warehouse(request.getCompanyId(), request.getCode(), request.getName(), request.getAddress(), true,
+            false, errors);
+        if (values.name() == null) errors.reject("name", REQUIRED);
+        throwIfAny(errors);
+        return values;
+    }
+
+    public SaveWarehouseCommand toCommand(UpdateWarehouseRequest request) {
+        var errors = new ValidationErrors();
+        var values = warehouse(request.getCompanyId(), request.getCode(), request.getName(), request.getAddress(),
+            request.getActive(), request.getIsDefault(), errors);
+        throwIfAny(errors);
+        return values;
+    }
+
+    private static SaveWarehouseCommand warehouse(long companyId, String code, String name, String address, boolean active,
+            boolean isDefault, ValidationErrors errors) {
+        var values = new SaveWarehouseCommand(companyId(companyId), code.strip(), blankToNull(name), blankToNull(address),
+            active, isDefault);
+        if (values.code().isEmpty()) errors.reject("code", REQUIRED);
+        else if (values.code().length() > SaveWarehouseCommand.MAX_CODE) {
+            errors.reject("code", tooLong(SaveWarehouseCommand.MAX_CODE));
+        } else if (!CODE.matcher(values.code()).matches()) {
+            errors.reject("code", "Solo admite letras, números, punto, guion, guion bajo y /");
+        }
+        maxLength("name", values.name(), SaveWarehouseCommand.MAX_NAME, errors);
+        maxLength("address", values.address(), SaveWarehouseCommand.MAX_ADDRESS, errors);
+        return values;
+    }
+
+    /** An id that is not a UUID does not identify any warehouse: NOT_FOUND, like any other nonexistent one. */
+    public UUID toWarehouseId(String value) {
+        UUID id = parseUuid(value);
+        if (id == null) {
+            throw new ServiceException(ErrorCode.NOT_FOUND, WarehouseService.NOT_FOUND);
+        }
+        return id;
+    }
+
+    public com.sanigest.contract.catalog.v1.Warehouse toResponse(Warehouse w) {
+        return com.sanigest.contract.catalog.v1.Warehouse.newBuilder().setId(w.id().toString()).setCompanyId(w.companyId())
+            .setCode(w.code()).setName(orEmpty(w.name())).setAddress(orEmpty(w.address())).setActive(w.active())
+            .setIsDefault(w.isDefault()).setVersion(w.version()).build();
+    }
+
+    public StockLevelQuery toQuery(ListStockLevelsRequest request) {
+        var errors = new ValidationErrors();
+        var query = new StockLevelQuery(request.getCompanyId(),
+            optionalUuid(request.getWarehouseId(), "warehouseId", errors), request.getQuery().strip(),
+            toDomain(StockStatus.class, request.getStockStatus(), "STOCK_STATUS_", null, "stockStatus", errors),
+            request.getPage(), request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
+        errors.validate(validator, query);
+        throwIfAny(errors);
+        return query;
+    }
+
+    public StockSettings toSettings(UpdateStockLevelRequest request) {
+        long companyId = companyId(request.getCompanyId());
+        UUID productId = productId(request.getProductId());
+        var errors = new ValidationErrors();
+        var settings = new StockSettings(companyId, productId, requiredQuantity(request.getMinStock(), "minStock", errors),
+            quantity(request.getMaxStock(), "maxStock", errors), blankToNull(request.getLocation()));
+        if (settings.minStock() != null && settings.maxStock() != null
+                && settings.maxStock().compareTo(settings.minStock()) < 0) {
+            errors.reject("maxStock", "Debe ser mayor o igual que el stock mínimo");
+        }
+        maxLength("location", settings.location(), 150, errors);
+        throwIfAny(errors);
+        return settings;
+    }
+
+    public com.sanigest.contract.catalog.v1.StockLevel toResponse(StockLevel level) {
+        return com.sanigest.contract.catalog.v1.StockLevel.newBuilder()
+            .setProductId(level.productId().toString()).setProductName(level.productName()).setSku(level.sku())
+            .setUnit(ProductUnit.valueOf("PRODUCT_UNIT_" + level.unit().name()))
+            .setWarehouseId(level.warehouseId().toString())
+            .setOnHand(quantity(level.onHand())).setReserved(quantity(level.reserved()))
+            .setAvailable(quantity(level.available())).setMinStock(quantity(level.minStock()))
+            .setMaxStock(quantity(level.maxStock())).setLocation(orEmpty(level.location()))
+            .setStockStatus(com.sanigest.contract.catalog.v1.StockStatus.valueOf("STOCK_STATUS_" + level.status().name()))
+            .setVersion(level.version()).build();
+    }
+
+    public ListStockLevelsResponse toLevelsResponse(PageResult<StockLevel> page) {
+        return ListStockLevelsResponse.newBuilder().addAllLevels(page.items().stream().map(this::toResponse).toList())
+            .setPage(pageInfo(page)).build();
+    }
+
+    private static PageInfo pageInfo(PageResult<?> page) {
+        return PageInfo.newBuilder().setPage(page.page()).setSize(page.size()).setTotalElements(page.totalElements())
+            .setTotalPages(page.totalPages()).build();
+    }
+
+    private static UUID optionalUuid(String value, String field, ValidationErrors errors) {
+        if (value.isBlank()) return null;
+        UUID id = parseUuid(value);
+        if (id == null) errors.reject(field, "Debe ser un UUID");
+        return id;
+    }
+
+    private static void maxLength(String field, String value, int max, ValidationErrors errors) {
+        if (value != null && value.length() > max) errors.reject(field, tooLong(max));
+    }
+
+    private static String tooLong(int max) {
+        return "No debe superar " + max + " caracteres";
+    }
+
+    private static void throwIfAny(ValidationErrors errors) {
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
     }
 }

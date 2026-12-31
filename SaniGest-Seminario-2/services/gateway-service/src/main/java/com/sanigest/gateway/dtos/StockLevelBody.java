@@ -1,0 +1,27 @@
+package com.sanigest.gateway.dtos;
+
+import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.StockStatus;
+import com.sanigest.gateway.openapi.Values;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Stock of a product in a warehouse. {@code available} is {@code onHand} minus what invoices in progress have set aside.
+ * {@code version} is that of the limits and the location: the stock does not change it.
+ */
+public record StockLevelBody(
+    String productId,
+    String productName,
+    String sku,
+    @Values(of = ProductUnit.class) String unit,
+    String warehouseId,
+    String onHand,
+    String reserved,
+    String available,
+    @Nullable String minStock,
+    @Nullable String maxStock,
+    @Nullable String location,
+    @Values(of = StockStatus.class) String stockStatus,
+    long version
+) {}

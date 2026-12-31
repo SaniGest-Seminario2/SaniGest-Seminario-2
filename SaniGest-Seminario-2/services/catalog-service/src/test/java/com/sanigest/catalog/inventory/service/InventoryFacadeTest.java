@@ -33,7 +33,8 @@ class InventoryFacadeTest {
     private final StockMovementService movements = mock(StockMovementService.class);
     private final StockReservationService reservations = mock(StockReservationService.class);
     private final StockAdjustmentService adjustments = mock(StockAdjustmentService.class);
-    private final InventoryFacade facade = new InventoryFacade(users, permissions, movements, reservations, adjustments);
+    private final InventoryFacade facade = new InventoryFacade(users, permissions, movements, reservations, adjustments,
+        mock(WarehouseService.class), mock(StockLevelService.class));
 
     @BeforeEach
     void actor() {
@@ -83,7 +84,7 @@ class InventoryFacadeTest {
     }
 
     private static AdjustStockCommand adjustment(StockAdjustmentReason reason, String notes, String expected, String counted) {
-        return new AdjustStockCommand(10, ID, reason, notes,
+        return new AdjustStockCommand(10, null, ID, reason, notes,
             List.of(new AdjustStockCommand.Line(ID, dec(expected), dec(counted))));
     }
 
@@ -91,7 +92,7 @@ class InventoryFacadeTest {
     void reservingStockRequiresPermissionToInvoice() {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
             .when(permissions).requirePermission(10, "INVOICES_CREATE", TOKEN);
-        var reservation = new StockReservation(10, ID,
+        var reservation = new StockReservation(10, null, ID,
             Map.of(ID, BigDecimal.ONE));
 
         assertThrows(ServiceException.class, () -> facade.reserve(reservation, TOKEN));

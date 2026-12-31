@@ -8,6 +8,7 @@ import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.StockReservationLine;
+import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 
 import com.sanigest.errors.ErrorCode;
@@ -34,9 +35,11 @@ import org.springframework.stereotype.Component;
 public class CatalogProductClient {
 
     private final ProductServiceClient client;
+    private final InventoryServiceClient inventory;
 
-    public CatalogProductClient(ProductServiceClient client) {
+    public CatalogProductClient(ProductServiceClient client, InventoryServiceClient inventory) {
         this.client = Objects.requireNonNull(client, "client");
+        this.inventory = Objects.requireNonNull(inventory, "inventory");
     }
 
     /**
@@ -87,7 +90,7 @@ public class CatalogProductClient {
             .setProductId(productId.toString()).setQuantity(quantity.stripTrailingZeros().toPlainString())));
         try {
             var shortages = new LinkedHashMap<UUID, BigDecimal>();
-            client.reserveStock(request.build(), authorization).getShortagesList()
+            inventory.reserveStock(request.build(), authorization).getShortagesList()
                 .forEach(s -> shortages.put(UUID.fromString(s.getProductId()), new BigDecimal(s.getAvailable())));
             return shortages;
         } catch (StatusRuntimeException e) {
@@ -98,7 +101,7 @@ public class CatalogProductClient {
     /** Returns what was set aside for an invoice that was not issued. */
     public void release(long companyId, UUID reservationId, String authorization) {
         try {
-            client.releaseStock(ReleaseStockRequest.newBuilder().setCompanyId(companyId)
+            inventory.releaseStock(ReleaseStockRequest.newBuilder().setCompanyId(companyId)
                 .setReservationId(reservationId.toString()).build(), authorization);
         } catch (StatusRuntimeException e) {
             throw RemoteErrors.translate(e.getStatus(), "catálogo");

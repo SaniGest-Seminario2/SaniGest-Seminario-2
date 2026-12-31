@@ -3,25 +3,16 @@ package com.sanigest.catalog.grpc;
 import com.sanigest.catalog.mappers.ProductGrpcMapper;
 import com.sanigest.catalog.metrics.CatalogOperationMetrics;
 import com.sanigest.catalog.service.ProductFacade;
-import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsResponse;
-import com.sanigest.contract.catalog.v1.InventoryServiceGrpc;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
-import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
-import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductServiceGrpc;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
-import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
-import com.sanigest.contract.catalog.v1.ReleaseStockResponse;
-import com.sanigest.contract.catalog.v1.ReserveStockRequest;
-import com.sanigest.contract.catalog.v1.ReserveStockResponse;
-import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.GrpcUnaryHandler;
@@ -54,14 +45,11 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
     private final ProductGrpcMapper mapper;
     private final ProductFacade products;
     private final CatalogOperationMetrics metrics;
-    private final InventoryServiceGrpc.AsyncService inventory;
 
-    public ProductGrpcService(ProductGrpcMapper mapper, ProductFacade products, CatalogOperationMetrics metrics,
-            InventoryServiceGrpc.AsyncService inventory) {
+    public ProductGrpcService(ProductGrpcMapper mapper, ProductFacade products, CatalogOperationMetrics metrics) {
         this.mapper = mapper;
         this.products = products;
         this.metrics = metrics;
-        this.inventory = inventory;
     }
 
     /** The response is emitted after the commit. */
@@ -117,29 +105,6 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             () -> mapper.toResponse(products.update(mapper.toCommand(request), authorization())),
             metrics.listener(UPDATE, response ->
                 log.info("UpdateProduct: companyId={}, productId={}", response.getCompanyId(), response.getId())));
-    }
-
-    // ---- Operations that moved to InventoryService: they stay until every caller uses it (INV-01) ----
-
-    @Override
-    public void listStockMovements(ListStockMovementsRequest request,
-            StreamObserver<ListStockMovementsResponse> observer) {
-        inventory.listStockMovements(request, observer);
-    }
-
-    @Override
-    public void adjustStock(AdjustStockRequest request, StreamObserver<StockAdjustmentResponse> observer) {
-        inventory.adjustStock(request, observer);
-    }
-
-    @Override
-    public void reserveStock(ReserveStockRequest request, StreamObserver<ReserveStockResponse> observer) {
-        inventory.reserveStock(request, observer);
-    }
-
-    @Override
-    public void releaseStock(ReleaseStockRequest request, StreamObserver<ReleaseStockResponse> observer) {
-        inventory.releaseStock(request, observer);
     }
 
     private static String authorization() {

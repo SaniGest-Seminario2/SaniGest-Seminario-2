@@ -55,8 +55,11 @@ public record StockMovementEvent(
         }
     }
 
-    /** @param quantity positive; {@link Direction} gives the direction */
-    public record Line(UUID productId, BigDecimal quantity) {
+    /**
+     * @param quantity positive; {@link Direction} gives the direction
+     * @param warehouseId {@code null}: the company's default warehouse, as in the events from before there were several
+     */
+    public record Line(UUID productId, BigDecimal quantity, UUID warehouseId) {
         public Line {
             Objects.requireNonNull(productId, "productId");
             Objects.requireNonNull(quantity, "quantity");
@@ -66,6 +69,17 @@ public record StockMovementEvent(
             if (quantity.stripTrailingZeros().scale() > MAX_SCALE) {
                 throw new IllegalArgumentException("quantity allows at most " + MAX_SCALE + " decimals");
             }
+        }
+
+        public Line(UUID productId, BigDecimal quantity) {
+            this(productId, quantity, null);
+        }
+
+        private Line plus(Line other) {
+            if (!Objects.equals(warehouseId, other.warehouseId)) {
+                throw new IllegalArgumentException("a product cannot move in two warehouses at once");
+            }
+            return new Line(productId, quantity.add(other.quantity), warehouseId);
         }
     }
 
@@ -108,13 +122,12 @@ public record StockMovementEvent(
 
     private static StockMovementEvent create(UUID eventId, Instant occurredAt, long companyId, Source source,
             Direction direction, List<Line> lines) {
-        Map<UUID, BigDecimal> totals = new LinkedHashMap<>();
+        Map<UUID, Line> totals = new LinkedHashMap<>();
         for (Line line : lines) {
-            totals.merge(line.productId(), line.quantity(), BigDecimal::add);
+            totals.merge(line.productId(), line, Line::plus);
         }
-        List<Line> grouped = totals.entrySet().stream().map(e -> new Line(e.getKey(), e.getValue())).toList();
         return new StockMovementEvent(eventId, EVENT_TYPE, EVENT_VERSION, occurredAt, companyId, source,
-            direction, grouped);
+            direction, List.copyOf(totals.values()));
     }
 
     /** Stable identifier of a document's movement: the same document always produces the same id. */

@@ -123,7 +123,16 @@ public final class ProductRestMapper {
     private static StockMovementBody movement(StockMovement m) {
         return new StockMovementBody(m.getId(), domainName(m.getKind(), MOVEMENT_KIND), m.getQuantity(),
             m.getStockAfter(), emptyToNull(m.getDocumentId()), emptyToNull(m.getDocumentNumber()),
-            instant(m.getOccurredAt()), optionalName(m.getAdjustmentReason(), ADJUSTMENT_REASON), emptyToNull(m.getNotes()));
+            instant(m.getOccurredAt()), optionalName(m.getAdjustmentReason(), ADJUSTMENT_REASON), emptyToNull(m.getNotes()),
+            m.getWarehouseId());
+    }
+
+    static String unit(ProductUnit unit) {
+        return domainName(unit, UNIT);
+    }
+
+    static String stockStatus(StockStatus status) {
+        return domainName(status, STOCK_STATUS);
     }
 
     public static ProductSummaryBody summary(ProductSummaryResponse r) {

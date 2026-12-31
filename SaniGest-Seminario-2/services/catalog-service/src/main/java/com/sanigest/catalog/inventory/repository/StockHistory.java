@@ -72,7 +72,7 @@ public class StockHistory {
             .param("productId", query.productId())
             .query(Long.class).single();
         var items = jdbc.sql("""
-                SELECT m.id, m.kind, m.quantity, m.stock_after, m.document_id, m.document_number, m.occurred_at,
+                SELECT m.id, m.warehouse_id, m.kind, m.quantity, m.stock_after, m.document_id, m.document_number, m.occurred_at,
                        a.reason, a.notes
                 FROM stock_movements m
                 LEFT JOIN stock_adjustments a ON m.kind = 'ADJUSTMENT' AND a.id = m.document_id
@@ -83,7 +83,8 @@ public class StockHistory {
             .param("productId", query.productId())
             .param("size", query.size())
             .param("offset", (long) query.page() * query.size())
-            .query((rs, row) -> new StockMovement(rs.getLong("id"), StockMovementKind.valueOf(rs.getString("kind")),
+            .query((rs, row) -> new StockMovement(rs.getLong("id"),
+                rs.getObject("warehouse_id", UUID.class), StockMovementKind.valueOf(rs.getString("kind")),
                 rs.getBigDecimal("quantity"), rs.getBigDecimal("stock_after"),
                 rs.getObject("document_id", UUID.class), rs.getString("document_number"),
                 rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),

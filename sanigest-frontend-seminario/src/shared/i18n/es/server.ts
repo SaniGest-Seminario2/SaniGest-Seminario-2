@@ -229,6 +229,15 @@ export default {
   stockPendingSale: 'Hay una factura de este producto en proceso; espera unos segundos y vuelve a intentarlo',
   stockChanged: 'Las existencias cambiaron a {{stock}} mientras contabas; vuelve a contar',
 
+  // Warehouses
+  warehouseNotFound: 'El almacén no existe en la empresa',
+  warehouseInactive: 'El almacén está inactivo',
+  warehouseCodeTaken: 'Ya existe un almacén con ese código en la empresa',
+  warehouseNameTaken: 'Ya existe un almacén con ese nombre en la empresa',
+  warehouseDefaultRequired: 'Marca otro almacén como principal',
+  warehouseDefaultInactive: 'El almacén principal no se puede desactivar',
+  warehouseInUse: 'No se puede desactivar mientras tenga existencias o facturas en proceso',
+
   // Purchases and suppliers
   supplierNotFound: 'El proveedor no existe en la empresa',
   supplierInactive: 'El proveedor está inactivo',

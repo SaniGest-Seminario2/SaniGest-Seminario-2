@@ -388,6 +388,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/inventory/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StockLevel.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/inventory/levels/{productId}/{warehouseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["StockLevel.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/invitations": {
         parameters: {
             query?: never;
@@ -1972,6 +2004,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/warehouses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Warehouse.list"];
+        put?: never;
+        post: operations["Warehouse.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/warehouses/{warehouseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["Warehouse.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/withholding-rates": {
         parameters: {
             query?: never;
@@ -3247,6 +3311,17 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        "PageBody.StockLevelBody": {
+            items: components["schemas"]["StockLevelBody"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         "PageBody.StockMovementBody": {
             items: components["schemas"]["StockMovementBody"][];
             /** Format: int32 */
@@ -4242,6 +4317,24 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        StockLevelBody: {
+            productId: string;
+            productName: string;
+            sku: string;
+            /** @enum {string} */
+            unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT";
+            warehouseId: string;
+            onHand: string;
+            reserved: string;
+            available: string;
+            minStock: string | null;
+            maxStock: string | null;
+            location: string | null;
+            /** @enum {string} */
+            stockStatus: "AVAILABLE" | "AT_MINIMUM" | "LOW" | "OUT_OF_STOCK";
+            /** Format: int64 */
+            version: number;
+        };
         StockMovementBody: {
             id: string;
             /** @enum {string} */
@@ -4255,6 +4348,7 @@ export interface components {
             /** @enum {string|null} */
             reason: "COUNT" | "DAMAGE" | "LOSS" | "CORRECTION" | null;
             notes: string | null;
+            warehouseId: string;
         };
         "SubscriptionBodies.Card": {
             brand: string;
@@ -4471,6 +4565,18 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        WarehouseBody: {
+            id: string;
+            /** Format: int64 */
+            companyId: number;
+            code: string;
+            name: string | null;
+            address: string | null;
+            active: boolean;
+            isDefault: boolean;
+            /** Format: int64 */
+            version: number;
         };
         WithholdableBody: {
             isrBase: string;
@@ -5553,6 +5659,90 @@ export interface operations {
                         success: true;
                         message: string;
                         data: components["schemas"]["FiscalSequencesBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "StockLevel.list": {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                query?: string;
+                stockStatus?: string;
+                page?: string;
+                size?: string;
+            };
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["PageBody.StockLevelBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "StockLevel.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+                productId: string;
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["StockLevelBody"];
                     };
                 };
             };
@@ -10388,6 +10578,123 @@ export interface operations {
                         success: true;
                         message: string;
                         data: components["schemas"]["OwnershipTransferBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "Warehouse.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["WarehouseBody"][];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "Warehouse.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["WarehouseBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "Warehouse.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["WarehouseBody"];
                     };
                 };
             };

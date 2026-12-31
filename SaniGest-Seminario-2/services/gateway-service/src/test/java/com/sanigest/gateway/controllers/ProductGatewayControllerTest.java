@@ -8,6 +8,7 @@ import com.sanigest.gateway.config.CorrelationIdWebFilter;
 import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
+import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 
 import io.grpc.*;
@@ -40,6 +41,7 @@ class ProductGatewayControllerTest {
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
     private static final String PRODUCT_ID = "7d0c1c46-2a53-4f0e-8a39-6a2b7d1f9e10";
     private static final String SUPPLIER_ID = "2c1f9a3e-5b7d-4e8f-9a0b-1c2d3e4f5a6b";
+    private static final String WAREHOUSE_ID = "0b7f3a52-8c1d-4c55-9e0a-7d5f1c2b3a49";
     private static final String COLLECTION = "/companies/10/products";
     private static final String DETAIL = COLLECTION + "/" + PRODUCT_ID;
 
@@ -62,10 +64,14 @@ class ProductGatewayControllerTest {
             }
         };
         server = new GrpcServer(0, InsecureServerCredentials.create(),
-            ServerInterceptors.intercept(new Backend(), capture)).start();
+            ServerInterceptors.intercept(new Backend(), capture),
+            ServerInterceptors.intercept(new InventoryBackend(), capture)).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         web = WebTestClient.bindToController(
-                new ProductGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5))))
+                new ProductGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5)),
+                    new InventoryServiceClient(channel, Duration.ofSeconds(5))),
+                new WarehouseGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
+                new StockLevelGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
@@ -259,6 +265,7 @@ class ProductGatewayControllerTest {
             .jsonPath("$.data.items[0].kind").isEqualTo("SALES_INVOICE")
             .jsonPath("$.data.items[0].quantity").isEqualTo("-2.5")
             .jsonPath("$.data.items[0].documentNumber").isEqualTo("FAC-000001")
+            .jsonPath("$.data.items[0].warehouseId").isEqualTo(WAREHOUSE_ID)
             .jsonPath("$.data.items[1].kind").isEqualTo("INITIAL")
             .jsonPath("$.data.items[1].documentId").isEqualTo(null)
             .jsonPath("$.data.page").isEqualTo(1);
@@ -268,7 +275,7 @@ class ProductGatewayControllerTest {
 
     @Test
     void adjustsStockWithItsIdempotencyKey() {
-        var body = Map.<String, Object>of("reason", "LOSS", "notes", " Robo ", "lines",
+        var body = Map.<String, Object>of("warehouseId", WAREHOUSE_ID, "reason", "LOSS", "notes", " Robo ", "lines",
             List.of(Map.of("productId", PRODUCT_ID, "expectedStock", "3", "countedStock", "2.5")));
         web.post().uri(COLLECTION + "/stock-adjustments").header("Authorization", TOKEN).header("Idempotency-Key", SUPPLIER_ID)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
@@ -276,7 +283,7 @@ class ProductGatewayControllerTest {
             .jsonPath("$.data.number").isEqualTo("AJU-000001")
             .jsonPath("$.data.changedProducts").isEqualTo(1);
         assertEquals(AdjustStockRequest.newBuilder().setCompanyId(10).setIdempotencyKey(SUPPLIER_ID)
-            .setReason(StockAdjustmentReason.STOCK_ADJUSTMENT_REASON_LOSS).setNotes("Robo")
+            .setReason(StockAdjustmentReason.STOCK_ADJUSTMENT_REASON_LOSS).setNotes("Robo").setWarehouseId(WAREHOUSE_ID)
             .addLines(StockAdjustmentLine.newBuilder().setProductId(PRODUCT_ID).setExpectedStock("3").setCountedStock("2.5"))
             .build(), received.getLast());
     }
@@ -292,6 +299,72 @@ class ProductGatewayControllerTest {
                     assertTrue(text.contains(field), text);
                 }
             });
+        assertTrue(received.isEmpty());
+    }
+
+    // === Warehouses ===
+
+    @Test
+    void warehousesRequireAuthorization() {
+        for (String uri : List.of("/companies/10/warehouses", "/companies/10/inventory/levels")) {
+            web.get().uri(uri).exchange().expectStatus().isUnauthorized();
+        }
+        web.post().uri("/companies/10/warehouses").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
+            .expectStatus().isUnauthorized();
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    void listsCreatesAndUpdatesWarehouses() {
+        web.get().uri("/companies/10/warehouses").header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].code").isEqualTo("ALM-01")
+            .jsonPath("$.data[0].name").isEqualTo(null)
+            .jsonPath("$.data[0].isDefault").isEqualTo(true);
+
+        send("POST", "/companies/10/warehouses", Map.of("code", "ALM-02", "name", " Sucursal ")).expectStatus().isCreated()
+            .expectBody().jsonPath("$.data.name").isEqualTo("Sucursal");
+        assertEquals(CreateWarehouseRequest.newBuilder().setCompanyId(10).setCode("ALM-02").setName("Sucursal").build(),
+            received.getLast());
+
+        send("PUT", "/companies/10/warehouses/" + WAREHOUSE_ID,
+            Map.of("code", "ALM-01", "active", true, "isDefault", true, "version", 3)).expectStatus().isOk()
+            .expectBody().jsonPath("$.data.version").isEqualTo(4);
+        assertEquals(UpdateWarehouseRequest.newBuilder().setCompanyId(10).setWarehouseId(WAREHOUSE_ID).setCode("ALM-01")
+            .setActive(true).setIsDefault(true).setVersion(3).build(), received.getLast());
+
+        received.clear();
+        send("POST", "/companies/10/warehouses", Map.of("code", "ALM-02", "isDefault", true)).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").value(data -> {
+                assertTrue(data.toString().contains("name: Es obligatorio"), data.toString());
+                assertTrue(data.toString().contains("isDefault: campo no permitido"), data.toString());
+            });
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    void listsAndUpdatesStockByWarehouse() {
+        web.get().uri("/companies/10/inventory/levels?warehouseId=" + WAREHOUSE_ID + "&query= tin &stockStatus=LOW&page=1&size=5")
+            .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+            .jsonPath("$.data.items[0].available").isEqualTo("2")
+            .jsonPath("$.data.items[0].unit").isEqualTo("BOX")
+            .jsonPath("$.data.items[0].stockStatus").isEqualTo("LOW")
+            .jsonPath("$.data.items[0].location").isEqualTo(null)
+            .jsonPath("$.data.totalElements").isEqualTo(6);
+        assertEquals(ListStockLevelsRequest.newBuilder().setCompanyId(10).setWarehouseId(WAREHOUSE_ID).setQuery("tin")
+            .setStockStatus(StockStatus.STOCK_STATUS_LOW).setPage(1).setSize(5).build(), received.getLast());
+
+        send("PUT", "/companies/10/inventory/levels/" + PRODUCT_ID + "/" + WAREHOUSE_ID,
+            Map.of("minStock", "4", "location", "A1", "version", 2)).expectStatus().isOk()
+            .expectBody().jsonPath("$.data.minStock").isEqualTo("4").jsonPath("$.data.version").isEqualTo(3);
+        assertEquals(UpdateStockLevelRequest.newBuilder().setCompanyId(10).setProductId(PRODUCT_ID)
+            .setWarehouseId(WAREHOUSE_ID).setMinStock("4").setLocation("A1").setVersion(2).build(), received.getLast());
+
+        received.clear();
+        web.get().uri("/companies/10/inventory/levels?warehouseId=x&stockStatus=NONE").header("Authorization", TOKEN).exchange()
+            .expectStatus().isBadRequest();
+        // The stock is not edited here: only with an adjustment.
+        send("PUT", "/companies/10/inventory/levels/" + PRODUCT_ID + "/" + WAREHOUSE_ID,
+            Map.of("minStock", "4", "onHand", "9", "version", 2)).expectStatus().isBadRequest();
         assertTrue(received.isEmpty());
     }
 
@@ -320,26 +393,6 @@ class ProductGatewayControllerTest {
         }
 
         @Override
-        public void adjustStock(AdjustStockRequest request, StreamObserver<StockAdjustmentResponse> observer) {
-            respond(request, StockAdjustmentResponse.newBuilder().setId(PRODUCT_ID).setNumber("AJU-000001")
-                .setCountedProducts(1).setChangedProducts(1).build(), observer);
-        }
-
-        @Override
-        public void listStockMovements(ListStockMovementsRequest request,
-                StreamObserver<ListStockMovementsResponse> observer) {
-            respond(request, ListStockMovementsResponse.newBuilder()
-                .addMovements(StockMovement.newBuilder().setId("2").setQuantity("-2.5").setStockAfter("0.5")
-                    .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_SALES_INVOICE).setDocumentId("d")
-                    .setDocumentNumber("FAC-000001"))
-                .addMovements(StockMovement.newBuilder().setId("1").setQuantity("3").setStockAfter("3")
-                    .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_INITIAL))
-                .setPage(PageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize()).setTotalElements(7)
-                    .setTotalPages(2))
-                .build(), observer);
-        }
-
-        @Override
         public void getProductSummary(GetProductSummaryRequest request, StreamObserver<ProductSummaryResponse> observer) {
             respond(request, ProductSummaryResponse.newBuilder().setTotal(6).setProducts(5).setServices(1)
                 .setLowOrOutOfStock(3).build(), observer);
@@ -365,16 +418,75 @@ class ProductGatewayControllerTest {
                 .setCreatedAt(Timestamp.newBuilder().setSeconds(java.time.Instant.parse("2026-12-19T14:00:00Z")
                     .getEpochSecond())).build();
         }
+    }
 
-        private <T> void respond(Object request, T response, StreamObserver<T> observer) {
-            received.add(request);
-            Status failure = failWith.get();
-            if (failure != null) {
-                observer.onError(failure.asRuntimeException());
-                return;
-            }
-            observer.onNext(response);
-            observer.onCompleted();
+    private final class InventoryBackend extends InventoryServiceGrpc.InventoryServiceImplBase {
+
+        @Override
+        public void adjustStock(AdjustStockRequest request, StreamObserver<StockAdjustmentResponse> observer) {
+            respond(request, StockAdjustmentResponse.newBuilder().setId(PRODUCT_ID).setNumber("AJU-000001")
+                .setCountedProducts(1).setChangedProducts(1).build(), observer);
         }
+
+        @Override
+        public void listStockMovements(ListStockMovementsRequest request,
+                StreamObserver<ListStockMovementsResponse> observer) {
+            respond(request, ListStockMovementsResponse.newBuilder()
+                .addMovements(StockMovement.newBuilder().setId("2").setQuantity("-2.5").setStockAfter("0.5")
+                    .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_SALES_INVOICE).setDocumentId("d")
+                    .setDocumentNumber("FAC-000001").setWarehouseId(WAREHOUSE_ID))
+                .addMovements(StockMovement.newBuilder().setId("1").setQuantity("3").setStockAfter("3")
+                    .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_INITIAL).setWarehouseId(WAREHOUSE_ID))
+                .setPage(PageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize()).setTotalElements(7)
+                    .setTotalPages(2))
+                .build(), observer);
+        }
+
+        @Override
+        public void listWarehouses(ListWarehousesRequest request, StreamObserver<ListWarehousesResponse> observer) {
+            respond(request, ListWarehousesResponse.newBuilder()
+                .addWarehouses(Warehouse.newBuilder().setId(WAREHOUSE_ID).setCompanyId(10).setCode("ALM-01").setActive(true)
+                    .setIsDefault(true)).build(), observer);
+        }
+
+        @Override
+        public void createWarehouse(CreateWarehouseRequest request, StreamObserver<Warehouse> observer) {
+            respond(request, Warehouse.newBuilder().setId(WAREHOUSE_ID).setCompanyId(10).setCode(request.getCode())
+                .setName(request.getName()).setActive(true).build(), observer);
+        }
+
+        @Override
+        public void updateWarehouse(UpdateWarehouseRequest request, StreamObserver<Warehouse> observer) {
+            respond(request, Warehouse.newBuilder().setId(WAREHOUSE_ID).setCompanyId(10).setCode(request.getCode())
+                .setActive(request.getActive()).setVersion(request.getVersion() + 1).build(), observer);
+        }
+
+        @Override
+        public void listStockLevels(ListStockLevelsRequest request, StreamObserver<ListStockLevelsResponse> observer) {
+            respond(request, ListStockLevelsResponse.newBuilder().addLevels(level("5", 0))
+                .setPage(PageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(6).setTotalPages(2)).build(), observer);
+        }
+
+        @Override
+        public void updateStockLevel(UpdateStockLevelRequest request, StreamObserver<StockLevel> observer) {
+            respond(request, level(request.getMinStock(), request.getVersion() + 1), observer);
+        }
+
+        private static StockLevel level(String min, long version) {
+            return StockLevel.newBuilder().setProductId(PRODUCT_ID).setProductName("Tinta").setSku("TIN-1")
+                .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setWarehouseId(WAREHOUSE_ID).setOnHand("3").setReserved("1")
+                .setAvailable("2").setMinStock(min).setStockStatus(StockStatus.STOCK_STATUS_LOW).setVersion(version).build();
+        }
+    }
+
+    private <T> void respond(Object request, T response, StreamObserver<T> observer) {
+        received.add(request);
+        Status failure = failWith.get();
+        if (failure != null) {
+            observer.onError(failure.asRuntimeException());
+            return;
+        }
+        observer.onNext(response);
+        observer.onCompleted();
     }
 }

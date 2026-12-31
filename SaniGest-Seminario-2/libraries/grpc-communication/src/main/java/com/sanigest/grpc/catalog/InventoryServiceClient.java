@@ -1,0 +1,115 @@
+package com.sanigest.grpc.catalog;
+
+import com.sanigest.contract.catalog.v1.AdjustStockRequest;
+import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
+import com.sanigest.contract.catalog.v1.InventoryServiceGrpc;
+import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
+import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
+import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
+import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
+import com.sanigest.contract.catalog.v1.ListWarehousesRequest;
+import com.sanigest.contract.catalog.v1.ListWarehousesResponse;
+import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
+import com.sanigest.contract.catalog.v1.ReserveStockRequest;
+import com.sanigest.contract.catalog.v1.ReserveStockResponse;
+import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
+import com.sanigest.contract.catalog.v1.StockLevel;
+import com.sanigest.contract.catalog.v1.UpdateStockLevelRequest;
+import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
+import com.sanigest.contract.catalog.v1.Warehouse;
+import com.sanigest.grpc.CorrelationId;
+import com.sanigest.grpc.GrpcClient;
+
+import io.grpc.ClientInterceptor;
+import io.grpc.Metadata;
+import io.grpc.stub.MetadataUtils;
+import io.grpc.stub.StreamObserver;
+
+import java.time.Duration;
+import java.util.Objects;
+
+/** Reusable client of the inventory gRPC contract (catalog-service). Same rules as {@link ProductServiceClient}. */
+public class InventoryServiceClient {
+
+    private static final Metadata.Key<String> AUTHORIZATION =
+        Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
+
+    private final GrpcClient client;
+    private final Duration timeout;
+
+    public InventoryServiceClient(GrpcClient client, Duration timeout) {
+        this.client = Objects.requireNonNull(client, "client");
+        this.timeout = Objects.requireNonNull(timeout, "timeout");
+        if (timeout.isZero() || timeout.isNegative()) {
+            throw new IllegalArgumentException("timeout must be positive");
+        }
+    }
+
+    /** Blocking: do not use on reactive event loops. Idempotent by {@code reservation_id}. */
+    public ReserveStockResponse reserveStock(ReserveStockRequest request, String authorization) {
+        return blockingStub(authorization).reserveStock(request);
+    }
+
+    /** Blocking. Idempotent. */
+    public void releaseStock(ReleaseStockRequest request, String authorization) {
+        blockingStub(authorization).releaseStock(request);
+    }
+
+    /** Reads an item's stock history. */
+    public void listStockMovements(ListStockMovementsRequest request, String authorization,
+            StreamObserver<ListStockMovementsResponse> observer) {
+        stub(authorization).listStockMovements(request, observer);
+    }
+
+    /** Write idempotent by {@code idempotency_key}. */
+    public void adjustStock(AdjustStockRequest request, String authorization,
+            StreamObserver<StockAdjustmentResponse> observer) {
+        stub(authorization).adjustStock(request, observer);
+    }
+
+    /** Read. */
+    public void listWarehouses(ListWarehousesRequest request, String authorization,
+            StreamObserver<ListWarehousesResponse> observer) {
+        stub(authorization).listWarehouses(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void createWarehouse(CreateWarehouseRequest request, String authorization,
+            StreamObserver<Warehouse> observer) {
+        stub(authorization).createWarehouse(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void updateWarehouse(UpdateWarehouseRequest request, String authorization,
+            StreamObserver<Warehouse> observer) {
+        stub(authorization).updateWarehouse(request, observer);
+    }
+
+    /** Read. */
+    public void listStockLevels(ListStockLevelsRequest request, String authorization,
+            StreamObserver<ListStockLevelsResponse> observer) {
+        stub(authorization).listStockLevels(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void updateStockLevel(UpdateStockLevelRequest request, String authorization,
+            StreamObserver<StockLevel> observer) {
+        stub(authorization).updateStockLevel(request, observer);
+    }
+
+    private InventoryServiceGrpc.InventoryServiceBlockingStub blockingStub(String authorization) {
+        return GrpcClient.withTimeout(InventoryServiceGrpc.newBlockingStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor());
+    }
+
+    private InventoryServiceGrpc.InventoryServiceStub stub(String authorization) {
+        return GrpcClient.withTimeout(InventoryServiceGrpc.newStub(client.channel()), timeout)
+            .withInterceptors(authorizationInterceptor(authorization), CorrelationId.clientInterceptor());
+    }
+
+    private static ClientInterceptor authorizationInterceptor(String authorization) {
+        var metadata = new Metadata();
+        metadata.put(AUTHORIZATION, Objects.requireNonNull(authorization, "authorization"));
+        return MetadataUtils.newAttachHeadersInterceptor(metadata);
+    }
+}

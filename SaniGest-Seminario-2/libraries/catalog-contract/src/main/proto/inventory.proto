@@ -3,10 +3,13 @@ package sanigest.catalog.v1;
 option java_package = "com.sanigest.contract.catalog.v1";
 option java_multiple_files = true;
 
+import "google/protobuf/timestamp.proto";
 import "product.proto";
 
-// A company's stock. Every operation is delegated, with the same rules as ProductService. The messages stay in
-// product.proto while ProductService keeps these same operations for the callers that have not moved yet.
+// A company's stock, by warehouse. Every operation is delegated, with the same rules as ProductService.
+//
+// An empty warehouse_id is the company's default warehouse. One that is not the company's returns INVALID_ARGUMENT in
+// warehouseId, and so does an inactive one when stock is adjusted or set aside.
 service InventoryService {
   // An item's stock history, from most recent to oldest. Requires INVENTORY_READ. Read-only. NOT_FOUND if it does not
   // exist in that company or the id is not a UUID (same message). Empty if it does not track stock.
@@ -21,4 +24,187 @@ service InventoryService {
   rpc ReserveStock(ReserveStockRequest) returns (ReserveStockResponse);
   // Returns what was set aside if the invoice was not issued. Requires INVOICES_CREATE. Idempotent.
   rpc ReleaseStock(ReleaseStockRequest) returns (ReleaseStockResponse);
+  // The company's warehouses, the default one first. Requires INVENTORY_READ. There is always one.
+  rpc ListWarehouses(ListWarehousesRequest) returns (ListWarehousesResponse);
+  // Requires INVENTORY_MANAGE. Code and name unique per company, case-insensitive: INVALID_ARGUMENT in that field.
+  rpc CreateWarehouse(CreateWarehouseRequest) returns (Warehouse);
+  // Requires INVENTORY_MANAGE. Replaces all the fields. ALREADY_EXISTS if `version` is not the current one. Making it
+  // the default takes it away from the previous one; there is no way to leave a company without one. The default one,
+  // and one with stock or with invoices in progress, cannot be deactivated.
+  rpc UpdateWarehouse(UpdateWarehouseRequest) returns (Warehouse);
+  // Stock of each product in each warehouse, by product name. Requires INVENTORY_READ. Only products that track stock.
+  rpc ListStockLevels(ListStockLevelsRequest) returns (ListStockLevelsResponse);
+  // Minimum, maximum and location of a product in a warehouse. Requires INVENTORY_MANAGE. It does not change stock.
+  // ALREADY_EXISTS if `version` is not the current one; 0 if the product has never been in that warehouse.
+  rpc UpdateStockLevel(UpdateStockLevelRequest) returns (StockLevel);
+}
+
+message ListStockMovementsRequest {
+  int64 company_id = 1;
+  string product_id = 2;                      // UUID
+  int32 page = 3;                             // 0-based
+  int32 size = 4;                             // 0 = 20; maximum 100
+}
+
+enum StockMovementKind {
+  STOCK_MOVEMENT_KIND_UNSPECIFIED = 0;
+  STOCK_MOVEMENT_KIND_INITIAL = 1;            // Initial stock on creation
+  STOCK_MOVEMENT_KIND_OPENING = 2;            // Stock that already existed when the history started being stored
+  STOCK_MOVEMENT_KIND_PURCHASE = 3;           // Purchase recorded with the goods received
+  STOCK_MOVEMENT_KIND_SALES_INVOICE = 4;      // Issued invoice
+  STOCK_MOVEMENT_KIND_ADJUSTMENT = 5;         // Manual adjustment or physical count
+}
+
+enum StockAdjustmentReason {
+  STOCK_ADJUSTMENT_REASON_UNSPECIFIED = 0;    // Invalid in writes; on a movement, it is not an adjustment
+  STOCK_ADJUSTMENT_REASON_COUNT = 1;          // Physical count
+  STOCK_ADJUSTMENT_REASON_DAMAGE = 2;         // Damage or expiry: only subtracts
+  STOCK_ADJUSTMENT_REASON_LOSS = 3;           // Loss or theft: only subtracts
+  STOCK_ADJUSTMENT_REASON_CORRECTION = 4;     // Correction of an error
+}
+
+message AdjustStockRequest {
+  int64 company_id = 1;
+  string idempotency_key = 2;                 // UUID
+  StockAdjustmentReason reason = 3;
+  string notes = 4;                           // Max. 500; required except for COUNT
+  repeated StockAdjustmentLine lines = 5;     // 1 to 200, without repeated products
+  string warehouse_id = 6;                    // UUID of the warehouse counted; empty = the default one
+}
+
+message StockAdjustmentLine {
+  string product_id = 1;                      // UUID of a product that tracks stock
+  string expected_stock = 2;                  // The stock of the warehouse seen by whoever counted
+  string counted_stock = 3;                   // What there is: it becomes the stock of the warehouse. Equal, only for COUNT
+}
+
+message StockAdjustmentResponse {
+  string id = 1;                              // UUID
+  string number = 2;                          // AJU-000001
+  int32 counted_products = 3;
+  int32 changed_products = 4;                 // Those that had a different quantity
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message StockMovement {
+  string id = 1;
+  StockMovementKind kind = 2;
+  string quantity = 3;                        // Signed: "3" in, "-2.5" out
+  string stock_after = 4;                     // Total of the product, in all its warehouses, after the movement
+  string document_id = 5;                     // UUID of the purchase, the invoice or the adjustment; empty for INITIAL and OPENING
+  string document_number = 6;                 // CMP-000001, FAC-000001, AJU-000001; empty if there is no document
+  google.protobuf.Timestamp occurred_at = 7;
+  StockAdjustmentReason adjustment_reason = 8; // Only for ADJUSTMENT
+  string notes = 9;                           // Only for ADJUSTMENT; empty if it has none
+  string warehouse_id = 10;                   // UUID
+}
+
+message ListStockMovementsResponse {
+  repeated StockMovement movements = 1;
+  PageInfo page = 2;
+}
+
+message ReserveStockRequest {
+  int64 company_id = 1;
+  string reservation_id = 2;                  // UUID: the eventId of the invoice's stock movement
+  repeated StockReservationLine lines = 3;    // 1 to 200, without repeated products
+  string warehouse_id = 4;                    // UUID of the warehouse they leave from; empty = the default one
+}
+
+message StockReservationLine {
+  string product_id = 1;                      // UUID
+  string quantity = 2;                        // > 0, up to 4 decimals
+}
+
+message ReserveStockResponse {
+  repeated StockShortage shortages = 1;       // Empty: reserved
+}
+
+message StockShortage {
+  string product_id = 1;
+  string available = 2;                       // Stock of the warehouse minus what other invoices set aside; never negative
+}
+
+message ReleaseStockRequest {
+  int64 company_id = 1;
+  string reservation_id = 2;                  // UUID
+}
+
+message ReleaseStockResponse {}
+
+message Warehouse {
+  string id = 1;                              // UUID
+  int64 company_id = 2;
+  string code = 3;                            // ALM-01
+  string name = 4;                            // Empty: the system one, which the client names in the user's language
+  string address = 5;
+  bool active = 6;
+  bool is_default = 7;
+  int64 version = 8;
+}
+
+message ListWarehousesRequest {
+  int64 company_id = 1;
+}
+
+message ListWarehousesResponse {
+  repeated Warehouse warehouses = 1;
+}
+
+message CreateWarehouseRequest {
+  int64 company_id = 1;
+  string code = 2;                            // Required, max. 20
+  string name = 3;                            // Required, max. 100
+  string address = 4;                         // Max. 250
+}
+
+message UpdateWarehouseRequest {
+  int64 company_id = 1;
+  string warehouse_id = 2;                    // NOT_FOUND if it is not the company's
+  string code = 3;
+  string name = 4;                            // It can only be empty if it already was
+  string address = 5;
+  bool active = 6;
+  bool is_default = 7;
+  int64 version = 8;
+}
+
+message StockLevel {
+  string product_id = 1;
+  string product_name = 2;
+  string sku = 3;
+  ProductUnit unit = 4;
+  string warehouse_id = 5;
+  string on_hand = 6;
+  string reserved = 7;                        // Set aside by invoices in progress
+  string available = 8;                       // on_hand - reserved, never negative
+  string min_stock = 9;
+  string max_stock = 10;
+  string location = 11;
+  StockStatus stock_status = 12;              // on_hand compared with the minimum of the warehouse
+  int64 version = 13;                         // Of the minimum, the maximum and the location; stock does not change it
+}
+
+message ListStockLevelsRequest {
+  int64 company_id = 1;
+  string warehouse_id = 2;                    // Empty = all of them
+  string query = 3;                           // Name, SKU or barcode
+  StockStatus stock_status = 4;
+  int32 page = 5;                             // 0-based
+  int32 size = 6;                             // 0 = 20; maximum 100
+}
+
+message ListStockLevelsResponse {
+  repeated StockLevel levels = 1;
+  PageInfo page = 2;
+}
+
+message UpdateStockLevelRequest {
+  int64 company_id = 1;
+  string product_id = 2;
+  string warehouse_id = 3;                    // Required
+  string min_stock = 4;                       // Required
+  string max_stock = 5;
+  string location = 6;                        // Max. 150
+  int64 version = 7;
 }
