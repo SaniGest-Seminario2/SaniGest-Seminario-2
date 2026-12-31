@@ -89,16 +89,16 @@ class CompanyGrpcIntegrationTest {
                 var details = description(empty);
                 for (var field : new String[] { "name", "taxId", "companyType", "economicActivity", "email", "province",
                         "municipality", "currency" }) {
-                    assertTrue(details.contains(field + ": Es obligatorio"), details);
+                    assertTrue(details.contains(field + ": required"), details);
                 }
                 assertFalse(details.contains("legalName:"));
                 assertFalse(details.contains("address:"));
                 var severalInvalid = assertThrows(StatusRuntimeException.class,
                         () -> validStub.createCompany(request.toBuilder()
                                 .setCompanyType("INVALIDO").setEconomicActivity("INVALIDO").setName("").build()));
-                assertTrue(description(severalInvalid).contains("companyType: valor inv\u00e1lido"));
-                assertTrue(description(severalInvalid).contains("economicActivity: valor inv\u00e1lido"));
-                assertTrue(description(severalInvalid).contains("name: Es obligatorio"));
+                assertTrue(description(severalInvalid).contains("companyType: invalidValue"));
+                assertTrue(description(severalInvalid).contains("economicActivity: invalidValue"));
+                assertTrue(description(severalInvalid).contains("name: required"));
                 var invalidContact = assertThrows(StatusRuntimeException.class,
                         () -> validStub.createCompany(request.toBuilder()
                                 .setEmail("correo-invalido").setCurrency("ZZZ").build()));
@@ -106,14 +106,14 @@ class CompanyGrpcIntegrationTest {
                 assertTrue(description(invalidContact).contains("currency:"));
                 var invalidType = assertThrows(StatusRuntimeException.class,
                         () -> validStub.createCompany(request.toBuilder().setCompanyType("INVALIDO").build()));
-                assertTrue(description(invalidType).contains("companyType: valor inválido"));
+                assertTrue(description(invalidType).contains("companyType: invalidValue"));
                 assertTrue(description(invalidType).contains("PERSONA_JURIDICA"));
                 var invalidActivity = assertThrows(StatusRuntimeException.class,
                         () -> validStub.createCompany(request.toBuilder().setEconomicActivity("INVALIDO").build()));
-                assertTrue(description(invalidActivity).contains("economicActivity: valor inválido"));
+                assertTrue(description(invalidActivity).contains("economicActivity: invalidValue"));
                 var missingName = assertThrows(StatusRuntimeException.class,
                         () -> validStub.createCompany(request.toBuilder().setName("").build()));
-                assertTrue(description(missingName).contains("name: Es obligatorio"));
+                assertTrue(description(missingName).contains("name: required"));
                 var created = validStub.createCompany(request.toBuilder().clearLegalName().clearAddress().build());
                 assertEquals(INTERNAL_ID.toString(), created.getOwnerId());
                 assertNotEquals("owner-123", created.getOwnerId(), "It must not use the Keycloak subject");

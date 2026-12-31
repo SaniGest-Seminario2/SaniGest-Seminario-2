@@ -34,8 +34,8 @@ class ServiceAuthenticationInterceptor(grpc.aio.ServerInterceptor):
     @staticmethod
     def _reject(code: grpc.StatusCode, reason: str, method: str) -> grpc.RpcMethodHandler:
         log.warning("Call rejected: reason=%s, method=%s", reason, method)
-        message = ("Se requiere autenticación" if code == grpc.StatusCode.UNAUTHENTICATED
-                   else "Servicio no autorizado para esta operación")
+        message = ("Authentication required" if code == grpc.StatusCode.UNAUTHENTICATED
+                   else "Service not authorized for this operation")
 
         async def abort(request, context: grpc.aio.ServicerContext):
             await context.abort(code, message)

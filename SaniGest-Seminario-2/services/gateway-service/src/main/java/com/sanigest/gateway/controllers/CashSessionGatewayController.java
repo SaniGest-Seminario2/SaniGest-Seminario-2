@@ -58,12 +58,12 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/cash-sessions")
 public class CashSessionGatewayController {
 
-    static final String CURRENT_MESSAGE = "Turno de caja obtenido";
-    static final String LISTED_MESSAGE = "Turnos de caja obtenidos";
-    static final String OPENED_MESSAGE = "Caja abierta correctamente";
-    static final String EXTENDED_MESSAGE = "Turno extendido correctamente";
-    static final String CLOSED_MESSAGE = "Caja cerrada correctamente";
-    static final String COLLECTED_MESSAGE = "Cobro registrado correctamente";
+    static final String CURRENT_MESSAGE = "Cash shift retrieved";
+    static final String LISTED_MESSAGE = "Cash shifts retrieved";
+    static final String OPENED_MESSAGE = "Cash shift opened";
+    static final String EXTENDED_MESSAGE = "Shift extended";
+    static final String CLOSED_MESSAGE = "Cash shift closed";
+    static final String COLLECTED_MESSAGE = "Collection recorded";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_TENDERS = 5;
     static final Set<String> OPEN_PROPERTIES = Set.of("openingFloat", "durationHours");
@@ -250,7 +250,7 @@ public class CashSessionGatewayController {
                 .setSessionVersion(shape.requiredLong(json, "sessionVersion"))
                 .setIdempotencyKey(key);
             var tenders = shape.objectList(json, "tenders", MAX_TENDERS);
-            if (tenders.isEmpty() && !shape.hasProblems()) shape.add("tenders: Debe tener entre 1 y " + MAX_TENDERS + " medios de pago");
+            if (tenders.isEmpty() && !shape.hasProblems()) shape.add("tenders: tendersCount(min=1|max=" + MAX_TENDERS + ")");
             for (int i = 0; i < tenders.size(); i++) {
                 var tender = tenders.get(i);
                 if (tender == null) continue;
@@ -275,7 +275,7 @@ public class CashSessionGatewayController {
 
     private static String key(RequestShape shape, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+            shape.add(IDEMPOTENCY_KEY + ": required");
             return "";
         }
         return shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
@@ -283,7 +283,7 @@ public class CashSessionGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

@@ -332,7 +332,7 @@ class AcceptInvitationGrpcIntegrationTest {
             tokenGenerator.hash(expiredToken), owner.id, now.minus(3, ChronoUnit.HOURS), now.minus(1, ChronoUnit.HOURS)));
         var expiredStatus = failure(recipient.token, expired.getId(), expiredToken);
         assertEquals(Status.Code.INVALID_ARGUMENT, expiredStatus.getCode());
-        assertEquals("La invitación expiró", expiredStatus.getDescription());
+        assertEquals("The invitation expired", expiredStatus.getDescription());
         assertPending(expired.getId());
 
         String revokedToken = randomToken();
@@ -343,7 +343,7 @@ class AcceptInvitationGrpcIntegrationTest {
         invitations.saveAndFlush(revoked);
         var revokedStatus = failure(recipient.token, revoked.getId(), revokedToken);
         assertEquals(Status.Code.INVALID_ARGUMENT, revokedStatus.getCode());
-        assertEquals("La invitación fue revocada", revokedStatus.getDescription());
+        assertEquals("The invitation was revoked", revokedStatus.getDescription());
 
         assertEquals(1, membershipCount(company));
     }
@@ -436,7 +436,7 @@ class AcceptInvitationGrpcIntegrationTest {
         var error = failure(recipient.token, invitation.id, invitation.token);
 
         assertEquals(Status.Code.INTERNAL, error.getCode());
-        assertEquals("Error interno del servidor", error.getDescription(), "No SQL details");
+        assertEquals("Internal server error", error.getDescription(), "No SQL details");
         assertPending(invitation.id);
         assertEquals(1, membershipCount(company), "The inserted membership was rolled back");
     }
@@ -635,11 +635,11 @@ class AcceptInvitationGrpcIntegrationTest {
                     return;
                 }
                 if (user.getId().isEmpty()) {
-                    observer.onError(Status.NOT_FOUND.withDescription("Usuario no encontrado").asRuntimeException());
+                    observer.onError(Status.NOT_FOUND.withDescription("User not found").asRuntimeException());
                     return;
                 }
                 if (!user.getEmailVerified()) {
-                    observer.onError(Status.PERMISSION_DENIED.withDescription("Debes verificar tu correo electrónico")
+                    observer.onError(Status.PERMISSION_DENIED.withDescription("The email address is not verified")
                         .asRuntimeException());
                     return;
                 }

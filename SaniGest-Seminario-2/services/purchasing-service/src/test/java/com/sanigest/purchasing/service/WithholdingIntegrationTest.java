@@ -168,14 +168,13 @@ class WithholdingIntegrationTest {
     @Test
     void basesAndConceptStayWithinTheInvoice() {
         var purchase = credit(PERSON, PAPER);
-        rejects("withholding.isrBase: Supera los servicios sin ITBIS a los que falta retenerles: 1000.00; "
-            + "withholding.itbisBase: Supera el ITBIS del que falta retener: 180.00",
+        rejects("withholding.isrBase: withholdingServicesLeft(amount=1000.00); withholding.itbisBase: withholdingItbisLeft(amount=180.00)",
             () -> pay(purchase, "1180.00", AFTER_REFORM, both("1000.01", "180.01")));
-        rejects("amount: Lo retenido debe ser menor que el pago",
+        rejects("amount: withheldNotUnderPayment",
             () -> pay(purchase, "100.00", AFTER_REFORM, both("1000.00", "180.00")));
 
         pay(purchase, "590.00", AFTER_REFORM, both("500.00", "90.00"));
-        rejects("withholding.isrConcept: Los pagos anteriores de esta factura usaron otro concepto",
+        rejects("withholding.isrConcept: withholdingOneConcept",
             () -> pay(purchase, "590.00", AFTER_REFORM, new WithholdingCommand(WithholdingConcept.ISR_TECHNICAL,
                 new BigDecimal("500.00"), null, null)));
     }
@@ -185,7 +184,7 @@ class WithholdingIntegrationTest {
     void companiesWithElectronicInvoicesAreExemptSinceTheRuling() {
         var exempt = itbis(WithholdingConcept.ITBIS_PROFESSIONAL);
         var date = LocalDate.parse("2026-09-16");
-        rejects("withholding.itbisConcept: No se retiene: es una empresa y facturó con e-CF (Norma 02-2026)",
+        rejects("withholding.itbisConcept: withholdingElectronic",
             () -> pay(credit(COMPANY, ELECTRONIC), "1180.00", date, exempt));
         reset();
         assertEquals(new BigDecimal("54.00"), pay(credit(COMPANY, ELECTRONIC), "1180.00", date.minusDays(1), exempt)

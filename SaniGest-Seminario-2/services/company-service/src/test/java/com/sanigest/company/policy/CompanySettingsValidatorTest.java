@@ -51,8 +51,8 @@ class CompanySettingsValidatorTest {
     }
 
     @ParameterizedTest
-    @CsvSource(value = {"COT-|", "R1|", "cot|Solo letras mayúsculas, números y guion", "|Es obligatorio",
-        "ABCDEFGHIJK|Debe tener como máximo 10 caracteres"}, delimiter = '|')
+    @CsvSource(value = {"COT-|", "R1|", "cot|invalidPrefix", "|required",
+        "ABCDEFGHIJK|maxCharacters(max=10)"}, delimiter = '|')
     void prefixes(String prefix, String message) {
         var d = CompanySettingsValues.defaults("").documents();
         var base = CompanySettingsValues.defaults("");
@@ -79,7 +79,7 @@ class CompanySettingsValidatorTest {
             new CompanySettingsValues.General("fr-FR", "UTC", g.fiscalYearStartMonth(), g.quantityDecimals()),
             d.fiscal(), d.finance(), d.inventory(), d.documents());
         var errors = errorsOf(values);
-        assertEquals("Idioma no soportado. Valores: es-DO, en-US", errors.get("general.language"));
+        assertEquals("languageNotSupported(values=es-DO, en-US)", errors.get("general.language"));
         assertTrue(errors.containsKey("general.timezone"));
     }
 }

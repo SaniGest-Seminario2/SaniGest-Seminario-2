@@ -67,7 +67,7 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
     @staticmethod
     async def _require_company(company_id: int, context) -> None:
         if company_id <= 0:
-            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "company_id: Debe ser positivo")
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "company_id: mustBePositive")
 
     async def _require(self, company_id: int, permission: str, context) -> None:
         metadata = dict(context.invocation_metadata() or ())
@@ -75,12 +75,12 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
             await self._permissions.require(company_id, permission, metadata["authorization"],
                                             metadata.get("x-correlation-id"))
         except PermissionDenied:
-            await context.abort(grpc.StatusCode.PERMISSION_DENIED, "No tiene permiso para ver los reportes")
+            await context.abort(grpc.StatusCode.PERMISSION_DENIED, "No permission to see the reports")
         except Unauthenticated:
-            await context.abort(grpc.StatusCode.UNAUTHENTICATED, "Se requiere autenticación")
+            await context.abort(grpc.StatusCode.UNAUTHENTICATED, "Authentication required")
         except PermissionCheckUnavailable:
             log.warning("Could not verify permissions with Company Service (company_id=%s)", company_id)
-            await context.abort(grpc.StatusCode.UNAVAILABLE, "Servicio de empresas no disponible")
+            await context.abort(grpc.StatusCode.UNAVAILABLE, "The companies service is not available")
 
     @staticmethod
     def _range(r: DateRange) -> pb.DateRange:
@@ -169,7 +169,7 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
 
     async def GetTopProducts(self, request, context):
         if request.limit < 0 or request.limit > MAX_TOP_LIMIT:
-            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, f"limit: Debe estar entre 1 y {MAX_TOP_LIMIT}")
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, f"limit: between(min=1|max={MAX_TOP_LIMIT})")
         r = await self._authorize(request.company_id, getattr(request, "from"), request.to, context)
         limit = request.limit or DEFAULT_TOP_LIMIT
         item_type = _ITEM_TYPES.get(request.item_type)

@@ -18,9 +18,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
  */
 public final class PlatformAccess {
 
-    public static final String DENIED = "Acceso denegado";
+    public static final String DENIED = "Access denied";
     public static final String SECOND_FACTOR_REQUIRED =
-        "Para usar el panel de plataforma, inicie sesión con la verificación en dos pasos";
+        "The platform panel requires signing in with two-step verification";
 
     private static final String ROLE = "PLATFORM_ADMIN";
     private static final String SECOND_FACTOR = "otp";

@@ -60,7 +60,7 @@ public class RecurringInvoiceGrpcMapper {
     public UUID toIdempotencyKey(String value) {
         var errors = new ValidationErrors();
         UUID key = uuid(value, "idempotencyKey", errors);
-        if (key == null) errors.reject("idempotencyKey", "Es obligatorio");
+        if (key == null) errors.reject("idempotencyKey", "required");
         throwIfInvalid(errors);
         return key;
     }
@@ -77,7 +77,7 @@ public class RecurringInvoiceGrpcMapper {
         return switch (request.getStatus()) {
             case RECURRING_INVOICE_STATUS_PAUSED -> true;
             case RECURRING_INVOICE_STATUS_ACTIVE -> false;
-            default -> throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "status: Debe ser ACTIVE o PAUSED");
+            default -> throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "status: statusActiveOrPaused");
         };
     }
 
@@ -85,15 +85,15 @@ public class RecurringInvoiceGrpcMapper {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
         if (request.getPage() < 0 || request.getPage() > InvoiceQuery.MAX_PAGE) {
-            errors.reject("page", "Debe estar entre 0 y " + InvoiceQuery.MAX_PAGE);
+            errors.reject("page", "between(min=0|max=" + InvoiceQuery.MAX_PAGE + ")");
         }
         int size = request.getSize() == 0 ? InvoiceQuery.DEFAULT_SIZE : request.getSize();
         if (size < 1 || size > InvoiceQuery.MAX_SIZE) {
-            errors.reject("size", "Debe estar entre 1 y " + InvoiceQuery.MAX_SIZE);
+            errors.reject("size", "between(min=1|max=" + InvoiceQuery.MAX_SIZE + ")");
         }
         String text = request.getQuery().strip();
         if (text.length() > InvoiceQuery.MAX_TEXT) {
-            errors.reject("query", "Debe tener como máximo " + InvoiceQuery.MAX_TEXT + " caracteres");
+            errors.reject("query", "maxCharacters(max=" + InvoiceQuery.MAX_TEXT + ")");
         }
         var status = toDomain(RecurringInvoiceStatus.class, request.getStatus(), STATUS, null, "status", errors);
         throwIfInvalid(errors);

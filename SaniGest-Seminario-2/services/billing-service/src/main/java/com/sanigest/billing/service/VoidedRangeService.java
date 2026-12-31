@@ -25,8 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class VoidedRangeService {
 
-    public static final String NOT_FOUND = "La anulación no existe en la empresa";
-    static final String NOT_REJECTED = "Solo se reenvía una anulación rechazada por la DGII";
+    public static final String NOT_FOUND = "The void does not exist in the company";
+    static final String NOT_REJECTED = "Only a void rejected by the DGII can be resent";
     private static final Limit LISTED = Limit.of(100);
     /** Longer than the maximum time of a call to the provider. */
     private static final Duration LEASE = Duration.ofMinutes(2);

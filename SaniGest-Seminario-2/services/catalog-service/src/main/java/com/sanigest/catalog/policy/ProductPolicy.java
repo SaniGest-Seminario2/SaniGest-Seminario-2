@@ -37,17 +37,17 @@ public final class ProductPolicy {
     private static final Pattern SKU = Pattern.compile("[A-Za-z0-9._/-]+");
     private static final Pattern BARCODE = Pattern.compile("[A-Za-z0-9-]+");
 
-    static final String REQUIRED = "Es obligatorio";
-    static final String POSITIVE = "Debe ser mayor que 0";
-    static final String INVALID_SKU = "Solo admite letras, números, punto, guion, guion bajo y /";
-    static final String INVALID_BARCODE = "Solo admite letras, números y guiones";
-    static final String TYPE_MISMATCH = "No corresponde al tipo de artículo";
-    static final String ONLY_PRODUCT = "Solo aplica a productos";
-    static final String ONLY_TRACKED = "Solo aplica si se controlan existencias";
-    static final String MAX_BELOW_MIN = "Debe ser mayor o igual que el stock mínimo";
-    static final String EXEMPT_RATE = "Un artículo exento debe tener tasa 0";
-    static final String TYPE_LOCKED = "No se puede cambiar el tipo de artículo";
-    public static final String HAS_STOCK = "No se puede desactivar mientras haya existencias";
+    static final String REQUIRED = "required";
+    static final String POSITIVE = "greaterThan(min=0)";
+    static final String INVALID_SKU = "invalidSku";
+    static final String INVALID_BARCODE = "invalidBarcode";
+    static final String TYPE_MISMATCH = "categoryTypeMismatch";
+    static final String ONLY_PRODUCT = "onlyProducts";
+    static final String ONLY_TRACKED = "onlyTracked";
+    static final String MAX_BELOW_MIN = "maxBelowMin";
+    static final String EXEMPT_RATE = "exemptItemRate";
+    static final String TYPE_LOCKED = "itemTypeLocked";
+    public static final String HAS_STOCK = "itemHasStock";
 
     private ProductPolicy() {}
 

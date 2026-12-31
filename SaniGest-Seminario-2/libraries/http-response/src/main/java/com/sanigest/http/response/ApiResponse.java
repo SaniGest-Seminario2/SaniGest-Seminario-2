@@ -3,6 +3,7 @@ package com.sanigest.http.response;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;
+import java.util.Map;
 
 /** {@code errors} only goes in an error the user can correct: the same as {@code data}, with codes. */
 public record ApiResponse<T>(boolean success, String message, T data,
@@ -12,15 +13,16 @@ public record ApiResponse<T>(boolean success, String message, T data,
         return new ApiResponse<>(true, message, data, null);
     }
 
-    public static <T> ApiResponse<T> error(String message, T data) {
-        return new ApiResponse<>(false, message, data, errors(message, data));
-    }
-
-    /** Without detail, the message itself may be the catalog one (the request limit). */
-    private static List<ErrorItem> errors(String message, Object data) {
-        if (data instanceof String details) return ErrorCatalog.describe(details);
-        if (data != null || message == null) return null;
-        var item = ErrorCatalog.item(null, message);
-        return item.code() == null ? null : List.of(item);
+    /**
+     * @param message a title in English, or a code of the catalog (the request limit)
+     * @param data    the errors with their codes, {@code "name: required"}; it goes out with their text
+     */
+    public static ApiResponse<Object> error(String message, Object data) {
+        var title = message == null ? new ErrorItem(null, null, Map.of(), null) : ErrorCatalog.item(null, message);
+        if (data instanceof String details) {
+            var items = ErrorCatalog.describe(details);
+            return new ApiResponse<>(false, title.message(), ErrorCatalog.text(items), items);
+        }
+        return new ApiResponse<>(false, title.message(), data, data != null || title.code() == null ? null : List.of(title));
     }
 }

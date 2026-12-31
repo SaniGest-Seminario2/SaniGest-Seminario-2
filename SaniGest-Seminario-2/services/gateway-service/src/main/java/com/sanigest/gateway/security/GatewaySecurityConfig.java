@@ -83,7 +83,7 @@ public class GatewaySecurityConfig {
                 .accessDeniedHandler((exchange, ex) -> {
                     exchange.getResponse().getHeaders().set(HttpHeaders.WWW_AUTHENTICATE,
                         "Bearer error=\"insufficient_scope\"");
-                    return write(exchange, HttpStatus.FORBIDDEN, "Acceso denegado", jsonMapper);
+                    return write(exchange, HttpStatus.FORBIDDEN, "Access denied", jsonMapper);
                 }))
             .build();
     }

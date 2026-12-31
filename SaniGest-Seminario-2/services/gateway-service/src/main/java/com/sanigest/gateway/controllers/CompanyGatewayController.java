@@ -51,7 +51,7 @@ public class CompanyGatewayController {
                 @Override public void onError(Throwable error) { sink.error(error); }
                 @Override public void onCompleted() { }
             }));
-        }).<ResponseEntity<ApiResponse<?>>>map(c -> ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Empresa creada",
+        }).<ResponseEntity<ApiResponse<?>>>map(c -> ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Company created",
             new CompanyBody(c.getId(), c.getName(), c.getLegalName(), c.getTaxId(), c.getCompanyType(), c.getEconomicActivity(),
                 c.getEmail(), c.getProvince(), c.getMunicipality(), c.getCurrency(), c.getAddress(), c.getOwnerId()))))
           .onErrorResume(StatusRuntimeException.class, error -> {

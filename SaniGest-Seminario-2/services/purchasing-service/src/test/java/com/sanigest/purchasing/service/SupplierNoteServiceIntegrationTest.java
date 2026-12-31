@@ -183,8 +183,7 @@ class SupplierNoteServiceIntegrationTest {
         pay(purchase, "200.00");
         var settlement = new CashPayment(SupplierPaymentMethod.TRANSFER, ACCOUNT, "TRX-9");
         var command = note(purchase, SupplierNoteKind.CREDIT, "E340000000001", "50.00", "9.00", NO_MONEY);
-        assertEquals("paymentAccount: Es obligatorio: la nota mueve dinero; "
-            + "paymentMethod: Es obligatorio: la nota mueve dinero", rejected(command));
+        assertEquals("paymentAccount: requiredNoteMovesMoney; paymentMethod: requiredNoteMovesMoney", rejected(command));
         assertMoney("12.40", reload(purchase).getBalance());
 
         var note = register(note(purchase, SupplierNoteKind.CREDIT, "E340000000001", "50.00", "9.00", settlement));
@@ -205,7 +204,7 @@ class SupplierNoteServiceIntegrationTest {
     void aDebitNoteRaisesTheDebtOnCreditAndIsPaidOnTheSpotInCash() {
         var credit = registered(PaymentCondition.CREDIT);
         assertTrue(rejected(note(credit, SupplierNoteKind.DEBIT, "B0300000001", "10.00", "1.80", PAID))
-            .contains("paymentMethod: No aplica"));
+            .contains("paymentMethod: supplierNoteNoMoney"));
         register(note(credit, SupplierNoteKind.DEBIT, "B0300000001", "10.00", "1.80", NO_MONEY));
         assertMoney("224.20", reload(credit).getBalance());
         assertEquals(PaymentStatus.PENDING, reload(credit).getPaymentStatus());
@@ -241,10 +240,10 @@ class SupplierNoteServiceIntegrationTest {
         assertEquals("Papel bond carta", read.notes().getFirst().getReturned().getFirst().getProductName());
         assertEquals(note.getId(), read.notes().getFirst().getId());
         assertEquals(0, read.returnable().getFirst().quantity().compareTo(new BigDecimal("0.5")));
-        assertEquals("returned[0].quantity: Solo se pueden devolver 0.5", rejected(note(purchase,
+        assertEquals("returned[0].quantity: supplierNoteOverReceived(quantity=0.5)", rejected(note(purchase,
             SupplierNoteKind.CREDIT, "B0400000002", "10.00", "1.80", NO_MONEY,
             new ReceptionLineCommand(PRODUCT, BigDecimal.ONE))));
-        assertEquals("returned[0].productId: El producto no se ha recibido en esta compra", rejected(note(purchase,
+        assertEquals("returned[0].productId: supplierNoteNotReceived", rejected(note(purchase,
             SupplierNoteKind.CREDIT, "B0400000002", "10.00", "1.80", NO_MONEY,
             new ReceptionLineCommand(UUID.randomUUID(), BigDecimal.ONE))));
     }
@@ -252,14 +251,14 @@ class SupplierNoteServiceIntegrationTest {
     @Test
     void aNoteNeverExceedsWhatIsLeftNorRepeatsItsNcf() {
         var purchase = registered(PaymentCondition.CREDIT);
-        assertEquals("goodsAmount: La nota supera lo que queda de la operación: 212.40",
+        assertEquals("goodsAmount: supplierNoteOverTotal(amount=212.40)",
             rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "190.00", "30.00", NO_MONEY)));
-        assertEquals("itbis: Supera el ITBIS que queda de la operación: 32.40",
+        assertEquals("itbis: supplierNoteOverItbis(amount=32.40)",
             rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "179.00", "32.90", NO_MONEY)));
         register(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "100.00", "18.00", NO_MONEY));
-        assertEquals("ncf: Ya está registrado en la nota NPR-000001",
+        assertEquals("ncf: ncfRepeatedInNote(number=NPR-000001)",
             rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "10.00", "1.80", NO_MONEY)));
-        assertEquals("goodsAmount: La nota supera lo que queda de la operación: 94.40",
+        assertEquals("goodsAmount: supplierNoteOverTotal(amount=94.40)",
             rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000002", "100.00", "0.00", NO_MONEY)));
         register(note(purchase, SupplierNoteKind.CREDIT, "B0400000002", "80.00", "14.40", NO_MONEY));
         assertMoney("0.00", reload(purchase).getNetTotal());
@@ -287,8 +286,8 @@ class SupplierNoteServiceIntegrationTest {
         assertEquals("12.00", events(SupplierNoteRecordedEvent.EVENT_TYPE, SupplierNoteRecordedEvent.class).getFirst()
             .data().extraCost());
 
-        assertEquals("taxes.legalTip: " + SupplierNoteService.OVER_TAX + "0.00; taxes.selectiveTax: "
-            + SupplierNoteService.OVER_TAX + "8.00", rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000002",
+        assertEquals("taxes.legalTip: " + SupplierNoteService.OVER_TAX.formatted("0.00") + "; taxes.selectiveTax: "
+            + SupplierNoteService.OVER_TAX.formatted("8.00"), rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000002",
                 "10.00", "1.80", taxes("8.01", "1.60", "1"), NO_MONEY)));
         // A debit one may carry what the invoice did not have, and leaves more to be returned.
         register(note(purchase, SupplierNoteKind.DEBIT, "B0300000001", "10.00", "1.80", taxes("0", "0", "1.00"), NO_MONEY));

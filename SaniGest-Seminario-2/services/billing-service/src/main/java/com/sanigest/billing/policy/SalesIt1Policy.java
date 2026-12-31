@@ -69,12 +69,12 @@ public final class SalesIt1Policy {
     public static void validate(It1Entries entries, ValidationErrors errors) {
         entries.amounts().forEach((field, amount) -> {
             if (amount.stripTrailingZeros().scale() > 2) errors.reject(field, PaymentPolicy.AMOUNT_DECIMALS);
-            else if (amount.compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject(field, "Excede el máximo permitido");
+            else if (amount.compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject(field, "overMaximum");
         });
         if (entries.adjustmentCount() < 0 || entries.adjustmentCount() > MAX_COUNT) {
-            errors.reject("adjustmentCount", "Debe estar entre 0 y " + MAX_COUNT);
+            errors.reject("adjustmentCount", "between(min=0|max=" + MAX_COUNT + ")");
         } else if ((entries.adjustmentCount() == 0) != (entries.adjustmentAmount().signum() == 0)) {
-            errors.reject("adjustmentCount", "Indica la cantidad y el monto, o ninguno");
+            errors.reject("adjustmentCount", "countAndAmountTogether");
         }
     }
 

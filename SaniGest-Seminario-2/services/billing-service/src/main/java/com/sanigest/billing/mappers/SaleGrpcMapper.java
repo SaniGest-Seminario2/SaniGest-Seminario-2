@@ -53,15 +53,15 @@ public class SaleGrpcMapper {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
         if (request.getPage() < 0 || request.getPage() > MAX_PAGE) {
-            errors.reject("page", "Debe estar entre 0 y " + MAX_PAGE);
+            errors.reject("page", "between(min=0|max=" + MAX_PAGE + ")");
         }
         int size = request.getSize() == 0 ? DEFAULT_SIZE : request.getSize();
-        if (size < 1 || size > MAX_SIZE) errors.reject("size", "Debe estar entre 1 y " + MAX_SIZE);
+        if (size < 1 || size > MAX_SIZE) errors.reject("size", "between(min=1|max=" + MAX_SIZE + ")");
         String text = request.getQuery().strip();
-        if (text.length() > MAX_TEXT) errors.reject("query", "Debe tener como máximo " + MAX_TEXT + " caracteres");
+        if (text.length() > MAX_TEXT) errors.reject("query", "maxCharacters(max=" + MAX_TEXT + ")");
         LocalDate from = date(request.getFrom(), "from", errors);
         LocalDate to = date(request.getTo(), "to", errors);
-        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "Debe ser anterior o igual a to");
+        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "fromAfterTo");
         UUID customerId = uuid(request.getCustomerId(), "customerId", errors);
         var query = new SaleQuery(request.getCompanyId(), request.getPage(), size, text, from, to,
             toDomain(PaymentCondition.class, request.getPaymentCondition(), PAYMENT_CONDITION, null,

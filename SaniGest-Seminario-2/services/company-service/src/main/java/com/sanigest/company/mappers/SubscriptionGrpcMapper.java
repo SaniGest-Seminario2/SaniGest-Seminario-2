@@ -24,14 +24,14 @@ public final class SubscriptionGrpcMapper {
         for (var plan : SubscriptionPlan.values()) {
             if (plan.name().equals(value)) return plan;
         }
-        throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "plan: Valor no permitido. Valores: BASIC, PRO");
+        throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "plan: valueNotAllowedList(values=BASIC, PRO)");
     }
 
     public static UUID checkoutId(String value) {
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException e) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "checkoutId: Debe ser un UUID válido");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "checkoutId: invalidUuid");
         }
     }
 

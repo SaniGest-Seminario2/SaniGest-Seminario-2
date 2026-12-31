@@ -59,10 +59,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class InvitationManagementService {
 
-    static final String NOT_FOUND = "Invitación no encontrada";
-    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; inténtalo de nuevo";
-    static final String COOLDOWN = "Debe esperar antes de volver a enviar esta invitación";
-    static final String MAX_RESENDS = "Se alcanzó el máximo de reenvíos; revoque la invitación y cree una nueva";
+    static final String NOT_FOUND = "Invitation not found";
+    static final String CONCURRENT_CHANGE = "The invitation was changed by another operation";
+    static final String COOLDOWN = "resendCooldown";
+    static final String MAX_RESENDS = "resendLimit";
     static final int MAX_RECIPIENT_INVITATIONS = 100;
 
     private static final Logger log = LoggerFactory.getLogger(InvitationManagementService.class);

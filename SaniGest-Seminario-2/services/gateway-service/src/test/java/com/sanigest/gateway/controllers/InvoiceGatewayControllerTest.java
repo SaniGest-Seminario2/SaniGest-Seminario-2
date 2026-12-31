@@ -120,7 +120,7 @@ class InvoiceGatewayControllerTest {
         post(invoiceBody(), KEY)
             .expectStatus().isCreated()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Factura guardada correctamente")
+            .jsonPath("$.message").isEqualTo("Invoice saved")
             .jsonPath("$.data.number").isEqualTo("FAC-000001")
             .jsonPath("$.data.ncf").isEqualTo("B0100000001")
             .jsonPath("$.data.status").isEqualTo("ISSUED")
@@ -158,7 +158,7 @@ class InvoiceGatewayControllerTest {
         post(body, KEY).expectStatus().isBadRequest().expectBody().jsonPath("$.data").value(data -> {
             String text = (String) data;
             assertTrue(text.contains("incomeType: "), text);
-            assertTrue(text.contains("taxes.tip: campo no permitido"), text);
+            assertTrue(text.contains("taxes.tip: Field not allowed"), text);
         });
         assertEquals(2, created.size());
     }
@@ -218,11 +218,11 @@ class InvoiceGatewayControllerTest {
         post(body, null).expectStatus().isBadRequest().expectBody()
             .jsonPath("$.data").value(data -> {
                 String text = (String) data;
-                assertTrue(text.contains("Idempotency-Key: Es obligatorio"), text);
-                assertTrue(text.contains("ncf: campo no permitido"), text);
-                assertTrue(text.contains("type: campo no permitido"), text);
-                assertTrue(text.contains("lines[0].unitCost: campo no permitido"), text);
-                assertTrue(text.contains("lines[0].itbisExempt: Debe ser verdadero o falso"), text);
+                assertTrue(text.contains("Idempotency-Key: Required"), text);
+                assertTrue(text.contains("ncf: Field not allowed"), text);
+                assertTrue(text.contains("type: Field not allowed"), text);
+                assertTrue(text.contains("lines[0].unitCost: Field not allowed"), text);
+                assertTrue(text.contains("lines[0].itbisExempt: Must be true or false"), text);
             });
         assertTrue(created.isEmpty());
     }
@@ -233,7 +233,7 @@ class InvoiceGatewayControllerTest {
         body.put("receiptType", "B01");
         post(body, KEY).expectStatus().isBadRequest().expectBody()
             .jsonPath("$.data").value(data -> assertTrue(((String) data)
-                .contains("receiptType: Debe ser uno de CONSUMIDOR_FINAL, CREDITO_FISCAL")
+                .contains("receiptType: Value not allowed")
                 || ((String) data).contains("receiptType"), (String) data));
         assertTrue(created.isEmpty());
     }
@@ -344,12 +344,12 @@ class InvoiceGatewayControllerTest {
     void mapsServiceErrors() {
         var body = invoiceBody();
         body.put("version", 3);
-        failWith.set(Status.ALREADY_EXISTS.withDescription("La factura ya fue emitida y no se puede editar"));
+        failWith.set(Status.ALREADY_EXISTS.withDescription("The invoice is already issued and cannot be edited"));
         web.put().uri("/companies/10/invoices/" + ID).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
             .expectStatus().isEqualTo(409);
 
-        failWith.set(Status.NOT_FOUND.withDescription("La factura no existe en la empresa"));
+        failWith.set(Status.NOT_FOUND.withDescription("The invoice does not exist in the company"));
         web.get().uri("/companies/10/invoices/" + ID).header("Authorization", TOKEN).exchange()
             .expectStatus().isNotFound();
 

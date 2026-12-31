@@ -67,14 +67,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class InvoiceService {
 
     /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "La factura no existe en la empresa";
-    static final String VERSION_CONFLICT = "La factura fue modificada por otro usuario; recárgala antes de guardar";
-    static final String ALREADY_ISSUED = "La factura ya fue emitida y no se puede editar";
+    public static final String NOT_FOUND = "The invoice does not exist in the company";
+    static final String VERSION_CONFLICT = "The invoice was changed by another user";
+    static final String ALREADY_ISSUED = "The invoice is already issued and cannot be edited";
 
-    static final String NOT_REJECTED = "Solo se reenvía una factura electrónica rechazada por la DGII";
+    static final String NOT_REJECTED = "Only an electronic invoice rejected by the DGII can be resent";
     private static final BigDecimal BUYER_REQUIRED_FROM = new BigDecimal("250000");
     static final String BUYER_REQUIRED =
-        "customerId: Una factura de RD$ 250,000 o más exige el RNC o la cédula del cliente";
+        "customerId: buyerRequired";
 
     private final InvoiceRepository repository;
     private final InvoiceNumberSequence numbers;

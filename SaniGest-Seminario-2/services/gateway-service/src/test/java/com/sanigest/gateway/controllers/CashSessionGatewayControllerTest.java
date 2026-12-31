@@ -131,7 +131,7 @@ class CashSessionGatewayControllerTest {
         post("", Map.of("openingFloat", "500.00"), KEY).expectStatus().isBadRequest();
         post("", Map.of("openingFloat", "500.00", "durationHours", "8"), KEY).expectStatus().isBadRequest();
         post("", Map.of("openingFloat", "500.00", "durationHours", 8), KEY).expectStatus().isCreated()
-            .expectBody().jsonPath("$.message").isEqualTo("Caja abierta correctamente")
+            .expectBody().jsonPath("$.message").isEqualTo("Cash shift opened")
             .jsonPath("$.data.expiresAt").isEqualTo("2027-01-15T16:00:00Z")
             .jsonPath("$.data.expired").isEqualTo(false);
     }

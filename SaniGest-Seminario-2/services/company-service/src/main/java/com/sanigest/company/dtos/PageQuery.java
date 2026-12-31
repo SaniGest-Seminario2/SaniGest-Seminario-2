@@ -16,10 +16,10 @@ public record PageQuery(int page, int size) {
 
     public static PageQuery of(int page, int size) {
         if (page < 0 || page > MAX_PAGE) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "page: Debe estar entre 0 y " + MAX_PAGE);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "page: between(min=0|max=" + MAX_PAGE + ")");
         }
         if (size < 0 || size > MAX_SIZE) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "size: Debe estar entre 1 y " + MAX_SIZE);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "size: between(min=1|max=" + MAX_SIZE + ")");
         }
         return new PageQuery(page, size == 0 ? DEFAULT_SIZE : size);
     }

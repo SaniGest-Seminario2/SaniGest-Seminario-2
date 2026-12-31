@@ -17,16 +17,15 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * Reads the services' code and requires every message of a 400, 415 or 429 to be in {@code error-messages.properties}:
- * without a code, the user would only see a generic message. The other statuses carry no detail for
+ * Reads the services' code and requires the code of every 400, 415 or 429 to be in {@code error-messages.properties}:
+ * without it, the user would only see a generic message. The other statuses carry no detail for
  * the user.
  */
 class ErrorSourcesTest {
 
     private static final Path ROOT = Path.of("..", "..");
-    /** They do not serve user requests, or their texts are data, queries and configuration. */
-    private static final Pattern SKIPPED = Pattern.compile("notification-service"
-        + "|(?:Properties|Repository\\w*|ReportRestMapper|Specifications|SupplierPaymentMovementService|CredentialsInterceptor|SimulatedElectronicInvoiceProvider)\\.java$");
+    /** It does not serve user requests: its texts are those of the emails, in every language. */
+    private static final Pattern SKIPPED = Pattern.compile("notification-service");
 
     private static final Pattern COMMENT = Pattern.compile("/\\*.*?\\*/|(?<=\\s)//[^\\n]*", Pattern.DOTALL);
     private static final Pattern LITERAL =
@@ -43,50 +42,26 @@ class ErrorSourcesTest {
     /** The statement uses the constant where the text does not reach the user: another status, a log or a success. */
     private static final Pattern HIDDEN = Pattern.compile("ALREADY_EXISTS|NOT_FOUND,|PERMISSION_DENIED|UNAUTHENTICATED"
         + "|UNAVAILABLE|ErrorCode\\.INTERNAL|\\b(?:conflict|denied|unary|execute)\\(|Illegal(?:Argument|State)Exception");
-    private static final Pattern SPANISH = Pattern.compile("[a-záéíóúñ]{2,} [\\wáéíóúñ(]|[áéíóúñ]", Pattern.CASE_INSENSITIVE);
+    /** Only a code, with or without field and data: {@code taxId: required}, {@code between(min=1|max=9)}. */
+    private static final Pattern CODED = Pattern.compile("(?:[^\\s:]*: )?[a-z][a-zA-Z0-9]+(?:\\(\\w+=.*\\))?");
 
-    /** Titles, success notices, data and texts of a 403, 404 or 409, which the search does not tell apart. */
-    private static final Set<String> NOT_ERRORS = Set.of(
-        "Tipo de contenido no soportado",
-        "Error de validación",
-        "Se requiere autenticación",
-        "Acceso denegado",
-        "Archivo comprobado",
-        "Importación completada",
-        "Recordatorio enviado",
-        "Saldo inicial eliminado",
-        "República Dominicana",
-        "Saldo inicial",
-        "La DGII no responde. Se reintenta automáticamente",
-        "Content-Type: Debe ser 9",
-        "Para usar el panel de plataforma, inicie sesión con la verificación en dos pasos",
-        "No tienes permisos para realizar esta operación en la empresa",
-        "No tienes acceso a este tipo de registro",
-        "El correo de tu sesión no coincide con tu perfil. Cierra la sesión e iníciala de nuevo",
-        "La invitación fue modificada por otra operación; inténtalo de nuevo",
-        "La invitación no es válida o no corresponde a tu cuenta",
-        "La invitación ya fue aceptada",
-        "Su membresía en esta empresa no está activa",
-        "Ya es miembro de esta empresa",
-        "Ya existe una invitación pendiente para este correo en la empresa",
-        "La operación coincidió con otro cambio; inténtalo de nuevo",
-        "La configuración fue modificada por otro usuario; recárgala antes de guardar",
-        "Miembro no encontrado",
-        "Solo se reenvía una nota de crédito rechazada por la DGII",
-        "La factura ya fue emitida y no se puede editar",
-        "El movimiento ya se está registrando; recarga el listado",
-        "El artículo fue modificado por otro usuario; recárgalo antes de guardar",
-        "Ya existe un artículo con ese SKU en la empresa",
-        "La línea del estado de cuenta no existe",
-        "La empresa ya tiene una suscripción activa",
-        "La suscripción no está activa: elige un plan y paga para reactivarla",
-        "SaniGest suspendió esta empresa: no se puede pagar hasta que la reactive",
-        "La nota ya se está registrando; recarga la operación",
-        "El correo ya está asociado a otra cuenta");
+    /**
+     * Texts that are not errors: names stored as data (task LNG-02 of the plan turns them into codes), invented data of the
+     * simulations and texts of the tax authority. Nothing else may be written in a language in the code.
+     */
+    private static final Pattern DATA = Pattern.compile("(?:MovementCsv|CashFlowPolicy|MovementPolicy|SupplierPaymentMovementService"
+        + "|ProductCategory|SupplierCategory|CompanySettingsValues|CreateCustomerCommand|SubscriptionNotices|ReportRestMapper"
+        + "|ElectronicInvoiceService|ProductSpecifications|ReceivableFacade|PayableFacade|Simulated\\w+Provider)$");
+    private static final Pattern SPANISH_WORD = Pattern.compile("[áéíóúñÁÉÍÓÚÑ¿¡]|\\b(?:el|la|los|las|una|del|para|sin|con|debe|empresa"
+        + "|factura|cuenta|obligatorio|correctamente|valor|inicia|usuario|cliente|venta|compra|tiene|deben|obtenid[oa]s?|registrad[oa]|actualizad[oa]|desconocid[oa])\\b(?! *=)");
 
-    /** Errors of the Python services: {@code InvalidRange(f"{field}: Debe ser una fecha AAAA-MM-DD")}. */
+    /** Errors of the Python services: {@code InvalidRange(f"{field}: invalidDate")}. */
     private static final Pattern PYTHON = Pattern.compile("(?:INVALID_ARGUMENT,|RESOURCE_EXHAUSTED,|InvalidRange\\(|LimitExceeded\\("
         + "|BackendExhausted\\(e\\.details\\(\\) or)\\s*f?\"([^\"]+)\"");
+
+    /** Lone words that the search takes for a code. */
+    private static final Set<String> NOT_CODES = Set.of("authorization", "earliest", "all", "true", "bootstrapServers", "otp", "status",
+        "total", "message", "aeiouunaeiouun");
 
     private record Source(String name, List<String> literals, List<String> statements) {}
 
@@ -124,6 +99,18 @@ class ErrorSourcesTest {
         assertEquals(Set.of(), unused, "Left over in error-messages.properties");
     }
 
+    /** Every text a person reads belongs to the files of its language, so that adding one does not touch the code. */
+    @Test
+    void theCodeHasNoTextsInALanguage() throws IOException {
+        var found = new TreeSet<String>();
+        for (Source source : sources()) {
+            if (DATA.matcher(source.name()).find()) continue;
+            source.literals().stream().filter(text -> SPANISH_WORD.matcher(text).find())
+                .forEach(text -> found.add(source.name() + ": " + text));
+        }
+        assertEquals("", String.join("\n", found));
+    }
+
     /** Is it used anywhere other than the places that hide the text? With no visible uses, yes is assumed. */
     private static boolean reaches(String constant, Source owner, List<Source> sources) {
         var inside = Pattern.compile("(?<![\\w.])" + constant + "\\b");
@@ -140,7 +127,7 @@ class ErrorSourcesTest {
         return !used;
     }
 
-    /** A statement's Spanish texts, with «9» in place of each piece of data. */
+    /** A statement's codes, with «9» in place of each piece of data. */
     private static List<String> texts(String statement, Source source) {
         var result = new ArrayList<String>();
         for (Matcher m = CONCATENATION.matcher(statement); m.find();) {
@@ -151,7 +138,11 @@ class ErrorSourcesTest {
             }
             String clean = text.toString().replaceAll("%,?[ds]", "9").replaceFirst("^(?:9*\\[9])?: ", "").strip();
             if (clean.endsWith(":") || text.toString().endsWith(" ")) clean += " 9";
-            if (SPANISH.matcher(clean).find() && !NOT_ERRORS.contains(clean)) result.add(clean);
+            // Alone, a word may also be the name of the field: the code is the last argument.
+            boolean last = statement.substring(m.end()).matches("(?s)\\s*(?:\\)|$).*|\\s*\\.formatted.*");
+            if (clean.contains(": ") || clean.contains("(") || last || ErrorCatalog.item(null, clean).code() != null) {
+                if (CODED.matcher(clean).matches() && !NOT_CODES.contains(clean)) result.add(clean);
+            }
         }
         return result;
     }
@@ -178,6 +169,8 @@ class ErrorSourcesTest {
             return "\u0001" + (literals.size() - 1) + "\u0002";
         });
         String name = file.getFileName().toString().replace(".java", "");
+        // A list joined with commas is one more piece of data.
+        code = code.replaceAll("String\\.join\\(\u0001\\d+\u0002, ", "String.join(");
         return new Source(name, literals, List.of(code.replaceAll("\\s+", " ").split("[;{}]")));
     }
 

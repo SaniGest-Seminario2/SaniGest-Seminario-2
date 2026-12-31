@@ -31,13 +31,13 @@ public class PasswordService {
     public void change(AuthenticatedIdentity identity, String currentPassword, String newPassword) {
         var user = users.getCurrentUser(identity);
         if (currentPassword.isEmpty() || currentPassword.length() > MAX_LENGTH) {
-            throw invalid("currentPassword: La contraseña actual no es correcta");
+            throw invalid("currentPassword: wrongPassword");
         }
         if (newPassword.length() < MIN_LENGTH || newPassword.length() > MAX_LENGTH) {
-            throw invalid("newPassword: Debe tener entre " + MIN_LENGTH + " y " + MAX_LENGTH + " caracteres");
+            throw invalid("newPassword: charactersBetween(min=" + MIN_LENGTH + "|max=" + MAX_LENGTH + ")");
         }
         if (newPassword.equals(currentPassword)) {
-            throw invalid("newPassword: Debe ser distinta de la actual");
+            throw invalid("newPassword: passwordUnchanged");
         }
         keycloak.changePassword(identity.subject(), currentPassword, newPassword);
         log.info("Password changed userId={}", user.id());

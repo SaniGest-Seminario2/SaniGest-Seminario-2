@@ -42,15 +42,15 @@ public class CompanyInvitationGrpcMapper {
      */
     public CreateCompanyInvitationCommand toCommand(CreateInvitationRequest request) {
         if (request == null) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "La solicitud de invitación es obligatoria");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "invitationRequestRequired");
         }
         Map<String, String> errors = new TreeMap<>();
         if (request.getCompanyId() <= 0) {
-            errors.put("companyId", "Debe ser un identificador positivo");
+            errors.put("companyId", "positiveId");
         }
         String email = request.getEmail();
         if (email.isBlank()) {
-            errors.put("email", "Es obligatorio");
+            errors.put("email", "required");
         } else {
             try {
                 EmailNormalizer.normalize(email);
@@ -60,8 +60,8 @@ public class CompanyInvitationGrpcMapper {
         }
         CompanyRole role = null;
         switch (request.getRole()) {
-            case COMPANY_ROLE_UNSPECIFIED -> errors.put("role", "Es obligatorio");
-            case UNRECOGNIZED -> errors.put("role", "valor inválido");
+            case COMPANY_ROLE_UNSPECIFIED -> errors.put("role", "required");
+            case UNRECOGNIZED -> errors.put("role", "invalidValue");
             default -> role = toDomain(request.getRole());
         }
         if (!errors.isEmpty()) {
@@ -95,21 +95,21 @@ public class CompanyInvitationGrpcMapper {
      */
     public AcceptCompanyInvitationCommand toCommand(AcceptInvitationRequest request) {
         if (request == null) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "La solicitud de aceptación es obligatoria");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "acceptRequestRequired");
         }
         Map<String, String> errors = new TreeMap<>();
         UUID invitationId = null;
         if (request.getInvitationId().isEmpty()) {
-            errors.put("invitationId", "Es obligatorio");
+            errors.put("invitationId", "required");
         } else {
             invitationId = parseCanonicalUuid(request.getInvitationId());
             if (invitationId == null) {
-                errors.put("invitationId", "Debe ser un UUID válido");
+                errors.put("invitationId", "invalidUuid");
             }
         }
         String token = request.hasToken() ? request.getToken() : null;
         if (token != null && !InvitationTokenGenerator.isWellFormedToken(token)) {
-            errors.put("token", "formato inválido");
+            errors.put("token", "invalidFormat");
         }
         if (!errors.isEmpty()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.entrySet().stream()
@@ -157,7 +157,7 @@ public class CompanyInvitationGrpcMapper {
             case COMPANY_ROLE_PURCHASING_MANAGER -> CompanyRole.PURCHASING_MANAGER;
             case COMPANY_ROLE_ACCOUNTANT -> CompanyRole.ACCOUNTANT;
             case COMPANY_ROLE_VIEWER -> CompanyRole.VIEWER;
-            case COMPANY_ROLE_UNSPECIFIED, UNRECOGNIZED -> throw new IllegalArgumentException("Rol no reconocido");
+            case COMPANY_ROLE_UNSPECIFIED, UNRECOGNIZED -> throw new IllegalArgumentException("Unknown role");
         };
     }
 

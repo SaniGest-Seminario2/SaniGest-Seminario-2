@@ -60,7 +60,7 @@ export default {
   itemsMustNotBeEmpty: 'Each item must be text and can’t be empty',
   invalidBody: 'The request body must be a valid JSON object',
   contentType: 'Must be {{type}}/{{subtype}}',
-  contentTypes: 'Must be {{type}}/{{subtype}}, {{others}}',
+  contentTypes: 'Must be one of these types: {{types}}',
   invalidUuid: 'Must be a valid UUID',
   mustBeUuid: 'Must be a UUID',
   uuidsNoRepeats: 'Must be valid UUIDs with no repeats',

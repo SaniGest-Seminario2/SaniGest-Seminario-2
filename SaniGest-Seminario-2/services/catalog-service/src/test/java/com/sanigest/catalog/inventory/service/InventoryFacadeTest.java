@@ -69,9 +69,9 @@ class InventoryFacadeTest {
 
     @Test
     void anAdjustmentNeedsAnExplanationAndADifferenceUnlessItIsACount() {
-        assertEquals("lines[0].countedStock: Es igual a las existencias actuales; notes: Explica el motivo del ajuste",
+        assertEquals("lines[0].countedStock: adjustmentNoChange; notes: adjustmentNotes",
             rejected(adjustment(StockAdjustmentReason.CORRECTION, null, "3", "3.0")));
-        assertEquals("lines[0].countedStock: Con este motivo debe ser menor que las existencias actuales",
+        assertEquals("lines[0].countedStock: adjustmentOnlyDecreases",
             rejected(adjustment(StockAdjustmentReason.DAMAGE, "Humedad", "3", "4")));
         verifyNoInteractions(adjustments);
 

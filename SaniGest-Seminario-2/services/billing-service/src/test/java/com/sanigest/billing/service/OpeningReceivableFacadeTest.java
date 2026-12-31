@@ -87,11 +87,7 @@ class OpeningReceivableFacadeTest {
 
     @Test
     void everyInvalidFieldIsReportedBeforeAnyRemoteCall() {
-        assertEquals("rows[0].balance: Es obligatorio; rows[0].customerName: Indica el cliente o su cédula o RNC; "
-            + "rows[0].issueDate: Es obligatorio; rows[0].number: Es obligatorio; "
-            + "rows[1].balance: Debe ser mayor que 0; rows[1].dueDate: No puede ser anterior a la fecha de la factura; "
-            + "rows[1].issueDate: No puede ser posterior a hoy; rows[1].number: Debe tener como máximo 20 caracteres; "
-            + "rows[2].balance: Debe tener como máximo 2 decimales; rows[2].itbis: No puede superar el saldo pendiente",
+        assertEquals("rows[0].balance: required; rows[0].customerName: openingCustomerRequired; rows[0].issueDate: required; rows[0].number: required; rows[1].balance: greaterThan(min=0); rows[1].dueDate: beforeInvoiceDate; rows[1].issueDate: dateInFuture; rows[1].number: maxCharacters(max=20); rows[2].balance: maxDecimals(max=2); rows[2].itbis: notOverBalanceDue",
             rejected(row(" ", "", null, null, null, null, null),
                 row(null, "Ana", "x".repeat(21), "2027-01-26", "2027-01-25", "0", null),
                 row(null, "Ana", "A-1", "2027-01-25", null, "10.001", "11")));

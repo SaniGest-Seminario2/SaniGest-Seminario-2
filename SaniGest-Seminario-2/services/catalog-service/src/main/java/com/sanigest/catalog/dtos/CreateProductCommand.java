@@ -22,28 +22,28 @@ import java.util.UUID;
  * {@code sku} {@code null} ⇒ the service generates it.
  */
 public record CreateProductCommand(
-    @Positive(message = "Debe ser un identificador positivo")
+    @Positive(message = "positiveId")
     long companyId,
 
-    @NotNull(message = "Es obligatorio")
+    @NotNull(message = "required")
     ProductType type,
 
-    @NotBlank(message = "Es obligatorio")
-    @Size(max = 200, message = "Debe tener como máximo 200 caracteres")
+    @NotBlank(message = "required")
+    @Size(max = 200, message = "maxCharacters(max=200)")
     String name,
 
-    @Size(max = 50, message = "Debe tener como máximo 50 caracteres")
+    @Size(max = 50, message = "maxCharacters(max=50)")
     String sku,
 
     ProductCategory category,
 
-    @Size(max = 50, message = "Debe tener como máximo 50 caracteres")
+    @Size(max = 50, message = "maxCharacters(max=50)")
     String barcode,
 
-    @NotNull(message = "Es obligatorio")
+    @NotNull(message = "required")
     ProductUnit unit,
 
-    @Size(max = 1000, message = "Debe tener como máximo 1000 caracteres")
+    @Size(max = 1000, message = "maxCharacters(max=1000)")
     String description,
 
     BigDecimal cost,
@@ -63,12 +63,12 @@ public record CreateProductCommand(
 
     BigDecimal maxStock,
 
-    @Size(max = 150, message = "Debe tener como máximo 150 caracteres")
+    @Size(max = 150, message = "maxCharacters(max=150)")
     String location,
 
     UUID mainSupplierId,
 
-    @NotNull(message = "Es obligatorio")
+    @NotNull(message = "required")
     ProductStatus status,
 
     boolean availableForSale,

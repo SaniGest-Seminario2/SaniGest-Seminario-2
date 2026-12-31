@@ -23,11 +23,11 @@ import java.util.UUID;
  */
 record SaleReferences(CustomerLookupClient customers, CatalogProductClient products) {
 
-    static final String CUSTOMER_NOT_FOUND = "El cliente no existe en la empresa";
-    static final String CUSTOMER_INACTIVE = "El cliente está inactivo";
-    static final String PRODUCT_NOT_FOUND = "El producto no existe en la empresa";
-    static final String PRODUCT_TYPE = "Debe ser un producto o un servicio";
-    static final String PRODUCT_INACTIVE = "El producto está inactivo";
+    static final String CUSTOMER_NOT_FOUND = "customerNotFound";
+    static final String CUSTOMER_INACTIVE = "customerInactive";
+    static final String PRODUCT_NOT_FOUND = "productNotFound";
+    static final String PRODUCT_TYPE = "productOrService";
+    static final String PRODUCT_INACTIVE = "productInactive";
 
     /** Empty if they do not exist or are inactive (their error is already in {@code errors}). */
     Optional<InvoiceCustomer> customer(long companyId, UUID customerId, String authorization, ValidationErrors errors) {
@@ -68,7 +68,7 @@ record SaleReferences(CustomerLookupClient customers, CatalogProductClient produ
         var prices = new LinkedHashMap<UUID, BigDecimal>();
         items.forEach((id, item) -> {
             if (item.price() == null) {
-                throw new ServiceException(ErrorCode.INTERNAL, "No se pudo obtener el precio del artículo en el catálogo");
+                throw new ServiceException(ErrorCode.INTERNAL, "The item's price could not be obtained from the catalog");
             }
             prices.put(id, item.price());
         });

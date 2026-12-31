@@ -45,11 +45,11 @@ class CustomerGrpcMapperTest {
         var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
             .setCompanyId(0).setEmail("no-es-correo").setPrimaryPhone("abc").build()));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().contains("companyId: Debe ser un identificador positivo"), e.getMessage());
-        assertTrue(e.getMessage().contains("customerType: Es obligatorio"), e.getMessage());
-        assertTrue(e.getMessage().contains("fullName: Es obligatorio"), e.getMessage());
-        assertTrue(e.getMessage().contains("email: Debe ser un correo electrónico válido"), e.getMessage());
-        assertTrue(e.getMessage().contains("primaryPhone: Debe ser un teléfono válido"), e.getMessage());
+        assertTrue(e.getMessage().contains("companyId: positiveId"), e.getMessage());
+        assertTrue(e.getMessage().contains("customerType: required"), e.getMessage());
+        assertTrue(e.getMessage().contains("fullName: required"), e.getMessage());
+        assertTrue(e.getMessage().contains("email: invalidEmail"), e.getMessage());
+        assertTrue(e.getMessage().contains("primaryPhone: invalidPhone"), e.getMessage());
     }
 
     @Test
@@ -66,7 +66,7 @@ class CustomerGrpcMapperTest {
     void unknownEnumValueIsAValidationError() {
         var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
             .setCompanyId(1).setCustomerTypeValue(99).setFullName("Juan").build()));
-        assertTrue(e.getMessage().startsWith("customerType: valor inválido"), e.getMessage());
+        assertTrue(e.getMessage().startsWith("customerType: invalidValue"), e.getMessage());
     }
 
     @Test
@@ -79,7 +79,7 @@ class CustomerGrpcMapperTest {
 
         request.addRows(row.toBuilder().clearFullName());
         var e = assertThrows(ServiceException.class, () -> mapper.toCommands(request.build()));
-        assertEquals("rows[1].fullName: Es obligatorio", e.getMessage());
+        assertEquals("rows[1].fullName: required", e.getMessage());
     }
 
     @Test

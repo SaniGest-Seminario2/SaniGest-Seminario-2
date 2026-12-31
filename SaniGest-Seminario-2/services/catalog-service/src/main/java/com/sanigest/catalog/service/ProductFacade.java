@@ -66,7 +66,7 @@ public class ProductFacade {
             String authorization) {
         ImportRows.map(rows, row -> {
             if (row.mainSupplierId() != null) {
-                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "mainSupplierId: campo no permitido");
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "mainSupplierId: fieldNotAllowed");
             }
             ProductPolicy.check(row);
             return row;

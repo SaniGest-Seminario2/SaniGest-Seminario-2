@@ -26,13 +26,13 @@ public final class CustomerPolicy {
 
     public static CreateCustomerCommand apply(CreateCustomerCommand command) {
         if (command.paymentTerm() != PaymentTerm.CASH && command.primaryPhone() == null && command.email() == null) {
-            throw invalid("primaryPhone: Con crédito, indica un teléfono o un correo");
+            throw invalid("primaryPhone: contactRequiredForCredit");
         }
         String taxId = DominicanTaxId.normalize(command.taxId());
 
         if (taxId == null) {
             if (command.fiscalReceiptType().requiresTaxId()) {
-                throw invalid("taxId: Es obligatorio para el comprobante " + command.fiscalReceiptType().series());
+                throw invalid("taxId: requiredForSeries(series=" + command.fiscalReceiptType().series() + ")");
             }
             return command.withTaxId(null);
         }
@@ -42,8 +42,8 @@ public final class CustomerPolicy {
             : DominicanTaxId.isValid(taxId);
         if (!valid) {
             throw invalid(command.customerType() == CustomerType.LEGAL_ENTITY
-                ? "taxId: Debe ser un RNC válido (9 dígitos)"
-                : "taxId: Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido");
+                ? "taxId: invalidRnc"
+                : "taxId: invalidTaxId");
         }
         return command.withTaxId(taxId);
     }

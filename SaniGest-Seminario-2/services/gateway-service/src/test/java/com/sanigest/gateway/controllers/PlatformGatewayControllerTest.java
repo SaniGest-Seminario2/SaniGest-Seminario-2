@@ -184,7 +184,7 @@ class PlatformGatewayControllerTest {
     private <T> void reply(Message request, T response, StreamObserver<T> observer) {
         received.add(request);
         if (denied) {
-            observer.onError(Status.PERMISSION_DENIED.withDescription("Acceso denegado").asRuntimeException());
+            observer.onError(Status.PERMISSION_DENIED.withDescription("Access denied").asRuntimeException());
             return;
         }
         observer.onNext(response);

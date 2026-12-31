@@ -34,12 +34,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class QuoteService {
 
     /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "La cotización no existe en la empresa";
-    static final String VERSION_CONFLICT = "La cotización fue modificada por otro usuario; recárgala antes de continuar";
-    static final String REJECTED = "La cotización está rechazada; reábrala antes de continuar";
-    static final String INVOICED = "La cotización ya se convirtió en factura y no se puede cambiar";
-    static final String EXPIRED = "La cotización venció; edítela para ampliar su validez con los precios actuales";
-    static final String NOT_REJECTED = "La cotización no está rechazada";
+    public static final String NOT_FOUND = "The quote does not exist in the company";
+    static final String VERSION_CONFLICT = "The quote was changed by another user";
+    static final String REJECTED = "The quote is rejected";
+    static final String INVOICED = "The quote was already turned into an invoice and cannot be changed";
+    static final String EXPIRED = "The quote expired";
+    static final String NOT_REJECTED = "The quote is not rejected";
 
     private final QuoteRepository repository;
     private final QuoteNumberSequence numbers;

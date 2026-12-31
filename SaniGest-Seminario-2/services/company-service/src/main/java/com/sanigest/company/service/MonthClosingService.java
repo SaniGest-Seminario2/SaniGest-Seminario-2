@@ -26,9 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MonthClosingService {
 
-    static final String NOT_FINISHED = "month: Solo se puede cerrar un mes ya terminado";
-    static final String ALREADY_CLOSED = "El mes ya está cerrado";
-    static final String NOT_CLOSED = "El mes no está cerrado";
+    static final String NOT_FINISHED = "month: onlyFinishedMonthClose";
+    static final String ALREADY_CLOSED = "The month is already closed";
+    static final String NOT_CLOSED = "The month is not closed";
     static final int EVENTS = 24;
     /** The same zone as the invoice and purchase dates. */
     private static final ZoneId ZONE = ZoneId.of("America/Santo_Domingo");

@@ -9,13 +9,13 @@ package com.sanigest.errors;
  */
 public final class CommonErrors {
 
-    public static final String AUTHENTICATION_REQUIRED = "Se requiere autenticación";
-    public static final String INVALID_IDENTITY = "Identidad inválida";
-    public static final String EMAIL_NOT_VERIFIED = "Debes verificar tu correo electrónico";
-    public static final String ACCOUNT_INACTIVE = "La cuenta no se encuentra activa";
-    public static final String INVALID_COMPANY_ID = "Identificador de empresa inválido";
+    public static final String AUTHENTICATION_REQUIRED = "Authentication required";
+    public static final String INVALID_IDENTITY = "Invalid identity";
+    public static final String EMAIL_NOT_VERIFIED = "The email address is not verified";
+    public static final String ACCOUNT_INACTIVE = "The account is not active";
+    public static final String INVALID_COMPANY_ID = "invalidCompanyId";
     /** Same text that {@link ErrorMapper#toGrpc} uses to mask {@link ErrorCode#INTERNAL}. */
-    public static final String INTERNAL_ERROR = "Error interno del servidor";
+    public static final String INTERNAL_ERROR = "Internal server error";
 
     private CommonErrors() {}
 

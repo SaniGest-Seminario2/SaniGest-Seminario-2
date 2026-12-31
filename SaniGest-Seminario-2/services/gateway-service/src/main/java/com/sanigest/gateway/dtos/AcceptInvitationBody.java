@@ -27,8 +27,8 @@ public final class AcceptInvitationBody {
     public static final int TOKEN_LENGTH = 43;
     static final String TOKEN_PATTERN = "[A-Za-z0-9_-]{" + TOKEN_LENGTH + "}";
 
-    @Size(min = 1, message = "Es obligatorio")
-    @Pattern(regexp = TOKEN_PATTERN, message = "formato inválido")
+    @Size(min = 1, message = "required")
+    @Pattern(regexp = TOKEN_PATTERN, message = "invalidFormat")
     private final String token;
 
     public AcceptInvitationBody(String token) {

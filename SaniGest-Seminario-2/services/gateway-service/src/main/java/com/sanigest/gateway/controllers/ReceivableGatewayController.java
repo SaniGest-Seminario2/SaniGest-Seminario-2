@@ -73,16 +73,16 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}")
 public class ReceivableGatewayController {
 
-    static final String LISTED_MESSAGE = "Cuentas por cobrar obtenidas";
-    static final String AGING_MESSAGE = "Antigüedad de saldos obtenida";
-    static final String READ_MESSAGE = "Cuenta por cobrar obtenida";
-    static final String BALANCES_MESSAGE = "Saldos obtenidos";
-    static final String REGISTERED_MESSAGE = "Cobro registrado correctamente";
-    static final String CHECKED_MESSAGE = "Archivo comprobado";
-    static final String IMPORTED_MESSAGE = "Importación completada";
-    static final String DELETED_MESSAGE = "Saldo inicial eliminado";
+    static final String LISTED_MESSAGE = "Receivables retrieved";
+    static final String AGING_MESSAGE = "Aging retrieved";
+    static final String READ_MESSAGE = "Receivable retrieved";
+    static final String BALANCES_MESSAGE = "Balances retrieved";
+    static final String REGISTERED_MESSAGE = "Collection recorded";
+    static final String CHECKED_MESSAGE = "File checked";
+    static final String IMPORTED_MESSAGE = "Import completed";
+    static final String DELETED_MESSAGE = "Opening balance deleted";
     private static final int MAX_REMINDER_DAYS = 10;
-    static final String REMINDED_MESSAGE = "Recordatorio enviado";
+    static final String REMINDED_MESSAGE = "Reminder sent";
     static final Set<String> OPENING_PROPERTIES = Set.of("customerTaxId", "customerName", "number", "issueDate", "dueDate", "balance",
         "itbis");
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
@@ -123,7 +123,7 @@ public class ReceivableGatewayController {
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+            shape.add("search: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         var request = ListReceivablesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -193,7 +193,7 @@ public class ReceivableGatewayController {
         var shape = new RequestShape();
         var request = GetCustomerBalancesRequest.newBuilder().setCompanyId(shape.companyId(companyId));
         if (customerIds == null || customerIds.isEmpty() || customerIds.size() > RequestShape.MAX_SIZE) {
-            shape.add("customerIds: Debe tener entre 1 y " + RequestShape.MAX_SIZE + " elementos");
+            shape.add("customerIds: itemsBetween(min=1|max=" + RequestShape.MAX_SIZE + ")");
         } else {
             customerIds.forEach(id -> request.addCustomerIds(shape.uuid("customerIds", id.strip())));
         }
@@ -250,7 +250,7 @@ public class ReceivableGatewayController {
             var shape = new RequestShape();
             String key = "";
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+                shape.add(IDEMPOTENCY_KEY + ": required");
             } else {
                 key = shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
             }
@@ -394,7 +394,7 @@ public class ReceivableGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("GetReminderSchedule", observer -> client.getReminderSchedule(request, authorization, observer),
-            HttpStatus.OK, "Recordatorios automáticos obtenidos", ReceivableRestMapper::schedule);
+            HttpStatus.OK, "Automatic reminders retrieved", ReceivableRestMapper::schedule);
     }
 
     /** Body: {@code days}, the full list (empty turns them off). Turning them on requires the Pro plan. */
@@ -414,20 +414,20 @@ public class ReceivableGatewayController {
                     && days.stream().allMatch(Integer.class::isInstance)) {
                 days.forEach(day -> request.addDays((Integer) day));
             } else {
-                shape.add("days: Debe ser una lista de hasta " + MAX_REMINDER_DAYS + " números enteros");
+                shape.add("days: integerListUpTo(max=" + MAX_REMINDER_DAYS + ")");
             }
             if (shape.hasProblems()) {
                 return Mono.just(shape.badRequest());
             }
             return unary("UpdateReminderSchedule",
                 observer -> client.updateReminderSchedule(request.build(), authorization, observer), HttpStatus.OK,
-                "Recordatorios automáticos guardados", ReceivableRestMapper::schedule);
+                "Automatic reminders saved", ReceivableRestMapper::schedule);
         });
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

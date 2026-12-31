@@ -21,7 +21,7 @@ public final class ValidationErrors {
         try {
             return Enum.valueOf(type, value);
         } catch (IllegalArgumentException e) {
-            errors.put(field, "valor inv\u00e1lido. Valores permitidos: " + Arrays.toString(type.getEnumConstants()));
+            errors.put(field, "invalidValueList(values=" + Arrays.toString(type.getEnumConstants()) + ")");
             invalidEnums.add(field);
             return null;
         }
@@ -38,9 +38,15 @@ public final class ValidationErrors {
                 errors.put(field, violation.getMessage());
                 requiredFields.add(field);
             } else if (!requiredFields.contains(field)) {
-                errors.merge(field, violation.getMessage(), (a, b) -> a.compareTo(b) <= 0 ? a : b);
+                errors.merge(field, violation.getMessage(), ValidationErrors::first);
             }
         }
+    }
+
+    /** Of two errors in one field, always the same one: that it is missing says more than its format. */
+    private static String first(String a, String b) {
+        if (a.equals("required") || b.equals("required")) return "required";
+        return a.compareTo(b) <= 0 ? a : b;
     }
 
     /** Adds a cross-field rule's error; it does not replace one already detected on that field. */

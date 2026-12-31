@@ -157,7 +157,7 @@ class AutomaticRemindersIntegrationTest {
         account(OTHER, "B-1", TUESDAY);
         schedule(0);
         when(directory.customerEmail(10, OTHER.id()))
-            .thenThrow(new ServiceException(ErrorCode.UNAVAILABLE, "El servicio de clientes no está disponible"));
+            .thenThrow(new ServiceException(ErrorCode.UNAVAILABLE, "The customers service is not available"));
 
         automatic.process(10, TUESDAY);
         assertEquals(List.of(List.of("A-1")), emails());

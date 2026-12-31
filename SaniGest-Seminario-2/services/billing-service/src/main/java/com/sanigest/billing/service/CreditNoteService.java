@@ -42,17 +42,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CreditNoteService {
 
-    public static final String NOT_FOUND = "La nota de crédito no existe en la empresa";
-    static final String VERSION_CONFLICT = "La factura cambió; revísala antes de emitir la nota de crédito";
-    static final String DRAFT = "invoiceId: Un borrador no admite notas de crédito";
+    public static final String NOT_FOUND = "The credit note does not exist in the company";
+    static final String VERSION_CONFLICT = "The invoice changed";
+    static final String DRAFT = "invoiceId: creditNoteDraft";
     static final String NOT_ACCEPTED =
-        "invoiceId: La DGII aún no ha aceptado esta factura; la nota de crédito se puede emitir después";
-    static final String UNKNOWN_LINE = "No existe en la factura";
-    static final String ONLY_LEFT = "Solo quedan por acreditar ";
-    static final String NO_AMOUNT = "lines: El importe de la nota debe ser mayor que 0";
-    static final String REFUND_REQUIRED = "Es obligatorio: parte de la factura ya está cobrada";
-    static final String NO_REFUND = "No aplica: la nota solo baja el saldo pendiente";
-    static final String NOT_REJECTED = "Solo se reenvía una nota de crédito rechazada por la DGII";
+        "invoiceId: creditNoteNotAccepted";
+    static final String UNKNOWN_LINE = "creditNoteUnknownLine";
+    static final String ONLY_LEFT = "creditNoteOnlyLeft(quantity=%s)";
+    static final String NO_AMOUNT = "lines: creditNoteNoAmount";
+    static final String REFUND_REQUIRED = "requiredInvoicePartlyPaid";
+    static final String NO_REFUND = "creditNoteNoRefund";
+    static final String NOT_REJECTED = "Only a credit note rejected by the DGII can be resent";
 
     private final CreditNoteRepository repository;
     private final InvoiceRepository invoices;
@@ -183,7 +183,7 @@ public class CreditNoteService {
             var already = before.getOrDefault(index, BigDecimal.ZERO);
             var left = line.getQuantity().subtract(already);
             if (requested.quantity().compareTo(left) > 0) {
-                errors.reject("lines[" + i + "].quantity", ONLY_LEFT + left.stripTrailingZeros().toPlainString());
+                errors.reject("lines[" + i + "].quantity", ONLY_LEFT.formatted(left.stripTrailingZeros().toPlainString()));
                 continue;
             }
             lines.add(new CreditNoteLine(index, line, already, requested.quantity(), withoutItbis));

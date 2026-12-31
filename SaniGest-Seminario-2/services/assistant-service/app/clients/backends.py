@@ -115,9 +115,9 @@ class Backends:
                 case grpc.StatusCode.NOT_FOUND:
                     raise BackendNotFound from None
                 case grpc.StatusCode.INVALID_ARGUMENT:
-                    raise BackendInvalid(e.details() or "Dato inválido") from None
+                    raise BackendInvalid(e.details() or "invalidValue") from None
                 case grpc.StatusCode.RESOURCE_EXHAUSTED:
-                    raise BackendExhausted(e.details() or "Se alcanzó el límite del plan") from None
+                    raise BackendExhausted(e.details() or "planLimitReached") from None
                 case _:
                     raise BackendUnavailable from None
 

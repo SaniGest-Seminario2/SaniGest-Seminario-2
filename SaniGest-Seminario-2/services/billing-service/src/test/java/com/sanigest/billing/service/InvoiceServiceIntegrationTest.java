@@ -107,7 +107,7 @@ class InvoiceServiceIntegrationTest {
         try {
             var e = assertThrows(ServiceException.class, () -> create(cash(11, InvoiceStatus.ISSUED)));
             assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-            assertEquals("paymentAccount: La cuenta está inactiva", e.getMessage());
+            assertEquals("paymentAccount: accountInactive", e.getMessage());
         } finally {
             jdbc.update("UPDATE money_accounts SET active = TRUE WHERE company_id = 11");
         }
@@ -278,7 +278,7 @@ class InvoiceServiceIntegrationTest {
         var e = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
 
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().startsWith("receiptType: Carga el rango B02"), e.getMessage());
+        assertTrue(e.getMessage().startsWith("receiptType: rangeRequired(series=B02)"), e.getMessage());
         assertEquals(0, repository.count());
         assertNull(create(cash(10, InvoiceStatus.DRAFT)).getNcf());
     }

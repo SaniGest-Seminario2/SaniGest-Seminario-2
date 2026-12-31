@@ -63,7 +63,7 @@ public class SubscriptionGatewayController {
         }
         var request = GetSubscriptionRequest.newBuilder().setCompanyId(id).build();
         return unary("GetSubscription", observer -> client.getSubscription(request, authorization, observer),
-            HttpStatus.OK, "Suscripción obtenida", SubscriptionRestMapper::subscription);
+            HttpStatus.OK, "Subscription retrieved", SubscriptionRestMapper::subscription);
     }
 
     /** Body: {@code {plan}}. */
@@ -79,7 +79,7 @@ public class SubscriptionGatewayController {
                 .setPlan(plan).build();
             return unary("StartSubscriptionCheckout",
                 observer -> client.startSubscriptionCheckout(request, authorization, observer), HttpStatus.CREATED,
-                "Pago iniciado", SubscriptionRestMapper::checkout);
+                "Payment started", SubscriptionRestMapper::checkout);
         });
     }
 
@@ -98,7 +98,7 @@ public class SubscriptionGatewayController {
                 .setCheckoutId(checkout).setPaymentResult(result).build();
             return unary("ConfirmSubscriptionCheckout",
                 observer -> client.confirmSubscriptionCheckout(request, authorization, observer), HttpStatus.OK,
-                "Pago procesado", SubscriptionRestMapper::confirmation);
+                "Payment processed", SubscriptionRestMapper::confirmation);
         });
     }
 
@@ -116,7 +116,7 @@ public class SubscriptionGatewayController {
                 .setAutoRenew(autoRenew).setPlan(plan).build();
             return unary("UpdateSubscriptionRenewal",
                 observer -> client.updateSubscriptionRenewal(request, authorization, observer), HttpStatus.OK,
-                "Renovación actualizada", SubscriptionRestMapper::subscription);
+                "Renewal updated", SubscriptionRestMapper::subscription);
         });
     }
 
@@ -131,7 +131,7 @@ public class SubscriptionGatewayController {
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             var request = ContactSupportRequest.newBuilder().setCompanyId(Long.parseLong(companyId)).setMessage(message).build();
             return unary("ContactSupport", observer -> client.contactSupport(request, authorization, observer),
-                HttpStatus.ACCEPTED, "Mensaje enviado", (ContactSupportResponse r) -> null);
+                HttpStatus.ACCEPTED, "Message sent", (ContactSupportResponse r) -> null);
         });
     }
 

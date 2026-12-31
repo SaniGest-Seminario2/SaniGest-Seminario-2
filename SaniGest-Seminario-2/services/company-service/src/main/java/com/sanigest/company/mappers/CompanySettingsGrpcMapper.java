@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 public final class CompanySettingsGrpcMapper {
 
     private static final Pattern RATE = Pattern.compile("\\d{1,3}(\\.\\d{1,2})?");
-    private static final String REQUIRED = "Es obligatorio";
+    private static final String REQUIRED = "required";
 
     private CompanySettingsGrpcMapper() {}
 
@@ -51,7 +51,7 @@ public final class CompanySettingsGrpcMapper {
             throw CommonErrors.invalidCompanyId();
         }
         if (request.getVersion() < 0) {
-            errors.put("version", "Debe ser un entero mayor o igual que 0");
+            errors.put("version", "integerAtLeast(min=0)");
         }
         for (var section : List.of(
                 Map.entry("general", request.hasGeneral()), Map.entry("fiscal", request.hasFiscal()),
@@ -117,7 +117,7 @@ public final class CompanySettingsGrpcMapper {
             var type = parse(FiscalReceiptType.class, raw, "fiscal.enabledReceiptTypes", errors);
             if (type == null) break;
             if (receipts.contains(type)) {
-                errors.putIfAbsent("fiscal.enabledReceiptTypes", "No repitas comprobantes");
+                errors.putIfAbsent("fiscal.enabledReceiptTypes", "receiptTypesRepeated");
                 break;
             }
             receipts.add(type);
@@ -142,8 +142,8 @@ public final class CompanySettingsGrpcMapper {
         try {
             return Enum.valueOf(type, value);
         } catch (IllegalArgumentException e) {
-            errors.putIfAbsent(field, "Valor no permitido. Valores: " + Arrays.stream(type.getEnumConstants())
-                .map(Enum::name).collect(Collectors.joining(", ")));
+            errors.putIfAbsent(field, "valueNotAllowedList(values=" + Arrays.stream(type.getEnumConstants())
+                .map(Enum::name).collect(Collectors.joining(", ")) + ")");
             return null;
         }
     }

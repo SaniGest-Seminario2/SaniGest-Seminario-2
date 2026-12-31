@@ -303,7 +303,7 @@ class ProductServiceIntegrationTest {
         var e = assertThrows(ServiceException.class, () -> service.update(update(stocked, 0, untracked(10, "B", "B"))));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
         e = assertThrows(ServiceException.class, () -> service.update(update(plain, 2, service(10, "A", "A"))));
-        assertEquals("type: No se puede cambiar el tipo de artículo", e.getMessage());
+        assertEquals("type: itemTypeLocked", e.getMessage());
     }
 
     @Test

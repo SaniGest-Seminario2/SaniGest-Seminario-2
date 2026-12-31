@@ -109,7 +109,7 @@ class ReconciliationGatewayControllerTest {
             .setOccurrence(2).build(), request.getRows(0));
         send(HttpMethod.POST, "/statement-lines/import", Map.of("rows", List.of(Map.of("amount", 25, "x", "y"))))
             .expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("rows[0].amount: Debe ser texto; rows[0].x: campo no permitido");
+            .jsonPath("$.data").isEqualTo("rows[0].amount: Must be text; rows[0].x: Field not allowed");
         assertEquals(1, received.size());
     }
 
@@ -130,7 +130,7 @@ class ReconciliationGatewayControllerTest {
 
         failWith.set(Status.ALREADY_EXISTS.withDescription("x"));
         send(HttpMethod.PUT, movements, Map.of("movementIds", List.of("m-1"))).expectStatus().isEqualTo(409);
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("plan: La conciliación bancaria está incluida en el plan Pro"));
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("plan: reconciliationNotInPlan"));
         send(HttpMethod.POST, "/suggestions", Map.of()).expectStatus().isBadRequest();
     }
 

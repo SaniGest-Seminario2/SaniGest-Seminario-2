@@ -68,7 +68,7 @@ public class UserGatewayController {
                 authorization,
                 observer
             ),
-            "Perfil de usuario inicializado correctamente"
+            "User profile initialized"
         );
     }
 
@@ -90,7 +90,7 @@ public class UserGatewayController {
                 authorization,
                 observer
             ),
-            "Perfil de usuario obtenido correctamente"
+            "User profile retrieved"
         );
     }
 
@@ -113,7 +113,7 @@ public class UserGatewayController {
             shape.onlyAllowed(json, Set.of("phone", "locale"));
             var request = UpdateCurrentUserRequest.newBuilder();
             if (json.isEmpty()) {
-                shape.add("body: Debe indicar phone o locale");
+                shape.add("body: phoneOrLocaleRequired");
             }
             if (json.containsKey("phone")) {
                 request.setPhone(shape.optionalText(json, "phone"));
@@ -129,7 +129,7 @@ public class UserGatewayController {
             }
             return GatewayGrpcCalls.unary("UpdateCurrentUser",
                 observer -> client.updateCurrentUser(request.build(), authorization, observer),
-                HttpStatus.OK, "Perfil actualizado", UserGatewayController::toBody);
+                HttpStatus.OK, "Profile updated", UserGatewayController::toBody);
         });
     }
 
@@ -155,14 +155,14 @@ public class UserGatewayController {
             }
             return GatewayGrpcCalls.unary("ChangePassword",
                 observer -> client.changePassword(request, authorization, observer),
-                HttpStatus.OK, "Contraseña actualizada", (ChangePasswordResponse response) -> null);
+                HttpStatus.OK, "Password updated", (ChangePasswordResponse response) -> null);
         });
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 
     private Mono<ResponseEntity<ApiResponse<?>>> execute(
@@ -197,7 +197,7 @@ public class UserGatewayController {
                             sink.error(
                                 io.grpc.Status.INTERNAL
                                     .withDescription(
-                                        "Respuesta gRPC vacía"
+                                        "Empty gRPC response"
                                     )
                                     .asRuntimeException()
                             );

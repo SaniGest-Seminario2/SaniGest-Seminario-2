@@ -237,10 +237,10 @@ class PurchaseServiceIntegrationTest {
 
         var e = assertThrows(ServiceException.class, () -> create(expense(20, supplier, PurchaseStatus.DRAFT)));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("supplierId: El proveedor no existe en la empresa", e.getMessage());
+        assertEquals("supplierId: supplierNotFound", e.getMessage());
 
         jdbc.update("UPDATE suppliers SET status = 'INACTIVE' WHERE id = ?", supplier);
         e = assertThrows(ServiceException.class, () -> create(expense(10, supplier, PurchaseStatus.DRAFT)));
-        assertEquals("supplierId: El proveedor está inactivo", e.getMessage());
+        assertEquals("supplierId: supplierInactive", e.getMessage());
     }
 }

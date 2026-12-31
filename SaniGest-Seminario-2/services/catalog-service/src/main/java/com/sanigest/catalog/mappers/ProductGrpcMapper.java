@@ -62,7 +62,7 @@ public class ProductGrpcMapper {
 
     /** Up to 13 integer digits, what {@code NUMERIC(15,2)} accepts. */
     private static final Pattern MONEY = Pattern.compile("\\d{1,13}(\\.\\d{1,2})?");
-    static final String INVALID_MONEY = "Debe ser un monto válido, mayor o igual que 0, con 2 decimales";
+    static final String INVALID_MONEY = "invalidMoney";
 
     private final Validator validator;
 
@@ -85,7 +85,7 @@ public class ProductGrpcMapper {
         UUID productId = toProductId(request.getProductId());
         var errors = new ValidationErrors();
         if (!request.getProduct().getInitialStock().isBlank()) {
-            errors.reject("initialStock", "campo no permitido");
+            errors.reject("initialStock", "fieldNotAllowed");
         }
         return new UpdateProductCommand(productId, request.getVersion(), toCommand(request.getProduct(), errors));
     }
@@ -260,7 +260,7 @@ public class ProductGrpcMapper {
             return null;
         }
         if (!ProductPolicy.TAX_RATES.contains(value.strip())) {
-            errors.reject("taxRate", "Valor no permitido. Valores: " + String.join(", ", ProductPolicy.TAX_RATES));
+            errors.reject("taxRate", "valueNotAllowedList(values=" + String.join(", ", ProductPolicy.TAX_RATES) + ")");
             return null;
         }
         return new BigDecimal(value.strip());

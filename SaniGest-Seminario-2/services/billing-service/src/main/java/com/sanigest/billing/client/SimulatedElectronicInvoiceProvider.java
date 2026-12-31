@@ -74,7 +74,7 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
     private SimulatedResult resultFor(long companyId) {
         var result = simulation.get(companyId);
         if (result == SimulatedResult.UNAVAILABLE) {
-            throw new ElectronicProviderUnavailableException("DGII simulada sin respuesta");
+            throw new ElectronicProviderUnavailableException("Simulated DGII without a response");
         }
         return result;
     }

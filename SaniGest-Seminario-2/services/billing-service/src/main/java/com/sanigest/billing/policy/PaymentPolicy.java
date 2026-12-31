@@ -15,18 +15,18 @@ public final class PaymentPolicy {
     public static final int MAX_REFERENCE = 50;
     public static final int MAX_NOTES = 500;
 
-    static final String REQUIRED = "Es obligatorio";
-    public static final String AMOUNT_POSITIVE = "Debe ser mayor que 0";
-    public static final String AMOUNT_DECIMALS = "Debe tener como máximo 2 decimales";
-    public static final String AMOUNT_OVER_BALANCE = "Supera el saldo pendiente";
-    public static final String DATE_BEFORE_ISSUE = "No puede ser anterior a la emisión de la factura";
-    public static final String DATE_IN_FUTURE = "No puede ser posterior a hoy";
-    public static final String REFERENCE_REQUIRED = "Es obligatoria con transferencia o cheque";
+    static final String REQUIRED = "required";
+    public static final String AMOUNT_POSITIVE = "greaterThan(min=0)";
+    public static final String AMOUNT_DECIMALS = "maxDecimals(max=2)";
+    public static final String AMOUNT_OVER_BALANCE = "overBalanceDue";
+    public static final String DATE_BEFORE_ISSUE = "beforeInvoiceIssue";
+    public static final String DATE_IN_FUTURE = "dateInFuture";
+    public static final String REFERENCE_REQUIRED = "requiredForTransferOrCheck";
 
-    public static final String WITHHELD_OVER_AMOUNT = "Lo retenido no puede superar el monto del cobro";
-    static final String NO_MONEY = "No aplica: todo el monto es retención";
-    public static final String ISR_OVER_NET = "Supera el importe sin ITBIS de la factura que falta por retener: ";
-    public static final String ITBIS_OVER_BILLED = "Supera el ITBIS de la factura que falta por retener: ";
+    public static final String WITHHELD_OVER_AMOUNT = "withheldOverPayment";
+    static final String NO_MONEY = "allWithheld";
+    public static final String ISR_OVER_NET = "isrOverNet(amount=%s)";
+    public static final String ITBIS_OVER_BILLED = "itbisOverBilled(amount=%s)";
 
     private PaymentPolicy() {}
 
@@ -57,14 +57,14 @@ public final class PaymentPolicy {
             if (c.accountId() == null) errors.reject("account", REQUIRED);
         }
         if (c.reference() != null && c.reference().length() > MAX_REFERENCE) {
-            errors.reject("reference", "Debe tener como máximo " + MAX_REFERENCE + " caracteres");
+            errors.reject("reference", "maxCharacters(max=" + MAX_REFERENCE + ")");
         } else if (c.method() != null && c.method().requiresReference() && c.reference() == null) {
             errors.reject("reference", REFERENCE_REQUIRED);
         }
         if (c.notes() != null && c.notes().length() > MAX_NOTES) {
-            errors.reject("notes", "Debe tener como máximo " + MAX_NOTES + " caracteres");
+            errors.reject("notes", "maxCharacters(max=" + MAX_NOTES + ")");
         }
-        if (c.invoiceVersion() < 0) errors.reject("invoiceVersion", "No puede ser negativa");
+        if (c.invoiceVersion() < 0) errors.reject("invoiceVersion", "notNegativeFeminine");
         if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
     }
 }

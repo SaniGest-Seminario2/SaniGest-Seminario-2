@@ -148,8 +148,8 @@ class UserGatewayControllerTest {
 
     @Test
     void serviceValidationKeepsTheFieldDetail() {
-        failure = Status.INVALID_ARGUMENT.withDescription("phone: Debe ser un teléfono válido");
+        failure = Status.INVALID_ARGUMENT.withDescription("phone: invalidPhone");
         patch("{\"phone\":\"1\"}").expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("phone: Debe ser un teléfono válido");
+            .jsonPath("$.data").isEqualTo("phone: Must be a valid phone number (10 digits starting with 809, 829 or 849, or an international number with + and the country code)");
     }
 }

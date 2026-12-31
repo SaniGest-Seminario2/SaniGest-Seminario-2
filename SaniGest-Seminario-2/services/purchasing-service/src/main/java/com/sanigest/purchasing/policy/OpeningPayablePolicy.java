@@ -16,14 +16,14 @@ public final class OpeningPayablePolicy {
 
     public static final int MAX_NUMBER = 20;
 
-    static final String REQUIRED = "Es obligatorio";
-    static final String SUPPLIER_REQUIRED = "Indica el proveedor o su cédula o RNC";
-    static final String DATE_IN_FUTURE = "No puede ser posterior a hoy";
-    static final String DUE_BEFORE_DOCUMENT = "No puede ser anterior a la fecha de la factura";
-    static final String POSITIVE = "Debe ser mayor que 0";
-    static final String DECIMALS = "Debe tener como máximo 2 decimales";
-    static final String TOO_BIG = "El importe es demasiado grande";
-    static final String ITBIS_OVER_BALANCE = "No puede superar el saldo pendiente";
+    static final String REQUIRED = "required";
+    static final String SUPPLIER_REQUIRED = "openingSupplierRequired";
+    static final String DATE_IN_FUTURE = "dateInFuture";
+    static final String DUE_BEFORE_DOCUMENT = "beforeInvoiceDate";
+    static final String POSITIVE = "greaterThan(min=0)";
+    static final String DECIMALS = "maxDecimals(max=2)";
+    static final String TOO_BIG = "amountTooLarge";
+    static final String ITBIS_OVER_BALANCE = "notOverBalanceDue";
 
     private OpeningPayablePolicy() {}
 
@@ -44,7 +44,7 @@ public final class OpeningPayablePolicy {
         if (number == null) {
             errors.reject("number", REQUIRED);
         } else if (number.length() > MAX_NUMBER) {
-            errors.reject("number", "Debe tener como máximo " + MAX_NUMBER + " caracteres");
+            errors.reject("number", "maxCharacters(max=" + MAX_NUMBER + ")");
         }
         if (row.documentDate() == null) {
             errors.reject("documentDate", REQUIRED);

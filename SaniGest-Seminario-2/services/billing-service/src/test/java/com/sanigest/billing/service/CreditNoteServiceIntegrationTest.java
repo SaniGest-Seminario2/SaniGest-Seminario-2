@@ -224,7 +224,7 @@ class CreditNoteServiceIntegrationTest {
         assertMoney("0.00", after.getBalance());
         assertMoney("0.00", after.getCollected());
         assertMoney("0.00", after.getNetTotal());
-        assertEquals("lines[0].quantity: " + CreditNoteService.ONLY_LEFT + "0",
+        assertEquals("lines[0].quantity: " + CreditNoteService.ONLY_LEFT.formatted("0"),
             rejected(after, List.of(new Line(0, BigDecimal.ONE)), CashPayment.NONE));
         assertThrows(ServiceException.class, () -> movements.get(10, note.getId()));
         assertEquals(List.of(note.getId()), service.list(10, invoice.getId()).stream().map(CreditNote::getId).toList());
@@ -333,7 +333,7 @@ class CreditNoteServiceIntegrationTest {
         var invoice = issue(PaymentCondition.CREDIT, ELECTRONIC);
         assertEquals(CreditNoteService.NOT_ACCEPTED, rejected(invoice, ALL, CashPayment.NONE));
         sender.sendDue();
-        assertTrue(rejected(invoice, ALL, CashPayment.NONE).startsWith("receiptType: Carga el rango"));
+        assertTrue(rejected(invoice, ALL, CashPayment.NONE).startsWith("receiptType: rangeRequired(series=E34)"));
 
         // Even if the company went back to the traditional mode, an electronic one's note is electronic too.
         sequences.setRange(10, "E34", 7, 50, null);

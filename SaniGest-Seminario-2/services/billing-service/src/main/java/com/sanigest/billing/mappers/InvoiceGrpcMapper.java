@@ -72,9 +72,9 @@ public class InvoiceGrpcMapper {
 
     /** Without sign or exponent; {@link InvoicePolicy} validates the number of decimals and the ranges. */
     private static final Pattern DECIMAL = Pattern.compile("^\\d{1,18}(\\.\\d{1,10})?$");
-    static final String INVALID_UUID = "Debe ser un UUID válido";
-    static final String INVALID_DATE = "Debe ser una fecha AAAA-MM-DD";
-    static final String INVALID_DECIMAL = "Debe ser un número decimal";
+    static final String INVALID_UUID = "invalidUuid";
+    static final String INVALID_DATE = "invalidDate";
+    static final String INVALID_DECIMAL = "mustBeDecimal";
 
     private static final String STATUS = "INVOICE_STATUS_";
     private static final String RECEIPT_TYPE = "INVOICE_RECEIPT_TYPE_";
@@ -89,7 +89,7 @@ public class InvoiceGrpcMapper {
         var errors = new ValidationErrors();
         var values = toValues(request.getInvoice(), errors);
         UUID key = uuid(request.getIdempotencyKey(), "idempotencyKey", errors);
-        if (key == null) errors.reject("idempotencyKey", "Es obligatorio");
+        if (key == null) errors.reject("idempotencyKey", "required");
         throwIfInvalid(errors);
         return new CreateInvoiceCommand(values, key);
     }
@@ -104,7 +104,7 @@ public class InvoiceGrpcMapper {
         UUID id = toInvoiceId(request.getInvoiceId());
         var errors = new ValidationErrors();
         var values = toValues(request.getInvoice(), errors);
-        if (request.getVersion() < 0) errors.reject("version", "No puede ser negativa");
+        if (request.getVersion() < 0) errors.reject("version", "notNegativeFeminine");
         throwIfInvalid(errors);
         return new UpdateInvoiceCommand(id, request.getVersion(), values);
     }
@@ -124,20 +124,20 @@ public class InvoiceGrpcMapper {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
         if (request.getPage() < 0 || request.getPage() > InvoiceQuery.MAX_PAGE) {
-            errors.reject("page", "Debe estar entre 0 y " + InvoiceQuery.MAX_PAGE);
+            errors.reject("page", "between(min=0|max=" + InvoiceQuery.MAX_PAGE + ")");
         }
         int size = request.getSize() == 0 ? InvoiceQuery.DEFAULT_SIZE : request.getSize();
         if (size < 1 || size > InvoiceQuery.MAX_SIZE) {
-            errors.reject("size", "Debe estar entre 1 y " + InvoiceQuery.MAX_SIZE);
+            errors.reject("size", "between(min=1|max=" + InvoiceQuery.MAX_SIZE + ")");
         }
         String text = request.getQuery().strip();
         if (text.length() > InvoiceQuery.MAX_TEXT) {
-            errors.reject("query", "Debe tener como máximo " + InvoiceQuery.MAX_TEXT + " caracteres");
+            errors.reject("query", "maxCharacters(max=" + InvoiceQuery.MAX_TEXT + ")");
         }
         LocalDate from = date(request.getFrom(), "from", errors);
         LocalDate to = date(request.getTo(), "to", errors);
         if (from != null && to != null && from.isAfter(to)) {
-            errors.reject("from", "Debe ser anterior o igual a to");
+            errors.reject("from", "fromAfterTo");
         }
         var query = new InvoiceQuery(request.getCompanyId(), request.getPage(), size, text,
             toDomain(InvoiceListStatus.class, request.getStatus(), "INVOICE_LIST_STATUS_", null, "status", errors),
@@ -294,7 +294,7 @@ public class InvoiceGrpcMapper {
     public SimulatedResult toSimulatedResult(String value) {
         var errors = new ValidationErrors();
         var result = value.isBlank() ? null : errors.parseEnum(SimulatedResult.class, value, "result");
-        if (value.isBlank()) errors.reject("result", "Es obligatorio");
+        if (value.isBlank()) errors.reject("result", "required");
         throwIfInvalid(errors);
         return result;
     }

@@ -86,12 +86,12 @@ class InvoiceGrpcMapperTest {
     @Test
     void dueDateOnlyAppliesToCredit() {
         var e = invalid(create(input().setDueDate("2027-01-19")));
-        assertTrue(e.getMessage().contains("dueDate: Solo aplica con pago a crédito"), e.getMessage());
+        assertTrue(e.getMessage().contains("dueDate: onlyWithCredit"), e.getMessage());
 
         var credit = input().setPaymentCondition(InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_CREDIT);
-        assertTrue(invalid(create(credit)).getMessage().contains("dueDate: Es obligatorio"));
+        assertTrue(invalid(create(credit)).getMessage().contains("dueDate: required"));
         assertTrue(invalid(create(credit.setDueDate("2026-12-19"))).getMessage()
-            .contains("dueDate: Debe ser igual o posterior a issueDate"));
+            .contains("dueDate: dueBeforeIssue"));
     }
 
     @Test
@@ -102,18 +102,18 @@ class InvoiceGrpcMapperTest {
 
         var missing = input().clearPaymentMethod().clearPaymentAccountId();
         String details = invalid(create(missing)).getMessage();
-        assertTrue(details.contains("paymentMethod: Es obligatorio"), details);
-        assertTrue(details.contains("paymentAccount: Es obligatorio"), details);
+        assertTrue(details.contains("paymentMethod: required"), details);
+        assertTrue(details.contains("paymentAccount: required"), details);
         assertTrue(invalid(create(input().setPaymentMethod(PaymentMethod.PAYMENT_METHOD_TRANSFER))).getMessage()
-            .contains("paymentReference: Es obligatoria con transferencia o cheque"));
+            .contains("paymentReference: requiredForTransferOrCheck"));
 
         // A draft can leave it for later.
         mapper.toCommand(create(missing.setStatus(com.sanigest.contract.billing.v1.InvoiceStatus.INVOICE_STATUS_DRAFT)));
 
         String credit = invalid(create(input().setDueDate("2027-01-19")
             .setPaymentCondition(InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_CREDIT))).getMessage();
-        assertTrue(credit.contains("paymentMethod: Solo se admite con pago de contado"), credit);
-        assertTrue(credit.contains("paymentAccount: Solo se admite con pago de contado"), credit);
+        assertTrue(credit.contains("paymentMethod: onlyWithCash"), credit);
+        assertTrue(credit.contains("paymentAccount: onlyWithCash"), credit);
     }
 
     @Test
@@ -132,22 +132,22 @@ class InvoiceGrpcMapperTest {
     void validatesTheOtherTaxesWithTheirPath() {
         String details = invalid(create(input().setTaxes(SaleTaxes.newBuilder().setSelectiveTax("-1").setOtherTaxes("abc")
             .setLegalTip("1.005")))).getMessage();
-        assertTrue(details.contains("taxes.selectiveTax: Debe ser un número decimal"), details);
+        assertTrue(details.contains("taxes.selectiveTax: mustBeDecimal"), details);
         assertTrue(details.contains("taxes.otherTaxes: "), details);
-        assertTrue(details.contains("taxes.legalTip: Debe tener como máximo 2 decimales"), details);
+        assertTrue(details.contains("taxes.legalTip: maxDecimals(max=2)"), details);
 
         var tip = SaleTaxes.newBuilder().setLegalTip("10.00");
         assertTrue(invalid(create(input().clearLines().addLines(line().setUnitPrice("0")).setTaxes(tip))).getMessage()
-            .contains("taxes: Solo se admiten si la factura tiene un importe mayor que 0"));
+            .contains("taxes: taxesWithoutNet"));
         var max = InvoicePolicy.MAX_AMOUNT.subtract(new BigDecimal("0.01")).toPlainString();
         assertTrue(invalid(create(input().setTaxes(SaleTaxes.newBuilder().setOtherTaxes(max)))).getMessage()
-            .contains("taxes: El total excede el máximo permitido"));
+            .contains("taxes: totalOverMaximum"));
     }
 
     @Test
     void anExemptLineMustHaveRateZero() {
         var e = invalid(create(input().clearLines().addLines(line().setItbisExempt(true))));
-        assertTrue(e.getMessage().contains("lines[0].itbisRate: Una línea exenta debe tener tasa 0"), e.getMessage());
+        assertTrue(e.getMessage().contains("lines[0].itbisRate: exemptLineRate"), e.getMessage());
 
         var exempt = mapper.toCommand(create(input().clearLines().addLines(line().setItbisRate("0.00")
             .setItbisExempt(true))));
@@ -161,7 +161,7 @@ class InvoiceGrpcMapperTest {
         }
         for (String rate : new String[] {"17", "18.5", "100"}) {
             var e = invalid(create(input().clearLines().addLines(line().setItbisRate(rate))));
-            assertTrue(e.getMessage().contains("lines[0].itbisRate: Debe ser 18, 16 o 0"), e.getMessage());
+            assertTrue(e.getMessage().contains("lines[0].itbisRate: itbisRate"), e.getMessage());
         }
     }
 
@@ -173,11 +173,11 @@ class InvoiceGrpcMapperTest {
             .addLines(line().setProductId("no-uuid").setItbisRate("-1"))));
 
         String details = e.getMessage();
-        assertTrue(details.contains("lines[0].quantity: Debe ser mayor que 0"), details);
-        assertTrue(details.contains("lines[1].unitPrice: Debe tener como máximo 2 decimales"), details);
-        assertTrue(details.contains("lines[1].discountPercent: Debe estar entre 0 y 100"), details);
-        assertTrue(details.contains("lines[2].productId: Debe ser un UUID válido"), details);
-        assertTrue(details.contains("lines[2].itbisRate: Debe ser un número decimal"), details);
+        assertTrue(details.contains("lines[0].quantity: greaterThan(min=0)"), details);
+        assertTrue(details.contains("lines[1].unitPrice: maxDecimals(max=2)"), details);
+        assertTrue(details.contains("lines[1].discountPercent: between(min=0|max=100)"), details);
+        assertTrue(details.contains("lines[2].productId: invalidUuid"), details);
+        assertTrue(details.contains("lines[2].itbisRate: mustBeDecimal"), details);
     }
 
     @Test
@@ -191,6 +191,6 @@ class InvoiceGrpcMapperTest {
     void listRejectsAnInvertedDateRange() {
         var e = assertThrows(ServiceException.class, () -> mapper.toQuery(ListInvoicesRequest.newBuilder()
             .setCompanyId(10).setFrom("2026-12-31").setTo("2026-12-01").build()));
-        assertTrue(e.getMessage().contains("from: Debe ser anterior o igual a to"), e.getMessage());
+        assertTrue(e.getMessage().contains("from: fromAfterTo"), e.getMessage());
     }
 }

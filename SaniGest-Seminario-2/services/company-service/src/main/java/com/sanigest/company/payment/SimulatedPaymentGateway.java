@@ -39,7 +39,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
             case RENEWAL_FAILS -> PaymentResult.approved(reference(idempotencyKey),
                 new SavedCard(FAILING_TOKEN, "Mastercard", "0341"));
             case DECLINED -> PaymentResult.declined("Fondos insuficientes");
-            default -> throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "result: Tarjeta simulada desconocida");
+            default -> throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "result: simulatedCardUnknown");
         };
     }
 

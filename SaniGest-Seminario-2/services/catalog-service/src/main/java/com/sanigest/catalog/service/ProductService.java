@@ -41,11 +41,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProductService {
 
-    static final String DUPLICATE_SKU = "Ya existe un artículo con ese SKU en la empresa";
+    static final String DUPLICATE_SKU = "There is already an item with that SKU in the company";
     static final String VERSION_CONFLICT =
-        "El artículo fue modificado por otro usuario; recárgalo antes de guardar";
+        "The item was changed by another user";
     /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "El artículo no existe en la empresa";
+    public static final String NOT_FOUND = "The item does not exist in the company";
 
     private static final String UNIQUE_SKU_INDEX = "uk_products_company_sku";
 

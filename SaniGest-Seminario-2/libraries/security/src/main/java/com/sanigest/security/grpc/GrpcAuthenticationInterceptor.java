@@ -70,7 +70,7 @@ public final class GrpcAuthenticationInterceptor
     ) {
         call.close(
             Status.UNAUTHENTICATED.withDescription(
-                "Se requiere autenticación"
+                "Authentication required"
             ),
             new Metadata()
         );

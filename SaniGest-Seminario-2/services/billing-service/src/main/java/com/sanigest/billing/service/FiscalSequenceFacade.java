@@ -58,14 +58,14 @@ public class FiscalSequenceFacade {
         permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
         var errors = new ValidationErrors();
         if (!NcfSequence.SERIES.contains(series)) {
-            errors.reject("series", "Valor no permitido. Valores: " + String.join(", ", NcfSequence.SERIES));
+            errors.reject("series", "valueNotAllowedList(values=" + String.join(", ", NcfSequence.SERIES) + ")");
         } else {
             long max = NcfSequence.maxNumber(series);
-            if (from < 1 || from > max) errors.reject("from", "Debe estar entre 1 y " + max);
-            if (to < from || to > max) errors.reject("to", "Debe estar entre el primer número y " + max);
+            if (from < 1 || from > max) errors.reject("from", "between(min=1|max=" + max + ")");
+            if (to < from || to > max) errors.reject("to", "rangeEndBetween(max=" + max + ")");
         }
         if (expiresOn != null && expiresOn.isBefore(calendar.today())) {
-            errors.reject("expiresOn", "El rango ya está vencido");
+            errors.reject("expiresOn", "rangeExpired");
         }
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
@@ -87,23 +87,23 @@ public class FiscalSequenceFacade {
         var errors = new ValidationErrors();
         String text = reason.strip();
         if (!NcfSequence.SERIES.contains(series)) {
-            errors.reject("series", "Valor no permitido. Valores: " + String.join(", ", NcfSequence.SERIES));
+            errors.reject("series", "valueNotAllowedList(values=" + String.join(", ", NcfSequence.SERIES) + ")");
         }
-        if (from < 1) errors.reject("from", "Debe ser mayor que 0");
-        if (to < from) errors.reject("to", "Debe ser mayor o igual que el primer número");
-        if (text.isEmpty()) errors.reject("reason", "Es obligatorio");
+        if (from < 1) errors.reject("from", "greaterThan(min=0)");
+        if (to < from) errors.reject("to", "rangeEndBeforeStart");
+        if (text.isEmpty()) errors.reject("reason", "required");
         if (text.length() > VoidedRange.MAX_REASON) {
-            errors.reject("reason", "Debe tener como máximo " + VoidedRange.MAX_REASON + " caracteres");
+            errors.reject("reason", "maxCharacters(max=" + VoidedRange.MAX_REASON + ")");
         }
         boolean electronicSeries = series.startsWith("E");
         var voidType = VoidType.of(type).orElse(null);
         if (electronicSeries && !type.isEmpty()) {
-            errors.reject("dgiiType", "Solo se indica en una serie tradicional");
+            errors.reject("dgiiType", "onlyTraditionalSeries");
         } else if (!electronicSeries && voidType == null) {
-            errors.reject("dgiiType", type.isEmpty() ? "Es obligatorio" : "Valor no permitido. Valores: " + VoidType.codes());
+            errors.reject("dgiiType", type.isEmpty() ? "required" : "valueNotAllowedList(values=" + VoidType.codes() + ")");
         }
         if (electronicSeries && !electronic.available()) {
-            errors.reject("series", "La facturación electrónica no está disponible");
+            errors.reject("series", "electronicUnavailable");
         }
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
@@ -124,7 +124,7 @@ public class FiscalSequenceFacade {
     public FiscalSequences simulate(long companyId, SimulatedResult result, String authorization) {
         permissions.requirePermission(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE.name(), authorization);
         if (!electronic.simulated()) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, "La simulación no está disponible");
+            throw new ServiceException(ErrorCode.NOT_FOUND, "The simulation is not available");
         }
         simulation.set(companyId, result);
         return view(companyId);

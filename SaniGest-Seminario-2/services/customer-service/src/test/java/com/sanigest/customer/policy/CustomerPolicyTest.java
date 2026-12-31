@@ -36,20 +36,20 @@ class CustomerPolicyTest {
         var e = assertThrows(ServiceException.class, () -> CustomerPolicy.apply(
             command(1, CustomerType.LEGAL_ENTITY, CEDULA, FiscalReceiptType.FINAL_CONSUMER)));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("taxId: Debe ser un RNC válido (9 dígitos)", e.getMessage());
+        assertEquals("taxId: invalidRnc", e.getMessage());
     }
 
     @Test
     void rejectsWrongCheckDigit() {
         var e = assertThrows(ServiceException.class, () -> CustomerPolicy.apply(individual(1, "00113918206")));
-        assertEquals("taxId: Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido", e.getMessage());
+        assertEquals("taxId: invalidTaxId", e.getMessage());
     }
 
     @Test
     void creditRequiresAPhoneOrAnEmailAndCashDoesNot() {
         for (var term : new PaymentTerm[] {PaymentTerm.CREDIT, PaymentTerm.BOTH}) {
             var e = assertThrows(ServiceException.class, () -> CustomerPolicy.apply(contact(term, null, null)));
-            assertEquals("primaryPhone: Con crédito, indica un teléfono o un correo", e.getMessage());
+            assertEquals("primaryPhone: contactRequiredForCredit", e.getMessage());
             assertDoesNotThrow(() -> CustomerPolicy.apply(contact(term, "809-555-1234", null)));
             assertDoesNotThrow(() -> CustomerPolicy.apply(contact(term, null, "juan@example.com")));
         }
@@ -73,6 +73,6 @@ class CustomerPolicyTest {
         var e = assertThrows(ServiceException.class,
             () -> CustomerPolicy.apply(command(1, CustomerType.LEGAL_ENTITY, null, receipt)));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("taxId: Es obligatorio para el comprobante " + receipt.series(), e.getMessage());
+        assertEquals("taxId: requiredForSeries(series=" + receipt.series() + ")", e.getMessage());
     }
 }

@@ -79,7 +79,7 @@ public class CompanyInvitationManagementGatewayController {
                 InvitationSort.INVITATION_SORT_UNSPECIFIED, SORTS));
         if (email != null && !email.isBlank()) {
             if (email.length() > MAX_EMAIL) {
-                shape.add("email: Debe tener como máximo " + MAX_EMAIL + " caracteres");
+                shape.add("email: maxCharacters(max=" + MAX_EMAIL + ")");
             } else {
                 builder.setEmail(email.strip());
             }
@@ -89,7 +89,7 @@ public class CompanyInvitationManagementGatewayController {
         }
         var request = builder.build();
         return unary("ListInvitations", observer -> client.listInvitations(request, authorization, observer),
-            HttpStatus.OK, "Invitaciones obtenidas", CompanyRestMapper::invitations);
+            HttpStatus.OK, "Invitations retrieved", CompanyRestMapper::invitations);
     }
 
     @GetMapping("/{invitationId}")
@@ -107,7 +107,7 @@ public class CompanyInvitationManagementGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("GetInvitation", observer -> client.getInvitation(request, authorization, observer),
-            HttpStatus.OK, "Invitación obtenida", CompanyRestMapper::invitation);
+            HttpStatus.OK, "Invitation retrieved", CompanyRestMapper::invitation);
     }
 
     @PostMapping("/{invitationId}/revoke")
@@ -125,7 +125,7 @@ public class CompanyInvitationManagementGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("RevokeInvitation", observer -> client.revokeInvitation(request, authorization, observer),
-            HttpStatus.OK, "Invitación revocada", CompanyRestMapper::invitation);
+            HttpStatus.OK, "Invitation revoked", CompanyRestMapper::invitation);
     }
 
     /** 202: the resend and its event were committed; the email goes out later, asynchronously. */
@@ -144,7 +144,7 @@ public class CompanyInvitationManagementGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("ResendInvitation", observer -> client.resendInvitation(request, authorization, observer),
-            HttpStatus.ACCEPTED, "Invitación reenviada", CompanyRestMapper::invitation);
+            HttpStatus.ACCEPTED, "Invitation resent", CompanyRestMapper::invitation);
     }
 
     static InvitationSort parseSort(String value) {

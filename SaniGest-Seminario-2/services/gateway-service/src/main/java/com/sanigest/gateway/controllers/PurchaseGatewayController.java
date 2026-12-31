@@ -79,14 +79,14 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/purchases")
 public class PurchaseGatewayController {
 
-    static final String CREATED_MESSAGE = "Operación guardada correctamente";
-    static final String LISTED_MESSAGE = "Compras y gastos obtenidos";
-    static final String READ_MESSAGE = "Operación obtenida";
-    static final String UPDATED_MESSAGE = "Operación actualizada correctamente";
-    static final String RECEPTIONS_MESSAGE = "Recepciones obtenidas";
-    static final String RECEIVED_MESSAGE = "Recepción registrada correctamente";
-    static final String NOTES_MESSAGE = "Notas del proveedor obtenidas";
-    static final String NOTED_MESSAGE = "Nota registrada correctamente";
+    static final String CREATED_MESSAGE = "Operation saved";
+    static final String LISTED_MESSAGE = "Purchases and expenses retrieved";
+    static final String READ_MESSAGE = "Operation retrieved";
+    static final String UPDATED_MESSAGE = "Operation updated";
+    static final String RECEPTIONS_MESSAGE = "Receptions retrieved";
+    static final String RECEIVED_MESSAGE = "Reception recorded";
+    static final String NOTES_MESSAGE = "Supplier notes retrieved";
+    static final String NOTED_MESSAGE = "Note recorded";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_QUERY_LENGTH = 100;
     /** One more than the service's maximum (200): the service reports the limit with its business message. */
@@ -141,7 +141,7 @@ public class PurchaseGatewayController {
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+            shape.add("search: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         var request = ListPurchasesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -416,7 +416,7 @@ public class PurchaseGatewayController {
 
     private static String idempotencyKey(String header, RequestShape shape) {
         if (header == null || header.isBlank()) {
-            shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+            shape.add(IDEMPOTENCY_KEY + ": required");
             return "";
         }
         return shape.uuid(IDEMPOTENCY_KEY, header.strip());
@@ -534,7 +534,7 @@ public class PurchaseGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

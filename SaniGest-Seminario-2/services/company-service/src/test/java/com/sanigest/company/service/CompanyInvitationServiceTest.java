@@ -161,14 +161,14 @@ class CompanyInvitationServiceTest {
     void rolesWithoutMembersInviteAreDenied(CompanyRole actorRole) {
         givenMembership(COMPANY_ID, actorRole, MembershipStatus.ACTIVE);
         var e = assertRejected(ErrorCode.PERMISSION_DENIED, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals("No tienes permisos para realizar esta operación en la empresa", e.getMessage());
+        assertEquals("No permission for this operation in the company", e.getMessage());
         assertNothingQueriedOrGenerated();
     }
 
     @Test
     void actorWithoutMembershipIsDenied() {
         var e = assertRejected(ErrorCode.PERMISSION_DENIED, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals("No tienes permisos para realizar esta operación en la empresa", e.getMessage());
+        assertEquals("No permission for this operation in the company", e.getMessage());
         assertNothingQueriedOrGenerated();
     }
 
@@ -496,7 +496,7 @@ class CompanyInvitationServiceTest {
     @Test
     void encryptionFailureAbortsWithInternalErrorAndNoEvent() {
         givenMembership(COMPANY_ID, CompanyRole.OWNER, MembershipStatus.ACTIVE);
-        doThrow(new ServiceException(ErrorCode.INTERNAL, "No se pudo proteger el token de invitación"))
+        doThrow(new ServiceException(ErrorCode.INTERNAL, "The invitation token could not be protected"))
             .when(encryption).encrypt(any(), any());
 
         assertRejected(ErrorCode.INTERNAL, command("x@example.com", CompanyRole.VIEWER));

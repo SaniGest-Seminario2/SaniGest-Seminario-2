@@ -61,11 +61,11 @@ class SupplierGrpcMapperTest {
         var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateSupplierRequest.newBuilder()
             .setCompanyId(0).setEmail("no-es-correo").setPhone("abc").setContactName("a".repeat(151)).build()));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().contains("companyId: Debe ser un identificador positivo"), e.getMessage());
-        assertTrue(e.getMessage().contains("name: Es obligatorio"), e.getMessage());
-        assertTrue(e.getMessage().contains("email: Debe ser un correo electrónico válido"), e.getMessage());
-        assertTrue(e.getMessage().contains("phone: Debe ser un teléfono válido"), e.getMessage());
-        assertTrue(e.getMessage().contains("contactName: Debe tener como máximo 150 caracteres"), e.getMessage());
+        assertTrue(e.getMessage().contains("companyId: positiveId"), e.getMessage());
+        assertTrue(e.getMessage().contains("name: required"), e.getMessage());
+        assertTrue(e.getMessage().contains("email: invalidEmail"), e.getMessage());
+        assertTrue(e.getMessage().contains("phone: invalidPhone"), e.getMessage());
+        assertTrue(e.getMessage().contains("contactName: maxCharacters(max=150)"), e.getMessage());
     }
 
     @Test
@@ -76,7 +76,7 @@ class SupplierGrpcMapperTest {
 
         request.addRows(row.toBuilder().clearName());
         var e = assertThrows(ServiceException.class, () -> mapper.toCommands(request.build()));
-        assertEquals("rows[1].name: Es obligatorio", e.getMessage());
+        assertEquals("rows[1].name: required", e.getMessage());
     }
 
     @Test
@@ -91,9 +91,9 @@ class SupplierGrpcMapperTest {
         var e = assertThrows(ServiceException.class, () -> mapper.toQuery(
             com.sanigest.contract.purchasing.v1.ListSuppliersRequest.newBuilder().setCompanyId(10).setSize(101)
                 .setPage(-1).setQuery("a".repeat(101)).build()));
-        assertTrue(e.getMessage().contains("size: Debe estar entre 1 y 100"), e.getMessage());
-        assertTrue(e.getMessage().contains("page: Debe ser mayor o igual que 0"), e.getMessage());
-        assertTrue(e.getMessage().contains("text: No debe superar 100 caracteres"), e.getMessage());
+        assertTrue(e.getMessage().contains("size: between(min=1|max=100)"), e.getMessage());
+        assertTrue(e.getMessage().contains("page: atLeast(min=0)"), e.getMessage());
+        assertTrue(e.getMessage().contains("text: maxCharactersExceeded(max=100)"), e.getMessage());
     }
 
     @Test
@@ -113,7 +113,7 @@ class SupplierGrpcMapperTest {
     void unknownEnumValueIsAValidationError() {
         var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateSupplierRequest.newBuilder()
             .setCompanyId(1).setName("Sol").setCategoryValue(99).build()));
-        assertTrue(e.getMessage().startsWith("category: valor inválido"), e.getMessage());
+        assertTrue(e.getMessage().startsWith("category: invalidValue"), e.getMessage());
     }
 
     @Test
@@ -149,7 +149,7 @@ class SupplierGrpcMapperTest {
 
         var e = assertThrows(ServiceException.class, () -> mapper.toCommand(UpdateSupplierRequest.newBuilder()
             .setSupplierId(id.toString()).setSupplier(CreateSupplierRequest.newBuilder().setCompanyId(10)).build()));
-        assertEquals("name: Es obligatorio", e.getMessage());
+        assertEquals("name: required", e.getMessage());
     }
 
     @Test

@@ -47,7 +47,7 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
     /** After Spring Security's {@code WebFilterChainProxy} (order -100). */
     public static final int ORDER = 0;
 
-    static final String MESSAGE = "Demasiadas solicitudes. Intenta de nuevo en unos segundos";
+    static final String MESSAGE = "rateLimited";
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitWebFilter.class);
     private static final Set<HttpMethod> WRITES = Set.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH,

@@ -110,7 +110,7 @@ public class CashGrpcMapper {
         UUID sessionId = toSessionId(r.getSessionId());
         var errors = new ValidationErrors();
         UUID invoiceId = uuid(r.getInvoiceId(), "invoiceId", errors);
-        if (invoiceId == null && !errors.hasErrors()) errors.reject("invoiceId", "Es obligatorio");
+        if (invoiceId == null && !errors.hasErrors()) errors.reject("invoiceId", "required");
         var tenders = new java.util.ArrayList<RegisterCollectionCommand.Tender>();
         for (int i = 0; i < r.getTendersCount(); i++) {
             var t = r.getTenders(i);
@@ -131,12 +131,12 @@ public class CashGrpcMapper {
     public CashSessionQuery toQuery(ListSessionsRequest r) {
         company(r.getCompanyId());
         var errors = new ValidationErrors();
-        if (r.getPage() < 0 || r.getPage() > MAX_PAGE) errors.reject("page", "Debe estar entre 0 y " + MAX_PAGE);
+        if (r.getPage() < 0 || r.getPage() > MAX_PAGE) errors.reject("page", "between(min=0|max=" + MAX_PAGE + ")");
         int size = r.getSize() == 0 ? DEFAULT_SIZE : r.getSize();
-        if (size < 1 || size > MAX_SIZE) errors.reject("size", "Debe estar entre 1 y " + MAX_SIZE);
+        if (size < 1 || size > MAX_SIZE) errors.reject("size", "between(min=1|max=" + MAX_SIZE + ")");
         LocalDate from = date(r.getFrom(), "from", errors);
         LocalDate to = date(r.getTo(), "to", errors);
-        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "Debe ser anterior o igual a to");
+        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "fromAfterTo");
         var query = new CashSessionQuery(r.getCompanyId(), r.getPage(), size,
             toDomain(CashSessionStatus.class, r.getStatus(), STATUS, null, "status", errors), from, to,
             uuid(r.getCashierId(), "cashierId", errors));

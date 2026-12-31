@@ -55,7 +55,7 @@ public class MonthClosingGatewayController {
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         var request = GetMonthClosingRequest.newBuilder().setCompanyId(id).build();
         return unary("GetMonthClosing", observer -> client.getMonthClosing(request, authorization, observer),
-            HttpStatus.OK, "Cierre de mes obtenido", MonthClosingRestMapper::closing);
+            HttpStatus.OK, "Month closing retrieved", MonthClosingRestMapper::closing);
     }
 
     /** Body: {@code {month}}, YYYY-MM. */
@@ -73,7 +73,7 @@ public class MonthClosingGatewayController {
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             var request = CloseMonthRequest.newBuilder().setCompanyId(id).setMonth(month).build();
             return unary("CloseMonth", observer -> client.closeMonth(request, authorization, observer),
-                HttpStatus.OK, "Mes cerrado", MonthClosingRestMapper::closing);
+                HttpStatus.OK, "Month closed", MonthClosingRestMapper::closing);
         });
     }
 

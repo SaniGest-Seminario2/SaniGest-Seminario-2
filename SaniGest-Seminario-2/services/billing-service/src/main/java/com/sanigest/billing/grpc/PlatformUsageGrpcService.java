@@ -46,7 +46,7 @@ public class PlatformUsageGrpcService extends PlatformUsageServiceGrpc.PlatformU
             currentUser.resolve("Bearer " + jwt.getTokenValue());
             var ids = request.getCompanyIdsList();
             if (ids.isEmpty() || ids.size() > MAX_COMPANIES) {
-                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "companyIds: Debe tener entre 1 y " + MAX_COMPANIES);
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "companyIds: countBetween(min=1|max=" + MAX_COMPANIES + ")");
             }
             return CountIssuedInvoicesResponse.newBuilder().putAllIssued(quota.issuedThisMonth(ids)).build();
         });

@@ -386,7 +386,7 @@ class UserGrpcServiceTest {
                 bootstrapOperation,
                 new ServiceException(
                     ErrorCode.PERMISSION_DENIED,
-                    "Debes verificar tu correo electrónico"
+                    "The email address is not verified"
                 )
             );
 
@@ -423,7 +423,7 @@ class UserGrpcServiceTest {
                 bootstrapOperation,
                 new ServiceException(
                     ErrorCode.PERMISSION_DENIED,
-                    "Debes verificar tu correo electrónico"
+                    "The email address is not verified"
                 )
             );
 
@@ -466,7 +466,7 @@ class UserGrpcServiceTest {
                     any(AuthenticatedIdentity.class)
                 )).thenThrow(new ServiceException(
                     ErrorCode.INVALID_ARGUMENT,
-                    "El perfil de identidad está incompleto"
+                    "incompleteProfile"
                 ));
             } else {
                 when(service.getCurrentUser(
@@ -518,7 +518,7 @@ class UserGrpcServiceTest {
                 captureError(Status.Code.UNAUTHENTICATED);
 
             assertThat(error.getStatus().getDescription())
-                .isEqualTo("Se requiere autenticación");
+                .isEqualTo("Authentication required");
 
             verifyNoInteractions(service);
         }
@@ -539,7 +539,7 @@ class UserGrpcServiceTest {
                 captureError(Status.Code.UNAUTHENTICATED);
 
             assertThat(error.getStatus().getDescription())
-                .isEqualTo("Se requiere autenticación");
+                .isEqualTo("Authentication required");
 
             verifyNoInteractions(service);
         }
@@ -574,7 +574,7 @@ class UserGrpcServiceTest {
             assertThat(exception.getStatus().getDescription())
                 .isEqualTo(
                     errorCode == ErrorCode.INTERNAL
-                        ? "Error interno del servidor"
+                        ? "Internal server error"
                         : message
                 );
 
@@ -609,7 +609,7 @@ class UserGrpcServiceTest {
             assertThat(exception.getStatus().getDescription())
                 .isEqualTo(
                     errorCode == ErrorCode.INTERNAL
-                        ? "Error interno del servidor"
+                        ? "Internal server error"
                         : message
                 );
 
@@ -648,7 +648,7 @@ class UserGrpcServiceTest {
                 captureError(Status.Code.INTERNAL);
 
             assertThat(exception.getStatus().getDescription())
-                .isEqualTo("Error interno del servidor")
+                .isEqualTo("Internal server error")
                 .doesNotContain("Sensitive");
 
             verifyServiceInvocation(
@@ -742,7 +742,7 @@ class UserGrpcServiceTest {
                 captureError(Status.Code.INTERNAL);
 
             assertThat(exception.getStatus().getDescription())
-                .isEqualTo("Error interno del servidor");
+                .isEqualTo("Internal server error");
 
             verifyServiceInvocation(
                 bootstrapOperation,

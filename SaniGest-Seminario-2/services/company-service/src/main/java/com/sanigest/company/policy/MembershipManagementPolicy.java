@@ -24,10 +24,10 @@ import java.util.UUID;
  */
 public class MembershipManagementPolicy {
 
-    static final String SELF_MANAGEMENT = "No puede modificar su propia membresía";
-    static final String OWNER_PROTECTED = "La membresía del propietario solo cambia mediante una transferencia de propiedad";
-    static final String NOT_MANAGEABLE = "No tienes permisos para administrar a este miembro";
-    static final String INVITATION_NOT_MANAGEABLE = "No tienes permisos para administrar esta invitación";
+    static final String SELF_MANAGEMENT = "Nobody can change their own membership";
+    static final String OWNER_PROTECTED = "The owner's membership only changes by transferring the ownership";
+    static final String NOT_MANAGEABLE = "No permission to manage this member";
+    static final String INVITATION_NOT_MANAGEABLE = "No permission to manage this invitation";
 
     private final CompanyRoleDelegationPolicy delegation;
 

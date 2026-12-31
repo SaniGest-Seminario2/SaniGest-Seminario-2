@@ -38,12 +38,12 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/analytics")
 public class AnalyticsGatewayController {
 
-    static final String SUMMARY_MESSAGE = "Resumen obtenido";
-    static final String DAILY_SALES_MESSAGE = "Ventas por día obtenidas";
-    static final String DAILY_PURCHASES_MESSAGE = "Compras por día obtenidas";
-    static final String TOP_PRODUCTS_MESSAGE = "Productos más vendidos obtenidos";
-    static final String SALES_PROJECTION_MESSAGE = "Proyección de ventas obtenida";
-    static final String ALERTS_MESSAGE = "Alertas obtenidas";
+    static final String SUMMARY_MESSAGE = "Summary retrieved";
+    static final String DAILY_SALES_MESSAGE = "Daily sales retrieved";
+    static final String DAILY_PURCHASES_MESSAGE = "Daily purchases retrieved";
+    static final String TOP_PRODUCTS_MESSAGE = "Best-selling products retrieved";
+    static final String SALES_PROJECTION_MESSAGE = "Sales forecast retrieved";
+    static final String ALERTS_MESSAGE = "Alerts retrieved";
     static final int MAX_LIMIT = 50;
 
     private final AnalyticsServiceClient client;

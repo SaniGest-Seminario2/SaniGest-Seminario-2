@@ -83,7 +83,7 @@ class CompanyInvitationTest {
         var e = assertThrows(ServiceException.class, () -> new CompanyInvitation(company, email, CompanyRole.VIEWER,
             HASH, INVITER, CREATED, EXPIRES));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("El correo electrónico es obligatorio", e.getMessage());
+        assertEquals("emailRequired", e.getMessage());
     }
 
     @Test
@@ -100,7 +100,7 @@ class CompanyInvitationTest {
         var e = assertThrows(ServiceException.class, () -> new CompanyInvitation(company, "persona@example.com",
             CompanyRole.OWNER, HASH, INVITER, CREATED, EXPIRES));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("El rol OWNER no puede asignarse mediante invitaciones", e.getMessage());
+        assertEquals("ownerByInvitation", e.getMessage());
     }
 
     @ParameterizedTest
@@ -329,7 +329,7 @@ class CompanyInvitationTest {
         invitation.markAccepted(ACTOR, BEFORE_EXPIRY);
         var e = assertThrows(InvitationStateException.class, () -> invitation.markAccepted(ACTOR, BEFORE_EXPIRY));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("La invitación ya fue aceptada", e.getMessage());
+        assertEquals("The invitation was already accepted", e.getMessage());
         assertFalse(e.getMessage().contains(HASH));
     }
 

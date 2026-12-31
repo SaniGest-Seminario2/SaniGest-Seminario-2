@@ -45,11 +45,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class MovementService {
 
     /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "El movimiento no existe en la empresa";
-    static final String ALREADY_VOIDED = "El movimiento ya está anulado";
-    static final String ONLY_MANUAL = "Solo se puede hacer en un movimiento manual";
-    static final String RECONCILED = "reason: Está conciliado con el banco. Deshaz antes la conciliación";
-    static final String NO_SUPPORT = "El movimiento no tiene soporte";
+    public static final String NOT_FOUND = "The movement does not exist in the company";
+    static final String ALREADY_VOIDED = "The movement is already voided";
+    static final String ONLY_MANUAL = "onlyManualMovement";
+    static final String RECONCILED = "reason: movementReconciled";
+    static final String NO_SUPPORT = "The movement has no document";
     /** The same limit as the other exports (the frontend's {@code CSV_MAX_ROWS}). */
     static final int MAX_EXPORT = 5000;
     /** From most recent to oldest; within a day, the last one recorded first. Stable order. */
@@ -157,7 +157,7 @@ public class MovementService {
         long total = movements.count(filter);
         if (total > MAX_EXPORT) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, String.format(Locale.US,
-                "Hay %,d movimientos y el máximo para exportar es %,d. Acota el período.", total, MAX_EXPORT));
+                "exportTooLarge(total=%,d|max=%,d)", total, MAX_EXPORT));
         }
         return mapper.apply(movements.findAll(filter, NEWEST_FIRST));
     }

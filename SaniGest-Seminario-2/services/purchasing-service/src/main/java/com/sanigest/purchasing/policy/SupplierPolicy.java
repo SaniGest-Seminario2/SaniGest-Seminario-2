@@ -27,14 +27,14 @@ public final class SupplierPolicy {
 
     public static final Set<Integer> CREDIT_TERM_DAYS = Set.of(15, 30, 60, 90);
 
-    static final String TAX_ID_REQUIRED = "taxId: Es obligatorio";
-    static final String CATEGORY_REQUIRED = "category: Es obligatorio";
-    static final String INVALID_TAX_ID = "taxId: Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido";
-    static final String CREDIT_TERM_REQUIRED = "creditTermDays: Es obligatorio cuando la condición de pago es a crédito";
-    static final String CREDIT_TERM_NOT_ALLOWED = "creditTermDays: No aplica cuando la condición de pago es de contado";
-    static final String CREDIT_TERM_INVALID = "creditTermDays: Debe ser 15, 30, 60 o 90 días";
+    static final String TAX_ID_REQUIRED = "taxId: required";
+    static final String CATEGORY_REQUIRED = "category: required";
+    static final String INVALID_TAX_ID = "taxId: invalidTaxId";
+    static final String CREDIT_TERM_REQUIRED = "creditTermDays: requiredCreditTerm";
+    static final String CREDIT_TERM_NOT_ALLOWED = "creditTermDays: creditTermNotAllowed";
+    static final String CREDIT_TERM_INVALID = "creditTermDays: creditTermInvalid";
 
-    static final String CONTACT_REQUIRED = "phone: Con crédito, indica un teléfono o un correo";
+    static final String CONTACT_REQUIRED = "phone: contactRequiredForCredit";
 
     private SupplierPolicy() {}
 

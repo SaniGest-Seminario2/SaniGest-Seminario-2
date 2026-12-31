@@ -72,15 +72,15 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/products")
 public class ProductGatewayController {
 
-    static final String CREATED_MESSAGE = "Artículo registrado correctamente";
-    static final String LISTED_MESSAGE = "Artículos obtenidos";
-    static final String SUMMARY_MESSAGE = "Resumen obtenido";
-    static final String READ_MESSAGE = "Artículo obtenido";
-    static final String MOVEMENTS_MESSAGE = "Movimientos obtenidos";
-    static final String UPDATED_MESSAGE = "Artículo actualizado correctamente";
-    static final String CHECKED_MESSAGE = "Archivo comprobado";
-    static final String IMPORTED_MESSAGE = "Importación completada";
-    static final String ADJUSTED_MESSAGE = "Existencias ajustadas";
+    static final String CREATED_MESSAGE = "Item created";
+    static final String LISTED_MESSAGE = "Items retrieved";
+    static final String SUMMARY_MESSAGE = "Summary retrieved";
+    static final String READ_MESSAGE = "Item retrieved";
+    static final String MOVEMENTS_MESSAGE = "Movements retrieved";
+    static final String UPDATED_MESSAGE = "Item updated";
+    static final String CHECKED_MESSAGE = "File checked";
+    static final String IMPORTED_MESSAGE = "Import completed";
+    static final String ADJUSTED_MESSAGE = "Stock adjusted";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_ADJUSTMENT_LINES = 200;
     static final Set<String> ADJUSTMENT_PROPERTIES = Set.of("warehouseId", "reason", "notes", "lines");
@@ -127,11 +127,11 @@ public class ProductGatewayController {
         var shape = new RequestShape();
         String text = q == null ? "" : q.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("q: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+            shape.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         String exact = code == null ? "" : code.strip();
         if (exact.length() > MAX_CODE_LENGTH) {
-            shape.add("code: No debe superar " + MAX_CODE_LENGTH + " caracteres");
+            shape.add("code: maxCharactersExceeded(max=" + MAX_CODE_LENGTH + ")");
         }
         var request = ListProductsRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -305,7 +305,7 @@ public class ProductGatewayController {
                 .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
                 .addAllLines(adjustmentLines(json, shape));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": Es obligatorio");
+                shape.add(IDEMPOTENCY_KEY + ": required");
             } else {
                 builder.setIdempotencyKey(shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip()));
             }
@@ -412,7 +412,7 @@ public class ProductGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

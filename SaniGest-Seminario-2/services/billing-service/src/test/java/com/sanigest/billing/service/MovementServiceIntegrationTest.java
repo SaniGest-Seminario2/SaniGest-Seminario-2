@@ -220,7 +220,7 @@ class MovementServiceIntegrationTest {
             () -> receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal("50.00"), date,
                 PaymentMethod.CASH, accountId("Caja general"), null, null, second.invoice().getVersion(),
                 UUID.randomUUID(), null, new BigDecimal("0.01")), ACTOR, "Ana", TODAY, "REC-"));
-        assertEquals("itbisWithheld: Supera el ITBIS de la factura que falta por retener: 0.00", error.getMessage());
+        assertEquals("itbisWithheld: itbisOverBilled(amount=0.00)", error.getMessage());
     }
 
     @Test
@@ -564,7 +564,7 @@ class MovementServiceIntegrationTest {
             + "'X-' || n, 'INCOME', '2027-01-01', 'Otros ingresos', 'x', 'CASH', ?, 1, gen_random_uuid(), "
             + "gen_random_uuid(), 'x', now() FROM generate_series(1, 4999) n", accountId("Caja general"));
         var error = assertThrows(ServiceException.class, () -> service.export(all(), List::size));
-        assertEquals("Hay 5,001 movimientos y el máximo para exportar es 5,000. Acota el período.", error.getMessage());
+        assertEquals("exportTooLarge(total=5,001|max=5,000)", error.getMessage());
         assertEquals(5000, service.export(query("", null, MovementType.INCOME, null, null), List::size).intValue());
     }
 

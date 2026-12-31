@@ -87,7 +87,7 @@ public class UserGrpcService
     private static List<UUID> parseIds(List<String> values) {
         if (values.size() > UserProfileService.MAX_IDS) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
-                "userIds: Debe tener entre 1 y " + UserProfileService.MAX_IDS + " elementos");
+                "userIds: itemsBetween(min=1|max=" + UserProfileService.MAX_IDS + ")");
         }
         var ids = new ArrayList<UUID>(values.size());
         for (String value : values) {
@@ -97,7 +97,7 @@ public class UserGrpcService
                 if (!id.toString().equalsIgnoreCase(value)) throw new IllegalArgumentException();
                 ids.add(id);
             } catch (IllegalArgumentException e) {
-                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "userIds: Debe contener UUID válidos");
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "userIds: mustContainUuids");
             }
         }
         return ids;

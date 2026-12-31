@@ -69,7 +69,7 @@ class SaleGatewayControllerTest {
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Ventas obtenidas")
+            .jsonPath("$.message").isEqualTo("Sales retrieved")
             .jsonPath("$.data.items[0].invoiceId").isEqualTo(INVOICE)
             .jsonPath("$.data.items[0].number").isEqualTo("FAC-000001")
             .jsonPath("$.data.items[0].receiptType").isEqualTo("CREDITO_FISCAL")
@@ -123,7 +123,7 @@ class SaleGatewayControllerTest {
         web.get().uri("/companies/10/sales/" + INVOICE).header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
-            .jsonPath("$.message").isEqualTo("Venta obtenida")
+            .jsonPath("$.message").isEqualTo("Sale retrieved")
             .jsonPath("$.data.number").isEqualTo("FAC-000001")
             .jsonPath("$.data.ncf").isEqualTo("B0100000001")
             .jsonPath("$.data.balance").isEqualTo("1624.00");
@@ -132,13 +132,13 @@ class SaleGatewayControllerTest {
 
     @Test
     void mapsServiceErrors() {
-        failWith.set(Status.NOT_FOUND.withDescription("La venta no existe en la empresa"));
+        failWith.set(Status.NOT_FOUND.withDescription("The sale does not exist in the company"));
         web.get().uri("/companies/10/sales/" + INVOICE).header("Authorization", TOKEN).exchange()
             .expectStatus().isNotFound();
         failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permiso"));
         web.get().uri("/companies/10/sales").header("Authorization", TOKEN).exchange()
             .expectStatus().isForbidden();
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("from: Debe ser anterior o igual a to"));
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("from: fromAfterTo"));
         web.get().uri("/companies/10/sales?from=2026-12-31&to=2026-12-01").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
     }

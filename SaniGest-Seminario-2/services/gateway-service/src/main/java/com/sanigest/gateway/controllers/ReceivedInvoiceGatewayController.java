@@ -44,10 +44,10 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/received-invoices")
 public class ReceivedInvoiceGatewayController {
 
-    static final String LISTED_MESSAGE = "Facturas recibidas obtenidas";
-    static final String READ_MESSAGE = "Factura recibida obtenida";
-    static final String RESPONDED_MESSAGE = "Respuesta registrada";
-    static final String SIMULATED_MESSAGE = "Factura recibida";
+    static final String LISTED_MESSAGE = "Received invoices retrieved";
+    static final String READ_MESSAGE = "Received invoice retrieved";
+    static final String RESPONDED_MESSAGE = "Answer recorded";
+    static final String SIMULATED_MESSAGE = "Invoice received";
     static final Set<String> RESPONSE_PROPERTIES = Set.of("decision", "reason");
     static final Set<String> SIMULATION_PROPERTIES = Set.of("supplierId", "kind");
 
@@ -69,7 +69,7 @@ public class ReceivedInvoiceGatewayController {
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
         if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + RequestShape.MAX_QUERY_LENGTH + " caracteres");
+            shape.add("search: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
         }
         var request = ListReceivedInvoicesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -150,7 +150,7 @@ public class ReceivedInvoiceGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

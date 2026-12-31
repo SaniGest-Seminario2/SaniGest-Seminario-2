@@ -40,8 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StockAdjustmentService {
 
-    static final String NOT_TRACKED = "El producto no existe o no controla existencias";
-    static final String PENDING_SALE = "Hay una factura de este producto en proceso; espera unos segundos y vuelve a intentarlo";
+    static final String NOT_TRACKED = "stockNotTracked";
+    static final String PENDING_SALE = "stockPendingSale";
 
     private final JdbcClient jdbc;
     private final ProductRepository products;
@@ -113,8 +113,7 @@ public class StockAdjustmentService {
             if (stock.isEmpty()) {
                 errors.reject(StockAdjustmentPolicy.field(i), NOT_TRACKED);
             } else if (stock.get().compareTo(line.expected()) != 0) {
-                errors.reject(StockAdjustmentPolicy.field(i), "Las existencias cambiaron a "
-                    + stock.get().stripTrailingZeros().toPlainString() + " mientras contabas; vuelve a contar");
+                errors.reject(StockAdjustmentPolicy.field(i), "stockChanged(stock=" + stock.get().stripTrailingZeros().toPlainString() + ")");
             } else if (hasPendingSale(line.productId(), warehouseId, now)) {
                 errors.reject(StockAdjustmentPolicy.field(i), PENDING_SALE);
             }

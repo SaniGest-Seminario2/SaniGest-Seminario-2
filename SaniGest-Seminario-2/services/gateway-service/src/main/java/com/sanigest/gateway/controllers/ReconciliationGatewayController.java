@@ -83,7 +83,7 @@ public class ReconciliationGatewayController {
             .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0)).build();
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         return unary("GetReconciliation", observer -> client.getReconciliation(request, authorization, observer),
-            HttpStatus.OK, "Conciliación obtenida", ReconciliationRestMapper::reconciliation);
+            HttpStatus.OK, "Reconciliation retrieved", ReconciliationRestMapper::reconciliation);
     }
 
     /** The account's unreconciled movements. {@code search} searches number, concept and reference. */
@@ -99,7 +99,7 @@ public class ReconciliationGatewayController {
             @RequestParam(value = "size", required = false) String size) {
         if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
         var shape = new RequestShape();
-        if (text(search).length() > MAX_TEXT) shape.add("search: No debe superar " + MAX_TEXT + " caracteres");
+        if (text(search).length() > MAX_TEXT) shape.add("search: maxCharactersExceeded(max=" + MAX_TEXT + ")");
         var request = ListUnreconciledMovementsRequest.newBuilder().setCompanyId(shape.companyId(companyId))
             .setAccountId(accountId).setFrom(text(from)).setTo(text(to)).setQuery(text(search))
             .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
@@ -107,7 +107,7 @@ public class ReconciliationGatewayController {
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         return unary("ListUnreconciledMovements",
             observer -> client.listUnreconciledMovements(request, authorization, observer),
-            HttpStatus.OK, "Movimientos obtenidos", ReconciliationRestMapper::movements);
+            HttpStatus.OK, "Movements retrieved", ReconciliationRestMapper::movements);
     }
 
     /** A batch of the bank statement, all or nothing. It skips what already exists; with {@code validateOnly} it only checks. */
@@ -126,7 +126,7 @@ public class ReconciliationGatewayController {
                 .build();
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             return unary("ImportStatement", observer -> client.importStatement(request, authorization, observer),
-                HttpStatus.OK, request.getValidateOnly() ? "Estado de cuenta comprobado" : "Estado de cuenta importado",
+                HttpStatus.OK, request.getValidateOnly() ? "Bank statement checked" : "Bank statement imported",
                 (ImportStatementResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
         });
     }
@@ -145,7 +145,7 @@ public class ReconciliationGatewayController {
             .setAccountId(accountId).setFrom(text(from)).setTo(text(to)).build();
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         return unary("DeleteStatementLines", observer -> client.deleteStatementLines(request, authorization, observer),
-            HttpStatus.OK, "Líneas eliminadas", ReconciliationRestMapper::count);
+            HttpStatus.OK, "Lines deleted", ReconciliationRestMapper::count);
     }
 
     /** Reconciles the line with the given movements, which must add up to its amount. 409 if something was already reconciled. */
@@ -163,7 +163,7 @@ public class ReconciliationGatewayController {
                 .setLineId(lineId).addAllMovementIds(shape.requiredTextList(json, "movementIds", MAX_MOVEMENTS)).build();
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             return unary("ReconcileLine", observer -> client.reconcileLine(request, authorization, observer),
-                HttpStatus.OK, "Línea conciliada", ReconciliationRestMapper::line);
+                HttpStatus.OK, "Line reconciled", ReconciliationRestMapper::line);
         });
     }
 
@@ -179,7 +179,7 @@ public class ReconciliationGatewayController {
             .setAccountId(accountId).setLineId(lineId).build();
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         return unary("UndoReconciliation", observer -> client.undoReconciliation(request, authorization, observer),
-            HttpStatus.OK, "Conciliación deshecha", ReconciliationRestMapper::line);
+            HttpStatus.OK, "Reconciliation undone", ReconciliationRestMapper::line);
     }
 
     /** Reconciles all the matches proposed for the period. */
@@ -197,7 +197,7 @@ public class ReconciliationGatewayController {
                 .setAccountId(accountId).setFrom(shape.optionalText(json, "from")).setTo(shape.optionalText(json, "to")).build();
             if (shape.hasProblems()) return Mono.just(shape.badRequest());
             return unary("ReconcileSuggested", observer -> client.reconcileSuggested(request, authorization, observer),
-                HttpStatus.OK, "Coincidencias conciliadas", ReconciliationRestMapper::count);
+                HttpStatus.OK, "Matches reconciled", ReconciliationRestMapper::count);
         });
     }
 
@@ -214,7 +214,7 @@ public class ReconciliationGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

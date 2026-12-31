@@ -68,7 +68,7 @@ class SupplierFacadeTest {
     void importWithAnInvalidRowOrWithoutPermissionNeverPersists() {
         var e = assertThrows(ServiceException.class,
             () -> facade.importAll(10, List.of(cash(10, RNC), cash(10, null)), false, TOKEN));
-        assertEquals("rows[1].taxId: Es obligatorio", e.getMessage());
+        assertEquals("rows[1].taxId: required", e.getMessage());
 
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR));
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))

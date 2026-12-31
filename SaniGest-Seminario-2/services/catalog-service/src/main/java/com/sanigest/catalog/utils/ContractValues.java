@@ -12,12 +12,12 @@ import java.util.regex.Pattern;
 /** Values of the gRPC contract that several mappers read or write: quantities, ids, enums and dates. */
 public final class ContractValues {
 
-    public static final String REQUIRED = "Es obligatorio";
+    public static final String REQUIRED = "required";
     private static final int QUANTITY_DECIMALS = 4;
     /** Up to 12 integer digits, what {@code NUMERIC(16,4)} accepts. The decimals are checked separately. */
     private static final Pattern QUANTITY = Pattern.compile("\\d{1,12}(\\.\\d{1,20})?");
-    private static final String INVALID_QUANTITY = "Debe ser una cantidad válida, mayor o igual que 0";
-    private static final String TOO_MANY_DECIMALS = "Debe tener como máximo " + QUANTITY_DECIMALS + " decimales";
+    private static final String INVALID_QUANTITY = "invalidQuantity";
+    private static final String TOO_MANY_DECIMALS = "maxDecimals(max=" + QUANTITY_DECIMALS + ")";
 
     private ContractValues() {}
 

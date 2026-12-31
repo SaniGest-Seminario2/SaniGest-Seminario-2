@@ -104,7 +104,7 @@ class StockAdjustmentServiceIntegrationTest {
     void rejectsTheWholeCountWhenOneProductMovedMeanwhile() {
         var e = assertThrows(ServiceException.class,
             () -> count(UUID.randomUUID(), line(paper, "50", "40"), line(ink, "4", "2")));
-        assertEquals("lines[1].countedStock: Las existencias cambiaron a 3 mientras contabas; vuelve a contar", e.getMessage());
+        assertEquals("lines[1].countedStock: stockChanged(stock=3)", e.getMessage());
         assertStock(paper, "50");
         assertEquals(0, rows("stock_adjustments"));
         assertEquals("AJU-000001", count(UUID.randomUUID(), line(ink, "3", "2")).number()); // the failed one did not spend a number

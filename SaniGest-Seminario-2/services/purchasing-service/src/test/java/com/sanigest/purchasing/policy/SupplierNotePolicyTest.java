@@ -36,11 +36,11 @@ class SupplierNotePolicyTest {
     void theNcfMustBeOfTheSeriesOfItsKind() {
         for (String ncf : List.of("B0400000001", "E340000000001")) {
             assertEquals("", errors(SupplierNoteKind.CREDIT, ncf, "100", "18", NONE));
-            assertTrue(errors(SupplierNoteKind.DEBIT, ncf, "100", "18", NONE).startsWith("ncf: Debe empezar con "));
+            assertTrue(errors(SupplierNoteKind.DEBIT, ncf, "100", "18", NONE).startsWith("ncf: ncfPrefix("));
         }
         assertEquals("", errors(SupplierNoteKind.DEBIT, "B0300000001", "100", "18", NONE));
         assertTrue(errors(SupplierNoteKind.CREDIT, "B0100000001", "100", "18", NONE).startsWith("ncf: "));
-        assertTrue(errors(SupplierNoteKind.CREDIT, "B04", "100", "18", NONE).startsWith("ncf: Formato"));
+        assertTrue(errors(SupplierNoteKind.CREDIT, "B04", "100", "18", NONE).startsWith("ncf: invalid"));
     }
 
     @Test

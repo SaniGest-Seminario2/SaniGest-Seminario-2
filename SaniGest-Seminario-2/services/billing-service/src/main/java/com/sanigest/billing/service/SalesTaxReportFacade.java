@@ -26,10 +26,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class SalesTaxReportFacade {
 
-    static final String FUTURE_MONTH = "month: No puede ser un mes futuro";
-    static final String WITHOUT_TAX_ID = "month: La empresa no tiene un RNC o cédula válido en su configuración";
-    static final String WITHOUT_ROWS = "month: No hay registros que enviar en el archivo";
-    static final String TOO_MANY_ROWS = "month: La DGII admite hasta %d registros por envío";
+    static final String FUTURE_MONTH = "month: futureMonth";
+    static final String WITHOUT_TAX_ID = "month: companyWithoutTaxId";
+    static final String WITHOUT_ROWS = "month: reportWithoutRows";
+    static final String TOO_MANY_ROWS = "month: reportTooManyRows(max=%d)";
     private static final Set<String> READ = names(BillingPermission.REPORTS_READ, BillingPermission.INVOICES_READ,
         BillingPermission.PAYMENTS_READ);
     private static final Set<String> EXPORT = names(BillingPermission.REPORTS_READ, BillingPermission.INVOICES_READ,

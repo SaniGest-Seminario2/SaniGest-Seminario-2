@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReceivedInvoiceFacade {
 
-    static final String NOT_SIMULATED = "La simulación no está disponible";
+    static final String NOT_SIMULATED = "The simulation is not available";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;

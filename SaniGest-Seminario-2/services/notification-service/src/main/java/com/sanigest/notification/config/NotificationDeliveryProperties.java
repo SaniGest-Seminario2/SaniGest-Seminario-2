@@ -101,7 +101,7 @@ public record NotificationDeliveryProperties(
 
     private static void range(int value, int min, int max, String name) {
         if (value < min || value > max) {
-            throw invalid(name + " must be between " + min + " y " + max);
+            throw invalid(name + " must be between " + min + " and " + max);
         }
     }
 

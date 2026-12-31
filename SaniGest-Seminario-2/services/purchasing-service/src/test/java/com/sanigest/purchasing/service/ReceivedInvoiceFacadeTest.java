@@ -68,10 +68,10 @@ class ReceivedInvoiceFacadeTest {
     void aRejectionNeedsAReasonAndAnApprovalDoesNotAdmitIt() {
         assertNull(rejection(ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_APPROVED, " "));
         assertEquals("Duplicada", rejection(ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_REJECTED, " Duplicada "));
-        assertInvalid("reason: Es obligatorio al rechazar", ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_REJECTED, "");
-        assertInvalid("reason: Debe tener como máximo 250 caracteres",
+        assertInvalid("reason: requiredWhenRejecting", ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_REJECTED, "");
+        assertInvalid("reason: maxCharacters(max=250)",
             ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_REJECTED, "x".repeat(251));
-        assertInvalid("reason: Solo se admite al rechazar", ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_APPROVED, "x");
+        assertInvalid("reason: reasonOnlyWhenRejecting", ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_APPROVED, "x");
         assertInvalid("decision: Valores: APPROVED, REJECTED", ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_PENDING, "");
         assertInvalid("decision: Valores: APPROVED, REJECTED", ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_UNSPECIFIED, "");
     }

@@ -29,14 +29,14 @@ public final class InvoicePolicy {
     public static final BigDecimal MAX_AMOUNT = new BigDecimal("1000000000000000");
     static final BigDecimal HUNDRED = new BigDecimal("100");
 
-    static final String REQUIRED = "Es obligatorio";
-    static final String DUE_DATE_CASH = "Solo aplica con pago a crédito";
-    static final String ONLY_CASH = "Solo se admite con pago de contado";
-    static final String ITBIS_RATE = "Debe ser 18, 16 o 0";
-    static final String TAXES_WITHOUT_NET = "Solo se admiten si la factura tiene un importe mayor que 0";
-    static final String TOTAL_TOO_LARGE = "El total excede el máximo permitido";
-    static final String SPECIAL_REGIME_RATE = "Con el comprobante de regímenes especiales no se cobra ITBIS: debe ser 0";
-    static final String EXEMPT_RATE = "Una línea exenta debe tener tasa 0";
+    static final String REQUIRED = "required";
+    static final String DUE_DATE_CASH = "onlyWithCredit";
+    static final String ONLY_CASH = "onlyWithCash";
+    static final String ITBIS_RATE = "itbisRate";
+    static final String TAXES_WITHOUT_NET = "taxesWithoutNet";
+    static final String TOTAL_TOO_LARGE = "totalOverMaximum";
+    static final String SPECIAL_REGIME_RATE = "specialRegimeRate";
+    static final String EXEMPT_RATE = "exemptLineRate";
 
     private InvoicePolicy() {}
 
@@ -51,7 +51,7 @@ public final class InvoicePolicy {
         if (c.paymentCondition() == PaymentCondition.CREDIT) {
             required(c.dueDate(), "dueDate", errors);
             if (c.dueDate() != null && c.issueDate() != null && c.dueDate().isBefore(c.issueDate())) {
-                errors.reject("dueDate", "Debe ser igual o posterior a issueDate");
+                errors.reject("dueDate", "dueBeforeIssue");
             }
         } else if (c.paymentCondition() == PaymentCondition.CASH && c.dueDate() != null) {
             errors.reject("dueDate", DUE_DATE_CASH);
@@ -86,7 +86,7 @@ public final class InvoicePolicy {
 
     static void notes(String notes, ValidationErrors errors) {
         if (notes != null && notes.length() > MAX_NOTES) {
-            errors.reject("notes", "Debe tener como máximo " + MAX_NOTES + " caracteres");
+            errors.reject("notes", "maxCharacters(max=" + MAX_NOTES + ")");
         }
     }
 
@@ -100,7 +100,7 @@ public final class InvoicePolicy {
             return;
         }
         if (payment.reference() != null && payment.reference().length() > PaymentPolicy.MAX_REFERENCE) {
-            errors.reject("paymentReference", "Debe tener como máximo " + PaymentPolicy.MAX_REFERENCE + " caracteres");
+            errors.reject("paymentReference", "maxCharacters(max=" + PaymentPolicy.MAX_REFERENCE + ")");
         }
         if (c.paymentCondition() == PaymentCondition.CASH && c.status() == InvoiceStatus.ISSUED) {
             required(payment.method(), "paymentMethod", errors);
@@ -114,7 +114,7 @@ public final class InvoicePolicy {
     /** @return the sum of the lines; {@code null} if any is not valid */
     static InvoiceCalculator.Amounts lines(List<InvoiceLineCommand> lines, ValidationErrors errors) {
         if (lines.isEmpty() || lines.size() > MAX_LINES) {
-            errors.reject("lines", "Debe tener entre 1 y " + MAX_LINES + " líneas");
+            errors.reject("lines", "linesBetween(min=1|max=" + MAX_LINES + ")");
             return null;
         }
         var amounts = new ArrayList<InvoiceCalculator.Amounts>();
@@ -135,7 +135,7 @@ public final class InvoicePolicy {
                     line.itbisRate());
                 if (lineAmounts.total().compareTo(MAX_AMOUNT) >= 0
                         || lineAmounts.subtotal().compareTo(MAX_AMOUNT) >= 0) {
-                    errors.reject(path + "total", "El importe excede el máximo permitido");
+                    errors.reject(path + "total", "amountOverMaximum");
                 } else {
                     amounts.add(lineAmounts);
                 }
@@ -152,28 +152,28 @@ public final class InvoicePolicy {
 
     static boolean positive(BigDecimal value, String field, ValidationErrors errors) {
         if (value == null) return required(null, field, errors);
-        if (value.signum() <= 0) return reject(field, "Debe ser mayor que 0", errors);
+        if (value.signum() <= 0) return reject(field, "greaterThan(min=0)", errors);
         if (value.stripTrailingZeros().scale() > MAX_QUANTITY_DECIMALS) {
-            return reject(field, "Debe tener como máximo " + MAX_QUANTITY_DECIMALS + " decimales", errors);
+            return reject(field, "maxDecimals(max=" + MAX_QUANTITY_DECIMALS + ")", errors);
         }
-        if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "Excede el máximo permitido", errors);
+        if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "overMaximum", errors);
         return true;
     }
 
     private static boolean money(BigDecimal value, String field, ValidationErrors errors) {
         if (value == null) return required(null, field, errors);
-        if (value.signum() < 0) return reject(field, "No puede ser negativo", errors);
-        if (value.stripTrailingZeros().scale() > 2) return reject(field, "Debe tener como máximo 2 decimales", errors);
-        if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "Excede el máximo permitido", errors);
+        if (value.signum() < 0) return reject(field, "notNegative", errors);
+        if (value.stripTrailingZeros().scale() > 2) return reject(field, "maxDecimals(max=2)", errors);
+        if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "overMaximum", errors);
         return true;
     }
 
     private static boolean percent(BigDecimal value, String field, ValidationErrors errors) {
         if (value == null) return required(null, field, errors);
         if (value.signum() < 0 || value.compareTo(HUNDRED) > 0) {
-            return reject(field, "Debe estar entre 0 y 100", errors);
+            return reject(field, "between(min=0|max=100)", errors);
         }
-        if (value.stripTrailingZeros().scale() > 2) return reject(field, "Debe tener como máximo 2 decimales", errors);
+        if (value.stripTrailingZeros().scale() > 2) return reject(field, "maxDecimals(max=2)", errors);
         return true;
     }
 

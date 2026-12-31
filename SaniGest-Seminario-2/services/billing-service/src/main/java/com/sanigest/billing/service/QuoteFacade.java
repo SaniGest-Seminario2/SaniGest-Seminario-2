@@ -33,8 +33,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class QuoteFacade {
 
-    static final String PAST_DATE = "No puede ser anterior a hoy";
-    static final String DUPLICATE_SUBMISSION = "La cotización ya se está registrando; recarga el listado";
+    static final String PAST_DATE = "dateInPast";
+    static final String DUPLICATE_SUBMISSION = "The quote is already being recorded";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;

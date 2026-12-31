@@ -88,15 +88,15 @@ public class ReceivableGrpcMapper {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
         if (request.getPage() < 0 || request.getPage() > MAX_PAGE) {
-            errors.reject("page", "Debe estar entre 0 y " + MAX_PAGE);
+            errors.reject("page", "between(min=0|max=" + MAX_PAGE + ")");
         }
         int size = request.getSize() == 0 ? DEFAULT_SIZE : request.getSize();
-        if (size < 1 || size > MAX_SIZE) errors.reject("size", "Debe estar entre 1 y " + MAX_SIZE);
+        if (size < 1 || size > MAX_SIZE) errors.reject("size", "between(min=1|max=" + MAX_SIZE + ")");
         String text = request.getQuery().strip();
-        if (text.length() > MAX_TEXT) errors.reject("query", "Debe tener como máximo " + MAX_TEXT + " caracteres");
+        if (text.length() > MAX_TEXT) errors.reject("query", "maxCharacters(max=" + MAX_TEXT + ")");
         LocalDate from = date(request.getFrom(), "from", errors);
         LocalDate to = date(request.getTo(), "to", errors);
-        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "Debe ser anterior o igual a to");
+        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "fromAfterTo");
         UUID customerId = uuid(request.getCustomerId(), "customerId", errors);
         var query = new ReceivableQuery(request.getCompanyId(), request.getPage(), size, text,
             toDomain(ReceivableStatusFilter.class, request.getStatus(), STATUS_FILTER, null, "status", errors),
@@ -114,13 +114,13 @@ public class ReceivableGrpcMapper {
         var errors = new ValidationErrors();
         int count = request.getCustomerIdsCount();
         if (count < 1 || count > MAX_SIZE) {
-            errors.reject("customerIds", "Debe tener entre 1 y " + MAX_SIZE + " elementos");
+            errors.reject("customerIds", "itemsBetween(min=1|max=" + MAX_SIZE + ")");
             throwIfInvalid(errors);
         }
         var ids = new ArrayList<UUID>();
         for (String value : request.getCustomerIdsList()) {
             UUID id = uuid(value, "customerIds", errors);
-            if (id == null && !errors.hasErrors()) errors.reject("customerIds", "Debe ser un UUID válido");
+            if (id == null && !errors.hasErrors()) errors.reject("customerIds", "invalidUuid");
             if (errors.hasErrors()) break;
             ids.add(id);
         }

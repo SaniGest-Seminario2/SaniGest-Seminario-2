@@ -103,17 +103,17 @@ class CompanyManagementGatewayControllersTest {
             .exchange()
             .expectStatus().isUnauthorized()
             .expectHeader().exists(CorrelationId.HTTP_HEADER)
-            .expectBody().jsonPath("$.success").isEqualTo(false).jsonPath("$.message").isEqualTo("Se requiere autenticación");
+            .expectBody().jsonPath("$.success").isEqualTo(false).jsonPath("$.message").isEqualTo("Authentication required");
         assertTrue(received.isEmpty());
     }
 
     @Test
     void pathIdentifiersAreValidatedWithoutCallingTheService() {
         get("/companies/abc/members/me").expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("companyId: Debe ser un identificador positivo");
+            .expectBody().jsonPath("$.data").isEqualTo("companyId: Must be a positive ID");
         get("/companies/0/members/not-a-uuid").expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data")
-            .isEqualTo("companyId: Debe ser un identificador positivo; userId: Debe ser un UUID válido");
+            .isEqualTo("companyId: Must be a positive ID; userId: Must be a valid UUID");
         post("/companies/10/invitations/123/revoke").expectStatus().isBadRequest();
         assertTrue(received.isEmpty());
     }
@@ -172,7 +172,7 @@ class CompanyManagementGatewayControllersTest {
                 Map.of("permissions", List.of(1)), Map.of("permissions", List.of("A"), "role", "OWNER"))) {
             web.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
                 .contentType(MediaType.APPLICATION_JSON).bodyValue(body)
-                .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.message").isEqualTo("Error de validación");
+                .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.message").isEqualTo("Validation error");
         }
         web.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue("[1,2]")
@@ -196,7 +196,7 @@ class CompanyManagementGatewayControllersTest {
         web.post().uri("/companies/10/transfer-ownership").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("newOwnerUserId", USER.toUpperCase()))
             .exchange().expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Propiedad transferida")
+            .jsonPath("$.message").isEqualTo("Ownership transferred")
             .jsonPath("$.data.previousOwner.role").isEqualTo("CASHIER")
             .jsonPath("$.data.newOwner.userId").isEqualTo(USER);
         assertEquals(USER, ((TransferOwnershipRequest) received.get(0)).getNewOwnerUserId(), "Canonical UUID");
@@ -204,11 +204,11 @@ class CompanyManagementGatewayControllersTest {
         web.post().uri("/companies/10/transfer-ownership").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("newOwnerUserId", "x", "extra", 1))
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data")
-            .isEqualTo("newOwnerUserId: Debe ser un UUID válido; extra: campo no permitido");
+            .isEqualTo("newOwnerUserId: Must be a valid UUID; extra: Field not allowed");
         web.post().uri("/companies/10/transfer-ownership").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of())
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data")
-            .isEqualTo("newOwnerUserId: Es obligatorio");
+            .isEqualTo("newOwnerUserId: Required");
         assertEquals(1, received.size());
     }
 
@@ -243,7 +243,7 @@ class CompanyManagementGatewayControllersTest {
     @Test
     void listMembersRejectsTooLongSearchText() {
         get("/companies/10/members?q=" + "x".repeat(101)).expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("q: No debe superar 100 caracteres");
+            .expectBody().jsonPath("$.data").isEqualTo("q: Must be 100 characters or fewer");
         assertTrue(received.isEmpty());
     }
 
@@ -251,9 +251,7 @@ class CompanyManagementGatewayControllersTest {
     void listMembersRejectsInvalidParametersTogether() {
         get("/companies/10/members?page=-1&size=101&status=active&role=GOD").expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo(
-                "page: Debe ser un entero entre 0 y 10000; size: Debe ser un entero entre 1 y 100; "
-                + "status: Valor no permitido. Valores: ACTIVE, SUSPENDED, INACTIVE; "
-                + "role: Valor no permitido. Valores: OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER");
+                "page: Must be a whole number between 0 and 10000; size: Must be a whole number between 1 and 100; status: Value not allowed. Values: ACTIVE, SUSPENDED, INACTIVE; role: Value not allowed. Values: OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER");
         assertTrue(received.isEmpty());
     }
 
@@ -261,11 +259,11 @@ class CompanyManagementGatewayControllersTest {
     void memberActionsCallTheirRpc() {
         get("/companies/10/members/" + USER).expectStatus().isOk();
         post("/companies/10/members/" + USER + "/suspend").expectStatus().isOk()
-            .expectBody().jsonPath("$.message").isEqualTo("Miembro suspendido");
+            .expectBody().jsonPath("$.message").isEqualTo("Member suspended");
         post("/companies/10/members/" + USER + "/reactivate").expectStatus().isOk()
-            .expectBody().jsonPath("$.message").isEqualTo("Miembro reactivado");
+            .expectBody().jsonPath("$.message").isEqualTo("Member reactivated");
         web.delete().uri("/companies/10/members/" + USER).header("Authorization", TOKEN).exchange()
-            .expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Miembro dado de baja");
+            .expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Member removed");
 
         assertEquals(List.of("GetMemberRequest", "suspend", "reactivate", "remove"), calls);
     }
@@ -274,7 +272,7 @@ class CompanyManagementGatewayControllersTest {
     void updateRoleValidatesTheBody() {
         web.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("role", "BILLER"))
-            .exchange().expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Rol actualizado");
+            .exchange().expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Role updated");
         var request = (UpdateMemberRoleRequest) received.get(0);
         assertEquals(CompanyRole.COMPANY_ROLE_BILLER, request.getRole());
         assertEquals(USER, request.getUserId());
@@ -282,11 +280,10 @@ class CompanyManagementGatewayControllersTest {
         web.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("role", "biller", "status", "ACTIVE"))
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
-                "role: Valor no permitido. Valores: OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER; "
-                + "status: campo no permitido");
+                "role: Value not allowed. Values: OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER; status: Field not allowed");
         web.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("role", 3))
-            .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("role: Debe ser texto");
+            .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("role: Must be text");
         assertEquals(1, received.size());
     }
 
@@ -307,9 +304,9 @@ class CompanyManagementGatewayControllersTest {
 
         get("/companies/10/invitations/" + INVITATION).expectStatus().isOk();
         post("/companies/10/invitations/" + INVITATION + "/revoke").expectStatus().isOk()
-            .expectBody().jsonPath("$.message").isEqualTo("Invitación revocada");
+            .expectBody().jsonPath("$.message").isEqualTo("Invitation revoked");
         post("/companies/10/invitations/" + INVITATION + "/resend").expectStatus().isAccepted()
-            .expectBody().jsonPath("$.message").isEqualTo("Invitación reenviada");
+            .expectBody().jsonPath("$.message").isEqualTo("Invitation resent");
 
         get("/companies/10/invitations?sort=name,asc").expectStatus().isBadRequest();
         assertEquals(4, received.size());
@@ -335,7 +332,7 @@ class CompanyManagementGatewayControllersTest {
         post("/invitations/" + INVITATION + "/decline").expectStatus().isOk()
             .expectBody()
             .jsonPath("$.success").isEqualTo(true)
-            .jsonPath("$.message").isEqualTo("Invitación rechazada")
+            .jsonPath("$.message").isEqualTo("Invitation declined")
             .jsonPath("$.data.invitationId").isEqualTo(INVITATION)
             .jsonPath("$.data.companyId").isEqualTo(10)
             .jsonPath("$.data.status").isEqualTo("DECLINED")
@@ -349,12 +346,12 @@ class CompanyManagementGatewayControllersTest {
     @Test
     void declineValidatesTheInvitationIdAndMapsServiceErrors() {
         post("/invitations/no-es-uuid/decline").expectStatus().isBadRequest()
-            .expectBody().jsonPath("$.data").isEqualTo("invitationId: Debe ser un UUID válido");
+            .expectBody().jsonPath("$.data").isEqualTo("invitationId: Must be a valid UUID");
         assertTrue(received.isEmpty());
 
-        failWith.set(Status.PERMISSION_DENIED.withDescription("La invitación no es válida o no corresponde a tu cuenta"));
+        failWith.set(Status.PERMISSION_DENIED.withDescription("The invitation is not valid or belongs to another account"));
         post("/invitations/" + INVITATION + "/decline").expectStatus().isForbidden();
-        failWith.set(Status.INVALID_ARGUMENT.withDescription("La invitación ya fue aceptada"));
+        failWith.set(Status.INVALID_ARGUMENT.withDescription("The invitation was already accepted"));
         post("/invitations/" + INVITATION + "/decline").expectStatus().isBadRequest();
     }
 

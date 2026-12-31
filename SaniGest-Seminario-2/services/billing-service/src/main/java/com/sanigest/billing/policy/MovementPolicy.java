@@ -32,8 +32,8 @@ public final class MovementPolicy {
             "Pago de impuestos", "Otros egresos"),
         MovementType.INTERNAL_TRANSFER, List.of());
 
-    static final String NOT_APPLICABLE = "No aplica a este tipo";
-    static final String SAME_ACCOUNT = "Selecciona una cuenta diferente.";
+    static final String NOT_APPLICABLE = "notApplicableToType";
+    static final String SAME_ACCOUNT = "sameAccount";
     private static final String REQUIRED = PaymentPolicy.REQUIRED;
 
     private MovementPolicy() {}
@@ -50,7 +50,7 @@ public final class MovementPolicy {
         if (c.amount() == null) errors.reject("amount", REQUIRED);
         else if (c.amount().stripTrailingZeros().scale() > 2) errors.reject("amount", PaymentPolicy.AMOUNT_DECIMALS);
         else if (c.amount().signum() <= 0) errors.reject("amount", PaymentPolicy.AMOUNT_POSITIVE);
-        else if (c.amount().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject("amount", "Excede el máximo permitido");
+        else if (c.amount().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject("amount", "overMaximum");
 
         maxLength("party", c.party(), MAX_PARTY, errors);
         maxLength("reference", c.reference(), PaymentPolicy.MAX_REFERENCE, errors);
@@ -73,8 +73,8 @@ public final class MovementPolicy {
     public static void validate(StartingBalanceCommand c, ValidationErrors errors) {
         if (c.amount() == null) errors.reject("amount", REQUIRED);
         else if (c.amount().stripTrailingZeros().scale() > 2) errors.reject("amount", PaymentPolicy.AMOUNT_DECIMALS);
-        else if (c.amount().signum() < 0) errors.reject("amount", "No puede ser negativo");
-        else if (c.amount().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject("amount", "Excede el máximo permitido");
+        else if (c.amount().signum() < 0) errors.reject("amount", "notNegative");
+        else if (c.amount().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject("amount", "overMaximum");
         if (c.date() == null) errors.reject("date", REQUIRED);
     }
 
@@ -90,7 +90,7 @@ public final class MovementPolicy {
         if (c.destinationAccountId() != null) errors.reject("destinationAccount", NOT_APPLICABLE);
         if (c.category() == null) errors.reject("category", REQUIRED);
         else if (!CATEGORIES.get(c.type()).contains(c.category())) {
-            errors.reject("category", "Valor no permitido. Valores: " + String.join(", ", CATEGORIES.get(c.type())));
+            errors.reject("category", "valueNotAllowedList(values=" + String.join(", ", CATEGORIES.get(c.type())) + ")");
         }
         if (c.method() == null) errors.reject("method", REQUIRED);
         else if (c.method().requiresReference() && c.reference() == null) {
@@ -99,6 +99,6 @@ public final class MovementPolicy {
     }
 
     private static void maxLength(String field, String value, int max, ValidationErrors errors) {
-        if (value != null && value.length() > max) errors.reject(field, "Debe tener como máximo " + max + " caracteres");
+        if (value != null && value.length() > max) errors.reject(field, "maxCharacters(max=" + max + ")");
     }
 }

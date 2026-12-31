@@ -31,7 +31,7 @@ public record ServiceAuthenticationProperties(String audience, String requiredSc
             throw new IllegalArgumentException("sanigest.security.service-auth.callers cannot be empty");
         }
         if (callers.stream().map(Caller::clientId).distinct().count() != callers.size()) {
-            throw new IllegalArgumentException("sanigest.security.service-auth.callers tiene clientes repetidos");
+            throw new IllegalArgumentException("sanigest.security.service-auth.callers has repeated clients");
         }
     }
 

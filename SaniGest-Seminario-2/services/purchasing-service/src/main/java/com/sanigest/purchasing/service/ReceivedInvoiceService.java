@@ -41,11 +41,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ReceivedInvoiceService {
 
-    public static final String NOT_FOUND = "La factura recibida no existe en la empresa";
-    static final String ALREADY_ANSWERED = "La factura ya fue respondida";
-    static final String HAS_PURCHASE = "decision: Ya está registrada como %s: no se puede rechazar";
-    static final String SUPPLIER_NOT_FOUND = "supplierId: El proveedor no existe en la empresa";
-    static final String SUPPLIER_WITHOUT_TAX_ID = "supplierId: El proveedor no tiene RNC ni cédula";
+    public static final String NOT_FOUND = "The received invoice does not exist in the company";
+    static final String ALREADY_ANSWERED = "The invoice was already answered";
+    static final String HAS_PURCHASE = "decision: receivedInvoiceRecorded(number=%s)";
+    static final String SUPPLIER_NOT_FOUND = "supplierId: supplierNotFound";
+    static final String SUPPLIER_WITHOUT_TAX_ID = "supplierId: supplierWithoutTaxId";
     /** More than the maximum time of a send. */
     private static final Duration LEASE = Duration.ofMinutes(2);
     private static final Duration RETRY = Duration.ofMinutes(1);

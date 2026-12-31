@@ -59,7 +59,7 @@ public final class RequestShape {
             return null;
         }
         if (!(value instanceof Map<?, ?> map)) {
-            problems.add(prefix + field + ": Debe ser un objeto");
+            problems.add(prefix + field + ": mustBeObject");
             return null;
         }
         return (Map<String, Object>) map;
@@ -76,7 +76,7 @@ public final class RequestShape {
             return List.of();
         }
         if (!(value instanceof List<?> list) || list.size() > max) {
-            problems.add(prefix + field + ": Debe ser una lista de como máximo " + max + " elementos");
+            problems.add(prefix + field + ": listUpTo(max=" + max + ")");
             return List.of();
         }
         var result = new ArrayList<Map<String, Object>>();
@@ -84,7 +84,7 @@ public final class RequestShape {
             if (list.get(i) instanceof Map<?, ?> item) {
                 result.add((Map<String, Object>) item);
             } else {
-                problems.add(prefix + field + "[" + i + "]: Debe ser un objeto");
+                problems.add(prefix + field + "[" + i + "]: mustBeObject");
                 result.add(null);
             }
         }
@@ -100,7 +100,7 @@ public final class RequestShape {
         onlyAllowed(json, Set.of("rows", "validateOnly"));
         var rows = objectList(json, "rows", max);
         if (rows.isEmpty() && problems.isEmpty()) {
-            problems.add(prefix + "rows: Es obligatorio");
+            problems.add(prefix + "rows: required");
         }
         var result = new ArrayList<T>();
         for (int i = 0; i < rows.size(); i++) {
@@ -121,7 +121,7 @@ public final class RequestShape {
         } catch (NumberFormatException ignored) {
             // reported below
         }
-        problems.add("companyId: Debe ser un identificador positivo");
+        problems.add("companyId: positiveId");
         return 0;
     }
 
@@ -136,7 +136,7 @@ public final class RequestShape {
                 // reported below
             }
         }
-        problems.add(prefix + field + ": Debe ser un UUID válido");
+        problems.add(prefix + field + ": invalidUuid");
         return "";
     }
 
@@ -153,7 +153,7 @@ public final class RequestShape {
         } catch (NumberFormatException ignored) {
             // reported below
         }
-        problems.add(prefix + field + ": Debe ser un entero entre " + min + " y " + max);
+        problems.add(prefix + field + ": integerBetween(min=" + min + "|max=" + max + ")");
         return fallback;
     }
 
@@ -164,7 +164,7 @@ public final class RequestShape {
         }
         E parsed = parser.apply(value.strip());
         if (parsed == null) {
-            problems.add(prefix + field + ": Valor no permitido. Valores: " + allowed);
+            problems.add(prefix + field + ": valueNotAllowedList(values=" + allowed + ")");
             return fallback;
         }
         return parsed;
@@ -181,15 +181,15 @@ public final class RequestShape {
     public String requiredText(Map<String, Object> json, String field) {
         Object value = json.get(field);
         if (value == null) {
-            problems.add(prefix + field + ": Es obligatorio");
+            problems.add(prefix + field + ": required");
             return null;
         }
         if (!(value instanceof String text)) {
-            problems.add(prefix + field + ": Debe ser texto");
+            problems.add(prefix + field + ": mustBeText");
             return null;
         }
         if (text.isBlank()) {
-            problems.add(prefix + field + ": Es obligatorio");
+            problems.add(prefix + field + ": required");
             return null;
         }
         return text.strip();
@@ -200,7 +200,7 @@ public final class RequestShape {
         if (json.get(field) instanceof String text && !text.isEmpty()) {
             return text;
         }
-        problems.add(prefix + field + ": Es obligatorio");
+        problems.add(prefix + field + ": required");
         return "";
     }
 
@@ -211,7 +211,7 @@ public final class RequestShape {
             return "";
         }
         if (!(value instanceof String text)) {
-            problems.add(prefix + field + ": Debe ser texto");
+            problems.add(prefix + field + ": mustBeText");
             return "";
         }
         return text.strip();
@@ -242,7 +242,7 @@ public final class RequestShape {
                 && ((Number) value).longValue() == ((Number) value).intValue()) {
             return ((Number) value).intValue();
         }
-        problems.add(prefix + field + ": Debe ser un número entero");
+        problems.add(prefix + field + ": mustBeInteger");
         return 0;
     }
 
@@ -252,7 +252,7 @@ public final class RequestShape {
         if (value instanceof Integer || value instanceof Long) {
             return ((Number) value).longValue();
         }
-        problems.add(prefix + field + (value == null ? ": Es obligatorio" : ": Debe ser un número entero"));
+        problems.add(prefix + field + (value == null ? ": required" : ": mustBeInteger"));
         return 0;
     }
 
@@ -262,7 +262,7 @@ public final class RequestShape {
         if (value instanceof Boolean flag) {
             return flag;
         }
-        problems.add(prefix + field + (value == null ? ": Es obligatorio" : ": Debe ser verdadero o falso"));
+        problems.add(prefix + field + (value == null ? ": required" : ": mustBeBoolean"));
         return false;
     }
 
@@ -275,7 +275,7 @@ public final class RequestShape {
         if (value instanceof Boolean flag) {
             return flag;
         }
-        problems.add(prefix + field + ": Debe ser verdadero o falso");
+        problems.add(prefix + field + ": mustBeBoolean");
         return false;
     }
 
@@ -283,13 +283,13 @@ public final class RequestShape {
     public List<String> requiredTextList(Map<String, Object> json, String field, int max) {
         Object value = json.get(field);
         if (!(value instanceof List<?> list) || list.isEmpty() || list.size() > max) {
-            problems.add(prefix + field + ": Debe ser una lista de entre 1 y " + max + " elementos");
+            problems.add(prefix + field + ": listBetween(min=1|max=" + max + ")");
             return List.of();
         }
         var result = new ArrayList<String>();
         for (Object item : list) {
             if (!(item instanceof String text) || text.isBlank()) {
-                problems.add(prefix + field + ": Cada elemento debe ser texto no vacío");
+                problems.add(prefix + field + ": itemsMustNotBeEmpty");
                 return List.of();
             }
             result.add(text.strip());
@@ -303,7 +303,7 @@ public final class RequestShape {
             .filter(name -> !allowed.contains(name))
             .sorted()
             .map(name -> prefix + (name.length() <= MAX_FIELD_NAME ? name : name.substring(0, MAX_FIELD_NAME) + "…")
-                + ": campo no permitido")
+                + ": fieldNotAllowed")
             .forEach(problems::add);
     }
 
@@ -332,7 +332,7 @@ public final class RequestShape {
     }
 
     public static ResponseEntity<ApiResponse<?>> invalidBody() {
-        return GatewayGrpcCalls.validation("body: El cuerpo de la solicitud debe ser un objeto JSON válido");
+        return GatewayGrpcCalls.validation("body: invalidBody");
     }
 
     public static boolean missing(String authorization) {

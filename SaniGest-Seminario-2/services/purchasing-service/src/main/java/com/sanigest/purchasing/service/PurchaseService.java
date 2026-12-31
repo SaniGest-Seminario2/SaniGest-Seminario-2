@@ -47,12 +47,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class PurchaseService {
 
     /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "El registro no existe en la empresa";
-    static final String VERSION_CONFLICT = "El registro fue modificado por otro usuario; recárgalo antes de guardar";
-    static final String ALREADY_REGISTERED = "El registro ya fue registrado y no se puede editar";
-    static final String NCF_REPEATED = "ncf: Ya está registrado con este proveedor en %s";
-    static final String SUPPLIER_NOT_FOUND = "supplierId: El proveedor no existe en la empresa";
-    static final String SUPPLIER_INACTIVE = "supplierId: El proveedor está inactivo";
+    public static final String NOT_FOUND = "The record does not exist in the company";
+    static final String VERSION_CONFLICT = "The record was changed by another user";
+    static final String ALREADY_REGISTERED = "The record is already registered and cannot be edited";
+    static final String NCF_REPEATED = "ncf: ncfRepeated(number=%s)";
+    static final String SUPPLIER_NOT_FOUND = "supplierId: supplierNotFound";
+    static final String SUPPLIER_INACTIVE = "supplierId: supplierInactive";
 
     private final PurchaseRepository repository;
     private final SupplierRepository suppliers;

@@ -69,7 +69,7 @@ class TaxReportGatewayControllerTest {
     @Test
     void theReportIsTranslatedAndMissingDataIsNull() {
         get("?month=2026-11").expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Formato 606 obtenido")
+            .jsonPath("$.message").isEqualTo("Form 606 retrieved")
             .jsonPath("$.data.taxId").isEqualTo("401007551")
             .jsonPath("$.data.rows[0].kind").isEqualTo("WITHHOLDING")
             .jsonPath("$.data.rows[0].taxId").isEmpty()
@@ -96,16 +96,16 @@ class TaxReportGatewayControllerTest {
 
     @Test
     void theMonthAndTheTokenAreRequired() {
-        get("").expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("month: Es obligatorio");
+        get("").expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("month: Required");
         web.get().uri("/companies/10/reports/606/file?month=2026-11").exchange().expectStatus().isUnauthorized();
         assertTrue(requests.isEmpty());
     }
 
     @Test
     void theErrorsOfTheServiceArePropagated() {
-        fails.set(Status.INVALID_ARGUMENT.withDescription("month: No puede ser un mes futuro"));
+        fails.set(Status.INVALID_ARGUMENT.withDescription("month: futureMonth"));
         get("?month=2030-01").expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("month: No puede ser un mes futuro");
+            .jsonPath("$.data").isEqualTo("month: Can’t be a future month");
         fails.set(Status.PERMISSION_DENIED.withDescription("x"));
         get("/file?month=2026-11").expectStatus().isForbidden();
     }

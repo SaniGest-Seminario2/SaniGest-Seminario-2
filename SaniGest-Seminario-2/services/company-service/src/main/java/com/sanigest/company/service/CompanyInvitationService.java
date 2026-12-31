@@ -48,9 +48,9 @@ import com.sanigest.company.utils.EmailNormalizer;
 @Service
 public class CompanyInvitationService {
 
-    static final String PENDING_EXISTS = "Ya existe una invitación pendiente para este correo en la empresa";
-    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; inténtalo de nuevo";
-    static final String SELF_INVITATION = "No puede invitarse a sí mismo";
+    static final String PENDING_EXISTS = "There is already a pending invitation for this email in the company";
+    static final String CONCURRENT_CHANGE = "The invitation was changed by another operation";
+    static final String SELF_INVITATION = "selfInvitation";
 
     private static final Logger log = LoggerFactory.getLogger(CompanyInvitationService.class);
 
@@ -96,7 +96,7 @@ public class CompanyInvitationService {
     public CreatedCompanyInvitation createInvitation(CreateCompanyInvitationCommand command, CurrentUserIdentity currentUser) {
         requireVerifiedActor(currentUser);
         if (command == null) {
-            throw invalid("La solicitud de invitación es obligatoria");
+            throw invalid("invitationRequestRequired");
         }
         requireValidCompanyId(command.companyId());
         String email = EmailNormalizer.normalize(command.email());
@@ -113,7 +113,7 @@ public class CompanyInvitationService {
         }
 
         Company company = companies.findById(access.companyId())
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Empresa no encontrada"));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Company not found"));
         Instant now = clock.instant();
 
         invitations.findByCompanyIdAndEmailAndStatus(company.getId(), email, InvitationStatus.PENDING)
@@ -187,16 +187,16 @@ public class CompanyInvitationService {
 
     private static void requireValidCompanyId(Long companyId) {
         if (companyId == null || companyId <= 0) {
-            throw invalid("Identificador de empresa inválido");
+            throw invalid("invalidCompanyId");
         }
     }
 
     private static CompanyRole requireRequestableRole(CompanyRole role) {
         if (role == null) {
-            throw invalid("El rol es obligatorio");
+            throw invalid("roleRequired");
         }
         if (role == CompanyRole.OWNER) {
-            throw invalid("El rol OWNER no puede asignarse mediante invitaciones");
+            throw invalid("ownerByInvitation");
         }
         return role;
     }

@@ -31,7 +31,7 @@ public final class PlatformGrpcMapper {
     public static CompanyFilter filter(ListPlatformCompaniesRequest r) {
         String text = r.getQuery().strip();
         if (text.length() > MAX_QUERY) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "query: No debe superar " + MAX_QUERY + " caracteres");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "query: maxCharactersExceeded(max=" + MAX_QUERY + ")");
         }
         return new CompanyFilter(PageQuery.of(r.getPage(), r.getSize()), text,
             optional(SubscriptionStatus.class, "status", r.getStatus()),
@@ -46,7 +46,7 @@ public final class PlatformGrpcMapper {
             case "APPROVED" -> true;
             case "DECLINED" -> false;
             default -> throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
-                "result: Valor no permitido. Valores: APPROVED, DECLINED");
+                "result: valueNotAllowedList(values=APPROVED, DECLINED)");
         };
     }
 
@@ -54,7 +54,7 @@ public final class PlatformGrpcMapper {
         try {
             return LocalDate.parse(value);
         } catch (DateTimeParseException e) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "endsOn: Debe ser una fecha AAAA-MM-DD");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "endsOn: invalidDate");
         }
     }
 
@@ -63,7 +63,7 @@ public final class PlatformGrpcMapper {
             return null;
         }
         return Arrays.stream(type.getEnumConstants()).filter(e -> e.name().equals(value)).findFirst()
-            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, field + ": Valor no permitido"));
+            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, field + ": valueNotAllowed"));
     }
 
     public static PlatformSummaryResponse toResponse(Summary s) {

@@ -37,7 +37,7 @@ public final class GrpcSecurityContext {
 
         if (jwt == null) {
             throw Status.UNAUTHENTICATED
-                .withDescription("Se requiere autenticación")
+                .withDescription("Authentication required")
                 .asRuntimeException();
         }
 

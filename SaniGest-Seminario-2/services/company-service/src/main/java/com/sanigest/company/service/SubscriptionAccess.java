@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class SubscriptionAccess {
 
-    private static final String FULL = "El plan de la empresa incluye hasta %d usuarios activos y ya están ocupados";
+    private static final String FULL = "seatsFull(max=%d)";
 
     private final CompanySubscriptionRepository subscriptions;
     private final CompanyRepository companies;
@@ -86,8 +86,7 @@ public class SubscriptionAccess {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireSeatToInvite(Long companyId, CompanyRole role) {
-        requireSeat(companyId, role, true, "Su plan incluye hasta %d usuarios, contando las invitaciones pendientes. "
-            + "Amplíe el plan, suspenda a alguien o revoque una invitación");
+        requireSeat(companyId, role, true, "seatsFullWithInvitations(max=%d)");
     }
 
     /** Requires a free seat to activate a member who was already invited or who was suspended. */

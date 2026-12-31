@@ -18,7 +18,7 @@ public final class DominicanPhone {
             + "|(?=.{8,20}$)\\+[2-9](?:[ ()-]*[0-9]){6,14}";
 
     public static final String MESSAGE =
-        "Debe ser un teléfono válido (10 dígitos con 809, 829 u 849, o internacional con + y código de país)";
+        "invalidPhone";
 
     private DominicanPhone() {}
 }

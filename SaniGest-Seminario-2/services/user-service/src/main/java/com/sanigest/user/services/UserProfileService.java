@@ -43,12 +43,12 @@ public class UserProfileService {
     public List<UserProfile> getProfiles(Collection<UUID> userIds, String query) {
         var ids = new LinkedHashSet<>(userIds);
         if (ids.isEmpty() || ids.size() > MAX_IDS) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "userIds: Debe tener entre 1 y " + MAX_IDS + " elementos");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "userIds: itemsBetween(min=1|max=" + MAX_IDS + ")");
         }
         String text = query == null ? "" : query.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
-                "query: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+                "query: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         List<User> users = text.isEmpty()
             ? repository.findAllById(ids)

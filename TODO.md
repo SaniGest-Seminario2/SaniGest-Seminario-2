@@ -196,7 +196,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 
 ### Languages
 
-**Rule:** Spanish for Spanish-speaking countries and English for every other country. These are the only two languages.
+**Rule:** Spanish for Spanish-speaking countries and English for every other country. For now there are only these two, but the system must accept more: a new language is new files, with no change in the code of the services.
 
 - **The company's country decides**, never the browser (`navigator.language` and `Accept-Language` are not used). Spanish: AR, BO, CL, CO, CR, CU, DO, EC, ES, GQ, GT, HN, MX, NI, PA, PE, PR, PY, SV, UY, VE. Any other code: English.
 - Language is not tax support. Only the Dominican Republic can register until another country is opened (section 9), but nothing new may assume Spanish.
@@ -213,6 +213,8 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | Names created by the system (accounts, categories, roles, movement types) | Stored as a **stable code** and translated when shown. If the company renames one, its text is shown |
 | Assistant | The user's |
 
+- **A company can change its language** in its settings (user's decision, 2026-12-31). Everything changes: screens, errors, emails and documents, for everyone who has not chosen their own language in Mi perfil. What is stored in the database stays as it was written.
+- **No service writes text for people in its code.** An error is a code with its data (`maxCharacters(max=150)`); an email or a document takes its text from a file per language. `ErrorSourcesTest` fails if there is a Spanish text in the Java code, except in the classes that `LNG-02` and `LNG-03` still have to change.
 - Never store a translated label as data, compare by it or put it in an event. Send the code.
 - A sentence with data is one key with variables, never joined pieces. Leave room in the design: Spanish is usually longer.
 - Dates stay `DD/MM/YYYY` and amounts `1,234.50` in both languages, as today. Review this when another country opens.
@@ -451,10 +453,13 @@ Copied to each company, which can then adapt it. Only accounts without children 
 - [ ] **FND-01 · Architecture decision records** · S · Needs: none
   - One short ADR for each of D1 to D5 (context, decision, consequences), in `SaniGest-Seminario-2/adr/0001-….md`. They explain; no code reads them.
   - Done when: the five files exist in English and section 4 links to them.
+- [x] **LNG-00 · Errors without a language in the services** · M · all services, frontend
+  - The services threw the error in Spanish, and the gateway recognized the sentence to find its code. Now they throw the code with its data, and the texts are only in the language files. What nobody sees on screen (403, 404 and 409, successes and startup errors) is in English.
 - [ ] **LNG-02 · System names as codes** · M · billing-service, catalog-service, purchasing-service, frontend · Needs: none
   - **Today:** `MovementPolicy.CATEGORIES` stores Spanish text in `manual_movements.category`, and `supplier_payment_movements.category` also holds Spanish. `ProductCategory` and `SupplierCategory` store a code but search by a Spanish label.
   - **Codes for movements:** income `OWNER_CONTRIBUTION` (Aportación de socios), `LOAN_RECEIVED` (Préstamo recibido), `BANK_INTEREST` (Intereses bancarios), `OTHER_INCOME` (Otros ingresos); expense `OWNER_WITHDRAWAL` (Retiro de socios), `LOAN_REPAYMENT` (Amortización de préstamo), `BANK_FEES` (Comisiones bancarias), `TAX_PAYMENT` (Pago de impuestos), `OTHER_EXPENSE` (Otros egresos).
   - **Migration:** one `UPDATE` per value in both tables; then a CHECK with the codes. A text that is not in the list must stop the migration and be reported, not become "other".
+  - Also with a name in Spanish in the code: `ElectronicInvoiceService.WAITING` (stored, and the frontend compares it by its text), the author "Usuario" of a deleted user, the default invoice footer "Gracias por su compra." and the country "República Dominicana" of a customer.
   - Update `CashFlowPolicy`, CSV export, reconciliation, `searchText`, analytics, the assistant and `dev-seed/plan.py`. The frontend translates; the CSV uses the reader's language.
   - Search finds a category by its name in either language, without accents.
   - Required before `FND-02`, `PRD-01`, `ACC-02` and `EXP-01`.
@@ -498,11 +503,12 @@ Copied to each company, which can then adapt it. Only accounts without children 
 - [ ] **LNG-01 · Company country and initial language** · M · company-service, user-service, frontend · Needs: none
   - **Data:** `companies.country char(2) NOT NULL`, ISO 3166-1 alpha-2. Existing ones are `DO`. It cannot change once the company has documents.
   - **Rule:** one pure function `languageOf(country)` in `libraries/validation`, with the list in [Languages](#languages); any other or unknown code gives `en-US`. The values stay `es-DO` and `en-US`, those already used by `general.language`.
-  - It sets the company's `general.language` on creation, and the language of new users and invitees who have not chosen one. A choice made by the user always wins.
+  - It sets the company's `general.language` on creation. Changing it later changes the application for every member who has not chosen a language; a choice made by the user always wins. For that, `users.locale` must be able to say "not chosen": today it always has a value.
   - **API:** `country` in `POST /companies` (required, only `DO` accepted for now, with its own error code) and in the company response.
   - **Screen:** sign-up shows the country first, with only the Dominican Republic available; province, RNC and tax fields depend on it. Read-only in Empresa.
   - Done when: a test gives Spanish for each of the 21 listed countries and English for US, BR, HT, FR and an unknown code; and changing one's own language does not affect other users.
 - [ ] **LNG-03 · Documents and emails by language** · M · notification-service, billing-service, frontend · Needs: LNG-01
+  - The emails of notification-service and `SubscriptionNotices` have the texts of both languages inside the code: move them to one file per language.
   - Today what goes to a customer is always in Spanish. Use the company's language, except tax documents, which follow the tax authority. For Dominican companies nothing changes.
   - `billing.invoice.issued` and `billing.collection.reminder` carry a nullable `language`; without it, Spanish. Subject, body, attachments and dates follow it.
   - CI fails if an email or document template exists in only one language or uses different variables in each.

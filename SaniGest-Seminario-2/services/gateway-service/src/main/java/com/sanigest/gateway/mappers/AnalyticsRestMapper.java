@@ -94,7 +94,7 @@ public final class AnalyticsRestMapper {
     private static String domainName(Enum<?> value, String prefix) {
         String name = value.name();
         if (!name.startsWith(prefix) || name.equals(prefix + "UNSPECIFIED")) {
-            throw Status.INTERNAL.withDescription("Respuesta de Analytics Service no reconocida").asRuntimeException();
+            throw Status.INTERNAL.withDescription("Unrecognized response from Analytics Service").asRuntimeException();
         }
         return name.substring(prefix.length());
     }

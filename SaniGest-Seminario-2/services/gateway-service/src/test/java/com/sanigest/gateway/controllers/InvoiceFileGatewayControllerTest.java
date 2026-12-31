@@ -153,7 +153,7 @@ class InvoiceFileGatewayControllerTest {
 
     @Test
     void anErrorOfDocumentServiceIsAResponseAndNotAFile() {
-        documentFailure = Status.INVALID_ARGUMENT.withDescription("El documento supera el máximo de 200 páginas");
+        documentFailure = Status.INVALID_ARGUMENT.withDescription("documentTooManyPages(max=200)");
         get("").expectStatus().isBadRequest().expectBody()
             .jsonPath("$.errors[0].code").isEqualTo("documentTooManyPages");
         documentFailure = Status.DEADLINE_EXCEEDED;

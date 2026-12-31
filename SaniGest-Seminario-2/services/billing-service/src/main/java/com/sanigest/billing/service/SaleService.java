@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SaleService {
 
     /** Same message if it does not exist, if it belongs to another company, if it is a draft or if the id is not a UUID. */
-    public static final String NOT_FOUND = "La venta no existe en la empresa";
+    public static final String NOT_FOUND = "The sale does not exist in the company";
 
     private final InvoiceRepository invoices;
     private final SaleTotalsQuery totals;

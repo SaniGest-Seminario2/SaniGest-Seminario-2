@@ -32,17 +32,16 @@ public class NcfSequence {
     public static final List<String> SERIES = List.of("B01", "B02", "B04", "B14", "B15", "E31", "E32", "E34", "E44",
         "E45");
 
-    static final String RANGE_REQUIRED = "receiptType: Carga el rango %s autorizado por la DGII en Empresa y equipo, "
-        + "Comprobantes, para emitir este comprobante";
-    static final String ALREADY_USED = "from: Debe ser mayor que el último número emitido (%d)";
-    static final String EXHAUSTED = "receiptType: La secuencia de NCF autorizada para este comprobante está agotada";
-    static final String EXPIRED = "receiptType: La secuencia de NCF autorizada para este comprobante está vencida";
+    static final String RANGE_REQUIRED = "receiptType: rangeRequired(series=%s)";
+    static final String ALREADY_USED = "from: rangeAlreadyUsed(number=%d)";
+    static final String EXHAUSTED = "receiptType: sequenceExhausted";
+    static final String EXPIRED = "receiptType: sequenceExpired";
 
-    static final String VOIDED = "from: Los números %d a %d están anulados";
-    static final String NO_RANGE = "from: Carga primero el rango autorizado";
-    static final String NOTHING_LEFT = "from: No quedan números sin usar en el rango";
-    static final String NOT_AT_AN_END = "from: Anula desde el próximo número (%d) o hasta el último del rango (%d)";
-    static final String OUTSIDE = "from: Solo se anulan números sin usar del rango: del %d al %d";
+    static final String VOIDED = "from: rangeVoided(from=%d|to=%d)";
+    static final String NO_RANGE = "from: rangeMissing";
+    static final String NOTHING_LEFT = "from: rangeNothingLeft";
+    static final String NOT_AT_AN_END = "from: rangeNotAtAnEnd(next=%d|last=%d)";
+    static final String OUTSIDE = "from: rangeOutside(from=%d|to=%d)";
 
     private final EntityManager entityManager;
 

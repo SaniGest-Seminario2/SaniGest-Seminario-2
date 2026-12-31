@@ -31,11 +31,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OpeningPayableService {
 
-    static final String NOT_FOUND = "El saldo inicial no existe en la empresa";
-    static final String HAS_PAYMENTS = "El saldo inicial ya tiene pagos y no se puede eliminar";
-    static final String UNKNOWN_TAX_ID = "No hay un proveedor con este documento. Regístralo antes";
-    static final String UNKNOWN_NAME = "No hay un proveedor con este nombre. Regístralo antes";
-    static final String AMBIGUOUS_NAME = "Hay varios proveedores con este nombre. Indica su cédula o RNC";
+    static final String NOT_FOUND = "The opening balance does not exist in the company";
+    static final String HAS_PAYMENTS = "The opening balance already has payments and cannot be deleted";
+    static final String UNKNOWN_TAX_ID = "unknownSupplierTaxId";
+    static final String UNKNOWN_NAME = "unknownSupplierName";
+    static final String AMBIGUOUS_NAME = "ambiguousSupplierName";
 
     private final PurchaseRepository purchases;
     private final SupplierRepository suppliers;

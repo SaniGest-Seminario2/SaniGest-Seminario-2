@@ -9,10 +9,10 @@ import com.sanigest.validation.ValidationErrors;
 /** Rules of editing a warehouse. The company never runs out of a default one, and it is always active. */
 public final class WarehousePolicy {
 
-    static final String NAME_REQUIRED = "Es obligatorio";
-    static final String DEFAULT_REQUIRED = "Marca otro almacén como principal";
-    static final String DEFAULT_INACTIVE = "El almacén principal no se puede desactivar";
-    static final String IN_USE = "No se puede desactivar mientras tenga existencias o facturas en proceso";
+    static final String NAME_REQUIRED = "required";
+    static final String DEFAULT_REQUIRED = "warehouseDefaultRequired";
+    static final String DEFAULT_INACTIVE = "warehouseDefaultInactive";
+    static final String IN_USE = "warehouseInUse";
 
     private WarehousePolicy() {}
 

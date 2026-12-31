@@ -42,7 +42,7 @@ public final class AssistantRestMapper {
             case ANSWER_OUTCOME_NOT_SUPPORTED -> "NOT_SUPPORTED";
             case ANSWER_OUTCOME_OFF_TOPIC -> "OFF_TOPIC";
             case ANSWER_OUTCOME_UNSPECIFIED, UNRECOGNIZED ->
-                throw Status.INTERNAL.withDescription("Resultado del asistente desconocido").asRuntimeException();
+                throw Status.INTERNAL.withDescription("Unknown assistant result").asRuntimeException();
         };
     }
 }

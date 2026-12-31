@@ -25,7 +25,7 @@ def _parse(field: str, value: str) -> date | None:
             return date.fromisoformat(value)
     except ValueError:
         pass
-    raise InvalidRange(f"{field}: Debe ser una fecha AAAA-MM-DD")
+    raise InvalidRange(f"{field}: invalidDate")
 
 
 def business_today(timezone: str) -> date:
@@ -45,7 +45,7 @@ def resolve(start: str, end: str, *, timezone: str, default_days: int, max_days:
     elif last is None:
         last = first + span
     if first > last:
-        raise InvalidRange("from: No puede ser posterior a to")
+        raise InvalidRange("from: rangeFromAfterTo")
     if (last - first).days + 1 > max_days:
-        raise InvalidRange(f"El rango no puede superar {max_days} días")
+        raise InvalidRange(f"rangeTooLong(days={max_days})")
     return DateRange(first, last)

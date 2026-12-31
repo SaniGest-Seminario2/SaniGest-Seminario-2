@@ -27,7 +27,7 @@ import java.util.Set;
  */
 public class CompanyRoleDelegationPolicy {
 
-    static final String DELEGATION_DENIED = "No tienes permisos para asignar el rol solicitado";
+    static final String DELEGATION_DENIED = "No permission to assign the requested role";
 
     private static final Set<CompanyRole> OPERATIONAL_ROLES = Set.of(BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER);
 
@@ -61,10 +61,10 @@ public class CompanyRoleDelegationPolicy {
      */
     public void requireDelegableRole(CompanyRole actorRole, CompanyRole targetRole) {
         if (targetRole == null) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "El rol es obligatorio");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "roleRequired");
         }
         if (targetRole == OWNER) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "El rol OWNER no puede asignarse por delegación");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "ownerByDelegation");
         }
         if (!canDelegate(actorRole, targetRole)) {
             throw new ServiceException(ErrorCode.PERMISSION_DENIED, DELEGATION_DENIED);

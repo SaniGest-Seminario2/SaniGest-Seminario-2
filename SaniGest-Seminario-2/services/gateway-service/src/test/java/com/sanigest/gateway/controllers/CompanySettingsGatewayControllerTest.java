@@ -95,7 +95,7 @@ class CompanySettingsGatewayControllerTest {
     void getReturnsTheSettings() {
         web.get().uri("/companies/10/settings").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Configuración obtenida")
+            .jsonPath("$.message").isEqualTo("Settings retrieved")
             .jsonPath("$.data.companyId").isEqualTo(10)
             .jsonPath("$.data.version").isEqualTo(3)
             .jsonPath("$.data.general.quantityDecimals").isEqualTo(2)
@@ -111,7 +111,7 @@ class CompanySettingsGatewayControllerTest {
 
     @Test
     void putForwardsEverySectionToCompanyService() {
-        put(validBody()).expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Configuración actualizada");
+        put(validBody()).expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Settings updated");
         var request = (UpdateCompanySettingsRequest) received.get(0);
         assertEquals(10, request.getCompanyId());
         assertEquals(3, request.getVersion());
@@ -143,13 +143,13 @@ class CompanySettingsGatewayControllerTest {
         body.put("version", "3");
 
         put(body).expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.message").isEqualTo("Error de validación")
+            .jsonPath("$.message").isEqualTo("Validation error")
             .jsonPath("$.data").value(detail -> {
                 String text = (String) detail;
-                for (String expected : List.of("extra: campo no permitido", "version: Debe ser un número entero",
-                        "general.timezone: Es obligatorio", "general.fiscalYearStartMonth: Es obligatorio",
-                        "finance.openingCash: campo no permitido", "fiscal.itbisRate: Debe ser texto", "finance.defaultCreditTermDays: Debe ser un número entero",
-                        "inventory: Es obligatorio")) {
+                for (String expected : List.of("extra: Field not allowed", "version: Must be a whole number",
+                        "general.timezone: Required", "general.fiscalYearStartMonth: Required",
+                        "finance.openingCash: Field not allowed", "fiscal.itbisRate: Must be text", "finance.defaultCreditTermDays: Must be a whole number",
+                        "inventory: Required")) {
                     assertTrue(text.contains(expected), () -> "Missing «" + expected + "» in: " + text);
                 }
             });
@@ -162,7 +162,7 @@ class CompanySettingsGatewayControllerTest {
     @ParameterizedTest
     @CsvSource({"ALREADY_EXISTS, 409", "PERMISSION_DENIED, 403", "INVALID_ARGUMENT, 400", "DEADLINE_EXCEEDED, 504"})
     void serviceErrorsAreMappedToHttp(Status.Code code, int http) {
-        failWith.set(Status.fromCode(code).withDescription("finance.defaultCreditTermDays: Debe ser un número entero entre 1 y 365"));
+        failWith.set(Status.fromCode(code).withDescription("finance.defaultCreditTermDays: wholeNumberBetween(min=1|max=365)"));
         put(validBody()).expectStatus().isEqualTo(http).expectBody().jsonPath("$.success").isEqualTo(false);
     }
 

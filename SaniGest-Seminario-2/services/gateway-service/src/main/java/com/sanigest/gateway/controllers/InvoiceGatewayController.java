@@ -72,10 +72,10 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/invoices")
 public class InvoiceGatewayController {
 
-    static final String CREATED_MESSAGE = "Factura guardada correctamente";
-    static final String LISTED_MESSAGE = "Facturas obtenidas";
-    static final String READ_MESSAGE = "Factura obtenida";
-    static final String UPDATED_MESSAGE = "Factura actualizada correctamente";
+    static final String CREATED_MESSAGE = "Invoice saved";
+    static final String LISTED_MESSAGE = "Invoices retrieved";
+    static final String READ_MESSAGE = "Invoice retrieved";
+    static final String UPDATED_MESSAGE = "Invoice updated";
 
     static final Set<String> PROPERTIES = Set.of("customerId", "receiptType", "paymentCondition", "issueDate",
         "dueDate", "notes", "status", "lines", "paymentMethod", "paymentAccount", "paymentReference",
@@ -116,7 +116,7 @@ public class InvoiceGatewayController {
         var shape = new RequestShape();
         String text = search == null ? "" : search.strip();
         if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("search: No debe superar " + RequestShape.MAX_QUERY_LENGTH + " caracteres");
+            shape.add("search: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
         }
         var request = ListInvoicesRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -158,7 +158,7 @@ public class InvoiceGatewayController {
             var shape = new RequestShape();
             String key = "";
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(RequestShape.IDEMPOTENCY_KEY + ": Es obligatorio");
+                shape.add(RequestShape.IDEMPOTENCY_KEY + ": required");
             } else {
                 key = shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip());
             }
@@ -191,7 +191,7 @@ public class InvoiceGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("GetInvoiceUsage", observer -> client.getInvoiceUsage(request, authorization, observer),
-            HttpStatus.OK, "Consumo obtenido", InvoiceRestMapper::usage);
+            HttpStatus.OK, "Usage retrieved", InvoiceRestMapper::usage);
     }
 
     /**
@@ -267,7 +267,7 @@ public class InvoiceGatewayController {
         }
         return unary("ResendElectronicInvoice",
             observer -> client.resendElectronicInvoice(request, authorization, observer),
-            HttpStatus.OK, "Factura reenviada a la DGII", InvoiceRestMapper::detail);
+            HttpStatus.OK, "Invoice resent to the DGII", InvoiceRestMapper::detail);
     }
 
     /** An invoice's credit notes, from first to last; it requires {@code INVOICES_READ}. */
@@ -286,7 +286,7 @@ public class InvoiceGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("ListCreditNotes", observer -> client.listCreditNotes(request, authorization, observer),
-            HttpStatus.OK, "Notas de crédito obtenidas", InvoiceRestMapper::creditNotes);
+            HttpStatus.OK, "Credit notes retrieved", InvoiceRestMapper::creditNotes);
     }
 
     /**
@@ -320,7 +320,7 @@ public class InvoiceGatewayController {
                 .setRefundAccountId(shape.optionalUuid(json, "refundAccount"))
                 .setRefundReference(shape.optionalText(json, "refundReference"));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(RequestShape.IDEMPOTENCY_KEY + ": Es obligatorio");
+                shape.add(RequestShape.IDEMPOTENCY_KEY + ": required");
             } else {
                 builder.setIdempotencyKey(shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip()));
             }
@@ -339,7 +339,7 @@ public class InvoiceGatewayController {
             }
             return unary("CreateCreditNote",
                 observer -> client.createCreditNote(builder.build(), authorization, observer),
-                HttpStatus.CREATED, "Nota de crédito emitida", InvoiceRestMapper::creditNote);
+                HttpStatus.CREATED, "Credit note issued", InvoiceRestMapper::creditNote);
         });
     }
 
@@ -359,7 +359,7 @@ public class InvoiceGatewayController {
             return Mono.just(shape.badRequest());
         }
         return unary("ResendCreditNote", observer -> client.resendCreditNote(request, authorization, observer),
-            HttpStatus.OK, "Nota de crédito reenviada a la DGII", InvoiceRestMapper::creditNote);
+            HttpStatus.OK, "Credit note resent to the DGII", InvoiceRestMapper::creditNote);
     }
 
     /** Body common to creation and editing. */
@@ -405,7 +405,7 @@ public class InvoiceGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

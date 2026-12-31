@@ -36,8 +36,8 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/reports")
 public class ReportGatewayController {
 
-    static final String INCOME_STATEMENT_MESSAGE = "Estado de resultados obtenido";
-    static final String CASH_FLOW_MESSAGE = "Flujo de efectivo obtenido";
+    static final String INCOME_STATEMENT_MESSAGE = "Income statement retrieved";
+    static final String CASH_FLOW_MESSAGE = "Cash flow retrieved";
 
     private final AnalyticsServiceClient analytics;
     private final MovementServiceClient movements;
@@ -87,7 +87,7 @@ public class ReportGatewayController {
 
     private static String required(RequestShape shape, String field, String value) {
         if (value != null && !value.isBlank()) return value.strip();
-        shape.add(field + ": Es obligatorio");
+        shape.add(field + ": required");
         return "";
     }
 }

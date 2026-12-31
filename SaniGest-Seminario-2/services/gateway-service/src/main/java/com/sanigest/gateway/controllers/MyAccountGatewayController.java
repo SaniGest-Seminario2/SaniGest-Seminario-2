@@ -48,7 +48,7 @@ public class MyAccountGatewayController {
         }
         return unary("ListMyCompanies",
             observer -> client.listMyCompanies(ListMyCompaniesRequest.getDefaultInstance(), authorization, observer),
-            HttpStatus.OK, "Empresas del usuario", CompanyRestMapper::myCompanies);
+            HttpStatus.OK, "Companies of the user", CompanyRestMapper::myCompanies);
     }
 
     @GetMapping("/invitations")

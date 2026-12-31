@@ -61,12 +61,12 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/companies/{companyId}/customers")
 public class CustomerGatewayController {
 
-    static final String CREATED_MESSAGE = "Cliente registrado correctamente";
-    static final String UPDATED_MESSAGE = "Cliente actualizado correctamente";
-    static final String LISTED_MESSAGE = "Clientes obtenidos";
-    static final String READ_MESSAGE = "Cliente obtenido";
-    static final String CHECKED_MESSAGE = "Archivo comprobado";
-    static final String IMPORTED_MESSAGE = "Importación completada";
+    static final String CREATED_MESSAGE = "Customer created";
+    static final String UPDATED_MESSAGE = "Customer updated";
+    static final String LISTED_MESSAGE = "Customers retrieved";
+    static final String READ_MESSAGE = "Customer retrieved";
+    static final String CHECKED_MESSAGE = "File checked";
+    static final String IMPORTED_MESSAGE = "Import completed";
     static final int MAX_QUERY_LENGTH = 100;
     static final Set<String> CREATE_PROPERTIES = Set.of("customerType", "fullName", "taxId", "primaryPhone", "email",
         "secondaryPhone", "address", "province", "municipality", "country", "fiscalReceiptType", "paymentTerm",
@@ -155,7 +155,7 @@ public class CustomerGatewayController {
         var shape = new RequestShape();
         String text = q == null ? "" : q.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("q: No debe superar " + MAX_QUERY_LENGTH + " caracteres");
+            shape.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         var request = ListCustomersRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
@@ -267,7 +267,7 @@ public class CustomerGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado",
-            "Content-Type: Debe ser application/json");
+        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+            "Content-Type: contentType(type=application|subtype=json)");
     }
 }

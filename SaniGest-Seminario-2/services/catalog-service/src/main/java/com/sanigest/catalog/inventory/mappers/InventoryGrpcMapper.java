@@ -107,7 +107,7 @@ public class InventoryGrpcMapper {
         var errors = new ValidationErrors();
         UUID warehouseId = optionalUuid(request.getWarehouseId(), "warehouseId", errors);
         if (request.getLinesCount() == 0 || request.getLinesCount() > StockReservation.MAX_LINES) {
-            errors.reject("lines", "Debe tener entre 1 y " + StockReservation.MAX_LINES + " elementos");
+            errors.reject("lines", "itemsBetween(min=1|max=" + StockReservation.MAX_LINES + ")");
         }
         var quantities = new LinkedHashMap<UUID, BigDecimal>();
         for (int i = 0; i < request.getLinesCount(); i++) {
@@ -115,11 +115,11 @@ public class InventoryGrpcMapper {
             UUID productId = parseUuid(line.getProductId());
             BigDecimal quantity = quantity(line.getQuantity(), "lines[" + i + "].quantity", errors);
             if (productId == null) {
-                errors.reject("lines[" + i + "].productId", "Debe ser un UUID");
+                errors.reject("lines[" + i + "].productId", "mustBeUuid");
             } else if (quantity == null || quantity.signum() == 0) {
-                errors.reject("lines[" + i + "].quantity", "Debe ser mayor que 0");
+                errors.reject("lines[" + i + "].quantity", "greaterThan(min=0)");
             } else if (quantities.putIfAbsent(productId, quantity) != null) {
-                errors.reject("lines[" + i + "].productId", "Está repetido");
+                errors.reject("lines[" + i + "].productId", "repeated");
             }
         }
         if (errors.hasErrors()) {
@@ -133,16 +133,16 @@ public class InventoryGrpcMapper {
         long companyId = companyId(request.getCompanyId());
         var errors = new ValidationErrors();
         UUID key = parseUuid(request.getIdempotencyKey());
-        if (key == null) errors.reject("Idempotency-Key", "Debe ser un UUID");
+        if (key == null) errors.reject("Idempotency-Key", "mustBeUuid");
         var reason = toDomain(StockAdjustmentReason.class, request.getReason(), "STOCK_ADJUSTMENT_REASON_", null, "reason", errors);
         if (reason == null && !errors.hasErrors()) errors.reject("reason", REQUIRED);
         UUID warehouseId = optionalUuid(request.getWarehouseId(), "warehouseId", errors);
         String notes = blankToNull(request.getNotes());
         if (notes != null && notes.length() > AdjustStockCommand.MAX_NOTES) {
-            errors.reject("notes", "No debe superar " + AdjustStockCommand.MAX_NOTES + " caracteres");
+            errors.reject("notes", "maxCharactersExceeded(max=" + AdjustStockCommand.MAX_NOTES + ")");
         }
         if (request.getLinesCount() == 0 || request.getLinesCount() > AdjustStockCommand.MAX_LINES) {
-            errors.reject("lines", "Debe tener entre 1 y " + AdjustStockCommand.MAX_LINES + " elementos");
+            errors.reject("lines", "itemsBetween(min=1|max=" + AdjustStockCommand.MAX_LINES + ")");
         }
         var lines = new ArrayList<AdjustStockCommand.Line>();
         var seen = new HashSet<UUID>();
@@ -150,8 +150,8 @@ public class InventoryGrpcMapper {
             var line = request.getLines(i);
             String path = "lines[" + i + "].";
             UUID productId = parseUuid(line.getProductId());
-            if (productId == null) errors.reject(path + "productId", "Debe ser un UUID");
-            else if (!seen.add(productId)) errors.reject(path + "productId", "Está repetido");
+            if (productId == null) errors.reject(path + "productId", "mustBeUuid");
+            else if (!seen.add(productId)) errors.reject(path + "productId", "repeated");
             lines.add(new AdjustStockCommand.Line(productId,
                 requiredStock(line.getExpectedStock(), path + "expectedStock", errors),
                 requiredQuantity(line.getCountedStock(), path + "countedStock", errors)));
@@ -171,7 +171,7 @@ public class InventoryGrpcMapper {
     public UUID toReservationId(String value) {
         UUID id = parseUuid(value);
         if (id == null) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "reservationId: Debe ser un UUID");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "reservationId: mustBeUuid");
         }
         return id;
     }
@@ -234,7 +234,7 @@ public class InventoryGrpcMapper {
         else if (values.code().length() > SaveWarehouseCommand.MAX_CODE) {
             errors.reject("code", tooLong(SaveWarehouseCommand.MAX_CODE));
         } else if (!CODE.matcher(values.code()).matches()) {
-            errors.reject("code", "Solo admite letras, números, punto, guion, guion bajo y /");
+            errors.reject("code", "invalidSku");
         }
         maxLength("name", values.name(), SaveWarehouseCommand.MAX_NAME, errors);
         maxLength("address", values.address(), SaveWarehouseCommand.MAX_ADDRESS, errors);
@@ -284,7 +284,7 @@ public class InventoryGrpcMapper {
             quantity(request.getMaxStock(), "maxStock", errors), blankToNull(request.getLocation()));
         if (settings.minStock() != null && settings.maxStock() != null
                 && settings.maxStock().compareTo(settings.minStock()) < 0) {
-            errors.reject("maxStock", "Debe ser mayor o igual que el stock mínimo");
+            errors.reject("maxStock", "maxBelowMin");
         }
         maxLength("location", settings.location(), 150, errors);
         throwIfAny(errors);
@@ -316,7 +316,7 @@ public class InventoryGrpcMapper {
     private static UUID optionalUuid(String value, String field, ValidationErrors errors) {
         if (value.isBlank()) return null;
         UUID id = parseUuid(value);
-        if (id == null) errors.reject(field, "Debe ser un UUID");
+        if (id == null) errors.reject(field, "mustBeUuid");
         return id;
     }
 
@@ -325,7 +325,7 @@ public class InventoryGrpcMapper {
     }
 
     private static String tooLong(int max) {
-        return "No debe superar " + max + " caracteres";
+        return "maxCharactersExceeded(max=" + max + ")";
     }
 
     private static void throwIfAny(ValidationErrors errors) {

@@ -43,7 +43,7 @@ public class UserService {
                                 .map(UserMapper::toResponse)
                                 .orElseThrow(() -> new ServiceException(
                                                 ErrorCode.NOT_FOUND,
-                                                "Usuario no encontrado"));
+                                                "User not found"));
         }
 
         @Transactional(readOnly = true)
@@ -66,7 +66,7 @@ public class UserService {
                                 .map(UserMapper::toResponse)
                                 .orElseThrow(() -> new ServiceException(
                                                 ErrorCode.NOT_FOUND,
-                                                "Usuario no encontrado"));
+                                                "User not found"));
         }
 
         @Transactional(readOnly = true)
@@ -96,11 +96,11 @@ public class UserService {
                 }
                 if (locale != null && !LOCALES.contains(locale)) {
                         throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
-                                        "locale: Valores permitidos: " + String.join(", ", LOCALES));
+                                        "locale: allowedValues(values=" + String.join(", ", LOCALES) + ")");
                 }
 
                 User user = repository.findByIdentityForUpdate(identity.issuer(), identity.subject())
-                                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Usuario no encontrado"));
+                                .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "User not found"));
                 validateStatus(user.getStatus());
                 if (phone != null) user.changePhone(newPhone);
                 if (locale != null) user.changeLocale(locale);

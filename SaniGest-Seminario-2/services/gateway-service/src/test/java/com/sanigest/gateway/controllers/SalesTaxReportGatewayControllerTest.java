@@ -74,7 +74,7 @@ class SalesTaxReportGatewayControllerTest {
     @Test
     void the607IsTranslatedAndMissingDataIsNull() {
         get("/607?month=2026-11").expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Formato 607 obtenido")
+            .jsonPath("$.message").isEqualTo("Form 607 retrieved")
             .jsonPath("$.data.taxId").isEqualTo("401007551")
             .jsonPath("$.data.rows[0].kind").isEqualTo("CREDIT_NOTE")
             .jsonPath("$.data.rows[0].taxId").isEmpty()
@@ -105,7 +105,7 @@ class SalesTaxReportGatewayControllerTest {
     @Test
     void theFilesTravelInTheBody() {
         get("/607/file?month=2026-11").expectStatus().isOk().expectBody()
-            .jsonPath("$.message").isEqualTo("Archivo del 607 generado")
+            .jsonPath("$.message").isEqualTo("607 file generated")
             .jsonPath("$.data.content").isEqualTo(LARGE);
         get("/608/file?month=2026-11").expectStatus().isOk().expectBody()
             .jsonPath("$.data.fileName").isEqualTo("DGII_F_608_401007551_202611.TXT")
@@ -116,7 +116,7 @@ class SalesTaxReportGatewayControllerTest {
     @Test
     void theMonthAndTheTokenAreRequired() {
         for (var path : List.of("/607", "/607/file", "/608", "/608/file")) {
-            get(path).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("month: Es obligatorio");
+            get(path).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("month: Required");
             web.get().uri("/companies/10/reports" + path + "?month=2026-11").exchange().expectStatus().isUnauthorized();
         }
         assertTrue(requests.isEmpty());
@@ -124,9 +124,9 @@ class SalesTaxReportGatewayControllerTest {
 
     @Test
     void theErrorsOfTheServiceArePropagated() {
-        fails.set(Status.INVALID_ARGUMENT.withDescription("month: No puede ser un mes futuro"));
+        fails.set(Status.INVALID_ARGUMENT.withDescription("month: futureMonth"));
         get("/607?month=2030-01").expectStatus().isBadRequest().expectBody()
-            .jsonPath("$.data").isEqualTo("month: No puede ser un mes futuro");
+            .jsonPath("$.data").isEqualTo("month: Can’t be a future month");
         fails.set(Status.PERMISSION_DENIED.withDescription("x"));
         get("/608/file?month=2026-11").expectStatus().isForbidden();
     }

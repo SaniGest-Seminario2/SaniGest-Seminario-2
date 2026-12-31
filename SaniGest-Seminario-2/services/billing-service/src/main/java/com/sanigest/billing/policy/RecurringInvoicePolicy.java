@@ -7,7 +7,7 @@ import com.sanigest.validation.ValidationErrors;
 public final class RecurringInvoicePolicy {
 
     public static final int MAX_CREDIT_DAYS = 365;
-    static final String END_BEFORE_NEXT = "Debe ser igual o posterior a la próxima factura";
+    static final String END_BEFORE_NEXT = "endBeforeNextInvoice";
 
     private RecurringInvoicePolicy() {}
 
@@ -19,7 +19,7 @@ public final class RecurringInvoicePolicy {
             errors.reject("endDate", END_BEFORE_NEXT);
         }
         if (c.creditDays() < 0 || c.creditDays() > MAX_CREDIT_DAYS) {
-            errors.reject("creditDays", "Debe estar entre 0 y " + MAX_CREDIT_DAYS);
+            errors.reject("creditDays", "between(min=0|max=" + MAX_CREDIT_DAYS + ")");
         }
         InvoicePolicy.notes(c.notes(), errors);
         InvoicePolicy.lines(c.lines(), errors);

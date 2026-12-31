@@ -72,7 +72,7 @@ class GatewaySecurityTest {
             .expectStatus().isUnauthorized()
             .expectHeader().valueMatches(HttpHeaders.WWW_AUTHENTICATE, "Bearer.*")
             .expectBody().jsonPath("$.success").isEqualTo(false)
-            .jsonPath("$.message").isEqualTo("Se requiere autenticación");
+            .jsonPath("$.message").isEqualTo("Authentication required");
     }
 
     @Test

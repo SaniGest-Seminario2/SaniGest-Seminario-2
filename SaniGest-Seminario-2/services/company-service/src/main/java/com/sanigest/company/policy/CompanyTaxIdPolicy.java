@@ -12,8 +12,8 @@ import java.util.Optional;
  */
 public final class CompanyTaxIdPolicy {
 
-    static final String INVALID_RNC = "Debe ser un RNC válido (9 dígitos)";
-    static final String INVALID_TAX_ID = "Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido";
+    static final String INVALID_RNC = "invalidRnc";
+    static final String INVALID_TAX_ID = "invalidTaxId";
 
     private CompanyTaxIdPolicy() {}
 

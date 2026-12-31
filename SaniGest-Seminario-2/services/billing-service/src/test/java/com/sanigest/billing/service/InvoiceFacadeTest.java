@@ -70,7 +70,7 @@ class InvoiceFacadeTest {
     @Test
     void anInvoiceIsNotIssuedInAClosedMonthButTheDraftIsSaved() {
         closedThrough(ISSUE_DATE);
-        assertTrue(invalid(InvoiceReceiptType.CONSUMIDOR_FINAL).getMessage().startsWith("issueDate: El mes está cerrado"));
+        assertTrue(invalid(InvoiceReceiptType.CONSUMIDOR_FINAL).getMessage().startsWith("issueDate: monthClosed("));
         facade.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CONSUMIDOR_FINAL,
             PaymentCondition.CASH), KEY), TOKEN);
 
@@ -132,7 +132,7 @@ class InvoiceFacadeTest {
     @Test
     void issuingRejectsAFutureDateButADraftKeepsIt() {
         when(calendar.today()).thenReturn(ISSUE_DATE.minusDays(1));
-        assertEquals("issueDate: No puede ser posterior a hoy", invalid(InvoiceReceiptType.CREDITO_FISCAL).getMessage());
+        assertEquals("issueDate: dateInFuture", invalid(InvoiceReceiptType.CREDITO_FISCAL).getMessage());
 
         facade.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
             PaymentCondition.CASH), KEY), TOKEN);
@@ -313,7 +313,7 @@ class InvoiceFacadeTest {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("1.5")));
 
         var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK + "1.5", e.getMessage());
+        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK.formatted("1.5"), e.getMessage());
     }
 
     @Test
@@ -321,7 +321,7 @@ class InvoiceFacadeTest {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("0")));
 
         var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK + "0", e.getMessage());
+        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK.formatted("0"), e.getMessage());
     }
 
     @Test
@@ -383,7 +383,7 @@ class InvoiceFacadeTest {
             .thenReturn(java.util.Map.of(PRODUCT, new java.math.BigDecimal("1.0000")));
 
         var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK + "1", e.getMessage());
+        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK.formatted("1"), e.getMessage());
     }
 
     @Test

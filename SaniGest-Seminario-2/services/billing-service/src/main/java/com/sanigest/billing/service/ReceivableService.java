@@ -49,9 +49,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReceivableService {
 
     /** Same message if it does not exist, if it belongs to another company, if it is a draft or cash, or if the id is not a UUID. */
-    public static final String NOT_FOUND = "La cuenta por cobrar no existe en la empresa";
-    static final String ALREADY_PAID = "La factura ya está pagada";
-    static final String VERSION_CONFLICT = "La factura cambió; revisa el saldo antes de registrar el cobro";
+    public static final String NOT_FOUND = "The receivable does not exist in the company";
+    static final String ALREADY_PAID = "The invoice is already paid";
+    static final String VERSION_CONFLICT = "The invoice changed";
 
     private final InvoiceRepository invoices;
     private final PaymentRepository payments;
@@ -155,10 +155,10 @@ public class ReceivableService {
         if (command.withheld().signum() > 0) {
             var left = withholdable(invoice);
             if (command.isrWithheld().compareTo(left.isr()) > 0) {
-                errors.reject("isrWithheld", PaymentPolicy.ISR_OVER_NET + left.isr().toPlainString());
+                errors.reject("isrWithheld", PaymentPolicy.ISR_OVER_NET.formatted(left.isr().toPlainString()));
             }
             if (command.itbisWithheld().compareTo(left.itbis()) > 0) {
-                errors.reject("itbisWithheld", PaymentPolicy.ITBIS_OVER_BILLED + left.itbis().toPlainString());
+                errors.reject("itbisWithheld", PaymentPolicy.ITBIS_OVER_BILLED.formatted(left.itbis().toPlainString()));
             }
         }
         if (errors.hasErrors()) {

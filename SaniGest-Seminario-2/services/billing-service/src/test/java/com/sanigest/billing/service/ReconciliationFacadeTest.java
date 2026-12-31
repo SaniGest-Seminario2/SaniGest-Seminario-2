@@ -118,8 +118,7 @@ class ReconciliationFacadeTest {
         verify(service).importAll(eq(10L), eq(ID), eq(List.of(new StatementRow(LocalDate.parse("2027-01-02"), "Depósito en caja", "",
             new BigDecimal("1.50"), 1))), any(), eq(false));
 
-        assertEquals("rows[0].amount: Debe ser distinto de 0; rows[1].date: No puede ser posterior a hoy; "
-            + "rows[1].description: Es obligatorio; rows[2].amount: Debe tener como máximo 2 decimales",
+        assertEquals("rows[0].amount: notZero; rows[1].date: dateInFuture; rows[1].description: required; rows[2].amount: maxDecimals(max=2)",
             failure(() -> facade.importAll(10, ID, List.of(row("2027-01-02", "a", "0.00"), row("2027-01-26", " ", "1"),
                 row("2027-01-02", "a", "1.005")), false, AUTH)).getMessage());
         verify(service).importAll(anyLong(), any(), any(), any(), anyBoolean());
