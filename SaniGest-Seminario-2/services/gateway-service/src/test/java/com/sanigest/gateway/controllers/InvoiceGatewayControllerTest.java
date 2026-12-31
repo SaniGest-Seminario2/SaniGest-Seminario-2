@@ -164,6 +164,18 @@ class InvoiceGatewayControllerTest {
     }
 
     @Test
+    void forwardsTheWarehouse() {
+        var body = invoiceBody();
+        body.put("warehouseId", KEY);
+        post(body, KEY).expectStatus().isCreated().expectBody().jsonPath("$.data.warehouseId").isEqualTo(KEY);
+        assertEquals(KEY, created.getFirst().getInvoice().getWarehouseId());
+
+        body.put("warehouseId", "main");
+        post(body, KEY).expectStatus().isBadRequest();
+        assertEquals(1, created.size());
+    }
+
+    @Test
     void forwardsHowACashInvoiceWasPaid() {
         var body = invoiceBody();
         body.put("paymentCondition", "CASH");
@@ -450,7 +462,7 @@ class InvoiceGatewayControllerTest {
                 .setPaymentStatus(issued ? InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_PENDING
                     : InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_UNSPECIFIED)
                 .setCreatedBy("16e6b328-d953-4ebc-a277-c301a0ac182d")
-                .setVersion(version)
+                .setVersion(version).setWarehouseId(input.getWarehouseId())
                 .setIncomeType(input.getIncomeType() == IncomeType.INCOME_TYPE_UNSPECIFIED
                     ? IncomeType.INCOME_TYPE_OPERATIONS : input.getIncomeType())
                 .setTaxes(input.getTaxes())

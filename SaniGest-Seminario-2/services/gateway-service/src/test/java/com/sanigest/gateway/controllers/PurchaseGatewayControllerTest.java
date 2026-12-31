@@ -169,13 +169,22 @@ class PurchaseGatewayControllerTest {
         assertEquals(2, request.getPurchaseVersion());
         assertEquals(PRODUCT, request.getLines(0).getProductId());
 
+        assertEquals("", request.getWarehouseId());
+
+        body.put("warehouseId", PRODUCT);
+        reception(body, KEY).expectStatus().isCreated();
+        assertEquals(PRODUCT, received.getLast().getWarehouseId());
+        body.put("warehouseId", "main");
+        reception(body, KEY).expectStatus().isBadRequest();
+        body.remove("warehouseId");
+
         reception(body, null).expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Es obligatorio");
         body.put("lines", List.of(Map.of("productId", PRODUCT, "quantity", 1, "unitCost", "5.00")));
         reception(body, KEY).expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("lines[0].unitCost: campo no permitido; "
                 + "lines[0].quantity: Debe ser texto");
-        assertEquals(1, received.size());
+        assertEquals(2, received.size());
     }
 
     private WebTestClient.ResponseSpec reception(Map<String, Object> body, String key) {
@@ -214,11 +223,13 @@ class PurchaseGatewayControllerTest {
 
         note(body, null).expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("Idempotency-Key: Es obligatorio");
+        body.put("warehouseId", PRODUCT);
         body.put("taxes", Map.of("legalTip", "5.00"));
         note(body, KEY).expectStatus().isCreated().expectBody()
             .jsonPath("$.data.taxes.legalTip").isEqualTo("5.00")
             .jsonPath("$.data.taxes.selectiveTax").isEqualTo("0.00");
         assertEquals("5.00", noted.getLast().getTaxes().getLegalTip());
+        assertEquals(PRODUCT, noted.getLast().getWarehouseId());
         assertEquals("", noted.getLast().getTaxes().getOtherTaxes());
         body.put("taxes", Map.of("itbisToCost", "1.00"));
         note(body, KEY).expectStatus().isBadRequest()
@@ -486,6 +497,7 @@ class PurchaseGatewayControllerTest {
                 .setBalance(registered ? "212.40" : "0.00")
                 .setPaymentStatus(registered ? PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_PENDING
                     : PurchasePaymentStatus.PURCHASE_PAYMENT_STATUS_UNSPECIFIED)
+                .setWarehouseId(input.getWarehouseId())
                 .setCreatedBy("16e6b328-d953-4ebc-a277-c301a0ac182d").setVersion(version);
             if (input.getType() == PurchaseType.PURCHASE_TYPE_EXPENSE) {
                 builder.setExpense(Expense.newBuilder().setCategory(input.getExpense().getCategory())

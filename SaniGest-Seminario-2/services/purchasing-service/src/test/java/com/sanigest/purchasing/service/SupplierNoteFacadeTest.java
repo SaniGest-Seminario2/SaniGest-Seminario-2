@@ -37,15 +37,17 @@ class SupplierNoteFacadeTest {
     private static final RegisterSupplierNoteCommand COMMAND = new RegisterSupplierNoteCommand(10, ID, 0,
         SupplierNoteKind.CREDIT, "B0400000001", TODAY, "Dañada", BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO,
         AddedTaxes.NONE,
-        List.of(), new CashPayment(null, null, null), ID);
+        List.of(), new CashPayment(null, null, null), ID, null);
 
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);
     private final CompanyPermissionClient permissions = mock(CompanyPermissionClient.class);
+    private final com.sanigest.purchasing.client.CatalogProductClient products =
+        mock(com.sanigest.purchasing.client.CatalogProductClient.class);
     private final PurchaseFacade purchases = mock(PurchaseFacade.class);
     private final PurchaseService purchaseService = mock(PurchaseService.class);
     private final SupplierNoteService service = mock(SupplierNoteService.class);
     private final BusinessCalendar calendar = mock(BusinessCalendar.class);
-    private final SupplierNoteFacade facade = new SupplierNoteFacade(users, permissions, purchases, purchaseService,
+    private final SupplierNoteFacade facade = new SupplierNoteFacade(users, permissions, products, purchases, purchaseService,
         service, calendar);
 
     @BeforeEach

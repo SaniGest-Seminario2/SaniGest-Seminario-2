@@ -1,6 +1,7 @@
 package com.sanigest.purchasing.config;
 
 import com.sanigest.grpc.GrpcClient;
+import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.grpc.user.UserServiceClient;
@@ -20,7 +21,7 @@ import org.springframework.core.env.Environment;
 
 /**
  * Outgoing gRPC channels: User Service (the actor's identity), Company Service (authorization with
- * {@code CheckPermissions}) and Catalog Service (products of the purchase lines). One per target, closed on shutdown. Each call carries Purchasing Service's client
+ * {@code CheckPermissions}) and Catalog Service (products of the purchase lines and warehouses). One per target, closed on shutdown. Each call carries Purchasing Service's client
  * credentials credential ({@code x-service-authorization}) and the user's JWT. Mandatory deadline; without retries.
  */
 @Configuration
@@ -82,5 +83,13 @@ public class GrpcClientsConfig {
         @Value("${catalog.grpc.timeout:3s}") Duration timeout
     ) {
         return new ProductServiceClient(client, timeout);
+    }
+
+    @Bean
+    InventoryServiceClient inventoryServiceClient(
+        @Qualifier("catalogGrpcClient") GrpcClient client,
+        @Value("${catalog.grpc.timeout:3s}") Duration timeout
+    ) {
+        return new InventoryServiceClient(client, timeout);
     }
 }

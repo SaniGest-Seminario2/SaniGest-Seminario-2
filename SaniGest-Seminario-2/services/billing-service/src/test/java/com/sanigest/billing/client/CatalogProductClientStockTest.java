@@ -32,4 +32,23 @@ class CatalogProductClientStockTest {
             assertEquals(ErrorCode.INTERNAL, e.getCode());
         }
     }
+
+    /** The user reads the problem of the warehouse; any other failure stays hidden. */
+    @Test
+    void onlyTheProblemOfTheWarehouseIsPassedOn() {
+        var inventory = org.mockito.Mockito.mock(com.sanigest.grpc.catalog.InventoryServiceClient.class);
+        var client = new CatalogProductClient(
+            org.mockito.Mockito.mock(com.sanigest.grpc.catalog.ProductServiceClient.class), inventory);
+        var id = java.util.UUID.randomUUID();
+        org.mockito.Mockito.when(inventory.getWarehouse(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any()))
+            .thenThrow(io.grpc.Status.INVALID_ARGUMENT.withDescription("warehouseId: x").asRuntimeException())
+            .thenThrow(io.grpc.Status.INVALID_ARGUMENT.withDescription("companyId: x").asRuntimeException());
+
+        var problem = assertThrows(ServiceException.class, () -> client.warehouse(10, id, "Bearer t"));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, problem.getCode());
+        assertEquals("warehouseId: x", problem.getMessage());
+        var other = assertThrows(ServiceException.class, () -> client.warehouse(10, id, "Bearer t"));
+        assertEquals(ErrorCode.INTERNAL, other.getCode());
+    }
 }

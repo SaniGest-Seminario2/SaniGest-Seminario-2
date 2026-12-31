@@ -185,7 +185,7 @@ message PurchaseInput {
   PurchaseStatus status = 11;                 // DRAFT or REGISTERED
   repeated PurchaseLineInput lines = 12;      // 1..200 in purchases and assets; empty in expenses
   ReceptionStatus reception_status = 13;      // Required in purchases: PENDING or COMPLETE (the receptions set PARTIAL)
-  string warehouse = 14;                      // Optional in purchases (max. 100)
+  string warehouse = 14;                      // Free text, only a note. Optional in purchases (max. 100)
   AssetCategory asset_category = 15;          // Required in assets
   ExpenseInput expense = 16;                  // Required in expenses; absent in the rest
   // How a cash purchase was paid: method and account required when recording with CASH, optional in drafts; not
@@ -202,6 +202,9 @@ message PurchaseInput {
   // What is withheld when paying in cash; only when recording with CASH (on credit it is withheld in each payment).
   WithholdingInput withholding = 22;
   PurchaseTaxes taxes = 23;                   // Optional
+  // UUID of the warehouse the goods enter; only in purchases. Empty: the company's default one when recording.
+  // INVALID_ARGUMENT in warehouseId if it is not the company's or is inactive.
+  string warehouse_id = 24;
 }
 
 message CreatePurchaseRequest {
@@ -299,6 +302,7 @@ message PurchaseResponse {
   string isr_withheld = 38;
   string itbis_withheld = 39;
   PurchaseTaxes taxes = 40;                   // total = subtotal - discount + itbis + selective_tax + other_taxes + legal_tip
+  string warehouse_id = 41;                   // Empty in drafts that do not say it and in those from before warehouses
 }
 
 message PurchaseSummary {
@@ -352,6 +356,7 @@ message RegisterReceptionRequest {
   repeated ReceptionLineInput lines = 5;      // 1..200
   int64 purchase_version = 6;                 // The one from the last read
   string idempotency_key = 7;                 // Required UUID, one per form attempt
+  string warehouse_id = 8;                    // UUID; empty = the purchase's
 }
 
 message ReceptionLine {
@@ -368,6 +373,7 @@ message Reception {
   repeated ReceptionLine lines = 5;
   string created_by = 6;                      // Author's display name
   google.protobuf.Timestamp created_at = 7;
+  string warehouse_id = 8;                    // Empty in those from before warehouses
 }
 
 // A product of the purchase, adding up all its lines.
@@ -456,6 +462,7 @@ message RegisterSupplierNoteRequest {
   int64 purchase_version = 14;                // The one from the last read
   string idempotency_key = 15;                // Required UUID, one per form attempt
   AddedTaxes taxes = 16;                      // Empty = 0. A credit one does not exceed what is left of each
+  string warehouse_id = 17;                   // UUID of the one the returned goods leave from, only with them; empty = the purchase's
 }
 
 // What a document adds to its total besides the amount and its ITBIS, in the 606's columns.
@@ -485,6 +492,7 @@ message SupplierNote {
   string created_by = 16;                     // Author's display name
   google.protobuf.Timestamp created_at = 17;
   AddedTaxes taxes = 18;                      // Included in total
+  string warehouse_id = 19;                   // Empty if it returns nothing and in those from before warehouses
 }
 
 message ReturnableProduct {

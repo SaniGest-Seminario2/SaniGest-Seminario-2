@@ -2,6 +2,7 @@ package com.sanigest.purchasing.service;
 
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
+import com.sanigest.purchasing.client.CatalogProductClient;
 import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CurrentUserResolver;
 import com.sanigest.purchasing.config.BusinessCalendar;
@@ -25,15 +26,17 @@ public class SupplierNoteFacade {
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
+    private final CatalogProductClient products;
     private final PurchaseFacade purchases;
     private final PurchaseService purchaseService;
     private final SupplierNoteService service;
     private final BusinessCalendar calendar;
 
-    public SupplierNoteFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions, PurchaseFacade purchases,
-            PurchaseService purchaseService, SupplierNoteService service, BusinessCalendar calendar) {
+    public SupplierNoteFacade(CurrentUserResolver currentUser, CompanyPermissionClient permissions,
+            CatalogProductClient products, PurchaseFacade purchases, PurchaseService purchaseService, SupplierNoteService service, BusinessCalendar calendar) {
         this.currentUser = currentUser;
         this.permissions = permissions;
+        this.products = products;
         this.purchases = purchases;
         this.purchaseService = purchaseService;
         this.service = service;
@@ -59,9 +62,12 @@ public class SupplierNoteFacade {
         var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         grant.closedMonths().requireOpen("noteDate", command.noteDate());
+        var complete = command.returned().isEmpty() ? command : command.withWarehouse(products.warehouse(
+            command.companyId(), command.warehouseId() != null ? command.warehouseId() : purchase.getWarehouseId(),
+            authorization));
         String author = actor.displayName() == null ? PayableFacade.UNKNOWN_AUTHOR : actor.displayName();
         try {
-            return service.register(command, actor.userId(), author, calendar.today());
+            return service.register(complete, actor.userId(), author, calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));

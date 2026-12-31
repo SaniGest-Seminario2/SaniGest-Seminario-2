@@ -1053,6 +1053,9 @@ class SaniGestFullStackE2ETest {
     @Test @Order(29)
     void flow99_collectionInTwoPayments() { flow().collectionInTwoPayments(); }
 
+    @Test @Order(30)
+    void flow99_stockByWarehouse() { flow().stockByWarehouse(); }
+
     /** Without a user there is no flow: the following steps are skipped, not failed. */
     private BusinessFlow flow() {
         Assumptions.assumeTrue(flow != null, "Not run because the user of the flow could not be created");

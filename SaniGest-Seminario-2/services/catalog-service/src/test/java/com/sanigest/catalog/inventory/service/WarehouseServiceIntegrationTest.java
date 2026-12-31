@@ -134,6 +134,8 @@ class WarehouseServiceIntegrationTest {
         products.create(tracked(20, "Laptop", "LAP-1", "30", "5"), ACTOR);
         UUID foreign = warehouses.list(20).getFirst().id();
 
+        assertRejected(WarehouseService.FOREIGN, () -> warehouses.get(10, foreign));
+        assertEquals(warehouses.list(10).getFirst(), warehouses.get(10, null));
         assertRejected(WarehouseService.FOREIGN, () -> reserve(UUID.randomUUID(), foreign, "1"));
         assertRejected(WarehouseService.FOREIGN, () -> count(foreign, "0", "1"));
         assertRejected(WarehouseService.FOREIGN, () -> levels.page(query(foreign, "", null)));

@@ -168,7 +168,8 @@ public final class InvoiceRestMapper {
             reference(r.getQuoteId(), r.getQuoteNumber()),
             emptyToNull(r.getRecurringInvoiceId()),
             incomeType(r.getIncomeType()),
-            taxes(r.getTaxes()));
+            taxes(r.getTaxes()),
+            emptyToNull(r.getWarehouseId()));
     }
 
     public static List<CreditNoteBody> creditNotes(ListCreditNotesResponse r) {

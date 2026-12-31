@@ -95,6 +95,9 @@ final class BusinessFlow {
             send("PUT", company + "/fiscal-sequences/B01",
                 fields("from", 1, "to", 100, "expiresOn", (today.getYear() + 1) + "-12-31"));
 
+            send("PUT", company + "/fiscal-sequences/B04",
+                fields("from", 1, "to", 100, "expiresOn", (today.getYear() + 1) + "-12-31"));
+
             bank = id(send("POST", company + "/money-accounts", fields("name", "Banco E2E", "type", "BANK")));
             supplier = id(send("POST", company + "/suppliers", fields(
                 "name", "TecnoImport E2E SRL", "taxId", supplierTaxId, "supplyType", "PRODUCTS",
@@ -252,6 +255,65 @@ final class BusinessFlow {
             expect("balance after paying 60,000", NONE, second.at("/balance"));
             expect("status after paying 60,000", "PAID", second.at("/paymentStatus"));
         });
+    }
+
+    /** Golden case "Stock by warehouse". Also after the reports, because it adds documents to the month. */
+    void stockByWarehouse() {
+        step("Stock by warehouse", () -> {
+            String a = send("GET", company + "/warehouses", null).at("/0/id").asText();
+            String b = id(send("POST", company + "/warehouses", fields("code", "ALM-02", "name", "Sucursal")));
+            String printer = goods("Printer", "5000.00", "8000.00", "0");
+            buy(printer, 30, null, "B0100000043");
+            buy(printer, 15, b, "B0100000044");
+            awaitLevel(printer, a, 30);
+            awaitLevel(printer, b, 15);
+            expectStock("printers", printer, 45);
+
+            JsonNode sold = send("POST", company + "/invoices", from(null, printer, 3));
+            expect("warehouse of a sale that does not say it", a, sold.at("/warehouseId"));
+            awaitLevel(printer, a, 27);
+            awaitLevel(printer, b, 15);
+            expectStock("printers", printer, 42);
+
+            var tooMany = call("POST", company + "/invoices", from(b, printer, 16));
+            assertEquals(400, tooMany.statusCode(), () -> "selling 16 from a warehouse with 15: " + tooMany.body());
+
+            JsonNode fromB = send("POST", company + "/invoices", from(b, printer, 2));
+            awaitLevel(printer, b, 13);
+            send("POST", company + "/invoices/" + id(fromB) + "/credit-notes", fields("reason", "Devolución",
+                "restock", true, "invoiceVersion", fromB.path("version").asLong(),
+                "lines", List.of(fields("line", 0, "quantity", "2"))));
+            awaitLevel(printer, b, 15);
+            awaitLevel(printer, a, 27);
+            expectStock("printers", printer, 42);
+        });
+    }
+
+    private void buy(String product, int units, String warehouse, String ncf) throws Exception {
+        var body = fields("type", "PURCHASE", "supplierId", supplier, "status", "REGISTERED",
+            "documentDate", today.toString(), "receiptType", "CREDITO_FISCAL", "ncf", ncf, "paymentCondition", "CREDIT",
+            "dueDate", dueDate.toString(), "receptionStatus", "COMPLETE", "lines", List.of(fields("productId", product,
+                "quantity", String.valueOf(units), "unitCost", "5000.00", "itbisRate", "18.00")));
+        if (warehouse != null) body.put("warehouseId", warehouse);
+        send("POST", company + "/purchases", body);
+    }
+
+    private Map<String, Object> from(String warehouse, String product, int units) {
+        var body = saleOf("ISSUED", List.of(line(product, units, "8000.00", false)));
+        if (warehouse != null) body.put("warehouseId", warehouse);
+        return body;
+    }
+
+    private BigDecimal level(String product, String warehouse) throws Exception {
+        for (JsonNode item : send("GET", company + "/inventory/levels?warehouseId=" + warehouse, null).path("items")) {
+            if (item.path("productId").asText().equals(product)) return new BigDecimal(item.path("onHand").asText());
+        }
+        return BigDecimal.ZERO;
+    }
+
+    private void awaitLevel(String product, String warehouse, int units) throws Exception {
+        E2EHttp.await(units + " units in the warehouse " + warehouse,
+            () -> level(product, warehouse).compareTo(BigDecimal.valueOf(units)) == 0);
     }
 
     // ---- Steps that fail --------------------------------------------------------------------------------------------

@@ -96,14 +96,16 @@ public class PurchaseGatewayController {
         "receiptType", "ncf", "paymentCondition", "dueDate", "notes", "status", "paymentMethod", "paymentAccount",
         "paymentReference", "costType", "withholding", "taxes");
     static final Map<PurchaseType, Set<String>> TYPE_PROPERTIES = Map.of(
-        PurchaseType.PURCHASE_TYPE_PURCHASE, Set.of("lines", "receptionStatus", "warehouse"),
+        PurchaseType.PURCHASE_TYPE_PURCHASE, Set.of("lines", "receptionStatus", "warehouse", "warehouseId"),
         PurchaseType.PURCHASE_TYPE_ASSET, Set.of("lines", "assetCategory", "servicesAmount"),
         PurchaseType.PURCHASE_TYPE_EXPENSE, Set.of("expense", "servicesAmount"));
     static final Set<String> LINE_AMOUNTS = Set.of("quantity", "unitCost", "discountPercent", "itbisRate");
-    static final Set<String> RECEPTION_PROPERTIES = Set.of("receptionDate", "notes", "lines", "purchaseVersion");
+    static final Set<String> RECEPTION_PROPERTIES = Set.of("receptionDate", "notes", "lines", "purchaseVersion",
+        "warehouseId");
     static final Set<String> RECEPTION_LINE_PROPERTIES = Set.of("productId", "quantity");
     static final Set<String> NOTE_PROPERTIES = Set.of("kind", "ncf", "noteDate", "reason", "goodsAmount",
-        "servicesAmount", "itbis", "taxes", "returned", "paymentMethod", "paymentAccount", "paymentReference", "purchaseVersion");
+        "servicesAmount", "itbis", "taxes", "returned", "paymentMethod", "paymentAccount", "paymentReference", "purchaseVersion",
+        "warehouseId");
     static final Set<String> NOTE_TAX_PROPERTIES = Set.of("selectiveTax", "otherTaxes", "legalTip");
     static final Set<String> TAX_PROPERTIES = Set.of("selectiveTax", "otherTaxes", "legalTip", "itbisToCost",
         "itbisProportional");
@@ -295,6 +297,7 @@ public class PurchaseGatewayController {
                 .setReceptionDate(receptionDate == null ? "" : receptionDate)
                 .setNotes(shape.optionalText(json, "notes"))
                 .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
+                .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
                 .setIdempotencyKey(key);
             builder.addAllLines(quantities(json, "lines", shape));
             if (shape.hasProblems()) {
@@ -371,6 +374,7 @@ public class PurchaseGatewayController {
                 .setPaymentAccountId(shape.optionalUuid(json, "paymentAccount"))
                 .setPaymentReference(shape.optionalText(json, "paymentReference"))
                 .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
+                .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
                 .setIdempotencyKey(key)
                 .build();
             if (shape.hasProblems()) {
@@ -464,6 +468,7 @@ public class PurchaseGatewayController {
                 PurchaseRestMapper::parseReceptionStatus, ReceptionStatus.RECEPTION_STATUS_UNSPECIFIED,
                 PurchaseRestMapper.RECEPTION_STATUSES))
             .setWarehouse(shape.optionalText(json, "warehouse"))
+            .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
             .setAssetCategory(shape.enumParam("assetCategory", shape.optionalText(json, "assetCategory"),
                 PurchaseRestMapper::parseAssetCategory, AssetCategory.ASSET_CATEGORY_UNSPECIFIED,
                 PurchaseRestMapper.ASSET_CATEGORIES))

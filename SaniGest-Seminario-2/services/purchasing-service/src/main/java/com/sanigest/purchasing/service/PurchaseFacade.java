@@ -81,8 +81,9 @@ public class PurchaseFacade {
         }
         validateDate(values, closedMonths);
         var names = productNames(values, authorization);
+        var complete = new CreatePurchaseCommand(withWarehouse(values, authorization), command.idempotencyKey());
         try {
-            return service.create(command, names, actor.userId());
+            return service.create(complete, names, actor.userId());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(values.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
@@ -134,7 +135,16 @@ public class PurchaseFacade {
             throw PurchaseService.alreadyRegistered();
         }
         validateDate(values, grant.closedMonths());
-        return service.update(command, productNames(values, authorization));
+        var names = productNames(values, authorization);
+        return service.update(new UpdatePurchaseCommand(command.purchaseId(), command.expectedVersion(),
+            withWarehouse(values, authorization)), names);
+    }
+
+    /** A registered purchase stores its warehouse also when it is the default one, which can change. */
+    private PurchaseCommand withWarehouse(PurchaseCommand values, String authorization) {
+        if (values.type() != PurchaseType.PURCHASE
+                || values.warehouseId() == null && values.status() != PurchaseStatus.REGISTERED) return values;
+        return values.withWarehouse(products.warehouse(values.companyId(), values.warehouseId(), authorization));
     }
 
     /** A registered document carries the date of an already issued receipt, from an open month; a draft can be saved with another one. */

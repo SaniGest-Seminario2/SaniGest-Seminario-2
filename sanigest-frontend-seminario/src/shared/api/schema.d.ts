@@ -2925,6 +2925,7 @@ export interface components {
             /** @enum {string} */
             incomeType: "OPERATIONS" | "FINANCIAL" | "EXTRAORDINARY" | "RENTAL" | "ASSET_SALE" | "OTHER";
             taxes: components["schemas"]["SaleTaxesBody"];
+            warehouseId: string | null;
         };
         InvoiceLineBody: {
             productId: string;
@@ -3621,6 +3622,7 @@ export interface components {
             /** @enum {string|null} */
             receptionStatus: "PENDING" | "COMPLETE" | "PARTIAL" | null;
             warehouse: string | null;
+            warehouseId: string | null;
             /** @enum {string|null} */
             assetCategory: "IT_EQUIPMENT" | "FURNITURE" | "MACHINERY" | "VEHICLES" | "OTHER" | null;
             expense: components["schemas"]["PurchaseExpenseBody"] | null;
@@ -3904,6 +3906,7 @@ export interface components {
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
+            warehouseId: string | null;
         };
         "ReceptionBody.Line": {
             productId: string;
@@ -4519,6 +4522,7 @@ export interface components {
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
+            warehouseId: string | null;
         };
         SupplierNotesBody: {
             purchaseId: string;

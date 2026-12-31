@@ -104,7 +104,7 @@ class SalesTaxReportIntegrationTest {
             method == null ? issueDate.plusDays(30) : null, null, InvoiceStatus.ISSUED,
             List.of(new InvoiceLineCommand(PRODUCT, BigDecimal.ONE, new BigDecimal(price), BigDecimal.ZERO, new BigDecimal("18"),
                 false)),
-            method == null ? null : new CashPayment(method, account(10), null), incomeType, taxes), UUID.randomUUID(), 0, issuer), customer,
+            method == null ? null : new CashPayment(method, account(10), null), incomeType, taxes, null), UUID.randomUUID(), 0, issuer), customer,
             ITEMS, ACTOR);
     }
 
@@ -300,7 +300,7 @@ class SalesTaxReportIntegrationTest {
         return invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, CUSTOMER, type,
             PaymentCondition.CREDIT, issueDate, issueDate.plusDays(30), null, InvoiceStatus.ISSUED,
             List.of(new InvoiceLineCommand(PRODUCT, BigDecimal.ONE, new BigDecimal(price), BigDecimal.ZERO, new BigDecimal(rate),
-                exempt)), null, incomeType, null), UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
+                exempt)), null, incomeType, null, null), UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
     }
 
     @Test

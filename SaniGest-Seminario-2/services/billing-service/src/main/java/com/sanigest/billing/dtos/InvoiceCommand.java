@@ -16,6 +16,7 @@ import java.util.UUID;
  *
  * @param incomeType {@code null}: from operations
  * @param taxes      {@code null}: none
+ * @param warehouseId the one the goods leave from; {@code null}: the default one when issuing
  */
 public record InvoiceCommand(
     long companyId,
@@ -29,7 +30,8 @@ public record InvoiceCommand(
     List<InvoiceLineCommand> lines,
     CashPayment cashPayment,
     IncomeType incomeType,
-    SaleTaxes taxes
+    SaleTaxes taxes,
+    UUID warehouseId
 ) {
 
     public InvoiceCommand {
@@ -42,7 +44,12 @@ public record InvoiceCommand(
     /** See {@link InvoiceLineCommand#withUnitPrices}. */
     public InvoiceCommand withUnitPrices(java.util.Map<UUID, java.math.BigDecimal> prices) {
         return new InvoiceCommand(companyId, customerId, receiptType, paymentCondition, issueDate, dueDate, notes,
-            status, InvoiceLineCommand.withUnitPrices(lines, prices), cashPayment, incomeType, taxes);
+            status, InvoiceLineCommand.withUnitPrices(lines, prices), cashPayment, incomeType, taxes, warehouseId);
+    }
+
+    public InvoiceCommand withWarehouse(UUID id) {
+        return new InvoiceCommand(companyId, customerId, receiptType, paymentCondition, issueDate, dueDate, notes,
+            status, lines, cashPayment, incomeType, taxes, id);
     }
 
     /** Without notes: an accidental log must not record fiscal data. */

@@ -131,8 +131,13 @@ public class Purchase {
     @Column(name = "reception_status", length = 20)
     private ReceptionStatus receptionStatus;
 
+    /** Typed by hand: only a note. */
     @Column(length = 100)
     private String warehouse;
+
+    /** Catalog Service warehouse; {@code null} as {@code V2__purchase_warehouse.sql} says. */
+    @Column(name = "warehouse_id")
+    private UUID warehouseId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "asset_category", length = 30)
@@ -307,6 +312,7 @@ public class Purchase {
         paymentReference = c.cashPayment().reference();
         receptionStatus = c.receptionStatus();
         warehouse = c.warehouse();
+        warehouseId = c.warehouseId();
         assetCategory = c.assetCategory();
 
         var newLines = new ArrayList<PurchaseLine>();
@@ -509,6 +515,7 @@ public class Purchase {
     public List<PurchaseLine> getLines() { return Collections.unmodifiableList(lines); }
     public ReceptionStatus getReceptionStatus() { return receptionStatus; }
     public String getWarehouse() { return warehouse; }
+    public UUID getWarehouseId() { return warehouseId; }
     public AssetCategory getAssetCategory() { return assetCategory; }
     public ExpenseCategory getExpenseCategory() { return expenseCategory; }
     public String getExpenseConcept() { return expenseConcept; }

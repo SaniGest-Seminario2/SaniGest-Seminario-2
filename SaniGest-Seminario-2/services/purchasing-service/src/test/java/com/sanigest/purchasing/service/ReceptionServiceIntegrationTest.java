@@ -88,7 +88,7 @@ class ReceptionServiceIntegrationTest {
 
     private static RegisterReceptionCommand receive(Purchase p, long version, UUID product, String quantity, UUID key) {
         return new RegisterReceptionCommand(p.getCompanyId(), p.getId(), DATE.plusDays(1), "Caja golpeada",
-            List.of(new ReceptionLineCommand(product, new BigDecimal(quantity))), version, key);
+            List.of(new ReceptionLineCommand(product, new BigDecimal(quantity))), version, key, null);
     }
 
     private ServiceException rejected(RegisterReceptionCommand command) {
@@ -213,5 +213,23 @@ class ReceptionServiceIntegrationTest {
             assertEquals(1, accepted);
         }
         assertEquals(1, movements().size());
+    }
+
+    @Test
+    void eachReceptionStoresAndSendsItsWarehouse() {
+        var purchase = create(purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CASH,
+            ReceptionStatus.PENDING).withWarehouse(PRODUCT));
+        assertEquals(java.util.Optional.of(PRODUCT), service.warehouseOf(10, purchase.getId()));
+        assertThrows(ServiceException.class, () -> service.warehouseOf(11, purchase.getId()));
+
+        UUID other = UUID.randomUUID();
+        service.register(receive(purchase, purchase.getVersion(), PRODUCT, "1", UUID.randomUUID()).withWarehouse(other),
+            ACTOR, "Luis Almacén", DATE.plusDays(1));
+        assertEquals(other, service.list(10, purchase.getId()).receptions().getFirst().getWarehouseId());
+        assertEquals(other, movements().getFirst().lines().getFirst().warehouseId());
+
+        create(purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CASH, ReceptionStatus.COMPLETE)
+            .withWarehouse(other));
+        assertEquals(other, movements().getLast().lines().getFirst().warehouseId());
     }
 }

@@ -1,8 +1,12 @@
 package com.sanigest.purchasing.client;
 
 import com.sanigest.contract.catalog.v1.GetProductRequest;
+import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductType;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 import com.sanigest.purchasing.dtos.CatalogProduct;
 
@@ -16,7 +20,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Products of the purchase lines, which live in Catalog Service. They are queried with the user's JWT, so
+ * Products of the purchase lines and warehouses, which live in Catalog Service. They are queried with the user's JWT, so
  * Catalog Service applies its own permission ({@code PRODUCTS_READ}) and the filter by company. Remote call
  * with a
  * deadline: invoke it outside the transaction. Fail-closed: if it cannot be checked, the purchase is not saved.
@@ -25,9 +29,11 @@ import org.springframework.stereotype.Component;
 public class CatalogProductClient {
 
     private final ProductServiceClient client;
+    private final InventoryServiceClient inventory;
 
-    public CatalogProductClient(ProductServiceClient client) {
+    public CatalogProductClient(ProductServiceClient client, InventoryServiceClient inventory) {
         this.client = Objects.requireNonNull(client, "client");
+        this.inventory = Objects.requireNonNull(inventory, "inventory");
     }
 
     /**
@@ -48,5 +54,30 @@ public class CatalogProductClient {
             }
             throw RemoteErrors.translate(e.getStatus(), "catálogo");
         }
+    }
+
+    /**
+     * The warehouse a document is about to use.
+     *
+     * @param warehouseId {@code null}: the company's default one
+     * @throws ServiceException INVALID_ARGUMENT in {@code warehouseId} if it is not the company's or is inactive
+     */
+    public UUID warehouse(long companyId, UUID warehouseId, String authorization) {
+        var request = GetWarehouseRequest.newBuilder().setCompanyId(companyId)
+            .setWarehouseId(warehouseId == null ? "" : warehouseId.toString()).build();
+        try {
+            return UUID.fromString(inventory.getWarehouse(request, authorization).getId());
+        } catch (StatusRuntimeException e) {
+            throw warehouseError(e.getStatus());
+        }
+    }
+
+    /** Catalog Service already writes the warehouse's problem for the user; the rest is translated as always. */
+    private static ServiceException warehouseError(Status status) {
+        String detail = status.getDescription();
+        if (status.getCode() == Status.Code.INVALID_ARGUMENT && detail != null && detail.startsWith("warehouseId: ")) {
+            return new ServiceException(ErrorCode.INVALID_ARGUMENT, detail);
+        }
+        return RemoteErrors.translate(status, "catálogo");
     }
 }

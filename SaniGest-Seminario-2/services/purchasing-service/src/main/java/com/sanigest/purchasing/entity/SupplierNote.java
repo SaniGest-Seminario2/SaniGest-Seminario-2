@@ -99,6 +99,10 @@ public class SupplierNote {
     @Column(name = "payment_reference", updatable = false, length = 50)
     private String paymentReference;
 
+    /** Catalog Service warehouse; {@code null} as {@code V2__purchase_warehouse.sql} says. */
+    @Column(name = "warehouse_id", updatable = false)
+    private UUID warehouseId;
+
     /** Goods returned to the supplier; empty if the note returns nothing. */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "supplier_note_lines", joinColumns = @JoinColumn(name = "note_id"))
@@ -145,6 +149,7 @@ public class SupplierNote {
             note.paymentAccountId = command.settlement().accountId();
             note.paymentReference = command.settlement().reference();
         }
+        note.warehouseId = returned.isEmpty() ? null : command.warehouseId();
         note.returned.addAll(returned);
         note.idempotencyKey = command.idempotencyKey();
         note.createdBy = Objects.requireNonNull(createdBy, "createdBy");
@@ -177,6 +182,7 @@ public class SupplierNote {
     public UUID getPaymentAccountId() { return paymentAccountId; }
     public String getPaymentReference() { return paymentReference; }
     public List<PurchaseReceptionLine> getReturned() { return Collections.unmodifiableList(returned); }
+    public UUID getWarehouseId() { return warehouseId; }
     public UUID getIdempotencyKey() { return idempotencyKey; }
     public UUID getCreatedBy() { return createdBy; }
     public String getCreatedByName() { return createdByName; }

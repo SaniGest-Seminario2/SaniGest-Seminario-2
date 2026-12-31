@@ -343,7 +343,7 @@ class InvoiceFacadeTest {
         lines.add(lines.getFirst()); // 2 + 2 = 4 > 3
         var values = new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER, InvoiceReceiptType.CONSUMIDOR_FINAL,
             PaymentCondition.CASH, ISSUE_DATE, null, null, InvoiceStatus.ISSUED, lines,
-            com.sanigest.billing.support.Invoices.paid(10), null, null);
+            com.sanigest.billing.support.Invoices.paid(10), null, null, null);
 
         var e = assertThrows(ServiceException.class, () -> facade.create(new CreateInvoiceCommand(values, KEY), TOKEN));
         assertTrue(e.getMessage().contains("lines[0].quantity"), e.getMessage());
@@ -351,6 +351,8 @@ class InvoiceFacadeTest {
     }
 
     // === Stock reservation when issuing ===
+
+    private static final UUID WAREHOUSE = UUID.fromString("0b7e1d52-6a3c-4f18-9d24-5c8e7f1a2b3c");
 
     private static final UUID RESERVATION = com.sanigest.billing.messaging.InvoiceStockOutbox.reservationId(
         create(InvoiceReceiptType.CONSUMIDOR_FINAL).invoiceId());
@@ -362,20 +364,22 @@ class InvoiceFacadeTest {
 
     @Test
     void issuingReservesTheStockBeforeWritingAndKeepsIt() {
+        when(products.warehouse(10, null, TOKEN)).thenReturn(WAREHOUSE);
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("5")));
         facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN);
 
         var order = inOrder(products, service);
-        order.verify(products).reserve(eq(10L), eq(RESERVATION),
+        order.verify(products).reserve(eq(10L), eq(RESERVATION), eq(WAREHOUSE),
             argThat(q -> q.size() == 1 && q.get(PRODUCT).compareTo(new java.math.BigDecimal("2")) == 0), eq(TOKEN));
-        order.verify(service).create(any(), any(), any(), any(), any());
+        // The default warehouse is stored too: it may change before a credit note.
+        order.verify(service).create(argThat(c -> WAREHOUSE.equals(c.values().warehouseId())), any(), any(), any(), any());
         verify(products, never()).release(anyLong(), any(), any());
     }
 
     @Test
     void stockTakenByAnotherSaleRejectsTheInvoice() {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("5")));
-        when(products.reserve(anyLong(), any(), any(), any()))
+        when(products.reserve(anyLong(), any(), any(), any(), any()))
             .thenReturn(java.util.Map.of(PRODUCT, new java.math.BigDecimal("1.0000")));
 
         var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
@@ -412,7 +416,7 @@ class InvoiceFacadeTest {
 
         facade.create(draft, TOKEN);
         verify(service).create(any(), any(), any(), any(), any());
-        verify(products, never()).reserve(anyLong(), any(), any(), any());
+        verify(products, never()).reserve(anyLong(), any(), any(), any(), any());
     }
 
     private static CatalogItem tracked(String stock) {
@@ -467,5 +471,18 @@ class InvoiceFacadeTest {
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
         verify(permissions).requirePermissionAndInvoiceLimit(10, "INVOICES_CREATE", TOKEN);
         verifyNoInteractions(customers, products);
+    }
+
+    @Test
+    void aWarehouseTheCompanyCannotUseRejectsTheInvoiceAndReservesNothing() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("5")));
+        when(products.warehouse(10, WAREHOUSE, TOKEN))
+            .thenThrow(new ServiceException(ErrorCode.INVALID_ARGUMENT, "warehouseId: x"));
+        var command = create(InvoiceReceiptType.CONSUMIDOR_FINAL);
+        var values = command.values().withWarehouse(WAREHOUSE);
+
+        assertThrows(ServiceException.class, () -> facade.create(new CreateInvoiceCommand(values, KEY), TOKEN));
+        verify(products, never()).reserve(anyLong(), any(), any(), any(), any());
+        verify(service, never()).create(any(), any(), any(), any(), any());
     }
 }

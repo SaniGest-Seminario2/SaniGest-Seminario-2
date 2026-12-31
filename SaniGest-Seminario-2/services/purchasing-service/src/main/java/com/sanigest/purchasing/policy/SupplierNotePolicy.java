@@ -80,7 +80,10 @@ public final class SupplierNotePolicy {
     }
 
     private static void returned(RegisterSupplierNoteCommand c, ValidationErrors errors) {
-        if (c.returned().isEmpty()) return;
+        if (c.returned().isEmpty()) {
+            if (c.warehouseId() != null) errors.reject("warehouseId", PurchasePolicy.NOT_ALLOWED);
+            return;
+        }
         if (c.kind() == SupplierNoteKind.DEBIT) {
             errors.reject("returned", ONLY_CREDIT);
             return;

@@ -26,6 +26,10 @@ service InventoryService {
   rpc ReleaseStock(ReleaseStockRequest) returns (ReleaseStockResponse);
   // The company's warehouses, the default one first. Requires INVENTORY_READ. There is always one.
   rpc ListWarehouses(ListWarehousesRequest) returns (ListWarehousesResponse);
+  // The warehouse a document is about to use, for the services that store it. Requires only PRODUCTS_READ: whoever
+  // invoices or receives does not need to see the inventory. INVALID_ARGUMENT in warehouseId if it is not the company's
+  // or is inactive.
+  rpc GetWarehouse(GetWarehouseRequest) returns (Warehouse);
   // Requires INVENTORY_MANAGE. Code and name unique per company, case-insensitive: INVALID_ARGUMENT in that field.
   rpc CreateWarehouse(CreateWarehouseRequest) returns (Warehouse);
   // Requires INVENTORY_MANAGE. Replaces all the fields. ALREADY_EXISTS if `version` is not the current one. Making it
@@ -141,6 +145,11 @@ message Warehouse {
   bool active = 6;
   bool is_default = 7;
   int64 version = 8;
+}
+
+message GetWarehouseRequest {
+  int64 company_id = 1;
+  string warehouse_id = 2;                    // UUID; empty = the default one
 }
 
 message ListWarehousesRequest {

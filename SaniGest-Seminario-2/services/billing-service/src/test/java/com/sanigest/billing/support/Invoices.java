@@ -51,13 +51,13 @@ public final class Invoices {
             PaymentCondition condition) {
         return new InvoiceCommand(companyId, CUSTOMER, receiptType, condition, ISSUE_DATE,
             condition == PaymentCondition.CREDIT ? ISSUE_DATE.plusDays(30) : null, "Entrega en tienda", status,
-            lines(), condition == PaymentCondition.CASH ? paid(companyId) : null, null, null);
+            lines(), condition == PaymentCondition.CASH ? paid(companyId) : null, null, null, null);
     }
 
     /** The same invoice with another income type and what it charges besides the amount. */
     public static InvoiceCommand taxed(InvoiceCommand c, IncomeType incomeType, SaleTaxes taxes) {
         return new InvoiceCommand(c.companyId(), c.customerId(), c.receiptType(), c.paymentCondition(), c.issueDate(),
-            c.dueDate(), c.notes(), c.status(), c.lines(), c.cashPayment(), incomeType, taxes);
+            c.dueDate(), c.notes(), c.status(), c.lines(), c.cashPayment(), incomeType, taxes, null);
     }
 
     public static SaleTaxes taxes(String selectiveTax, String otherTaxes, String legalTip) {

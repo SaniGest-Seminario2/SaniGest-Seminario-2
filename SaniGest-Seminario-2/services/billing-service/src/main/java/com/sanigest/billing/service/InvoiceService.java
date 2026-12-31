@@ -192,7 +192,7 @@ public class InvoiceService {
             customer.taxId() == null ? InvoiceReceiptType.CONSUMIDOR_FINAL : InvoiceReceiptType.CREDITO_FISCAL,
             creditDays == 0 ? PaymentCondition.CASH : PaymentCondition.CREDIT, issueDate,
             creditDays == 0 ? null : issueDate.plusDays(creditDays), notes, InvoiceStatus.DRAFT, lines, null,
-            incomeType, null);
+            incomeType, null, null);
         return Invoice.create(UUID.randomUUID(), values, numbers.next(companyId), null, customer, items, null, actorId);
     }
 

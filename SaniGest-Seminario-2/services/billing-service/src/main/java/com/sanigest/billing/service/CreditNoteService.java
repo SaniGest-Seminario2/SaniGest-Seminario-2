@@ -145,7 +145,7 @@ public class CreditNoteService {
             throw new DuplicateIdempotencyKeyException(e);
         }
         invoices.saveAndFlush(invoice);
-        stockOutbox.returned(saved);
+        stockOutbox.returned(saved, invoice.getWarehouseId());
         saleOutbox.credited(saved);
         if (electronic) electronicInvoices.issued(saved, issuer.taxId());
         return loaded(saved);

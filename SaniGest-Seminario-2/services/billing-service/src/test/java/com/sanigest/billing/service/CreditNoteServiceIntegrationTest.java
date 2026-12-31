@@ -251,13 +251,26 @@ class CreditNoteServiceIntegrationTest {
     }
 
     @Test
+    void theGoodsReturnToTheWarehouseTheyLeftFrom() {
+        UUID warehouse = UUID.randomUUID();
+        var invoice = invoices.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.ISSUED,
+            InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT).withWarehouse(warehouse), UUID.randomUUID(), 0,
+            TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
+        credit(reload(invoice), List.of(new Line(0, BigDecimal.ONE)), CashPayment.NONE);
+
+        var in = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).stream()
+            .filter(s -> s.direction() == StockMovementEvent.Direction.IN).findFirst().orElseThrow();
+        assertEquals(warehouse, in.lines().getFirst().warehouseId());
+    }
+
+    @Test
     void severalPartialNotesAddUpExactlyToTheLine() {
         var line = new InvoiceLineCommand(PRODUCT, new BigDecimal("3"), new BigDecimal("33.35"), new BigDecimal("7.5"),
             new BigDecimal("18"), false);
         var base = invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT);
         var invoice = invoices.create(new CreateInvoiceCommand(new InvoiceCommand(10, base.customerId(), base.receiptType(),
             base.paymentCondition(), base.issueDate(), base.dueDate(), null, base.status(), List.of(line), null, null,
-            taxes("0.10", "7.77", "9.26")),
+            taxes("0.10", "7.77", "9.26"), null),
             UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
         var itbis = BigDecimal.ZERO;
         var taxes = SaleTaxes.NONE;

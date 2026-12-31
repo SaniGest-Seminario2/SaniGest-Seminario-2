@@ -2,6 +2,7 @@ package com.sanigest.grpc.catalog;
 
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
+import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.InventoryServiceGrpc;
 import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
@@ -53,6 +54,11 @@ public class InventoryServiceClient {
     /** Blocking. Idempotent. */
     public void releaseStock(ReleaseStockRequest request, String authorization) {
         blockingStub(authorization).releaseStock(request);
+    }
+
+    /** Blocking read. */
+    public Warehouse getWarehouse(GetWarehouseRequest request, String authorization) {
+        return blockingStub(authorization).getWarehouse(request);
     }
 
     /** Reads an item's stock history. */

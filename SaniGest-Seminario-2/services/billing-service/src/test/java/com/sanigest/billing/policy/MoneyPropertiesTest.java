@@ -57,7 +57,7 @@ class MoneyPropertiesTest {
         Invoice invoice() {
             var command = new InvoiceCommand(10, WITH_TAX_ID.id(), InvoiceReceiptType.CREDITO_FISCAL,
                 PaymentCondition.CREDIT, ISSUE_DATE, ISSUE_DATE.plusDays(30), null, InvoiceStatus.ISSUED, lines, null, null,
-                new SaleTaxes(selectiveTax, otherTaxes, legalTip));
+                new SaleTaxes(selectiveTax, otherTaxes, legalTip), null);
             return Invoice.create(UUID.randomUUID(), command, "FAC-000001", "B0100000001", WITH_TAX_ID, ITEMS,
                 UUID.randomUUID(), UUID.randomUUID());
         }

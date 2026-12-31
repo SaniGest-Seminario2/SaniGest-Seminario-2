@@ -52,6 +52,12 @@ public class WarehouseService {
         return warehouseId;
     }
 
+    /** Like {@link #resolve}, for a service about to store it in a document. */
+    @Transactional
+    public Warehouse get(long companyId, UUID warehouseId) {
+        return warehouses.use(companyId, resolve(companyId, warehouseId)).orElseThrow();
+    }
+
     @Transactional
     public List<Warehouse> list(long companyId) {
         warehouses.defaultOf(companyId);

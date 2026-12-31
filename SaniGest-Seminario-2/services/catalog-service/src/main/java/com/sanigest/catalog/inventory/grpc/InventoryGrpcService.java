@@ -5,6 +5,7 @@ import com.sanigest.catalog.inventory.service.InventoryFacade;
 import com.sanigest.catalog.metrics.CatalogOperationMetrics;
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
+import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.InventoryServiceGrpc;
 import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
@@ -44,6 +45,7 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
     private static final String RELEASE = "ReleaseStock";
 
     private static final String WAREHOUSES = "ListWarehouses";
+    private static final String GET_WAREHOUSE = "GetWarehouse";
     private static final String CREATE_WAREHOUSE = "CreateWarehouse";
     private static final String UPDATE_WAREHOUSE = "UpdateWarehouse";
     private static final String LEVELS = "ListStockLevels";
@@ -98,6 +100,14 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
             .addAllWarehouses(inventory.warehouses(InventoryGrpcMapper.companyId(request.getCompanyId()), authorization())
                 .stream().map(mapper::toResponse).toList()).build(),
             metrics.listener(WAREHOUSES, response -> {}));
+    }
+
+    @Override
+    public void getWarehouse(GetWarehouseRequest request, StreamObserver<Warehouse> observer) {
+        GrpcUnaryHandler.unary(log, GET_WAREHOUSE, observer,
+            () -> mapper.toResponse(inventory.warehouse(InventoryGrpcMapper.companyId(request.getCompanyId()),
+                mapper.toWarehouseId(request), authorization())),
+            metrics.listener(GET_WAREHOUSE, response -> {}));
     }
 
     @Override

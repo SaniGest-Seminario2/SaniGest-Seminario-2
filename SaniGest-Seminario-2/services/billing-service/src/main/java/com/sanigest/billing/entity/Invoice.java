@@ -115,6 +115,10 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(length = 1000)
     private String notes;
 
+    /** Catalog Service warehouse the goods leave from; {@code null} as {@code V2__invoice_warehouse.sql} says. */
+    @Column(name = "warehouse_id")
+    private UUID warehouseId;
+
     /** How a cash sale was collected; {@code null} on credit and in those issued before it was requested. */
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_method", length = 20)
@@ -293,6 +297,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         issueDate = Objects.requireNonNull(c.issueDate(), "issueDate");
         dueDate = c.dueDate();
         notes = c.notes();
+        warehouseId = c.warehouseId();
         paymentMethod = c.cashPayment().method();
         paymentAccountId = c.cashPayment().accountId();
         paymentReference = c.cashPayment().reference();
@@ -461,6 +466,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public LocalDate getIssueDate() { return issueDate; }
     public LocalDate getDueDate() { return dueDate; }
     public String getNotes() { return notes; }
+    public UUID getWarehouseId() { return warehouseId; }
     public PaymentMethod getPaymentMethod() { return paymentMethod; }
     public UUID getPaymentAccountId() { return paymentAccountId; }
     public String getPaymentReference() { return paymentReference; }

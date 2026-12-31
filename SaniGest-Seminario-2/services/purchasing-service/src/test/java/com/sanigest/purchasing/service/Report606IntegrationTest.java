@@ -109,7 +109,7 @@ class Report606IntegrationTest {
             ncf == null ? ReceiptType.OTRO : ReceiptType.CREDITO_FISCAL, ncf, condition, credit ? day.plusDays(30) : null,
             null, status, List.of(), null, null, null,
             new ExpenseCommand(ExpenseCategory.PROFESSIONAL_SERVICES, "Asesoría", new BigDecimal("1000.00"),
-                new BigDecimal("18")), credit ? null : PAID, null, null, WithholdingCommand.NONE, taxes), UUID.randomUUID()),
+                new BigDecimal("18")), credit ? null : PAID, null, null, WithholdingCommand.NONE, taxes, null), UUID.randomUUID()),
             Map.of(), ACTOR);
     }
 
@@ -135,7 +135,7 @@ class Report606IntegrationTest {
     private void note(Purchase p, SupplierNoteKind kind, String ncf, String date, AddedTaxes taxes, CashPayment settlement) {
         long version = purchases.get(10, p.getId()).getVersion();
         notes.register(new RegisterSupplierNoteCommand(10, p.getId(), version, kind, ncf, LocalDate.parse(date), "Ajuste",
-            BigDecimal.ZERO, new BigDecimal("100.00"), new BigDecimal("18.00"), taxes, List.of(), settlement, UUID.randomUUID()),
+            BigDecimal.ZERO, new BigDecimal("100.00"), new BigDecimal("18.00"), taxes, List.of(), settlement, UUID.randomUUID(), null),
             ACTOR, "Ana", TODAY);
     }
 
