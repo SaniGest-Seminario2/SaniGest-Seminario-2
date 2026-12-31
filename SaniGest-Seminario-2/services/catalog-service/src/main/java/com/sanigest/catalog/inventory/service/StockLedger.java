@@ -1,18 +1,20 @@
 package com.sanigest.catalog.inventory.service;
 
+import com.sanigest.catalog.inventory.dtos.LotQuantity;
 import com.sanigest.catalog.inventory.dtos.PostedMovement;
 import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.policy.InventoryValue;
+import com.sanigest.catalog.inventory.policy.LotAllocation;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
+import com.sanigest.catalog.inventory.repository.StockLots;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -22,22 +24,24 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The only way in which units move: it changes the warehouse, the total, its value and the history together, so that the
- * movements of a product always add up to its stock and its value.
+ * The only way in which units move: it changes the warehouse, its lots, the total, its value and the history together, so that
+ * the movements of a product always add up to its stock and its value, and its lots to its stock.
+ * <p>
+ * The lots of a movement are those that its entry asks for. If it asks for none, what its document took comes back to the lots
+ * it left, and what it brought goes back from them. The rest leaves by expiry date, and enters without a lot.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
 public class StockLedger {
 
-    /** SaniGest is only for Dominican companies for now: the same zone as the documents. */
-    private static final ZoneId ZONE = ZoneId.of("America/Santo_Domingo");
-
     private final StockLevels levels;
     private final StockHistory history;
+    private final StockLots lots;
 
-    public StockLedger(StockLevels levels, StockHistory history) {
+    public StockLedger(StockLevels levels, StockHistory history, StockLots lots) {
         this.levels = levels;
         this.history = history;
+        this.lots = lots;
     }
 
     /**
@@ -51,7 +55,7 @@ public class StockLedger {
         var change = units.signum() <= 0 ? before.out(units.negate())
             : before.in(units, entry.cost() == null ? before.costOf(units) : entry.cost());
         levels.set(entry.companyId(), entry.productId(), entry.warehouseId(), onHand.add(units), change.after(), now);
-        return history.append(entry, change);
+        return byLot(history.append(entry, change), now);
     }
 
     /**
@@ -60,7 +64,7 @@ public class StockLedger {
      */
     public PostedMovement transfer(StockEntry entry, BigDecimal onHand, OffsetDateTime now) {
         levels.move(entry.companyId(), entry.productId(), entry.warehouseId(), onHand, entry.quantity(), now);
-        return history.append(entry, levels.value(entry.productId()).unchanged());
+        return byLot(history.append(entry, levels.value(entry.productId()).unchanged()), now);
     }
 
     /**
@@ -77,13 +81,27 @@ public class StockLedger {
         var posted = new ArrayList<PostedMovement>();
         for (UUID warehouseId : units.keySet()) {
             posted.add(history.append(new StockEntry(command.companyId(), command.productId(), warehouseId,
-                StockMovementKind.REVALUATION, BigDecimal.ZERO, null, null, document, dateOf(occurredAt), occurredAt), changes.next()));
+                StockMovementKind.REVALUATION, BigDecimal.ZERO, null, null, document, BusinessDay.of(occurredAt), occurredAt), changes.next()));
         }
         levels.revalue(command.companyId(), command.productId(), posted.getLast().change().after(), now);
         return posted;
     }
 
-    static LocalDate dateOf(Instant instant) {
-        return LocalDate.ofInstant(instant, ZONE);
+    private PostedMovement byLot(PostedMovement posted, OffsetDateTime now) {
+        var entry = posted.entry();
+        int sign = entry.quantity().signum();
+        if (sign == 0 || !lots.tracks(entry.productId())) {
+            return posted;
+        }
+        var wanted = new ArrayList<>(entry.lots());
+        if (wanted.isEmpty() && entry.document().id() != null) {
+            lots.net(entry.productId(), entry.document().id()).stream().filter(lot -> lot.quantity().signum() == -sign)
+                .forEach(lot -> wanted.add(new LotQuantity(lot.lot(), lot.quantity().abs())));
+        }
+        var moved = sign > 0 ? LotAllocation.in(entry.quantity(), wanted)
+            : LotAllocation.out(entry.quantity().negate(), wanted, lots.in(entry.productId(), entry.warehouseId(), now),
+                BusinessDay.of(now.toInstant()));
+        lots.move(posted.id(), entry.productId(), entry.warehouseId(), moved, sign);
+        return new PostedMovement(posted.id(), entry.withLots(moved), posted.change());
     }
 }

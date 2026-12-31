@@ -5,6 +5,7 @@ import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
+import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.policy.InventoryValue;
 import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
@@ -47,7 +48,7 @@ public class ProductStockService implements Inventory {
             // The record is already saved with these units and their value: only the history is missing.
             var value = levels.value(settings.productId());
             valued.recorded(List.of(history.append(new StockEntry(settings.companyId(), settings.productId(), warehouseId, StockMovementKind.INITIAL,
-                stock, null, null, StockEntry.Document.NONE, StockLedger.dateOf(createdAt), createdAt),
+                stock, null, null, StockEntry.Document.NONE, BusinessDay.of(createdAt), createdAt),
                 new InventoryValue.Change(value, value.value(), value.average(), BigDecimal.ZERO))));
         }
     }
@@ -69,6 +70,14 @@ public class ProductStockService implements Inventory {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "trackInventory: " + ProductPolicy.HAS_STOCK);
         }
         levels.delete(companyId, productId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void trackingChanged(UUID productId) {
+        if (levels.hasUnits(productId)) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "tracking: " + ProductPolicy.TRACKING_HAS_STOCK);
+        }
     }
 
     @Override

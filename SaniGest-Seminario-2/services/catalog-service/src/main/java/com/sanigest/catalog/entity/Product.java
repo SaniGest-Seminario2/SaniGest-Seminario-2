@@ -3,6 +3,7 @@ package com.sanigest.catalog.entity;
 import com.sanigest.catalog.dtos.CreateProductCommand;
 import com.sanigest.catalog.enums.ProductCategory;
 import com.sanigest.catalog.enums.ProductStatus;
+import com.sanigest.catalog.enums.ProductTracking;
 import com.sanigest.catalog.enums.ProductType;
 import com.sanigest.catalog.enums.ProductUnit;
 import com.sanigest.catalog.enums.StockStatus;
@@ -79,6 +80,10 @@ public class Product {
 
     @Column(name = "track_inventory", nullable = false)
     private boolean trackInventory;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private ProductTracking tracking = ProductTracking.NONE;
 
     @Column(name = "current_stock", precision = 16, scale = 4)
     private BigDecimal currentStock;
@@ -169,6 +174,8 @@ public class Product {
         taxRate = Objects.requireNonNull(values.taxRate(), "taxRate");
         taxExempt = values.taxExempt();
         trackInventory = values.trackInventory();
+        if (!trackInventory) tracking = ProductTracking.NONE;
+        else if (values.tracking() != null) tracking = values.tracking();
         // Turning tracking on starts at 0; turning it off (only without stock) leaves it with none.
         if (!trackInventory) currentStock = null;
         else if (currentStock == null) currentStock = BigDecimal.ZERO;
@@ -217,6 +224,7 @@ public class Product {
     public BigDecimal getTaxRate() { return taxRate; }
     public boolean isTaxExempt() { return Boolean.TRUE.equals(taxExempt); }
     public boolean isTrackInventory() { return trackInventory; }
+    public ProductTracking getTracking() { return tracking; }
     public BigDecimal getCurrentStock() { return currentStock; }
     /** Zero in one just created. */
     public BigDecimal getInTransit() { return inTransit == null ? BigDecimal.ZERO : inTransit; }

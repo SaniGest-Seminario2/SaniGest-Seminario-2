@@ -7,7 +7,8 @@ import com.sanigest.gateway.openapi.Values;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Stock of a product in a warehouse. {@code available} is {@code onHand} minus what invoices in progress have set aside.
+ * Stock of a product in a warehouse. {@code available} is {@code onHand} minus what invoices in progress have set aside and what
+ * {@code expired}.
  * {@code version} is that of the limits and the location: the stock does not change it.
  */
 public record StockLevelBody(
@@ -18,6 +19,7 @@ public record StockLevelBody(
     String warehouseId,
     String onHand,
     String reserved,
+    String expired,
     String available,
     @Nullable String minStock,
     @Nullable String maxStock,

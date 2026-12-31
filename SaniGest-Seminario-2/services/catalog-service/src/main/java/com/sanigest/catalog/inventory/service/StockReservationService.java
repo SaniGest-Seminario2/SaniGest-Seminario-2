@@ -1,13 +1,18 @@
 package com.sanigest.catalog.inventory.service;
 
+import com.sanigest.catalog.inventory.dtos.LotQuantity;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
+import com.sanigest.catalog.inventory.policy.BusinessDay;
+import com.sanigest.catalog.inventory.policy.LotAllocation;
 import com.sanigest.catalog.inventory.repository.StockLevels;
+import com.sanigest.catalog.inventory.repository.StockLots;
 
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -24,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       are applied one at a time and without deadlocks.</li>
  *   <li>Available = units in the invoice's warehouse − reservations there that have not expired. The units do not change
  *       until the movement arrives, which deletes the reservation in its same transaction.</li>
+ *   <li>Of a product controlled by lot, only what has not expired is available, and what expires first is set aside. It cannot be
+ *       sold without having it, even if the company allows it for the rest.</li>
  *   <li>The {@code ttl} only matters if Billing could neither issue nor release (a crash halfway). It must exceed
  *   Kafka's tolerable
  *       delay: a reservation that expires before its movement allows overselling again.</li>
@@ -34,13 +41,15 @@ public class StockReservationService {
 
     private final JdbcClient jdbc;
     private final StockLevels levels;
+    private final StockLots lots;
     private final WarehouseService warehouses;
     private final Duration ttl;
 
-    public StockReservationService(JdbcClient jdbc, StockLevels levels, WarehouseService warehouses,
+    public StockReservationService(JdbcClient jdbc, StockLevels levels, StockLots lots, WarehouseService warehouses,
             @Value("${catalog.stock-reservation.ttl:24h}") Duration ttl) {
         this.jdbc = jdbc;
         this.levels = levels;
+        this.lots = lots;
         this.warehouses = warehouses;
         this.ttl = ttl;
     }
@@ -49,7 +58,7 @@ public class StockReservationService {
      * All or nothing. Products that do not track stock or do not belong to the company are skipped, as in the
      * movement.
      *
-     * @param allowNegative the company sells what it does not have: nothing falls short
+     * @param allowNegative the company sells what it does not have: nothing falls short, except by lot
      * @return what is available of each product that falls short; empty if it was reserved
      */
     @Transactional
@@ -69,31 +78,48 @@ public class StockReservationService {
         stocks.forEach((productId, stock) -> {
             jdbc.sql("DELETE FROM stock_reservations WHERE product_id = :id AND expires_at <= :now")
                 .param("id", productId).param("now", now).update();
-            BigDecimal reserved = reserved(productId, warehouseId, now);
-            BigDecimal available = stock.subtract(reserved).max(BigDecimal.ZERO);
-            if (!allowNegative && reservation.quantities().get(productId).compareTo(available) > 0) {
+            BigDecimal available = available(productId, warehouseId, stock, now);
+            if ((!allowNegative || lots.tracks(productId)) && reservation.quantities().get(productId).compareTo(available) > 0) {
                 shortages.put(productId, available);
             }
         });
         if (shortages.isEmpty()) {
-            stocks.keySet().forEach(productId -> jdbc.sql("""
-                    INSERT INTO stock_reservations (reservation_id, company_id, product_id, warehouse_id, quantity,
-                                                    expires_at)
-                    VALUES (:id, :companyId, :productId, :warehouseId, :quantity, :expiresAt)
-                    """)
-                .param("id", reservation.id())
-                .param("companyId", reservation.companyId())
-                .param("productId", productId)
-                .param("warehouseId", warehouseId)
-                .param("quantity", reservation.quantities().get(productId))
-                .param("expiresAt", now.plus(ttl))
-                .update());
+            stocks.keySet().forEach(productId -> setAside(reservation, productId, warehouseId, now));
         }
         return shortages;
     }
 
-    /** Units of a warehouse that invoices in progress set aside. With the product locked, nobody sets more aside. */
-    BigDecimal reserved(UUID productId, UUID warehouseId, OffsetDateTime now) {
+    private void setAside(StockReservation reservation, UUID productId, UUID warehouseId, OffsetDateTime now) {
+        BigDecimal quantity = reservation.quantities().get(productId);
+        var chosen = lots.tracks(productId)
+            ? LotAllocation.sellable(quantity, lots.in(productId, warehouseId, now), BusinessDay.of(now.toInstant())) : List.<LotQuantity>of();
+        jdbc.sql("""
+                INSERT INTO stock_reservations (reservation_id, company_id, product_id, warehouse_id, quantity,
+                                                expires_at)
+                VALUES (:id, :companyId, :productId, :warehouseId, :quantity, :expiresAt)
+                """)
+            .param("id", reservation.id())
+            .param("companyId", reservation.companyId())
+            .param("productId", productId)
+            .param("warehouseId", warehouseId)
+            .param("quantity", quantity)
+            .param("expiresAt", now.plus(ttl))
+            .update();
+        lots.reserve(reservation.id(), productId, chosen);
+    }
+
+    /**
+     * What can leave a warehouse with {@code onHand} units: neither expired nor set aside by the invoices in progress. With the
+     * product locked, nobody sets more aside.
+     */
+    BigDecimal available(UUID productId, UUID warehouseId, BigDecimal onHand, OffsetDateTime now) {
+        if (lots.tracks(productId)) {
+            return LotAllocation.available(lots.in(productId, warehouseId, now), BusinessDay.of(now.toInstant()));
+        }
+        return onHand.subtract(reserved(productId, warehouseId, now)).max(BigDecimal.ZERO);
+    }
+
+    private BigDecimal reserved(UUID productId, UUID warehouseId, OffsetDateTime now) {
         return jdbc.sql("""
                 SELECT COALESCE(SUM(quantity), 0) FROM stock_reservations
                 WHERE product_id = :id AND warehouse_id = :warehouseId AND expires_at > :now

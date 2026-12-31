@@ -2,6 +2,7 @@ package com.sanigest.catalog.dtos;
 
 import com.sanigest.catalog.enums.ProductCategory;
 import com.sanigest.catalog.enums.ProductStatus;
+import com.sanigest.catalog.enums.ProductTracking;
 import com.sanigest.catalog.enums.ProductType;
 import com.sanigest.catalog.enums.ProductUnit;
 
@@ -56,6 +57,9 @@ public record CreateProductCommand(
     boolean taxExempt,
 
     boolean trackInventory,
+
+    /** {@code null}: on creation, {@code NONE}; when editing, the one it has. */
+    ProductTracking tracking,
 
     BigDecimal initialStock,
 

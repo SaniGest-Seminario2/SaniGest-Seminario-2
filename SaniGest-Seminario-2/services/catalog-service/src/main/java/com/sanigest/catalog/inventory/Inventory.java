@@ -23,6 +23,9 @@ public interface Inventory {
     /** The product no longer tracks stock. Only without units in any warehouse. */
     void trackingStopped(long companyId, UUID productId);
 
+    /** Its units are now told apart in another way, by lot or not. Only without units in any warehouse. */
+    void trackingChanged(UUID productId);
+
     /** Stock that the product was recorded with; 0 if it had none. */
     BigDecimal openingStock(long companyId, UUID productId);
 }

@@ -38,6 +38,8 @@ service InventoryService {
   rpc UpdateWarehouse(UpdateWarehouseRequest) returns (Warehouse);
   // Stock of each product in each warehouse, by product name. Requires INVENTORY_READ. Only products that track stock.
   rpc ListStockLevels(ListStockLevelsRequest) returns (ListStockLevelsResponse);
+  // Lots with units, by expiry date and at the end those that do not expire. Requires INVENTORY_READ.
+  rpc ListStockLots(ListStockLotsRequest) returns (ListStockLotsResponse);
   // Minimum, maximum and location of a product in a warehouse. Requires INVENTORY_MANAGE. It does not change stock.
   // ALREADY_EXISTS if `version` is not the current one; 0 if the product has never been in that warehouse.
   rpc UpdateStockLevel(UpdateStockLevelRequest) returns (StockLevel);
@@ -96,9 +98,10 @@ enum StockMovementKind {
 enum StockAdjustmentReason {
   STOCK_ADJUSTMENT_REASON_UNSPECIFIED = 0;    // Invalid in writes; on a movement, it is not an adjustment
   STOCK_ADJUSTMENT_REASON_COUNT = 1;          // Physical count
-  STOCK_ADJUSTMENT_REASON_DAMAGE = 2;         // Damage or expiry: only subtracts
+  STOCK_ADJUSTMENT_REASON_DAMAGE = 2;         // Damaged goods: only subtracts
   STOCK_ADJUSTMENT_REASON_LOSS = 3;           // Loss or theft: only subtracts
   STOCK_ADJUSTMENT_REASON_CORRECTION = 4;     // Correction of an error
+  STOCK_ADJUSTMENT_REASON_EXPIRED = 5;        // Expired: only subtracts, and by lot only from the expired ones
 }
 
 message AdjustStockRequest {
@@ -106,7 +109,7 @@ message AdjustStockRequest {
   string idempotency_key = 2;                 // UUID
   StockAdjustmentReason reason = 3;
   string notes = 4;                           // Max. 500; required except for COUNT
-  repeated StockAdjustmentLine lines = 5;     // 1 to 200, without repeated products
+  repeated StockAdjustmentLine lines = 5;     // 1 to 200, without repeating a product, or a lot of it
   string warehouse_id = 6;                    // UUID of the warehouse counted; empty = the default one
 }
 
@@ -114,6 +117,10 @@ message StockAdjustmentLine {
   string product_id = 1;                      // UUID of a product that tracks stock
   string expected_stock = 2;                  // The stock of the warehouse seen by whoever counted; it can be negative
   string counted_stock = 3;                   // What there is: it becomes the stock of the warehouse. Equal, only for COUNT
+  // Of a product controlled by lot, the lot counted: both stocks are those of the lot. Empty = the units without a lot, which
+  // can only decrease. Max. 60; uppercase and lowercase are the same lot.
+  string lot = 4;
+  string expires_on = 5;                      // YYYY-MM-DD; replaces the date of the lot everywhere. Empty = the one it has
 }
 
 message StockAdjustmentResponse {
@@ -122,6 +129,13 @@ message StockAdjustmentResponse {
   int32 counted_products = 3;
   int32 changed_products = 4;                 // Those that had a different quantity
   google.protobuf.Timestamp created_at = 5;
+}
+
+// Units of a lot in a movement, signed like it.
+message StockMovementLot {
+  string lot = 1;                             // Empty: units without a lot
+  string expires_on = 2;                      // YYYY-MM-DD; empty if it does not expire
+  string quantity = 3;
 }
 
 message StockMovement {
@@ -136,6 +150,7 @@ message StockMovement {
   string notes = 9;                           // Only for ADJUSTMENT; empty if it has none
   string warehouse_id = 10;                   // UUID
   string missing = 11;                        // What the document takes out and there was not; empty if nothing is missing
+  repeated StockMovementLot lots = 12;        // They add up to quantity; empty if it was not controlled by lot
 }
 
 message ListStockMovementsResponse {
@@ -161,7 +176,7 @@ message ReserveStockResponse {
 
 message StockShortage {
   string product_id = 1;
-  string available = 2;                       // Stock of the warehouse minus what other invoices set aside; never negative
+  string available = 2;                       // Stock of the warehouse minus what other invoices set aside and what expired; never negative
 }
 
 message ReleaseStockRequest {
@@ -221,12 +236,42 @@ message StockLevel {
   string warehouse_id = 5;
   string on_hand = 6;
   string reserved = 7;                        // Set aside by invoices in progress
-  string available = 8;                       // on_hand - reserved, never negative
+  string available = 8;                       // on_hand - reserved - expired, never negative
   string min_stock = 9;
   string max_stock = 10;
   string location = 11;
   StockStatus stock_status = 12;              // on_hand compared with the minimum of the warehouse
   int64 version = 13;                         // Of the minimum, the maximum and the location; stock does not change it
+  string expired = 14;                        // Of the lots whose date has passed, what is not set aside: it cannot be sold
+}
+
+message StockLot {
+  string product_id = 1;
+  string product_name = 2;
+  string sku = 3;
+  ProductUnit unit = 4;
+  string warehouse_id = 5;
+  string lot = 6;                             // Empty: the units that entered without a lot
+  string expires_on = 7;                      // YYYY-MM-DD, the last day on which it can be sold; empty if it does not expire
+  string on_hand = 8;
+  string reserved = 9;                        // Set aside by invoices in progress
+  string available = 10;                      // on_hand - reserved; 0 if it expired
+  bool expired = 11;                          // By the date of the company
+}
+
+message ListStockLotsRequest {
+  int64 company_id = 1;
+  string warehouse_id = 2;                    // Empty = all of them
+  string product_id = 3;                      // Empty = all of them
+  string query = 4;                           // Lot, or name, SKU or barcode of the product
+  string expires_until = 5;                   // YYYY-MM-DD: those that expire on that day or before. Empty = also those that do not
+  int32 page = 6;                             // 0-based
+  int32 size = 7;                             // 0 = 20; maximum 100
+}
+
+message ListStockLotsResponse {
+  repeated StockLot lots = 1;
+  PageInfo page = 2;
 }
 
 message ListStockLevelsRequest {

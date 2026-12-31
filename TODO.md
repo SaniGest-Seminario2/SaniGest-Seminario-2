@@ -643,6 +643,8 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Receptions ask for lot and expiry. Exits propose the lot that expires first (FEFO) and the user can change it; the POS takes it alone. The sum of the lots always equals the level of the warehouse. Cost stays by product, not by lot.
   - Block the sale of expired lots (company's date, not the server's). Taking them out is an adjustment with reason `EXPIRED`.
   - Alert 30, 15 and 7 days before expiry, configurable; until `NOT-01` exists, in the dashboard alerts.
+  - Done, 1 of 4 (catalog-service and API): `V7__stock_lots.sql`. `StockLedger` moves the lots together with the units: FEFO, the lots that the reservation set aside, and what a document took goes back to its lots. Counts and adjustments go lot by lot, with the reason `EXPIRED`; `GET …/inventory/lots`; and the lots of each movement in the history. Different from the data above: the expiry date is in `product_lots`, because it belongs to the lot and not to each warehouse; what enters without a lot goes to the lot `''`, so that a purchase that already happened is never rejected; and `SERIAL` waits for `INV-05`.
+  - Missing: 2, receptions with lot and expiry, and choosing the lots of an invoice and of a transfer; 3, the screens; 4, the alerts and the demo data.
   - Done when: with lots that expire in March and May, a sale takes March first; an expired lot cannot be sold or reserved; and a return goes back to its lot.
 - [ ] **INV-05 · Serial numbers** · M · Needs: INV-02, INV-04
   - **Data:** `stock_serials (company_id, product_id, serial, status, warehouse_id, purchase_id, sale_id, customer_id, warranty_until)`, unique by company and product. States `IN_STOCK`, `SOLD`, `RETURNED_TO_SUPPLIER`, `LOST`.

@@ -9,6 +9,7 @@ import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductSort;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
+import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.StockAdjustmentReason;
@@ -22,6 +23,7 @@ import com.sanigest.gateway.dtos.ProductListItemBody;
 import com.sanigest.gateway.dtos.ProductSummaryBody;
 import com.sanigest.gateway.dtos.StockAdjustmentBody;
 import com.sanigest.gateway.dtos.StockMovementBody;
+import com.sanigest.gateway.dtos.StockMovementLotBody;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -40,9 +42,10 @@ public final class ProductRestMapper {
         + "MAINTENANCE, PROFESSIONAL_SERVICES, OTHER";
     public static final String UNITS = "UNIT, BOX, PACKAGE, POUND, KILOGRAM, LITER, METER, SERVICE, HOUR, DAY, MONTH, "
         + "PROJECT";
+    public static final String TRACKINGS = "NONE, LOT";
     public static final String STATUSES = "ACTIVE, INACTIVE";
     public static final String STOCK_STATUSES = "AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK";
-    public static final String ADJUSTMENT_REASONS = "COUNT, DAMAGE, LOSS, CORRECTION";
+    public static final String ADJUSTMENT_REASONS = "COUNT, DAMAGE, LOSS, CORRECTION, EXPIRED";
     public static final String MOVEMENT_KINDS = "INITIAL, OPENING, PURCHASE, SALE, CUSTOMER_RETURN, SUPPLIER_RETURN, ADJUSTMENT, "
         + "REVALUATION, TRANSFER_OUT, TRANSFER_IN";
     public static final String SORTS = "name,asc, createdAt,desc";
@@ -50,6 +53,7 @@ public final class ProductRestMapper {
     private static final String TYPE = "PRODUCT_TYPE_";
     private static final String CATEGORY = "PRODUCT_CATEGORY_";
     private static final String UNIT = "PRODUCT_UNIT_";
+    private static final String TRACKING = "PRODUCT_TRACKING_";
     private static final String STATUS = "PRODUCT_STATUS_";
     private static final String STOCK_STATUS = "STOCK_STATUS_";
     private static final String MOVEMENT_KIND = "STOCK_MOVEMENT_KIND_";
@@ -68,6 +72,10 @@ public final class ProductRestMapper {
 
     public static ProductUnit parseUnit(String value) {
         return parse(value, UNIT, ProductUnit.class);
+    }
+
+    public static ProductTracking parseTracking(String value) {
+        return parse(value, TRACKING, ProductTracking.class);
     }
 
     public static ProductStatus parseStatus(String value) {
@@ -127,7 +135,9 @@ public final class ProductRestMapper {
         return new StockMovementBody(m.getId(), domainName(m.getKind(), MOVEMENT_KIND), m.getQuantity(),
             m.getStockAfter(), emptyToNull(m.getDocumentId()), emptyToNull(m.getDocumentNumber()),
             instant(m.getOccurredAt()), optionalName(m.getAdjustmentReason(), ADJUSTMENT_REASON), emptyToNull(m.getNotes()),
-            m.getWarehouseId(), emptyToNull(m.getMissing()));
+            m.getWarehouseId(), emptyToNull(m.getMissing()),
+            m.getLotsList().stream().map(lot -> new StockMovementLotBody(emptyToNull(lot.getLot()),
+                emptyToNull(lot.getExpiresOn()), lot.getQuantity())).toList());
     }
 
     public static StockMovementKind parseMovementKind(String value) {
@@ -166,6 +176,7 @@ public final class ProductRestMapper {
             r.getTaxRate(),
             r.getTaxExempt(),
             r.getTrackInventory(),
+            domainName(r.getTracking(), TRACKING),
             emptyToNull(r.getMinStock()),
             emptyToNull(r.getMaxStock()),
             emptyToNull(r.getLocation()),

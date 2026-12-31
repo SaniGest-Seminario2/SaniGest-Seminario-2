@@ -420,6 +420,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/inventory/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StockLot.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/inventory/revaluations": {
         parameters: {
             query?: never;
@@ -3516,6 +3532,17 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        "PageBody.StockLotBody": {
+            items: components["schemas"]["StockLotBody"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         "PageBody.StockMovementBody": {
             items: components["schemas"]["StockMovementBody"][];
             /** Format: int32 */
@@ -3747,6 +3774,8 @@ export interface components {
             taxRate: "18.00" | "16.00" | "0.00";
             taxExempt: boolean;
             trackInventory: boolean;
+            /** @enum {string} */
+            tracking: "NONE" | "LOT";
             minStock: string | null;
             maxStock: string | null;
             location: string | null;
@@ -4542,6 +4571,7 @@ export interface components {
             warehouseId: string;
             onHand: string;
             reserved: string;
+            expired: string;
             available: string;
             minStock: string | null;
             maxStock: string | null;
@@ -4550,6 +4580,20 @@ export interface components {
             stockStatus: "AVAILABLE" | "AT_MINIMUM" | "LOW" | "OUT_OF_STOCK";
             /** Format: int64 */
             version: number;
+        };
+        StockLotBody: {
+            productId: string;
+            productName: string;
+            sku: string;
+            /** @enum {string} */
+            unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT";
+            warehouseId: string;
+            lot: string | null;
+            expiresOn: string | null;
+            onHand: string;
+            reserved: string;
+            available: string;
+            expired: boolean;
         };
         StockMovementBody: {
             id: string;
@@ -4562,10 +4606,16 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             /** @enum {string|null} */
-            reason: "COUNT" | "DAMAGE" | "LOSS" | "CORRECTION" | null;
+            reason: "COUNT" | "DAMAGE" | "LOSS" | "CORRECTION" | "EXPIRED" | null;
             notes: string | null;
             warehouseId: string;
             missing: string | null;
+            lots: components["schemas"]["StockMovementLotBody"][];
+        };
+        StockMovementLotBody: {
+            lot: string | null;
+            expiresOn: string | null;
+            quantity: string;
         };
         StockRevaluationBody: {
             id: string;
@@ -6005,6 +6055,49 @@ export interface operations {
                         success: true;
                         message: string;
                         data: components["schemas"]["StockLevelBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "StockLot.list": {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                productId?: string;
+                query?: string;
+                expiresUntil?: string;
+                page?: string;
+                size?: string;
+            };
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["PageBody.StockLotBody"];
                     };
                 };
             };

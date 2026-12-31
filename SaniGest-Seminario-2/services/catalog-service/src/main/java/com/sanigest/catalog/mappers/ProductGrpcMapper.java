@@ -22,6 +22,7 @@ import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.ProductCategory;
 import com.sanigest.catalog.enums.ProductSort;
 import com.sanigest.catalog.enums.ProductStatus;
+import com.sanigest.catalog.enums.ProductTracking;
 import com.sanigest.catalog.enums.ProductType;
 import com.sanigest.catalog.enums.ProductUnit;
 import com.sanigest.catalog.enums.StockStatus;
@@ -118,6 +119,7 @@ public class ProductGrpcMapper {
             taxRate(request.getTaxRate(), errors),
             request.getTaxExempt(),
             request.getTrackInventory(),
+            toDomain(ProductTracking.class, request.getTracking(), "PRODUCT_TRACKING_", null, "tracking", errors),
             quantity(request.getInitialStock(), "initialStock", errors),
             quantity(request.getMinStock(), "minStock", errors),
             quantity(request.getMaxStock(), "maxStock", errors),
@@ -208,6 +210,7 @@ public class ProductGrpcMapper {
             .setTaxRate(product.getTaxRate().toPlainString())
             .setTaxExempt(product.isTaxExempt())
             .setTrackInventory(product.isTrackInventory())
+            .setTracking(com.sanigest.contract.catalog.v1.ProductTracking.valueOf("PRODUCT_TRACKING_" + product.getTracking().name()))
             .setMinStock(quantity(product.getMinStock()))
             .setMaxStock(quantity(product.getMaxStock()))
             .setLocation(orEmpty(product.getLocation()))

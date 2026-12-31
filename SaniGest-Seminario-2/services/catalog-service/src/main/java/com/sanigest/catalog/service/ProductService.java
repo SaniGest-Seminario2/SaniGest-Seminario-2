@@ -154,9 +154,11 @@ public class ProductService {
         }
         BigDecimal cost = product.getCost();
         boolean tracked = product.isTrackInventory();
+        var tracking = product.getTracking();
         product.update(values, sku);
         var saved = save(product);
         if (saved.isTrackInventory()) {
+            if (tracking != saved.getTracking()) inventory.trackingChanged(saved.getId());
             inventory.settingsChanged(stockSettings(saved));
         } else if (tracked) {
             inventory.trackingStopped(saved.getCompanyId(), saved.getId());

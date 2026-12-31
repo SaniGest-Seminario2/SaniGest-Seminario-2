@@ -78,7 +78,7 @@ class StockTransferServiceIntegrationTest {
         jdbc.update("TRUNCATE warehouses, stock_levels, products, product_sku_counters, processed_stock_movements, stock_movements,"
             + " stock_reservations, stock_adjustments, stock_adjustment_lines, stock_adjustment_sequences, stock_revaluations,"
             + " stock_revaluation_sequences, stock_transfers, stock_transfer_lines, stock_transfer_actions, stock_transfer_sequences,"
-            + " outbox_events");
+            + " outbox_events CASCADE");
         laptop = products.create(withCost(tracked(10, "Laptop", "LAP-1", "30", "1"), "35400.00"), ACTOR).getId();
         a = jdbc.queryForObject("SELECT id FROM warehouses WHERE company_id = 10", UUID.class);
         b = StockChecks.addWarehouse(jdbc, 10, "ALM-02", "Sucursal");

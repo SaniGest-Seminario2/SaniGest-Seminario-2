@@ -13,6 +13,8 @@ import com.sanigest.contract.catalog.v1.InventoryServiceGrpc;
 import com.sanigest.contract.catalog.v1.KardexExport;
 import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
+import com.sanigest.contract.catalog.v1.ListStockLotsRequest;
+import com.sanigest.contract.catalog.v1.ListStockLotsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
 import com.sanigest.contract.catalog.v1.ListStockTransfersRequest;
@@ -126,6 +128,10 @@ public class InventoryServiceClient {
     public void listStockLevels(ListStockLevelsRequest request, String authorization,
             StreamObserver<ListStockLevelsResponse> observer) {
         stub(authorization).listStockLevels(request, observer);
+    }
+
+    public void listStockLots(ListStockLotsRequest request, String authorization, StreamObserver<ListStockLotsResponse> observer) {
+        stub(authorization).listStockLots(request, observer);
     }
 
     /** Write: it is never retried automatically. */

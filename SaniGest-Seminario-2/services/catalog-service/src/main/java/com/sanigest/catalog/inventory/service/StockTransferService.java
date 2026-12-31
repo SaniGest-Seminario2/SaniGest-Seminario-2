@@ -1,6 +1,7 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.inventory.dtos.PostedMovement;
 import com.sanigest.catalog.inventory.dtos.SaveStockTransferCommand;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.dtos.StockTransfer;
@@ -8,6 +9,7 @@ import com.sanigest.catalog.inventory.dtos.StockTransferAction;
 import com.sanigest.catalog.inventory.dtos.StockTransferQuery;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.enums.StockTransferStatus;
+import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.inventory.repository.StockTransfers;
 import com.sanigest.catalog.inventory.repository.Warehouses;
@@ -107,7 +109,10 @@ public class StockTransferService {
         return get(values.companyId(), id);
     }
 
-    /** Takes the goods out of the source. INVALID_ARGUMENT in {@code lines[i].quantity} if they are not there or are set aside. */
+    /**
+     * Takes the goods out of the source. INVALID_ARGUMENT in {@code lines[i].quantity} if they are not there, are set aside
+     * or expired.
+     */
     @Transactional
     public StockTransfer send(StockTransferAction action, UUID actorId) {
         return act(action, "SEND", actorId, StockTransferStatus.DRAFT, NOT_DRAFT, (transfer, now) -> {
@@ -124,8 +129,7 @@ public class StockTransferService {
                     return;
                 }
                 onHand[i] = stock.get();
-                BigDecimal available = stock.get().subtract(reservations.reserved(line.productId(), transfer.fromWarehouseId(), utc(now)))
-                    .max(BigDecimal.ZERO);
+                BigDecimal available = reservations.available(line.productId(), transfer.fromWarehouseId(), stock.get(), utc(now));
                 if (line.quantity().compareTo(available) > 0) {
                     errors.reject("lines[" + i + "].quantity", "transferNotAvailable(available=" + plain(available) + ")");
                 }
@@ -169,8 +173,10 @@ public class StockTransferService {
         return act(action, "CLOSE", actorId, StockTransferStatus.IN_TRANSIT, NOT_IN_TRANSIT, (transfer, now) -> {
             var missing = transfer.lines().stream().filter(line -> line.pending().signum() > 0)
                 .sorted(Comparator.comparing(StockTransfer.Line::productId)).toList();
-            missing.forEach(line -> enter(transfer, line.productId(), transfer.fromWarehouseId(), line.pending(), now));
-            UUID adjustmentId = adjustments.lose(transfer.companyId(), transfer.fromWarehouseId(), missing, reason, actorId, now);
+            // They come back in the lots in which they left, and are lost from them.
+            var returned = missing.stream()
+                .map(line -> enter(transfer, line.productId(), transfer.fromWarehouseId(), line.pending(), now)).toList();
+            UUID adjustmentId = adjustments.lose(transfer.companyId(), transfer.fromWarehouseId(), returned, reason, actorId, now);
             transfers.closed(transfer.id(), reason, adjustmentId, utc(now));
         });
     }
@@ -244,16 +250,16 @@ public class StockTransferService {
         else if (!warehouse.get().active()) errors.reject(field, INACTIVE);
     }
 
-    private void enter(StockTransfer transfer, UUID productId, UUID warehouseId, BigDecimal units, Instant now) {
+    private PostedMovement enter(StockTransfer transfer, UUID productId, UUID warehouseId, BigDecimal units, Instant now) {
         // While something of a product is in transit, its tracking cannot be turned off.
         BigDecimal onHand = levels.lock(transfer.companyId(), productId, warehouseId).orElseThrow();
-        move(transfer, productId, warehouseId, StockMovementKind.TRANSFER_IN, units, onHand, now);
+        return move(transfer, productId, warehouseId, StockMovementKind.TRANSFER_IN, units, onHand, now);
     }
 
-    private void move(StockTransfer transfer, UUID productId, UUID warehouseId, StockMovementKind kind, BigDecimal units,
+    private PostedMovement move(StockTransfer transfer, UUID productId, UUID warehouseId, StockMovementKind kind, BigDecimal units,
             BigDecimal onHand, Instant now) {
-        ledger.transfer(new StockEntry(transfer.companyId(), productId, warehouseId, kind, units, null, null,
-            new StockEntry.Document(transfer.id(), transfer.number(), null, null), StockLedger.dateOf(now), now), onHand, utc(now));
+        return ledger.transfer(new StockEntry(transfer.companyId(), productId, warehouseId, kind, units, null, null,
+            new StockEntry.Document(transfer.id(), transfer.number(), null, null), BusinessDay.of(now), now), onHand, utc(now));
     }
 
     /** Positions of the lines, in the order in which products are locked. */

@@ -107,12 +107,23 @@ indicador de la maqueta (`stock <= mínimo`).
 - **Existencias**: `initialStock` solo se acepta en el `POST`. Después solo cambian con movimientos de inventario. Al
   activar el control en un artículo existente, parte de 0.
 - **Historial**: `GET /products/{id}/stock-movements?page&size` (`INVENTORY_READ`), del más reciente al más antiguo:
-  `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt, reason, notes}`. `quantity` lleva signo; `kind` es
+  `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt, reason, notes, lots}`. `quantity` lleva signo; `kind` es
   `INITIAL`, `OPENING`, `PURCHASE`, `SALE`, `CUSTOMER_RETURN`, `SUPPLIER_RETURN`, `ADJUSTMENT`, `REVALUATION`, `TRANSFER_OUT`
   o `TRANSFER_IN`. `reason` y `notes` solo vienen en un ajuste.
 - **Ajuste y conteo físico**: `POST /products/stock-adjustments` (`INVENTORY_MANAGE`, con `Idempotency-Key`):
   `{reason, notes, lines: [{productId, expectedStock, countedStock}]}`. Si las existencias ya no son `expectedStock`, 400 en
   `lines[i].countedStock` y no se registra nada.
+- **Lotes y vencimiento**: `tracking` es `NONE` o `LOT` (solo con `trackInventory`). Si no se envía, el alta usa `NONE` y el `PUT`
+  no lo cambia. Con existencias no se puede cambiar, y un artículo con lotes se crea sin `initialStock`.
+  - `GET /inventory/lots?warehouseId&productId&query&expiresUntil&page&size` (`INVENTORY_READ`): los lotes con existencias, del que
+    vence primero al que no vence. `lot` es `null` en lo que entró sin lote. `expiresOn` es el último día en que se puede vender,
+    según la fecha de la empresa; después, `expired` es `true` y `available`, 0.
+  - Una venta aparta y saca primero lo que vence antes. Lo vencido no se vende, no se aparta ni se transfiere, y un artículo con
+    lotes no baja de cero aunque la empresa venda sin existencias. Una devolución vuelve a los lotes de los que salió.
+  - En el ajuste, cada línea cuenta un lote: `{productId, lot, expiresOn, expectedStock, countedStock}`, con las existencias de ese
+    lote. `expiresOn` cambia la fecha del lote en todos los almacenes. Sin `lot` solo se puede restar. El motivo `EXPIRED` solo
+    resta y, con lotes, solo de los vencidos.
+  - `lots` en el historial: qué lotes movió cada movimiento, con signo. En las existencias por almacén, `expired` es lo vencido.
 - **Kardex**: `GET /products/{id}/kardex?from&to&warehouseId&kind&page&size`, por fecha del documento. Los saldos se suman
   al leer: `kind` oculta filas, pero no cambia los saldos. Con un almacén elegido el saldo no lleva valor, porque el costo
   promedio es de toda la empresa. Sin `PRODUCTS_COST_READ` los costos y valores no llegan, tampoco en el CSV. El CSV usa los
