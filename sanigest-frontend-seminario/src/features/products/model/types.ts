@@ -109,7 +109,7 @@ export type ProductListParams = {
   sort?: 'name,asc' | 'createdAt,desc'
 }
 
-export const TRACKINGS = ['NONE', 'LOT'] as const satisfies readonly ProductDetail['tracking'][]
+export const TRACKINGS = ['NONE', 'LOT', 'SERIAL'] as const satisfies readonly ProductDetail['tracking'][]
 export const PRODUCT_TYPES = ['PRODUCT', 'SERVICE'] as const satisfies readonly ProductType[]
 export const STOCK_STATUSES = ['AVAILABLE', 'AT_MINIMUM', 'LOW', 'OUT_OF_STOCK'] as const satisfies readonly StockStatus[]
 export const PRODUCT_STATUSES = ['ACTIVE', 'INACTIVE'] as const satisfies readonly ProductStatus[]

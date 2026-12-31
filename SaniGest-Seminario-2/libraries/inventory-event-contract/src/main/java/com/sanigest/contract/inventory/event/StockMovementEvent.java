@@ -23,7 +23,7 @@ import java.util.stream.Stream;
  * consumer deduplicates by
  * {@code eventId}, so a redelivery (at-least-once) never moves the stock twice.
  *
- * <p>It carries no sale prices, customers or suppliers. What is bought says what it cost ({@link Line#cost}).
+ * <p>It carries no sale prices or suppliers, and of the customer only the id. What is bought says what it cost ({@link Line#cost}).
  *
  * @param allowNegative the company let stock go below zero when the document was issued; absent, as in the events from
  *                      before that setting, it is {@code false}
@@ -31,6 +31,7 @@ import java.util.stream.Stream;
  *                      from before it existed, like the two that follow
  * @param partId        credit note, reception or supplier note; {@code null} if it is the document itself
  * @param partNumber    its visible number, only for traceability
+ * @param customerId    who the invoice is for, to know who has each serial number; {@code null} in a purchase
  */
 public record StockMovementEvent(
     UUID eventId,
@@ -44,7 +45,8 @@ public record StockMovementEvent(
     Boolean allowNegative,
     LocalDate documentDate,
     UUID partId,
-    String partNumber
+    String partNumber,
+    UUID customerId
 ) implements DomainEvent {
 
     public static final String EVENT_TYPE = "inventory.stock.movement";
@@ -196,19 +198,25 @@ public record StockMovementEvent(
             totals.merge(line.productId(), line, Line::plus);
         }
         return new StockMovementEvent(eventId, EVENT_TYPE, EVENT_VERSION, occurredAt, companyId, source,
-            direction, List.copyOf(totals.values()), false, null, partId, partNumber);
+            direction, List.copyOf(totals.values()), false, null, partId, partNumber, null);
     }
 
     /** The same movement with the company's setting. It only matters going out. */
     public StockMovementEvent allowingNegative(boolean allowed) {
         return new StockMovementEvent(eventId, eventType, eventVersion, occurredAt, companyId, source, direction, lines,
-            allowed, documentDate, partId, partNumber);
+            allowed, documentDate, partId, partNumber, customerId);
     }
 
     /** The same movement with the business date of its document. */
     public StockMovementEvent datedOn(LocalDate date) {
         return new StockMovementEvent(eventId, eventType, eventVersion, occurredAt, companyId, source, direction, lines,
-            allowNegative, date, partId, partNumber);
+            allowNegative, date, partId, partNumber, customerId);
+    }
+
+    /** The same movement with the customer of its invoice. */
+    public StockMovementEvent soldTo(UUID customer) {
+        return new StockMovementEvent(eventId, eventType, eventVersion, occurredAt, companyId, source, direction, lines,
+            allowNegative, documentDate, partId, partNumber, customer);
     }
 
     /** Stable identifier of a document's movement: the same document always produces the same id. */

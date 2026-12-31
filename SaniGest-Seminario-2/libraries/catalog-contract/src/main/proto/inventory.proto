@@ -40,6 +40,8 @@ service InventoryService {
   rpc ListStockLevels(ListStockLevelsRequest) returns (ListStockLevelsResponse);
   // Lots with units, by expiry date and at the end those that do not expire. Requires INVENTORY_READ.
   rpc ListStockLots(ListStockLotsRequest) returns (ListStockLotsResponse);
+  // Serial numbers, also those no longer in stock, by product name and serial. Requires INVENTORY_READ.
+  rpc ListStockSerials(ListStockSerialsRequest) returns (ListStockSerialsResponse);
   // Minimum, maximum and location of a product in a warehouse. Requires INVENTORY_MANAGE. It does not change stock.
   // ALREADY_EXISTS if `version` is not the current one; 0 if the product has never been in that warehouse.
   rpc UpdateStockLevel(UpdateStockLevelRequest) returns (StockLevel);
@@ -118,7 +120,7 @@ message StockAdjustmentLine {
   string expected_stock = 2;                  // The stock of the warehouse seen by whoever counted; it can be negative
   string counted_stock = 3;                   // What there is: it becomes the stock of the warehouse. Equal, only for COUNT
   // Of a product controlled by lot, the lot counted: both stocks are those of the lot. Empty = the units without a lot, which
-  // can only decrease. Max. 60; uppercase and lowercase are the same lot.
+  // can only decrease. By serial number, the serial: it is there (1) or not (0), and has no expires_on. Max. 60; uppercase and lowercase are the same lot.
   string lot = 4;
   string expires_on = 5;                      // YYYY-MM-DD; replaces the date of the lot everywhere. Empty = the one it has
 }
@@ -251,7 +253,7 @@ message StockLevel {
   StockStatus stock_status = 12;              // on_hand compared with the minimum of the warehouse
   int64 version = 13;                         // Of the minimum, the maximum and the location; stock does not change it
   string expired = 14;                        // Of the lots whose date has passed, what is not set aside: it cannot be sold
-  ProductTracking tracking = 15;              // LOT: it is counted lot by lot
+  ProductTracking tracking = 15;              // LOT and SERIAL: it is counted lot by lot, or serial by serial
 }
 
 message StockLot {
@@ -280,6 +282,44 @@ message ListStockLotsRequest {
 
 message ListStockLotsResponse {
   repeated StockLot lots = 1;
+  PageInfo page = 2;
+}
+
+enum SerialStatus {
+  SERIAL_STATUS_UNSPECIFIED = 0;              // As a filter, all of them
+  SERIAL_STATUS_IN_STOCK = 1;
+  SERIAL_STATUS_SOLD = 2;
+  SERIAL_STATUS_RETURNED_TO_SUPPLIER = 3;
+  SERIAL_STATUS_LOST = 4;                     // An adjustment took it out
+}
+
+message StockSerial {
+  string product_id = 1;
+  string product_name = 2;
+  string sku = 3;
+  string serial = 4;
+  SerialStatus status = 5;
+  string warehouse_id = 6;                    // Empty if it is not in stock, or if it is between two warehouses
+  string purchase_id = 7;                     // The last one that brought it; empty if it entered with a count
+  string purchase_number = 8;
+  string sale_id = 9;                         // Its invoice, only while it is SOLD, like the three that follow
+  string sale_number = 10;
+  string customer_id = 11;                    // Of Customer Service
+  string warranty_until = 12;                 // YYYY-MM-DD, the last day covered; empty without a warranty
+}
+
+message ListStockSerialsRequest {
+  int64 company_id = 1;
+  string warehouse_id = 2;                    // Empty = all of them
+  string product_id = 3;                      // Empty = all of them
+  string query = 4;                           // Serial, or name, SKU or barcode of the product
+  SerialStatus status = 5;
+  int32 page = 6;                             // 0-based
+  int32 size = 7;                             // 0 = 20; maximum 100
+}
+
+message ListStockSerialsResponse {
+  repeated StockSerial serials = 1;
   PageInfo page = 2;
 }
 

@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Units of each lot by warehouse ({@code stock_lots}), only of the products controlled by lot. They change together with the
+ * Units of each lot by warehouse ({@code stock_lots}), only of the products controlled by lot or by serial number. They change together with the
  * stock of the warehouse, with the product locked ({@link StockLevels#lock}), and always add up to it.
  */
 @Repository
@@ -64,8 +64,9 @@ public class StockLots {
         this.jdbc = jdbc;
     }
 
+    /** Also by serial number: each one is a lot of a single unit. */
     public boolean tracks(UUID productId) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM products WHERE id = :productId AND tracking = 'LOT')")
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM products WHERE id = :productId AND tracking <> 'NONE')")
             .param("productId", productId).query(Boolean.class).single();
     }
 

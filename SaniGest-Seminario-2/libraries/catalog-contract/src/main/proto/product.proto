@@ -93,6 +93,7 @@ enum ProductTracking {
   PRODUCT_TRACKING_UNSPECIFIED = 0;           // On creation, NONE; when editing, the one it has
   PRODUCT_TRACKING_NONE = 1;
   PRODUCT_TRACKING_LOT = 2;                   // By lot, each one with its expiry date; without initial_stock
+  PRODUCT_TRACKING_SERIAL = 3;                // One by one, each with its serial number; without initial_stock
 }
 
 message CreateProductRequest {
@@ -117,8 +118,9 @@ message CreateProductRequest {
   bool available_for_sale = 19;
   bool available_for_purchase = 20;
   bool tax_exempt = 21;                       // Exempt, different from taxed at 0%; only with tax_rate 0
-  ProductTracking tracking = 22;              // LOT only with track_inventory. It does not change while there is stock
+  ProductTracking tracking = 22;              // LOT and SERIAL only with track_inventory. It does not change while there is stock
   string warehouse_id = 23;                   // UUID. Where initial_stock enters; only on creation. Empty: the default one
+  optional int32 warranty_months = 24;        // 1 to 120, from the date of the invoice. Only with SERIAL. Absent: none
 }
 
 message ImportProductsRequest {
@@ -189,6 +191,7 @@ message ProductResponse {
   bool tax_exempt = 32;
   string in_transit = 33;                     // Part of current_stock that is between two warehouses; empty like it
   ProductTracking tracking = 34;
+  optional int32 warranty_months = 35;        // Absent: none
 }
 
 message ListProductsRequest {

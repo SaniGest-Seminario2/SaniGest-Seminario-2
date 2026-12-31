@@ -81,14 +81,15 @@ class StockMovementEventTest {
         assertEquals(event, event.allowingNegative(true).allowingNegative(false));
         // An event from before the setting does not carry it.
         assertFalse(new StockMovementEvent(event.eventId(), event.eventType(), 1, NOW, 7, event.source(), event.direction(),
-            event.lines(), null, null, null, null).allowNegative());
+            event.lines(), null, null, null, null, null).allowNegative());
     }
 
     @Test
     void theDateAndTheSettingDoNotEraseEachOther() {
         var date = LocalDate.of(2026, 12, 20);
         var event = StockMovementEvent.ofPart(NOW, 7, new Source(SourceType.SALES_INVOICE, DOC, "FAC-1"), P1, "NC-1",
-            Direction.IN, List.of(new Line(P1, BigDecimal.ONE))).datedOn(date).allowingNegative(true);
+            Direction.IN, List.of(new Line(P1, BigDecimal.ONE))).soldTo(DOC).datedOn(date).allowingNegative(true);
+        assertEquals(DOC, event.customerId());
         assertEquals(date, event.documentDate());
         assertEquals("NC-1", event.partNumber());
         assertTrue(event.datedOn(date).allowNegative());

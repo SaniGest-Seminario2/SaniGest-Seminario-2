@@ -113,7 +113,7 @@ indicador de la maqueta (`stock <= mínimo`).
 - **Ajuste y conteo físico**: `POST /products/stock-adjustments` (`INVENTORY_MANAGE`, con `Idempotency-Key`):
   `{reason, notes, lines: [{productId, expectedStock, countedStock}]}`. Si las existencias ya no son `expectedStock`, 400 en
   `lines[i].countedStock` y no se registra nada.
-- **Lotes y vencimiento**: `tracking` es `NONE` o `LOT` (solo con `trackInventory`). Si no se envía, el alta usa `NONE` y el `PUT`
+- **Lotes y vencimiento**: `tracking` es `NONE`, `LOT` o `SERIAL` (solo con `trackInventory`). Si no se envía, el alta usa `NONE` y el `PUT`
   no lo cambia. Con existencias no se puede cambiar, y un artículo con lotes se crea sin `initialStock`.
   - `GET /inventory/lots?warehouseId&productId&query&expiresUntil&page&size` (`INVENTORY_READ`): los lotes con existencias, del que
     vence primero al que no vence. `lot` es `null` en lo que entró sin lote. `expiresOn` es el último día en que se puede vender,
@@ -133,6 +133,16 @@ indicador de la maqueta (`stock <= mínimo`).
     las facturas recurrentes no lo admiten. Una nota de crédito devuelve al lote de la línea.
   - Transferencia: cada línea del borrador puede llevar `lot`, con las mismas reglas que la factura (si no alcanza,
     `transferNotAvailable`); al recibir no se indica.
+- **Números de serie**: `tracking: SERIAL`, con las mismas reglas que los lotes (solo con `trackInventory`, sin `initialStock` y sin
+  cambiar con existencias). Un serial es un lote de una sola unidad, así que en el historial y en el ajuste va en `lot`.
+  - `warrantyMonths` (1 a 120, opcional) es la garantía que se da al cliente, desde la fecha de la factura. Solo con `SERIAL`
+    (`onlySerialized`). El `PUT` que no lo envía la quita.
+  - `GET /inventory/serials?query&productId&warehouseId&status&page&size` (`INVENTORY_READ`): los seriales, también los que ya no
+    están. `status` es `IN_STOCK`, `SOLD`, `RETURNED_TO_SUPPLIER` o `LOST` (lo sacó un ajuste). `warehouseId` es `null` si no está en
+    existencia o si va de un almacén a otro. Trae la última compra y, solo mientras esté vendido, la factura, `customerId` y
+    `warrantyUntil`, el último día de garantía.
+  - En el ajuste, un serial está (`"1"`) o no está (`"0"`): `serialOneUnit` si se cuenta otra cantidad, `serialInStock` si aparece
+    uno que ya está en otro almacén y `serialRequired` si entra una unidad sin serial. No lleva `expiresOn`.
 - **Kardex**: `GET /products/{id}/kardex?from&to&warehouseId&kind&page&size`, por fecha del documento. Los saldos se suman
   al leer: `kind` oculta filas, pero no cambia los saldos. Con un almacén elegido el saldo no lleva valor, porque el costo
   promedio es de toda la empresa. Sin `PRODUCTS_COST_READ` los costos y valores no llegan, tampoco en el CSV. El CSV usa los

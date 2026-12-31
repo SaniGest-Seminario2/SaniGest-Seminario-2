@@ -22,6 +22,8 @@ import com.sanigest.contract.catalog.v1.ListStockLotsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLotsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
+import com.sanigest.contract.catalog.v1.ListStockSerialsRequest;
+import com.sanigest.contract.catalog.v1.ListStockSerialsResponse;
 import com.sanigest.contract.catalog.v1.ListStockTransfersRequest;
 import com.sanigest.contract.catalog.v1.ListStockTransfersResponse;
 import com.sanigest.contract.catalog.v1.ListWarehousesRequest;
@@ -69,6 +71,7 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
     private static final String UPDATE_WAREHOUSE = "UpdateWarehouse";
     private static final String LEVELS = "ListStockLevels";
     private static final String LOTS = "ListStockLots";
+    private static final String SERIALS = "ListStockSerials";
     private static final String UPDATE_LEVEL = "UpdateStockLevel";
     private static final String KARDEX = "GetKardex";
     private static final String EXPORT_KARDEX = "ExportKardex";
@@ -168,6 +171,13 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
         GrpcUnaryHandler.unary(log, LOTS, observer,
             () -> mapper.toLotsResponse(inventory.lots(mapper.toQuery(request), authorization())),
             metrics.listener(LOTS, response -> {}));
+    }
+
+    @Override
+    public void listStockSerials(ListStockSerialsRequest request, StreamObserver<ListStockSerialsResponse> observer) {
+        GrpcUnaryHandler.unary(log, SERIALS, observer,
+            () -> mapper.toSerialsResponse(inventory.serials(mapper.toQuery(request), authorization())),
+            metrics.listener(SERIALS, response -> {}));
     }
 
     @Override
