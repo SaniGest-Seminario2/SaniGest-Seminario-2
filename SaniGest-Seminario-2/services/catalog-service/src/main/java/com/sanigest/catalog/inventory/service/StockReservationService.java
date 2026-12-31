@@ -1,6 +1,8 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.inventory.dtos.StockReservation;
+import com.sanigest.catalog.inventory.repository.DefaultWarehouse;
+import com.sanigest.catalog.inventory.repository.StockLevels;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -21,9 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li>It locks the products in id order, same as {@link StockMovementService}: a product's reservations and movements
  *       are applied one at a time and without deadlocks.</li>
- *   <li>Available = {@code current_stock} − current reservations of other invoices. {@code current_stock} does not
- *   change until
- *       the movement arrives, which deletes the reservation in its same transaction.</li>
+ *   <li>Available = units in the default warehouse − reservations there that have not expired. The units do not change
+ *       until the movement arrives, which deletes the reservation in its same transaction.</li>
  *   <li>The {@code ttl} only matters if Billing could neither issue nor release (a crash halfway). It must exceed
  *   Kafka's tolerable
  *       delay: a reservation that expires before its movement allows overselling again.</li>
@@ -33,10 +34,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class StockReservationService {
 
     private final JdbcClient jdbc;
+    private final StockLevels levels;
+    private final DefaultWarehouse defaultWarehouse;
     private final Duration ttl;
 
-    public StockReservationService(JdbcClient jdbc, @Value("${catalog.stock-reservation.ttl:24h}") Duration ttl) {
+    public StockReservationService(JdbcClient jdbc, StockLevels levels, DefaultWarehouse defaultWarehouse,
+            @Value("${catalog.stock-reservation.ttl:24h}") Duration ttl) {
         this.jdbc = jdbc;
+        this.levels = levels;
+        this.defaultWarehouse = defaultWarehouse;
         this.ttl = ttl;
     }
 
@@ -48,16 +54,10 @@ public class StockReservationService {
      */
     @Transactional
     public Map<UUID, BigDecimal> reserve(StockReservation reservation) {
+        UUID warehouseId = defaultWarehouse.of(reservation.companyId());
         var stocks = new LinkedHashMap<UUID, BigDecimal>();
-        new TreeMap<>(reservation.quantities()).keySet().forEach(productId -> jdbc.sql("""
-                SELECT current_stock FROM products
-                WHERE id = :id AND company_id = :companyId AND track_inventory AND current_stock IS NOT NULL
-                FOR UPDATE
-                """)
-            .param("id", productId)
-            .param("companyId", reservation.companyId())
-            .query(BigDecimal.class).optional()
-            .ifPresent(stock -> stocks.put(productId, stock)));
+        new TreeMap<>(reservation.quantities()).keySet().forEach(productId ->
+            levels.lock(reservation.companyId(), productId, warehouseId).ifPresent(stock -> stocks.put(productId, stock)));
 
         // With the products locked: a late retry does not set aside again what its movement already deducted.
         if (alreadyApplied(reservation.id())) {
@@ -70,9 +70,10 @@ public class StockReservationService {
             jdbc.sql("DELETE FROM stock_reservations WHERE product_id = :id AND expires_at <= :now")
                 .param("id", productId).param("now", now).update();
             BigDecimal reserved = jdbc.sql("""
-                    SELECT COALESCE(SUM(quantity), 0) FROM stock_reservations WHERE product_id = :id
+                    SELECT COALESCE(SUM(quantity), 0) FROM stock_reservations
+                    WHERE product_id = :id AND warehouse_id = :warehouseId
                     """)
-                .param("id", productId).query(BigDecimal.class).single();
+                .param("id", productId).param("warehouseId", warehouseId).query(BigDecimal.class).single();
             BigDecimal available = stock.subtract(reserved).max(BigDecimal.ZERO);
             if (reservation.quantities().get(productId).compareTo(available) > 0) {
                 shortages.put(productId, available);
@@ -80,12 +81,14 @@ public class StockReservationService {
         });
         if (shortages.isEmpty()) {
             stocks.keySet().forEach(productId -> jdbc.sql("""
-                    INSERT INTO stock_reservations (reservation_id, company_id, product_id, quantity, expires_at)
-                    VALUES (:id, :companyId, :productId, :quantity, :expiresAt)
+                    INSERT INTO stock_reservations (reservation_id, company_id, product_id, warehouse_id, quantity,
+                                                    expires_at)
+                    VALUES (:id, :companyId, :productId, :warehouseId, :quantity, :expiresAt)
                     """)
                 .param("id", reservation.id())
                 .param("companyId", reservation.companyId())
                 .param("productId", productId)
+                .param("warehouseId", warehouseId)
                 .param("quantity", reservation.quantities().get(productId))
                 .param("expiresAt", now.plus(ttl))
                 .update());

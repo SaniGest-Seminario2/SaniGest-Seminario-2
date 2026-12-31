@@ -8,6 +8,7 @@ import com.sanigest.catalog.config.PostgreSqlTestConfig;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.service.ProductService;
+import com.sanigest.catalog.support.StockChecks;
 import com.sanigest.catalog.inventory.service.StockMovementService;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,10 +57,15 @@ class StockMovementConsumerIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.update("TRUNCATE products, product_sku_counters, processed_stock_movements, rejected_stock_messages,"
+        jdbc.update("TRUNCATE warehouses, stock_levels, stock_reservations, stock_adjustments, stock_adjustment_lines, products, product_sku_counters, processed_stock_movements, rejected_stock_messages,"
             + " stock_movements");
         consumer = new StockMovementConsumer(mock(MessagingService.class), service, StockMovementEvent.DEFAULT_TOPIC,
             ConsumerOptions.defaults());
+    }
+
+    @AfterEach
+    void theTotalIsTheSumOfTheWarehouses() {
+        StockChecks.assertTotalsMatchLevels(jdbc);
     }
 
     @Test

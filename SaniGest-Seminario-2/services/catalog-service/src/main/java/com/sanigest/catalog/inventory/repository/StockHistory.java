@@ -1,7 +1,6 @@
 package com.sanigest.catalog.inventory.repository;
 
 import com.sanigest.catalog.dtos.PageResult;
-import com.sanigest.catalog.inventory.Inventory;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
@@ -20,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Stock history ({@code stock_movements}). Rows are only added: it is immutable. */
 @Repository
-public class StockHistory implements Inventory {
+public class StockHistory {
 
     private final JdbcClient jdbc;
 
@@ -28,17 +27,24 @@ public class StockHistory implements Inventory {
         this.jdbc = jdbc;
     }
 
-    /** It must run in the transaction that changes the stock: either both changes are saved or neither is. */
+    /**
+     * It must run in the transaction that changes the stock: either both changes are saved or neither is.
+     *
+     * @param quantity what entered or left the warehouse
+     * @param stockAfter the product's total, in all the warehouses
+     */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void append(long companyId, UUID productId, StockMovementKind kind, BigDecimal quantity,
-            BigDecimal stockAfter, UUID documentId, String documentNumber, Instant occurredAt) {
+    public void append(long companyId, UUID productId, UUID warehouseId, StockMovementKind kind,
+            BigDecimal quantity, BigDecimal stockAfter, UUID documentId, String documentNumber, Instant occurredAt) {
         jdbc.sql("""
-                INSERT INTO stock_movements (company_id, product_id, kind, quantity, stock_after, document_id,
-                                             document_number, occurred_at)
-                VALUES (:companyId, :productId, :kind, :quantity, :stockAfter, :documentId, :documentNumber, :occurredAt)
+                INSERT INTO stock_movements (company_id, product_id, warehouse_id, kind, quantity, stock_after,
+                                             document_id, document_number, occurred_at)
+                VALUES (:companyId, :productId, :warehouseId, :kind, :quantity, :stockAfter, :documentId,
+                        :documentNumber, :occurredAt)
                 """)
             .param("companyId", companyId)
             .param("productId", productId)
+            .param("warehouseId", warehouseId)
             .param("kind", kind.name())
             .param("quantity", quantity)
             .param("stockAfter", stockAfter)
@@ -48,15 +54,7 @@ public class StockHistory implements Inventory {
             .update();
     }
 
-    @Override
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void productCreated(long companyId, UUID productId, BigDecimal stock, Instant createdAt) {
-        if (stock.signum() > 0) {
-            append(companyId, productId, StockMovementKind.INITIAL, stock, stock, null, null, createdAt);
-        }
-    }
-
-    @Override
+    /** Stock that the product was recorded with; 0 if it had none. */
     public BigDecimal openingStock(long companyId, UUID productId) {
         return jdbc.sql("""
                 SELECT coalesce(sum(quantity), 0) FROM stock_movements

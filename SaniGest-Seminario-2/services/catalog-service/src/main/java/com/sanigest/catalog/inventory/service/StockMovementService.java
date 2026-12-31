@@ -3,12 +3,14 @@ package com.sanigest.catalog.inventory.service;
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
+import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.repository.DefaultWarehouse;
+import com.sanigest.catalog.inventory.repository.StockHistory;
+import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
-import com.sanigest.catalog.inventory.enums.StockMovementKind;
-import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Line;
@@ -20,6 +22,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,20 +32,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Applies stock movements to {@code products.current_stock}, each one only once.
+ * Applies stock movements to the default warehouse, each one only once.
  * <ul>
  *   <li>The record in {@code processed_stock_movements}, the stock update and the product's history
  *       ({@link StockHistory}) go in the same transaction: a redelivery of the same {@code eventId} changes
  *       nothing.</li>
  *   <li>Only products of the event's company that track inventory are moved; the others (services, products
  *       without tracking, unknown ids) are skipped and counted.</li>
- *   <li>One going out that exceeds the stock leaves it at 0 ({@code current_stock >= 0} is a constraint of the
- *       table) and is recorded as {@code clamped}: the sale already happened and cannot be rejected here. It is a safety
+ *   <li>One going out that exceeds the stock leaves it at 0 ({@code on_hand >= 0} is a constraint of
+ *       {@link StockLevels}) and is recorded as {@code clamped}: the sale already happened and cannot be rejected here. It is a safety
  *       net: issuing reserves the stock first ({@link StockReservationService}).</li>
  *   <li>The invoice's reservation, if any, is deleted in the same transaction.</li>
- *   <li>Each row is locked in id order (no deadlocks between movements) and the update increments
- *       {@code version}, so a concurrent edit from the record fails through optimistic concurrency instead of
- *       overwriting the stock.</li>
+ *   <li>The products are locked in id order: no deadlocks between movements.</li>
  * </ul>
  */
 @Service
@@ -54,17 +55,23 @@ public class StockMovementService {
 
     private final JdbcClient jdbc;
     private final StockHistory history;
+    private final StockLevels levels;
+    private final DefaultWarehouse defaultWarehouse;
     private final ProductRepository products;
     private final Clock clock;
 
     @Autowired
-    public StockMovementService(JdbcClient jdbc, StockHistory history, ProductRepository products) {
-        this(jdbc, history, products, Clock.systemUTC());
+    public StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels,
+            DefaultWarehouse defaultWarehouse, ProductRepository products) {
+        this(jdbc, history, levels, defaultWarehouse, products, Clock.systemUTC());
     }
 
-    StockMovementService(JdbcClient jdbc, StockHistory history, ProductRepository products, Clock clock) {
+    StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, DefaultWarehouse defaultWarehouse,
+            ProductRepository products, Clock clock) {
         this.jdbc = jdbc;
         this.history = history;
+        this.levels = levels;
+        this.defaultWarehouse = defaultWarehouse;
         this.products = products;
         this.clock = clock;
     }
@@ -88,18 +95,11 @@ public class StockMovementService {
         if (!first) {
             return Result.DUPLICATE;
         }
+        UUID warehouseId = defaultWarehouse.of(event.companyId());
         int applied = 0, skipped = 0, clamped = 0;
         List<Line> ordered = event.lines().stream().sorted(Comparator.comparing(Line::productId)).toList();
         for (Line line : ordered) {
-            var current = jdbc.sql("""
-                    SELECT current_stock FROM products
-                    WHERE id = :id AND company_id = :companyId AND track_inventory AND current_stock IS NOT NULL
-                    FOR UPDATE
-                    """)
-                .param("id", line.productId())
-                .param("companyId", event.companyId())
-                .query(BigDecimal.class)
-                .optional();
+            var current = levels.lock(event.companyId(), line.productId(), warehouseId);
             if (current.isEmpty()) {
                 skipped++;
                 continue;
@@ -111,13 +111,9 @@ public class StockMovementService {
                 clamped++;
                 next = BigDecimal.ZERO;
             }
-            jdbc.sql("UPDATE products SET current_stock = :stock, updated_at = :now, version = version + 1 WHERE id = :id")
-                .param("stock", next)
-                .param("now", now)
-                .param("id", line.productId())
-                .update();
-            history.append(event.companyId(), line.productId(), kind(event.source().type()),
-                event.direction() == Direction.IN ? line.quantity() : line.quantity().negate(), next,
+            BigDecimal total = levels.set(event.companyId(), line.productId(), warehouseId, next, now);
+            history.append(event.companyId(), line.productId(), warehouseId, kind(event.source().type()),
+                event.direction() == Direction.IN ? line.quantity() : line.quantity().negate(), total,
                 event.source().documentId(), event.source().documentNumber(), event.occurredAt());
             applied++;
         }

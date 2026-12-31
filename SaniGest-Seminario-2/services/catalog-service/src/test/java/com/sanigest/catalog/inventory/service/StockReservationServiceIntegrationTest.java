@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
 import com.sanigest.catalog.service.ProductService;
+import com.sanigest.catalog.support.StockChecks;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Line;
@@ -22,6 +23,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,9 +49,32 @@ class StockReservationServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.update("TRUNCATE products, product_sku_counters, processed_stock_movements, stock_movements,"
+        jdbc.update("TRUNCATE warehouses, stock_levels, stock_adjustments, stock_adjustment_lines, products, product_sku_counters, processed_stock_movements, stock_movements,"
             + " stock_reservations");
         ink = products.create(tracked(10, "Tinta", "TIN-1", "3", "1"), ACTOR).getId();
+    }
+
+    @AfterEach
+    void theTotalIsTheSumOfTheWarehouses() {
+        StockChecks.assertTotalsMatchLevels(jdbc);
+    }
+
+    /** Units of another warehouse are neither available nor taken by its reservations. */
+    @Test
+    void onlyTheUnitsAndReservationsOfTheWarehouseCount() {
+        UUID other = StockChecks.addWarehouse(jdbc, 10, "ALM-02", "Sucursal");
+        StockChecks.enter(jdbc, ink, other, "15");
+        jdbc.update("INSERT INTO stock_reservations (reservation_id, company_id, product_id, warehouse_id, quantity, expires_at)"
+            + " VALUES (gen_random_uuid(), 10, ?, ?, 15, now() + interval '1 hour')", ink, other);
+        assertEquals(0, stock().compareTo(new BigDecimal("18")));
+
+        assertEquals(0, reserve(UUID.randomUUID(), "4").get(ink).compareTo(new BigDecimal("3")));
+        var event = sale("3");
+        assertTrue(reserve(event.eventId(), "3").isEmpty());
+
+        movements.apply(event);
+        assertEquals(0, stock().compareTo(new BigDecimal("15")));
+        assertEquals(0, StockChecks.onHand(jdbc, ink, other).compareTo(new BigDecimal("15")));
     }
 
     @Test

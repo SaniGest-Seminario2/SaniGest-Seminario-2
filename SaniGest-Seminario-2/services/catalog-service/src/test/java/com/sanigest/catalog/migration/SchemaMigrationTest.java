@@ -3,11 +3,14 @@ package com.sanigest.catalog.migration;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.CatalogServiceApplication;
+import com.sanigest.catalog.support.StockChecks;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -43,15 +46,53 @@ class SchemaMigrationTest {
         execute("existing", new ClassPathResource("db/before-flyway.sql").getContentAsString(StandardCharsets.UTF_8));
         var before = rows("existing");
         assertEquals(9, before.size());
+        var tables = tables("existing");
 
         startService("fresh");
         startService("existing");
 
         assertEquals(schema("fresh"), schema("existing"));
-        assertEquals(before, rows("existing"));
+        assertEquals(before, rows("existing", tables));
         // Second startup: nothing pending and nothing changes.
+        var after = rows("existing");
         startService("existing");
-        assertEquals(before, rows("existing"));
+        assertEquals(after, rows("existing"));
+    }
+
+    /** Everything a company had goes to its default warehouse, and the totals do not change. */
+    @Test
+    void movesTheStockOfEachCompanyToItsDefaultWarehouse() throws Exception {
+        execute("existing", new ClassPathResource("db/before-flyway.sql").getContentAsString(StandardCharsets.UTF_8));
+        execute("existing", """
+            INSERT INTO public.products (id, company_id, type, name, sku, unit, cost, price, tax_rate, tax_exempt,
+                                         track_inventory, current_stock, min_stock, max_stock, location, available_for_sale,
+                                         available_for_purchase, status, created_by, created_at, updated_at, version)
+            SELECT gen_random_uuid(), 20, 'PRODUCT', 'Papel ' || n, 'PAP-' || n, 'UNIT', 1, 2, 18, FALSE, TRUE,
+                   n * 2.5, n, 100, 'Pasillo ' || n, TRUE, TRUE, 'ACTIVE', gen_random_uuid(), now(), now(), 0
+            FROM generate_series(0, 3) n;
+            INSERT INTO public.stock_reservations (reservation_id, company_id, product_id, quantity, expires_at)
+            SELECT gen_random_uuid(), 20, id, 1, now() + interval '1 hour' FROM public.products WHERE sku = 'PAP-2';
+            -- Its products no longer exist: only the history is left.
+            INSERT INTO public.stock_movements (company_id, product_id, kind, quantity, stock_after, occurred_at)
+            VALUES (30, gen_random_uuid(), 'INITIAL', 1, 1, now());""");
+
+        startService("existing");
+
+        var jdbc = jdbc("existing");
+        assertEquals(List.of("10 ALM-01 true true", "20 ALM-01 true true", "30 ALM-01 true true"), jdbc.queryForList(
+            "SELECT company_id || ' ' || code || ' ' || active || ' ' || is_default FROM warehouses WHERE name IS NULL ORDER BY 1",
+            String.class));
+        StockChecks.assertTotalsMatchLevels(jdbc);
+        assertEquals(List.of("PAP-0 0.0000 0.0000 100.0000 Pasillo 0", "PAP-1 2.5000 1.0000 100.0000 Pasillo 1",
+            "PAP-2 5.0000 2.0000 100.0000 Pasillo 2", "PAP-3 7.5000 3.0000 100.0000 Pasillo 3", "TIN-1 4.0000 1.0000 - -"),
+            jdbc.queryForList("""
+                SELECT concat_ws(' ', p.sku, l.on_hand, l.min_stock, coalesce(l.max_stock::text, '-'), coalesce(l.location, '-'))
+                FROM stock_levels l JOIN products p ON p.id = l.product_id AND p.company_id = l.company_id
+                JOIN warehouses w ON w.id = l.warehouse_id AND w.company_id = l.company_id ORDER BY 1""", String.class));
+        for (String table : List.of("stock_movements", "stock_reservations", "stock_adjustments")) {
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + table + " t WHERE NOT EXISTS (SELECT 1 FROM warehouses w"
+                + " WHERE w.id = t.warehouse_id AND w.company_id = t.company_id AND w.is_default)", Integer.class), table);
+        }
     }
 
     @Test
@@ -89,15 +130,29 @@ class SchemaMigrationTest {
         return dump.getStdout().lines().filter(line -> !line.startsWith("\\")).collect(Collectors.joining("\n"));
     }
 
+    private static JdbcTemplate jdbc(String database) {
+        return new JdbcTemplate(new DriverManagerDataSource(url(database), POSTGRES.getUsername(), POSTGRES.getPassword()));
+    }
+
+    /** Tables with their columns. */
+    private static Map<String, List<String>> tables(String database) {
+        var tables = new TreeMap<String, List<String>>();
+        jdbc(database).query("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'"
+            + " AND table_name <> 'flyway_schema_history' ORDER BY table_name, column_name", row -> {
+                tables.computeIfAbsent(row.getString(1), table -> new ArrayList<>()).add(row.getString(2));
+            });
+        return tables;
+    }
+
     private static List<String> rows(String database) {
-        var source = new DriverManagerDataSource(url(database), POSTGRES.getUsername(), POSTGRES.getPassword());
-        var jdbc = new JdbcTemplate(source);
+        return rows(database, tables(database));
+    }
+
+    /** Rows of those tables, only with those columns: what later migrations added is left out. */
+    private static List<String> rows(String database, Map<String, List<String>> tables) {
         var rows = new ArrayList<String>();
-        for (String table : jdbc.queryForList("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
-                + " AND tablename <> 'flyway_schema_history' ORDER BY tablename", String.class)) {
-            rows.addAll(jdbc.queryForList("SELECT '" + table + " ' || to_jsonb(t)::text FROM " + table + " t ORDER BY 1",
-                String.class));
-        }
+        tables.forEach((table, columns) -> rows.addAll(jdbc(database).queryForList("SELECT '" + table + " ' || to_jsonb(t)::text"
+            + " FROM (SELECT " + String.join(", ", columns) + " FROM " + table + ") t ORDER BY 1", String.class)));
         return rows;
     }
 

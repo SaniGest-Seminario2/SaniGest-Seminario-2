@@ -17,6 +17,9 @@ Packages: `client` (User/Company/Purchasing Service), `policy` (cross-field rule
 of `inventory.stock-movements.v1`. The rest of the service only uses the interface `Inventory`; `ArchitectureTest` fails
 otherwise. The stock operations of `ProductService` only forward to `InventoryService` until their callers move.
 
+Stock is kept by warehouse (`stock_levels`) and `products.current_stock` is the sum. Only `StockLevels` changes units. Every
+company has one default warehouse, `ALM-01`, created with its first product; for now everything enters and leaves there.
+
 ## Database
 
 Flyway applies `src/main/resources/db/migration/V<n>__<name>.sql` at startup and Hibernate only checks that the
