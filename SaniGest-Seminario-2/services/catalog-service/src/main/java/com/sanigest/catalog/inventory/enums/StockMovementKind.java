@@ -9,7 +9,13 @@ public enum StockMovementKind {
     /** Purchase recorded with the goods received. */
     PURCHASE,
     /** Issued invoice. */
-    SALES_INVOICE,
+    SALE,
+    /** What a credit note returns to the stock. */
+    CUSTOMER_RETURN,
+    /** What is returned with a supplier's note. */
+    SUPPLIER_RETURN,
     /** Manual adjustment or physical count. */
-    ADJUSTMENT
+    ADJUSTMENT,
+    /** Only the value changes, not the units. */
+    REVALUATION
 }

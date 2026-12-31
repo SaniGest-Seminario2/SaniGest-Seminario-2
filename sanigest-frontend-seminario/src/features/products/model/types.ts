@@ -74,7 +74,8 @@ export type StockMovement = Schemas['StockMovementBody']
 
 export const STOCK_MOVEMENT_LABELS: Readonly<Record<StockMovementKind, string>> = {
   INITIAL: t('movement_INITIAL'), OPENING: t('movement_OPENING'), PURCHASE: t('movement_PURCHASE'),
-  SALES_INVOICE: t('movement_SALES_INVOICE'), ADJUSTMENT: t('movement_ADJUSTMENT'),
+  SALE: t('movement_SALE'), CUSTOMER_RETURN: t('movement_CUSTOMER_RETURN'), SUPPLIER_RETURN: t('movement_SUPPLIER_RETURN'),
+  ADJUSTMENT: t('movement_ADJUSTMENT'), REVALUATION: t('movement_REVALUATION'),
 }
 
 export type ProductSummary = Schemas['ProductSummaryBody']

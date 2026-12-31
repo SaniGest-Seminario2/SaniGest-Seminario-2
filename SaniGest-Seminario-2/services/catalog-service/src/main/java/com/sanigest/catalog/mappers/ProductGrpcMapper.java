@@ -227,7 +227,7 @@ public class ProductGrpcMapper {
             builder.setCost(product.getCost().toPlainString())
                 .setGrossProfit(ProductPricing.grossProfit(product.getPrice(), product.getCost()).toPlainString())
                 .setGrossMargin(margin == null ? "" : margin.toPlainString())
-                .setStockValue(stock == null ? "" : ProductPricing.stockValue(stock, product.getCost()).toPlainString());
+                .setStockValue(stock == null ? "" : product.getInventoryValue().setScale(2).toPlainString());
         }
         if (product.getCreatedAt() != null) builder.setCreatedAt(timestamp(product.getCreatedAt()));
         if (product.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(product.getUpdatedAt()));

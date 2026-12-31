@@ -1,6 +1,7 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
@@ -42,9 +43,11 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Only products of the event's company that track inventory are moved; the others (services, products
  *       without tracking, unknown ids) are skipped and counted.</li>
  *   <li>One going out that exceeds the stock leaves it below zero if the company allows it
- *       ({@link StockMovementEvent#allowNegative}). Otherwise it leaves it at 0, or as it was if it was already below, and
- *       is recorded as {@code clamped}: the sale already happened and cannot be rejected here. It is a safety
+ *       ({@link StockMovementEvent#allowNegative}). Otherwise only what there was moves: it leaves it at 0, or as it was if
+ *       it was already below, and the history says how many were missing ({@code clamped}): the sale already happened and cannot be rejected here. It is a safety
  *       net: issuing reserves the stock first ({@link StockReservationService}).</li>
+ *   <li>What a purchase brings in is worth what it cost; what a customer returns, what it cost when it was sold; the rest
+ *       moves at the average ({@link StockLedger}).</li>
  *   <li>The invoice's reservation, if any, is deleted in the same transaction.</li>
  *   <li>The products are locked in id order: no deadlocks between movements.</li>
  * </ul>
@@ -59,21 +62,23 @@ public class StockMovementService {
     private final JdbcClient jdbc;
     private final StockHistory history;
     private final StockLevels levels;
+    private final StockLedger ledger;
     private final Warehouses warehouses;
     private final ProductRepository products;
     private final Clock clock;
 
     @Autowired
-    public StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels,
+    public StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, StockLedger ledger,
             Warehouses warehouses, ProductRepository products) {
-        this(jdbc, history, levels, warehouses, products, Clock.systemUTC());
+        this(jdbc, history, levels, ledger, warehouses, products, Clock.systemUTC());
     }
 
-    StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, Warehouses warehouses,
-            ProductRepository products, Clock clock) {
+    StockMovementService(JdbcClient jdbc, StockHistory history, StockLevels levels, StockLedger ledger,
+            Warehouses warehouses, ProductRepository products, Clock clock) {
         this.jdbc = jdbc;
         this.history = history;
         this.levels = levels;
+        this.ledger = ledger;
         this.warehouses = warehouses;
         this.products = products;
         this.clock = clock;
@@ -108,18 +113,12 @@ public class StockMovementService {
                 skipped++;
                 continue;
             }
-            BigDecimal next = event.direction() == Direction.IN
-                ? current.get().add(line.quantity())
-                : current.get().subtract(line.quantity());
-            // Coming in never stops at zero: it can cover only a part of what was owed.
-            if (event.direction() == Direction.OUT && !event.allowNegative() && next.signum() < 0) {
+            var entry = event.direction() == Direction.IN ? in(event, line, warehouseId)
+                : out(event, line, warehouseId, current.get());
+            ledger.post(entry, current.get(), now);
+            if (entry.missing() != null) {
                 clamped++;
-                next = current.get().min(BigDecimal.ZERO);
             }
-            BigDecimal total = levels.set(event.companyId(), line.productId(), warehouseId, next, now);
-            history.append(event.companyId(), line.productId(), warehouseId, kind(event.source().type()),
-                event.direction() == Direction.IN ? line.quantity() : line.quantity().negate(), total,
-                event.source().documentId(), event.source().documentNumber(), event.occurredAt());
             applied++;
         }
         // The units going out are already deducted: their reservation stops counting in the same transaction.
@@ -151,11 +150,29 @@ public class StockMovementService {
         return history.page(query);
     }
 
-    private static StockMovementKind kind(SourceType source) {
-        return switch (source) {
-            case PURCHASE -> StockMovementKind.PURCHASE;
-            case SALES_INVOICE -> StockMovementKind.SALES_INVOICE;
-        };
+    /** It never stops at zero: it can cover only a part of what was owed. */
+    private StockEntry in(StockMovementEvent event, Line line, UUID warehouseId) {
+        if (event.source().type() == SourceType.PURCHASE) {
+            return entry(event, line, warehouseId, StockMovementKind.PURCHASE, line.quantity(), null, line.cost());
+        }
+        var sold = history.soldIn(event.companyId(), line.productId(), event.source().documentId()).orElse(null);
+        return entry(event, line, warehouseId, StockMovementKind.CUSTOMER_RETURN, line.quantity(), null,
+            levels.value(line.productId()).costOfReturn(line.quantity(), sold));
+    }
+
+    private static StockEntry out(StockMovementEvent event, Line line, UUID warehouseId, BigDecimal onHand) {
+        var kind = event.source().type() == SourceType.PURCHASE ? StockMovementKind.SUPPLIER_RETURN : StockMovementKind.SALE;
+        BigDecimal moved = event.allowNegative() ? line.quantity() : line.quantity().min(onHand.max(BigDecimal.ZERO));
+        BigDecimal missing = line.quantity().subtract(moved);
+        return entry(event, line, warehouseId, kind, moved.negate(), missing.signum() == 0 ? null : missing, null);
+    }
+
+    private static StockEntry entry(StockMovementEvent event, Line line, UUID warehouseId, StockMovementKind kind,
+            BigDecimal quantity, BigDecimal missing, BigDecimal cost) {
+        return new StockEntry(event.companyId(), line.productId(), warehouseId, kind, quantity, missing, cost,
+            new StockEntry.Document(event.source().documentId(), event.source().documentNumber(), event.partId(),
+                event.partNumber()),
+            event.documentDate() == null ? StockLedger.dateOf(event.occurredAt()) : event.documentDate(), event.occurredAt());
     }
 
     /** Stores an invalid message for review. Repeating it for the same coordinates does nothing. */

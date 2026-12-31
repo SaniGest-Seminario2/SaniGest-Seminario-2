@@ -23,6 +23,10 @@ Stock does not go below zero: a sale that exceeds it is rejected when reserving.
 `inventory.allowNegativeStock` (Company Service), nothing is rejected and the movement, which carries that setting in
 `allowNegative`, leaves the stock negative until something comes in.
 
+The stock is valued at the moving average cost, per company and product (`products.inventory_value` and `average_cost`), with the
+rule in `InventoryValue`. Units only move through `StockLedger`, which writes the units, the value and the history together:
+the movements of a product add up to its stock and its value. Editing the cost of the record does not change the value.
+
 A movement event with a warehouse of another company is rejected (`rejected_stock_messages`).
 
 ## Database

@@ -262,12 +262,14 @@ class ProductGatewayControllerTest {
     void listsStockMovementsWithSignedQuantitiesAndNullDocuments() {
         web.get().uri(DETAIL + "/stock-movements?page=1&size=5").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
-            .jsonPath("$.data.items[0].kind").isEqualTo("SALES_INVOICE")
+            .jsonPath("$.data.items[0].kind").isEqualTo("SALE")
             .jsonPath("$.data.items[0].quantity").isEqualTo("-2.5")
             .jsonPath("$.data.items[0].documentNumber").isEqualTo("FAC-000001")
             .jsonPath("$.data.items[0].warehouseId").isEqualTo(WAREHOUSE_ID)
             .jsonPath("$.data.items[1].kind").isEqualTo("INITIAL")
+            .jsonPath("$.data.items[0].missing").isEqualTo("1")
             .jsonPath("$.data.items[1].documentId").isEqualTo(null)
+            .jsonPath("$.data.items[1].missing").isEqualTo(null)
             .jsonPath("$.data.page").isEqualTo(1);
         web.get().uri(DETAIL + "/stock-movements?size=500").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
@@ -435,7 +437,7 @@ class ProductGatewayControllerTest {
                 StreamObserver<ListStockMovementsResponse> observer) {
             respond(request, ListStockMovementsResponse.newBuilder()
                 .addMovements(StockMovement.newBuilder().setId("2").setQuantity("-2.5").setStockAfter("0.5")
-                    .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_SALES_INVOICE).setDocumentId("d")
+                    .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_SALE).setDocumentId("d").setMissing("1")
                     .setDocumentNumber("FAC-000001").setWarehouseId(WAREHOUSE_ID))
                 .addMovements(StockMovement.newBuilder().setId("1").setQuantity("3").setStockAfter("3")
                     .setKind(StockMovementKind.STOCK_MOVEMENT_KIND_INITIAL).setWarehouseId(WAREHOUSE_ID))

@@ -55,8 +55,11 @@ enum StockMovementKind {
   STOCK_MOVEMENT_KIND_INITIAL = 1;            // Initial stock on creation
   STOCK_MOVEMENT_KIND_OPENING = 2;            // Stock that already existed when the history started being stored
   STOCK_MOVEMENT_KIND_PURCHASE = 3;           // Purchase recorded with the goods received
-  STOCK_MOVEMENT_KIND_SALES_INVOICE = 4;      // Issued invoice
+  STOCK_MOVEMENT_KIND_SALE = 4;               // Issued invoice
   STOCK_MOVEMENT_KIND_ADJUSTMENT = 5;         // Manual adjustment or physical count
+  STOCK_MOVEMENT_KIND_CUSTOMER_RETURN = 6;    // Returned to stock by a credit note; the document is its invoice
+  STOCK_MOVEMENT_KIND_SUPPLIER_RETURN = 7;    // Returned with a supplier's note; the document is its purchase
+  STOCK_MOVEMENT_KIND_REVALUATION = 8;        // Only the value changes, not the units
 }
 
 enum StockAdjustmentReason {
@@ -93,7 +96,7 @@ message StockAdjustmentResponse {
 message StockMovement {
   string id = 1;
   StockMovementKind kind = 2;
-  string quantity = 3;                        // Signed: "3" in, "-2.5" out
+  string quantity = 3;                        // Signed: "3" in, "-2.5" out; what really moved
   string stock_after = 4;                     // Total of the product, in all its warehouses, after the movement
   string document_id = 5;                     // UUID of the purchase, the invoice or the adjustment; empty for INITIAL and OPENING
   string document_number = 6;                 // CMP-000001, FAC-000001, AJU-000001; empty if there is no document
@@ -101,6 +104,7 @@ message StockMovement {
   StockAdjustmentReason adjustment_reason = 8; // Only for ADJUSTMENT
   string notes = 9;                           // Only for ADJUSTMENT; empty if it has none
   string warehouse_id = 10;                   // UUID
+  string missing = 11;                        // What the document takes out and there was not; empty if nothing is missing
 }
 
 message ListStockMovementsResponse {

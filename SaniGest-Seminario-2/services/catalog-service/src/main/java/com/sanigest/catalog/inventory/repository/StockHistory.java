@@ -1,15 +1,18 @@
 package com.sanigest.catalog.inventory.repository;
 
 import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.dtos.StockMovement;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.policy.InventoryValue;
 
 import java.math.BigDecimal;
-import java.time.Instant;
+import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -27,31 +30,53 @@ public class StockHistory {
         this.jdbc = jdbc;
     }
 
-    /**
-     * It must run in the transaction that changes the stock: either both changes are saved or neither is.
-     *
-     * @param quantity what entered or left the warehouse
-     * @param stockAfter the product's total, in all the warehouses
-     */
+    /** It must run in the transaction that changes the stock: either both changes are saved or neither is. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void append(long companyId, UUID productId, UUID warehouseId, StockMovementKind kind,
-            BigDecimal quantity, BigDecimal stockAfter, UUID documentId, String documentNumber, Instant occurredAt) {
+    public void append(StockEntry entry, InventoryValue.Change change) {
+        var document = entry.document();
         jdbc.sql("""
-                INSERT INTO stock_movements (company_id, product_id, warehouse_id, kind, quantity, stock_after,
-                                             document_id, document_number, occurred_at)
-                VALUES (:companyId, :productId, :warehouseId, :kind, :quantity, :stockAfter, :documentId,
-                        :documentNumber, :occurredAt)
+                INSERT INTO stock_movements (company_id, product_id, warehouse_id, kind, quantity, missing, stock_after,
+                                             unit_cost, value, cost_difference, value_after, average_after, document_id,
+                                             document_number, part_id, part_number, document_date, occurred_at)
+                VALUES (:companyId, :productId, :warehouseId, :kind, :quantity, :missing, :stockAfter, :unitCost, :value,
+                        :difference, :valueAfter, :averageAfter, :documentId, :documentNumber, :partId, :partNumber,
+                        :documentDate, :occurredAt)
                 """)
-            .param("companyId", companyId)
-            .param("productId", productId)
-            .param("warehouseId", warehouseId)
-            .param("kind", kind.name())
-            .param("quantity", quantity)
-            .param("stockAfter", stockAfter)
-            .param("documentId", documentId, java.sql.Types.OTHER)
-            .param("documentNumber", documentNumber, java.sql.Types.VARCHAR)
-            .param("occurredAt", occurredAt.atOffset(ZoneOffset.UTC))
+            .param("companyId", entry.companyId())
+            .param("productId", entry.productId())
+            .param("warehouseId", entry.warehouseId())
+            .param("kind", entry.kind().name())
+            .param("quantity", entry.quantity())
+            .param("missing", entry.missing(), Types.NUMERIC)
+            .param("stockAfter", change.after().quantity())
+            .param("unitCost", change.unitCost())
+            .param("value", change.value())
+            .param("difference", change.difference())
+            .param("valueAfter", change.after().value())
+            .param("averageAfter", change.after().average())
+            .param("documentId", document.id(), Types.OTHER)
+            .param("documentNumber", document.number(), Types.VARCHAR)
+            .param("partId", document.partId(), Types.OTHER)
+            .param("partNumber", document.partNumber(), Types.VARCHAR)
+            .param("documentDate", entry.documentDate())
+            .param("occurredAt", entry.occurredAt().atOffset(ZoneOffset.UTC))
             .update();
+    }
+
+    /** What an invoice took out of a product; empty if it took nothing or it was before the stock had a value. */
+    public Optional<InventoryValue.Sold> soldIn(long companyId, UUID productId, UUID invoiceId) {
+        return jdbc.sql("""
+                SELECT -sum(quantity) FILTER (WHERE kind = 'SALE') AS sold, -sum(value) FILTER (WHERE kind = 'SALE') AS cost,
+                       coalesce(sum(quantity) FILTER (WHERE kind = 'CUSTOMER_RETURN'), 0) AS returned
+                FROM stock_movements
+                WHERE company_id = :companyId AND product_id = :productId AND document_id = :invoiceId
+                    AND kind IN ('SALE', 'CUSTOMER_RETURN')
+                HAVING sum(value) FILTER (WHERE kind = 'SALE') IS NOT NULL
+                """)
+            .param("companyId", companyId).param("productId", productId).param("invoiceId", invoiceId)
+            .query((rs, row) -> new InventoryValue.Sold(rs.getBigDecimal("sold"), rs.getBigDecimal("cost"),
+                rs.getBigDecimal("returned")))
+            .optional();
     }
 
     /** Stock that the product was recorded with; 0 if it had none. */
@@ -72,7 +97,7 @@ public class StockHistory {
             .param("productId", query.productId())
             .query(Long.class).single();
         var items = jdbc.sql("""
-                SELECT m.id, m.warehouse_id, m.kind, m.quantity, m.stock_after, m.document_id, m.document_number, m.occurred_at,
+                SELECT m.id, m.warehouse_id, m.kind, m.quantity, m.missing, m.stock_after, m.document_id, m.document_number, m.occurred_at,
                        a.reason, a.notes
                 FROM stock_movements m
                 LEFT JOIN stock_adjustments a ON m.kind = 'ADJUSTMENT' AND a.id = m.document_id
@@ -89,7 +114,7 @@ public class StockHistory {
                 rs.getObject("document_id", UUID.class), rs.getString("document_number"),
                 rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
                 rs.getString("reason") == null ? null : StockAdjustmentReason.valueOf(rs.getString("reason")),
-                rs.getString("notes")))
+                rs.getString("notes"), rs.getBigDecimal("missing")))
             .list();
         int pages = (int) ((total + query.size() - 1) / query.size());
         return new PageResult<>(items, query.page(), query.size(), total, pages);

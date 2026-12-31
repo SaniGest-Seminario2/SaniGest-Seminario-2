@@ -117,7 +117,7 @@ function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: Pro
           <Field label={t('maxStock')} value={quantity(p.maxStock)} />
           <Field label={t('stockStatus')} value={p.stockStatus && STOCK_STATUS_LABELS[p.stockStatus]} />
           <Field label={t('location')} value={p.location} />
-          {canSeeCosts && <Field label={t('estimatedValue')} value={p.stockValue && formatMoney(p.stockValue)} />}
+          {canSeeCosts && <Field label={t('inventoryValue')} value={p.stockValue && formatMoney(p.stockValue)} />}
           <div className={record.wide}><StockByWarehouse companyId={p.companyId} productId={p.id} /></div>
         </>
       )

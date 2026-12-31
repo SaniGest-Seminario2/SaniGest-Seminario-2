@@ -536,7 +536,7 @@ describe('detail page', () => {
     const { router } = setup({ pathname: PAPER, search: '?tab=inventory', state: { from: '/products?q=papel' } })
     await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
     expect(tabs()).toEqual(['Información', 'Proveedores', 'Inventario', 'Historial'])
-    expect([valueOf('Existencias'), valueOf('Stock mínimo'), valueOf('Stock máximo'), valueOf('Estado de stock'), valueOf('Valor estimado')])
+    expect([valueOf('Existencias'), valueOf('Stock mínimo'), valueOf('Stock máximo'), valueOf('Estado de stock'), valueOf('Valor del inventario')])
       .toEqual(['120', '20', '—', 'Disponible', 'RD$ 30,000.00'])
     await userEvent.click(button('Historial'))
     expect(router.state.location.search).toBe('?tab=history')
@@ -552,24 +552,26 @@ describe('detail page', () => {
     vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
     vi.stubEnv('VITE_FEATURE_INVOICES', 'true')
     const movements = [
-      { id: 'c', kind: 'SALES_INVOICE', quantity: '-2.5', stockAfter: '1007.5', documentId: 'f1', documentNumber: 'FAC-000007', occurredAt: '2026-12-22T14:00:00Z' },
-      { id: 'b', kind: 'PURCHASE', quantity: '1000', stockAfter: '1010', documentId: 'p1', documentNumber: 'CMP-000003', occurredAt: '2026-12-21T14:00:00Z' },
-      { id: 'a', kind: 'OPENING', quantity: '10', stockAfter: '10', documentId: null, documentNumber: null, occurredAt: '2026-12-20T14:00:00Z' },
+      { id: 'd', kind: 'CUSTOMER_RETURN', quantity: '1', stockAfter: '1008.5', missing: null, documentId: 'f1', documentNumber: 'FAC-000007', occurredAt: '2026-12-23T14:00:00Z' },
+      { id: 'c', kind: 'SALE', quantity: '-2.5', stockAfter: '1007.5', missing: '1.5', documentId: 'f1', documentNumber: 'FAC-000007', occurredAt: '2026-12-22T14:00:00Z' },
+      { id: 'b', kind: 'PURCHASE', quantity: '1000', stockAfter: '1010', missing: null, documentId: 'p1', documentNumber: 'CMP-000003', occurredAt: '2026-12-21T14:00:00Z' },
+      { id: 'a', kind: 'OPENING', quantity: '10', stockAfter: '10', missing: null, documentId: null, documentNumber: null, occurredAt: '2026-12-20T14:00:00Z' },
     ]
     const show = async (permissions: string[]) => {
       setup(`${PAPER}?tab=history`, { permissions })
-      server.use(http.get(apiUrl(`/companies/1${PAPER}/stock-movements`), () => ok({ items: movements, page: 0, size: 20, totalElements: 3, totalPages: 1 })))
+      server.use(http.get(apiUrl(`/companies/1${PAPER}/stock-movements`), () => ok({ items: movements, page: 0, size: 20, totalElements: 4, totalPages: 1 })))
       const table = await screen.findByRole('table', { name: 'Historial de existencias' })
-      await within(table).findByRole('cell', { name: 'Venta facturada' })
+      await within(table).findByRole('cell', { name: /^Venta facturada/ })
       return table
     }
     let table = await show([...ALL, 'PURCHASES_READ', 'INVOICES_READ'])
     expect(within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell').slice(1).map((td) => td.textContent))).toEqual([
-      ['Venta facturada', 'FAC-000007', '−2.5', '1,007.5'],
+      ['Devolución de venta', 'FAC-000007', '+1', '1,008.5'],
+      ['Venta facturada Faltaron 1.5: corrígelo con un conteo.', 'FAC-000007', '−2.5', '1,007.5'],
       ['Compra recibida', 'CMP-000003', '+1,000', '1,010'],
       ['Saldo al activar el historial', '—', '+10', '10'],
     ])
-    expect(within(table).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/invoices/f1', '/purchases/p1'])
+    expect(within(table).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/invoices/f1', '/invoices/f1', '/purchases/p1'])
     cleanup()
     table = await show(ALL)
     expect(within(table).queryByRole('link')).toBeNull()
@@ -601,7 +603,7 @@ describe('detail page', () => {
     for (const label of ['Costo', 'Beneficio bruto', 'Margen bruto']) expect(screen.queryByText(label)).toBeNull()
     await userEvent.click(button('Inventario'))
     expect(within(screen.getByRole('main')).getByText('Existencias')).toBeTruthy()
-    expect(screen.queryByText('Valor estimado')).toBeNull()
+    expect(screen.queryByText('Valor del inventario')).toBeNull()
   })
 
   it('the supplier is linked with SUPPLIERS_READ; without it there is no tab, not through the URL either', async () => {

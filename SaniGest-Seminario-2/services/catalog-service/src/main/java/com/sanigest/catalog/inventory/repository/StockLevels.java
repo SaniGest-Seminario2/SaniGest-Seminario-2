@@ -6,6 +6,7 @@ import com.sanigest.catalog.enums.StockStatus;
 import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.StockLevel;
 import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
+import com.sanigest.catalog.inventory.policy.InventoryValue;
 import com.sanigest.catalog.repository.ProductSpecifications;
 import com.sanigest.catalog.utils.Texts;
 
@@ -79,12 +80,12 @@ public class StockLevels {
     }
 
     /**
-     * Leaves the warehouse with {@code onHand} units. Call it after {@link #lock}. It raises the product's
-     * {@code version}: a simultaneous edit of the record fails instead of overwriting the stock.
-     *
-     * @return the product's total, the sum of all its warehouses
+     * Leaves the warehouse with {@code onHand} units, and all of them worth what {@code total} says. Call it after
+     * {@link #lock}. It raises the product's {@code version}: a simultaneous edit of the record fails instead of
+     * overwriting the stock.
      */
-    public BigDecimal set(long companyId, UUID productId, UUID warehouseId, BigDecimal onHand, OffsetDateTime now) {
+    public void set(long companyId, UUID productId, UUID warehouseId, BigDecimal onHand, InventoryValue total,
+            OffsetDateTime now) {
         jdbc.sql("""
                 INSERT INTO stock_levels (company_id, product_id, warehouse_id, on_hand)
                 VALUES (:companyId, :productId, :warehouseId, :onHand)
@@ -93,15 +94,25 @@ public class StockLevels {
                 """)
             .param("companyId", companyId).param("productId", productId).param("warehouseId", warehouseId)
             .param("onHand", onHand).update();
-        return jdbc.sql("""
+        jdbc.sql("""
                 UPDATE products
                 SET current_stock = (SELECT sum(on_hand) FROM stock_levels WHERE product_id = :productId),
-                    updated_at = :now, version = version + 1
+                    inventory_value = :value, average_cost = :average, updated_at = :now, version = version + 1
                 WHERE id = :productId AND company_id = :companyId
-                RETURNING current_stock
                 """)
             .param("companyId", companyId).param("productId", productId).param("now", now)
-            .query(BigDecimal.class).single();
+            .param("value", total.value()).param("average", total.average()).update();
+    }
+
+    /** What all the units of the product are worth. If it never had a cost, its average is that of the record. */
+    public InventoryValue value(UUID productId) {
+        return jdbc.sql("""
+                SELECT current_stock, inventory_value, CASE WHEN average_cost > 0 THEN average_cost ELSE cost END AS average
+                FROM products WHERE id = :productId
+                """)
+            .param("productId", productId)
+            .query((rs, row) -> new InventoryValue(rs.getBigDecimal("current_stock"), rs.getBigDecimal("inventory_value"),
+                rs.getBigDecimal("average"))).single();
     }
 
     /** Puts a product in the warehouse with {@code onHand} units; if it was already there, it does nothing. */

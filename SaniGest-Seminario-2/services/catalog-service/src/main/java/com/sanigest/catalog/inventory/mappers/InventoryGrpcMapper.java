@@ -203,6 +203,7 @@ public class InventoryGrpcMapper {
                 "STOCK_ADJUSTMENT_REASON_" + nameOrUnspecified(m.reason())))
             .setNotes(orEmpty(m.notes()))
             .setWarehouseId(m.warehouseId().toString())
+            .setMissing(m.missing() == null ? "" : quantity(m.missing()))
             .build();
     }
 

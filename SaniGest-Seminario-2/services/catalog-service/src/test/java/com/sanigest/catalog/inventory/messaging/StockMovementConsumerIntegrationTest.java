@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
+import com.sanigest.catalog.dtos.UpdateProductCommand;
 import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.service.ProductService;
@@ -22,6 +23,7 @@ import com.sanigest.messaging.kafka.contract.MessagingService;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -66,6 +68,7 @@ class StockMovementConsumerIntegrationTest {
     @AfterEach
     void theTotalIsTheSumOfTheWarehouses() {
         StockChecks.assertTotalsMatchLevels(jdbc);
+        StockChecks.assertHistoryAddsUp(jdbc);
     }
 
     @Test
@@ -96,9 +99,11 @@ class StockMovementConsumerIntegrationTest {
         assertEquals(3, page.totalElements());
         assertEquals(2, page.totalPages());
         var sale = page.items().getFirst();
-        assertEquals(StockMovementKind.SALES_INVOICE, sale.kind());
-        assertEquals(0, sale.quantity().compareTo(new BigDecimal("-10")));
-        assertEquals(0, sale.stockAfter().signum()); // there were 8: it does not go negative
+        assertEquals(StockMovementKind.SALE, sale.kind());
+        // There were 8: that is what moved, and it says what was missing.
+        assertEquals(0, sale.quantity().compareTo(new BigDecimal("-8")));
+        assertEquals(0, sale.missing().compareTo(new BigDecimal("2")));
+        assertEquals(0, sale.stockAfter().signum());
         var received = page.items().get(1);
         assertEquals(StockMovementKind.PURCHASE, received.kind());
         assertEquals(purchase.source().documentId(), received.documentId());
@@ -140,6 +145,65 @@ class StockMovementConsumerIntegrationTest {
         assertEquals(1, jdbc.queryForObject("SELECT clamped_lines FROM processed_stock_movements", Integer.class));
     }
 
+    /** Golden case "Moving average", through the events. */
+    @Test
+    void theStockIsWorthTheMovingAverage() {
+        UUID laptop = products.create(withCost(tracked(10, "Laptop", "LAP-1", "0", "1"), "35000.00"), ACTOR).getId();
+        UUID other = products.create(tracked(20, "Laptop", "LAP-1", "5", "1"), ACTOR).getId();
+        consumer.onRecord(record(purchase(laptop, "30", "1050000.00")));
+        consumer.onRecord(record(purchase(laptop, "20", "720000.00")));
+        var sale = movement(10, SourceType.SALES_INVOICE, Direction.OUT, new Line(laptop, new BigDecimal("3")))
+            .datedOn(LocalDate.of(2026, 3, 1));
+        consumer.onRecord(record(sale));
+        consumer.onRecord(record(sale));
+
+        assertEquals("47.0000 1663800.00 35400.000000", worth(laptop));
+        assertEquals("SALE -106200.00 35400.000000 2026-03-01", last(laptop));
+        assertEquals("5.0000 4250.00 850.000000", worth(other));
+
+        // The cost of the record is for the next prices: the stock keeps its value.
+        var current = products.get(10, laptop);
+        products.update(new UpdateProductCommand(laptop, current.getVersion(),
+            withCost(tracked(10, "Laptop", "LAP-1", null, "1"), "99000.00")));
+        assertEquals("47.0000 1663800.00 35400.000000", worth(laptop));
+    }
+
+    @Test
+    void aReturnGoesInAtTheCostOfItsSaleAndOneToTheSupplierGoesOutAtTheAverage() {
+        UUID ink = products.create(withCost(tracked(10, "Tinta", "TIN-1", "3", "1"), "10.00"), ACTOR).getId();
+        var sale = movement(10, SourceType.SALES_INVOICE, Direction.OUT, new Line(ink, new BigDecimal("2")));
+        consumer.onRecord(record(sale));
+        consumer.onRecord(record(purchase(ink, "1", "50.00")));
+        assertEquals("2.0000 60.00 30.000000", worth(ink));
+
+        UUID note = UUID.randomUUID();
+        var back = StockMovementEvent.ofPart(Instant.now(), 10, sale.source(), note, "NC-1", Direction.IN,
+            List.of(new Line(ink, BigDecimal.ONE)));
+        consumer.onRecord(record(back));
+        consumer.onRecord(record(back));
+        assertEquals("3.0000 70.00 23.333333", worth(ink));
+        assertEquals("CUSTOMER_RETURN 10.00 10.000000", last(ink).substring(0, 31));
+        assertEquals(note + " NC-1", jdbc.queryForObject(
+            "SELECT part_id || ' ' || part_number FROM stock_movements WHERE kind = 'CUSTOMER_RETURN'", String.class));
+
+        consumer.onRecord(record(movement(10, SourceType.PURCHASE, Direction.OUT, new Line(ink, BigDecimal.ONE))));
+        assertEquals("2.0000 46.67 23.335000", worth(ink));
+        assertTrue(last(ink).startsWith("SUPPLIER_RETURN -23.33 "));
+    }
+
+    /** What was sold without having it is charged at the last average, and later at what it really cost. */
+    @Test
+    void theDifferenceOfWhatWasOwedIsNotStock() {
+        UUID ink = products.create(withCost(tracked(10, "Tinta", "TIN-1", "1", "1"), "10.00"), ACTOR).getId();
+        consumer.onRecord(record(movement(10, SourceType.SALES_INVOICE, Direction.OUT, new Line(ink, new BigDecimal("3")))
+            .allowingNegative(true)));
+        assertEquals("-2.0000 -20.00 10.000000", worth(ink));
+        consumer.onRecord(record(purchase(ink, "5", "60.00")));
+        assertEquals("3.0000 36.00 12.000000", worth(ink));
+        assertEquals("4.00", jdbc.queryForObject("SELECT cost_difference FROM stock_movements WHERE kind = 'PURCHASE'",
+            String.class));
+    }
+
     @Test
     void invalidMessagesAreQuarantinedWithoutTouchingStock() {
         UUID ink = products.create(tracked(10, "Tinta", "TIN-1", "5", "1"), ACTOR).getId();
@@ -162,6 +226,24 @@ class StockMovementConsumerIntegrationTest {
     private static StockMovementEvent movement(long companyId, SourceType type, Direction direction, Line... lines) {
         return StockMovementEvent.of(Instant.now(), companyId, new Source(type, UUID.randomUUID(), "DOC-1"), direction,
             List.of(lines));
+    }
+
+    /** @param cost of all the units */
+    private static StockMovementEvent purchase(UUID productId, String quantity, String cost) {
+        return movement(10, SourceType.PURCHASE, Direction.IN,
+            new Line(productId, new BigDecimal(quantity), null, new BigDecimal(cost)));
+    }
+
+    /** Units, value and average. */
+    private String worth(UUID productId) {
+        return jdbc.queryForObject("SELECT concat_ws(' ', current_stock, inventory_value, average_cost) FROM products"
+            + " WHERE id = ?", String.class, productId);
+    }
+
+    /** Last movement: kind, value, unit cost and date. */
+    private String last(UUID productId) {
+        return jdbc.queryForObject("SELECT concat_ws(' ', kind, value, unit_cost, document_date) FROM stock_movements"
+            + " WHERE product_id = ? ORDER BY id DESC LIMIT 1", String.class, productId);
     }
 
     private static IncomingRecord record(StockMovementEvent event) {

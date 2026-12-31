@@ -2,9 +2,9 @@ package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
 import com.sanigest.catalog.inventory.dtos.StockAdjustment;
+import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
-import com.sanigest.catalog.inventory.repository.StockHistory;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.errors.ErrorCode;
@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
  *       what was counted would erase the sale or the purchase that happened in the meantime.</li>
  *   <li>It also rejects it if there is an invoice whose movement has not arrived yet: those units are already gone, but
  *       the stock still counts them, and they would be deducted twice.</li>
+ *   <li>What appears or disappears is worth the average cost.</li>
  *   <li>It raises {@code version}: a simultaneous edit of the record fails instead of overwriting the stock.</li>
  * </ul>
  */
@@ -44,15 +45,15 @@ public class StockAdjustmentService {
 
     private final JdbcClient jdbc;
     private final ProductRepository products;
-    private final StockHistory history;
+    private final StockLedger ledger;
     private final StockLevels levels;
     private final WarehouseService warehouses;
 
-    public StockAdjustmentService(JdbcClient jdbc, ProductRepository products, StockHistory history, StockLevels levels,
+    public StockAdjustmentService(JdbcClient jdbc, ProductRepository products, StockLedger ledger, StockLevels levels,
             WarehouseService warehouses) {
         this.jdbc = jdbc;
         this.products = products;
-        this.history = history;
+        this.ledger = ledger;
         this.levels = levels;
         this.warehouses = warehouses;
     }
@@ -95,9 +96,8 @@ public class StockAdjustmentService {
                 .update();
             BigDecimal difference = line.counted().subtract(line.expected());
             if (difference.signum() == 0) continue;
-            BigDecimal total = levels.set(companyId, line.productId(), warehouseId, line.counted(), utc(now));
-            history.append(companyId, line.productId(), warehouseId, StockMovementKind.ADJUSTMENT, difference, total, id,
-                number, now);
+            ledger.post(new StockEntry(companyId, line.productId(), warehouseId, StockMovementKind.ADJUSTMENT, difference, null,
+                null, new StockEntry.Document(id, number, null, null), StockLedger.dateOf(now), now), line.expected(), utc(now));
             changed++;
         }
         return new StockAdjustment(id, number, command.lines().size(), changed, now);

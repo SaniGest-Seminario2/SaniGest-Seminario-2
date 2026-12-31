@@ -124,7 +124,7 @@ public final class ProductRestMapper {
         return new StockMovementBody(m.getId(), domainName(m.getKind(), MOVEMENT_KIND), m.getQuantity(),
             m.getStockAfter(), emptyToNull(m.getDocumentId()), emptyToNull(m.getDocumentNumber()),
             instant(m.getOccurredAt()), optionalName(m.getAdjustmentReason(), ADJUSTMENT_REASON), emptyToNull(m.getNotes()),
-            m.getWarehouseId());
+            m.getWarehouseId(), emptyToNull(m.getMissing()));
     }
 
     static String unit(ProductUnit unit) {

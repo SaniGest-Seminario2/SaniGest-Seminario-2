@@ -172,7 +172,7 @@ message ProductResponse {
   string gross_margin = 24;                   // % of the price; empty with price 0
   string current_stock = 25;                  // Empty if it does not track stock, like stock_value
   StockStatus stock_status = 26;
-  string stock_value = 27;                    // Stock x cost
+  string stock_value = 27;                    // At the moving average cost: editing cost does not change it
   string created_by = 28;                     // Internal UUID of the user (User Service)
   google.protobuf.Timestamp created_at = 29;
   google.protobuf.Timestamp updated_at = 30;

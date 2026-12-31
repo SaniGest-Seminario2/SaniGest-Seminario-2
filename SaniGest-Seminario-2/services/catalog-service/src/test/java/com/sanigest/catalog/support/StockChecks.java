@@ -21,18 +21,32 @@ public final class StockChecks {
             GROUP BY p.id HAVING p.current_stock IS DISTINCT FROM sum(l.on_hand)""", String.class));
     }
 
+    /** The movements of each product add up to its units and its value, with no value left if there are no units. */
+    public static void assertHistoryAddsUp(JdbcTemplate jdbc) {
+        assertEquals(List.of(), jdbc.queryForList("""
+            SELECT concat_ws(' ', p.sku, p.current_stock, p.inventory_value, 'history:', sum(m.quantity), sum(m.value))
+            FROM products p LEFT JOIN stock_movements m ON m.product_id = p.id AND m.company_id = p.company_id
+            WHERE p.track_inventory
+            GROUP BY p.id
+            HAVING p.current_stock <> coalesce(sum(m.quantity), 0) OR p.inventory_value <> coalesce(sum(m.value), 0)
+                OR (p.current_stock = 0 AND p.inventory_value <> 0)""", String.class));
+    }
+
     public static UUID addWarehouse(JdbcTemplate jdbc, long companyId, String code, String name) {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO warehouses (id, company_id, code, name) VALUES (?, ?, ?, ?)", id, companyId, code, name);
         return id;
     }
 
-    /** Puts units of a product in another warehouse, and in its total. */
+    /** Puts units of a product in another warehouse, in its total and in the history. They are worth nothing. */
     public static void enter(JdbcTemplate jdbc, UUID productId, UUID warehouseId, String quantity) {
         var units = new BigDecimal(quantity);
         jdbc.update("INSERT INTO stock_levels (company_id, product_id, warehouse_id, on_hand)"
             + " SELECT company_id, id, ?, ? FROM products WHERE id = ?", warehouseId, units, productId);
         jdbc.update("UPDATE products SET current_stock = current_stock + ? WHERE id = ?", units, productId);
+        jdbc.update("INSERT INTO stock_movements (company_id, product_id, warehouse_id, kind, quantity, stock_after, value,"
+            + " occurred_at) SELECT company_id, id, ?, 'OPENING', ?, current_stock, 0, now() FROM products WHERE id = ?",
+            warehouseId, units, productId);
     }
 
     public static BigDecimal onHand(JdbcTemplate jdbc, UUID productId, UUID warehouseId) {
