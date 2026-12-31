@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -7,7 +8,7 @@ import { makeStore } from '@/app/store'
 import { tokenReceived } from '@/features/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { permissionsHandler, server } from '@/test/server'
-import { APP_MODULES, type AppModule } from './modules'
+import { APP_MODULES, GROUP_ICONS, type AppModule } from './modules'
 import { Sidebar } from './Sidebar'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -59,12 +60,47 @@ describe('Sidebar', () => {
     expect(after('/customers')).toMatchObject({ to: '/customers/new', label: 'Nuevo cliente', icon: { iconName: 'user-plus' } })
   })
 
-  it('groups the modules and does not show empty groups', async () => {
-    vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
-    renderSidebar(['COMPANY_READ', 'SUPPLIERS_READ'])
-    const catalog = await screen.findByRole('group', { name: 'Catálogo' })
-    expect(within(catalog).getAllByRole('link').map((a) => a.textContent)).toEqual(['Proveedores'])
-    expect(screen.getAllByRole('group')).toHaveLength(2)
+  describe('sections', () => {
+    const ONE: AppModule[] = [
+      { to: '/home', label: 'Inicio' },
+      { to: '/a', label: 'A', group: 'Vender' }, { to: '/b', label: 'B', group: 'Vender' },
+      { to: '/c', label: 'C', group: 'Cobrar' }, { to: '/d', label: 'D', group: 'Cobrar' },
+      { to: '/e', label: 'E', group: 'Dinero' },
+    ]
+    const section = (name: string) => screen.getByRole('button', { name })
+    const links = () => within(screen.getByRole('navigation')).getAllByRole('link').map((a) => a.textContent)
+
+    it('opens that of the current screen; one with a single module is a link', () => {
+      renderSidebar([], '/a/7', ONE)
+      expect(links()).toEqual(['Inicio', 'A', 'B', 'E'])
+      expect(within(screen.getByRole('group', { name: 'Vender' })).getAllByRole('link')).toHaveLength(2)
+      expect([section('Vender'), section('Cobrar')].map((b) => b.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
+      expect(screen.queryByRole('button', { name: 'Dinero' })).toBeNull()
+    })
+
+    it('opening one closes the other, and it can be closed', async () => {
+      renderSidebar([], '/a', ONE)
+      await userEvent.click(section('Cobrar'))
+      expect(links()).toEqual(['Inicio', 'C', 'D', 'E'])
+      await userEvent.click(section('Cobrar'))
+      expect(links()).toEqual(['Inicio', 'E'])
+    })
+
+    it('going to another screen opens its own', async () => {
+      renderSidebar([], '/a', ONE)
+      await userEvent.click(section('Cobrar'))
+      await userEvent.click(screen.getByRole('link', { name: 'D' }))
+      expect(links()).toEqual(['Inicio', 'C', 'D', 'E'])
+      expect(activeLinks().map((a) => a.textContent)).toEqual(['D'])
+      await userEvent.click(screen.getByRole('link', { name: 'Inicio' }))
+      expect(links()).toEqual(['Inicio', 'E'])
+    })
+
+    it('every section of the app has an icon', () => {
+      const titles = [...new Set(APP_MODULES.flatMap((m) => m.group ?? []))]
+      const alone = titles.filter((title) => APP_MODULES.filter((m) => m.group === title).length === 1)
+      expect(titles.filter((title) => !GROUP_ICONS[title])).toEqual(alone)
+    })
   })
 
   it('hides the modules without permission', async () => {
@@ -117,12 +153,12 @@ describe('Sidebar', () => {
   it('Productos y servicios: with the flag and PRODUCTS_READ, after Proveedores; without the flag it does not appear', async () => {
     vi.stubEnv('VITE_FEATURE_SUPPLIERS', 'true')
     vi.stubEnv('VITE_FEATURE_PRODUCTS', 'true')
-    renderSidebar(['SUPPLIERS_READ', 'PRODUCTS_READ'])
+    renderSidebar(['SUPPLIERS_READ', 'PRODUCTS_READ'], '/suppliers')
     await screen.findByRole('link', { name: 'Productos y servicios' })
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href')).filter((to) => to !== '/')).toEqual(['/suppliers', '/products'])
     cleanup()
     vi.stubEnv('VITE_FEATURE_PRODUCTS', 'false')
-    renderSidebar(['SUPPLIERS_READ', 'PRODUCTS_READ'])
+    renderSidebar(['SUPPLIERS_READ', 'PRODUCTS_READ'], '/suppliers')
     await screen.findByRole('link', { name: 'Proveedores' })
     expect(screen.queryByRole('link', { name: 'Productos y servicios' })).toBeNull()
   })

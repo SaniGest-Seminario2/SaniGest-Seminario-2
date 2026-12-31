@@ -1,8 +1,9 @@
-import { useId, type ReactNode } from 'react'
+import { faChevronDown } from '@fortawesome/free-solid-svg-icons'
+import { useId, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
 import { Icon } from '@/shared/ui'
-import type { AppModule } from './modules'
+import { GROUP_ICONS, type AppModule } from './modules'
 import { useCanSee } from './useCanSee'
 import styles from './AppLayout.module.css'
 import { translator } from '@/shared/i18n'
@@ -14,7 +15,6 @@ type SidebarProps = { id: string; modules: readonly AppModule[]; open: boolean; 
 
 /** It only shows the allowed modules; the backend is still the authority. */
 export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: SidebarProps) {
-  const { pathname } = useLocation()
   // Without access to the Dashboard, `/` leads to the first allowed screen.
   const companyHome = useDashboardAccess().canRead ? '/dashboard' : '/'
   const home = fixedHome ?? companyHome
@@ -27,16 +27,7 @@ export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: Side
       </Link>
       <nav aria-label={t('modules')} className={styles.nav}>
         <VisibleModules modules={modules}>
-          {(visible) => {
-            const active = activeModule(visible, pathname)
-            return groupsOf(visible).map(({ title, items }) => (
-              <ModuleGroup key={title ?? items[0].to} title={title}>
-                {items.map((module) => (
-                  <ModuleLink key={module.to} module={module} active={module === active} onNavigate={onNavigate} />
-                ))}
-              </ModuleGroup>
-            ))
-          }}
+          {(visible) => <Menu visible={visible} onNavigate={onNavigate} />}
         </VisibleModules>
       </nav>
       {/* Brand of the system's provider (not the active company): fixed text, as in the mockup. */}
@@ -61,13 +52,38 @@ function groupsOf(visible: readonly AppModule[]): Group[] {
   return groups
 }
 
-function ModuleGroup({ title, children }: { title: string | undefined; children: ReactNode }) {
+/** One section open at a time: that of the current screen, until another one is opened. Going to another screen starts over. */
+function Menu({ visible, onNavigate }: { visible: readonly AppModule[]; onNavigate: () => void }) {
+  const { pathname } = useLocation()
+  const [choice, setChoice] = useState<{ pathname: string; title: string | null } | null>(null)
+  const active = activeModule(visible, pathname)
+  const open = choice?.pathname === pathname ? choice.title : active?.group
+  return groupsOf(visible).map(({ title, items }) => {
+    const links = items.map((module) => <ModuleLink key={module.to} module={module} active={module === active} onNavigate={onNavigate} />)
+    if (title === undefined || items.length === 1) return <div key={items[0].to} className={styles.navGroup}>{links}</div>
+    return (
+      <ModuleGroup key={title} title={title} open={open === title} current={active?.group === title}
+        onToggle={() => setChoice({ pathname, title: open === title ? null : title })}>
+        {links}
+      </ModuleGroup>
+    )
+  })
+}
+
+type ModuleGroupProps = { title: string; open: boolean; current: boolean; onToggle: () => void; children: ReactNode }
+
+/** Closed, the section of the current screen is still marked. */
+function ModuleGroup({ title, open, current, onToggle, children }: ModuleGroupProps) {
   const id = useId()
-  if (!title) return <div className={styles.navGroup}>{children}</div>
   return (
-    <div className={styles.navGroup} role="group" aria-labelledby={id}>
-      <span id={id} className={styles.navTitle}>{title}</span>
-      {children}
+    <div className={styles.navGroup}>
+      <button type="button" className={current && !open ? `${styles.navLink} ${styles.active}` : styles.navLink} aria-expanded={open}
+        aria-controls={open ? id : undefined} onClick={onToggle}>
+        <span className={styles.navIcon}>{GROUP_ICONS[title] && <Icon icon={GROUP_ICONS[title]} />}</span>
+        {title}
+        <Icon icon={faChevronDown} className={open ? `${styles.navChevron} ${styles.navChevronOpen}` : styles.navChevron} />
+      </button>
+      {open && <div id={id} role="group" aria-label={title} className={styles.navItems}>{children}</div>}
     </div>
   )
 }

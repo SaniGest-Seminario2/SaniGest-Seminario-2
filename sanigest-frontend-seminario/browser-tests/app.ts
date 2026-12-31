@@ -66,12 +66,20 @@ export const test = base.extend<AppOptions & { texts: Texts }>({
   },
 })
 
+/** Section of the menu where each module is. */
+const SECTIONS = { pos: 'groupSell', cash: 'groupCollect', receivables: 'groupCollect', purchases: 'groupBuy', payables: 'groupBuy' } as const
+
 /** By the menu, like a person: opening an address reloads the page, and Keycloak always returns to the home screen. */
-export async function openModule(page: Page, texts: Texts, module: string): Promise<void> {
+export async function openModule(page: Page, texts: Texts, module: keyof typeof SECTIONS): Promise<void> {
+  const name = texts.layout[module]
   const menu = page.getByRole('button', { name: texts.layout.menu, exact: true })
   if (await menu.isVisible()) await menu.click()
-  await page.getByRole('navigation', { name: texts.layout.modules }).getByRole('link', { name: module, exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: module })).toBeVisible()
+  const modules = page.getByRole('navigation', { name: texts.layout.modules })
+  const section = modules.getByRole('button', { name: texts.layout[SECTIONS[module]], exact: true })
+  // That of the current screen is already open.
+  if (await section.getAttribute('aria-expanded') === 'false') await section.click()
+  await modules.getByRole('link', { name, exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
 }
 
 /** The value of a row in a list of totals (`Total`, `Cambio`). */
