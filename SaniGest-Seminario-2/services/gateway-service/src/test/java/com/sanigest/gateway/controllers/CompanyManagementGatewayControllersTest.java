@@ -129,6 +129,7 @@ class CompanyManagementGatewayControllersTest {
             .jsonPath("$.data[0].companyName").isEqualTo("Comercial del Caribe")
             .jsonPath("$.data[0].role").isEqualTo("CASHIER")
             .jsonPath("$.data[0].membershipStatus").isEqualTo("SUSPENDED")
+            .jsonPath("$.data[0].language").isEqualTo("en-US")
             .jsonPath("$.data[0].joinedAt").isEqualTo("2026-12-14T14:00:00Z");
         assertEquals(List.of(TOKEN), receivedAuthorization);
         assertInstanceOf(ListMyCompaniesRequest.class, received.get(0));
@@ -433,7 +434,8 @@ class CompanyManagementGatewayControllersTest {
         @Override public void listMyCompanies(ListMyCompaniesRequest r, StreamObserver<ListMyCompaniesResponse> o) {
             reply(r, o, ListMyCompaniesResponse.newBuilder().addCompanies(MyCompany.newBuilder().setCompanyId(10)
                 .setCompanyName("Comercial del Caribe").setMembershipId(MEMBERSHIP).setRole(CompanyRole.COMPANY_ROLE_CASHIER)
-                .setMembershipStatus(MembershipStatus.MEMBERSHIP_STATUS_SUSPENDED).setJoinedAt(T0)).build());
+                .setMembershipStatus(MembershipStatus.MEMBERSHIP_STATUS_SUSPENDED).setJoinedAt(T0)
+                .setLanguage("en-US")).build());
         }
 
         @Override public void getMyMembership(GetMyMembershipRequest r, StreamObserver<MembershipResponse> o) {

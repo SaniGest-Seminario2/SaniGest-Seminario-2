@@ -61,7 +61,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             var legalName = request.getLegalName().isBlank() ? request.getName() : request.getLegalName();
             var dto = new CompanyRequest(request.getName(), legalName, DominicanTaxId.normalize(request.getTaxId()),
                     companyType, economicActivity,
-                    request.getEmail(), request.getProvince(), request.getMunicipality(), request.getCurrency(),
+                    request.getEmail(), request.getCountry(), request.getProvince(), request.getMunicipality(), request.getCurrency(),
                     request.getAddress());
             if (request.getLegalName().isBlank() && request.getName().isBlank()) {
                 errors.validate(validator, dto, "legalName");
@@ -80,14 +80,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             // Remote call to User Service outside the CompanyService.create transaction.
             var owner = currentUser.resolve();
             var company = service.create(dto, owner.userId());
-            return CompanyResponse.newBuilder().setId(company.getId()).setName(company.getName())
-                .setLegalName(company.getLegalName()).setTaxId(company.getTaxId())
-                .setCompanyType(company.getCompanyType().name())
-                .setEconomicActivity(company.getEconomicActivity().name()).setEmail(company.getEmail())
-                .setProvince(company.getProvince())
-                .setMunicipality(company.getMunicipality()).setCurrency(company.getCurrency())
-                .setAddress(company.getAddress())
-                .setOwnerId(company.getOwnerId()).build();
+            return managementMapper.toResponse(company);
         });
     }
 

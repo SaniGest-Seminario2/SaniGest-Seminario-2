@@ -83,6 +83,7 @@ COMPANY = {
     "companyType": "PERSONA_JURIDICA",
     "economicActivity": "COMERCIO",
     "email": "contacto@faroeste.sanigest.local",
+    "country": "DO",
     "province": "Santo Domingo",
     "municipality": "Santo Domingo Este",
     "currency": "DOP",

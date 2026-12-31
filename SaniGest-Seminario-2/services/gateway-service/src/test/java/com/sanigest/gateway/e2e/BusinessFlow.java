@@ -83,7 +83,7 @@ final class BusinessFlow {
             JsonNode created = send("POST", "/companies", fields(
                 "name", "Flujo E2E", "legalName", "Flujo E2E SRL", "taxId", SaniGestFullStackE2ETest.taxId(),
                 "companyType", "PERSONA_JURIDICA", "economicActivity", "COMERCIO", "email", "flow@e2e.test",
-                "province", "Santo Domingo", "municipality", "Santo Domingo Este", "currency", "DOP",
+                "country", "DO", "province", "Santo Domingo", "municipality", "Santo Domingo Este", "currency", "DOP",
                 "address", "Calle E2E 3"));
             company = "/companies/" + created.path("id").asText();
 
@@ -355,7 +355,7 @@ final class BusinessFlow {
     // ---- What a sale or a collection sends ----------------------------------------------------------------------------
 
     /** Body of a call: name, value, name, value... */
-    private static Map<String, Object> fields(Object... namesAndValues) {
+    static Map<String, Object> fields(Object... namesAndValues) {
         var body = new LinkedHashMap<String, Object>();
         for (int i = 0; i < namesAndValues.length; i += 2) body.put((String) namesAndValues[i], namesAndValues[i + 1]);
         return body;

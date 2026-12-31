@@ -17,8 +17,12 @@ public record CompanyRequest(
     @NotNull(message = "required") CompanyType companyType,
     @NotNull(message = "required") EconomicActivity economicActivity,
     @NotBlank(message = "required") @ValidEmail @Size(max = 254, message = "maxCharacters(max=254)") String email,
+    @NotBlank(message = "required") @Pattern(regexp = CompanyRequest.AVAILABLE_COUNTRIES, message = "countryNotAvailable") String country,
     @NotBlank(message = "required") @Size(max = 100, message = "maxCharacters(max=100)") String province,
     @NotBlank(message = "required") @Size(max = 100, message = "maxCharacters(max=100)") String municipality,
     @NotBlank(message = "required") @ValidCurrency String currency,
     @Size(max = 255, message = "maxCharacters(max=255)") String address
-) {}
+) {
+    /** Only the Dominican Republic: taxes, numbering and documents follow its rules. */
+    static final String AVAILABLE_COUNTRIES = "DO";
+}

@@ -3,6 +3,8 @@ package com.sanigest.company.dtos;
 import com.sanigest.company.enums.FiscalReceiptType;
 import com.sanigest.company.enums.InvoicingMode;
 
+import com.sanigest.validation.Languages;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -16,8 +18,6 @@ import java.util.Objects;
 public record CompanySettingsValues(General general, Fiscal fiscal, Finance finance, Inventory inventory,
         Documents documents) {
 
-    public static final String DEFAULT_LANGUAGE = "es-DO";
-    public static final String ENGLISH = "en-US";
     public static final String DEFAULT_TIMEZONE = "America/Santo_Domingo";
 
     public CompanySettingsValues {
@@ -28,7 +28,10 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
         Objects.requireNonNull(documents, "documents");
     }
 
-    /** {@code language}: that of the invitation and subscription emails; it changes neither the interface nor the invoices. */
+    /**
+     * {@code language}: that of the application for whoever has not chosen another in their profile, and that of the
+     * invitation and subscription emails; it does not change the invoices.
+     */
     public record General(String language, String timezone, int fiscalYearStartMonth, int quantityDecimals) {}
 
     /** With no receipt checked, the company can issue all of them. */
@@ -55,11 +58,11 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
 
     /**
      * Default values of a company that never saved its settings (the mockup's): ITBIS 18%, fiscal year from January,
-     * 2 decimals, 30-day credit, prefixes COT- and REC-.
+     * 2 decimals, 30-day credit, prefixes COT- and REC-. The language is that of the company's country.
      */
-    public static CompanySettingsValues defaults(String companyName) {
+    public static CompanySettingsValues defaults(String companyName, String country) {
         return new CompanySettingsValues(
-            new General(DEFAULT_LANGUAGE, DEFAULT_TIMEZONE, 1, 2),
+            new General(Languages.languageOf(country), DEFAULT_TIMEZONE, 1, 2),
             new Fiscal(new BigDecimal("18"), InvoicingMode.UNSET, List.of()),
             new Finance(30),
             new Inventory(true, false),

@@ -14,6 +14,8 @@ export const companySettingsApi = baseApi.injectEndpoints({
      */
     updateCompanySettings: build.mutation<CompanySettingsBody, { companyId: number; body: UpdateCompanySettingsRequest }>({
       query: ({ companyId, body }) => ({ url: companyPath(companyId, '/settings'), method: 'PUT', body }),
+      // The list of companies carries each one's language.
+      invalidatesTags: (_result, error) => (error ? [] : ['MyCompanies']),
       async onQueryStarted({ companyId }, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled

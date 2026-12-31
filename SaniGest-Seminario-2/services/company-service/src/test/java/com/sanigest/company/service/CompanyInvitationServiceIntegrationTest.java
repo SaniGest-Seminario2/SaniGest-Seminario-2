@@ -339,7 +339,7 @@ class CompanyInvitationServiceIntegrationTest {
 
     private Company companyWith(CurrentUserIdentity actor, CompanyRole role) {
         var company = companies.saveAndFlush(new Company("Empresa", "Empresa SRL", "123456789",
-            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo",
+            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo",
             "Santo Domingo Este", "DOP", "Calle principal 1", UUID.randomUUID()));
         memberships.saveAndFlush(new CompanyMembership(company, actor.userId(), role));
         return company;

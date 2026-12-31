@@ -95,7 +95,7 @@ class SchemaMigrationTest {
         return dump.getStdout().lines().filter(line -> !line.startsWith("\\")).collect(Collectors.joining("\n"));
     }
 
-    /** Without the column V2 adds, but only while it is off: turning it on would show up as a difference. */
+    /** Without the columns V2 and V3 add, but only with their expected value: another one would show up as a difference. */
     private static List<String> rows(String database) {
         var source = new DriverManagerDataSource(url(database), POSTGRES.getUsername(), POSTGRES.getPassword());
         var jdbc = new JdbcTemplate(source);
@@ -105,7 +105,8 @@ class SchemaMigrationTest {
             rows.addAll(jdbc.queryForList("SELECT '" + table + " ' || to_jsonb(t)::text FROM " + table + " t ORDER BY 1",
                 String.class));
         }
-        return rows.stream().map(row -> row.replace("\"allow_negative_stock\": false, ", "")).toList();
+        return rows.stream().map(row -> row.replace("\"allow_negative_stock\": false, ", "")
+            .replace("\"country\": \"DO\", ", "")).toList();
     }
 
     private static void execute(String database, String sql) throws Exception {

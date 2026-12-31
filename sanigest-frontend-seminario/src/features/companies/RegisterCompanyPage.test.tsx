@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -49,6 +49,12 @@ describe('RegisterCompanyPage', () => {
     await waitFor(() => expect(screen.queryByText('Debe ser un RNC válido (9 dígitos)')).toBeNull())
   })
 
+  it('only offers the countries where it is available', () => {
+    renderPage('/companies/new', <RegisterCompanyPage />)
+    const country = screen.getByLabelText(/País/)
+    expect(within(country).getAllByRole('option').map((o) => o.textContent)).toEqual(['República Dominicana'])
+  })
+
   it('every text field has a placeholder', () => {
     renderPage('/companies/new', <RegisterCompanyPage />)
     for (const input of screen.getAllByRole('textbox')) expect(input.getAttribute('placeholder')).toBeTruthy()
@@ -64,7 +70,7 @@ describe('RegisterCompanyPage', () => {
     const user = await fillValid('4-01-00755-1')
     await submit(user)
     await waitFor(() => expect(router.state.location.pathname).toBe('/companies/plan'))
-    expect(body).toMatchObject({ taxId: '401007551', currency: 'DOP', companyType: 'PERSONA_JURIDICA', legalName: '' })
+    expect(body).toMatchObject({ country: 'DO', taxId: '401007551', currency: 'DOP', companyType: 'PERSONA_JURIDICA', legalName: '' })
     expect(store.getState().activeCompany.companyId).toBe(42)
     expect(sessionStorage.getItem('sanigest.lastCompanyId')).toBe('42')
   })

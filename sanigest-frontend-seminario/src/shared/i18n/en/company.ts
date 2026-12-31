@@ -21,7 +21,7 @@ export default {
   language: 'Language',
   spanish: 'Spanish',
   english: 'English',
-  languageHint: 'For invitation and subscription emails. Invoices and payment reminders are always in Spanish.',
+  languageHint: 'For the application, unless a user chose another one in their profile, and for invitation and subscription emails. Invoices and payment reminders are always in Spanish.',
   timezone: 'Time zone',
   fiscalYearStart: 'Fiscal year start',
   decimals: 'Decimals',

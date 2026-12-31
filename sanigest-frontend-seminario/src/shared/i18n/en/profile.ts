@@ -24,6 +24,7 @@ export default {
   phoneHint: 'Optional. Leave it empty to remove it.',
   phoneUpdated: 'Phone updated',
   language: 'Language',
+  companyLanguage: 'The company’s language',
   languageNote: 'This only changes your account. Tax receipts and tax reports stay in Spanish.',
   languageBlocked: 'Your language was saved, but this browser won’t let us apply it. Check that it allows site data.',
 

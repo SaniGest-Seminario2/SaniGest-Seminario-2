@@ -15,6 +15,7 @@ import { isInPlatform, usePlatformAccess } from '@/features/platform/platformAcc
 import { getErrorMessage } from '@/shared/api'
 import { AuthLayout, Button, LoadingScreen } from '@/shared/ui'
 import { useBootstrapMeMutation, useGetMyCompaniesQuery } from './sessionApi'
+import { useApplyLanguage } from './useApplyLanguage'
 import { switchLanguage } from '@/shared/i18n'
 import { translator } from '@/shared/i18n'
 
@@ -120,6 +121,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
     setDecided(true)
   }, [decided, companies.data, companyId, dispatch, location.pathname, platform])
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  useApplyLanguage(decided)
 
   // 4. Permissions of the active company.
   const permissions = useGetMyPermissionsQuery(decided && companyId !== null ? companyId : skipToken)

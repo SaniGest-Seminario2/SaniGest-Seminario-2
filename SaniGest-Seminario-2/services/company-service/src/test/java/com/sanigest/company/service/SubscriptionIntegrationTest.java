@@ -532,7 +532,7 @@ class SubscriptionIntegrationTest {
     @Test
     void theNoticesAreInTheLanguageOfTheCompanySettings() {
         long id = company();
-        var d = CompanySettingsValues.defaults("Empresa");
+        var d = CompanySettingsValues.defaults("Empresa", "DO");
         settingsRows.saveAndFlush(CompanySettings.create(id, new CompanySettingsValues(
             new CompanySettingsValues.General("en-US", "America/Santo_Domingo", 1, 2), d.fiscal(), d.finance(), d.inventory(),
             d.documents()), OWNER));
@@ -599,7 +599,7 @@ class SubscriptionIntegrationTest {
 
     private long company(String taxId) {
         return companyService.create(new CompanyRequest("Acme", "Acme SRL", taxId, CompanyType.PERSONA_JURIDICA,
-            EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo", "Santo Domingo Este", "DOP",
+            EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
             "Calle principal 1"), OWNER).getId();
     }
 

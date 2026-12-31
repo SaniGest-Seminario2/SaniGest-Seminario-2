@@ -19,6 +19,8 @@ public class Company {
     @Enumerated(EnumType.STRING) @Column(nullable = false) private CompanyType companyType;
     @Enumerated(EnumType.STRING) @Column(nullable = false) private EconomicActivity economicActivity;
     @Column(nullable = false, length = 254) private String email;
+    /** ISO 3166-1 alpha-2. It decides the language the company starts with and never changes. */
+    @Column(nullable = false, updatable = false, length = 2) private String country;
     @Column(nullable = false, length = 100) private String province;
     @Column(nullable = false, length = 100) private String municipality;
     @Column(nullable = false, length = 3) private String currency;
@@ -48,8 +50,8 @@ public class Company {
     }
 
     protected Company() {}
-    public Company(String name, String legalName, String taxId, CompanyType companyType, EconomicActivity economicActivity, String email, String province, String municipality, String currency, String address, UUID ownerId) {
-        this.name = name; this.legalName = legalName; this.taxId = taxId; this.companyType = companyType; this.economicActivity = economicActivity; this.email = email; this.province = province; this.municipality = municipality; this.currency = currency; this.address = address;
+    public Company(String name, String legalName, String taxId, CompanyType companyType, EconomicActivity economicActivity, String email, String country, String province, String municipality, String currency, String address, UUID ownerId) {
+        this.name = name; this.legalName = legalName; this.taxId = taxId; this.companyType = companyType; this.economicActivity = economicActivity; this.email = email; this.country = country; this.province = province; this.municipality = municipality; this.currency = currency; this.address = address;
         this.ownerId = Objects.requireNonNull(ownerId, "ownerId").toString();
     }
     /** Projection of the current OWNER; the authority is the OWNER membership, which changes in the same transaction. */
@@ -64,6 +66,7 @@ public class Company {
     public CompanyType getCompanyType() { return companyType; }
     public EconomicActivity getEconomicActivity() { return economicActivity; }
     public String getEmail() { return email; }
+    public String getCountry() { return country; }
     public String getProvince() { return province; }
     public String getMunicipality() { return municipality; }
     public String getCurrency() { return currency; }

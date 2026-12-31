@@ -22,6 +22,7 @@ Example body to create one:
   "companyType": "PERSONA_JURIDICA",
   "economicActivity": "SERVICIOS",
   "email": "contacto@ejemplo.com",
+  "country": "DO",
   "province": "Santo Domingo",
   "municipality": "Santo Domingo Este",
   "currency": "DOP",

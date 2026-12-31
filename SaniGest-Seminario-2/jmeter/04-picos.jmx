@@ -48,6 +48,7 @@ vars.put("RNC_EMPRESA", rnc())</stringProp></JSR223Sampler>
   "companyType": "PERSONA_JURIDICA",
   "economicActivity": "COMERCIO",
   "email": "jmeter@jmeter.sanigest.local",
+  "country": "DO",
   "province": "Santo Domingo",
   "municipality": "Santo Domingo Este",
   "currency": "DOP",

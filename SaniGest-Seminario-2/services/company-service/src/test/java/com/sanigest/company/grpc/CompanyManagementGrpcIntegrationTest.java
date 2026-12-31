@@ -664,7 +664,7 @@ class CompanyManagementGrpcIntegrationTest {
 
     private Company companyOwnedBy(TestUser owner) {
         var company = companies.saveAndFlush(new Company("Comercial del Caribe", "Comercial del Caribe SRL", "123456789",
-            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo",
+            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo",
             "Santo Domingo Este", "DOP", "Calle principal 1", owner.id));
         memberships.saveAndFlush(new CompanyMembership(company, owner.id, com.sanigest.company.enums.CompanyRole.OWNER));
         return company;

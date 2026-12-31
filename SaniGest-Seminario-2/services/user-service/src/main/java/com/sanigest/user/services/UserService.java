@@ -10,6 +10,7 @@ import com.sanigest.user.enums.UserStatus;
 import com.sanigest.user.mappers.UserMapper;
 import com.sanigest.user.repository.UserRepository;
 import com.sanigest.validation.DominicanPhone;
+import com.sanigest.validation.Languages;
 
 import java.util.Collection;
 import java.util.List;
@@ -20,9 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
-        /** Interface languages: the same as the frontend's {@code LOCALES}. */
-        private static final List<String> LOCALES = List.of("es-DO", "en-US");
-
         private final UserRepository repository;
         private final UserProvisioningService provisioningService;
 
@@ -84,8 +82,8 @@ public class UserService {
         }
 
         /**
-         * Changes the authenticated user's phone number (blank removes it) and language; a null value is not
-         * touched. The row is locked so as not to overwrite a simultaneous synchronization of Keycloak's fields.
+         * Changes the authenticated user's phone number (blank removes it) and language (blank goes back to the
+         * company's); a null value is not touched. The row is locked so as not to overwrite a simultaneous synchronization of Keycloak's fields.
          */
         @Transactional
         public UserResponse updateCurrentUser(AuthenticatedIdentity identity, String phone, String locale) {
@@ -94,9 +92,9 @@ public class UserService {
                 if (!newPhone.isEmpty() && !newPhone.matches(DominicanPhone.PATTERN)) {
                         throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "phone: " + DominicanPhone.MESSAGE);
                 }
-                if (locale != null && !LOCALES.contains(locale)) {
+                if (locale != null && !locale.isBlank() && !Languages.SUPPORTED.contains(locale)) {
                         throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
-                                        "locale: allowedValues(values=" + String.join(", ", LOCALES) + ")");
+                                        "locale: allowedValues(values=" + String.join(", ", Languages.SUPPORTED) + ")");
                 }
 
                 User user = repository.findByIdentityForUpdate(identity.issuer(), identity.subject())

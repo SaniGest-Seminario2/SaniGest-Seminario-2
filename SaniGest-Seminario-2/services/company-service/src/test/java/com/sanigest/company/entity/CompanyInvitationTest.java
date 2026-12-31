@@ -32,7 +32,7 @@ class CompanyInvitationTest {
     private static final UUID ACTOR = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
     private final Company company = new Company("Acme", "Acme SRL", "123456789", CompanyType.PERSONA_JURIDICA,
-        EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo", "Santo Domingo Este", "DOP",
+        EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
         "Calle principal 1", UUID.randomUUID());
 
     private CompanyInvitation invitation() {

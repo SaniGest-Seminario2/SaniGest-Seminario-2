@@ -1,7 +1,9 @@
 package com.sanigest.company.repository;
 
-import com.sanigest.company.dtos.CompanySettingsValues;
+import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanySettings;
+
+import com.sanigest.validation.Languages;
 
 import jakarta.persistence.LockModeType;
 
@@ -23,8 +25,9 @@ public interface CompanySettingsRepository extends JpaRepository<CompanySettings
     @Query("SELECT COUNT(s) > 0 FROM CompanySettings s WHERE s.companyId = :companyId AND s.allowNegativeStock")
     boolean allowsNegativeStock(@Param("companyId") Long companyId);
 
-    /** Language of the company's emails; the default one if it never saved its settings. */
-    default String languageOf(Long companyId) {
-        return findById(companyId).map(CompanySettings::getLanguage).orElse(CompanySettingsValues.DEFAULT_LANGUAGE);
+    /** The company's language; that of its country if it never saved its settings. */
+    default String languageOf(Company company) {
+        return findById(company.getId()).map(CompanySettings::getLanguage)
+            .orElseGet(() -> Languages.languageOf(company.getCountry()));
     }
 }

@@ -559,7 +559,7 @@ class PlatformGrpcIntegrationTest {
     private long company(String name) {
         return companies.create(new com.sanigest.company.dtos.CompanyRequest(name, name + " SRL",
             String.valueOf(nextTaxId++), com.sanigest.company.enums.CompanyType.PERSONA_JURIDICA,
-            com.sanigest.company.enums.EconomicActivity.COMERCIO, "contacto@uno.test", "Santo Domingo", "Santo Domingo Este",
+            com.sanigest.company.enums.EconomicActivity.COMERCIO, "contacto@uno.test", "DO", "Santo Domingo", "Santo Domingo Este",
             "DOP", "Calle 1"), OWNER).getId();
     }
 

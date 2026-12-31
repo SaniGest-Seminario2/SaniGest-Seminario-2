@@ -93,7 +93,7 @@ class CompanyServiceTest {
 
     static CompanyRequest request() {
         return new CompanyRequest("Acme", "Acme SRL", "123456789", CompanyType.PERSONA_JURIDICA,
-            EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo", "Santo Domingo Este", "DOP",
+            EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
             "Calle principal 1");
     }
 }

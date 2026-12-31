@@ -27,7 +27,7 @@ message GetCurrentUserRequest {}
 message UpdateCurrentUserRequest {
   // An absent field does not change.
   optional string phone = 1;                  // empty = remove the phone number
-  optional string locale = 2;                 // "es-DO" or "en-US"
+  optional string locale = 2;                 // "es-DO" or "en-US"; empty = the company's
 }
 
 // SECRET: cleartext passwords. Do not log.
@@ -46,7 +46,7 @@ message UserResponse {
   optional string phone = 5;
   optional string avatar_url = 6;
   bool email_verified = 7;
-  string locale = 8;                          // interface language; empty if they have not chosen yet
+  string locale = 8;                          // interface language; empty = the company's (they have not chosen one)
   string timezone = 9;
   UserStatus status = 10;
   google.protobuf.Timestamp created_at = 11;

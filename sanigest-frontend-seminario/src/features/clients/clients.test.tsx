@@ -45,7 +45,7 @@ afterEach(() => {
 afterAll(() => server.close())
 
 const client = (companyId: number, role: Role = 'ACCOUNTANT', change: Partial<MyCompanyBody> = {}): MyCompanyBody =>
-  ({ companyId, companyName: `Cliente ${companyId}`, membershipId: `m-${companyId}`, role, membershipStatus: 'ACTIVE', joinedAt: '2026-01-10T14:00:00Z', ...change })
+  ({ companyId, companyName: `Cliente ${companyId}`, membershipId: `m-${companyId}`, role, membershipStatus: 'ACTIVE', joinedAt: '2026-01-10T14:00:00Z', language: 'es-DO', ...change })
 
 function setup(companies: MyCompanyBody[], path = '/') {
   const me = { id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' }

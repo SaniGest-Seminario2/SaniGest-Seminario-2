@@ -395,7 +395,7 @@ class CompanyInvitationRepositoryTest {
 
     private Company company(String name) {
         return companies.saveAndFlush(new Company(name, name + " SRL", "123456789", CompanyType.PERSONA_JURIDICA,
-            EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo", "Santo Domingo Este", "DOP",
+            EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
             "Calle principal 1", UUID.randomUUID()));
     }
 

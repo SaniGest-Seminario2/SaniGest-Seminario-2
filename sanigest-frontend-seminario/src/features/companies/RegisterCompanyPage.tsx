@@ -12,12 +12,13 @@ import { COMPANY_TYPE_LABELS, ECONOMIC_ACTIVITY_LABELS } from '@/shared/types/co
 import {
   Actions, Alert, Button, LinkButton, OnboardingLayout, onboardingStyles as s, Panel, SelectField, TextField,
 } from '@/shared/ui'
+import { countryName } from '@/shared/lib/countries'
 import { municipalityOptions, provinceOptions } from '@/shared/lib/dominicanPlaces'
 import { formatTaxId, isValidTaxId } from '@/shared/lib/dominicanTaxId'
 import formStyles from './RegisterCompanyPage.module.css'
 import { useCreateCompanyMutation } from './companiesApi'
 import {
-  COMPANY_FORM_FIELDS, COMPANY_TYPES, companySchema, ECONOMIC_ACTIVITIES, type CompanyFormInput, type CompanyFormOutput,
+  COMPANY_COUNTRIES, COMPANY_FORM_FIELDS, COMPANY_TYPES, companySchema, ECONOMIC_ACTIVITIES, type CompanyFormInput, type CompanyFormOutput,
 } from './companySchema'
 
 const t = translator('onboarding')
@@ -27,6 +28,7 @@ const FORBIDDEN = t('registerForbidden')
 const UNCERTAIN = t('registerUncertain')
 
 const NO_PLACE = { province: '', municipality: '' }
+const countryOptions = COMPANY_COUNTRIES.map((code) => ({ value: code, label: countryName(code) }))
 const companyTypeOptions = COMPANY_TYPES.map((value) => ({ value, label: COMPANY_TYPE_LABELS[value] }))
 const activityOptions = ECONOMIC_ACTIVITIES.map((value) => ({ value, label: ECONOMIC_ACTIVITY_LABELS[value] }))
 
@@ -42,7 +44,7 @@ export function RegisterCompanyPage() {
   const { control, register, handleSubmit, setError, setValue, getValues, trigger, formState: { errors } } = useForm<CompanyFormInput, unknown, CompanyFormOutput>({
     resolver: zodResolver(companySchema),
     defaultValues: {
-      name: '', legalName: '', taxId: '', companyType: 'PERSONA_JURIDICA', economicActivity: 'COMERCIO',
+      country: 'DO', name: '', legalName: '', taxId: '', companyType: 'PERSONA_JURIDICA', economicActivity: 'COMERCIO',
       email: '', province: '', municipality: '', address: '',
     },
   })
@@ -88,6 +90,7 @@ export function RegisterCompanyPage() {
         {formError && <Alert variant="error">{formError}</Alert>}
         <form onSubmit={(event) => void handleSubmit(submit)(event)} noValidate className={s.form}>
           <div className={s.formGrid}>
+            <SelectField label={common('country')} hint={t('countryHint')} required options={countryOptions} {...register('country')} error={errors.country?.message} />
             <TextField label={common('tradeName')} placeholder={t('nameExample')} required autoComplete="organization" {...register('name')} error={errors.name?.message} />
             <TextField label={common('legalName')} placeholder={t('legalNameExample')} hint={t('legalNameHint')} {...register('legalName')} error={errors.legalName?.message} />
             <TextField label={common('rncOrCedula')} placeholder={t('taxIdExample')} required inputMode="numeric" hint={t('taxIdHint')} {...taxIdField} error={errors.taxId?.message} />

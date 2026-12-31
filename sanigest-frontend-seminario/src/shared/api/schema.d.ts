@@ -2583,6 +2583,7 @@ export interface components {
             /** @enum {string} */
             economicActivity: "COMERCIO" | "SERVICIOS" | "MANUFACTURA" | "OTRO";
             email: string;
+            country: string;
             province: string;
             municipality: string;
             currency: string;
@@ -3206,6 +3207,8 @@ export interface components {
             membershipStatus: "ACTIVE" | "SUSPENDED" | "INACTIVE";
             /** Format: date-time */
             joinedAt: string;
+            /** @enum {string} */
+            language: "es-DO" | "en-US";
         };
         MyInvitationBody: {
             invitationId: string;

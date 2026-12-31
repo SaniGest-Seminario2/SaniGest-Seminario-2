@@ -25,14 +25,17 @@ import { Alert, Button, DetailList, PageHeader, Panel, SelectField, Spinner, Sta
 import { ChangePasswordDialog } from './ChangePasswordDialog'
 import { useUpdateMeMutation } from './profileApi'
 import styles from './ProfilePage.module.css'
-import { locale, LOCALES, switchLanguage, translator } from '@/shared/i18n'
+import { language, languageOf, LOCALES, switchLanguage, translator } from '@/shared/i18n'
 
 const common = translator('common')
 const t = translator('profile')
 
 /** Each language is named in its own language: whoever looks for it may not understand the current one. */
-// eslint-disable-next-line no-restricted-syntax -- they are not translated
-const LANGUAGE_OPTIONS = [{ value: LOCALES.es, label: 'Español' }, { value: LOCALES.en, label: 'English' }]
+const LANGUAGE_OPTIONS = [
+  { value: '', label: t('companyLanguage') },
+  // eslint-disable-next-line no-restricted-syntax -- they are not translated
+  { value: LOCALES.es, label: 'Español' }, { value: LOCALES.en, label: 'English' },
+]
 
 const ACTION_DONE: Readonly<Record<AccountAction, string>> = {
   UPDATE_PROFILE: t('nameUpdated'),
@@ -71,6 +74,7 @@ function Profile({ me }: { me: UserBody }) {
   const role = useRole()
   const [leaving, setLeaving] = useState(false)
   const [leaveFailed, setLeaveFailed] = useState(false)
+  const company = companies?.find((c) => c.companyId === companyId)
   const fullName = `${me.firstName} ${me.lastName}`.trim()
 
   function openKeycloak(action: AccountAction) {
@@ -99,7 +103,7 @@ function Profile({ me }: { me: UserBody }) {
         <h3>{t('accountInfo')}</h3>
         <DetailList items={[
           { label: t('email'), value: <>{me.email} {me.emailVerified && <StatusBadge>{t('verified')}</StatusBadge>}</> },
-          { label: t('activeCompany'), value: companies?.find((c) => c.companyId === companyId)?.companyName },
+          { label: t('activeCompany'), value: company?.companyName },
           { label: t('companyRole'), value: role && ROLE_LABELS[role] },
           { label: t('memberSince'), value: formatDate(me.createdAt) },
         ]} />
@@ -108,22 +112,27 @@ function Profile({ me }: { me: UserBody }) {
 
       <ContactPanel phone={me.phone ?? ''} />
 
-      {featureFlags.english && <LanguagePanel />}
+      {featureFlags.english && <LanguagePanel chosen={me.locale} companyLanguage={company?.language} />}
 
       <SecurityPanel email={me.email} />
     </>
   )
 }
 
-/** It is saved on the user, so that it applies on all their devices, and reloads the page with the new language. */
-function LanguagePanel() {
+/**
+ * It is saved on the user, so that it applies on all their devices, and reloads the page with the new language. Until they
+ * choose one, theirs is the company's.
+ */
+function LanguagePanel({ chosen, companyLanguage }: { chosen: string; companyLanguage: string | undefined }) {
   const [updateMe] = useUpdateMeMutation()
   const [notice, setNotice] = useState<string | null>(null)
   const [change, saving] = useSingleSubmit(async (next: string) => {
     setNotice(null)
     try {
-      await updateMe({ locale: next }).unwrap()
-      if (!switchLanguage(next)) setNotice(t('languageBlocked'))
+      await updateMe({ locale: next || null }).unwrap()
+      const wanted = next || companyLanguage
+      const changes = ![null, language].includes(languageOf(wanted))
+      if (changes && !switchLanguage(wanted)) setNotice(t('languageBlocked'))
     } catch (error) {
       setNotice(getErrorMessage(error))
     }
@@ -132,7 +141,7 @@ function LanguagePanel() {
     <Panel className={styles.panel}>
       <h3>{t('language')}</h3>
       {notice && <Alert variant="error">{notice}</Alert>}
-      <SelectField label={t('language')} hint={t('languageNote')} options={LANGUAGE_OPTIONS} value={locale} disabled={saving}
+      <SelectField label={t('language')} hint={t('languageNote')} options={LANGUAGE_OPTIONS} value={chosen} disabled={saving}
         onChange={(event) => {
           const next = event.target.value
           runAfterUnsavedCheck(() => void change(next))

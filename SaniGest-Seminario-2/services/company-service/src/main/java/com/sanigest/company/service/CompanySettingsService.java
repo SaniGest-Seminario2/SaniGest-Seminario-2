@@ -105,7 +105,7 @@ public class CompanySettingsService {
         var company = companies.findById(companyId)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Company not found"));
         var values = settings.findById(companyId).map(CompanySettings::toValues)
-            .orElseGet(() -> CompanySettingsValues.defaults(company.getName()));
+            .orElseGet(() -> CompanySettingsValues.defaults(company.getName(), company.getCountry()));
         var documents = values.documents();
         return new InvoiceSenderView(companyId, displayName(company, documents), company.getEmail() == null ? "" : company.getEmail(),
             emailIncluded && documents.emailInvoiceOnIssue(), documents.invoiceFooter(), company.getTaxId(),
@@ -131,7 +131,7 @@ public class CompanySettingsService {
             return Optional.empty();
         }
         var documents = settings.findById(companyId).map(CompanySettings::toValues)
-            .orElseGet(() -> CompanySettingsValues.defaults(company.getName())).documents();
+            .orElseGet(() -> CompanySettingsValues.defaults(company.getName(), company.getCountry())).documents();
         return Optional.of(new ReminderSenderView(displayName(company, documents), company.getEmail(), company.getTaxId()));
     }
 
@@ -141,8 +141,10 @@ public class CompanySettingsService {
     }
 
     private CompanySettingsView defaults(Long companyId) {
-        String name = companies.findById(companyId).map(c -> c.getName()).orElse("");
-        return new CompanySettingsView(companyId, 0, CompanySettingsValues.defaults(name), null, null);
+        var company = companies.findById(companyId)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Company not found"));
+        return new CompanySettingsView(companyId, 0,
+            CompanySettingsValues.defaults(company.getName(), company.getCountry()), null, null);
     }
 
     /** Only the version: the values (balances, names) do not go to the audit. */
