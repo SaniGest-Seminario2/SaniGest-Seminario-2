@@ -10,7 +10,6 @@ import static com.sanigest.catalog.utils.ContractValues.timestamp;
 import static com.sanigest.catalog.utils.ContractValues.toDomain;
 import static com.sanigest.catalog.utils.Texts.blankToNull;
 
-import com.sanigest.catalog.client.SupplierClient;
 import com.sanigest.catalog.dtos.CreateProductCommand;
 import com.sanigest.catalog.dtos.ImportResult;
 import com.sanigest.catalog.dtos.PageResult;
@@ -26,9 +25,10 @@ import com.sanigest.catalog.enums.ProductTracking;
 import com.sanigest.catalog.enums.ProductType;
 import com.sanigest.catalog.enums.ProductUnit;
 import com.sanigest.catalog.enums.StockStatus;
+import com.sanigest.catalog.exceptions.ProductErrors;
+import com.sanigest.catalog.exceptions.SupplierErrors;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.policy.ProductPricing;
-import com.sanigest.catalog.service.ProductService;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsResponse;
@@ -141,7 +141,7 @@ public class ProductGrpcMapper {
     public UUID toProductId(String value) {
         UUID id = parseUuid(value);
         if (id == null) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, ProductService.NOT_FOUND);
+            throw new ServiceException(ErrorCode.NOT_FOUND, ProductErrors.NOT_FOUND);
         }
         return id;
     }
@@ -267,7 +267,7 @@ public class ProductGrpcMapper {
     private static UUID supplierId(String value, ValidationErrors errors) {
         if (value.isBlank()) return null;
         UUID id = parseUuid(value.strip());
-        if (id == null) errors.reject("mainSupplierId", SupplierClient.NOT_FOUND);
+        if (id == null) errors.reject("mainSupplierId", SupplierErrors.NOT_FOUND);
         return id;
     }
 

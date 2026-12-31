@@ -10,6 +10,8 @@ import com.sanigest.billing.dtos.VoidMovementCommand;
 import com.sanigest.billing.entity.ManualMovement;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.entity.MovementSupport;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.MovementErrors;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.ManualMovementRepository;
 import com.sanigest.billing.repository.MovementNumberSequence;
@@ -44,12 +46,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MovementService {
 
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The movement does not exist in the company";
-    static final String ALREADY_VOIDED = "The movement is already voided";
-    static final String ONLY_MANUAL = "onlyManualMovement";
-    static final String RECONCILED = "reason: movementReconciled";
-    static final String NO_SUPPORT = "The movement has no document";
     /** The same limit as the other exports (the frontend's {@code CSV_MAX_ROWS}). */
     static final int MAX_EXPORT = 5000;
     /** From most recent to oldest; within a day, the last one recorded first. Stable order. */
@@ -94,7 +90,7 @@ public class MovementService {
 
     @Transactional(readOnly = true)
     public Movement get(long companyId, UUID movementId) {
-        return movements.findByCompanyIdAndId(companyId, movementId).orElseThrow(MovementService::notFound);
+        return movements.findByCompanyIdAndId(companyId, movementId).orElseThrow(MovementErrors::notFound);
     }
 
     @Transactional(readOnly = true)
@@ -128,7 +124,7 @@ public class MovementService {
     @Transactional
     public Movement voidMovement(VoidMovementCommand command, UUID actorId, String actorName) {
         var movement = manualForUpdate(command.companyId(), command.movementId());
-        if (reconciled.existsByMovementId(movement.getId())) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, RECONCILED);
+        if (reconciled.existsByMovementId(movement.getId())) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MovementErrors.RECONCILED);
         movement.voidIt(command.reason(), actorId, actorName, clock.instant());
         manual.saveAndFlush(movement);
         return get(command.companyId(), command.movementId());
@@ -147,7 +143,7 @@ public class MovementService {
     @Transactional(readOnly = true)
     public MovementSupport support(long companyId, UUID movementId) {
         return supports.findByCompanyIdAndMovementId(companyId, movementId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NO_SUPPORT));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, MovementErrors.NO_SUPPORT));
     }
 
     /** The whole filter, in the list's order, up to {@link #MAX_EXPORT} rows. */
@@ -166,12 +162,8 @@ public class MovementService {
     private ManualMovement manualForUpdate(long companyId, UUID movementId) {
         var movement = manual.findForUpdate(companyId, movementId).orElseThrow(() ->
             movements.findByCompanyIdAndId(companyId, movementId).isPresent()
-                ? new ServiceException(ErrorCode.INVALID_ARGUMENT, ONLY_MANUAL) : notFound());
-        if (movement.isVoided()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_VOIDED);
+                ? new ServiceException(ErrorCode.INVALID_ARGUMENT, MovementErrors.ONLY_MANUAL) : MovementErrors.notFound());
+        if (movement.isVoided()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, MovementErrors.ALREADY_VOIDED);
         return movement;
-    }
-
-    public static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

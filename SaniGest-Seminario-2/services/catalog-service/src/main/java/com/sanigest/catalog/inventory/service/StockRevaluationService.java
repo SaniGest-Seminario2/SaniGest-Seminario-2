@@ -3,6 +3,8 @@ package com.sanigest.catalog.inventory.service;
 import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.dtos.StockRevaluation;
+import com.sanigest.catalog.inventory.exceptions.StockAdjustmentErrors;
+import com.sanigest.catalog.inventory.exceptions.StockRevaluationErrors;
 import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
 import com.sanigest.catalog.inventory.policy.InventoryValue;
 import com.sanigest.catalog.inventory.repository.StockLevels;
@@ -26,9 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class StockRevaluationService {
-
-    static final String NO_STOCK = "unitCost: revaluationNoStock";
-    static final String NO_CHANGE = "unitCost: revaluationNoChange";
 
     private final StockRevaluations revaluations;
     private final ProductRepository products;
@@ -59,11 +58,11 @@ public class StockRevaluationService {
         }
         UUID defaultWarehouseId = warehouses.defaultOf(companyId);
         if (levels.lock(companyId, command.productId(), defaultWarehouseId).isEmpty()) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "productId: " + StockAdjustmentService.NOT_TRACKED);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "productId: " + StockAdjustmentErrors.NOT_TRACKED);
         }
         InventoryValue before = levels.value(command.productId());
         if (before.quantity().signum() <= 0) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NO_STOCK);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, StockRevaluationErrors.NO_STOCK);
         }
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         UUID id = UUID.randomUUID();
@@ -72,7 +71,7 @@ public class StockRevaluationService {
             now.atOffset(ZoneOffset.UTC));
         InventoryValue after = posted.getLast().change().after();
         if (after.value().compareTo(before.value()) == 0) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NO_CHANGE);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, StockRevaluationErrors.NO_CHANGE);
         }
         valued.recorded(posted);
         var revaluation = new StockRevaluation(id, number, command.productId(), before.average(), after.average(), before.value(),

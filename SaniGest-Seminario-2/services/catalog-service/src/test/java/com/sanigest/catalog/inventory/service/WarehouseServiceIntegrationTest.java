@@ -15,6 +15,7 @@ import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
 import com.sanigest.catalog.inventory.dtos.Warehouse;
 import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.exceptions.WarehouseErrors;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.catalog.support.StockChecks;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
@@ -172,12 +173,12 @@ class WarehouseServiceIntegrationTest {
         products.create(tracked(20, "Laptop", "LAP-1", "30", "5"), ACTOR);
         UUID foreign = warehouses.list(20).getFirst().id();
 
-        assertRejected(WarehouseService.FOREIGN, () -> warehouses.get(10, foreign));
+        assertRejected(WarehouseErrors.FOREIGN, () -> warehouses.get(10, foreign));
         assertEquals(warehouses.list(10).getFirst(), warehouses.get(10, null));
-        assertRejected(WarehouseService.FOREIGN, () -> reserve(UUID.randomUUID(), foreign, "1"));
-        assertRejected(WarehouseService.FOREIGN, () -> count(foreign, "0", "1"));
-        assertRejected(WarehouseService.FOREIGN, () -> levels.page(query(foreign, "", null)));
-        assertRejected(WarehouseService.FOREIGN, () -> levels.update(settings("1", null, null), foreign, 0));
+        assertRejected(WarehouseErrors.FOREIGN, () -> reserve(UUID.randomUUID(), foreign, "1"));
+        assertRejected(WarehouseErrors.FOREIGN, () -> count(foreign, "0", "1"));
+        assertRejected(WarehouseErrors.FOREIGN, () -> levels.page(query(foreign, "", null)));
+        assertRejected(WarehouseErrors.FOREIGN, () -> levels.update(settings("1", null, null), foreign, 0));
         var e = assertThrows(ServiceException.class, () -> warehouses.update(foreign, values("X", "X", true, false), 0));
         assertEquals(ErrorCode.NOT_FOUND, e.getCode());
         assertThrows(DataIntegrityViolationException.class,
@@ -214,15 +215,15 @@ class WarehouseServiceIntegrationTest {
 
         reservations.release(10, invoice);
         assertFalse(save(b, "ALM-02", "Sucursal", false, false).active());
-        assertRejected(WarehouseService.INACTIVE, () -> reserve(UUID.randomUUID(), b.id(), "1"));
-        assertRejected(WarehouseService.INACTIVE, () -> count(b.id(), "0", "1"));
+        assertRejected(WarehouseErrors.INACTIVE, () -> reserve(UUID.randomUUID(), b.id(), "1"));
+        assertRejected(WarehouseErrors.INACTIVE, () -> count(b.id(), "0", "1"));
     }
 
     @Test
     void codeAndNameAreUniqueInTheCompany() {
         create("ALM-02", "Sucursal");
-        assertRejected(WarehouseService.DUPLICATE_CODE, () -> create("alm-01", "Otro"));
-        assertRejected(WarehouseService.DUPLICATE_NAME, () -> create("ALM-03", "SUCURSAL"));
+        assertRejected(WarehouseErrors.DUPLICATE_CODE, () -> create("alm-01", "Otro"));
+        assertRejected(WarehouseErrors.DUPLICATE_NAME, () -> create("ALM-03", "SUCURSAL"));
         warehouses.create(new SaveWarehouseCommand(20, "ALM-02", "Sucursal", null, true, false));
         assertEquals(2, warehouses.list(20).size());
         var renamed = save(a, "ALM-01", "Central", true, true);

@@ -11,6 +11,8 @@ import com.sanigest.purchasing.dtos.PurchaseReceptions;
 import com.sanigest.purchasing.dtos.ReceptionResult;
 import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
 import com.sanigest.purchasing.enums.PurchasingPermission;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.purchasing.exceptions.ReceptionErrors;
 import com.sanigest.purchasing.policy.ReceptionPolicy;
 import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
@@ -28,10 +30,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class ReceptionFacade {
-
-    static final String DUPLICATE_SUBMISSION = "The reception is already being recorded";
-    static final String LOT_NOT_TRACKED = "lotNotTracked";
-    static final String SERIAL_NOT_TRACKED = "serialNotTracked";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -74,7 +72,7 @@ public class ReceptionFacade {
             return service.register(complete, actor.userId(), author, calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, ReceptionErrors.DUPLICATE_SUBMISSION));
         }
     }
 
@@ -90,7 +88,7 @@ public class ReceptionFacade {
             var product = found.computeIfAbsent(line.productId(), id -> products.find(command.companyId(), id, authorization));
             boolean needed = product.map(CatalogProduct::byLot).orElse(false);
             if (needed && line.lot() == null) errors.reject("lines[" + i + "].lot", ReceptionPolicy.LOT_REQUIRED);
-            if (!needed && line.lot() != null) errors.reject("lines[" + i + "].lot", LOT_NOT_TRACKED);
+            if (!needed && line.lot() != null) errors.reject("lines[" + i + "].lot", ReceptionErrors.LOT_NOT_TRACKED);
             if (product.map(CatalogProduct::serialized).orElse(false)) {
                 SerialNumbers.requireOnePerUnit(line.quantity(), line.serials(), "lines[" + i + "].", errors);
                 if (line.serials().isEmpty()) continue;
@@ -99,7 +97,7 @@ public class ReceptionFacade {
                     errors.reject("lines[" + i + "].serials", "serialAlreadyInStock(serial=" + serial + ")");
                 }
             } else if (!line.serials().isEmpty()) {
-                errors.reject("lines[" + i + "].serials", SERIAL_NOT_TRACKED);
+                errors.reject("lines[" + i + "].serials", ReceptionErrors.SERIAL_NOT_TRACKED);
             }
         }
         if (errors.hasErrors()) {

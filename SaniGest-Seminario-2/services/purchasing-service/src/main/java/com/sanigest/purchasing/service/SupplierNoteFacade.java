@@ -9,6 +9,9 @@ import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.dtos.SupplierNotes;
 import com.sanigest.purchasing.entity.SupplierNote;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.purchasing.exceptions.PurchaseErrors;
+import com.sanigest.purchasing.exceptions.SupplierNoteErrors;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.Optional;
@@ -23,8 +26,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class SupplierNoteFacade {
-
-    static final String DUPLICATE_SUBMISSION = "The note is already being recorded";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -58,9 +59,9 @@ public class SupplierNoteFacade {
     public SupplierNote register(RegisterSupplierNoteCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
         var grant = permissions.grant(command.companyId(), PurchaseFacade.UPDATE_PERMISSIONS, authorization);
-        if (grant.permissions().isEmpty()) throw PurchaseFacade.denied();
+        if (grant.permissions().isEmpty()) throw PurchaseErrors.denied();
         var purchase = purchaseService.get(command.companyId(), command.purchaseId());
-        if (!grant.permissions().contains(purchase.getType().updatePermission().name())) throw PurchaseFacade.denied();
+        if (!grant.permissions().contains(purchase.getType().updatePermission().name())) throw PurchaseErrors.denied();
         var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         grant.closedMonths().requireOpen("noteDate", command.noteDate());
@@ -73,7 +74,7 @@ public class SupplierNoteFacade {
             return service.register(complete, actor.userId(), author, calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierNoteErrors.DUPLICATE_SUBMISSION));
         }
     }
 

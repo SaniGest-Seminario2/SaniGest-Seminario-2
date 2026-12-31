@@ -12,6 +12,8 @@ import com.sanigest.purchasing.dtos.SupplierPaymentResult;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.SupplierPayment;
 import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.purchasing.exceptions.PayableErrors;
 import com.sanigest.purchasing.messaging.SupplierPaymentOutbox;
 import com.sanigest.purchasing.policy.SupplierPaymentPolicy;
 import com.sanigest.purchasing.repository.PayableSpecifications;
@@ -42,11 +44,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class PayableService {
-
-    /** Same message if it does not exist, if it belongs to another company, if it is a draft or cash, or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The payable does not exist in the company";
-    static final String ALREADY_PAID = "The purchase is already paid";
-    static final String VERSION_CONFLICT = "The purchase changed";
 
     private final PurchaseRepository purchases;
     private final SupplierPaymentRepository payments;
@@ -116,13 +113,13 @@ public class PayableService {
         }
         var purchase = payable(purchases.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId()));
         if (!visibleTypes.contains(purchase.getType())) {
-            throw PayableFacade.denied();
+            throw PayableErrors.denied();
         }
         if (purchase.getBalance().signum() == 0) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_PAID);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, PayableErrors.ALREADY_PAID);
         }
         if (purchase.getVersion() != command.purchaseVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, PayableErrors.VERSION_CONFLICT);
         }
         var errors = new ValidationErrors();
         if (command.amount().compareTo(purchase.getBalance()) > 0) {
@@ -162,10 +159,6 @@ public class PayableService {
 
     /** Only a document on credit is a payable; any other responds as nonexistent. */
     private static Purchase payable(Optional<Purchase> purchase) {
-        return purchase.filter(Purchase::isPayable).orElseThrow(PayableService::notFound);
-    }
-
-    static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
+        return purchase.filter(Purchase::isPayable).orElseThrow(PayableErrors::notFound);
     }
 }

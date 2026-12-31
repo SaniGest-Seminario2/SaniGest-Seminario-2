@@ -12,6 +12,7 @@ import com.sanigest.company.enums.AuditAction;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.SubscriptionPlan;
 import com.sanigest.company.enums.SubscriptionStatus;
+import com.sanigest.company.exceptions.SubscriptionErrors;
 import com.sanigest.company.payment.PaymentResult;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySubscriptionRepository;
@@ -45,14 +46,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SubscriptionService {
 
-    static final String ALREADY_ACTIVE = "The company already has an active subscription";
-    static final String NOT_RENEWABLE = "The subscription is not active";
-    static final String CHECKOUT_EXPIRED = "checkoutId: checkoutExpired";
-    static final String ASSISTANT_EXHAUSTED = "assistantExhausted(max=%d)";
-    static final String ASSISTANT_READ_ONLY = "assistantReadOnly";
-    static final String SUSPENDED = "SaniGest suspended this company";
-    static final String MESSAGE_LENGTH = "message: supportMessageLength(min=10|max=1000)";
-    static final String SUPPORT_COOLDOWN = "supportCooldown";
     private static final int MIN_MESSAGE = 10;
     private static final int MAX_MESSAGE = 1000;
     static final Duration SUPPORT_INTERVAL = Duration.ofMinutes(10);
@@ -116,7 +109,7 @@ public class SubscriptionService {
     @Transactional(readOnly = true)
     public SubscriptionView get(Long companyId, UUID actorId) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.SUBSCRIPTION_READ);
-        return view(subscriptions.findById(companyId).orElseThrow(SubscriptionService::notFound));
+        return view(subscriptions.findById(companyId).orElseThrow(SubscriptionErrors::notFound));
     }
 
     @Transactional
@@ -133,7 +126,7 @@ public class SubscriptionService {
                 SubscriptionProperties.CURRENCY, provider, actorId, expiry, true));
         }
         if (subscription.status(now) == SubscriptionStatus.ACTIVE) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACTIVE);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SubscriptionErrors.ALREADY_ACTIVE);
         }
         return checkouts.save(new SubscriptionCheckout(companyId, plan, properties.priceOf(plan),
             SubscriptionProperties.CURRENCY, provider, actorId, now.plus(CHECKOUT_TTL), false));
@@ -146,15 +139,15 @@ public class SubscriptionService {
         var checkout = checkouts.findByIdAndCompanyId(checkoutId, companyId)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Payment not found"));
         if (!checkout.isCompleted() && !clock.instant().isBefore(checkout.getExpiresAt())) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, CHECKOUT_EXPIRED);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, SubscriptionErrors.CHECKOUT_EXPIRED);
         }
         if (!checkout.isCompleted()) {
-            var subscription = subscriptions.findById(companyId).orElseThrow(SubscriptionService::notFound);
+            var subscription = subscriptions.findById(companyId).orElseThrow(SubscriptionErrors::notFound);
             requireNotSuspended(subscription);
             // With the payment open, SaniGest gave it Pro at no cost or another payment already upgraded the plan: it is not
             // charged.
             if (subscription.isComplimentary() || (checkout.isUpgrade() && !canUpgrade(subscription, clock.instant()))) {
-                throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACTIVE);
+                throw new ServiceException(ErrorCode.ALREADY_EXISTS, SubscriptionErrors.ALREADY_ACTIVE);
             }
         }
         return checkout;
@@ -164,7 +157,7 @@ public class SubscriptionService {
     public SubscriptionView applyCheckout(UUID checkoutId, Long companyId, UUID actorId, PaymentResult result) {
         var subscription = locked(companyId);
         // With the subscription locked: two confirmations at once are applied one after the other.
-        var checkout = checkouts.findByIdAndCompanyId(checkoutId, companyId).orElseThrow(SubscriptionService::notFound);
+        var checkout = checkouts.findByIdAndCompanyId(checkoutId, companyId).orElseThrow(SubscriptionErrors::notFound);
         if (record(subscription, checkout.getPlan(), checkout.getAmount(), result)) {
             if (checkout.isUpgrade()) {
                 subscription.upgrade(checkout.getPlan(), result.card());
@@ -188,7 +181,7 @@ public class SubscriptionService {
         var subscription = locked(companyId);
         var status = subscription.status(clock.instant());
         if (subscription.isComplimentary() || !subscription.isPaid() || status.blocksWrites()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_RENEWABLE);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SubscriptionErrors.NOT_RENEWABLE);
         }
         if (subscription.isAutoRenew() != autoRenew || subscription.getNextPlan() != nextPlan) {
             subscription.changeRenewal(autoRenew, nextPlan);
@@ -257,12 +250,12 @@ public class SubscriptionService {
         authorization.requirePermission(companyId, actor.userId(), CompanyPermission.SUBSCRIPTION_READ);
         String text = CONTROL.matcher(message.replace("\r\n", "\n")).replaceAll(" ").strip();
         if (text.length() < MIN_MESSAGE || text.length() > MAX_MESSAGE) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MESSAGE_LENGTH);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, SubscriptionErrors.MESSAGE_LENGTH);
         }
         var subscription = locked(companyId);
         Instant now = clock.instant();
         if (!subscription.requestSupport(now, SUPPORT_INTERVAL)) {
-            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, SUPPORT_COOLDOWN);
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, SubscriptionErrors.SUPPORT_COOLDOWN);
         }
         notices.supportRequest(subscription, properties.supportEmail(), text, actor.email(), now);
     }
@@ -275,11 +268,11 @@ public class SubscriptionService {
     public void useAssistantQuestion(Long companyId, UUID actorId) {
         var companyAccess = authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
         if (companyAccess.readOnly()) {
-            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, ASSISTANT_READ_ONLY);
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, SubscriptionErrors.ASSISTANT_READ_ONLY);
         }
         int max = companyAccess.plan() == null ? 0 : companyAccess.plan().assistantQuestionsPerMonth();
         if (subscriptions.useAssistantQuestion(companyId, SubscriptionProperties.month(clock.instant()), max) == 0) {
-            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, ASSISTANT_EXHAUSTED.formatted(max));
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, SubscriptionErrors.ASSISTANT_EXHAUSTED.formatted(max));
         }
     }
 
@@ -292,7 +285,7 @@ public class SubscriptionService {
 
     private static void requireNotSuspended(CompanySubscription subscription) {
         if (subscription.isSuspended()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SUSPENDED);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SubscriptionErrors.SUSPENDED);
         }
     }
 
@@ -322,7 +315,7 @@ public class SubscriptionService {
     }
 
     private CompanySubscription locked(Long companyId) {
-        return subscriptions.findByCompanyIdForUpdate(companyId).orElseThrow(SubscriptionService::notFound);
+        return subscriptions.findByCompanyIdForUpdate(companyId).orElseThrow(SubscriptionErrors::notFound);
     }
 
     private SubscriptionView view(CompanySubscription s) {
@@ -339,9 +332,5 @@ public class SubscriptionService {
             subscriptions.assistantQuestions(s.getCompanyId(), SubscriptionProperties.month(now)),
             canUpgrade(s, now) ? properties.upgradePrice(now, s.getPeriodEnd()) : null, s.isComplimentary(),
             s.getSuspensionReason());
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, "Subscription not found");
     }
 }

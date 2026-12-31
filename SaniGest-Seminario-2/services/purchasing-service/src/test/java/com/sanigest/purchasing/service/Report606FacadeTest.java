@@ -18,6 +18,7 @@ import com.sanigest.purchasing.client.CompanyPermissionClient;
 import com.sanigest.purchasing.client.CompanyTaxIdClient;
 import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.Report606;
+import com.sanigest.purchasing.exceptions.Report606Errors;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -81,10 +82,10 @@ class Report606FacadeTest {
     @Test
     void thereIsNoFileForAFutureMonthWithoutRowsOrWithoutTaxId() {
         grant("DGII_MODULES", "REPORTS_READ", "PURCHASES_READ", "EXPENSES_READ", "REPORTS_EXPORT");
-        assertEquals(Report606Facade.FUTURE_MONTH, rejects(() -> facade.get(10, MONTH.plusMonths(1), TOKEN)).getMessage());
-        assertEquals(Report606Facade.WITHOUT_ROWS, rejects(() -> facade.export(10, MONTH, TOKEN)).getMessage());
+        assertEquals(Report606Errors.FUTURE_MONTH, rejects(() -> facade.get(10, MONTH.plusMonths(1), TOKEN)).getMessage());
+        assertEquals(Report606Errors.WITHOUT_ROWS, rejects(() -> facade.export(10, MONTH, TOKEN)).getMessage());
         when(service.report(anyLong(), any(), any())).thenReturn(new Report606(MONTH, null, List.of(), null, List.of(), 0,
             List.of()));
-        assertEquals(Report606Facade.WITHOUT_TAX_ID, rejects(() -> facade.export(10, MONTH, TOKEN)).getMessage());
+        assertEquals(Report606Errors.WITHOUT_TAX_ID, rejects(() -> facade.export(10, MONTH, TOKEN)).getMessage());
     }
 }

@@ -27,6 +27,7 @@ import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.ReceptionStatus;
 import com.sanigest.purchasing.enums.SupplierNoteKind;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.exceptions.SupplierNoteErrors;
 import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierNoteRepository;
@@ -323,8 +324,8 @@ class SupplierNoteServiceIntegrationTest {
         assertEquals("12.00", events(SupplierNoteRecordedEvent.EVENT_TYPE, SupplierNoteRecordedEvent.class).getFirst()
             .data().extraCost());
 
-        assertEquals("taxes.legalTip: " + SupplierNoteService.OVER_TAX.formatted("0.00") + "; taxes.selectiveTax: "
-            + SupplierNoteService.OVER_TAX.formatted("8.00"), rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000002",
+        assertEquals("taxes.legalTip: " + SupplierNoteErrors.OVER_TAX.formatted("0.00") + "; taxes.selectiveTax: "
+            + SupplierNoteErrors.OVER_TAX.formatted("8.00"), rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000002",
                 "10.00", "1.80", taxes("8.01", "1.60", "1"), NO_MONEY)));
         // A debit one may carry what the invoice did not have, and leaves more to be returned.
         register(note(purchase, SupplierNoteKind.DEBIT, "B0300000001", "10.00", "1.80", taxes("0", "0", "1.00"), NO_MONEY));
@@ -349,10 +350,10 @@ class SupplierNoteServiceIntegrationTest {
     @Test
     void onlyARegisteredDocumentWithNcfAdmitsNotes() {
         var draft = create(purchase(10, supplier, PurchaseStatus.DRAFT, PaymentCondition.CREDIT));
-        assertEquals(SupplierNoteService.DRAFT,
+        assertEquals(SupplierNoteErrors.DRAFT,
             rejected(note(draft, SupplierNoteKind.CREDIT, "B0400000001", "1.00", "0.00", NO_MONEY)));
         var expense = create(expense(10, supplier, PurchaseStatus.REGISTERED));
-        assertEquals(SupplierNoteService.WITHOUT_NCF,
+        assertEquals(SupplierNoteErrors.WITHOUT_NCF,
             rejected(note(expense, SupplierNoteKind.CREDIT, "B0400000001", "1.00", "0.00", PAID)));
         var purchase = registered(PaymentCondition.CREDIT);
         assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class,

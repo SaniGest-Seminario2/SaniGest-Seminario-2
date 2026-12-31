@@ -18,6 +18,7 @@ import static com.sanigest.catalog.utils.Texts.blankToNull;
 import com.sanigest.catalog.dtos.PageResult;
 import com.sanigest.catalog.dtos.ProductQuery;
 import com.sanigest.catalog.enums.StockStatus;
+import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
 import com.sanigest.catalog.inventory.dtos.Kardex;
@@ -37,8 +38,7 @@ import com.sanigest.catalog.inventory.dtos.StockReservation;
 import com.sanigest.catalog.inventory.dtos.StockRevaluation;
 import com.sanigest.catalog.inventory.dtos.Warehouse;
 import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
-import com.sanigest.catalog.inventory.service.WarehouseService;
-import com.sanigest.catalog.service.ProductService;
+import com.sanigest.catalog.inventory.exceptions.WarehouseErrors;
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ExportKardexRequest;
@@ -122,7 +122,7 @@ public class InventoryGrpcMapper {
     public static UUID productId(String value) {
         UUID id = parseUuid(value);
         if (id == null) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, ProductService.NOT_FOUND);
+            throw new ServiceException(ErrorCode.NOT_FOUND, ProductErrors.NOT_FOUND);
         }
         return id;
     }
@@ -409,7 +409,7 @@ public class InventoryGrpcMapper {
     public UUID toWarehouseId(String value) {
         UUID id = parseUuid(value);
         if (id == null) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, WarehouseService.NOT_FOUND);
+            throw new ServiceException(ErrorCode.NOT_FOUND, WarehouseErrors.NOT_FOUND);
         }
         return id;
     }

@@ -15,6 +15,8 @@ import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.RecurrenceFrequency;
 import com.sanigest.billing.enums.RecurringInvoiceStatus;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.RecurringInvoiceErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.RecurringInvoiceRepository;
 import com.sanigest.errors.ErrorCode;
@@ -145,7 +147,7 @@ class RecurringInvoiceServiceIntegrationTest {
         assertEquals(2, createDrafts(recurring.getId(), LocalDate.parse("2027-06-01")));
         var finished = service.get(10, recurring.getId());
         assertEquals(RecurringInvoiceStatus.FINISHED, finished.getStatus());
-        assertConflict(RecurringInvoiceService.WRONG_STATUS,
+        assertConflict(RecurringInvoiceErrors.WRONG_STATUS,
             () -> service.changeStatus(10, finished.getId(), finished.getVersion(), true, JAN_31));
 
         var extended = service.update(finished.getId(), finished.getVersion(),
@@ -159,7 +161,7 @@ class RecurringInvoiceServiceIntegrationTest {
         var paused = service.changeStatus(10, recurring.getId(), recurring.getVersion(), true, JAN_31);
         assertEquals(List.of(), service.dueIds(JAN_31, 10));
         assertEquals(0, createDrafts(recurring.getId(), JAN_31));
-        assertConflict(RecurringInvoiceService.VERSION_CONFLICT,
+        assertConflict(RecurringInvoiceErrors.VERSION_CONFLICT,
             () -> service.changeStatus(10, recurring.getId(), recurring.getVersion(), false, JAN_31));
 
         var resumed = service.changeStatus(10, recurring.getId(), paused.getVersion(), false, LocalDate.parse("2027-03-10"));

@@ -13,6 +13,7 @@ import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceMailing;
 import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.billing.dtos.ReminderSchedule;
+import com.sanigest.billing.exceptions.CollectionReminderErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -74,16 +75,16 @@ class CollectionReminderFacadeTest {
     @Test
     void needsAPlanThatIncludesIt() {
         when(senders.forReminders(10, TOKEN)).thenReturn(Optional.empty());
-        assertEquals(CollectionReminderFacade.NOT_IN_PLAN, rejected());
+        assertEquals(CollectionReminderErrors.NOT_IN_PLAN, rejected());
         verifyNoInteractions(customers);
     }
 
     @Test
     void needsTheEmailOfTheCustomer() {
         customerWithEmail(null);
-        assertEquals(CollectionReminderFacade.NO_EMAIL, rejected());
+        assertEquals(CollectionReminderErrors.NO_EMAIL, rejected());
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.empty());
-        assertEquals(CollectionReminderFacade.NO_EMAIL, rejected());
+        assertEquals(CollectionReminderErrors.NO_EMAIL, rejected());
     }
 
     @Test
@@ -93,7 +94,7 @@ class CollectionReminderFacadeTest {
 
         when(senders.forReminders(10, TOKEN)).thenReturn(Optional.empty());
         var e = assertThrows(ServiceException.class, () -> facade.updateSchedule(10, List.of(7), TOKEN));
-        assertEquals(CollectionReminderFacade.NOT_IN_PLAN, e.getMessage());
+        assertEquals(CollectionReminderErrors.NOT_IN_PLAN, e.getMessage());
         assertEquals(new ReminderSchedule(List.of(), false), facade.updateSchedule(10, List.of(), TOKEN));
         verify(settings).update(10, List.of(), ACTOR, TODAY);
     }

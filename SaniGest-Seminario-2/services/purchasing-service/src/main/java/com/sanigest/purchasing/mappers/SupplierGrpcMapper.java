@@ -26,7 +26,7 @@ import com.sanigest.purchasing.enums.SupplierPaymentTerm;
 import com.sanigest.purchasing.enums.SupplierSort;
 import com.sanigest.purchasing.enums.SupplierStatus;
 import com.sanigest.purchasing.enums.SupplyType;
-import com.sanigest.purchasing.service.SupplierService;
+import com.sanigest.purchasing.exceptions.SupplierErrors;
 import com.sanigest.purchasing.utils.EmailNormalizer;
 import com.sanigest.validation.ValidationErrors;
 
@@ -116,7 +116,7 @@ public class SupplierGrpcMapper {
         } catch (IllegalArgumentException ignored) {
             // reported below
         }
-        throw new ServiceException(ErrorCode.NOT_FOUND, SupplierService.NOT_FOUND);
+        throw new ServiceException(ErrorCode.NOT_FOUND, SupplierErrors.NOT_FOUND);
     }
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */

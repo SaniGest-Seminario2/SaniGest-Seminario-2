@@ -16,6 +16,7 @@ import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.InvitationStatus;
 import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.exceptions.InvitationErrors;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.dtos.OutboxMessage;
@@ -253,7 +254,7 @@ class CompanyInvitationServiceTest {
     void rejectsSelfInvitationIgnoringCase() {
         givenMembership(COMPANY_ID, CompanyRole.OWNER, MembershipStatus.ACTIVE);
         var e = assertRejected(ErrorCode.INVALID_ARGUMENT, command(" OWNER@Example.com", CompanyRole.VIEWER));
-        assertEquals(CompanyInvitationService.SELF_INVITATION, e.getMessage());
+        assertEquals(InvitationErrors.SELF_INVITATION, e.getMessage());
         verify(tokens, never()).generate();
         verify(invitations, never()).saveAndFlush(any());
     }
@@ -276,7 +277,7 @@ class CompanyInvitationServiceTest {
 
         var e = assertRejected(ErrorCode.ALREADY_EXISTS, command("x@example.com", CompanyRole.VIEWER));
 
-        assertEquals(CompanyInvitationService.PENDING_EXISTS, e.getMessage());
+        assertEquals(InvitationErrors.PENDING_EXISTS, e.getMessage());
         assertEquals(InvitationStatus.PENDING, existing.getStatus());
         assertEquals(NOW.plus(Duration.ofHours(47)), existing.getExpiresAt());
         verify(tokens, never()).generate();
@@ -370,7 +371,7 @@ class CompanyInvitationServiceTest {
         doThrow(integrityViolation("uk_company_invitations_pending_email")).when(invitations).saveAndFlush(any());
 
         var e = assertRejected(ErrorCode.ALREADY_EXISTS, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals(CompanyInvitationService.PENDING_EXISTS, e.getMessage());
+        assertEquals(InvitationErrors.PENDING_EXISTS, e.getMessage());
         assertFalse(e.getMessage().contains("uk_"));
     }
 
@@ -403,7 +404,7 @@ class CompanyInvitationServiceTest {
             .when(invitations).saveAndFlush(overdue);
 
         var e = assertRejected(ErrorCode.ALREADY_EXISTS, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals(CompanyInvitationService.CONCURRENT_CHANGE, e.getMessage());
+        assertEquals(InvitationErrors.CONCURRENT_CHANGE, e.getMessage());
         verify(tokens, never()).generate();
     }
 

@@ -18,8 +18,8 @@ import com.sanigest.billing.dtos.RecurringInvoiceQuery;
 import com.sanigest.billing.entity.RecurringInvoice;
 import com.sanigest.billing.enums.RecurrenceFrequency;
 import com.sanigest.billing.enums.RecurringInvoiceStatus;
+import com.sanigest.billing.exceptions.RecurringInvoiceErrors;
 import com.sanigest.billing.policy.RecurringInvoicePolicy;
-import com.sanigest.billing.service.RecurringInvoiceService;
 import com.sanigest.contract.billing.v1.ChangeRecurringInvoiceStatusRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.ListRecurringInvoicesRequest;
@@ -68,7 +68,7 @@ public class RecurringInvoiceGrpcMapper {
     /** An id that is not a UUID does not identify any: NOT_FOUND. */
     public UUID toId(String value) {
         UUID id = canonicalUuid(value);
-        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, RecurringInvoiceService.NOT_FOUND);
+        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, RecurringInvoiceErrors.NOT_FOUND);
         return id;
     }
 

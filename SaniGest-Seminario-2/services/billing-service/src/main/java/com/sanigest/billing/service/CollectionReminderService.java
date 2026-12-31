@@ -7,6 +7,8 @@ import com.sanigest.billing.dtos.SentReminder;
 import com.sanigest.billing.entity.CollectionReminder;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.ReceivableStatusFilter;
+import com.sanigest.billing.exceptions.CollectionReminderErrors;
+import com.sanigest.billing.exceptions.ReceivableErrors;
 import com.sanigest.billing.messaging.CollectionReminderOutbox;
 import com.sanigest.billing.repository.CollectionReminderRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
@@ -40,9 +42,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class CollectionReminderService {
-
-    static final String ALREADY_SENT = "invoiceId: reminderAlreadySent";
-    static final String NO_BALANCE = "invoiceId: noBalanceDue";
 
     private static final Comparator<Invoice> OLDEST_FIRST =
         Comparator.comparing(Invoice::getDueDate).thenComparing(Invoice::getNumber);
@@ -78,7 +77,7 @@ public class CollectionReminderService {
         var customerId = receivable(companyId, invoiceId).getCustomerId();
         lock(companyId, customerId);
         var invoice = receivable(companyId, invoiceId);
-        if (invoice.getBalance().signum() == 0) throw invalid(NO_BALANCE);
+        if (invoice.getBalance().signum() == 0) throw invalid(CollectionReminderErrors.NO_BALANCE);
 
         var documents = new ArrayList<Invoice>(List.of(invoice));
         if (includeOverdue) {
@@ -87,7 +86,7 @@ public class CollectionReminderService {
             documents.sort(OLDEST_FIRST);
         }
         var reminded = reminders.findReminded(companyId, today, documents.stream().map(Invoice::getId).toList());
-        if (reminded.contains(invoiceId)) throw invalid(ALREADY_SENT);
+        if (reminded.contains(invoiceId)) throw invalid(CollectionReminderErrors.ALREADY_SENT);
 
         return register(invoiceId, documents, reminded, mailing, actorId, today);
     }
@@ -160,7 +159,7 @@ public class CollectionReminderService {
 
     private Invoice receivable(long companyId, UUID invoiceId) {
         return invoices.findByCompanyIdAndId(companyId, invoiceId).filter(Invoice::isReceivable)
-            .orElseThrow(ReceivableService::notFound);
+            .orElseThrow(ReceivableErrors::notFound);
     }
 
     private static ServiceException invalid(String detail) {

@@ -54,8 +54,8 @@ import com.sanigest.purchasing.enums.PayableStatusFilter;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.exceptions.PayableErrors;
 import com.sanigest.purchasing.policy.SupplierPaymentPolicy;
-import com.sanigest.purchasing.service.PayableService;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
@@ -168,7 +168,7 @@ public class PayableGrpcMapper {
     UUID toPurchaseId(String value) {
         var errors = new ValidationErrors();
         UUID id = value == null || value.isBlank() ? null : uuid(value, "purchaseId", errors);
-        if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, PayableService.NOT_FOUND);
+        if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, PayableErrors.NOT_FOUND);
         return id;
     }
 

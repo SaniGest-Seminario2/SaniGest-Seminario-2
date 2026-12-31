@@ -5,6 +5,7 @@ import com.sanigest.messaging.kafka.contract.ConsumerOptions;
 import com.sanigest.messaging.kafka.contract.IncomingRecord;
 import com.sanigest.messaging.kafka.contract.MessagingService;
 import com.sanigest.messaging.kafka.contract.Subscription;
+import com.sanigest.notification.exceptions.InboxErrors;
 import com.sanigest.notification.validation.IncomingEventValidator;
 import com.sanigest.notification.exceptions.InvalidEventException;
 import com.sanigest.notification.dtos.ValidatedEvent;
@@ -141,7 +142,7 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
                 event.eventVersion(), event.eventId(), metadata.coordinates());
             case DUPLICATE -> LOG.info("Duplicate event ignored: eventId {} on {}", event.eventId(), metadata.coordinates());
             case REJECTED -> LOG.warn("Previously rejected event: eventId {} on {}", event.eventId(), metadata.coordinates());
-            case CONFLICT -> metrics.rejected(InboxEventService.EVENT_ID_CONFLICT);
+            case CONFLICT -> metrics.rejected(InboxErrors.EVENT_ID_CONFLICT);
         }
     }
 

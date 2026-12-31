@@ -11,6 +11,8 @@ import com.sanigest.company.enums.AuditAction;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
+import com.sanigest.company.exceptions.MembershipErrors;
 import com.sanigest.company.policy.MembershipManagementPolicy;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
@@ -50,10 +52,6 @@ public class MembershipManagementService {
 
     /** Cap on the members searched by text (four batches to User Service). Ample for a small business. */
     public static final int MAX_SEARCH_CANDIDATES = 2_000;
-
-    static final String MEMBER_NOT_FOUND = "Member not found";
-    static final String ALREADY_OWNER = "alreadyOwner";
-    static final String NEW_OWNER_NOT_ACTIVE = "newOwnerNotActive";
 
     private static final Logger log = LoggerFactory.getLogger(MembershipManagementService.class);
 
@@ -135,7 +133,7 @@ public class MembershipManagementService {
         authorization.requirePermission(companyId, actorId, CompanyPermission.MEMBERS_READ);
         return memberships.findByCompanyIdAndUserId(companyId, Objects.requireNonNull(targetUserId, "targetUserId"))
             .map(m -> MembershipView.of(m, companyId))
-            .orElseThrow(MembershipManagementService::notFound);
+            .orElseThrow(MembershipErrors::notFound);
     }
 
     @Transactional
@@ -210,17 +208,17 @@ public class MembershipManagementService {
         CompanyMembership current = locked.actorMembership();
         if (current.getRole() != CompanyRole.OWNER) {
             // Defense in depth: the permission is already exclusive to the OWNER.
-            throw CompanyAuthorizationService.denied();
+            throw CompanyAuthorizationErrors.denied();
         }
         if (actorId.equals(newOwnerId)) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ALREADY_OWNER);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MembershipErrors.ALREADY_OWNER);
         }
         CompanyMembership target = locked.target();
         if (target == null) {
-            throw notFound();
+            throw MembershipErrors.notFound();
         }
         if (target.getStatus() != MembershipStatus.ACTIVE) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NEW_OWNER_NOT_ACTIVE);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MembershipErrors.NEW_OWNER_NOT_ACTIVE);
         }
         Company company = companies.findByIdForUpdate(companyId)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Company not found"));
@@ -266,7 +264,7 @@ public class MembershipManagementService {
             Set.copyOf(java.util.List.of(actorId, targetUserId)));
         CompanyMembership actorRow = rows.stream().filter(m -> m.getUserId().equals(actorId)).findFirst()
             .filter(m -> m.getStatus() == MembershipStatus.ACTIVE)
-            .orElseThrow(CompanyAuthorizationService::denied);
+            .orElseThrow(CompanyAuthorizationErrors::denied);
         CompanyAccess access = authorization.requirePermission(actorRow, companyId, actorId, permission);
         CompanyMembership targetRow = rows.stream().filter(m -> m.getUserId().equals(targetUserId)).findFirst()
             .orElse(null);
@@ -278,13 +276,9 @@ public class MembershipManagementService {
         /** @param excludeInactive {@code true} if a removed one (INACTIVE) counts as nonexistent for the operation */
         CompanyMembership requireTarget(boolean excludeInactive) {
             if (target == null || (excludeInactive && target.getStatus() == MembershipStatus.INACTIVE)) {
-                throw notFound();
+                throw MembershipErrors.notFound();
             }
             return target;
         }
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, MEMBER_NOT_FOUND);
     }
 }

@@ -8,6 +8,8 @@ import com.sanigest.billing.dtos.QuoteQuery;
 import com.sanigest.billing.entity.InvoiceLine;
 import com.sanigest.billing.entity.Quote;
 import com.sanigest.billing.enums.QuoteStatus;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.QuoteErrors;
 import com.sanigest.billing.repository.QuoteNumberSequence;
 import com.sanigest.billing.repository.QuoteRepository;
 import com.sanigest.errors.ErrorCode;
@@ -32,14 +34,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class QuoteService {
-
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The quote does not exist in the company";
-    static final String VERSION_CONFLICT = "The quote was changed by another user";
-    static final String REJECTED = "The quote is rejected";
-    static final String INVOICED = "The quote was already turned into an invoice and cannot be changed";
-    static final String EXPIRED = "The quote expired";
-    static final String NOT_REJECTED = "The quote is not rejected";
 
     private final QuoteRepository repository;
     private final QuoteNumberSequence numbers;
@@ -71,7 +65,7 @@ public class QuoteService {
 
     @Transactional(readOnly = true)
     public Quote get(long companyId, UUID quoteId) {
-        return loaded(repository.findByCompanyIdAndId(companyId, quoteId).orElseThrow(QuoteService::notFound));
+        return loaded(repository.findByCompanyIdAndId(companyId, quoteId).orElseThrow(QuoteErrors::notFound));
     }
 
     /** What was quoted for each product: the invoice that comes out of the quote honors it. */
@@ -107,7 +101,7 @@ public class QuoteService {
             quote.reject();
         } else {
             if (quote.getStatus() != QuoteStatus.REJECTED) {
-                throw conflict(quote.getStatus() == QuoteStatus.INVOICED ? INVOICED : NOT_REJECTED);
+                throw conflict(quote.getStatus() == QuoteStatus.INVOICED ? QuoteErrors.INVOICED : QuoteErrors.NOT_REJECTED);
             }
             quote.reopen();
         }
@@ -120,32 +114,32 @@ public class QuoteService {
      */
     @Transactional
     public Quote convert(long companyId, UUID quoteId, long expectedVersion, LocalDate today, UUID actorId) {
-        var quote = repository.findByCompanyIdAndIdForUpdate(companyId, quoteId).orElseThrow(QuoteService::notFound);
+        var quote = repository.findByCompanyIdAndIdForUpdate(companyId, quoteId).orElseThrow(QuoteErrors::notFound);
         if (quote.getStatus() == QuoteStatus.INVOICED) {
             return loaded(quote);
         }
         requireVersion(quote, expectedVersion);
         requireOpen(quote);
         if (quote.statusOn(today) == QuoteStatus.EXPIRED) {
-            throw conflict(EXPIRED);
+            throw conflict(QuoteErrors.EXPIRED);
         }
         quote.invoicedAs(invoices.createDraft(quote, today, actorId));
         return loaded(repository.saveAndFlush(quote));
     }
 
     private Quote locked(long companyId, UUID quoteId, long expectedVersion) {
-        var quote = repository.findByCompanyIdAndIdForUpdate(companyId, quoteId).orElseThrow(QuoteService::notFound);
+        var quote = repository.findByCompanyIdAndIdForUpdate(companyId, quoteId).orElseThrow(QuoteErrors::notFound);
         requireVersion(quote, expectedVersion);
         return quote;
     }
 
     private static void requireVersion(Quote quote, long expected) {
-        if (quote.getVersion() != expected) throw conflict(VERSION_CONFLICT);
+        if (quote.getVersion() != expected) throw conflict(QuoteErrors.VERSION_CONFLICT);
     }
 
     static void requireOpen(Quote quote) {
         if (quote.getStatus() != QuoteStatus.OPEN) {
-            throw conflict(quote.getStatus() == QuoteStatus.INVOICED ? INVOICED : REJECTED);
+            throw conflict(quote.getStatus() == QuoteStatus.INVOICED ? QuoteErrors.INVOICED : QuoteErrors.REJECTED);
         }
     }
 
@@ -156,9 +150,5 @@ public class QuoteService {
 
     private static ServiceException conflict(String message) {
         return new ServiceException(ErrorCode.ALREADY_EXISTS, message);
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

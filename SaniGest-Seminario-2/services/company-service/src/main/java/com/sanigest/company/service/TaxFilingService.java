@@ -4,6 +4,7 @@ import com.sanigest.company.dtos.TaxFilings;
 import com.sanigest.company.enums.AuditAction;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.TaxForm;
+import com.sanigest.company.exceptions.TaxFilingErrors;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.TaxFilingRepository;
 import com.sanigest.errors.ErrorCode;
@@ -28,10 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TaxFilingService {
 
-    static final String NOT_FINISHED = "month: onlyFinishedMonthFile";
-    static final String BAD_DATE = "filedOn: filingDateInvalid";
-    static final String ALREADY_FILED = "Already marked as filed";
-    static final String NOT_FILED = "Not marked as filed";
     static final int EVENTS = 24;
     private static final ZoneId ZONE = ZoneId.of("America/Santo_Domingo");
 
@@ -62,18 +59,18 @@ public class TaxFilingService {
         boolean filed = lock(companyId, actorId, month, form);
         var today = LocalDate.ofInstant(clock.instant(), ZONE);
         if (!month.isBefore(YearMonth.from(today))) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NOT_FINISHED);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, TaxFilingErrors.NOT_FINISHED);
         }
         if (!filedOn.isAfter(month.atEndOfMonth()) || filedOn.isAfter(today)) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, BAD_DATE);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, TaxFilingErrors.BAD_DATE);
         }
-        if (filed) throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_FILED);
+        if (filed) throw new ServiceException(ErrorCode.ALREADY_EXISTS, TaxFilingErrors.ALREADY_FILED);
         return record(companyId, actorId, month, form, filedOn);
     }
 
     @Transactional
     public TaxFilings undo(Long companyId, UUID actorId, YearMonth month, TaxForm form) {
-        if (!lock(companyId, actorId, month, form)) throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_FILED);
+        if (!lock(companyId, actorId, month, form)) throw new ServiceException(ErrorCode.ALREADY_EXISTS, TaxFilingErrors.NOT_FILED);
         return record(companyId, actorId, month, form, null);
     }
 

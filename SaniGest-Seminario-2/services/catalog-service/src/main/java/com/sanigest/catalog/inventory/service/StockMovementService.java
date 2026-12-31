@@ -1,6 +1,7 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.dtos.LotQuantity;
 import com.sanigest.catalog.inventory.dtos.PostedMovement;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
@@ -16,7 +17,6 @@ import com.sanigest.catalog.inventory.repository.StockLots;
 import com.sanigest.catalog.inventory.repository.StockReservations;
 import com.sanigest.catalog.inventory.repository.Warehouses;
 import com.sanigest.catalog.repository.ProductRepository;
-import com.sanigest.catalog.service.ProductService;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
@@ -145,7 +145,7 @@ public class StockMovementService {
     @Transactional(readOnly = true)
     public PageResult<StockMovement> history(StockMovementQuery query) {
         if (products.findByCompanyIdAndId(query.companyId(), query.productId()).isEmpty()) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, ProductService.NOT_FOUND);
+            throw new ServiceException(ErrorCode.NOT_FOUND, ProductErrors.NOT_FOUND);
         }
         var page = history.page(query);
         var moved = lots.ofMovements(page.items().stream().map(StockMovement::id).toList());

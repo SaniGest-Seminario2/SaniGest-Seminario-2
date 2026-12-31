@@ -5,6 +5,7 @@ import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.InvoiceLineCommand;
+import com.sanigest.billing.exceptions.SaleReferenceErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
@@ -23,19 +24,13 @@ import java.util.UUID;
  */
 record SaleReferences(CustomerLookupClient customers, CatalogProductClient products) {
 
-    static final String CUSTOMER_NOT_FOUND = "customerNotFound";
-    static final String CUSTOMER_INACTIVE = "customerInactive";
-    static final String PRODUCT_NOT_FOUND = "productNotFound";
-    static final String PRODUCT_TYPE = "productOrService";
-    static final String PRODUCT_INACTIVE = "productInactive";
-
     /** Empty if they do not exist or are inactive (their error is already in {@code errors}). */
     Optional<InvoiceCustomer> customer(long companyId, UUID customerId, String authorization, ValidationErrors errors) {
         var customer = customers.find(companyId, customerId, authorization);
         if (customer.isEmpty()) {
-            errors.reject("customerId", CUSTOMER_NOT_FOUND);
+            errors.reject("customerId", SaleReferenceErrors.CUSTOMER_NOT_FOUND);
         } else if (!customer.get().active()) {
-            errors.reject("customerId", CUSTOMER_INACTIVE);
+            errors.reject("customerId", SaleReferenceErrors.CUSTOMER_INACTIVE);
         }
         return customer.filter(InvoiceCustomer::active);
     }
@@ -50,9 +45,9 @@ record SaleReferences(CustomerLookupClient customers, CatalogProductClient produ
         var items = new LinkedHashMap<UUID, CatalogItem>();
         lineIndexes.forEach((productId, indexes) -> {
             var item = products.find(companyId, productId, authorization);
-            String problem = item.isEmpty() ? PRODUCT_NOT_FOUND
-                : item.get().type() == null ? PRODUCT_TYPE
-                : !item.get().active() ? PRODUCT_INACTIVE
+            String problem = item.isEmpty() ? SaleReferenceErrors.PRODUCT_NOT_FOUND
+                : item.get().type() == null ? SaleReferenceErrors.PRODUCT_TYPE
+                : !item.get().active() ? SaleReferenceErrors.PRODUCT_INACTIVE
                 : null;
             if (problem == null) {
                 items.put(productId, item.get());

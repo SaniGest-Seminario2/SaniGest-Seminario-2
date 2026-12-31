@@ -10,6 +10,7 @@ import com.sanigest.billing.dtos.SalesIt1;
 import com.sanigest.billing.entity.It1Draft;
 import com.sanigest.billing.entity.It1Entries;
 import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.billing.exceptions.SalesTaxReportErrors;
 import com.sanigest.billing.policy.Report607Policy;
 import com.sanigest.billing.policy.TaxReportFile;
 import com.sanigest.errors.ErrorCode;
@@ -26,10 +27,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class SalesTaxReportFacade {
 
-    static final String FUTURE_MONTH = "month: futureMonth";
-    static final String WITHOUT_TAX_ID = "month: companyWithoutTaxId";
-    static final String WITHOUT_ROWS = "month: reportWithoutRows";
-    static final String TOO_MANY_ROWS = "month: reportTooManyRows(max=%d)";
     private static final Set<String> READ = names(BillingPermission.DGII_MODULES, BillingPermission.REPORTS_READ,
         BillingPermission.INVOICES_READ, BillingPermission.PAYMENTS_READ);
     private static final Set<String> EXPORT = names(BillingPermission.DGII_MODULES, BillingPermission.REPORTS_READ,
@@ -92,13 +89,13 @@ public class SalesTaxReportFacade {
     private void require(long companyId, YearMonth month, Set<String> required, String authorization) {
         var granted = permissions.grantedPermissions(companyId, required, authorization);
         required.forEach(permission -> CompanyPermissionClient.require(granted, permission));
-        if (month.isAfter(YearMonth.from(calendar.today()))) throw invalid(FUTURE_MONTH);
+        if (month.isAfter(YearMonth.from(calendar.today()))) throw invalid(SalesTaxReportErrors.FUTURE_MONTH);
     }
 
     private static void requireRecords(String taxId, long records, int max) {
-        if (taxId == null) throw invalid(WITHOUT_TAX_ID);
-        if (records == 0) throw invalid(WITHOUT_ROWS);
-        if (records > max) throw invalid(TOO_MANY_ROWS.formatted(max));
+        if (taxId == null) throw invalid(SalesTaxReportErrors.WITHOUT_TAX_ID);
+        if (records == 0) throw invalid(SalesTaxReportErrors.WITHOUT_ROWS);
+        if (records > max) throw invalid(SalesTaxReportErrors.TOO_MANY_ROWS.formatted(max));
     }
 
     private static ServiceException invalid(String message) {

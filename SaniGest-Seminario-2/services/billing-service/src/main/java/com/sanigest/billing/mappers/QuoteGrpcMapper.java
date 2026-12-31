@@ -18,8 +18,8 @@ import com.sanigest.billing.dtos.QuoteCommand;
 import com.sanigest.billing.dtos.QuoteQuery;
 import com.sanigest.billing.entity.Quote;
 import com.sanigest.billing.enums.QuoteStatus;
+import com.sanigest.billing.exceptions.QuoteErrors;
 import com.sanigest.billing.policy.QuotePolicy;
-import com.sanigest.billing.service.QuoteService;
 import com.sanigest.contract.billing.v1.ChangeQuoteStatusRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.ListQuotesRequest;
@@ -71,7 +71,7 @@ public class QuoteGrpcMapper {
     /** An id that is not a UUID does not identify any quote: NOT_FOUND. */
     public UUID toQuoteId(String value) {
         UUID id = canonicalUuid(value);
-        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, QuoteService.NOT_FOUND);
+        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, QuoteErrors.NOT_FOUND);
         return id;
     }
 

@@ -14,6 +14,7 @@ import com.sanigest.company.dtos.MyCompanyView;
 import com.sanigest.company.dtos.PageQuery;
 import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
 import com.sanigest.company.entity.Company;
+import com.sanigest.company.exceptions.InvitationErrors;
 import com.sanigest.company.mappers.OutboxPayloadSerializer;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.CompanyPermission;
@@ -601,7 +602,7 @@ class CompanyManagementIntegrationTest {
         invitationManagement.resend(f.id(), f.owner, invitationId);
         clock.advance(Duration.ofSeconds(61));
         var e = assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> invitationManagement.resend(f.id(), f.owner, invitationId));
-        assertEquals(InvitationManagementService.MAX_RESENDS, e.getMessage());
+        assertEquals(InvitationErrors.MAX_RESENDS, e.getMessage());
 
         assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE aggregate_id = ?", Integer.class,
             invitationId.toString()), "Creation + 2 resends; the rejected ones generate no email");

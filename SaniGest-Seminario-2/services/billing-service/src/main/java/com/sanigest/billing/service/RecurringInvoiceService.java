@@ -7,6 +7,8 @@ import com.sanigest.billing.dtos.RecurringInvoiceCommand;
 import com.sanigest.billing.dtos.RecurringInvoiceQuery;
 import com.sanigest.billing.entity.RecurringInvoice;
 import com.sanigest.billing.enums.RecurringInvoiceStatus;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.RecurringInvoiceErrors;
 import com.sanigest.billing.repository.RecurringInvoiceRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -32,12 +34,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class RecurringInvoiceService {
-
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The recurring invoice does not exist in the company";
-    static final String VERSION_CONFLICT =
-        "The recurring invoice was changed by another user";
-    static final String WRONG_STATUS = "The state of the recurring invoice does not allow this operation";
 
     private final RecurringInvoiceRepository repository;
     private final InvoiceService invoices;
@@ -65,7 +61,7 @@ public class RecurringInvoiceService {
 
     @Transactional(readOnly = true)
     public RecurringInvoice get(long companyId, UUID id) {
-        return loaded(repository.findByCompanyIdAndId(companyId, id).orElseThrow(RecurringInvoiceService::notFound));
+        return loaded(repository.findByCompanyIdAndId(companyId, id).orElseThrow(RecurringInvoiceErrors::notFound));
     }
 
     /** From most recent to oldest; {@code mapper} is applied within the transaction. */
@@ -89,7 +85,7 @@ public class RecurringInvoiceService {
     public RecurringInvoice changeStatus(long companyId, UUID id, long expectedVersion, boolean paused, LocalDate today) {
         var recurring = locked(companyId, id, expectedVersion);
         if (recurring.getStatus() != (paused ? RecurringInvoiceStatus.ACTIVE : RecurringInvoiceStatus.PAUSED)) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, WRONG_STATUS);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, RecurringInvoiceErrors.WRONG_STATUS);
         }
         if (paused) recurring.pause();
         else recurring.resume(today);
@@ -121,9 +117,9 @@ public class RecurringInvoiceService {
 
     private RecurringInvoice locked(long companyId, UUID id, long expectedVersion) {
         var recurring = repository.findByCompanyIdAndIdForUpdate(companyId, id)
-            .orElseThrow(RecurringInvoiceService::notFound);
+            .orElseThrow(RecurringInvoiceErrors::notFound);
         if (recurring.getVersion() != expectedVersion) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, RecurringInvoiceErrors.VERSION_CONFLICT);
         }
         return recurring;
     }
@@ -131,9 +127,5 @@ public class RecurringInvoiceService {
     private static RecurringInvoice loaded(RecurringInvoice recurring) {
         recurring.getLines().size();
         return recurring;
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

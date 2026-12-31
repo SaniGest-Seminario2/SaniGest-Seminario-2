@@ -1,11 +1,11 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.dtos.Kardex;
 import com.sanigest.catalog.inventory.dtos.KardexQuery;
 import com.sanigest.catalog.inventory.repository.KardexReader;
 import com.sanigest.catalog.repository.ProductRepository;
-import com.sanigest.catalog.service.ProductService;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -48,7 +48,7 @@ public class KardexService {
 
     private Kardex read(KardexQuery query, int page, int size) {
         if (products.findByCompanyIdAndId(query.companyId(), query.productId()).isEmpty()) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, ProductService.NOT_FOUND);
+            throw new ServiceException(ErrorCode.NOT_FOUND, ProductErrors.NOT_FOUND);
         }
         var totals = kardex.totals(query);
         var entries = kardex.entries(query, size, (long) page * size);

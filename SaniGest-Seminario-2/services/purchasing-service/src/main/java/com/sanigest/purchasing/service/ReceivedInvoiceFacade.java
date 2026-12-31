@@ -12,6 +12,8 @@ import com.sanigest.purchasing.dtos.ReceivedInvoiceQuery;
 import com.sanigest.purchasing.dtos.ReceivedInvoiceView;
 import com.sanigest.purchasing.enums.PurchasingPermission;
 import com.sanigest.purchasing.enums.SimulatedInvoiceKind;
+import com.sanigest.purchasing.exceptions.PayableErrors;
+import com.sanigest.purchasing.exceptions.ReceivedInvoiceErrors;
 
 import java.util.Set;
 import java.util.UUID;
@@ -26,8 +28,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class ReceivedInvoiceFacade {
-
-    static final String NOT_SIMULATED = "The simulation is not available";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -70,7 +70,7 @@ public class ReceivedInvoiceFacade {
     public ReceivedInvoiceView simulate(long companyId, UUID supplierId, SimulatedInvoiceKind kind,
             String authorization) {
         require(companyId, PurchasingPermission.PURCHASES_CREATE, authorization);
-        if (!reception.simulated()) throw new ServiceException(ErrorCode.NOT_FOUND, NOT_SIMULATED);
+        if (!reception.simulated()) throw new ServiceException(ErrorCode.NOT_FOUND, ReceivedInvoiceErrors.NOT_SIMULATED);
         if (supplierId == null) {
             return service.receive(companyId, SimulatedReceivedInvoiceProvider.fromUnknownIssuer(kind, calendar.today()));
         }
@@ -82,7 +82,7 @@ public class ReceivedInvoiceFacade {
     private void require(long companyId, PurchasingPermission permission, String authorization) {
         var required = Set.of(PurchasingPermission.DGII_MODULES.name(), permission.name());
         if (!permissions.grantedPermissions(companyId, required, authorization).containsAll(required)) {
-            throw PayableFacade.denied();
+            throw PayableErrors.denied();
         }
     }
 

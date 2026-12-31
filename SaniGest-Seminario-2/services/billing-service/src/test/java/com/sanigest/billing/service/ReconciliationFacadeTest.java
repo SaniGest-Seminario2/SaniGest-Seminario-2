@@ -19,6 +19,7 @@ import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.ReconciliationPeriod;
 import com.sanigest.billing.dtos.StatementRow;
+import com.sanigest.billing.exceptions.ReconciliationErrors;
 import com.sanigest.contract.company.v1.CheckPermissionsRequest;
 import com.sanigest.contract.company.v1.CheckPermissionsResponse;
 import com.sanigest.contract.company.v1.InvoiceSenderResponse;
@@ -103,7 +104,7 @@ class ReconciliationFacadeTest {
         for (Executable change : List.<Executable>of(
                 () -> facade.importAll(10, ID, List.of(row("2027-01-02", "Depósito", "1")), false, AUTH),
                 () -> facade.reconcile(10, ID, ID, Set.of(ID), AUTH), () -> facade.reconcileSuggested(PERIOD, AUTH))) {
-            assertEquals(ReconciliationFacade.NOT_IN_PLAN, failure(change).getMessage());
+            assertEquals(ReconciliationErrors.NOT_IN_PLAN, failure(change).getMessage());
         }
         facade.undo(10, ID, ID, AUTH);
         facade.deletePending(PERIOD, AUTH);

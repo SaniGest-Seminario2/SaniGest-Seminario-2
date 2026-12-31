@@ -15,6 +15,8 @@ import com.sanigest.purchasing.dtos.WithholdingRate;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.PurchasingPermission;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.purchasing.exceptions.PayableErrors;
 
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -39,8 +41,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class PayableFacade {
 
-    static final String DUPLICATE_SUBMISSION = "The payment is already being recorded";
-    static final String DENIED = "No permission for this operation";
     private static final String READ = PurchasingPermission.PAYABLES_READ.name();
     private static final String MANAGE = PurchasingPermission.PAYABLES_MANAGE.name();
     private static final Set<String> TYPE_PERMISSIONS = Set.of(PurchasingPermission.PURCHASES_READ.name(),
@@ -65,7 +65,7 @@ public class PayableFacade {
     public <T> PayablePage<T> list(PayableQuery query, String authorization, Function<Purchase, T> mapper) {
         var visible = readableTypes(query.companyId(), READ, authorization);
         if (query.type() != null && !visible.contains(query.type())) {
-            throw denied();
+            throw PayableErrors.denied();
         }
         return service.list(query.withVisibleTypes(visible), mapper);
     }
@@ -86,7 +86,7 @@ public class PayableFacade {
         var visible = readableTypes(companyId, READ, authorization);
         var detail = service.get(companyId, purchaseId, calendar.today());
         if (!visible.contains(detail.purchase().getType())) {
-            throw denied();
+            throw PayableErrors.denied();
         }
         return detail;
     }
@@ -109,7 +109,7 @@ public class PayableFacade {
             return service.register(command, visible, actor.userId(), author, calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, PayableErrors.DUPLICATE_SUBMISSION));
         }
     }
 
@@ -126,7 +126,7 @@ public class PayableFacade {
         asked.add(required);
         var grant = permissions.grant(companyId, asked, authorization);
         if (!grant.permissions().contains(required)) {
-            throw denied();
+            throw PayableErrors.denied();
         }
         return grant;
     }
@@ -137,12 +137,8 @@ public class PayableFacade {
             if (grant.permissions().contains(type.readPermission().name())) visible.add(type);
         }
         if (visible.isEmpty()) {
-            throw denied();
+            throw PayableErrors.denied();
         }
         return visible;
-    }
-
-    static ServiceException denied() {
-        return new ServiceException(ErrorCode.PERMISSION_DENIED, DENIED);
     }
 }

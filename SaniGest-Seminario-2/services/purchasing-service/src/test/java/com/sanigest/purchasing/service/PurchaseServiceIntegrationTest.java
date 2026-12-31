@@ -19,6 +19,7 @@ import com.sanigest.purchasing.enums.PurchaseListStatus;
 import com.sanigest.purchasing.enums.PurchaseSort;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.exceptions.PurchaseErrors;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
 import com.sanigest.purchasing.support.SupplierCommands;
@@ -174,7 +175,7 @@ class PurchaseServiceIntegrationTest {
 
         var e = assertThrows(ServiceException.class, () -> create(values));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals(PurchaseService.NCF_REPEATED.formatted("CMP-000001"), e.getMessage());
+        assertEquals(PurchaseErrors.NCF_REPEATED.formatted("CMP-000001"), e.getMessage());
 
         var draft = create(with(values, supplier, PurchaseStatus.DRAFT));
         assertThrows(ServiceException.class, () -> service.update(new UpdatePurchaseCommand(draft.getId(),
@@ -218,7 +219,7 @@ class PurchaseServiceIntegrationTest {
         var e = assertThrows(ServiceException.class, () -> service.update(new UpdatePurchaseCommand(draft.getId(),
             registered.getVersion(), expense(10, supplier, PurchaseStatus.REGISTERED)), Map.of()));
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(PurchaseService.ALREADY_REGISTERED, e.getMessage());
+        assertEquals(PurchaseErrors.ALREADY_REGISTERED, e.getMessage());
     }
 
     @Test

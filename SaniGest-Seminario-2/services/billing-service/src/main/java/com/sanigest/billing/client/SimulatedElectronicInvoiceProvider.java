@@ -5,6 +5,7 @@ import com.sanigest.billing.dtos.ElectronicInvoiceResult;
 import com.sanigest.billing.entity.VoidedRange;
 import com.sanigest.billing.enums.ElectronicStatus;
 import com.sanigest.billing.enums.SimulatedResult;
+import com.sanigest.billing.exceptions.ElectronicProviderUnavailableException;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;

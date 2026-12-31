@@ -16,6 +16,7 @@ import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.PaymentStatus;
 import com.sanigest.billing.enums.SaleSort;
+import com.sanigest.billing.exceptions.SaleErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.errors.ErrorCode;
@@ -175,7 +176,7 @@ class SaleServiceIntegrationTest {
         for (var id : new UUID[] {draft.getId(), foreign.getId(), UUID.randomUUID()}) {
             var e = assertThrows(ServiceException.class, () -> service.get(10, id, i -> i));
             assertEquals(ErrorCode.NOT_FOUND, e.getCode());
-            assertEquals(SaleService.NOT_FOUND, e.getMessage());
+            assertEquals(SaleErrors.NOT_FOUND, e.getMessage());
         }
     }
 }

@@ -15,6 +15,7 @@ import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.PaymentCondition;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.exceptions.ReceptionErrors;
 import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
@@ -220,7 +221,7 @@ class ReceptionServiceIntegrationTest {
             rejected(receive(purchase, purchase.getVersion() + 1, PRODUCT, "1", UUID.randomUUID())).getCode());
 
         var complete = registered(ReceptionStatus.COMPLETE);
-        assertEquals(ReceptionService.ALREADY_COMPLETE,
+        assertEquals(ReceptionErrors.ALREADY_COMPLETE,
             rejected(receive(complete, complete.getVersion(), PRODUCT, "1", UUID.randomUUID())).getMessage());
         var detail = service.list(10, complete.getId());
         assertTrue(detail.receptions().isEmpty());

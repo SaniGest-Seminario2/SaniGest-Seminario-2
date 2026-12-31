@@ -21,6 +21,7 @@ import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.PaymentStatus;
+import com.sanigest.billing.exceptions.CashSessionErrors;
 import com.sanigest.billing.policy.CashPolicy;
 import com.sanigest.billing.repository.CashCollectionRepository;
 import com.sanigest.billing.repository.CashSessionRepository;
@@ -205,13 +206,13 @@ class CashSessionServiceIntegrationTest {
         assertTrue(session.isExpired(java.time.Instant.now()));
         // Repeating a collection already made still returns that collection; a new one does not go in.
         assertEquals(new BigDecimal("50.00"), service.collect(command, CASHIER, "Ana", TODAY, "REC-").collection().getApplied());
-        assertConflict(CashSessionService.SESSION_EXPIRED, () -> service.collect(collect(session, credit(),
+        assertConflict(CashSessionErrors.SESSION_EXPIRED, () -> service.collect(collect(session, credit(),
             List.of(tender(PaymentMethod.CASH, "1.00"))), CASHIER, "Ana", TODAY, "REC-"));
-        assertConflict(CashSessionService.SESSION_EXPIRED,
+        assertConflict(CashSessionErrors.SESSION_EXPIRED,
             () -> service.extend(new ExtendSessionCommand(10, session.getId(), 1, session.getVersion()), CASHIER));
         // It is still their current shift: they cannot open another one without the count.
         assertEquals(session.getId(), service.current(10, CASHIER).getId());
-        assertConflict(CashSessionService.ALREADY_OPEN, () -> open(CASHIER, "0.00"));
+        assertConflict(CashSessionErrors.ALREADY_OPEN, () -> open(CASHIER, "0.00"));
 
         var closed = service.close(count(session, "150.00"), CASHIER, "Ana", false);
         assertFalse(closed.isExpired(java.time.Instant.now()));
@@ -224,7 +225,7 @@ class CashSessionServiceIntegrationTest {
         var command = new ExtendSessionCommand(10, session.getId(), 2, session.getVersion());
         var extended = service.extend(command, CASHIER);
         assertEquals(session.getExpiresAt().plus(java.time.Duration.ofHours(2)), extended.getExpiresAt());
-        assertConflict(CashSessionService.SESSION_CHANGED, () -> service.extend(command, CASHIER));
+        assertConflict(CashSessionErrors.SESSION_CHANGED, () -> service.extend(command, CASHIER));
         var tooLong = assertThrows(ServiceException.class, () -> service.extend(
             new ExtendSessionCommand(10, session.getId(), 3, extended.getVersion()), CASHIER));
         assertEquals("hours: " + CashPolicy.EXTENSION_TOO_LONG, tooLong.getMessage());
@@ -237,7 +238,7 @@ class CashSessionServiceIntegrationTest {
         var session = open(CASHIER, "0.00");
         assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class,
             () -> service.close(count(session, "0.00"), OTHER, "Otro", false)).getCode());
-        assertConflict(CashSessionService.STILL_IN_USE, () -> service.close(count(session, "0.00"), OTHER, "Otro", true));
+        assertConflict(CashSessionErrors.STILL_IN_USE, () -> service.close(count(session, "0.00"), OTHER, "Otro", true));
 
         var closed = service.close(count(expire(session), "0.00"), OTHER, "Dueña", true);
         assertEquals(OTHER, closed.getClosedBy());
@@ -251,7 +252,7 @@ class CashSessionServiceIntegrationTest {
         jdbc.update("UPDATE cash_sessions SET opened_at = now() - interval '3 days', expires_at = NULL WHERE id = ?", id);
         var session = sessionRepository.findById(id).orElseThrow();
         assertFalse(session.isExpired(java.time.Instant.now()));
-        assertConflict(CashSessionService.NOT_EXTENDABLE,
+        assertConflict(CashSessionErrors.NOT_EXTENDABLE,
             () -> service.extend(new ExtendSessionCommand(10, id, 1, session.getVersion()), CASHIER));
         var result = service.collect(collect(session, credit(), List.of(tender(PaymentMethod.CASH, "10.00"))), CASHIER,
             "Ana", TODAY, "REC-");
@@ -308,7 +309,7 @@ class CashSessionServiceIntegrationTest {
         assertEquals(List.of(draft.getId(), direct.getId()), detail.sales().stream().map(Invoice::getId).toList());
         assertEquals(new BigDecimal("5248.00"), detail.session().getCashSales());
         assertEquals(0, detail.session().getCollectionsCount());
-        assertConflict(CashSessionService.SESSION_CHANGED, () -> service.close(count(session, "500.00"), CASHIER, "Ana", false));
+        assertConflict(CashSessionErrors.SESSION_CHANGED, () -> service.close(count(session, "500.00"), CASHIER, "Ana", false));
         assertEquals(0, service.close(count(detail.session(), "5748.00"), CASHIER, "Ana", false).getDifference().signum());
 
         assertNull(cashSale(CASHIER).getCashSessionId());

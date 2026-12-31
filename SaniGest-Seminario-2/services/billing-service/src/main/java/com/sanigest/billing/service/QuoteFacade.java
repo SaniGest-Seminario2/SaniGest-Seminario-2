@@ -14,6 +14,8 @@ import com.sanigest.billing.dtos.QuoteCommand;
 import com.sanigest.billing.dtos.QuoteQuery;
 import com.sanigest.billing.entity.Quote;
 import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.QuoteErrors;
 import com.sanigest.billing.policy.QuotePolicy;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -32,9 +34,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class QuoteFacade {
-
-    static final String PAST_DATE = "dateInPast";
-    static final String DUPLICATE_SUBMISSION = "The quote is already being recorded";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -69,7 +68,7 @@ public class QuoteFacade {
                 references.items(), idempotencyKey, actor.userId());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(companyId, idempotencyKey)
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, QuoteErrors.DUPLICATE_SUBMISSION));
         }
     }
 
@@ -118,7 +117,7 @@ public class QuoteFacade {
         var errors = new ValidationErrors();
         var customer = lookups.customer(values.companyId(), values.customerId(), authorization, errors);
         var items = lookups.items(values.companyId(), values.lines(), authorization, errors);
-        if (values.validUntil().isBefore(calendar.today())) errors.reject("validUntil", PAST_DATE);
+        if (values.validUntil().isBefore(calendar.today())) errors.reject("validUntil", QuoteErrors.PAST_DATE);
         SaleReferences.throwIfInvalid(errors);
 
         // As in the invoice: whoever quotes does not decide the price; the discount is there to lower it.

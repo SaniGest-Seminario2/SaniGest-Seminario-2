@@ -13,6 +13,8 @@ import com.sanigest.billing.dtos.ReceivableQuery;
 import com.sanigest.billing.dtos.RegisterPaymentCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.ReceivableErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -35,7 +37,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReceivableFacade {
 
-    static final String DUPLICATE_SUBMISSION = "The collection is already being recorded";
     private static final String READ = BillingPermission.RECEIVABLES_READ.name();
     private static final String PAYMENTS_READ = BillingPermission.PAYMENTS_READ.name();
     private static final String PAYMENTS_CREATE = BillingPermission.PAYMENTS_CREATE.name();
@@ -97,7 +98,7 @@ public class ReceivableFacade {
                 companies.receiptPrefix(command.companyId(), authorization));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, ReceivableErrors.DUPLICATE_SUBMISSION));
         }
     }
 }

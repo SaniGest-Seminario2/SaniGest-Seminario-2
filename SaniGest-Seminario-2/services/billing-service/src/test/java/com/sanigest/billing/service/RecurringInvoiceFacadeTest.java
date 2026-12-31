@@ -16,6 +16,8 @@ import com.sanigest.billing.dtos.RecurringInvoiceCommand;
 import com.sanigest.billing.enums.IncomeType;
 import com.sanigest.billing.enums.ProductType;
 import com.sanigest.billing.enums.RecurrenceFrequency;
+import com.sanigest.billing.exceptions.QuoteErrors;
+import com.sanigest.billing.exceptions.SaleReferenceErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -75,8 +77,8 @@ class RecurringInvoiceFacadeTest {
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.empty());
         var e = assertThrows(ServiceException.class, () -> facade.update(KEY, 0, values(ISSUE_DATE.minusDays(1)), TOKEN));
         assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().contains("customerId: " + SaleReferences.CUSTOMER_NOT_FOUND), e.getMessage());
-        assertTrue(e.getMessage().contains("nextDate: " + QuoteFacade.PAST_DATE), e.getMessage());
+        assertTrue(e.getMessage().contains("customerId: " + SaleReferenceErrors.CUSTOMER_NOT_FOUND), e.getMessage());
+        assertTrue(e.getMessage().contains("nextDate: " + QuoteErrors.PAST_DATE), e.getMessage());
         verifyNoInteractions(service);
     }
 

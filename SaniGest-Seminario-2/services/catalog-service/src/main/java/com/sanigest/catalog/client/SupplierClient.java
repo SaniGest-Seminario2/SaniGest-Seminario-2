@@ -1,5 +1,6 @@
 package com.sanigest.catalog.client;
 
+import com.sanigest.catalog.exceptions.SupplierErrors;
 import com.sanigest.contract.purchasing.v1.GetSupplierRequest;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -25,9 +26,6 @@ public class SupplierClient {
 
     private static final Logger log = LoggerFactory.getLogger(SupplierClient.class);
 
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "supplierNotFound";
-
     private final SupplierServiceClient client;
 
     public SupplierClient(SupplierServiceClient client) {
@@ -45,7 +43,7 @@ public class SupplierClient {
             return fetchName(companyId, supplierId, authorization);
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
-                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "mainSupplierId: " + NOT_FOUND);
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "mainSupplierId: " + SupplierErrors.NOT_FOUND);
             }
             throw RemoteErrors.translate(e.getStatus(), "suppliers");
         }

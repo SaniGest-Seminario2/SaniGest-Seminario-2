@@ -10,6 +10,8 @@ import com.sanigest.purchasing.dtos.ImportResult;
 import com.sanigest.purchasing.dtos.OpeningPayable;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.PurchasingPermission;
+import com.sanigest.purchasing.exceptions.OpeningPayableErrors;
+import com.sanigest.purchasing.exceptions.PayableErrors;
 import com.sanigest.purchasing.policy.OpeningPayablePolicy;
 
 import java.util.EnumSet;
@@ -29,7 +31,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class OpeningPayableFacade {
 
-    static final String TYPE_DENIED = "No access to this type of record";
     private static final String MANAGE = PurchasingPermission.PAYABLES_MANAGE.name();
 
     private final CurrentUserResolver currentUser;
@@ -51,7 +52,7 @@ public class OpeningPayableFacade {
         var actor = currentUser.resolve(authorization);
         var readable = readableTypes(companyId, authorization);
         ImportRows.map(valid, row -> {
-            if (!readable.contains(row.type())) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "type: " + TYPE_DENIED);
+            if (!readable.contains(row.type())) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "type: " + OpeningPayableErrors.TYPE_DENIED);
             return row;
         });
         return service.importAll(companyId, valid, actor.userId(), validateOnly);
@@ -66,7 +67,7 @@ public class OpeningPayableFacade {
         var asked = new HashSet<>(Set.of(MANAGE));
         for (var type : PurchaseType.values()) asked.add(type.readPermission().name());
         var granted = permissions.grantedPermissions(companyId, asked, authorization);
-        if (!granted.contains(MANAGE)) throw PayableFacade.denied();
+        if (!granted.contains(MANAGE)) throw PayableErrors.denied();
         var readable = EnumSet.noneOf(PurchaseType.class);
         for (var type : PurchaseType.values()) if (granted.contains(type.readPermission().name())) readable.add(type);
         return readable;

@@ -30,10 +30,10 @@ import com.sanigest.billing.enums.MovementCategory;
 import com.sanigest.billing.enums.MovementOrigin;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.exceptions.MoneyAccountErrors;
+import com.sanigest.billing.exceptions.MovementErrors;
 import com.sanigest.billing.policy.MovementPolicy;
 import com.sanigest.billing.policy.SupportPolicy;
-import com.sanigest.billing.service.MoneyAccountService;
-import com.sanigest.billing.service.MovementService;
 import com.sanigest.contract.billing.v1.AttachSupportRequest;
 import com.sanigest.contract.billing.v1.CashFlowActivity;
 import com.sanigest.contract.billing.v1.CashFlowLine;
@@ -167,7 +167,7 @@ public class MovementGrpcMapper {
     /** An id that is not a canonical UUID does not identify any movement: NOT_FOUND. */
     public UUID toMovementId(String value) {
         UUID id = canonicalUuid(value);
-        if (id == null) throw MovementService.notFound();
+        if (id == null) throw MovementErrors.notFound();
         return id;
     }
 
@@ -252,7 +252,7 @@ public class MovementGrpcMapper {
     public SaveMoneyAccountCommand toCommand(UpdateMoneyAccountRequest r) {
         if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         UUID id = canonicalUuid(r.getAccountId());
-        if (id == null) throw MoneyAccountService.notFound();
+        if (id == null) throw MoneyAccountErrors.notFound();
         return account(r.getCompanyId(), id, r.getName(), r.getType(), r.getActive());
     }
 
@@ -318,7 +318,7 @@ public class MovementGrpcMapper {
     public StartingBalanceCommand toCommand(SetStartingBalanceRequest r) {
         if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         UUID id = canonicalUuid(r.getAccountId());
-        if (id == null) throw MoneyAccountService.notFound();
+        if (id == null) throw MoneyAccountErrors.notFound();
         var errors = new ValidationErrors();
         var command = new StartingBalanceCommand(r.getCompanyId(), id, decimal(r.getAmount(), "amount", errors),
             date(r.getDate(), "date", errors));

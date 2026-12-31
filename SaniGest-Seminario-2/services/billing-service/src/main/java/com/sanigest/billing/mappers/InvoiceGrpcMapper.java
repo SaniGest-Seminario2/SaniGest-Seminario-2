@@ -24,9 +24,9 @@ import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.SimulatedResult;
+import com.sanigest.billing.exceptions.InvoiceErrors;
+import com.sanigest.billing.exceptions.VoidedRangeErrors;
 import com.sanigest.billing.policy.InvoicePolicy;
-import com.sanigest.billing.service.InvoiceService;
-import com.sanigest.billing.service.VoidedRangeService;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
@@ -116,7 +116,7 @@ public class InvoiceGrpcMapper {
      */
     public UUID toInvoiceId(String value) {
         UUID id = canonicalUuid(value);
-        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, InvoiceService.NOT_FOUND);
+        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, InvoiceErrors.NOT_FOUND);
         return id;
     }
 
@@ -296,7 +296,7 @@ public class InvoiceGrpcMapper {
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException e) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, VoidedRangeService.NOT_FOUND);
+            throw new ServiceException(ErrorCode.NOT_FOUND, VoidedRangeErrors.NOT_FOUND);
         }
     }
 

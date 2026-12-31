@@ -16,6 +16,8 @@ import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.PaymentStatus;
 import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.InvoiceErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -245,7 +247,7 @@ class InvoiceServiceIntegrationTest {
         var e = assertThrows(ServiceException.class, () -> service.update(new UpdateInvoiceCommand(draft.getId(),
             issued.getVersion(), cash(10, InvoiceStatus.ISSUED)), WITH_TAX_ID, ITEMS, ACTOR));
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(InvoiceService.ALREADY_ISSUED, e.getMessage());
+        assertEquals(InvoiceErrors.ALREADY_ISSUED, e.getMessage());
     }
 
     @Test
@@ -256,7 +258,7 @@ class InvoiceServiceIntegrationTest {
             draft.getVersion() + 1, cash(10, InvoiceStatus.DRAFT)), WITH_TAX_ID, ITEMS, ACTOR));
 
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(InvoiceService.VERSION_CONFLICT, e.getMessage());
+        assertEquals(InvoiceErrors.VERSION_CONFLICT, e.getMessage());
     }
 
     @Test

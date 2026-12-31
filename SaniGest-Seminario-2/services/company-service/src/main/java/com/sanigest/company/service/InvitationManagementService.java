@@ -1,5 +1,6 @@
 package com.sanigest.company.service;
 
+import com.sanigest.company.exceptions.InvitationErrors;
 import com.sanigest.contract.company.event.CompanyInvitationClosedEvent;
 import com.sanigest.company.dtos.DeclinedInvitation;
 
@@ -59,10 +60,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class InvitationManagementService {
 
-    static final String NOT_FOUND = "Invitation not found";
-    static final String CONCURRENT_CHANGE = "The invitation was changed by another operation";
-    static final String COOLDOWN = "resendCooldown";
-    static final String MAX_RESENDS = "resendLimit";
     static final int MAX_RECIPIENT_INVITATIONS = 100;
 
     private static final Logger log = LoggerFactory.getLogger(InvitationManagementService.class);
@@ -108,7 +105,7 @@ public class InvitationManagementService {
         authorization.requirePermission(companyId, actorId, CompanyPermission.INVITATIONS_READ);
         return invitations.findByCompanyIdAndId(companyId, Objects.requireNonNull(invitationId, "invitationId"))
             .map(i -> InvitationView.of(i, companyId, clock.instant()))
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, InvitationErrors.NOT_FOUND));
     }
 
     /**
@@ -161,10 +158,10 @@ public class InvitationManagementService {
         }
         Duration sinceLastSend = Duration.between(invitation.getLastSentAt(), now);
         if (sinceLastSend.compareTo(properties.resendCooldown()) < 0) {
-            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, COOLDOWN);
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, InvitationErrors.COOLDOWN);
         }
         if (invitation.getResendCount() >= properties.maxResends()) {
-            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, MAX_RESENDS);
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, InvitationErrors.MAX_RESENDS);
         }
 
         var token = tokenGenerator.generate();
@@ -202,7 +199,7 @@ public class InvitationManagementService {
         }
         CompanyInvitation invitation = invitations.findByIdForUpdate(Objects.requireNonNull(invitationId, "invitationId"))
             .filter(i -> i.getEmail().equals(EmailNormalizer.canonical(recipient.email())))
-            .orElseThrow(() -> new ServiceException(ErrorCode.PERMISSION_DENIED, AcceptInvitationService.INVALID_INVITATION));
+            .orElseThrow(() -> new ServiceException(ErrorCode.PERMISSION_DENIED, InvitationErrors.INVALID_INVITATION));
         Long companyId = invitation.getCompany().getId();
         Instant now = clock.instant();
         if (invitation.getStatus() == InvitationStatus.DECLINED
@@ -242,14 +239,14 @@ public class InvitationManagementService {
 
     private CompanyInvitation lockInvitation(Long companyId, UUID invitationId) {
         return invitations.findByCompanyIdAndIdForUpdate(companyId, Objects.requireNonNull(invitationId, "invitationId"))
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, InvitationErrors.NOT_FOUND));
     }
 
     private void save(CompanyInvitation invitation) {
         try {
             invitations.saveAndFlush(invitation);
         } catch (OptimisticLockingFailureException e) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.CONCURRENT_CHANGE);
         }
     }
 

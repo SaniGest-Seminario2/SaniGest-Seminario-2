@@ -9,6 +9,8 @@ import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.exceptions.OpeningPayableErrors;
+import com.sanigest.purchasing.exceptions.PayableErrors;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
 
@@ -30,12 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class OpeningPayableService {
-
-    static final String NOT_FOUND = "The opening balance does not exist in the company";
-    static final String HAS_PAYMENTS = "The opening balance already has payments and cannot be deleted";
-    static final String UNKNOWN_TAX_ID = "unknownSupplierTaxId";
-    static final String UNKNOWN_NAME = "unknownSupplierName";
-    static final String AMBIGUOUS_NAME = "ambiguousSupplierName";
 
     private final PurchaseRepository purchases;
     private final SupplierRepository suppliers;
@@ -80,10 +76,10 @@ public class OpeningPayableService {
     @Transactional
     public void delete(long companyId, UUID purchaseId, Set<PurchaseType> visibleTypes) {
         var purchase = purchases.findByCompanyIdAndIdForUpdate(companyId, purchaseId).filter(Purchase::isOpeningBalance)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND));
-        if (!visibleTypes.contains(purchase.getType())) throw PayableFacade.denied();
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, OpeningPayableErrors.NOT_FOUND));
+        if (!visibleTypes.contains(purchase.getType())) throw PayableErrors.denied();
         if (purchase.getBalance().compareTo(purchase.getTotal()) != 0) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, HAS_PAYMENTS);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, OpeningPayableErrors.HAS_PAYMENTS);
         }
         purchases.delete(purchase);
     }
@@ -91,11 +87,11 @@ public class OpeningPayableService {
     private static Supplier supplierOf(OpeningPayable row, List<Supplier> found) {
         if (row.supplierTaxId() != null) {
             return found.stream().filter(s -> row.supplierTaxId().equals(s.getTaxId())).findFirst()
-                .orElseThrow(() -> invalid("supplierTaxId", UNKNOWN_TAX_ID));
+                .orElseThrow(() -> invalid("supplierTaxId", OpeningPayableErrors.UNKNOWN_TAX_ID));
         }
         var named = found.stream().filter(s -> s.getName().equalsIgnoreCase(row.supplierName())).toList();
-        if (named.isEmpty()) throw invalid("supplierName", UNKNOWN_NAME);
-        if (named.size() > 1) throw invalid("supplierName", AMBIGUOUS_NAME);
+        if (named.isEmpty()) throw invalid("supplierName", OpeningPayableErrors.UNKNOWN_NAME);
+        if (named.size() > 1) throw invalid("supplierName", OpeningPayableErrors.AMBIGUOUS_NAME);
         return named.getFirst();
     }
 

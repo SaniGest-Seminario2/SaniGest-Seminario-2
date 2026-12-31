@@ -3,6 +3,7 @@ package com.sanigest.company.service;
 import com.sanigest.company.dtos.MonthClosing;
 import com.sanigest.company.enums.AuditAction;
 import com.sanigest.company.enums.CompanyPermission;
+import com.sanigest.company.exceptions.MonthClosingErrors;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.MonthClosingRepository;
 import com.sanigest.errors.ErrorCode;
@@ -26,9 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MonthClosingService {
 
-    static final String NOT_FINISHED = "month: onlyFinishedMonthClose";
-    static final String ALREADY_CLOSED = "The month is already closed";
-    static final String NOT_CLOSED = "The month is not closed";
     static final int EVENTS = 24;
     /** The same zone as the invoice and purchase dates. */
     private static final ZoneId ZONE = ZoneId.of("America/Santo_Domingo");
@@ -58,9 +56,9 @@ public class MonthClosingService {
     public MonthClosing close(Long companyId, UUID actorId, YearMonth month) {
         var closedThrough = lock(companyId, actorId, CompanyPermission.MONTHS_CLOSE);
         if (month.isAfter(lastFinishedMonth())) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NOT_FINISHED);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MonthClosingErrors.NOT_FINISHED);
         }
-        if (closedThrough != null && !month.atEndOfMonth().isAfter(closedThrough)) throw conflict(ALREADY_CLOSED);
+        if (closedThrough != null && !month.atEndOfMonth().isAfter(closedThrough)) throw conflict(MonthClosingErrors.ALREADY_CLOSED);
         return record(companyId, actorId, month, null, month.atEndOfMonth());
     }
 
@@ -68,7 +66,7 @@ public class MonthClosingService {
     @Transactional
     public MonthClosing reopen(Long companyId, UUID actorId, YearMonth month, String reason) {
         var closedThrough = lock(companyId, actorId, CompanyPermission.MONTHS_REOPEN);
-        if (closedThrough == null || month.atEndOfMonth().isAfter(closedThrough)) throw conflict(NOT_CLOSED);
+        if (closedThrough == null || month.atEndOfMonth().isAfter(closedThrough)) throw conflict(MonthClosingErrors.NOT_CLOSED);
         return record(companyId, actorId, month, reason, month.atDay(1).minusDays(1));
     }
 

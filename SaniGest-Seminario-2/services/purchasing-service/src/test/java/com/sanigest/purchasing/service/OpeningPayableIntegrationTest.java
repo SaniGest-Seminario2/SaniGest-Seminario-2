@@ -22,6 +22,7 @@ import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.exceptions.OpeningPayableErrors;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
@@ -137,8 +138,8 @@ class OpeningPayableIntegrationTest {
         suppliers.save(Supplier.create(SupplierCommands.cash(10, null), ACTOR));
         suppliers.save(Supplier.create(SupplierCommands.cash(11, SupplierCommands.RNC), ACTOR));
 
-        assertEquals("rows[0].supplierTaxId: " + OpeningPayableService.UNKNOWN_TAX_ID + "; rows[1].supplierName: "
-            + OpeningPayableService.AMBIGUOUS_NAME + "; rows[2].supplierName: " + OpeningPayableService.UNKNOWN_NAME,
+        assertEquals("rows[0].supplierTaxId: " + OpeningPayableErrors.UNKNOWN_TAX_ID + "; rows[1].supplierName: "
+            + OpeningPayableErrors.AMBIGUOUS_NAME + "; rows[2].supplierName: " + OpeningPayableErrors.UNKNOWN_NAME,
             rejected(() -> load(false, row(SupplierCommands.RNC, null, "F-1"), row(null, "Distribuidora Sol SRL", "F-2"),
                 row(null, "Nadie", "F-3"), row(PERSON, null, "F-4"))).getMessage());
         assertEquals(0, repository.count());

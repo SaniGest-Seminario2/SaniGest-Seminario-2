@@ -10,6 +10,7 @@ import com.sanigest.contract.company.event.InvitationEncryptionContext;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
 import com.sanigest.notification.entity.NotificationPayload;
 import com.sanigest.notification.enums.NotificationStatus;
+import com.sanigest.notification.exceptions.InboxErrors;
 import com.sanigest.notification.validation.EventValidator;
 import com.sanigest.notification.exceptions.InvalidEventException;
 import com.sanigest.notification.entity.InboxEvent;
@@ -333,7 +334,7 @@ class InboxPostgresIntegrationTest {
         assertEquals(InboxProcessingResult.CONFLICT, deliver(altered, 5));
         assertCounts(1, 1, 1, 1);
         var conflict = rejected.findByEventIdOrderByRejectedAtAsc(f.eventId(), PageRequest.of(0, 10)).getFirst();
-        assertEquals(InboxEventService.EVENT_ID_CONFLICT, conflict.getErrorCode());
+        assertEquals(InboxErrors.EVENT_ID_CONFLICT, conflict.getErrorCode());
         assertEquals(5, conflict.getPartitionNumber());
         assertEquals(EventFingerprint.sha256Hex(altered), conflict.getRawPayloadSha256());
         var original = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).orElseThrow();

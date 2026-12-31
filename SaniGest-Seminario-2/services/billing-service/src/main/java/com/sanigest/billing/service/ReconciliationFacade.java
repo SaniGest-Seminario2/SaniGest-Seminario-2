@@ -8,10 +8,12 @@ import com.sanigest.billing.dtos.ImportResult;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.Reconciliation;
 import com.sanigest.billing.dtos.ReconciliationPeriod;
+import com.sanigest.billing.dtos.ReconciliationView;
 import com.sanigest.billing.dtos.StatementRow;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.entity.StatementLine;
 import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.billing.exceptions.ReconciliationErrors;
 import com.sanigest.billing.policy.StatementPolicy;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ImportRows;
@@ -30,7 +32,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReconciliationFacade {
 
-    static final String NOT_IN_PLAN = "plan: reconciliationNotInPlan";
     private static final String READ = BillingPermission.FINANCE_READ.name();
     private static final String MANAGE = BillingPermission.FINANCE_MANAGE.name();
 
@@ -49,9 +50,6 @@ public class ReconciliationFacade {
         this.calendar = calendar;
     }
 
-    /** @param included whether the plan allows importing and reconciling; what is already reconciled can always be queried */
-    public record View(Reconciliation reconciliation, boolean included) {}
-
     public ImportResult importAll(long companyId, UUID accountId, List<StatementRow> rows, boolean validateOnly,
             String authorization) {
         var today = calendar.today();
@@ -61,10 +59,10 @@ public class ReconciliationFacade {
         return service.importAll(companyId, accountId, valid, actor.userId(), validateOnly);
     }
 
-    public View get(ReconciliationPeriod period, Boolean onlyReconciled, int page, int size, String authorization) {
+    public ReconciliationView get(ReconciliationPeriod period, Boolean onlyReconciled, int page, int size, String authorization) {
         permissions.requirePermission(period.companyId(), READ, authorization);
         boolean included = plans.includesBankReconciliation(period.companyId(), authorization);
-        return new View(service.get(period, onlyReconciled, page, size), included);
+        return new ReconciliationView(service.get(period, onlyReconciled, page, size), included);
     }
 
     public PageResult<Movement> pendingMovements(ReconciliationPeriod period, String text, int page, int size,
@@ -100,7 +98,7 @@ public class ReconciliationFacade {
     private void requireManageAndPlan(long companyId, String authorization) {
         permissions.requirePermission(companyId, MANAGE, authorization);
         if (!plans.includesBankReconciliation(companyId, authorization)) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NOT_IN_PLAN);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.NOT_IN_PLAN);
         }
     }
 }

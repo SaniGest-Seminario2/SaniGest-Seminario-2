@@ -26,6 +26,9 @@ import com.sanigest.billing.entity.InvoiceLine;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.InvoiceErrors;
+import com.sanigest.billing.exceptions.SaleReferenceErrors;
 import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.errors.ErrorCode;
@@ -63,15 +66,6 @@ import org.springframework.stereotype.Component;
 public class InvoiceFacade {
 
     private static final Logger log = LoggerFactory.getLogger(InvoiceFacade.class);
-
-    static final String TAX_ID_REQUIRED = "customerTaxIdRequired";
-    static final String RECEIPT_NOT_ENABLED = "receiptNotEnabled";
-    static final String INSUFFICIENT_STOCK = "insufficientStock(available=%s)";
-    static final String LOT_EXPIRED = "lotExpired";
-    static final String LOT_NOT_TRACKED = "lotNotTracked";
-    static final String SERIAL_NOT_TRACKED = "serialNotTracked";
-    static final String FUTURE_DATE = "dateInFuture";
-    static final String DUPLICATE_SUBMISSION = "The invoice is already being recorded";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -124,7 +118,7 @@ public class InvoiceFacade {
                 () -> service.findByIdempotencyKey(values.companyId(), command.idempotencyKey()));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(values.companyId(), command.idempotencyKey())
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, InvoiceErrors.DUPLICATE_SUBMISSION));
         }
     }
 
@@ -163,7 +157,7 @@ public class InvoiceFacade {
             BillingPermission.INVOICES_CREATE.name(), authorization);
         var current = service.get(values.companyId(), command.invoiceId());
         if (current.getStatus() != InvoiceStatus.DRAFT) {
-            throw InvoiceService.alreadyIssued();
+            throw InvoiceErrors.alreadyIssued();
         }
         var references = references(values, terms, agreedPrices(values.companyId(), current),
             authorization);
@@ -240,9 +234,9 @@ public class InvoiceFacade {
         permissions.requirePermission(companyId, BillingPermission.INVOICES_RESEND.name(), authorization);
         var invoice = service.get(companyId, invoiceId);
         var customer = customers.find(companyId, invoice.getCustomerId(), authorization)
-            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, "customerId: " + SaleReferences.CUSTOMER_NOT_FOUND));
+            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, "customerId: " + SaleReferenceErrors.CUSTOMER_NOT_FOUND));
         if (invoice.getReceiptType().requiresCustomerTaxId() && customer.taxId() == null) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "receiptType: " + TAX_ID_REQUIRED);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "receiptType: " + InvoiceErrors.TAX_ID_REQUIRED);
         }
         return service.resend(companyId, invoiceId, customer);
     }
@@ -257,7 +251,7 @@ public class InvoiceFacade {
         if (values.status() != InvoiceStatus.ISSUED) return null;
         var sender = senders.get(values.companyId(), authorization);
         if (sender != null && !sender.issues(values.receiptType())) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "receiptType: " + RECEIPT_NOT_ENABLED);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "receiptType: " + InvoiceErrors.RECEIPT_NOT_ENABLED);
         }
         return sender;
     }
@@ -293,7 +287,7 @@ public class InvoiceFacade {
         var errors = new ValidationErrors();
         var customer = lookups.customer(values.companyId(), values.customerId(), authorization, errors);
         if (customer.isPresent() && values.receiptType().requiresCustomerTaxId() && customer.get().taxId() == null) {
-            errors.reject("receiptType", TAX_ID_REQUIRED);
+            errors.reject("receiptType", InvoiceErrors.TAX_ID_REQUIRED);
         }
         var items = lookups.items(values.companyId(), values.lines(), authorization, errors);
         var serials = new HashSet<String>();
@@ -301,9 +295,9 @@ public class InvoiceFacade {
             var line = values.lines().get(i);
             var item = items.get(line.productId());
             if (item == null) continue;
-            if (line.lot() != null && !item.byLot()) errors.reject("lines[" + i + "].lot", LOT_NOT_TRACKED);
+            if (line.lot() != null && !item.byLot()) errors.reject("lines[" + i + "].lot", InvoiceErrors.LOT_NOT_TRACKED);
             if (!item.serialized()) {
-                if (!line.serials().isEmpty()) errors.reject("lines[" + i + "].serials", SERIAL_NOT_TRACKED);
+                if (!line.serials().isEmpty()) errors.reject("lines[" + i + "].serials", InvoiceErrors.SERIAL_NOT_TRACKED);
                 continue;
             }
             // The product may be on several lines. A draft can still lack them.
@@ -317,7 +311,7 @@ public class InvoiceFacade {
         if (values.status() == InvoiceStatus.ISSUED) {
             // The NCF is assigned when issuing: it cannot have a future date or one in a closed month. A draft can be saved
             // with any date.
-            if (values.issueDate().isAfter(calendar.today())) errors.reject("issueDate", FUTURE_DATE);
+            if (values.issueDate().isAfter(calendar.today())) errors.reject("issueDate", InvoiceErrors.FUTURE_DATE);
             var closedMonths = terms.closedMonths();
             if (closedMonths.includes(values.issueDate())) errors.reject("issueDate", closedMonths.message());
             // Early notice, together with the other errors. The reservation (withReservedStock) is what decides.
@@ -366,12 +360,12 @@ public class InvoiceFacade {
             var shortage = shortages.stream().filter(s -> s.concerns(line)).findFirst();
             if (shortage.isEmpty()) continue;
             if (shortage.get().expired()) {
-                errors.reject("lines[" + i + "].lot", LOT_EXPIRED);
+                errors.reject("lines[" + i + "].lot", InvoiceErrors.LOT_EXPIRED);
             } else if (shortage.get().ofSerial(line)) {
                 errors.reject("lines[" + i + "].serials", "serialNotAvailable(serial=" + shortage.get().lot() + ")");
             } else {
                 errors.reject("lines[" + i + "].quantity",
-                    INSUFFICIENT_STOCK.formatted(shortage.get().available().stripTrailingZeros().toPlainString()));
+                    InvoiceErrors.INSUFFICIENT_STOCK.formatted(shortage.get().available().stripTrailingZeros().toPlainString()));
             }
         }
     }

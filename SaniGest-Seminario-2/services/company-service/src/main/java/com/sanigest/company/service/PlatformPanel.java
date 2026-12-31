@@ -13,6 +13,7 @@ import com.sanigest.company.dtos.PlatformViews.Summary;
 import com.sanigest.company.entity.CompanySubscription;
 import com.sanigest.company.enums.PlatformAction;
 import com.sanigest.company.enums.PlatformSituation;
+import com.sanigest.company.exceptions.PlatformErrors;
 import com.sanigest.company.repository.CompanySubscriptionRepository;
 import com.sanigest.company.repository.PlatformRepository;
 import com.sanigest.errors.ErrorCode;
@@ -37,8 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PlatformPanel {
 
-    static final String REASON_LENGTH = "reason: platformReason(min=5|max=200)";
-    static final String NOT_EXTENDABLE = "Only the trial of a company without a paid plan, without free Pro and not suspended can be extended";
     static final int MAX_TRIAL_DAYS = 90;
     static final String TRIAL_END = "endsOn: trialEnd(days=" + MAX_TRIAL_DAYS + ")";
     private static final int MIN_REASON = 5;
@@ -119,7 +118,7 @@ public class PlatformPanel {
         String why = requireReason(reason);
         var subscription = locked(companyId);
         if (subscription.isPaid() || subscription.isComplimentary() || subscription.isSuspended()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_EXTENDABLE);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, PlatformErrors.NOT_EXTENDABLE);
         }
         Instant now = clock.instant();
         Instant end = SubscriptionProperties.endOf(endsOn);
@@ -151,7 +150,7 @@ public class PlatformPanel {
 
     /** Locked: a payment or a renewal at the same time is applied before or after, not halfway. */
     private CompanySubscription locked(long companyId) {
-        return subscriptions.findByCompanyIdForUpdate(companyId).orElseThrow(PlatformPanel::notFound);
+        return subscriptions.findByCompanyIdForUpdate(companyId).orElseThrow(PlatformErrors::notFound);
     }
 
     private CompanyDetail changed(CurrentUserIdentity actor, long companyId, boolean changes, PlatformAction action, String why) {
@@ -178,20 +177,16 @@ public class PlatformPanel {
     private CompanyDetail detail(long companyId) {
         Instant now = clock.instant();
         var company = repository.company(companyId, now, SubscriptionProperties.month(now))
-            .orElseThrow(PlatformPanel::notFound);
+            .orElseThrow(PlatformErrors::notFound);
         return new CompanyDetail(company, repository.lastPayments(companyId, LAST_PAYMENTS));
     }
 
     private static String requireReason(String reason) {
         String why = reason.strip();
         if (why.length() < MIN_REASON || why.length() > MAX_REASON) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, REASON_LENGTH);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, PlatformErrors.REASON_LENGTH);
         }
         return why;
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, "Company not found");
     }
 
     private void viewed(CurrentUserIdentity actor, PlatformAction action) {

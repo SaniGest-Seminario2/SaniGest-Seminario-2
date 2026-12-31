@@ -1,5 +1,6 @@
 package com.sanigest.notification.service;
 
+import com.sanigest.notification.exceptions.InboxErrors;
 import com.sanigest.notification.exceptions.InvalidEventException;
 import com.sanigest.notification.dtos.ValidatedEvent;
 import com.sanigest.notification.dtos.KafkaRecordMetadata;
@@ -39,8 +40,6 @@ import com.sanigest.notification.handlers.IncomingEventHandler;
 public class InboxEventService {
 
     private static final Logger LOG = LoggerFactory.getLogger(InboxEventService.class);
-
-    public static final String EVENT_ID_CONFLICT = "EVENT_ID_CONFLICT";
 
     private final InboxEventRepository inbox;
     private final RejectedKafkaMessageRepository rejected;
@@ -112,7 +111,7 @@ public class InboxEventService {
         InboxEvent previous = inbox.findByConsumerNameAndEventId(metadata.consumerName(), eventId)
             .orElseThrow(() -> new IllegalStateException("Inbox conflict without a visible record"));
         if (!previous.getPayloadFingerprint().equals(fingerprint)) {
-            rejected.insertIfAbsent(RejectedKafkaMessage.of(metadata, EVENT_ID_CONFLICT, eventId, fingerprint, now));
+            rejected.insertIfAbsent(RejectedKafkaMessage.of(metadata, InboxErrors.EVENT_ID_CONFLICT, eventId, fingerprint, now));
             LOG.error("Inbox: eventId {} reused with different content on {}; the original record is kept "
                 + "(status {}) and the message goes to quarantine", eventId, metadata.coordinates(), previous.getStatus());
             return InboxProcessingResult.CONFLICT;

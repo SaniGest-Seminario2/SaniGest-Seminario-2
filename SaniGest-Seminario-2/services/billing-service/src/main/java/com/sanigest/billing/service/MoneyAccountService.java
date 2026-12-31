@@ -4,6 +4,7 @@ import com.sanigest.billing.dtos.AccountBalance;
 import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
 import com.sanigest.billing.dtos.StartingBalanceCommand;
 import com.sanigest.billing.entity.MoneyAccount;
+import com.sanigest.billing.exceptions.MoneyAccountErrors;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.MoneyAccountRepository;
 import com.sanigest.billing.repository.MoneyAccountRepository.AccountFlow;
@@ -29,11 +30,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MoneyAccountService {
 
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The account does not exist in the company";
-    static final String DUPLICATE_NAME = "There is already an account with that name";
-    static final String UNKNOWN = "accountNotFound";
-    static final String INACTIVE = "accountInactive";
     /** Limits that PostgreSQL accepts and no movement reaches. */
     private static final LocalDate FIRST_DAY = LocalDate.of(1, 1, 1);
     private static final LocalDate LAST_DAY = LocalDate.of(9999, 12, 31);
@@ -62,7 +58,7 @@ public class MoneyAccountService {
     @Transactional
     public MoneyAccount update(SaveMoneyAccountCommand command) {
         var account = accounts.findByCompanyIdAndId(command.companyId(), command.accountId())
-            .orElseThrow(MoneyAccountService::notFound);
+            .orElseThrow(MoneyAccountErrors::notFound);
         account.update(command.name(), command.type(), command.active());
         return save(account);
     }
@@ -78,7 +74,7 @@ public class MoneyAccountService {
     public AccountBalance startWith(StartingBalanceCommand command, LocalDate today) {
         if (command.date().isAfter(today)) throw invalid("date", PaymentPolicy.DATE_IN_FUTURE);
         var account = accounts.findByCompanyIdAndId(command.companyId(), command.accountId())
-            .orElseThrow(MoneyAccountService::notFound);
+            .orElseThrow(MoneyAccountErrors::notFound);
         account.startWith(command.amount(), command.date());
         accounts.flush();
         return compute(List.of(account), command.companyId(), null, null).getFirst();
@@ -115,8 +111,8 @@ public class MoneyAccountService {
     /** Checks that a new movement's account belongs to the company and is active. */
     @Transactional(readOnly = true)
     public void requireActive(long companyId, UUID accountId, String field) {
-        var account = accounts.findByCompanyIdAndId(companyId, accountId).orElseThrow(() -> invalid(field, UNKNOWN));
-        if (!account.isActive()) throw invalid(field, INACTIVE);
+        var account = accounts.findByCompanyIdAndId(companyId, accountId).orElseThrow(() -> invalid(field, MoneyAccountErrors.UNKNOWN));
+        if (!account.isActive()) throw invalid(field, MoneyAccountErrors.INACTIVE);
     }
 
     private void ensureDefaults(long companyId) {
@@ -127,15 +123,11 @@ public class MoneyAccountService {
         try {
             return accounts.saveAndFlush(account);
         } catch (DataIntegrityViolationException e) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_NAME);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, MoneyAccountErrors.DUPLICATE_NAME);
         }
     }
 
     private static ServiceException invalid(String field, String message) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, field + ": " + message);
-    }
-
-    public static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

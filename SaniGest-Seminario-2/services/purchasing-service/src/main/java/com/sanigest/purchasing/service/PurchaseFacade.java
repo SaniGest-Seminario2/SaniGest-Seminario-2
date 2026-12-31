@@ -17,6 +17,8 @@ import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.PurchasingPermission;
 import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.purchasing.exceptions.PurchaseErrors;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.ArrayList;
@@ -45,14 +47,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class PurchaseFacade {
 
-    static final String PRODUCT_NOT_FOUND = "productNotFound";
-    static final String NOT_A_PRODUCT = "notAProduct";
-    static final String PRODUCT_INACTIVE = "productInactive";
-    static final String RECEPTION_NEEDS_LOTS = "receptionNeedsLots";
-    static final String RECEPTION_NEEDS_SERIALS = "receptionNeedsSerials";
-    static final String DUPLICATE_SUBMISSION = "The operation is already being recorded";
-    static final String FUTURE_DATE = "documentDate: dateInFuture";
-    static final String DENIED = "No permission for this operation";
     static final Set<String> UPDATE_PERMISSIONS =
         names(PurchasingPermission.PURCHASES_UPDATE, PurchasingPermission.EXPENSES_UPDATE);
 
@@ -90,7 +84,7 @@ public class PurchaseFacade {
             return service.create(complete, names, actor.userId());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(values.companyId(), command.idempotencyKey())
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, PurchaseErrors.DUPLICATE_SUBMISSION));
         }
     }
 
@@ -103,7 +97,7 @@ public class PurchaseFacade {
     public <T> PurchasePage<T> list(PurchaseQuery query, String authorization, Function<Purchase, T> mapper) {
         var visible = readableTypes(query.companyId(), authorization);
         if (query.type() != null && !visible.contains(query.type())) {
-            throw denied();
+            throw PurchaseErrors.denied();
         }
         return service.list(query.withVisibleTypes(visible), mapper);
     }
@@ -113,7 +107,7 @@ public class PurchaseFacade {
         var visible = readableTypes(companyId, authorization);
         var purchase = service.get(companyId, purchaseId);
         if (!visible.contains(purchase.getType())) {
-            throw denied();
+            throw PurchaseErrors.denied();
         }
         return purchase;
     }
@@ -128,15 +122,15 @@ public class PurchaseFacade {
         var grant = permissions.grant(values.companyId(), UPDATE_PERMISSIONS, authorization);
         var granted = grant.permissions();
         if (granted.isEmpty()) {
-            throw denied();
+            throw PurchaseErrors.denied();
         }
         var current = service.get(values.companyId(), command.purchaseId());
         if (!granted.contains(current.getType().updatePermission().name())
                 || !granted.contains(values.type().updatePermission().name())) {
-            throw denied();
+            throw PurchaseErrors.denied();
         }
         if (current.getStatus() != PurchaseStatus.DRAFT) {
-            throw PurchaseService.alreadyRegistered();
+            throw PurchaseErrors.alreadyRegistered();
         }
         validateDate(values, grant.closedMonths());
         var names = productNames(values, authorization);
@@ -155,7 +149,7 @@ public class PurchaseFacade {
     private void validateDate(PurchaseCommand values, ClosedMonths closedMonths) {
         if (values.status() != PurchaseStatus.REGISTERED) return;
         if (values.documentDate().isAfter(calendar.today())) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, FUTURE_DATE);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, PurchaseErrors.FUTURE_DATE);
         }
         closedMonths.requireOpen("documentDate", values.documentDate());
     }
@@ -168,7 +162,7 @@ public class PurchaseFacade {
             if (granted.contains(type.readPermission().name())) visible.add(type);
         }
         if (visible.isEmpty()) {
-            throw denied();
+            throw PurchaseErrors.denied();
         }
         return visible;
     }
@@ -191,14 +185,14 @@ public class PurchaseFacade {
         var errors = new ValidationErrors();
         lineIndexes.forEach((productId, indexes) -> {
             var product = products.find(values.companyId(), productId, authorization);
-            String problem = product.isEmpty() ? PRODUCT_NOT_FOUND
-                : !product.get().product() ? NOT_A_PRODUCT
-                : !product.get().active() ? PRODUCT_INACTIVE
+            String problem = product.isEmpty() ? PurchaseErrors.PRODUCT_NOT_FOUND
+                : !product.get().product() ? PurchaseErrors.NOT_A_PRODUCT
+                : !product.get().active() ? PurchaseErrors.PRODUCT_INACTIVE
                 : null;
             if (problem == null) {
                 names.put(productId, product.get().name());
-                if (product.get().byLot()) needs.add(RECEPTION_NEEDS_LOTS);
-                if (product.get().serialized()) needs.add(RECEPTION_NEEDS_SERIALS);
+                if (product.get().byLot()) needs.add(PurchaseErrors.RECEPTION_NEEDS_LOTS);
+                if (product.get().serialized()) needs.add(PurchaseErrors.RECEPTION_NEEDS_SERIALS);
             } else {
                 indexes.forEach(i -> errors.reject("lines[" + i + "].productId", problem));
             }
@@ -215,9 +209,5 @@ public class PurchaseFacade {
 
     private static Set<String> names(PurchasingPermission... permissions) {
         return Arrays.stream(permissions).map(Enum::name).collect(Collectors.toUnmodifiableSet());
-    }
-
-    static ServiceException denied() {
-        return new ServiceException(ErrorCode.PERMISSION_DENIED, DENIED);
     }
 }

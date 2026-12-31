@@ -8,6 +8,7 @@ import com.sanigest.billing.dtos.ImportResult;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.OpeningReceivable;
 import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.billing.exceptions.OpeningReceivableErrors;
 import com.sanigest.billing.policy.OpeningReceivablePolicy;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ImportRows;
@@ -26,9 +27,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class OpeningReceivableFacade {
 
-    static final String UNKNOWN_TAX_ID = "unknownCustomerTaxId";
-    static final String UNKNOWN_NAME = "unknownCustomerName";
-    static final String AMBIGUOUS_NAME = "ambiguousCustomerName";
     private static final String MANAGE = BillingPermission.RECEIVABLES_MANAGE.name();
 
     private final CurrentUserResolver currentUser;
@@ -68,11 +66,11 @@ public class OpeningReceivableFacade {
     private static InvoiceCustomer customerOf(OpeningReceivable row, List<InvoiceCustomer> found) {
         if (row.customerTaxId() != null) {
             return found.stream().filter(c -> row.customerTaxId().equals(c.taxId())).findFirst()
-                .orElseThrow(() -> invalid("customerTaxId", UNKNOWN_TAX_ID));
+                .orElseThrow(() -> invalid("customerTaxId", OpeningReceivableErrors.UNKNOWN_TAX_ID));
         }
         var named = found.stream().filter(c -> c.name().equalsIgnoreCase(row.customerName())).toList();
-        if (named.isEmpty()) throw invalid("customerName", UNKNOWN_NAME);
-        if (named.size() > 1) throw invalid("customerName", AMBIGUOUS_NAME);
+        if (named.isEmpty()) throw invalid("customerName", OpeningReceivableErrors.UNKNOWN_NAME);
+        if (named.size() > 1) throw invalid("customerName", OpeningReceivableErrors.AMBIGUOUS_NAME);
         return named.getFirst();
     }
 

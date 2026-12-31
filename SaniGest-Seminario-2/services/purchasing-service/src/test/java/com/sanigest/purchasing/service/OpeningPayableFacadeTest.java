@@ -11,6 +11,7 @@ import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.CurrentUserIdentity;
 import com.sanigest.purchasing.dtos.OpeningPayable;
 import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.exceptions.OpeningPayableErrors;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -67,7 +68,7 @@ class OpeningPayableFacadeTest {
     @Test
     void theTypesTheUserCannotReadAreRejected() {
         grant("PAYABLES_MANAGE", "PURCHASES_READ");
-        assertEquals("rows[1].type: " + OpeningPayableFacade.TYPE_DENIED, rejected(row(PurchaseType.ASSET, "F-1", "2026-11-10", "1"),
+        assertEquals("rows[1].type: " + OpeningPayableErrors.TYPE_DENIED, rejected(row(PurchaseType.ASSET, "F-1", "2026-11-10", "1"),
             row(PurchaseType.EXPENSE, "F-2", "2026-11-10", "1")).getMessage());
 
         facade.delete(10, ID, TOKEN);

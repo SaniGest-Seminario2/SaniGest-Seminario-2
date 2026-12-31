@@ -11,6 +11,8 @@ import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseReception;
 import com.sanigest.purchasing.entity.PurchaseReceptionLine;
 import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.purchasing.exceptions.ReceptionErrors;
 import com.sanigest.purchasing.messaging.PurchaseStockOutbox;
 import com.sanigest.purchasing.policy.ReceptionPolicy;
 import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
@@ -38,11 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class ReceptionService {
-
-    /** Same message if it does not exist, if it belongs to another company, if it is a draft, an expense or an asset, or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The purchase does not exist in the company or does not take receptions";
-    static final String ALREADY_COMPLETE = "The goods of the purchase were already received in full";
-    static final String VERSION_CONFLICT = "The purchase changed";
 
     private final PurchaseRepository purchases;
     private final PurchaseReceptionRepository receptions;
@@ -86,10 +83,10 @@ public class ReceptionService {
         }
         var purchase = receivable(purchases.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId()));
         if (purchase.getReceptionStatus() == ReceptionStatus.COMPLETE) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_COMPLETE);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceptionErrors.ALREADY_COMPLETE);
         }
         if (purchase.getVersion() != command.purchaseVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceptionErrors.VERSION_CONFLICT);
         }
         var previous = receptions.findByCompanyIdAndPurchaseIdOrderByNumberAsc(command.companyId(), purchase.getId());
         var before = PurchaseReceptions.of(purchase, previous);
@@ -152,6 +149,6 @@ public class ReceptionService {
 
     private static Purchase receivable(Optional<Purchase> purchase) {
         return purchase.filter(Purchase::isReceivable)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, ReceptionErrors.NOT_FOUND));
     }
 }

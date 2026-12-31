@@ -11,6 +11,7 @@ import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
 import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.exceptions.StockAdjustmentErrors;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.catalog.support.StockChecks;
 import com.sanigest.errors.ServiceException;
@@ -116,7 +117,7 @@ class StockAdjustmentServiceIntegrationTest {
         UUID invoice = UUID.randomUUID();
         reservations.reserve(new StockReservation(10, null, invoice, Map.of(ink, dec("1"))), false);
         var e = assertThrows(ServiceException.class, () -> count(UUID.randomUUID(), line(ink, "3", "2")));
-        assertEquals("lines[0].countedStock: " + StockAdjustmentService.PENDING_SALE, e.getMessage());
+        assertEquals("lines[0].countedStock: " + StockAdjustmentErrors.PENDING_SALE, e.getMessage());
 
         reservations.release(10, invoice);
         count(UUID.randomUUID(), line(ink, "3", "2"));
@@ -129,7 +130,7 @@ class StockAdjustmentServiceIntegrationTest {
         UUID foreign = products.create(tracked(20, "Tinta", "TIN-1", "3", "1"), ACTOR).getId();
         for (UUID id : List.of(untracked, foreign, UUID.randomUUID())) {
             var e = assertThrows(ServiceException.class, () -> count(UUID.randomUUID(), line(id, "3", "2")));
-            assertEquals("lines[0].countedStock: " + StockAdjustmentService.NOT_TRACKED, e.getMessage());
+            assertEquals("lines[0].countedStock: " + StockAdjustmentErrors.NOT_TRACKED, e.getMessage());
         }
         assertStock(foreign, "3", 20);
     }

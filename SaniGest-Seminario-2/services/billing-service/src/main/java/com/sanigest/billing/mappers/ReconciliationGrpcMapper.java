@@ -13,11 +13,11 @@ import com.sanigest.billing.dtos.ImportResult;
 import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.Reconciliation;
 import com.sanigest.billing.dtos.ReconciliationPeriod;
+import com.sanigest.billing.dtos.ReconciliationView;
 import com.sanigest.billing.dtos.StatementRow;
 import com.sanigest.billing.entity.Movement;
-import com.sanigest.billing.service.MoneyAccountService;
-import com.sanigest.billing.service.ReconciliationFacade;
-import com.sanigest.billing.service.ReconciliationService;
+import com.sanigest.billing.exceptions.MoneyAccountErrors;
+import com.sanigest.billing.exceptions.ReconciliationErrors;
 import com.sanigest.contract.billing.v1.AccountMovement;
 import com.sanigest.contract.billing.v1.GetReconciliationRequest;
 import com.sanigest.contract.billing.v1.ImportStatementRequest;
@@ -115,13 +115,13 @@ public class ReconciliationGrpcMapper {
     public UUID toAccountId(long companyId, String value) {
         if (companyId <= 0) throw CommonErrors.invalidCompanyId();
         UUID id = canonicalUuid(value);
-        if (id == null) throw MoneyAccountService.notFound();
+        if (id == null) throw MoneyAccountErrors.notFound();
         return id;
     }
 
     public UUID toLineId(String value) {
         UUID id = canonicalUuid(value);
-        if (id == null) throw ReconciliationService.lineNotFound();
+        if (id == null) throw ReconciliationErrors.lineNotFound();
         return id;
     }
 
@@ -151,7 +151,7 @@ public class ReconciliationGrpcMapper {
         return ImportStatementResponse.newBuilder().setNewCount(result.newCount()).addAllExistingRows(result.existing()).build();
     }
 
-    public ReconciliationResponse toResponse(ReconciliationFacade.View view, UUID accountId) {
+    public ReconciliationResponse toResponse(ReconciliationView view, UUID accountId) {
         var s = view.reconciliation().summary();
         var page = view.reconciliation().lines();
         return ReconciliationResponse.newBuilder()

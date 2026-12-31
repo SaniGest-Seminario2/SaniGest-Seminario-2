@@ -13,6 +13,8 @@ import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.ProductType;
 import com.sanigest.billing.enums.QuoteStatus;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.QuoteErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.QuoteRepository;
 import com.sanigest.errors.ErrorCode;
@@ -146,8 +148,8 @@ class QuoteServiceIntegrationTest {
         // Repeating it with the previous version (after a 504) returns the same invoice.
         assertEquals(draft.getId(), service.convert(10, quote.getId(), 0, VALID_UNTIL, ACTOR).getInvoiceId());
         assertEquals(1, invoiceRepository.count());
-        assertConflict(QuoteService.INVOICED, () -> service.changeStatus(10, quote.getId(), converted.getVersion(), true));
-        assertConflict(QuoteService.INVOICED, () -> service.update(quote.getId(), converted.getVersion(),
+        assertConflict(QuoteErrors.INVOICED, () -> service.changeStatus(10, quote.getId(), converted.getVersion(), true));
+        assertConflict(QuoteErrors.INVOICED, () -> service.update(quote.getId(), converted.getVersion(),
             values(10, VALID_UNTIL), TODAY, WITH_TAX_ID, ITEMS));
     }
 
@@ -176,7 +178,7 @@ class QuoteServiceIntegrationTest {
     void anExpiredQuoteIsNotConvertedUntilItIsExtendedWithTodaysPrices() {
         var quote = create(10, WITH_TAX_ID, TODAY);
         var tomorrow = TODAY.plusDays(1);
-        assertConflict(QuoteService.EXPIRED,
+        assertConflict(QuoteErrors.EXPIRED,
             () -> service.convert(10, quote.getId(), quote.getVersion(), tomorrow, ACTOR));
         assertEquals(0, invoiceRepository.count());
 
@@ -190,11 +192,11 @@ class QuoteServiceIntegrationTest {
     @Test
     void aRejectedQuoteMustBeReopened() {
         var quote = create(10, WITH_TAX_ID, VALID_UNTIL);
-        assertConflict(QuoteService.NOT_REJECTED, () -> service.changeStatus(10, quote.getId(), quote.getVersion(), false));
+        assertConflict(QuoteErrors.NOT_REJECTED, () -> service.changeStatus(10, quote.getId(), quote.getVersion(), false));
         var rejected = service.changeStatus(10, quote.getId(), quote.getVersion(), true);
-        assertConflict(QuoteService.VERSION_CONFLICT,
+        assertConflict(QuoteErrors.VERSION_CONFLICT,
             () -> service.changeStatus(10, quote.getId(), quote.getVersion(), false));
-        assertConflict(QuoteService.REJECTED,
+        assertConflict(QuoteErrors.REJECTED,
             () -> service.convert(10, quote.getId(), rejected.getVersion(), TODAY, ACTOR));
         assertEquals(QuoteStatus.OPEN, service.changeStatus(10, quote.getId(), rejected.getVersion(), false).getStatus());
     }

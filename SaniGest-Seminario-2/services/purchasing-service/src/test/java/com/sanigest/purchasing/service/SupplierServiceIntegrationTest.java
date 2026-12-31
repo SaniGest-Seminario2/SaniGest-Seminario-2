@@ -12,6 +12,7 @@ import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
 import com.sanigest.purchasing.enums.SupplierPaymentTerm;
 import com.sanigest.purchasing.enums.SupplierStatus;
 import com.sanigest.purchasing.enums.SupplyType;
+import com.sanigest.purchasing.exceptions.SupplierErrors;
 import com.sanigest.purchasing.repository.SupplierRepository;
 
 import java.util.List;
@@ -175,7 +176,7 @@ class SupplierServiceIntegrationTest {
         var e = assertThrows(ServiceException.class,
             () -> service.update(new UpdateSupplierCommand(id, 0, cash(10, null))));
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(SupplierService.VERSION_CONFLICT, e.getMessage());
+        assertEquals(SupplierErrors.VERSION_CONFLICT, e.getMessage());
         assertEquals(CEDULA, service.get(10, id).getTaxId());
     }
 
@@ -188,7 +189,7 @@ class SupplierServiceIntegrationTest {
         var e = assertThrows(ServiceException.class,
             () -> service.update(new UpdateSupplierCommand(id, 0, cash(10, RNC))));
         assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(SupplierService.DUPLICATE_TAX_ID, e.getMessage());
+        assertEquals(SupplierErrors.DUPLICATE_TAX_ID, e.getMessage());
         // The document of another company's supplier does not compete.
         assertEquals(1, service.update(new UpdateSupplierCommand(id, 0, cash(10, CEDULA))).getVersion());
     }
@@ -221,7 +222,7 @@ class SupplierServiceIntegrationTest {
                 service.update(new UpdateSupplierCommand(id, 0, cash(10, taxId)));
                 return true;
             } catch (ServiceException e) {
-                assertEquals(SupplierService.VERSION_CONFLICT, e.getMessage());
+                assertEquals(SupplierErrors.VERSION_CONFLICT, e.getMessage());
                 return false;
             }
         };

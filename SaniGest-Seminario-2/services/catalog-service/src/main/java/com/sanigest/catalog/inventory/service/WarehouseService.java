@@ -2,6 +2,7 @@ package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.inventory.dtos.SaveWarehouseCommand;
 import com.sanigest.catalog.inventory.dtos.Warehouse;
+import com.sanigest.catalog.inventory.exceptions.WarehouseErrors;
 import com.sanigest.catalog.inventory.policy.WarehousePolicy;
 import com.sanigest.catalog.inventory.repository.Warehouses;
 import com.sanigest.errors.ErrorCode;
@@ -18,13 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class WarehouseService {
-
-    public static final String NOT_FOUND = "warehouseNotFound";
-    static final String FOREIGN = "warehouseId: warehouseNotFound";
-    static final String INACTIVE = "warehouseId: warehouseInactive";
-    static final String DUPLICATE_CODE = "code: warehouseCodeTaken";
-    static final String DUPLICATE_NAME = "name: warehouseNameTaken";
-    static final String VERSION_CONFLICT = "The warehouse was changed by another user";
 
     private final Warehouses warehouses;
 
@@ -45,9 +39,9 @@ public class WarehouseService {
             return warehouses.defaultOf(companyId);
         }
         var warehouse = warehouses.use(companyId, warehouseId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, FOREIGN));
+            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseErrors.FOREIGN));
         if (!warehouse.active()) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, INACTIVE);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseErrors.INACTIVE);
         }
         return warehouseId;
     }
@@ -77,9 +71,9 @@ public class WarehouseService {
     @Transactional
     public Warehouse update(UUID id, SaveWarehouseCommand values, long expectedVersion) {
         var current = warehouses.lockAll(values.companyId()).stream().filter(w -> w.id().equals(id)).findFirst()
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, WarehouseErrors.NOT_FOUND));
         if (current.version() != expectedVersion) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, WarehouseErrors.VERSION_CONFLICT);
         }
         WarehousePolicy.checkChange(current, values, warehouses.inUse(id, OffsetDateTime.now(ZoneOffset.UTC)));
         if (values.isDefault() && !current.isDefault()) {
@@ -96,10 +90,10 @@ public class WarehouseService {
         } catch (DataIntegrityViolationException e) {
             String cause = String.valueOf(e.getMostSpecificCause().getMessage());
             if (cause.contains("uk_warehouses_company_code")) {
-                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, DUPLICATE_CODE);
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseErrors.DUPLICATE_CODE);
             }
             if (cause.contains("uk_warehouses_company_name")) {
-                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, DUPLICATE_NAME);
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseErrors.DUPLICATE_NAME);
             }
             throw e;
         }

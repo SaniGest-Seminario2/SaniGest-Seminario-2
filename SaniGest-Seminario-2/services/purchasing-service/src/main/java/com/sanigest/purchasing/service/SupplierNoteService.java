@@ -12,6 +12,8 @@ import com.sanigest.purchasing.entity.PurchaseReceptionLine;
 import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.SupplierNoteKind;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.purchasing.exceptions.SupplierNoteErrors;
 import com.sanigest.purchasing.messaging.PurchaseRecordedOutbox;
 import com.sanigest.purchasing.messaging.PurchaseStockOutbox;
 import com.sanigest.purchasing.messaging.SupplierPaymentOutbox;
@@ -47,18 +49,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SupplierNoteService {
 
-    static final String VERSION_CONFLICT = "The operation changed";
-    static final String DRAFT = "purchaseId: supplierNoteDraft";
-    static final String WITHOUT_NCF = "purchaseId: supplierNoteWithoutNcf";
-    static final String DUPLICATE_NCF = "ncfRepeatedInNote(number=%s)";
-    static final String OVER_TOTAL = "supplierNoteOverTotal(amount=%s)";
-    static final String OVER_ITBIS = "supplierNoteOverItbis(amount=%s)";
-    static final String OVER_TAX = "supplierNoteOverTax(amount=%s)";
-    static final String MONEY_REQUIRED = "requiredNoteMovesMoney";
-    static final String NO_MONEY = "supplierNoteNoMoney";
-    static final String NOT_RECEIVED = "supplierNoteNotReceived";
-    static final String OVER_RECEIVED = "supplierNoteOverReceived(quantity=%s)";
-
     private final SupplierNoteRepository repository;
     private final PurchaseRepository purchases;
     private final PurchaseReceptionRepository receptions;
@@ -82,7 +72,7 @@ public class SupplierNoteService {
     @Transactional(readOnly = true)
     public SupplierNotes list(long companyId, UUID purchaseId) {
         var purchase = purchases.findByCompanyIdAndId(companyId, purchaseId).filter(p -> !p.isOpeningBalance())
-            .orElseThrow(SupplierNoteService::notFound);
+            .orElseThrow(SupplierNoteErrors::notFound);
         var notes = notesOf(purchase);
         return new SupplierNotes(purchase.getId(), purchase.getVersion(), notes, returnable(purchase, notes));
     }
@@ -101,11 +91,11 @@ public class SupplierNoteService {
         var existing = findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         var purchase = purchases.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId())
-            .filter(p -> !p.isOpeningBalance()).orElseThrow(SupplierNoteService::notFound);
-        if (purchase.getStatus() != PurchaseStatus.REGISTERED) throw invalid(DRAFT);
-        if (purchase.getNcf() == null) throw invalid(WITHOUT_NCF);
+            .filter(p -> !p.isOpeningBalance()).orElseThrow(SupplierNoteErrors::notFound);
+        if (purchase.getStatus() != PurchaseStatus.REGISTERED) throw invalid(SupplierNoteErrors.DRAFT);
+        if (purchase.getNcf() == null) throw invalid(SupplierNoteErrors.WITHOUT_NCF);
         if (purchase.getVersion() != command.purchaseVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierNoteErrors.VERSION_CONFLICT);
         }
         var previous = notesOf(purchase);
         var errors = new ValidationErrors();
@@ -140,16 +130,16 @@ public class SupplierNoteService {
             errors.reject("noteDate", SupplierPaymentPolicy.DATE_IN_FUTURE);
         }
         repository.findByCompanyIdAndSupplierIdAndNcf(command.companyId(), purchase.getSupplierId(), command.ncf())
-            .ifPresent(other -> errors.reject("ncf", DUPLICATE_NCF.formatted(other.getNumber())));
+            .ifPresent(other -> errors.reject("ncf", SupplierNoteErrors.DUPLICATE_NCF.formatted(other.getNumber())));
         if (command.kind() == SupplierNoteKind.DEBIT) return;
         BigDecimal itbisLeft = SupplierNotePolicy.itbisLeft(purchase, previous);
         if (command.total().compareTo(purchase.getNetTotal()) > 0) {
             errors.reject(command.goodsAmount().signum() > 0 ? "goodsAmount" : "servicesAmount",
-                OVER_TOTAL.formatted(purchase.getNetTotal().toPlainString()));
+                SupplierNoteErrors.OVER_TOTAL.formatted(purchase.getNetTotal().toPlainString()));
             return;
         }
         if (command.itbis().compareTo(itbisLeft) > 0) {
-            errors.reject("itbis", OVER_ITBIS.formatted(itbisLeft.toPlainString()));
+            errors.reject("itbis", SupplierNoteErrors.OVER_ITBIS.formatted(itbisLeft.toPlainString()));
         }
         var left = previous.stream()
             .map(n -> n.getKind() == SupplierNoteKind.DEBIT ? n.getTaxes() : n.getTaxes().negate())
@@ -160,19 +150,19 @@ public class SupplierNoteService {
     }
 
     private static void checkTax(String field, BigDecimal amount, BigDecimal left, ValidationErrors errors) {
-        if (amount.compareTo(left) > 0) errors.reject("taxes." + field, OVER_TAX.formatted(left.toPlainString()));
+        if (amount.compareTo(left) > 0) errors.reject("taxes." + field, SupplierNoteErrors.OVER_TAX.formatted(left.toPlainString()));
     }
 
     /** With money involved it must be said how it moved; without it, it is not accepted. */
     private static void checkSettlement(RegisterSupplierNoteCommand command, BigDecimal settled, ValidationErrors errors) {
         var payment = command.settlement();
         if (settled.signum() > 0) {
-            if (payment.method() == null) errors.reject("paymentMethod", MONEY_REQUIRED);
-            if (payment.accountId() == null) errors.reject("paymentAccount", MONEY_REQUIRED);
+            if (payment.method() == null) errors.reject("paymentMethod", SupplierNoteErrors.MONEY_REQUIRED);
+            if (payment.accountId() == null) errors.reject("paymentAccount", SupplierNoteErrors.MONEY_REQUIRED);
         } else {
-            if (payment.method() != null) errors.reject("paymentMethod", NO_MONEY);
-            if (payment.accountId() != null) errors.reject("paymentAccount", NO_MONEY);
-            if (payment.reference() != null) errors.reject("paymentReference", NO_MONEY);
+            if (payment.method() != null) errors.reject("paymentMethod", SupplierNoteErrors.NO_MONEY);
+            if (payment.accountId() != null) errors.reject("paymentAccount", SupplierNoteErrors.NO_MONEY);
+            if (payment.reference() != null) errors.reject("paymentReference", SupplierNoteErrors.NO_MONEY);
         }
     }
 
@@ -184,10 +174,10 @@ public class SupplierNoteService {
             var line = command.returned().get(i);
             var product = products.get(line.productId());
             if (product == null) {
-                errors.reject("returned[" + i + "].productId", NOT_RECEIVED);
+                errors.reject("returned[" + i + "].productId", SupplierNoteErrors.NOT_RECEIVED);
             } else if (line.quantity().compareTo(product.quantity()) > 0) {
                 errors.reject("returned[" + i + "].quantity",
-                    OVER_RECEIVED.formatted(product.quantity().stripTrailingZeros().toPlainString()));
+                    SupplierNoteErrors.OVER_RECEIVED.formatted(product.quantity().stripTrailingZeros().toPlainString()));
             } else {
                 String path = "returned[" + i + "].";
                 if (product.serials().isEmpty()) {
@@ -229,9 +219,5 @@ public class SupplierNoteService {
 
     private static ServiceException invalid(String details) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, details);
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, PurchaseService.NOT_FOUND);
     }
 }

@@ -13,6 +13,7 @@ import com.sanigest.notification.enums.NotificationType;
 import com.sanigest.notification.dtos.ValidatedEvent;
 import com.sanigest.notification.dtos.KafkaRecordMetadata;
 import com.sanigest.notification.entity.RejectedKafkaMessage;
+import com.sanigest.notification.exceptions.InboxErrors;
 import com.sanigest.notification.repository.RejectedKafkaMessageRepository;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
@@ -190,7 +191,7 @@ class InboxEventServiceTest {
 
         var quarantined = ArgumentCaptor.forClass(RejectedKafkaMessage.class);
         verify(rejected).insertIfAbsent(quarantined.capture());
-        assertEquals(InboxEventService.EVENT_ID_CONFLICT, quarantined.getValue().getErrorCode());
+        assertEquals(InboxErrors.EVENT_ID_CONFLICT, quarantined.getValue().getErrorCode());
         assertEquals(fixture.eventId(), quarantined.getValue().getEventId());
         assertEquals(event.fingerprint(), quarantined.getValue().getPayloadFingerprint());
         assertEquals(42L, quarantined.getValue().getKafkaOffset());

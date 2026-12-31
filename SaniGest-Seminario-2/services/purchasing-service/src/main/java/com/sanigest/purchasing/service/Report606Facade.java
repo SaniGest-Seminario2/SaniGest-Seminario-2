@@ -8,6 +8,8 @@ import com.sanigest.purchasing.config.BusinessCalendar;
 import com.sanigest.purchasing.dtos.PurchasesIt1;
 import com.sanigest.purchasing.dtos.Report606;
 import com.sanigest.purchasing.enums.PurchasingPermission;
+import com.sanigest.purchasing.exceptions.PayableErrors;
+import com.sanigest.purchasing.exceptions.Report606Errors;
 import com.sanigest.purchasing.policy.Report606File;
 
 import java.time.YearMonth;
@@ -24,10 +26,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class Report606Facade {
 
-    static final String FUTURE_MONTH = "month: futureMonth";
-    static final String WITHOUT_TAX_ID = "month: companyWithoutTaxId";
-    static final String WITHOUT_ROWS = "month: report606WithoutRows";
-    static final String TOO_MANY_ROWS = "month: reportTooManyRows(max=" + Report606File.MAX_ROWS + ")";
     private static final Set<String> READ = names(PurchasingPermission.DGII_MODULES, PurchasingPermission.REPORTS_READ,
         PurchasingPermission.PURCHASES_READ, PurchasingPermission.EXPENSES_READ);
     private static final Set<String> EXPORT = names(PurchasingPermission.DGII_MODULES, PurchasingPermission.REPORTS_READ,
@@ -53,10 +51,10 @@ public class Report606Facade {
     /** The same report, checked that it can be written ({@link Report606File}). */
     public Report606 export(long companyId, YearMonth month, String authorization) {
         var report = report(companyId, month, EXPORT, authorization);
-        if (report.taxId() == null) throw invalid(WITHOUT_TAX_ID);
+        if (report.taxId() == null) throw invalid(Report606Errors.WITHOUT_TAX_ID);
         int rows = report.valid().size();
-        if (rows == 0) throw invalid(WITHOUT_ROWS);
-        if (rows > Report606File.MAX_ROWS) throw invalid(TOO_MANY_ROWS);
+        if (rows == 0) throw invalid(Report606Errors.WITHOUT_ROWS);
+        if (rows > Report606File.MAX_ROWS) throw invalid(Report606Errors.TOO_MANY_ROWS);
         return report;
     }
 
@@ -71,9 +69,9 @@ public class Report606Facade {
     /** @return the company's RNC */
     private String authorize(long companyId, YearMonth month, Set<String> required, String authorization) {
         if (!permissions.grantedPermissions(companyId, required, authorization).containsAll(required)) {
-            throw PayableFacade.denied();
+            throw PayableErrors.denied();
         }
-        if (month.isAfter(YearMonth.from(calendar.today()))) throw invalid(FUTURE_MONTH);
+        if (month.isAfter(YearMonth.from(calendar.today()))) throw invalid(Report606Errors.FUTURE_MONTH);
         return companies.taxId(companyId, authorization);
     }
 

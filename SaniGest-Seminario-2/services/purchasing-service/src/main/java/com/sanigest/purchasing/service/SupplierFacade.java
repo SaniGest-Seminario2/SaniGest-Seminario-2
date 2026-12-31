@@ -12,6 +12,7 @@ import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.PurchasingPermission;
+import com.sanigest.purchasing.exceptions.PayableErrors;
 import com.sanigest.purchasing.policy.SupplierPolicy;
 
 import java.math.BigDecimal;
@@ -103,7 +104,7 @@ public class SupplierFacade {
         for (PurchaseType type : PurchaseType.values()) asked.add(type.readPermission().name());
         var granted = permissions.grantedPermissions(companyId, asked, authorization);
         if (!granted.contains(required.name())) {
-            throw PayableFacade.denied();
+            throw PayableErrors.denied();
         }
         var visible = EnumSet.noneOf(PurchaseType.class);
         for (PurchaseType type : PurchaseType.values()) {

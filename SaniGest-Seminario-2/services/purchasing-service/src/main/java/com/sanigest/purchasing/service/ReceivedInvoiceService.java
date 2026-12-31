@@ -10,6 +10,7 @@ import com.sanigest.purchasing.dtos.ReceivedInvoiceView.PurchaseLink;
 import com.sanigest.purchasing.entity.ReceivedInvoice;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.ReceivedInvoiceStatus;
+import com.sanigest.purchasing.exceptions.ReceivedInvoiceErrors;
 import com.sanigest.purchasing.repository.ReceivedInvoiceRepository;
 import com.sanigest.purchasing.repository.ReceivedInvoiceSpecifications;
 import com.sanigest.purchasing.repository.SupplierRepository;
@@ -41,11 +42,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ReceivedInvoiceService {
 
-    public static final String NOT_FOUND = "The received invoice does not exist in the company";
-    static final String ALREADY_ANSWERED = "The invoice was already answered";
-    static final String HAS_PURCHASE = "decision: receivedInvoiceRecorded(number=%s)";
-    static final String SUPPLIER_NOT_FOUND = "supplierId: supplierNotFound";
-    static final String SUPPLIER_WITHOUT_TAX_ID = "supplierId: supplierWithoutTaxId";
     /** More than the maximum time of a send. */
     private static final Duration LEASE = Duration.ofMinutes(2);
     private static final Duration RETRY = Duration.ofMinutes(1);
@@ -72,9 +68,9 @@ public class ReceivedInvoiceService {
     @Transactional(readOnly = true)
     public Supplier issuer(long companyId, UUID supplierId) {
         var supplier = suppliers.findByCompanyIdAndId(companyId, supplierId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, SUPPLIER_NOT_FOUND));
+            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, ReceivedInvoiceErrors.SUPPLIER_NOT_FOUND));
         if (supplier.getTaxId() == null) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, SUPPLIER_WITHOUT_TAX_ID);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ReceivedInvoiceErrors.SUPPLIER_WITHOUT_TAX_ID);
         }
         return supplier;
     }
@@ -90,20 +86,20 @@ public class ReceivedInvoiceService {
 
     @Transactional(readOnly = true)
     public ReceivedInvoiceView get(long companyId, UUID id) {
-        return view(repository.findByCompanyIdAndId(companyId, id).orElseThrow(ReceivedInvoiceService::notFound));
+        return view(repository.findByCompanyIdAndId(companyId, id).orElseThrow(ReceivedInvoiceErrors::notFound));
     }
 
     /** @param rejection reason for the rejection; {@code null} if it is approved */
     @Transactional
     public ReceivedInvoiceView respond(long companyId, UUID id, String rejection, UUID actorId, String actorName) {
         var invoice = repository.findForUpdate(id).filter(r -> r.getCompanyId() == companyId)
-            .orElseThrow(ReceivedInvoiceService::notFound);
+            .orElseThrow(ReceivedInvoiceErrors::notFound);
         if (invoice.getStatus() != ReceivedInvoiceStatus.PENDING) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ANSWERED);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceivedInvoiceErrors.ALREADY_ANSWERED);
         }
         var view = view(invoice);
         if (rejection != null && view.purchase() != null) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, HAS_PURCHASE.formatted(view.purchase().number()));
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ReceivedInvoiceErrors.HAS_PURCHASE.formatted(view.purchase().number()));
         }
         invoice.respond(rejection, actorId, actorName, now());
         return view;
@@ -158,9 +154,5 @@ public class ReceivedInvoiceService {
     private Instant now() {
         // PostgreSQL stores microseconds.
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

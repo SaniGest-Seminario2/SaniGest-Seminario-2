@@ -17,6 +17,7 @@ import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.PaymentStatus;
 import com.sanigest.billing.enums.ReceivableAging;
 import com.sanigest.billing.enums.ReceivableStatusFilter;
+import com.sanigest.billing.exceptions.ReceivableErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.errors.ErrorCode;
@@ -128,7 +129,7 @@ class ReceivableServiceIntegrationTest {
         var stale = assertThrows(ServiceException.class, () -> service.register(
             pay(invoice, invoice.getVersion() + 1, "10.00", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-"));
         assertEquals(ErrorCode.ALREADY_EXISTS, stale.getCode());
-        assertEquals(ReceivableService.VERSION_CONFLICT, stale.getMessage());
+        assertEquals(ReceivableErrors.VERSION_CONFLICT, stale.getMessage());
 
         var tooMuch = assertThrows(ServiceException.class, () -> service.register(
             pay(invoice, invoice.getVersion(), "2624.01", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-"));
@@ -139,7 +140,7 @@ class ReceivableServiceIntegrationTest {
             TODAY, "REC-");
         var again = assertThrows(ServiceException.class, () -> service.register(
             pay(invoice, paid.invoice().getVersion(), "1.00", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-"));
-        assertEquals(ReceivableService.ALREADY_PAID, again.getMessage());
+        assertEquals(ReceivableErrors.ALREADY_PAID, again.getMessage());
     }
 
     @Test

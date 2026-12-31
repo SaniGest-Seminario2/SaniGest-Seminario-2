@@ -24,8 +24,8 @@ import com.sanigest.billing.entity.CashCollection;
 import com.sanigest.billing.entity.CashSession;
 import com.sanigest.billing.enums.CashSessionStatus;
 import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.exceptions.CashSessionErrors;
 import com.sanigest.billing.policy.CashPolicy;
-import com.sanigest.billing.service.CashSessionService;
 import com.sanigest.contract.billing.v1.CashDocument;
 import com.sanigest.contract.billing.v1.CashSessionDetailResponse;
 import com.sanigest.contract.billing.v1.CashSessionResponse;
@@ -148,7 +148,7 @@ public class CashGrpcMapper {
     public UUID toSessionId(String value) {
         var errors = new ValidationErrors();
         UUID id = value == null || value.isBlank() ? null : uuid(value, "sessionId", errors);
-        if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, CashSessionService.NOT_FOUND);
+        if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, CashSessionErrors.NOT_FOUND);
         return id;
     }
 

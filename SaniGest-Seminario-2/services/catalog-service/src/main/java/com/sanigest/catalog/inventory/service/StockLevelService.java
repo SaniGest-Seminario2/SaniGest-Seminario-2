@@ -1,6 +1,7 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.dtos.PageResult;
+import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.StockLevel;
 import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
@@ -8,11 +9,12 @@ import com.sanigest.catalog.inventory.dtos.StockLot;
 import com.sanigest.catalog.inventory.dtos.StockLotQuery;
 import com.sanigest.catalog.inventory.dtos.StockSerial;
 import com.sanigest.catalog.inventory.dtos.StockSerialQuery;
+import com.sanigest.catalog.inventory.exceptions.StockLevelErrors;
+import com.sanigest.catalog.inventory.exceptions.WarehouseErrors;
 import com.sanigest.catalog.inventory.repository.StockLevels;
 import com.sanigest.catalog.inventory.repository.StockLots;
 import com.sanigest.catalog.inventory.repository.StockSerials;
 import com.sanigest.catalog.inventory.repository.Warehouses;
-import com.sanigest.catalog.service.ProductService;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -29,8 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** Stock by warehouse, by lot and by serial number: reading it, and its limits and location. */
 @Service
 public class StockLevelService {
-
-    static final String VERSION_CONFLICT = "Another user changed this data";
 
     private final StockLevels levels;
     private final StockLots lots;
@@ -69,7 +69,7 @@ public class StockLevelService {
 
     private void checkWarehouse(long companyId, UUID warehouseId) {
         if (warehouseId != null && !warehouses.exists(companyId, warehouseId)) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseService.FOREIGN);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseErrors.FOREIGN);
         }
     }
 
@@ -82,13 +82,13 @@ public class StockLevelService {
     public StockLevel update(StockSettings settings, UUID warehouseId, long expectedVersion) {
         long companyId = settings.companyId();
         if (!warehouses.exists(companyId, warehouseId)) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseService.FOREIGN);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseErrors.FOREIGN);
         }
         if (levels.lock(companyId, settings.productId(), warehouseId).isEmpty()) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, ProductService.NOT_FOUND);
+            throw new ServiceException(ErrorCode.NOT_FOUND, ProductErrors.NOT_FOUND);
         }
         if (levels.version(settings.productId(), warehouseId) != expectedVersion) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, StockLevelErrors.VERSION_CONFLICT);
         }
         levels.save(settings, warehouseId);
         if (warehouses.list(companyId).size() == 1) {

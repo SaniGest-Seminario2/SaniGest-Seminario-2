@@ -26,6 +26,7 @@ import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.PaymentStatus;
 import com.sanigest.billing.enums.SimulatedResult;
+import com.sanigest.billing.exceptions.CreditNoteErrors;
 import com.sanigest.billing.repository.ElectronicSimulation;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.NcfSequence;
@@ -215,7 +216,7 @@ class CreditNoteServiceIntegrationTest {
     @Test
     void anUnpaidInvoiceIsAnnulledWithoutMovingMoney() {
         var invoice = issue(PaymentCondition.CREDIT, TRADITIONAL);
-        assertTrue(rejected(invoice, ALL, CASH).contains("refundMethod: " + CreditNoteService.NO_REFUND));
+        assertTrue(rejected(invoice, ALL, CASH).contains("refundMethod: " + CreditNoteErrors.NO_REFUND));
         var note = credit(invoice, ALL, CashPayment.NONE);
         assertEquals("NC-000001", note.getNumber(), "the rejected attempt did not use up a number");
         assertMoney("0.00", note.getRefunded());
@@ -224,7 +225,7 @@ class CreditNoteServiceIntegrationTest {
         assertMoney("0.00", after.getBalance());
         assertMoney("0.00", after.getCollected());
         assertMoney("0.00", after.getNetTotal());
-        assertEquals("lines[0].quantity: " + CreditNoteService.ONLY_LEFT.formatted("0"),
+        assertEquals("lines[0].quantity: " + CreditNoteErrors.ONLY_LEFT.formatted("0"),
             rejected(after, List.of(new Line(0, BigDecimal.ONE)), CashPayment.NONE));
         assertThrows(ServiceException.class, () -> movements.get(10, note.getId()));
         assertEquals(List.of(note.getId()), service.list(10, invoice.getId()).stream().map(CreditNote::getId).toList());
@@ -376,9 +377,9 @@ class CreditNoteServiceIntegrationTest {
     void aDraftOrAnUnknownLineIsRejected() {
         var draft = invoices.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID()), WITH_TAX_ID,
             ITEMS, ACTOR);
-        assertEquals(CreditNoteService.DRAFT, rejected(draft, ALL, CASH));
+        assertEquals(CreditNoteErrors.DRAFT, rejected(draft, ALL, CASH));
         var invoice = issue(PaymentCondition.CASH, TRADITIONAL);
-        assertEquals("lines[0].line: " + CreditNoteService.UNKNOWN_LINE,
+        assertEquals("lines[0].line: " + CreditNoteErrors.UNKNOWN_LINE,
             rejected(invoice, List.of(new Line(2, BigDecimal.ONE)), CASH));
     }
 
@@ -386,7 +387,7 @@ class CreditNoteServiceIntegrationTest {
     void anElectronicInvoiceIsCreditedOnceAcceptedAndTheNoteIsSentToo() {
         sequences.setRange(10, "E31", 1, 50, null);
         var invoice = issue(PaymentCondition.CREDIT, ELECTRONIC);
-        assertEquals(CreditNoteService.NOT_ACCEPTED, rejected(invoice, ALL, CashPayment.NONE));
+        assertEquals(CreditNoteErrors.NOT_ACCEPTED, rejected(invoice, ALL, CashPayment.NONE));
         sender.sendDue();
         assertTrue(rejected(invoice, ALL, CashPayment.NONE).startsWith("receiptType: rangeRequired(series=E34)"));
 

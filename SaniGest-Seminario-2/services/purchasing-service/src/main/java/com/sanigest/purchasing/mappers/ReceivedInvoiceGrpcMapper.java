@@ -27,7 +27,7 @@ import com.sanigest.purchasing.entity.ReceivedInvoice;
 import com.sanigest.purchasing.entity.ReceivedInvoiceLine;
 import com.sanigest.purchasing.enums.ReceivedInvoiceStatus;
 import com.sanigest.purchasing.enums.SimulatedInvoiceKind;
-import com.sanigest.purchasing.service.ReceivedInvoiceService;
+import com.sanigest.purchasing.exceptions.ReceivedInvoiceErrors;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.UUID;
@@ -64,7 +64,7 @@ public class ReceivedInvoiceGrpcMapper {
         requireCompany(companyId);
         var errors = new ValidationErrors();
         UUID id = uuid(value, "id", errors);
-        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, ReceivedInvoiceService.NOT_FOUND);
+        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, ReceivedInvoiceErrors.NOT_FOUND);
         return id;
     }
 

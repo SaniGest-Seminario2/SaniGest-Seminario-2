@@ -14,6 +14,7 @@ import com.sanigest.company.enums.CompanyType;
 import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.company.enums.SubscriptionPlan;
 import com.sanigest.company.enums.SubscriptionStatus;
+import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
 import com.sanigest.company.payment.SimulatedPaymentGateway;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
@@ -128,7 +129,7 @@ class SubscriptionIntegrationTest {
         assertFalse(effective.permissions().contains(CompanyPermission.CUSTOMERS_CREATE));
         var denied = assertThrows(ServiceException.class,
             () -> authorization.requirePermission(id, OWNER, CompanyPermission.COMPANY_SETTINGS_UPDATE));
-        assertEquals(CompanyAuthorizationService.READ_ONLY, denied.getMessage());
+        assertEquals(CompanyAuthorizationErrors.READ_ONLY, denied.getMessage());
     }
 
     @Test

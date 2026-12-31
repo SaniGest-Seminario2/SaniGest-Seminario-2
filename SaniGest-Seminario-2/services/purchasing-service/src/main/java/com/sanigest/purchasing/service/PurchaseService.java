@@ -10,6 +10,8 @@ import com.sanigest.purchasing.dtos.PurchaseQuery;
 import com.sanigest.purchasing.dtos.UpdatePurchaseCommand;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.PurchaseSort;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.purchasing.exceptions.PurchaseErrors;
 import com.sanigest.purchasing.messaging.PurchaseRecordedOutbox;
 import com.sanigest.purchasing.messaging.PurchaseStockOutbox;
 import com.sanigest.purchasing.messaging.SupplierPaymentOutbox;
@@ -45,14 +47,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class PurchaseService {
-
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The record does not exist in the company";
-    static final String VERSION_CONFLICT = "The record was changed by another user";
-    static final String ALREADY_REGISTERED = "The record is already registered and cannot be edited";
-    static final String NCF_REPEATED = "ncf: ncfRepeated(number=%s)";
-    static final String SUPPLIER_NOT_FOUND = "supplierId: supplierNotFound";
-    static final String SUPPLIER_INACTIVE = "supplierId: supplierInactive";
 
     private final PurchaseRepository repository;
     private final SupplierRepository suppliers;
@@ -112,7 +106,7 @@ public class PurchaseService {
     @Transactional(readOnly = true)
     public Purchase get(long companyId, UUID purchaseId) {
         return loaded(repository.findByCompanyIdAndId(companyId, purchaseId).filter(p -> !p.isOpeningBalance())
-            .orElseThrow(PurchaseService::notFound));
+            .orElseThrow(PurchaseErrors::notFound));
     }
 
     /**
@@ -122,12 +116,12 @@ public class PurchaseService {
     @Transactional
     public Purchase update(UpdatePurchaseCommand command, Map<UUID, String> productNames) {
         var purchase = repository.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId())
-            .orElseThrow(PurchaseService::notFound);
+            .orElseThrow(PurchaseErrors::notFound);
         if (purchase.getVersion() != command.expectedVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, PurchaseErrors.VERSION_CONFLICT);
         }
         if (purchase.getStatus() != PurchaseStatus.DRAFT) {
-            throw alreadyRegistered();
+            throw PurchaseErrors.alreadyRegistered();
         }
         var values = command.values();
         requireNewNcf(values, null);
@@ -165,7 +159,7 @@ public class PurchaseService {
                 PurchaseStatus.REGISTERED)
             .filter(p -> idempotencyKey == null || !idempotencyKey.equals(p.getIdempotencyKey()))
             .ifPresent(p -> {
-                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NCF_REPEATED.formatted(p.getNumber()));
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, PurchaseErrors.NCF_REPEATED.formatted(p.getNumber()));
             });
     }
 
@@ -185,16 +179,12 @@ public class PurchaseService {
         purchase.withholdInCash(withholding);
     }
 
-    static ServiceException alreadyRegistered() {
-        return new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_REGISTERED);
-    }
-
     /** The supplier must exist in the company and be active; its name is stored in the document. */
     private String activeSupplierName(long companyId, UUID supplierId) {
         var supplier = suppliers.findByCompanyIdAndId(companyId, supplierId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, SUPPLIER_NOT_FOUND));
+            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, PurchaseErrors.SUPPLIER_NOT_FOUND));
         if (supplier.getStatus() != SupplierStatus.ACTIVE) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, SUPPLIER_INACTIVE);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, PurchaseErrors.SUPPLIER_INACTIVE);
         }
         return supplier.getName();
     }
@@ -203,9 +193,5 @@ public class PurchaseService {
     private static Purchase loaded(Purchase purchase) {
         purchase.getLines().size();
         return purchase;
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

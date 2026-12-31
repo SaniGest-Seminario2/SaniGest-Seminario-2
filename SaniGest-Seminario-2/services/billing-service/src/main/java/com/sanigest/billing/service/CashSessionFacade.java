@@ -15,6 +15,8 @@ import com.sanigest.billing.dtos.PageResult;
 import com.sanigest.billing.dtos.RegisterCollectionCommand;
 import com.sanigest.billing.entity.CashSession;
 import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.billing.exceptions.CashSessionErrors;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -37,7 +39,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class CashSessionFacade {
 
-    static final String DUPLICATE_SUBMISSION = "The operation is already being recorded";
     private static final String OPERATE = BillingPermission.PAYMENTS_CREATE.name();
     private static final String READ_ALL = BillingPermission.CASH_SESSIONS_READ.name();
 
@@ -81,7 +82,7 @@ public class CashSessionFacade {
             return service.open(command, actor.userId(), name(actor));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findOpenedWith(command.companyId(), command.idempotencyKey())
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionService.ALREADY_OPEN));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.ALREADY_OPEN));
         }
     }
 
@@ -100,7 +101,7 @@ public class CashSessionFacade {
             return service.close(command, actor.userId(), name(actor), granted.contains(READ_ALL));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findClosedWith(command.companyId(), command.idempotencyKey())
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.DUPLICATE_SUBMISSION));
         }
     }
 
@@ -114,7 +115,7 @@ public class CashSessionFacade {
                 companies.receiptPrefix(command.companyId(), authorization));
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findCollectionWith(command.companyId(), command.idempotencyKey())
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.DUPLICATE_SUBMISSION));
         }
     }
 

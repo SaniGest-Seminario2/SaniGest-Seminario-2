@@ -8,6 +8,8 @@ import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.ElectronicStatus;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.exceptions.CreditNoteErrors;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.billing.messaging.SaleRecordedOutbox;
 import com.sanigest.billing.policy.TaxRules;
@@ -42,18 +44,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class CreditNoteService {
-
-    public static final String NOT_FOUND = "The credit note does not exist in the company";
-    static final String VERSION_CONFLICT = "The invoice changed";
-    static final String DRAFT = "invoiceId: creditNoteDraft";
-    static final String NOT_ACCEPTED =
-        "invoiceId: creditNoteNotAccepted";
-    static final String UNKNOWN_LINE = "creditNoteUnknownLine";
-    static final String ONLY_LEFT = "creditNoteOnlyLeft(quantity=%s)";
-    static final String NO_AMOUNT = "lines: creditNoteNoAmount";
-    static final String REFUND_REQUIRED = "requiredInvoicePartlyPaid";
-    static final String NO_REFUND = "creditNoteNoRefund";
-    static final String NOT_REJECTED = "Only a credit note rejected by the DGII can be resent";
 
     private final CreditNoteRepository repository;
     private final InvoiceRepository invoices;
@@ -92,7 +82,7 @@ public class CreditNoteService {
     /** Those of an invoice, from first to last. */
     @Transactional(readOnly = true)
     public List<CreditNote> list(long companyId, UUID invoiceId) {
-        invoices.findByCompanyIdAndId(companyId, invoiceId).filter(i -> !i.isOpeningBalance()).orElseThrow(CreditNoteService::invoiceNotFound);
+        invoices.findByCompanyIdAndId(companyId, invoiceId).filter(i -> !i.isOpeningBalance()).orElseThrow(CreditNoteErrors::invoiceNotFound);
         return repository.findByCompanyIdAndInvoiceIdOrderByNumberAsc(companyId, invoiceId).stream()
             .map(CreditNoteService::loaded).toList();
     }
@@ -109,13 +99,13 @@ public class CreditNoteService {
         if (existing.isPresent()) return existing.get();
         var session = cash.openForCash(command.companyId(), actorId, command.refund().method());
         var invoice = invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId())
-            .filter(i -> !i.isOpeningBalance()).orElseThrow(CreditNoteService::invoiceNotFound);
-        if (invoice.getStatus() != InvoiceStatus.ISSUED) throw invalid(DRAFT);
+            .filter(i -> !i.isOpeningBalance()).orElseThrow(CreditNoteErrors::invoiceNotFound);
+        if (invoice.getStatus() != InvoiceStatus.ISSUED) throw invalid(CreditNoteErrors.DRAFT);
         if (invoice.getVersion() != command.invoiceVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CreditNoteErrors.VERSION_CONFLICT);
         }
         var sent = electronicRepository.findById(invoice.getId());
-        if (sent.isPresent() && !sent.get().getStatus().isAccepted()) throw invalid(NOT_ACCEPTED);
+        if (sent.isPresent() && !sent.get().getStatus().isAccepted()) throw invalid(CreditNoteErrors.NOT_ACCEPTED);
 
         boolean withoutItbis = TaxRules.creditNoteExcludesItbis(invoice.getIssueDate(), today);
         var previous = repository.findByCompanyIdAndInvoiceIdOrderByNumberAsc(command.companyId(), invoice.getId());
@@ -124,7 +114,7 @@ public class CreditNoteService {
         var values = command.restock() && !products ? withoutRestock(command) : command;
         var before = previous.stream().map(CreditNote::getNet).reduce(BigDecimal.ZERO, BigDecimal::add);
         var note = CreditNote.create(values, invoice, lines, issuer, today, withoutItbis, before, actorId, actorName);
-        if (note.getTotal().signum() == 0) throw invalid(NO_AMOUNT);
+        if (note.getTotal().signum() == 0) throw invalid(CreditNoteErrors.NO_AMOUNT);
 
         BigDecimal refund = invoice.applyCredit(note.getTotal());
         requireRefundData(command, refund);
@@ -155,10 +145,10 @@ public class CreditNoteService {
     /** Resends a rejected note to the DGII, with another e-NCF. It does not repeat its effects. */
     @Transactional
     public CreditNote resend(long companyId, UUID creditNoteId, LocalDate today) {
-        var note = repository.findForUpdate(companyId, creditNoteId).orElseThrow(CreditNoteService::notFound);
+        var note = repository.findForUpdate(companyId, creditNoteId).orElseThrow(CreditNoteErrors::notFound);
         var electronic = electronicRepository.findForUpdate(creditNoteId)
             .filter(e -> e.getStatus() == ElectronicStatus.REJECTED)
-            .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_REJECTED));
+            .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CreditNoteErrors.NOT_REJECTED));
         String rejected = note.getNcf();
         note.replaceRejectedNcf(ncfs.nextCreditNote(companyId, true, today));
         electronic.resend(rejected, clock.instant());
@@ -180,14 +170,14 @@ public class CreditNoteService {
             var requested = command.lines().get(i);
             int index = requested.invoiceLine();
             if (index < 0 || index >= invoice.getLines().size()) {
-                errors.reject("lines[" + i + "].line", UNKNOWN_LINE);
+                errors.reject("lines[" + i + "].line", CreditNoteErrors.UNKNOWN_LINE);
                 continue;
             }
             var line = invoice.getLines().get(index);
             var already = before.getOrDefault(index, BigDecimal.ZERO);
             var left = line.getQuantity().subtract(already);
             if (requested.quantity().compareTo(left) > 0) {
-                errors.reject("lines[" + i + "].quantity", ONLY_LEFT.formatted(left.stripTrailingZeros().toPlainString()));
+                errors.reject("lines[" + i + "].quantity", CreditNoteErrors.ONLY_LEFT.formatted(left.stripTrailingZeros().toPlainString()));
                 continue;
             }
             var serials = requested.serials();
@@ -209,12 +199,12 @@ public class CreditNoteService {
         var payment = command.refund();
         var errors = new ValidationErrors();
         if (refund.signum() > 0) {
-            if (payment.method() == null) errors.reject("refundMethod", REFUND_REQUIRED);
-            if (payment.accountId() == null) errors.reject("refundAccount", REFUND_REQUIRED);
+            if (payment.method() == null) errors.reject("refundMethod", CreditNoteErrors.REFUND_REQUIRED);
+            if (payment.accountId() == null) errors.reject("refundAccount", CreditNoteErrors.REFUND_REQUIRED);
         } else {
-            if (payment.method() != null) errors.reject("refundMethod", NO_REFUND);
-            if (payment.accountId() != null) errors.reject("refundAccount", NO_REFUND);
-            if (payment.reference() != null) errors.reject("refundReference", NO_REFUND);
+            if (payment.method() != null) errors.reject("refundMethod", CreditNoteErrors.NO_REFUND);
+            if (payment.accountId() != null) errors.reject("refundAccount", CreditNoteErrors.NO_REFUND);
+            if (payment.reference() != null) errors.reject("refundReference", CreditNoteErrors.NO_REFUND);
         }
         if (errors.hasErrors()) throw invalid(errors.details());
     }
@@ -232,13 +222,5 @@ public class CreditNoteService {
 
     private static ServiceException invalid(String details) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, details);
-    }
-
-    private static ServiceException invoiceNotFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, InvoiceService.NOT_FOUND);
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

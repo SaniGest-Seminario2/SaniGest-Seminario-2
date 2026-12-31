@@ -7,6 +7,7 @@ import com.sanigest.catalog.inventory.dtos.StockAdjustment;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
 import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.exceptions.StockAdjustmentErrors;
 import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
 import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
@@ -56,15 +57,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class StockAdjustmentService {
-
-    static final String NOT_TRACKED = "stockNotTracked";
-    static final String PENDING_SALE = "stockPendingSale";
-    static final String LOT_REQUIRED = "lotRequired";
-    static final String LOT_NOT_TRACKED = "lotNotTracked";
-    static final String LOT_NOT_EXPIRED = "lotNotExpired";
-    static final String SERIAL_REQUIRED = "serialRequired";
-    static final String SERIAL_ONE_UNIT = "serialOneUnit";
-    static final String SERIAL_IN_STOCK = "serialInStock";
 
     private final StockAdjustments adjustments;
     private final StockReservations reservations;
@@ -160,19 +152,19 @@ public class StockAdjustmentService {
             var line = lines.get(i);
             var total = levels.lock(command.companyId(), line.productId(), warehouseId);
             if (total.isEmpty()) {
-                errors.reject(StockAdjustmentPolicy.field(i), NOT_TRACKED);
+                errors.reject(StockAdjustmentPolicy.field(i), StockAdjustmentErrors.NOT_TRACKED);
                 return;
             }
             boolean byLot = lots.tracks(line.productId());
             String wrongLot = byLot ? lotError(command.reason(), line, BusinessDay.of(now))
-                : line.lot().equals(LotQuantity.NONE) ? null : LOT_NOT_TRACKED;
+                : line.lot().equals(LotQuantity.NONE) ? null : StockAdjustmentErrors.LOT_NOT_TRACKED;
             BigDecimal stock = byLot ? lots.onHand(line.productId(), warehouseId, line.lot()) : total.get();
             if (wrongLot != null) {
                 errors.reject("lines[" + i + "].lot", wrongLot);
             } else if (stock.compareTo(line.expected()) != 0) {
                 errors.reject(StockAdjustmentPolicy.field(i), "stockChanged(stock=" + stock.stripTrailingZeros().toPlainString() + ")");
             } else if (reservations.anyActive(line.productId(), warehouseId, utc(now))) {
-                errors.reject(StockAdjustmentPolicy.field(i), PENDING_SALE);
+                errors.reject(StockAdjustmentPolicy.field(i), StockAdjustmentErrors.PENDING_SALE);
             } else if (serials.tracks(line.productId())) {
                 checkSerial(line, i, errors);
             }
@@ -185,11 +177,11 @@ public class StockAdjustmentService {
     /** Units enter only in a lot; those that already are without one can leave, or be moved to one. */
     private String lotError(StockAdjustmentReason reason, AdjustStockCommand.Line line, LocalDate today) {
         if (line.lot().equals(LotQuantity.NONE) && line.counted().compareTo(line.expected()) > 0) {
-            return serials.tracks(line.productId()) ? SERIAL_REQUIRED : LOT_REQUIRED;
+            return serials.tracks(line.productId()) ? StockAdjustmentErrors.SERIAL_REQUIRED : StockAdjustmentErrors.LOT_REQUIRED;
         }
         if (reason != StockAdjustmentReason.EXPIRED) return null;
         LocalDate expiresOn = line.expiresOn() == null ? lots.expiryOf(line.productId(), line.lot()) : line.expiresOn();
-        return expiresOn != null && expiresOn.isBefore(today) ? null : LOT_NOT_EXPIRED;
+        return expiresOn != null && expiresOn.isBefore(today) ? null : StockAdjustmentErrors.LOT_NOT_EXPIRED;
     }
 
     /** With the stock of the line already checked: if it is 0, the serial is not in this warehouse. */
@@ -200,9 +192,9 @@ public class StockAdjustmentService {
         } else if (known && !SerialNumbers.valid(line.lot())) {
             errors.reject("lines[" + i + "].lot", "invalidSerial");
         } else if (known && line.counted().compareTo(BigDecimal.ONE) > 0 || line.counted().stripTrailingZeros().scale() > 0) {
-            errors.reject(StockAdjustmentPolicy.field(i), SERIAL_ONE_UNIT);
+            errors.reject(StockAdjustmentPolicy.field(i), StockAdjustmentErrors.SERIAL_ONE_UNIT);
         } else if (known && line.counted().compareTo(line.expected()) > 0 && serials.inStock(line.productId(), line.lot())) {
-            errors.reject("lines[" + i + "].lot", SERIAL_IN_STOCK);
+            errors.reject("lines[" + i + "].lot", StockAdjustmentErrors.SERIAL_IN_STOCK);
         }
     }
 

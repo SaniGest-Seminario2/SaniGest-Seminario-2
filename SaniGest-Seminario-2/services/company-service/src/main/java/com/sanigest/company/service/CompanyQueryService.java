@@ -10,6 +10,7 @@ import com.sanigest.company.entity.CompanySettings;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.MembershipStatus;
 import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
 import com.sanigest.company.policy.CompanyRolePermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
@@ -96,7 +97,7 @@ public class CompanyQueryService {
         return memberships.findByCompanyIdAndUserId(companyId, userId)
             .filter(m -> m.getStatus() != MembershipStatus.INACTIVE)
             .map(m -> MembershipView.of(m, companyId))
-            .orElseThrow(CompanyAuthorizationService::denied);
+            .orElseThrow(CompanyAuthorizationErrors::denied);
     }
 
     /** Effective permissions of the ACTIVE membership (sorted by name). */

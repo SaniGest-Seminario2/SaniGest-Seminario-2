@@ -26,7 +26,9 @@ class ArchitectureRulesTest {
 
         var failures = Stream.concat(
             Stream.of(ArchitectureRules.policiesArePure(TIDY), ArchitectureRules.persistenceStaysInRepositories(TIDY),
-                ArchitectureRules.repositoriesAreUsedByServices(TIDY), ArchitectureRules.grpcSignaturesHaveNoEntities(TIDY),
+                ArchitectureRules.repositoriesAreUsedByServices(TIDY),
+                ArchitectureRules.innerLayersDoNotUseServices(TIDY), ArchitectureRules.serviceMessagesAreInExceptions(TIDY),
+                ArchitectureRules.grpcSignaturesHaveNoEntities(TIDY),
                 ArchitectureRules.controllersAreIndependent(TIDY), ArchitectureRules.facadesDoNotOpenTransactions(TIDY)),
             ArchitectureRules.internalContextsAreUsedThroughTheirInterface(TIDY).stream())
             .flatMap(rule -> rule.evaluate(classes).getFailureReport().getDetails().stream()).toList();
@@ -50,6 +52,16 @@ class ArchitectureRulesTest {
     @ValueSource(strings = {"RepositoryGrpcService", "RepositoryConsumer"})
     void anEntryPointThatSkipsTheServiceFails(String entryPoint) {
         assertReported(ArchitectureRules.repositoriesAreUsedByServices(UNTIDY), entryPoint);
+    }
+
+    @Test
+    void aMapperThatUsesAServiceFails() {
+        assertReported(ArchitectureRules.innerLayersDoNotUseServices(UNTIDY), "ServiceMapper");
+    }
+
+    @Test
+    void aServiceThatOffersItsMessagesFails() {
+        assertReported(ArchitectureRules.serviceMessagesAreInExceptions(UNTIDY), "MessageService");
     }
 
     @ParameterizedTest

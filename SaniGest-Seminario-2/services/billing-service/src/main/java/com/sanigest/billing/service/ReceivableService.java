@@ -12,6 +12,8 @@ import com.sanigest.billing.dtos.Withholdable;
 import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.ReceivableErrors;
 import com.sanigest.billing.policy.InvoiceCalculator;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.CollectionReminderRepository;
@@ -47,11 +49,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class ReceivableService {
-
-    /** Same message if it does not exist, if it belongs to another company, if it is a draft or cash, or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The receivable does not exist in the company";
-    static final String ALREADY_PAID = "The invoice is already paid";
-    static final String VERSION_CONFLICT = "The invoice changed";
 
     private final InvoiceRepository invoices;
     private final PaymentRepository payments;
@@ -138,10 +135,10 @@ public class ReceivableService {
         var session = cash.openForCash(command.companyId(), actorId, command.method());
         var invoice = receivable(invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId()));
         if (invoice.getBalance().signum() == 0) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_PAID);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceivableErrors.ALREADY_PAID);
         }
         if (invoice.getVersion() != command.invoiceVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceivableErrors.VERSION_CONFLICT);
         }
         var errors = new ValidationErrors();
         if (command.amount().compareTo(invoice.getBalance()) > 0) {
@@ -190,10 +187,6 @@ public class ReceivableService {
 
     /** Only an invoice issued on credit is a receivable; any other answers as nonexistent. */
     private static Invoice receivable(Optional<Invoice> invoice) {
-        return invoice.filter(Invoice::isReceivable).orElseThrow(ReceivableService::notFound);
-    }
-
-    static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
+        return invoice.filter(Invoice::isReceivable).orElseThrow(ReceivableErrors::notFound);
     }
 }

@@ -3,6 +3,7 @@ package com.sanigest.company.service;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
 import com.sanigest.company.policy.CompanyRolePermissions;
 import com.sanigest.company.policy.CountryPermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
@@ -34,12 +35,6 @@ import com.sanigest.company.dtos.CompanyAccess;
  */
 @Service
 public class CompanyAuthorizationService {
-
-    /** Single message for any denial: it does not reveal whether the company or the membership exist. */
-    static final String ACCESS_DENIED = "No permission for this operation in the company";
-
-    /** It is only shown to a member whose role does have the permission: it reveals nothing to third parties. */
-    static final String READ_ONLY = "The company is read-only";
 
     private final CompanyMembershipRepository memberships;
     private final SubscriptionAccess subscriptions;
@@ -84,15 +79,15 @@ public class CompanyAuthorizationService {
     }
 
     private static CompanyAccess require(Optional<CompanyAccess> found, CompanyPermission permission) {
-        CompanyAccess access = found.orElseThrow(CompanyAuthorizationService::denied);
+        CompanyAccess access = found.orElseThrow(CompanyAuthorizationErrors::denied);
         if (access.can(permission)) {
             return access;
         }
         if (access.readOnly() && CompanyRolePermissions.hasPermission(access.role(), permission)
                 && CountryPermissions.includes(access.country(), permission)) {
-            throw new ServiceException(ErrorCode.PERMISSION_DENIED, READ_ONLY);
+            throw new ServiceException(ErrorCode.PERMISSION_DENIED, CompanyAuthorizationErrors.READ_ONLY);
         }
-        throw denied();
+        throw CompanyAuthorizationErrors.denied();
     }
 
     private CompanyAccess access(CompanyMembership m, Long companyId, UUID userId) {
@@ -110,7 +105,7 @@ public class CompanyAuthorizationService {
     @Transactional(readOnly = true)
     public CompanyAccess requireActiveMembership(Long companyId, UUID userId) {
         validate(companyId, userId);
-        return findActiveAccess(companyId, userId).orElseThrow(CompanyAuthorizationService::denied);
+        return findActiveAccess(companyId, userId).orElseThrow(CompanyAuthorizationErrors::denied);
     }
 
     private Optional<CompanyAccess> findActiveAccess(Long companyId, UUID userId) {
@@ -132,10 +127,5 @@ public class CompanyAuthorizationService {
     private static void requireDefined(CompanyPermission permission) {
         // A missing permission is a programming error: it is rejected instead of evaluated.
         Objects.requireNonNull(permission, "permission");
-    }
-
-    /** The same generic denial for any use case that evaluates memberships directly. */
-    public static ServiceException denied() {
-        return new ServiceException(ErrorCode.PERMISSION_DENIED, ACCESS_DENIED);
     }
 }

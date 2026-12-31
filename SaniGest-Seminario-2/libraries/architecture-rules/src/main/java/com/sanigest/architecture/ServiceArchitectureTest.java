@@ -42,6 +42,16 @@ public abstract class ServiceArchitectureTest {
     }
 
     @Test
+    void innerLayersDoNotUseServices() {
+        ArchitectureRules.innerLayersDoNotUseServices(base).check(production);
+    }
+
+    @Test
+    void serviceMessagesAreInExceptions() {
+        ArchitectureRules.serviceMessagesAreInExceptions(base).check(production);
+    }
+
+    @Test
     void grpcSignaturesHaveNoEntities() {
         ArchitectureRules.grpcSignaturesHaveNoEntities(base).check(production);
     }

@@ -3,6 +3,7 @@ package com.sanigest.billing.client;
 import com.sanigest.billing.dtos.ElectronicInvoiceDocument;
 import com.sanigest.billing.dtos.ElectronicInvoiceResult;
 import com.sanigest.billing.entity.VoidedRange;
+import com.sanigest.billing.exceptions.ElectronicProviderUnavailableException;
 
 /**
  * Whoever signs the electronic invoice, sends it to the DGII and queries the result. Changing provider means writing

@@ -32,8 +32,8 @@ import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.ReceivableAging;
 import com.sanigest.billing.enums.ReceivableSort;
 import com.sanigest.billing.enums.ReceivableStatusFilter;
+import com.sanigest.billing.exceptions.ReceivableErrors;
 import com.sanigest.billing.policy.PaymentPolicy;
-import com.sanigest.billing.service.ReceivableService;
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
@@ -180,7 +180,7 @@ public class ReceivableGrpcMapper {
     public UUID toInvoiceId(String value) {
         var errors = new ValidationErrors();
         UUID id = value == null || value.isBlank() ? null : uuid(value, "invoiceId", errors);
-        if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, ReceivableService.NOT_FOUND);
+        if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, ReceivableErrors.NOT_FOUND);
         return id;
     }
 

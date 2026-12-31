@@ -24,6 +24,7 @@ import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.VoidType;
+import com.sanigest.billing.exceptions.InvoiceErrors;
 import com.sanigest.billing.policy.TaxReportFile;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.NcfSequence;
@@ -163,7 +164,7 @@ class SalesTaxReportIntegrationTest {
         consumer("2026-12-06", "500", PaymentMethod.CARD);
         // 211,864.41 + 18 % = 250,000.00
         var rejected = assertThrows(ServiceException.class, () -> consumer("2026-12-07", "211864.41", PaymentMethod.TRANSFER));
-        assertEquals(InvoiceService.BUYER_REQUIRED, rejected.getMessage());
+        assertEquals(InvoiceErrors.BUYER_REQUIRED, rejected.getMessage());
         var large = issue(InvoiceReceiptType.CONSUMIDOR_FINAL, WITH_TAX_ID, "2026-12-07", "211864.41", PaymentMethod.TRANSFER,
             TRADITIONAL);
         assertTrue(reports.sales(10, DECEMBER, RNC).rows().getFirst().problems().isEmpty());

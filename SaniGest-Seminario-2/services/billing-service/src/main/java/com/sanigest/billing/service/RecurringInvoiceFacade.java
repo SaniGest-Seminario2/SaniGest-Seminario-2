@@ -13,6 +13,9 @@ import com.sanigest.billing.dtos.RecurringInvoiceCommand;
 import com.sanigest.billing.dtos.RecurringInvoiceQuery;
 import com.sanigest.billing.entity.RecurringInvoice;
 import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.QuoteErrors;
+import com.sanigest.billing.exceptions.RecurringInvoiceErrors;
 import com.sanigest.billing.policy.RecurringInvoicePolicy;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -31,8 +34,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class RecurringInvoiceFacade {
-
-    static final String DUPLICATE_SUBMISSION = "The recurring invoice is already being recorded";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -64,7 +65,7 @@ public class RecurringInvoiceFacade {
                 actor.userId());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(companyId, idempotencyKey)
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, RecurringInvoiceErrors.DUPLICATE_SUBMISSION));
         }
     }
 
@@ -101,7 +102,7 @@ public class RecurringInvoiceFacade {
         var errors = new ValidationErrors();
         var customer = lookups.customer(values.companyId(), values.customerId(), authorization, errors);
         var items = lookups.items(values.companyId(), values.lines(), authorization, errors);
-        if (values.nextDate().isBefore(calendar.today())) errors.reject("nextDate", QuoteFacade.PAST_DATE);
+        if (values.nextDate().isBefore(calendar.today())) errors.reject("nextDate", QuoteErrors.PAST_DATE);
         SaleReferences.throwIfInvalid(errors);
 
         // As in the invoice: whoever invoices does not decide the price; the discount is there to lower it.

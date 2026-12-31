@@ -21,6 +21,7 @@ import com.sanigest.billing.dtos.Report607;
 import com.sanigest.billing.dtos.Report608;
 import com.sanigest.billing.entity.It1Entries;
 import com.sanigest.billing.enums.VoidType;
+import com.sanigest.billing.exceptions.SalesTaxReportErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -107,7 +108,7 @@ class SalesTaxReportFacadeTest {
         var entries = new It1Entries(null, null, 0, null, null, null, null, null, null, null, null, null);
         facade.saveIt1(10, MONTH, entries, TOKEN);
         verify(it1).save(10, MONTH, entries, user);
-        rejects(SalesTaxReportFacade.FUTURE_MONTH, () -> facade.saveIt1(10, MONTH.plusMonths(1), entries, TOKEN));
+        rejects(SalesTaxReportErrors.FUTURE_MONTH, () -> facade.saveIt1(10, MONTH.plusMonths(1), entries, TOKEN));
         grant("DGII_MODULES", "REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ");
         facade.it1(10, MONTH, TOKEN);
         verify(it1).sales(10, MONTH);
@@ -127,12 +128,12 @@ class SalesTaxReportFacadeTest {
 
     @Test
     void thereIsNoFileForAFutureMonthWithoutRowsOrWithoutTaxId() {
-        rejects(SalesTaxReportFacade.FUTURE_MONTH, () -> facade.sales(10, MONTH.plusMonths(1), TOKEN));
-        rejects(SalesTaxReportFacade.FUTURE_MONTH, () -> facade.voided(10, MONTH.plusMonths(1), TOKEN));
-        rejects(SalesTaxReportFacade.WITHOUT_ROWS, () -> facade.exportSales(10, MONTH, TOKEN));
+        rejects(SalesTaxReportErrors.FUTURE_MONTH, () -> facade.sales(10, MONTH.plusMonths(1), TOKEN));
+        rejects(SalesTaxReportErrors.FUTURE_MONTH, () -> facade.voided(10, MONTH.plusMonths(1), TOKEN));
+        rejects(SalesTaxReportErrors.WITHOUT_ROWS, () -> facade.exportSales(10, MONTH, TOKEN));
         company("12345");
-        rejects(SalesTaxReportFacade.WITHOUT_TAX_ID, () -> facade.exportSales(10, MONTH, TOKEN));
-        rejects(SalesTaxReportFacade.WITHOUT_TAX_ID, () -> facade.exportVoided(10, MONTH, TOKEN));
+        rejects(SalesTaxReportErrors.WITHOUT_TAX_ID, () -> facade.exportSales(10, MONTH, TOKEN));
+        rejects(SalesTaxReportErrors.WITHOUT_TAX_ID, () -> facade.exportVoided(10, MONTH, TOKEN));
     }
 
     @Test

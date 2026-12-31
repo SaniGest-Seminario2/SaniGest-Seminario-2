@@ -14,6 +14,7 @@ import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.CompanyType;
 import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.exceptions.InvitationErrors;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
@@ -232,7 +233,7 @@ class CompanyInvitationServiceIntegrationTest {
         var conflict = race(company, "carrera@example.com", actor);
 
         assertEquals(ErrorCode.ALREADY_EXISTS, conflict.getCode());
-        assertEquals(CompanyInvitationService.PENDING_EXISTS, conflict.getMessage());
+        assertEquals(InvitationErrors.PENDING_EXISTS, conflict.getMessage());
         assertEquals(1, pendingCount(company, "carrera@example.com"));
         assertEquals(2, invitationCount(company), "The history is kept (REVOKED) and a single PENDING");
     }
@@ -246,7 +247,7 @@ class CompanyInvitationServiceIntegrationTest {
         var conflict = race(company, "vencida-carrera@example.com", actor);
 
         assertEquals(ErrorCode.ALREADY_EXISTS, conflict.getCode());
-        assertEquals(CompanyInvitationService.CONCURRENT_CHANGE, conflict.getMessage());
+        assertEquals(InvitationErrors.CONCURRENT_CHANGE, conflict.getMessage());
         assertEquals(1, pendingCount(company, "vencida-carrera@example.com"));
         assertEquals("EXPIRED", jdbc.queryForObject("SELECT status FROM company_invitations WHERE id = ?", String.class, overdue.getId()));
         assertEquals(2, invitationCount(company));

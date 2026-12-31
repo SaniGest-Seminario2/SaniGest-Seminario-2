@@ -10,6 +10,7 @@ import com.sanigest.company.entity.CompanySettings;
 import com.sanigest.company.enums.AuditAction;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.InvoicingMode;
+import com.sanigest.company.exceptions.CompanySettingsErrors;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.errors.ErrorCode;
@@ -39,9 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CompanySettingsService {
 
-    static final String VERSION_CONFLICT =
-        "The settings were changed by another user";
-
     private final CompanySettingsRepository settings;
     private final CompanyRepository companies;
     private final CompanyAuthorizationService authorization;
@@ -70,20 +68,20 @@ public class CompanySettingsService {
         var current = settings.findByCompanyIdForUpdate(companyId);
 
         if (current.isEmpty()) {
-            if (command.expectedVersion() != 0) throw conflict();
+            if (command.expectedVersion() != 0) throw CompanySettingsErrors.conflict();
             CompanySettings created;
             try {
                 // Immediate flush: if another transaction created it at the same time, the primary key detects it here (409).
                 created = settings.saveAndFlush(CompanySettings.create(companyId, command.values(), actorId));
             } catch (DataIntegrityViolationException e) {
-                throw conflict();
+                throw CompanySettingsErrors.conflict();
             }
             audited(created, actorId);
             return view(created);
         }
 
         var existing = current.get();
-        if (existing.getVersion() != command.expectedVersion()) throw conflict();
+        if (existing.getVersion() != command.expectedVersion()) throw CompanySettingsErrors.conflict();
         if (existing.toValues().equals(command.values())) {
             return view(existing);
         }
@@ -157,9 +155,5 @@ public class CompanySettingsService {
 
     private static CompanySettingsView view(CompanySettings s) {
         return new CompanySettingsView(s.getCompanyId(), s.getVersion(), s.toValues(), s.getUpdatedAt(), s.getUpdatedBy());
-    }
-
-    private static ServiceException conflict() {
-        return new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
     }
 }

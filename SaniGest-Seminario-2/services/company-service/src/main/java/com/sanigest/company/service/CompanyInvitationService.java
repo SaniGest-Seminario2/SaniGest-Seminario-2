@@ -10,6 +10,7 @@ import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.AuditAction;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.exceptions.InvitationErrors;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.dtos.CurrentUserIdentity;
@@ -47,10 +48,6 @@ import com.sanigest.company.utils.EmailNormalizer;
  */
 @Service
 public class CompanyInvitationService {
-
-    static final String PENDING_EXISTS = "There is already a pending invitation for this email in the company";
-    static final String CONCURRENT_CHANGE = "The invitation was changed by another operation";
-    static final String SELF_INVITATION = "selfInvitation";
 
     private static final Logger log = LoggerFactory.getLogger(CompanyInvitationService.class);
 
@@ -109,7 +106,7 @@ public class CompanyInvitationService {
         delegationPolicy.requireDelegableRole(access.role(), role);
 
         if (email.equals(EmailNormalizer.canonical(currentUser.email()))) {
-            throw invalid(SELF_INVITATION);
+            throw invalid(InvitationErrors.SELF_INVITATION);
         }
 
         Company company = companies.findById(access.companyId())
@@ -136,7 +133,7 @@ public class CompanyInvitationService {
     /** Valid pending one → conflict. Expired pending one → EXPIRED, written before the new INSERT. */
     private void expireOrReject(CompanyInvitation pending, Instant now) {
         if (!pending.isExpired(now)) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, PENDING_EXISTS);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.PENDING_EXISTS);
         }
         pending.markExpired(now);
         try {
@@ -145,7 +142,7 @@ public class CompanyInvitationService {
             invitations.saveAndFlush(pending);
         } catch (OptimisticLockingFailureException e) {
             // Another transaction modified the same invitation (e.g. another concurrent creation that already expired it).
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.CONCURRENT_CHANGE);
         }
     }
 
@@ -159,7 +156,7 @@ public class CompanyInvitationService {
         } catch (DataIntegrityViolationException e) {
             if (violates(e, CompanyInvitation.PENDING_EMAIL_UNIQUE_INDEX)) {
                 // Another concurrent request created the pending invitation between the check and the INSERT.
-                throw new ServiceException(ErrorCode.ALREADY_EXISTS, PENDING_EXISTS);
+                throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.PENDING_EXISTS);
             }
             throw e;
         }

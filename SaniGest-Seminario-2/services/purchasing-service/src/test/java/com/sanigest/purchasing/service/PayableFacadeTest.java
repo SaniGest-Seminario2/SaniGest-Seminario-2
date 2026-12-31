@@ -16,6 +16,7 @@ import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
 
 import java.math.BigDecimal;
 import java.time.Clock;

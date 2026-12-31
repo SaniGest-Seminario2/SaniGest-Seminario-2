@@ -7,8 +7,8 @@ import com.sanigest.billing.dtos.CreateCreditNoteCommand;
 import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.entity.ElectronicInvoice;
 import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.exceptions.CreditNoteErrors;
 import com.sanigest.billing.policy.CreditNotePolicy;
-import com.sanigest.billing.service.CreditNoteService;
 import com.sanigest.contract.billing.v1.CreateCreditNoteRequest;
 import com.sanigest.contract.billing.v1.CreditNoteLine;
 import com.sanigest.errors.CommonErrors;
@@ -58,7 +58,7 @@ public class CreditNoteGrpcMapper {
 
     public UUID toCreditNoteId(String value) {
         UUID id = canonicalUuid(value);
-        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, CreditNoteService.NOT_FOUND);
+        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, CreditNoteErrors.NOT_FOUND);
         return id;
     }
 

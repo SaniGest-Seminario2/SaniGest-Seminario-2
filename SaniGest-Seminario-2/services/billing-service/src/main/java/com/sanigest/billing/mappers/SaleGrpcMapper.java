@@ -16,7 +16,7 @@ import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.PaymentStatus;
 import com.sanigest.billing.enums.SaleSort;
-import com.sanigest.billing.service.SaleService;
+import com.sanigest.billing.exceptions.SaleErrors;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
 import com.sanigest.contract.billing.v1.InvoiceReceiptType;
@@ -78,7 +78,7 @@ public class SaleGrpcMapper {
     public UUID toInvoiceId(String value) {
         var errors = new ValidationErrors();
         UUID id = value == null || value.isBlank() ? null : uuid(value, "invoiceId", errors);
-        if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, SaleService.NOT_FOUND);
+        if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, SaleErrors.NOT_FOUND);
         return id;
     }
 

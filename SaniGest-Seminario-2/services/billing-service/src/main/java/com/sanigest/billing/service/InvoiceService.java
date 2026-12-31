@@ -17,6 +17,8 @@ import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.InvoiceLine;
 import com.sanigest.billing.entity.Quote;
 import com.sanigest.billing.entity.RecurringInvoice;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.InvoiceErrors;
 import com.sanigest.billing.messaging.InvoiceMailOutbox;
 import com.sanigest.billing.messaging.InvoiceStockOutbox;
 import com.sanigest.billing.messaging.SaleRecordedOutbox;
@@ -66,15 +68,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class InvoiceService {
 
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The invoice does not exist in the company";
-    static final String VERSION_CONFLICT = "The invoice was changed by another user";
-    static final String ALREADY_ISSUED = "The invoice is already issued and cannot be edited";
-
-    static final String NOT_REJECTED = "Only an electronic invoice rejected by the DGII can be resent";
     private static final BigDecimal BUYER_REQUIRED_FROM = new BigDecimal("250000");
-    static final String BUYER_REQUIRED =
-        "customerId: buyerRequired";
 
     private final InvoiceRepository repository;
     private final InvoiceNumberSequence numbers;
@@ -209,7 +203,7 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public Invoice get(long companyId, UUID invoiceId) {
         return loaded(repository.findByCompanyIdAndId(companyId, invoiceId).filter(i -> !i.isOpeningBalance())
-            .orElseThrow(InvoiceService::notFound));
+            .orElseThrow(InvoiceErrors::notFound));
     }
 
     /**
@@ -221,12 +215,12 @@ public class InvoiceService {
             UUID actorId, InvoiceMailing mailing) {
         var session = sessionForCash(command.values(), actorId);
         var invoice = repository.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId())
-            .orElseThrow(InvoiceService::notFound);
+            .orElseThrow(InvoiceErrors::notFound);
         if (invoice.getVersion() != command.expectedVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvoiceErrors.VERSION_CONFLICT);
         }
         if (invoice.getStatus() != InvoiceStatus.DRAFT) {
-            throw alreadyIssued();
+            throw InvoiceErrors.alreadyIssued();
         }
         var values = command.values();
         requireActiveAccount(values);
@@ -248,10 +242,10 @@ public class InvoiceService {
      */
     @Transactional
     public Invoice resend(long companyId, UUID invoiceId, InvoiceCustomer customer) {
-        var invoice = repository.findByCompanyIdAndIdForUpdate(companyId, invoiceId).orElseThrow(InvoiceService::notFound);
+        var invoice = repository.findByCompanyIdAndIdForUpdate(companyId, invoiceId).orElseThrow(InvoiceErrors::notFound);
         var electronic = electronicRepository.findForUpdate(invoiceId)
             .filter(e -> e.getStatus() == ElectronicStatus.REJECTED)
-            .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_REJECTED));
+            .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, InvoiceErrors.NOT_REJECTED));
         String rejected = invoice.getNcf();
         var ncf = ncfs.next(companyId, invoice.getReceiptType(), true, invoice.getIssueDate());
         invoice.replaceRejectedNcf(ncf.value(), customer);
@@ -289,10 +283,6 @@ public class InvoiceService {
         }
     }
 
-    static ServiceException alreadyIssued() {
-        return new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ISSUED);
-    }
-
     /** In a draft too: the chosen account must exist in the company. */
     private void requireActiveAccount(InvoiceCommand values) {
         var accountId = values.cashPayment().accountId();
@@ -326,7 +316,7 @@ public class InvoiceService {
     private static void requireBuyerIfLarge(Invoice invoice) {
         if (invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getCustomerTaxId() == null
                 && invoice.getTotal().compareTo(BUYER_REQUIRED_FROM) >= 0) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, BUYER_REQUIRED);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, InvoiceErrors.BUYER_REQUIRED);
         }
     }
 
@@ -334,9 +324,5 @@ public class InvoiceService {
     private static Invoice loaded(Invoice invoice) {
         invoice.getLines().size();
         return invoice;
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

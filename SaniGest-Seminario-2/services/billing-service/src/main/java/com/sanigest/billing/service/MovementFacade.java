@@ -17,6 +17,8 @@ import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.entity.MovementSupport;
 import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.MovementErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -40,7 +42,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class MovementFacade {
 
-    static final String DUPLICATE_SUBMISSION = "The movement is already being recorded";
     private static final String READ = BillingPermission.FINANCE_READ.name();
     private static final String EXPORT = BillingPermission.REPORTS_EXPORT.name();
     private static final String MANAGE = BillingPermission.FINANCE_MANAGE.name();
@@ -119,7 +120,7 @@ public class MovementFacade {
             return service.register(command, actor.userId(), author(actor), calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, MovementErrors.DUPLICATE_SUBMISSION));
         }
     }
 

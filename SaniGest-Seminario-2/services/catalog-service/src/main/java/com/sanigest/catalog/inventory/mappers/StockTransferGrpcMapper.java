@@ -10,7 +10,7 @@ import com.sanigest.catalog.inventory.dtos.StockTransfer;
 import com.sanigest.catalog.inventory.dtos.StockTransferAction;
 import com.sanigest.catalog.inventory.dtos.StockTransferQuery;
 import com.sanigest.catalog.inventory.enums.StockTransferStatus;
-import com.sanigest.catalog.inventory.service.StockTransferService;
+import com.sanigest.catalog.inventory.exceptions.StockTransferErrors;
 import com.sanigest.contract.catalog.v1.ListStockTransfersRequest;
 import com.sanigest.contract.catalog.v1.ListStockTransfersResponse;
 import com.sanigest.contract.catalog.v1.PageInfo;
@@ -50,7 +50,7 @@ public class StockTransferGrpcMapper {
     public UUID toId(String value) {
         UUID id = parseUuid(value);
         if (id == null) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, StockTransferService.NOT_FOUND);
+            throw new ServiceException(ErrorCode.NOT_FOUND, StockTransferErrors.NOT_FOUND);
         }
         return id;
     }

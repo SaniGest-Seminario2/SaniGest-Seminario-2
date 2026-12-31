@@ -14,6 +14,7 @@ import com.sanigest.catalog.enums.ProductSort;
 import com.sanigest.catalog.enums.ProductStatus;
 import com.sanigest.catalog.enums.ProductType;
 import com.sanigest.catalog.enums.StockStatus;
+import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.support.StockChecks;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -180,7 +181,7 @@ class ProductServiceIntegrationTest {
     @Test
     void skuIsUniquePerCompanyIgnoringCase() {
         service.create(untracked(10, "A", "abc-1"), ACTOR);
-        assertConflict(ProductService.DUPLICATE_SKU, () -> service.create(untracked(10, "B", "ABC-1"), ACTOR));
+        assertConflict(ProductErrors.DUPLICATE_SKU, () -> service.create(untracked(10, "B", "ABC-1"), ACTOR));
         assertDoesNotThrow(() -> service.create(untracked(20, "B", "ABC-1"), ACTOR));
     }
 
@@ -193,7 +194,7 @@ class ProductServiceIntegrationTest {
                 service.create(untracked(10, "A", "ABC-1"), ACTOR);
                 return true;
             } catch (ServiceException e) {
-                assertEquals(ProductService.DUPLICATE_SKU, e.getMessage());
+                assertEquals(ProductErrors.DUPLICATE_SKU, e.getMessage());
                 return false;
             }
         };
@@ -331,9 +332,9 @@ class ProductServiceIntegrationTest {
     void staleVersionDuplicateSkuAndOtherCompanyAreRejected() {
         service.create(untracked(10, "A", "A"), ACTOR);
         var b = service.create(untracked(10, "B", "B"), ACTOR);
-        assertConflict(ProductService.DUPLICATE_SKU, () -> service.update(update(b, 0, untracked(10, "B", "a"))));
+        assertConflict(ProductErrors.DUPLICATE_SKU, () -> service.update(update(b, 0, untracked(10, "B", "a"))));
         service.update(update(b, 0, untracked(10, "B2", "B")));
-        assertConflict(ProductService.VERSION_CONFLICT, () -> service.update(update(b, 0, untracked(10, "B3", "B"))));
+        assertConflict(ProductErrors.VERSION_CONFLICT, () -> service.update(update(b, 0, untracked(10, "B3", "B"))));
 
         for (Executable action : List.<Executable>of(() -> service.get(20, b.getId()),
                 () -> service.update(update(b, 1, untracked(20, "B", "B"))), () -> service.get(10, UUID.randomUUID()))) {

@@ -8,6 +8,8 @@ import com.sanigest.billing.config.ElectronicInvoicing;
 import com.sanigest.billing.dtos.CreateCreditNoteCommand;
 import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.enums.BillingPermission;
+import com.sanigest.billing.exceptions.CreditNoteErrors;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -25,8 +27,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class CreditNoteFacade {
-
-    static final String DUPLICATE_SUBMISSION = "The credit note is already being recorded";
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -59,7 +59,7 @@ public class CreditNoteFacade {
             return service.create(command, issuer, actor.userId(), author, calendar.today());
         } catch (DuplicateIdempotencyKeyException e) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
-                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SUBMISSION));
+                .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CreditNoteErrors.DUPLICATE_SUBMISSION));
         }
     }
 

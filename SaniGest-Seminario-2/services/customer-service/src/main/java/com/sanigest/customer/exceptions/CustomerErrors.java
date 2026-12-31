@@ -1,0 +1,19 @@
+package com.sanigest.customer.exceptions;
+
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+
+/** Errors of the customer: a single text per situation, for whoever raises or maps them. */
+public final class CustomerErrors {
+
+    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
+    public static final String NOT_FOUND = "customerNotFound";
+    public static final String DUPLICATE_TAX_ID = "There is already a customer with that document in the company";
+    public static final String VERSION_CONFLICT = "The customer was changed by another user";
+
+    private CustomerErrors() {}
+
+    public static ServiceException notFound() {
+        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
+    }
+}

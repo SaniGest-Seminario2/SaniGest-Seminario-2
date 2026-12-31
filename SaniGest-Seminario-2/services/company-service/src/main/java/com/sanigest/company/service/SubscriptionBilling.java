@@ -7,6 +7,7 @@ import com.sanigest.company.dtos.RenewalCharge;
 import com.sanigest.company.dtos.SubscriptionView;
 import com.sanigest.company.entity.SubscriptionCheckout;
 import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.exceptions.SubscriptionErrors;
 import com.sanigest.company.payment.PaymentGateway;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -25,7 +26,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class SubscriptionBilling {
 
-    static final String NO_GATEWAY = "Card payments are not available";
     private static final int BATCH = 50;
     private static final Logger log = LoggerFactory.getLogger(SubscriptionBilling.class);
 
@@ -103,7 +103,7 @@ public class SubscriptionBilling {
 
     private PaymentGateway requireGateway() {
         if (gateway == null) {
-            throw new ServiceException(ErrorCode.UNAVAILABLE, NO_GATEWAY);
+            throw new ServiceException(ErrorCode.UNAVAILABLE, SubscriptionErrors.NO_GATEWAY);
         }
         return gateway;
     }

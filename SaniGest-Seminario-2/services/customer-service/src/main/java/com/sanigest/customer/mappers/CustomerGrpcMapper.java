@@ -18,7 +18,7 @@ import com.sanigest.customer.dtos.CustomerQuery;
 import com.sanigest.customer.dtos.ImportResult;
 import com.sanigest.customer.dtos.UpdateCustomerCommand;
 import com.sanigest.customer.enums.CustomerSort;
-import com.sanigest.customer.service.CustomerService;
+import com.sanigest.customer.exceptions.CustomerErrors;
 import com.sanigest.errors.CommonErrors;
 import com.sanigest.customer.dtos.CreateCustomerCommand;
 import com.sanigest.customer.entity.Customer;
@@ -170,7 +170,7 @@ public class CustomerGrpcMapper {
         } catch (IllegalArgumentException | NullPointerException ignored) {
             // invalid
         }
-        throw new ServiceException(ErrorCode.NOT_FOUND, CustomerService.NOT_FOUND);
+        throw new ServiceException(ErrorCode.NOT_FOUND, CustomerErrors.NOT_FOUND);
     }
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */

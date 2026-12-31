@@ -8,6 +8,7 @@ import static com.tngtech.archunit.core.domain.JavaClass.Predicates.simpleName;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.codeUnits;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
@@ -63,6 +64,27 @@ public final class ArchitectureRules {
                 "dtos", "enums", "entity").map(layer -> base + ".." + layer + "..").toArray(String[]::new))
             .should().dependOnClassesThat().resideInAPackage(base + "..repository..")
             .because("the use case belongs to a service, which opens the transaction and applies the rules")
+            .allowEmptyShould(true);
+    }
+
+    /** The errors and the data that both sides share go in {@code exceptions} and {@code dtos}. */
+    public static ArchRule innerLayersDoNotUseServices(String base) {
+        return noClasses().that().resideInAnyPackage(Stream.of("mappers", "repository", "policy", "entity", "dtos", "enums",
+                "exceptions", "utils").map(layer -> base + ".." + layer + "..").toArray(String[]::new))
+            .should().dependOnClassesThat().resideInAnyPackage(base + "..service..", base + "..services..")
+            .because("a service uses these layers, not the other way around")
+            .allowEmptyShould(true);
+    }
+
+    /**
+     * The compiler copies the value of a constant, so {@link #innerLayersDoNotUseServices} does not see who uses it: none
+     * is offered.
+     */
+    public static ArchRule serviceMessagesAreInExceptions(String base) {
+        return noFields().that().areDeclaredInClassesThat().resideInAnyPackage(base + "..service..", base + "..services..")
+            .and().haveRawType(String.class).and().areStatic()
+            .should().bePublic()
+            .because("a text that another layer needs goes in 'exceptions' if it is an error, or in 'enums'")
             .allowEmptyShould(true);
     }
 

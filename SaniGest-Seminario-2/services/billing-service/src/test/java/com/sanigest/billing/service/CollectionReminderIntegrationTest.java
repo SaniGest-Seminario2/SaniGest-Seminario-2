@@ -11,6 +11,7 @@ import com.sanigest.billing.dtos.OpeningReceivable;
 import com.sanigest.billing.dtos.RegisterPaymentCommand;
 import com.sanigest.billing.dtos.SentReminder;
 import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.exceptions.CollectionReminderErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.billing.support.Invoices;
@@ -98,7 +99,7 @@ class CollectionReminderIntegrationTest {
         assertNull(receivables.get(10, id, true, TODAY).lastReminderOn());
 
         assertEquals(new SentReminder("compras@duarte.example", 1, new BigDecimal("1180.00"), TODAY), send(id, false, TODAY));
-        assertEquals(CollectionReminderService.ALREADY_SENT, rejected(ErrorCode.INVALID_ARGUMENT, () -> send(id, true, TODAY)));
+        assertEquals(CollectionReminderErrors.ALREADY_SENT, rejected(ErrorCode.INVALID_ARGUMENT, () -> send(id, true, TODAY)));
         send(id, false, TODAY.plusDays(1));
 
         assertEquals(TODAY.plusDays(1), receivables.get(10, id, true, TODAY).lastReminderOn());
@@ -169,7 +170,7 @@ class CollectionReminderIntegrationTest {
         receivables.register(new RegisterPaymentCommand(10, id, new BigDecimal("100.00"), TODAY, PaymentMethod.TRANSFER,
             Invoices.account(10), "TRX-1", null, repository.findById(id).orElseThrow().getVersion(), UUID.randomUUID(),
             new BigDecimal("0"), new BigDecimal("0")), ACTOR, "Ana", TODAY, "REC-");
-        assertEquals(CollectionReminderService.NO_BALANCE, rejected(ErrorCode.INVALID_ARGUMENT, () -> send(id, false, TODAY)));
+        assertEquals(CollectionReminderErrors.NO_BALANCE, rejected(ErrorCode.INVALID_ARGUMENT, () -> send(id, false, TODAY)));
         assertTrue(events().isEmpty());
     }
 

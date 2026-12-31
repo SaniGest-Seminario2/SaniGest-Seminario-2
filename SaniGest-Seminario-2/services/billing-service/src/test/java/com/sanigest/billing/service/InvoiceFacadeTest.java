@@ -24,6 +24,9 @@ import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.InvoiceErrors;
+import com.sanigest.billing.exceptions.SaleReferenceErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -168,7 +171,7 @@ class InvoiceFacadeTest {
         when(senders.get(10, TOKEN)).thenReturn(
             new InvoiceSender("Ferretería Central", null, false, null, null, false, null, java.util.Set.of("B02", "B15"), null));
 
-        assertEquals("receiptType: " + InvoiceFacade.RECEIPT_NOT_ENABLED, invalid(InvoiceReceiptType.CREDITO_FISCAL).getMessage());
+        assertEquals("receiptType: " + InvoiceErrors.RECEIPT_NOT_ENABLED, invalid(InvoiceReceiptType.CREDITO_FISCAL).getMessage());
         facade.create(create(InvoiceReceiptType.GUBERNAMENTAL), TOKEN);
         facade.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
             PaymentCondition.CASH), KEY), TOKEN);
@@ -273,7 +276,7 @@ class InvoiceFacadeTest {
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.of(WITHOUT_TAX_ID));
 
         var e = invalid(InvoiceReceiptType.CREDITO_FISCAL);
-        assertEquals("receiptType: " + InvoiceFacade.TAX_ID_REQUIRED, e.getMessage());
+        assertEquals("receiptType: " + InvoiceErrors.TAX_ID_REQUIRED, e.getMessage());
     }
 
     @Test
@@ -287,12 +290,12 @@ class InvoiceFacadeTest {
     @Test
     void rejectsAMissingOrInactiveCustomer() {
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.empty());
-        assertEquals("customerId: " + SaleReferences.CUSTOMER_NOT_FOUND,
+        assertEquals("customerId: " + SaleReferenceErrors.CUSTOMER_NOT_FOUND,
             invalid(InvoiceReceiptType.CONSUMIDOR_FINAL).getMessage());
 
         when(customers.find(10, CUSTOMER, TOKEN))
             .thenReturn(Optional.of(new InvoiceCustomer(CUSTOMER, "Inactivo", null, false)));
-        assertEquals("customerId: " + SaleReferences.CUSTOMER_INACTIVE,
+        assertEquals("customerId: " + SaleReferenceErrors.CUSTOMER_INACTIVE,
             invalid(InvoiceReceiptType.CONSUMIDOR_FINAL).getMessage());
     }
 
@@ -303,8 +306,8 @@ class InvoiceFacadeTest {
             .thenReturn(Optional.of(new CatalogItem("Viejo", ProductType.SERVICE, false)));
 
         var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertTrue(e.getMessage().contains("lines[0].productId: " + SaleReferences.PRODUCT_NOT_FOUND), e.getMessage());
-        assertTrue(e.getMessage().contains("lines[1].productId: " + SaleReferences.PRODUCT_INACTIVE), e.getMessage());
+        assertTrue(e.getMessage().contains("lines[0].productId: " + SaleReferenceErrors.PRODUCT_NOT_FOUND), e.getMessage());
+        assertTrue(e.getMessage().contains("lines[1].productId: " + SaleReferenceErrors.PRODUCT_INACTIVE), e.getMessage());
     }
 
     // === Stock when issuing ===
@@ -315,7 +318,7 @@ class InvoiceFacadeTest {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("1.5")));
 
         var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK.formatted("1.5"), e.getMessage());
+        assertEquals("lines[0].quantity: " + InvoiceErrors.INSUFFICIENT_STOCK.formatted("1.5"), e.getMessage());
     }
 
     @Test
@@ -323,7 +326,7 @@ class InvoiceFacadeTest {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("0")));
 
         var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK.formatted("0"), e.getMessage());
+        assertEquals("lines[0].quantity: " + InvoiceErrors.INSUFFICIENT_STOCK.formatted("0"), e.getMessage());
     }
 
     @Test
@@ -385,7 +388,7 @@ class InvoiceFacadeTest {
             .thenReturn(List.of(new StockShortage(PRODUCT, null, new java.math.BigDecimal("1.0000"), false)));
 
         var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK.formatted("1"), e.getMessage());
+        assertEquals("lines[0].quantity: " + InvoiceErrors.INSUFFICIENT_STOCK.formatted("1"), e.getMessage());
     }
 
     /** Two lines of a lot, one of another, and one that leaves it to the catalog. */

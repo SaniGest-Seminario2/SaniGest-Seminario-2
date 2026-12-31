@@ -9,6 +9,8 @@ import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.entity.ReconciledMovement;
 import com.sanigest.billing.entity.StatementLine;
 import com.sanigest.billing.enums.MoneyAccountType;
+import com.sanigest.billing.exceptions.MoneyAccountErrors;
+import com.sanigest.billing.exceptions.ReconciliationErrors;
 import com.sanigest.billing.policy.InvoiceCalculator;
 import com.sanigest.billing.policy.MovementTexts;
 import com.sanigest.billing.policy.ReconciliationMatcher;
@@ -45,12 +47,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ReconciliationService {
 
-    /** Same message if it does not exist, if it belongs to another account or if the id is not a UUID. */
-    public static final String LINE_NOT_FOUND = "The bank statement line does not exist";
-    static final String CASH_ACCOUNT = "account: cashAccountStatement";
-    static final String ALREADY_RECONCILED = "The line or the movement is already reconciled";
-    static final String UNKNOWN_MOVEMENT = "movementIds: reconciliationUnknownMovement";
-    static final String DIFFERENT_TOTAL = "movementIds: reconciliationDifferentTotal";
     private static final BigDecimal ZERO = InvoiceCalculator.ZERO;
 
     private final StatementLineRepository lines;
@@ -126,13 +122,13 @@ public class ReconciliationService {
         lock(accountId);
         var line = line(companyId, accountId, lineId);
         if (line.isReconciled() || reconciled.existsByAccountIdAndMovementIdIn(accountId, movementIds)) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_RECONCILED);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReconciliationErrors.ALREADY_RECONCILED);
         }
         var chosen = lockedMovements(companyId, movementIds).stream()
             .filter(m -> !m.isVoided() && m.touches(accountId)).toList();
-        if (chosen.size() != movementIds.size()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, UNKNOWN_MOVEMENT);
+        if (chosen.size() != movementIds.size()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.UNKNOWN_MOVEMENT);
         var total = chosen.stream().map(m -> m.amountIn(accountId)).reduce(ZERO, BigDecimal::add);
-        if (total.compareTo(line.getAmount()) != 0) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, DIFFERENT_TOTAL);
+        if (total.compareTo(line.getAmount()) != 0) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.DIFFERENT_TOTAL);
         save(accountId, line, chosen, actorName);
         return new Reconciliation.Line(line, chosen, null);
     }
@@ -216,19 +212,15 @@ public class ReconciliationService {
     }
 
     private StatementLine line(long companyId, UUID accountId, UUID lineId) {
-        return lines.findByCompanyIdAndAccountIdAndId(companyId, accountId, lineId).orElseThrow(ReconciliationService::lineNotFound);
+        return lines.findByCompanyIdAndAccountIdAndId(companyId, accountId, lineId).orElseThrow(ReconciliationErrors::lineNotFound);
     }
 
     private void requireAccount(long companyId, UUID accountId) {
-        var account = accounts.findByCompanyIdAndId(companyId, accountId).orElseThrow(MoneyAccountService::notFound);
-        if (account.getType() == MoneyAccountType.CASH) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, CASH_ACCOUNT);
+        var account = accounts.findByCompanyIdAndId(companyId, accountId).orElseThrow(MoneyAccountErrors::notFound);
+        if (account.getType() == MoneyAccountType.CASH) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.CASH_ACCOUNT);
     }
 
     private void lock(UUID accountId) {
         lines.lock("reconciliation-" + accountId);
-    }
-
-    public static ServiceException lineNotFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, LINE_NOT_FOUND);
     }
 }

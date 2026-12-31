@@ -20,6 +20,7 @@ import com.sanigest.purchasing.enums.PurchaseStatus;
 import com.sanigest.purchasing.enums.PurchaseType;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 import com.sanigest.purchasing.enums.SupplierSort;
+import com.sanigest.purchasing.exceptions.PayableErrors;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
@@ -151,7 +152,7 @@ class PayableServiceIntegrationTest {
         var stale = assertThrows(ServiceException.class, () -> service.register(
             pay(purchase, purchase.getVersion() + 1, "10.00", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY));
         assertEquals(ErrorCode.ALREADY_EXISTS, stale.getCode());
-        assertEquals(PayableService.VERSION_CONFLICT, stale.getMessage());
+        assertEquals(PayableErrors.VERSION_CONFLICT, stale.getMessage());
 
         var tooMuch = assertThrows(ServiceException.class, () -> service.register(
             pay(purchase, purchase.getVersion(), "212.41", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY));
@@ -172,7 +173,7 @@ class PayableServiceIntegrationTest {
             "Ana", TODAY);
         var again = assertThrows(ServiceException.class, () -> service.register(
             pay(purchase, paid.purchase().getVersion(), "1.00", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY));
-        assertEquals(PayableService.ALREADY_PAID, again.getMessage());
+        assertEquals(PayableErrors.ALREADY_PAID, again.getMessage());
     }
 
     @Test

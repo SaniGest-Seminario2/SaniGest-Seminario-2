@@ -30,6 +30,7 @@ import com.sanigest.company.dtos.SubscriptionView;
 import com.sanigest.company.entity.SubscriptionCheckout;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.exceptions.CompanyErrors;
 import com.sanigest.company.metrics.CompanyOperationMetrics;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -65,8 +66,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class CompanyManagementFacade {
 
     private static final Logger log = LoggerFactory.getLogger(CompanyManagementFacade.class);
-
-    static final String CONCURRENT_CHANGE = "The operation collided with another change";
 
     private final CurrentUserResolver currentUser;
     private final CompanyQueryService queries;
@@ -335,7 +334,7 @@ public class CompanyManagementFacade {
         } catch (PessimisticLockingFailureException e) {
             // It includes CannotAcquireLockException (PostgreSQL deadlock or lock_timeout).
             metrics.failed(operation, ErrorCode.ALREADY_EXISTS, Duration.ofNanos(System.nanoTime() - started));
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CompanyErrors.CONCURRENT_CHANGE);
         } catch (RuntimeException e) {
             metrics.failed(operation, ErrorCode.INTERNAL, Duration.ofNanos(System.nanoTime() - started));
             throw e;

@@ -41,9 +41,10 @@ import com.sanigest.purchasing.entity.PurchaseReceptionLine;
 import com.sanigest.purchasing.entity.PurchaseTaxes;
 import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.enums.SupplierNoteKind;
+import com.sanigest.purchasing.exceptions.PurchaseErrors;
+import com.sanigest.purchasing.exceptions.ReceptionErrors;
 import com.sanigest.purchasing.policy.ReceptionPolicy;
 import com.sanigest.purchasing.policy.SupplierNotePolicy;
-import com.sanigest.purchasing.service.ReceptionService;
 import com.sanigest.purchasing.dtos.PurchaseLineCommand;
 import com.sanigest.purchasing.dtos.PurchasePage;
 import com.sanigest.purchasing.dtos.PurchaseQuery;
@@ -64,7 +65,6 @@ import com.sanigest.purchasing.enums.ReceptionStatus;
 import com.sanigest.purchasing.enums.SupplierPaymentMethod;
 import com.sanigest.purchasing.enums.WithholdingConcept;
 import com.sanigest.purchasing.policy.PurchasePolicy;
-import com.sanigest.purchasing.service.PurchaseService;
 import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
 
@@ -131,7 +131,7 @@ public class PurchaseGrpcMapper {
      */
     public UUID toPurchaseId(String value) {
         UUID id = canonicalUuid(value);
-        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, PurchaseService.NOT_FOUND);
+        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, PurchaseErrors.NOT_FOUND);
         return id;
     }
 
@@ -407,7 +407,7 @@ public class PurchaseGrpcMapper {
 
     public UUID toReceivablePurchaseId(String value) {
         UUID id = canonicalUuid(value);
-        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, ReceptionService.NOT_FOUND);
+        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, ReceptionErrors.NOT_FOUND);
         return id;
     }
 

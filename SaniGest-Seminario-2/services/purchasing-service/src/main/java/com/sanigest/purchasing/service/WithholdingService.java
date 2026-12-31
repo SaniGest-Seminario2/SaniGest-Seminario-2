@@ -10,6 +10,7 @@ import com.sanigest.purchasing.entity.SupplierPayment;
 import com.sanigest.purchasing.entity.Withholding;
 import com.sanigest.purchasing.enums.SupplierNoteKind;
 import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.exceptions.WithholdingErrors;
 import com.sanigest.purchasing.repository.SupplierNoteRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
@@ -35,12 +36,6 @@ public class WithholdingService {
     /** Norma General 02-2026: since it was issued, what 02-05 says is not withheld from a company that invoiced with an e-CF. */
     static final LocalDate ELECTRONIC_EXEMPTION = LocalDate.of(2026, 9, 16);
     private static final int COMPANY_TAX_ID_LENGTH = 9;
-
-    static final String OVER_SERVICES = "withholdingServicesLeft(amount=%s)";
-    static final String OVER_ITBIS = "withholdingItbisLeft(amount=%s)";
-    static final String ONE_ISR_CONCEPT = "withholdingOneConcept";
-    static final String ELECTRONIC = "withholdingElectronic";
-    static final String NO_RATE = "withholdingNoRate";
 
     private final WithholdingRates rates;
     private final SupplierRepository suppliers;
@@ -88,18 +83,18 @@ public class WithholdingService {
         var left = withholdable(purchase);
         if (command.isrConcept() != null) {
             if (left.isrConcept() != null && left.isrConcept() != command.isrConcept()) {
-                errors.reject("withholding.isrConcept", ONE_ISR_CONCEPT);
+                errors.reject("withholding.isrConcept", WithholdingErrors.ONE_ISR_CONCEPT);
             }
-            within(command.isrBase(), left.isrBase(), "withholding.isrBase", OVER_SERVICES, errors);
+            within(command.isrBase(), left.isrBase(), "withholding.isrBase", WithholdingErrors.OVER_SERVICES, errors);
             var rate = rate(command.isrConcept(), paidOn, "withholding.isrConcept", errors);
             result.withholdIsr(command.isrConcept(), rate, command.isrBase());
         }
         if (command.itbisConcept() != null) {
             if (command.itbisConcept().isExemptWithElectronicInvoice() && electronicCompany(purchase, left)
                     && !paidOn.isBefore(ELECTRONIC_EXEMPTION)) {
-                errors.reject("withholding.itbisConcept", ELECTRONIC);
+                errors.reject("withholding.itbisConcept", WithholdingErrors.ELECTRONIC);
             }
-            within(command.itbisBase(), left.itbisBase(), "withholding.itbisBase", OVER_ITBIS, errors);
+            within(command.itbisBase(), left.itbisBase(), "withholding.itbisBase", WithholdingErrors.OVER_ITBIS, errors);
             var rate = rate(command.itbisConcept(), paidOn, "withholding.itbisConcept", errors);
             result.withholdItbis(command.itbisConcept(), rate, command.itbisBase());
         }
@@ -113,7 +108,7 @@ public class WithholdingService {
 
     private BigDecimal rate(WithholdingConcept concept, LocalDate date, String field, ValidationErrors errors) {
         var rate = rates.on(concept, date);
-        if (rate.isEmpty()) errors.reject(field, NO_RATE);
+        if (rate.isEmpty()) errors.reject(field, WithholdingErrors.NO_RATE);
         return rate.map(WithholdingRate::rate).orElse(BigDecimal.ZERO);
     }
 

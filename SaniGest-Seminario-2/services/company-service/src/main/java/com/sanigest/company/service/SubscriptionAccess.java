@@ -5,6 +5,7 @@ import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.InvitationStatus;
 import com.sanigest.company.enums.MembershipStatus;
 import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.exceptions.SubscriptionErrors;
 import com.sanigest.company.payment.PaymentGateway;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyMembershipRepository;
@@ -28,8 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 public class SubscriptionAccess {
-
-    private static final String FULL = "seatsFull(max=%d)";
 
     private final CompanySubscriptionRepository subscriptions;
     private final CompanyRepository companies;
@@ -92,7 +91,7 @@ public class SubscriptionAccess {
     /** Requires a free seat to activate a member who was already invited or who was suspended. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireSeatToActivate(Long companyId, CompanyRole role) {
-        requireSeat(companyId, role, false, FULL);
+        requireSeat(companyId, role, false, SubscriptionErrors.SEATS_FULL);
     }
 
     /** An accountant who moves to another role starts taking up a seat if they were the one who did not count. */
@@ -103,7 +102,7 @@ public class SubscriptionAccess {
         if (plan == null) return;
         companies.findByIdForUpdate(companyId);
         var now = seats(companyId, false);
-        requireFits(now, new Seats(now.users(), now.accountants() - 1), plan, FULL);
+        requireFits(now, new Seats(now.users(), now.accountants() - 1), plan, SubscriptionErrors.SEATS_FULL);
     }
 
     private void requireSeat(Long companyId, CompanyRole role, boolean countInvitations, String message) {

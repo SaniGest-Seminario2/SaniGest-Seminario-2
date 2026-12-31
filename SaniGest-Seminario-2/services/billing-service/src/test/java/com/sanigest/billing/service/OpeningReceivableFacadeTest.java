@@ -10,6 +10,7 @@ import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.InvoiceCustomer;
 import com.sanigest.billing.dtos.OpeningReceivable;
+import com.sanigest.billing.exceptions.OpeningReceivableErrors;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -80,8 +81,8 @@ class OpeningReceivableFacadeTest {
     void aCustomerThatIsMissingOrAmbiguousIsReportedInItsRow() {
         when(customers.findAll(anyLong(), any(), any(), any())).thenReturn(List.of(ANA, customer("ANA PÉREZ", "00113918205")));
 
-        assertEquals("rows[0].customerTaxId: " + OpeningReceivableFacade.UNKNOWN_TAX_ID + "; rows[1].customerName: "
-            + OpeningReceivableFacade.AMBIGUOUS_NAME + "; rows[2].customerName: " + OpeningReceivableFacade.UNKNOWN_NAME,
+        assertEquals("rows[0].customerTaxId: " + OpeningReceivableErrors.UNKNOWN_TAX_ID + "; rows[1].customerName: "
+            + OpeningReceivableErrors.AMBIGUOUS_NAME + "; rows[2].customerName: " + OpeningReceivableErrors.UNKNOWN_NAME,
             rejected(row("131000001", null), row(null, "Ana Pérez"), row(null, "Nadie")));
     }
 

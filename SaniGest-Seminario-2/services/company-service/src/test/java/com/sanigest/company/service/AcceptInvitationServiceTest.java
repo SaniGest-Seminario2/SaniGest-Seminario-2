@@ -12,6 +12,7 @@ import com.sanigest.company.entity.CompanyInvitation;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.exceptions.InvitationErrors;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.security.InvitationTokenGenerator;
@@ -110,7 +111,7 @@ class AcceptInvitationServiceTest {
 
         var e = assertCode(ErrorCode.PERMISSION_DENIED, () -> service.acceptInvitation(command(null), IDENTITY));
 
-        assertEquals(AcceptInvitationService.INVALID_INVITATION, e.getMessage());
+        assertEquals(InvitationErrors.INVALID_INVITATION, e.getMessage());
         assertEquals(InvitationStatus.PENDING, invitation.getStatus());
         verify(memberships, never()).saveAndFlush(any());
     }
@@ -159,7 +160,7 @@ class AcceptInvitationServiceTest {
         when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.of(active));
 
         var e = assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
-        assertEquals(AcceptInvitationService.ALREADY_MEMBER, e.getMessage());
+        assertEquals(InvitationErrors.ALREADY_MEMBER, e.getMessage());
         assertEquals(CompanyRole.VIEWER, active.getRole());
     }
 
@@ -170,7 +171,7 @@ class AcceptInvitationServiceTest {
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
 
         var e = assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
-        assertEquals(AcceptInvitationService.ALREADY_ACCEPTED, e.getMessage());
+        assertEquals(InvitationErrors.ALREADY_ACCEPTED, e.getMessage());
         verify(memberships, never()).saveAndFlush(any());
     }
 
@@ -183,7 +184,7 @@ class AcceptInvitationServiceTest {
             new ConstraintViolationException("dup", null, CompanyMembership.COMPANY_USER_UNIQUE_CONSTRAINT)));
 
         var e = assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
-        assertEquals(AcceptInvitationService.ALREADY_MEMBER, e.getMessage());
+        assertEquals(InvitationErrors.ALREADY_MEMBER, e.getMessage());
     }
 
     @Test
