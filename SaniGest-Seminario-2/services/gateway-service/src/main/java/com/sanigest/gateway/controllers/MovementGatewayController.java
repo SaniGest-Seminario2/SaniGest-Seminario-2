@@ -5,8 +5,10 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.google.protobuf.ByteString;
 import com.sanigest.contract.billing.v1.AttachSupportRequest;
+import com.sanigest.contract.billing.v1.ExportMovementsRequest;
 import com.sanigest.contract.billing.v1.GetMovementRequest;
 import com.sanigest.contract.billing.v1.ListMovementsRequest;
+import com.sanigest.contract.billing.v1.MovementCategory;
 import com.sanigest.contract.billing.v1.MovementExport;
 import com.sanigest.contract.billing.v1.MovementOrigin;
 import com.sanigest.contract.billing.v1.MovementType;
@@ -24,6 +26,7 @@ import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.http.response.ApiResponse;
+import com.sanigest.validation.Languages;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -84,7 +87,7 @@ public class MovementGatewayController {
 
     /**
      * Page from most recent to oldest, with the {@code summary} of the whole filter. {@code search} searches number,
-     * concept and reference; {@code from}/{@code to} are on the movement's date. Safe to retry.
+     * concept, reference and category by its name in any language; {@code from}/{@code to} are on the movement's date. Safe to retry.
      */
     @GetMapping
     @Returns(MovementPageBody.class)
@@ -111,7 +114,7 @@ public class MovementGatewayController {
     }
 
     /**
-     * CSV of the list's whole filter, with {@code REPORTS_EXPORT}. 400 if it exceeds the maximum number of rows.
+     * CSV of the list's whole filter, in the reader's {@code language}, with {@code REPORTS_EXPORT}. 400 if it exceeds the maximum number of rows.
      * The errors arrive as {@link ApiResponse}.
      */
     @GetMapping("/export")
@@ -124,10 +127,16 @@ public class MovementGatewayController {
             @RequestParam(value = "type", required = false) String type,
             @RequestParam(value = "origin", required = false) String origin,
             @RequestParam(value = "method", required = false) String method,
-            @RequestParam(value = "category", required = false) String category) {
+            @RequestParam(value = "category", required = false) String category,
+            @RequestParam(value = "language", required = false) String language) {
         if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
         var shape = new RequestShape();
-        var request = filter(shape, companyId, search, from, to, type, origin, method, category).build();
+        if (language == null || language.isBlank()) shape.add("language: required");
+        var request = ExportMovementsRequest.newBuilder()
+            .setFilter(filter(shape, companyId, search, from, to, type, origin, method, category))
+            .setLanguage(shape.enumParam("language", language, v -> Languages.SUPPORTED.contains(v) ? v : null, "",
+                String.join(", ", Languages.SUPPORTED)))
+            .build();
         if (shape.hasProblems()) return Mono.just(shape.badRequest());
         return file("ExportMovements", observer -> client.exportMovements(request, authorization, observer),
             (MovementExport r) -> new FileBody(EXPORT_FILE, "text/csv;charset=UTF-8", r.getContent().toByteArray()));
@@ -146,7 +155,8 @@ public class MovementGatewayController {
                 MovementOrigin.MOVEMENT_ORIGIN_UNSPECIFIED, MovementRestMapper.ORIGINS))
             .setMethod(shape.enumParam("method", method, ReceivableRestMapper::parseMethod,
                 PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, ReceivableRestMapper.METHODS))
-            .setCategory(text(shape, "category", category));
+            .setCategory(shape.enumParam("category", category, MovementRestMapper::parseCategory,
+                MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED, MovementRestMapper.CATEGORIES));
     }
 
     /** Detail; 404 if it does not exist, belongs to another company or the id is not a UUID. Safe to retry. */
@@ -184,7 +194,9 @@ public class MovementGatewayController {
                 .setType(shape.enumParam("type", required(shape, json, "type"), MovementRestMapper::parseType,
                     MovementType.MOVEMENT_TYPE_UNSPECIFIED, MovementRestMapper.TYPES))
                 .setDate(required(shape, json, "date"))
-                .setCategory(shape.optionalText(json, "category"))
+                .setCategory(shape.enumParam("category", shape.optionalText(json, "category"),
+                    MovementRestMapper::parseCategory, MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED,
+                    MovementRestMapper.CATEGORIES))
                 .setConcept(required(shape, json, "concept"))
                 .setMethod(shape.enumParam("method", shape.optionalText(json, "method"),
                     ReceivableRestMapper::parseMethod, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED,

@@ -434,7 +434,7 @@ class Business:
             self.settled = self.cards
         if day.weekday() == 0 and day > self.start and self.settled:
             move("cards", "INTERNAL_TRANSFER", "Liquidación de tarjetas de la semana", self.settled, "CARD", destination="BANK")
-            move("card-fee", "EXPENSE", "Comisión por ventas con tarjeta", self.settled * CARD_FEE, "BANK", category="Comisiones bancarias", party="Banco Popular")
+            move("card-fee", "EXPENSE", "Comisión por ventas con tarjeta", self.settled * CARD_FEE, "BANK", category="BANK_FEES", party="Banco Popular")
             self.cards -= self.settled
         if day.day in (1, 16) and day > self.start:
             move("petty", "INTERNAL_TRANSFER", "Reposición de caja chica", self.petty, "BANK", destination="PETTY")
@@ -442,14 +442,14 @@ class Business:
         last = monthrange(day.year, day.month)[1]
         if day.day in (15, last):
             half = "Primera" if day.day == 15 else "Segunda"
-            move("payroll", "EXPENSE", f"{half} quincena de {MONTHS[day.month - 1]}", PAYROLL, "BANK", category="Otros egresos", party="Personal")
+            move("payroll", "EXPENSE", f"{half} quincena de {MONTHS[day.month - 1]}", PAYROLL, "BANK", category="OTHER_EXPENSE", party="Personal")
         if day.day == last:
-            move("bank-fee", "EXPENSE", "Cargo por manejo de cuenta", Decimal(350), "BANK", category="Comisiones bancarias", party="Banco Popular")
-            move("owner", "EXPENSE", "Retiro mensual del socio", Decimal(30000), "BANK", category="Retiro de socios", party=OWNER)
+            move("bank-fee", "EXPENSE", "Cargo por manejo de cuenta", Decimal(350), "BANK", category="BANK_FEES", party="Banco Popular")
+            move("owner", "EXPENSE", "Retiro mensual del socio", Decimal(30000), "BANK", category="OWNER_WITHDRAWAL", party=OWNER)
         previous = add_months(day, -1)
         if previous >= self.start:
             if day.day == 10:
-                move("ir17", "EXPENSE", f"IR-17 de {MONTHS[previous.month - 1]}: ISR retenido", (RENT + FEES) * ISR_RATE, "BANK", category="Pago de impuestos", party="DGII")
+                move("ir17", "EXPENSE", f"IR-17 de {MONTHS[previous.month - 1]}: ISR retenido", (RENT + FEES) * ISR_RATE, "BANK", category="TAX_PAYMENT", party="DGII")
             if day.day == 20:
                 plan.itbis_month = previous
 

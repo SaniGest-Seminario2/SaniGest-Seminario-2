@@ -1,5 +1,8 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.MovementCategory;
+import com.sanigest.gateway.openapi.Values;
+
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -16,10 +19,10 @@ public record MovementSummaryBody(
     @Nullable String closingBalance,
     List<DayFlow> byDay,
     List<CategoryTotal> expensesByCategory,
-    List<String> categories
+    @Values(of = MovementCategory.class) List<String> categories
 ) {
 
     public record DayFlow(String day, String income, String expense) {}
 
-    public record CategoryTotal(String category, String total) {}
+    public record CategoryTotal(@Values(of = MovementCategory.class) String category, String total) {}
 }

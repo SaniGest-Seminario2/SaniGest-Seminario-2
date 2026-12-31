@@ -21,12 +21,12 @@ import { MovementDetailModal } from './MovementDetailModal'
 import { MOVEMENTS_TITLE, MOVEMENTS_DESCRIPTION, NEW_LABEL, ACCOUNTS_LABEL, SEARCH_PLACEHOLDER, EMPTY, NO_BALANCE, MOCK_BADGE, EXPORT_LABEL, RANGE_ERROR, FLOW_TITLE } from './model/texts'
 import { MovementsCharts } from './MovementsCharts'
 import { MovementsGuard } from './MovementsGuard'
-import { categoryLabel, conceptLabel } from './model/serverTexts'
+import { categoryLabel, conceptLabel } from './model/labels'
 import { balanceNotes, methodLabel, registeredToast, signedAmount, VOIDED } from './model/format'
 import { useMovementsAccess } from './model/movementsAccess'
 import {
-  METHOD_LABELS, MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, TYPE_LABELS,
-  type MovementListParams, type MovementOrigin, type MovementRow, type MovementType, type PaymentMethod,
+  METHOD_LABELS, MOVEMENT_CATEGORIES, MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, TYPE_LABELS,
+  type MovementCategory, type MovementListParams, type MovementOrigin, type MovementRow, type MovementType, type PaymentMethod,
 } from './model/types'
 import { NewMovementModal } from './NewMovementModal'
 import styles from './Movements.module.css'
@@ -36,12 +36,11 @@ const common = translator('common')
 const doc = translator('documents')
 const NOT_AVAILABLE = t('unavailable')
 const PAGE_SIZE = 20
-const CATEGORY_MAX = 100
 
-type Filters = { type: MovementType; origin: MovementOrigin; method: PaymentMethod }
+type Filters = { type: MovementType; origin: MovementOrigin; method: PaymentMethod; category: MovementCategory }
 /** Payment methods in the order of the mockup's filter. */
 const METHOD_FILTERS = ['CASH', 'CARD', 'TRANSFER', 'CHECK'] as const satisfies readonly PaymentMethod[]
-const FILTERS = { type: MOVEMENT_TYPES, origin: MOVEMENT_ORIGINS, method: METHOD_FILTERS } as const
+const FILTERS = { type: MOVEMENT_TYPES, origin: MOVEMENT_ORIGINS, method: METHOD_FILTERS, category: MOVEMENT_CATEGORIES } as const
 const DATES = ['from', 'to'] as const
 
 const COLUMNS: readonly Column<MovementRow>[] = [
@@ -65,19 +64,6 @@ export function MovementsRoute() {
   return <MovementsGuard><MovementsPage /></MovementsGuard>
 }
 
-/** The category is not a closed list (it comes from the `summary`), so it does not fit in the filters of `useListQueryParams`. */
-function useCategoryParam(): [string | undefined, (value: string | undefined) => void] {
-  const [params, setParams] = useSearchParams()
-  const value = params.get('category')?.trim().slice(0, CATEGORY_MAX) || undefined
-  return [value, (next) => setParams((current) => {
-    const updated = new URLSearchParams(current)
-    if (next) updated.set('category', next)
-    else updated.delete('category')
-    updated.delete('page')
-    return updated
-  })]
-}
-
 /** View in the URL (`view=flow`), like the filters: it survives reloading and back/forward. Toggling it keeps them. */
 function useFlowView(): [boolean, () => void] {
   const [params, setParams] = useSearchParams()
@@ -98,7 +84,6 @@ function MovementsPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const { canCreate, canExport } = useMovementsAccess()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
-  const [category, setCategory] = useCategoryParam()
   const [showFlow, toggleFlow] = useFlowView()
   const [creating, setCreating] = useState(false)
   const [managingAccounts, setManagingAccounts] = useState(false)
@@ -108,7 +93,7 @@ function MovementsPage() {
   const [toast, showToast] = useToast()
 
   const { from, to } = list.dates
-  const { type, origin, method } = list.filters
+  const { type, origin, method, category } = list.filters
   const rangeError = from && to && from > to ? RANGE_ERROR : null
   const params: Omit<MovementListParams, 'page' | 'size'> = { companyId, search: list.q || undefined, from, to, type, origin, method, category }
   // Collections and payments are recorded on other screens: it is always read again on entering.
@@ -118,9 +103,10 @@ function MovementsPage() {
   const { data: balances } = useGetAccountBalancesQuery(rangeError ? skipToken : { companyId, from, to }, { refetchOnMountOrArgChange: true })
   const shown = rangeError ? undefined : data
   const summary = shown?.summary
-  const filtered = list.hasFilters || category !== undefined
+  const filtered = list.hasFilters
   // The chosen one is always offered, even if the rest of the filter no longer includes it.
   const categories = [...new Set([...(summary?.categories ?? []), ...(category ? [category] : [])])]
+    .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), locale))
 
   async function exportCsv() {
     setExportError(null)
@@ -179,7 +165,8 @@ function MovementsPage() {
                 <option value="">{t('allMethods')}</option>
                 {METHOD_FILTERS.map((m) => <option key={m} value={m}>{METHOD_LABELS[m]}</option>)}
               </select>
-              <select aria-label={t('category')} value={category ?? ''} onChange={(event) => setCategory(event.target.value || undefined)}>
+              <select aria-label={t('category')} value={category ?? ''}
+                onChange={(event) => list.setFilter('category', (event.target.value || undefined) as MovementCategory | undefined)}>
                 <option value="">{t('allCategories')}</option>
                 {categories.map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
               </select>

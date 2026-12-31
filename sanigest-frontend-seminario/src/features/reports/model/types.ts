@@ -4,7 +4,10 @@ import type { Schemas } from '@/shared/api'
 
 export type ReportRange = Schemas['ReportBodies.Range']
 export type ReportParams = ReportRange & { companyId: number }
+/** By category of the expenses recorded as purchases. */
 export type CategoryTotal = Schemas['ReportBodies.CategoryTotal']
+/** By category of the money that came in or went out. */
+export type MovementTotal = Schemas['ReportBodies.MovementTotal']
 
 /** Accrued and without ITBIS. */
 export type IncomeStatement = Schemas['ReportBodies.IncomeStatement']

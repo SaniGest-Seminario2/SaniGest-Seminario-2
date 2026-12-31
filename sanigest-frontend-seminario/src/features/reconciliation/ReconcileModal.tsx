@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FormNotice } from '@/shared/components/FormNotice'
-import { conceptLabel } from '@/features/movements/model/serverTexts'
+import { conceptLabel } from '@/features/movements/model/labels'
 import { getErrorMessage } from '@/shared/api'
 import { addDays, formatBusinessDate } from '@/shared/lib/businessDate'
 import { fromCents, signedCents } from '@/shared/lib/decimal'

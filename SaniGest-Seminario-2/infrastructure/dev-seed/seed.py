@@ -645,7 +645,7 @@ class Recorder:
         total = max(due, Decimal(0)) + withheld
         concept = f"IT-1 de {month:%m/%Y}: ITBIS"
         if total:
-            self.movement(Movement(self.business.key("it1", month), "EXPENSE", concept, total, "BANK", "Pago de impuestos", party="DGII"), day)
+            self.movement(Movement(self.business.key("it1", month), "EXPENSE", concept, total, "BANK", "TAX_PAYMENT", party="DGII"), day)
 
 
 def reference_of(key: uuid.UUID) -> str:

@@ -53,7 +53,8 @@ public final class ReconciliationRestMapper {
     }
 
     private static ReconciliationBody.Movement movement(AccountMovement m) {
-        return new ReconciliationBody.Movement(m.getId(), m.getNumber(), m.getDate(), m.getConcept(), emptyToNull(m.getParty()),
+        return new ReconciliationBody.Movement(m.getId(), m.getNumber(), m.getDate(), emptyToNull(m.getConcept()),
+            MovementRestMapper.conceptName(m.getConceptCode()), emptyToNull(m.getSourceNumber()), emptyToNull(m.getParty()),
             emptyToNull(m.getReference()), m.getAmount(), MovementRestMapper.originName(m.getOrigin()));
     }
 

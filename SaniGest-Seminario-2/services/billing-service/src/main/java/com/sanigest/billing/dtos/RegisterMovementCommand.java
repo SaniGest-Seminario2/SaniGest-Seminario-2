@@ -1,5 +1,6 @@
 package com.sanigest.billing.dtos;
 
+import com.sanigest.billing.enums.MovementCategory;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentMethod;
 
@@ -12,7 +13,7 @@ public record RegisterMovementCommand(
     long companyId,
     MovementType type,
     LocalDate date,
-    String category,
+    MovementCategory category,
     String concept,
     PaymentMethod method,
     UUID accountId,

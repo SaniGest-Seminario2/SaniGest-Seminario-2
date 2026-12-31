@@ -1,5 +1,6 @@
 package com.sanigest.billing.service;
 
+import com.sanigest.billing.enums.MovementCategory;
 import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent.NoteKind;
@@ -10,7 +11,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.Map;
+import java.util.EnumSet;
+import java.util.Set;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -24,20 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SupplierPaymentMovementService {
 
-    static final String PURCHASE = "Compras de mercancía";
-    static final String OTHER_EXPENSE = "Otros gastos";
-    static final String OTHER_ASSET = "Otros activos";
-    /** Labels of Purchasing Service's {@code ExpenseCategory}, as on the purchases screen. */
-    static final Map<String, String> EXPENSES = Map.of("ELECTRICITY", "Electricidad", "RENT", "Alquiler",
-        "TELECOM", "Internet y telefonía", "TRANSPORT", "Transporte", "MAINTENANCE", "Mantenimiento",
-        "ADVERTISING", "Publicidad", "PROFESSIONAL_SERVICES", "Servicios profesionales", "OTHER", OTHER_EXPENSE);
-    /** Labels of {@code AssetCategory}. */
-    static final Map<String, String> ASSETS = Map.of("IT_EQUIPMENT", "Equipos informáticos",
-        "FURNITURE", "Mobiliario", "MACHINERY", "Maquinaria", "VEHICLES", "Vehículos", "OTHER", OTHER_ASSET);
-
-    /** Money a supplier refunds with a credit note; an asset's is investing in the cash flow. */
-    static final String REFUND = "Devoluciones de proveedores";
-    public static final String ASSET_REFUND = "Devoluciones de activos";
+    /** Those of Purchasing Service's {@code ExpenseCategory} and {@code AssetCategory}, with the same name. */
+    static final Set<MovementCategory> EXPENSES = EnumSet.range(MovementCategory.ELECTRICITY,
+        MovementCategory.PROFESSIONAL_SERVICES);
+    static final Set<MovementCategory> ASSETS = EnumSet.range(MovementCategory.IT_EQUIPMENT, MovementCategory.VEHICLES);
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -51,15 +43,13 @@ public class SupplierPaymentMovementService {
     @Transactional
     public boolean apply(SupplierPaymentRegisteredEvent event) {
         var data = event.data();
-        String concept = data.noteKind() != null
-            ? (data.noteKind() == NoteKind.CREDIT ? "Devolución de " : "Nota de débito de ") + data.purchaseNumber()
-            : data.concept() == null || data.concept().isBlank()
-            ? "Pago de " + data.purchaseNumber() : data.concept();
+        // What nobody wrote is said by the category of the movement and the number of the purchase.
+        String concept = data.noteKind() != null || data.concept() == null || data.concept().isBlank() ? null : data.concept();
         return jdbc.sql("""
-                INSERT INTO supplier_payment_movements (payment_id, company_id, number, payment_date, concept, category,
+                INSERT INTO supplier_payment_movements (payment_id, company_id, number, payment_date, concept, source_number, category,
                     method, account_id, amount, supplier_name, reference, notes, purchase_id, created_by_name, created_at, received_at,
                     note_kind)
-                VALUES (:id, :companyId, :number, :date, :concept, :category, :method,
+                VALUES (:id, :companyId, :number, :date, :concept, :source, :category, :method,
                     (SELECT a.id FROM money_accounts a WHERE a.id = :accountId AND a.company_id = :companyId), :amount,
                     :supplier, :reference, :notes, :purchaseId, :createdBy, :createdAt, :now, :noteKind)
                 ON CONFLICT (payment_id) DO NOTHING
@@ -69,7 +59,8 @@ public class SupplierPaymentMovementService {
             .param("number", data.number())
             .param("date", LocalDate.parse(data.paymentDate()))
             .param("concept", concept)
-            .param("category", category(data))
+            .param("source", data.purchaseNumber())
+            .param("category", category(data).name())
             .param("method", data.method() == null ? null : data.method().name())
             .param("accountId", data.accountId())
             .param("amount", new BigDecimal(data.amount()))
@@ -84,16 +75,21 @@ public class SupplierPaymentMovementService {
             .update() == 1;
     }
 
-    /** An unknown category (newer than this service) is grouped under "Otros". */
-    static String category(SupplierPaymentRegisteredEvent.Data data) {
+    /** An unknown category (newer than this service), like the other ones, is grouped under the rest. */
+    static MovementCategory category(SupplierPaymentRegisteredEvent.Data data) {
         if (data.noteKind() == NoteKind.CREDIT) {
-            return data.purchaseType() == PurchaseRecordedEvent.Type.ASSET ? ASSET_REFUND : REFUND;
+            return data.purchaseType() == PurchaseRecordedEvent.Type.ASSET ? MovementCategory.ASSET_REFUND
+                : MovementCategory.SUPPLIER_REFUND;
         }
         return switch (data.purchaseType()) {
-            case PURCHASE -> PURCHASE;
-            case EXPENSE -> EXPENSES.getOrDefault(String.valueOf(data.expenseCategory()), OTHER_EXPENSE);
-            case ASSET -> ASSETS.getOrDefault(String.valueOf(data.assetCategory()), OTHER_ASSET);
+            case PURCHASE -> MovementCategory.GOODS_PURCHASE;
+            case EXPENSE -> named(EXPENSES, data.expenseCategory(), MovementCategory.OTHER_OPERATING_EXPENSE);
+            case ASSET -> named(ASSETS, data.assetCategory(), MovementCategory.OTHER_ASSET);
         };
+    }
+
+    private static MovementCategory named(Set<MovementCategory> known, String name, MovementCategory rest) {
+        return known.stream().filter(category -> category.name().equals(name)).findFirst().orElse(rest);
     }
 
     /** Stores the coordinates of an invalid message for review. Repeating it does nothing. */

@@ -26,6 +26,7 @@ import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.entity.MovementSupport;
 import com.sanigest.billing.enums.MoneyAccountType;
+import com.sanigest.billing.enums.MovementCategory;
 import com.sanigest.billing.enums.MovementOrigin;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.enums.PaymentMethod;
@@ -39,6 +40,7 @@ import com.sanigest.contract.billing.v1.CashFlowLine;
 import com.sanigest.contract.billing.v1.CashFlowRequest;
 import com.sanigest.contract.billing.v1.CashFlowResponse;
 import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
+import com.sanigest.contract.billing.v1.ExportMovementsRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.ListAccountBalancesRequest;
 import com.sanigest.contract.billing.v1.ListAccountBalancesResponse;
@@ -49,6 +51,7 @@ import com.sanigest.contract.billing.v1.MoneyAccountRef;
 import com.sanigest.contract.billing.v1.MovementCategoryTotal;
 import com.sanigest.contract.billing.v1.MovementDayFlow;
 import com.sanigest.contract.billing.v1.MovementDetailResponse;
+import com.sanigest.contract.billing.v1.MovementConcept;
 import com.sanigest.contract.billing.v1.MovementExport;
 import com.sanigest.contract.billing.v1.MovementSummary;
 import com.sanigest.contract.billing.v1.RegisterMovementRequest;
@@ -57,6 +60,9 @@ import com.sanigest.contract.billing.v1.SupportFile;
 import com.sanigest.contract.billing.v1.UpdateMoneyAccountRequest;
 import com.sanigest.contract.billing.v1.VoidMovementRequest;
 import com.sanigest.errors.CommonErrors;
+import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.ServiceException;
+import com.sanigest.validation.Languages;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -75,6 +81,8 @@ public class MovementGrpcMapper {
 
     private static final String TYPE = "MOVEMENT_TYPE_";
     private static final String ORIGIN = "MOVEMENT_ORIGIN_";
+    static final String CATEGORY = "MOVEMENT_CATEGORY_";
+    static final String CONCEPT = "MOVEMENT_CONCEPT_";
     private static final String ACCOUNT = "MONEY_ACCOUNT_TYPE_";
     private static final String ACTIVITY = "CASH_FLOW_ACTIVITY_";
     private static final String METHOD = "PAYMENT_METHOD_";
@@ -91,17 +99,14 @@ public class MovementGrpcMapper {
         if (size < 1 || size > MAX_SIZE) errors.reject("size", "between(min=1|max=" + MAX_SIZE + ")");
         String text = r.getQuery().strip();
         if (text.length() > MAX_QUERY) errors.reject("search", "maxCharactersExceeded(max=" + MAX_QUERY + ")");
-        String category = blankToNull(r.getCategory());
-        if (category != null && category.length() > MovementPolicy.MAX_CATEGORY) {
-            errors.reject("category", "maxCharactersExceeded(max=" + MovementPolicy.MAX_CATEGORY + ")");
-        }
         LocalDate from = date(r.getFrom(), "from", errors);
         LocalDate to = date(r.getTo(), "to", errors);
         if (from != null && to != null && from.isAfter(to)) errors.reject("from", "fromAfterTo");
         var query = new MovementQuery(r.getCompanyId(), r.getPage(), size, text, from, to,
             toDomain(MovementType.class, r.getType(), TYPE, null, "type", errors),
             toDomain(MovementOrigin.class, r.getOrigin(), ORIGIN, null, "origin", errors),
-            toDomain(PaymentMethod.class, r.getMethod(), METHOD, null, "method", errors), category);
+            toDomain(PaymentMethod.class, r.getMethod(), METHOD, null, "method", errors),
+            category(r.getCategory(), errors));
         throwIfInvalid(errors);
         return query;
     }
@@ -111,7 +116,7 @@ public class MovementGrpcMapper {
         var errors = new ValidationErrors();
         var command = new RegisterMovementCommand(r.getCompanyId(),
             toDomain(MovementType.class, r.getType(), TYPE, null, "type", errors),
-            date(r.getDate(), "date", errors), blankToNull(r.getCategory()), blankToNull(r.getConcept()),
+            date(r.getDate(), "date", errors), category(r.getCategory(), errors), blankToNull(r.getConcept()),
             toDomain(PaymentMethod.class, r.getMethod(), METHOD, null, "method", errors),
             uuid(r.getAccountId(), "account", errors),
             uuid(r.getDestinationAccountId(), "destinationAccount", errors),
@@ -146,8 +151,17 @@ public class MovementGrpcMapper {
             .setContent(ByteString.copyFrom(s.getContent())).build();
     }
 
-    public MovementExport toExport(List<Movement> movements) {
-        return MovementExport.newBuilder().setContent(ByteString.copyFrom(MovementCsv.of(movements))).build();
+    /** The language of whoever exports. */
+    public String toLanguage(ExportMovementsRequest r) {
+        if (!Languages.SUPPORTED.contains(r.getLanguage())) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
+                "language: valueNotAllowedList(values=" + String.join(", ", Languages.SUPPORTED) + ")");
+        }
+        return r.getLanguage();
+    }
+
+    public MovementExport toExport(List<Movement> movements, String language) {
+        return MovementExport.newBuilder().setContent(ByteString.copyFrom(MovementCsv.of(movements, language))).build();
     }
 
     /** An id that is not a canonical UUID does not identify any movement: NOT_FOUND. */
@@ -162,8 +176,8 @@ public class MovementGrpcMapper {
             .setId(m.getId().toString())
             .setNumber(m.getNumber())
             .setDate(m.getDate().toString())
-            .setConcept(m.getConcept())
-            .setCategory(orEmpty(m.getCategory()))
+            .setConcept(orEmpty(m.getConcept()))
+            .setSourceNumber(orEmpty(m.getSourceNumber()))
             .setType(proto(com.sanigest.contract.billing.v1.MovementType.class, TYPE, m.getType()))
             .setOrigin(proto(com.sanigest.contract.billing.v1.MovementOrigin.class, ORIGIN, m.getOrigin()))
             .setAmount(money(m.getAmount()))
@@ -171,7 +185,17 @@ public class MovementGrpcMapper {
         if (m.getMethod() != null) {
             builder.setMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD, m.getMethod()));
         }
+        if (m.getCategory() != null) builder.setCategory(code(m.getCategory()));
+        if (m.getConceptCode() != null) builder.setConceptCode(proto(MovementConcept.class, CONCEPT, m.getConceptCode()));
         return builder.build();
+    }
+
+    private static com.sanigest.contract.billing.v1.MovementCategory code(MovementCategory category) {
+        return proto(com.sanigest.contract.billing.v1.MovementCategory.class, CATEGORY, category);
+    }
+
+    private static MovementCategory category(com.sanigest.contract.billing.v1.MovementCategory category, ValidationErrors errors) {
+        return toDomain(MovementCategory.class, category, CATEGORY, null, "category", errors);
     }
 
     public MovementDetailResponse toDetail(Movement m) {
@@ -206,13 +230,13 @@ public class MovementGrpcMapper {
             .setIncome(money(totals.income()))
             .setExpense(money(totals.expense()))
             .setNet(money(totals.net()))
-            .addAllCategories(totals.categories())
+            .addAllCategories(totals.categories().stream().map(MovementGrpcMapper::code).toList())
             .setOpeningBalance(optionalMoney(AccountBalance.total(result.balances(), AccountBalance::opening)))
             .setClosingBalance(optionalMoney(AccountBalance.total(result.balances(), AccountBalance::closing)));
         totals.byDay().forEach(d -> summary.addByDay(MovementDayFlow.newBuilder().setDay(d.day().toString())
             .setIncome(money(d.income())).setExpense(money(d.expense()))));
         totals.expensesByCategory().forEach(c -> summary.addExpensesByCategory(MovementCategoryTotal.newBuilder()
-            .setCategory(c.category()).setTotal(money(c.total()))));
+            .setCategory(code(c.category())).setTotal(money(c.total()))));
         return ListMovementsResponse.newBuilder()
             .addAllMovements(page.items())
             .setPage(InvoicePageInfo.newBuilder().setPage(page.page()).setSize(page.size())
@@ -284,7 +308,8 @@ public class MovementGrpcMapper {
             .addAllLines(flow.lines().stream().map(line -> CashFlowLine.newBuilder()
                 .setActivity(proto(CashFlowActivity.class, ACTIVITY, line.activity()))
                 .setType(proto(com.sanigest.contract.billing.v1.MovementType.class, TYPE, line.type()))
-                .setCategory(line.category()).setTotal(money(line.total())).setManual(line.manual()).build()).toList())
+                .setCategory(code(line.category())).setTotal(money(line.total()))
+                .setManual(line.manual()).build()).toList())
             .setOpeningBalance(optionalMoney(AccountBalance.total(flow.balances(), AccountBalance::opening)))
             .setClosingBalance(optionalMoney(AccountBalance.total(flow.balances(), AccountBalance::closing)))
             .build();

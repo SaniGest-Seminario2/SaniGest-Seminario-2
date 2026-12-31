@@ -1,5 +1,7 @@
 package com.sanigest.gateway.dtos;
 
+import com.sanigest.contract.billing.v1.MovementCategory;
+import com.sanigest.contract.billing.v1.MovementConcept;
 import com.sanigest.contract.billing.v1.MovementOrigin;
 import com.sanigest.contract.billing.v1.MovementType;
 import com.sanigest.contract.billing.v1.PaymentMethod;
@@ -19,8 +21,10 @@ public record MovementDetailBody(
     String id,
     String number,
     String date,
-    String concept,
-    @Nullable String category,
+    @Nullable String concept,
+    @Values(of = MovementConcept.class) @Nullable String conceptCode,
+    @Nullable String sourceNumber,
+    @Values(of = MovementCategory.class) @Nullable String category,
     @Values(of = MovementType.class) String type,
     @Values(of = MovementOrigin.class) String origin,
     @Values(of = PaymentMethod.class) @Nullable String method,

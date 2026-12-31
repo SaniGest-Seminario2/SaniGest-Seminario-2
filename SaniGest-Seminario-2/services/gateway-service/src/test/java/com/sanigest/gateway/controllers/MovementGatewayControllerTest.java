@@ -98,7 +98,7 @@ class MovementGatewayControllerTest {
     @Test
     void listsTranslatingFiltersAndSummary() {
         get("?search=TRX&from=2026-12-01&to=2026-12-31&type=EXPENSE&origin=SUPPLIER_PAYMENT&method=CARD"
-                + "&category=Alquiler&page=1&size=5")
+                + "&category=RENT&page=1&size=5")
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.message").isEqualTo("Movements retrieved")
@@ -110,8 +110,8 @@ class MovementGatewayControllerTest {
             .jsonPath("$.data.summary.openingBalance").isEmpty()
             .jsonPath("$.data.summary.closingBalance").isEqualTo("1070.00")
             .jsonPath("$.data.summary.byDay[0].day").isEqualTo("2026-12-23")
-            .jsonPath("$.data.summary.expensesByCategory[0].category").isEqualTo("Alquiler")
-            .jsonPath("$.data.summary.categories[0]").isEqualTo("Alquiler");
+            .jsonPath("$.data.summary.expensesByCategory[0].category").isEqualTo("RENT")
+            .jsonPath("$.data.summary.categories[0]").isEqualTo("RENT");
 
         var request = listed.getFirst();
         assertEquals("TRX", request.getQuery());
@@ -119,7 +119,7 @@ class MovementGatewayControllerTest {
         assertEquals(MovementType.MOVEMENT_TYPE_EXPENSE, request.getType());
         assertEquals(MovementOrigin.MOVEMENT_ORIGIN_SUPPLIER_PAYMENT, request.getOrigin());
         assertEquals(PaymentMethod.PAYMENT_METHOD_CARD, request.getMethod());
-        assertEquals("Alquiler", request.getCategory());
+        assertEquals(MovementCategory.MOVEMENT_CATEGORY_RENT, request.getCategory());
         assertEquals(1, request.getPage());
         assertEquals(5, request.getSize());
     }
@@ -231,16 +231,21 @@ class MovementGatewayControllerTest {
         get("/" + MOVEMENT + "/support").expectStatus().isNotFound().expectBody().jsonPath("$.success").isEqualTo(false);
     }
 
+    private static volatile String exportLanguage;
+
     @Test
     void exportsTheFilterAsCsv() {
-        get("/export?type=EXPENSE&from=2026-12-01").expectStatus().isOk()
+        get("/export?type=EXPENSE&from=2026-12-01&language=en-US").expectStatus().isOk()
             .expectHeader().contentType("text/csv;charset=UTF-8")
             .expectBody(byte[].class).isEqualTo(new byte[] {4, 5});
         assertEquals(MovementType.MOVEMENT_TYPE_EXPENSE, listed.getFirst().getType());
         assertEquals("2026-12-01", listed.getFirst().getFrom());
-        get("/export?type=x").expectStatus().isBadRequest();
+        assertEquals("en-US", exportLanguage);
+        for (String bad : List.of("?type=x&language=es-DO", "", "?language=fr-FR", "?category=Alquiler&language=es-DO")) {
+            get("/export" + bad).expectStatus().isBadRequest();
+        }
         failWith.set(Status.INVALID_ARGUMENT.withDescription("Hay 5,001 movimientos"));
-        get("/export").expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("Hay 5,001 movimientos");
+        get("/export?language=es-DO").expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("Hay 5,001 movimientos");
     }
 
     @Test
@@ -336,8 +341,8 @@ class MovementGatewayControllerTest {
                 .setPage(InvoicePageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(1).setTotalPages(1))
                 .setSummary(MovementSummary.newBuilder().setIncome("0.00").setExpense("25.00").setNet("-25.00")
                     .addByDay(MovementDayFlow.newBuilder().setDay("2026-12-23").setIncome("0.00").setExpense("25.00"))
-                    .addExpensesByCategory(MovementCategoryTotal.newBuilder().setCategory("Alquiler").setTotal("25.00"))
-                    .addCategories("Alquiler").setClosingBalance("1070.00"))
+                    .addExpensesByCategory(MovementCategoryTotal.newBuilder().setCategory(MovementCategory.MOVEMENT_CATEGORY_RENT).setTotal("25.00"))
+                    .addCategories(MovementCategory.MOVEMENT_CATEGORY_RENT).setClosingBalance("1070.00"))
                 .build());
         }
 
@@ -374,8 +379,9 @@ class MovementGatewayControllerTest {
         }
 
         @Override
-        public void exportMovements(ListMovementsRequest request, StreamObserver<MovementExport> observer) {
-            listed.add(request);
+        public void exportMovements(ExportMovementsRequest request, StreamObserver<MovementExport> observer) {
+            listed.add(request.getFilter());
+            exportLanguage = request.getLanguage();
             reply(observer, MovementExport.newBuilder()
                 .setContent(com.google.protobuf.ByteString.copyFrom(new byte[] {4, 5})).build());
         }

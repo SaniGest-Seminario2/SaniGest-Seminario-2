@@ -1,14 +1,16 @@
 import { delay, http, HttpResponse } from 'msw'
 import { methodLabel } from '@/features/movements/model/format'
+import { categoryLabel, conceptLabel } from '@/features/movements/model/labels'
 import {
   accountSchema, movementSchema, startingBalanceSchema, supportProblem, toMovementRequest, voidSchema,
 } from '@/features/movements/model/schemas'
 import {
-  MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, PAYMENT_METHODS, TYPE_LABELS,
+  MOVEMENT_CATEGORIES, MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, PAYMENT_METHODS, TYPE_LABELS,
   type AccountBalance, type CreateMovementRequest, type MoneyAccount, type MovementDetail, type MovementRow, type MovementsSummary,
   type StartingBalance,
 } from '@/features/movements/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
+import { translator } from '@/shared/i18n'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { csvAmount, csvContent, CSV_MAX_ROWS, escapeCsv, tooManyRowsMessage } from '@/shared/lib/csv'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
@@ -23,6 +25,7 @@ import { companyOf, maskedConflict, dateParam, enumParam, fold, MOCK_LATENCY_MS,
  * opening balance, so the balances go as `null` until one is set.
  */
 
+const t = translator('movements')
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const MOCK_USER = 'Usuario de prueba'
 
@@ -64,18 +67,18 @@ export const accountIdOf = (companyId: number, account: MockAccount) =>
   `00000000-0000-4000-ac00-${String(companyId).padStart(4, '0')}${String(Object.keys(ACCOUNT_SEED).indexOf(account)).padStart(8, '0')}`
 
 type SeedRow = Pick<MovementRow, 'origin' | 'type' | 'concept' | 'category' | 'method' | 'amount'>
-  & Partial<Pick<MovementDetail, 'party' | 'reference' | 'notes'>> & { account?: MockAccount; destinationAccount?: MockAccount }
+  & Partial<Pick<MovementDetail, 'conceptCode' | 'sourceNumber' | 'party' | 'reference' | 'notes'>> & { account?: MockAccount; destinationAccount?: MockAccount }
 
 /** A cycle of operations; it repeats {@link CYCLES} times backwards, with somewhat different amounts. */
 const SEED: readonly SeedRow[] = [
-  { origin: 'COLLECTION', type: 'INCOME', concept: 'Cobro de FAC-900012', category: 'Cobros de clientes', method: 'TRANSFER', amount: '54870.00', party: 'Sarai Rodríguez', reference: 'TRX-88120' },
-  { origin: 'SUPPLIER_PAYMENT', type: 'EXPENSE', concept: 'Compra equipos oficina', category: 'Suministros', method: 'CHECK', amount: '21450.00', party: 'OfiCentro Dominicana', reference: 'CHK-0412' },
-  { origin: 'MANUAL', type: 'INCOME', concept: 'Aporte para capital de trabajo', category: 'Aportación de socios', method: 'TRANSFER', amount: '75000.00', account: 'BANCO_POPULAR', party: 'Luisa Gómez', reference: 'TRX-90233', notes: 'Acordado en la reunión de socios.' },
+  { origin: 'COLLECTION', type: 'INCOME', concept: null, conceptCode: 'COLLECTION', sourceNumber: 'FAC-900012', category: 'CUSTOMER_PAYMENT', method: 'TRANSFER', amount: '54870.00', party: 'Sarai Rodríguez', reference: 'TRX-88120' },
+  { origin: 'SUPPLIER_PAYMENT', type: 'EXPENSE', concept: 'Compra equipos oficina', category: 'IT_EQUIPMENT', method: 'CHECK', amount: '21450.00', party: 'OfiCentro Dominicana', reference: 'CHK-0412' },
+  { origin: 'MANUAL', type: 'INCOME', concept: 'Aporte para capital de trabajo', category: 'OWNER_CONTRIBUTION', method: 'TRANSFER', amount: '75000.00', account: 'BANCO_POPULAR', party: 'Luisa Gómez', reference: 'TRX-90233', notes: 'Acordado en la reunión de socios.' },
   { origin: 'MANUAL', type: 'INTERNAL_TRANSFER', concept: 'Reposición de caja chica', category: null, method: null, amount: '5000.00', account: 'GENERAL_CASH', destinationAccount: 'PETTY_CASH' },
-  { origin: 'COLLECTION', type: 'INCOME', concept: 'Cobro de FAC-900009', category: 'Cobros de clientes', method: 'CASH', amount: '12350.50', party: 'Carmen Báez' },
-  { origin: 'SUPPLIER_PAYMENT', type: 'EXPENSE', concept: 'Mantenimiento de aires acondicionados', category: 'Servicios', method: 'CASH', amount: '8260.00', party: 'Servicios Técnicos del Este' },
-  { origin: 'MANUAL', type: 'EXPENSE', concept: 'Comisión por manejo de cuenta', category: 'Comisiones bancarias', method: 'TRANSFER', amount: '475.25', account: 'BANRESERVAS', reference: 'COM-1207' },
-  { origin: 'COLLECTION', type: 'INCOME', concept: 'Cobro de FAC-900004', category: 'Cobros de clientes', method: 'CARD', amount: '9440.00', party: 'Comercial La Duarte' },
+  { origin: 'COLLECTION', type: 'INCOME', concept: null, conceptCode: 'COLLECTION', sourceNumber: 'FAC-900009', category: 'CUSTOMER_PAYMENT', method: 'CASH', amount: '12350.50', party: 'Carmen Báez' },
+  { origin: 'SUPPLIER_PAYMENT', type: 'EXPENSE', concept: 'Mantenimiento de aires acondicionados', category: 'MAINTENANCE', method: 'CASH', amount: '8260.00', party: 'Servicios Técnicos del Este' },
+  { origin: 'MANUAL', type: 'EXPENSE', concept: 'Comisión por manejo de cuenta', category: 'BANK_FEES', method: 'TRANSFER', amount: '475.25', account: 'BANRESERVAS', reference: 'COM-1207' },
+  { origin: 'COLLECTION', type: 'INCOME', concept: null, conceptCode: 'COLLECTION', sourceNumber: 'FAC-900004', category: 'CUSTOMER_PAYMENT', method: 'CARD', amount: '9440.00', party: 'Comercial La Duarte' },
 ]
 const CYCLES = 3
 export const MOVEMENTS_SEED = SEED.length * CYCLES
@@ -102,7 +105,7 @@ function seed(companyId: number, today: string, extra: number): CompanyStore {
     current.rows.push({
       id: movementIdOf(companyId, index),
       number: row.origin === 'MANUAL' ? manualNumber(current.nextManual) : `${PREFIX[row.origin]}${pad(MOVEMENTS_SEED + extra - index, 5)}`,
-      date, concept: row.concept, category: row.category, type: row.type, origin: row.origin, method: row.method,
+      date, concept: row.concept, conceptCode: row.conceptCode ?? null, sourceNumber: row.sourceNumber ?? null, category: row.category, type: row.type, origin: row.origin, method: row.method,
       amount: fromCents(toCents(row.amount) + BigInt(cycle % 10) * 12_575n),
       account: accountRef(row.account), destinationAccount: accountRef(row.destinationAccount), party: row.party ?? null,
       reference: row.reference ?? null, notes: row.notes ?? null, sourceId: manual ? null : sourceIdOf(companyId, index),
@@ -124,19 +127,19 @@ function companyStore(companyId: number, today: string, extra: number): CompanyS
 
 // === Derived responses ===
 
-const toRow = ({ id, number, date, concept, category, type, origin, method, amount, voided }: MovementDetail): MovementRow =>
-  ({ id, number, date, concept, category, type, origin, method, amount, voided })
+const toRow = ({ id, number, date, concept, conceptCode, sourceNumber, category, type, origin, method, amount, voided }: MovementDetail): MovementRow =>
+  ({ id, number, date, concept, conceptCode, sourceNumber, category, type, origin, method, amount, voided })
 
-/** The same file as billing-service's `MovementCsv`. The amount goes without a sign: the Tipo column gives it. */
+/** The same file as billing-service's `MovementCsv`, in the screen's language. The amount goes without a sign: the Tipo column gives it. */
 const movementsCsv = (rows: readonly MovementDetail[]) => csvContent(
-  ['Referencia', 'Fecha', 'Concepto', 'Categoría', 'Tipo', 'Origen', 'Medio', 'Importe', 'Cuenta', 'Cuenta de destino', 'Estado'],
+  t('csvHeaders').split('|'),
   rows.map((m) => [
-    escapeCsv(m.number), escapeCsv(m.date), escapeCsv(m.concept), escapeCsv(m.category), escapeCsv(TYPE_LABELS[m.type]),
+    escapeCsv(m.number), escapeCsv(m.date), escapeCsv(conceptLabel(m)), escapeCsv(m.category && categoryLabel(m.category)), escapeCsv(TYPE_LABELS[m.type]),
     escapeCsv(ORIGIN_LABELS[m.origin]), escapeCsv(methodLabel(m)), csvAmount(m.amount), escapeCsv(m.account?.name),
-    escapeCsv(m.destinationAccount?.name), escapeCsv(m.voided ? 'Anulado' : 'Vigente'),
+    escapeCsv(m.destinationAccount?.name), escapeCsv(t(m.voided ? 'voided' : 'csvActive')),
   ]))
 
-const unique = (values: readonly (string | null)[]) => [...new Set(values.filter((v) => v !== null))]
+const unique = <T extends string>(values: readonly (T | null)[]) => [...new Set(values.filter((v) => v !== null))]
 
 /** `rows`, those of the filter; `scope`, the same ones without applying `category` (its options). Neither transfers nor voided ones add up. */
 export function summaryOf(all: readonly MovementRow[], scope: readonly MovementRow[] = all): MovementsSummary {
@@ -155,8 +158,8 @@ export function summaryOf(all: readonly MovementRow[], scope: readonly MovementR
     }),
     expensesByCategory: unique(expenses.map((r) => r.category))
       .map((category) => ({ category, total: total('EXPENSE', expenses.filter((r) => r.category === category)) }))
-      .sort((a, b) => Number(toCents(b.total) - toCents(a.total)) || a.category.localeCompare(b.category, 'es')),
-    categories: unique(scope.map((r) => r.category)).sort((a, b) => a.localeCompare(b, 'es')),
+      .sort((a, b) => Number(toCents(b.total) - toCents(a.total)) || a.category.localeCompare(b.category)),
+    categories: unique(scope.map((r) => r.category)).sort(),
   }
 }
 
@@ -246,14 +249,14 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
     const type = enumParam(url, 'type', MOVEMENT_TYPES, errors)
     const origin = enumParam(url, 'origin', MOVEMENT_ORIGINS, errors)
     const method = enumParam(url, 'method', PAYMENT_METHODS, errors)
-    const category = url.searchParams.get('category') || undefined
+    const category = enumParam(url, 'category', MOVEMENT_CATEGORIES, errors)
     const from = dateParam(url, 'from', errors)
     const to = dateParam(url, 'to', errors)
     if (from && to && from > to) errors.push('from: Debe ser anterior o igual a to')
     const scope = current.rows.filter((r) =>
       (!type || r.type === type) && (!origin || r.origin === origin) && (!method || r.method === method)
       && (!from || r.date >= from) && (!to || r.date <= to)
-      && (!search || [r.number, r.concept, r.reference].some((v) => v !== null && fold(v).includes(fold(search)))))
+      && (!search || [r.number, conceptLabel(r), r.category && categoryLabel(r.category), r.reference].some((v) => v !== null && fold(v).includes(fold(search)))))
     const matching = scope.filter((r) => !category || r.category === category)
       // From most recent to oldest; on the same day, the last one recorded first.
       .reverse().sort((a, b) => b.date.localeCompare(a.date))
@@ -277,7 +280,9 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       const current = await accountStore(request, params.companyId)
       if (!('accounts' in current)) return current
       const errors: string[] = []
-      const { matching } = filtered(new URL(request.url), current, errors)
+      const url = new URL(request.url)
+      if (!url.searchParams.get('language')) errors.push('language: Es obligatorio')
+      const { matching } = filtered(url, current, errors)
       if (errors.length > 0) return invalid(errors)
       if (matching.length > CSV_MAX_ROWS) return invalid([tooManyRowsMessage(matching.length, 'movimientos')])
       return new HttpResponse(movementsCsv(matching), { headers: { 'Content-Type': 'text/csv;charset=UTF-8' } })
@@ -396,7 +401,7 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       if ('errors' in result) return invalid(result.errors)
       const refOf = (id: string) => current.accounts.filter((a) => a.id === id).map(({ name }) => ({ id, name })).at(0)
       const created: MovementDetail = {
-        category: null, method: null, party: null, ...result.request,
+        category: null, conceptCode: null, sourceNumber: null, method: null, party: null, ...result.request,
         account: refOf(result.request.account) ?? null,
         destinationAccount: result.request.type === 'INTERNAL_TRANSFER' ? refOf(result.request.destinationAccount) ?? null : null,
         id: crypto.randomUUID(), number: manualNumber(current.nextManual), origin: 'MANUAL', sourceId: null,

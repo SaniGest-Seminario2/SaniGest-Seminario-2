@@ -9,8 +9,8 @@ import { translator } from '@/shared/i18n'
 import { toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import {
-  MANUAL_CATEGORIES, MONEY_ACCOUNT_TYPES, MOVEMENT_TYPES, PAYMENT_METHODS, SUPPORT_MAX_BYTES, SUPPORT_TYPES,
-  type CreateMovementRequest, type MovementType, type PaymentMethod,
+  MANUAL_CATEGORIES, MONEY_ACCOUNT_TYPES, MOVEMENT_CATEGORIES, MOVEMENT_TYPES, PAYMENT_METHODS, SUPPORT_MAX_BYTES, SUPPORT_TYPES,
+  type CreateMovementRequest, type MovementCategory, type MovementType, type PaymentMethod,
 } from './types'
 
 const t = translator('movements')
@@ -27,7 +27,7 @@ export const SAME_ACCOUNT = t('sameAccount')
 export type MovementFormValues = {
   type: MovementType
   date: string
-  category: string
+  category: MovementCategory | ''
   concept: string
   method: PaymentMethod
   /** Id of the account, or empty until it is chosen. The server checks that it exists and is active. */
@@ -69,7 +69,7 @@ export const startingBalanceSchema = ({ today }: { today: string }) => z.object(
 export const movementSchema = ({ today }: { today: string }) => z.object({
   type: z.enum(MOVEMENT_TYPES, { error: REQUIRED }),
   date: z.string(),
-  category: z.string(),
+  category: z.enum(['', ...MOVEMENT_CATEGORIES], { error: REQUIRED }),
   concept: z.string().trim().min(1, REQUIRED).max(CONCEPT_MAX, maxLengthMessage(CONCEPT_MAX)),
   method: z.enum(PAYMENT_METHODS, { error: REQUIRED }),
   account: z.string(),
@@ -90,7 +90,7 @@ export const movementSchema = ({ today }: { today: string }) => z.object({
     if (v.destinationAccount === '') fail('destinationAccount', REQUIRED)
     else if (v.destinationAccount === v.account) fail('destinationAccount', SAME_ACCOUNT)
   } else {
-    if (!MANUAL_CATEGORIES[v.type].includes(v.category)) fail('category', REQUIRED)
+    if (!(MANUAL_CATEGORIES[v.type] as readonly string[]).includes(v.category)) fail('category', REQUIRED)
     if (METHODS_WITH_REFERENCE.includes(v.method) && v.reference === '') fail('reference', REFERENCE_REQUIRED)
   }
 
@@ -115,7 +115,7 @@ export function toMovementRequest(v: MovementFormOutput): CreateMovementRequest 
   }
   return v.type === 'INTERNAL_TRANSFER'
     ? { ...common, type: v.type, destinationAccount: v.destinationAccount }
-    : { ...common, type: v.type, category: v.category, method: v.method, party: v.party || null }
+    : { ...common, type: v.type, category: v.category as MovementCategory, method: v.method, party: v.party || null }
 }
 
 const COMMON_FIELDS = ['type', 'date', 'concept', 'account', 'reference', 'amount', 'notes'] as const satisfies readonly Path<MovementFormValues>[]

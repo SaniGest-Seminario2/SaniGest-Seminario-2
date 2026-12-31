@@ -342,6 +342,7 @@ class ProductServiceIntegrationTest {
         assertEquals(List.of("Café"), names(query("sku-caf", null, null, null)));
         // Category label, without the accent.
         assertEquals(4, names(query("tecnologia", null, null, null)).size());
+        assertEquals(4, names(query("technology", null, null, null)).size());
         // LIKE wildcards are literal.
         assertEquals(List.of("Sin control 100%"), names(query("0%", null, null, null)));
         assertEquals(List.of(), names(query("_", null, null, null)));

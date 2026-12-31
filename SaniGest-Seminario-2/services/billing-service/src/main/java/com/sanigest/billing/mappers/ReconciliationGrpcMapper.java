@@ -25,6 +25,7 @@ import com.sanigest.contract.billing.v1.ImportStatementResponse;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.ListUnreconciledMovementsRequest;
 import com.sanigest.contract.billing.v1.ListUnreconciledMovementsResponse;
+import com.sanigest.contract.billing.v1.MovementConcept;
 import com.sanigest.contract.billing.v1.MovementOrigin;
 import com.sanigest.contract.billing.v1.ReconciliationPeriodRequest;
 import com.sanigest.contract.billing.v1.ReconciliationResponse;
@@ -189,8 +190,13 @@ public class ReconciliationGrpcMapper {
     }
 
     private static AccountMovement movement(Movement m, UUID accountId) {
-        return AccountMovement.newBuilder().setId(m.getId().toString()).setNumber(m.getNumber())
-            .setDate(m.getDate().toString()).setConcept(m.getConcept()).setParty(orEmpty(m.getParty()))
+        var builder = AccountMovement.newBuilder();
+        if (m.getConceptCode() != null) {
+            builder.setConceptCode(proto(MovementConcept.class, MovementGrpcMapper.CONCEPT, m.getConceptCode()));
+        }
+        return builder.setId(m.getId().toString()).setNumber(m.getNumber())
+            .setDate(m.getDate().toString()).setConcept(orEmpty(m.getConcept()))
+            .setSourceNumber(orEmpty(m.getSourceNumber())).setParty(orEmpty(m.getParty()))
             .setReference(orEmpty(m.getReference())).setAmount(money(m.amountIn(accountId)))
             .setOrigin(proto(MovementOrigin.class, ORIGIN, m.getOrigin())).build();
     }

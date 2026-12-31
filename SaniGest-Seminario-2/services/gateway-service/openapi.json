@@ -4491,6 +4491,13 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "language",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "2XX" : {
@@ -13017,10 +13024,18 @@
             "type" : "string"
           },
           "concept" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
+          },
+          "conceptCode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "COLLECTION", "CASH_SALE", "REFUND", "DEBIT_NOTE", "PAYMENT", null ]
+          },
+          "sourceNumber" : {
+            "type" : [ "string", "null" ]
           },
           "category" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "enum" : [ "OWNER_CONTRIBUTION", "LOAN_RECEIVED", "BANK_INTEREST", "OTHER_INCOME", "OWNER_WITHDRAWAL", "LOAN_REPAYMENT", "BANK_FEES", "TAX_PAYMENT", "OTHER_EXPENSE", "CUSTOMER_PAYMENT", "CASH_SALE", "CUSTOMER_REFUND", "GOODS_PURCHASE", "SUPPLIER_REFUND", "ELECTRICITY", "RENT", "TELECOM", "TRANSPORT", "MAINTENANCE", "ADVERTISING", "PROFESSIONAL_SERVICES", "OTHER_OPERATING_EXPENSE", "IT_EQUIPMENT", "FURNITURE", "MACHINERY", "VEHICLES", "OTHER_ASSET", "ASSET_REFUND", null ]
           },
           "type" : {
             "type" : "string",
@@ -13041,7 +13056,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "id", "number", "date", "concept", "category", "type", "origin", "method", "amount", "voided" ]
+        "required" : [ "id", "number", "date", "concept", "conceptCode", "sourceNumber", "category", "type", "origin", "method", "amount", "voided" ]
       },
       "MovementDetailBody" : {
         "type" : "object",
@@ -13056,10 +13071,18 @@
             "type" : "string"
           },
           "concept" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
+          },
+          "conceptCode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "COLLECTION", "CASH_SALE", "REFUND", "DEBIT_NOTE", "PAYMENT", null ]
+          },
+          "sourceNumber" : {
+            "type" : [ "string", "null" ]
           },
           "category" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "enum" : [ "OWNER_CONTRIBUTION", "LOAN_RECEIVED", "BANK_INTEREST", "OTHER_INCOME", "OWNER_WITHDRAWAL", "LOAN_REPAYMENT", "BANK_FEES", "TAX_PAYMENT", "OTHER_EXPENSE", "CUSTOMER_PAYMENT", "CASH_SALE", "CUSTOMER_REFUND", "GOODS_PURCHASE", "SUPPLIER_REFUND", "ELECTRICITY", "RENT", "TELECOM", "TRANSPORT", "MAINTENANCE", "ADVERTISING", "PROFESSIONAL_SERVICES", "OTHER_OPERATING_EXPENSE", "IT_EQUIPMENT", "FURNITURE", "MACHINERY", "VEHICLES", "OTHER_ASSET", "ASSET_REFUND", null ]
           },
           "type" : {
             "type" : "string",
@@ -13130,7 +13153,7 @@
             } ]
           }
         },
-        "required" : [ "id", "number", "date", "concept", "category", "type", "origin", "method", "amount", "voided", "account", "destinationAccount", "party", "reference", "notes", "sourceId", "createdBy", "createdAt", "voidReason", "voidedBy", "voidedAt", "support" ]
+        "required" : [ "id", "number", "date", "concept", "conceptCode", "sourceNumber", "category", "type", "origin", "method", "amount", "voided", "account", "destinationAccount", "party", "reference", "notes", "sourceId", "createdBy", "createdAt", "voidReason", "voidedBy", "voidedAt", "support" ]
       },
       "MovementDetailBody.Support" : {
         "type" : "object",
@@ -13219,7 +13242,8 @@
           "categories" : {
             "type" : "array",
             "items" : {
-              "type" : "string"
+              "type" : "string",
+              "enum" : [ "OWNER_CONTRIBUTION", "LOAN_RECEIVED", "BANK_INTEREST", "OTHER_INCOME", "OWNER_WITHDRAWAL", "LOAN_REPAYMENT", "BANK_FEES", "TAX_PAYMENT", "OTHER_EXPENSE", "CUSTOMER_PAYMENT", "CASH_SALE", "CUSTOMER_REFUND", "GOODS_PURCHASE", "SUPPLIER_REFUND", "ELECTRICITY", "RENT", "TELECOM", "TRANSPORT", "MAINTENANCE", "ADVERTISING", "PROFESSIONAL_SERVICES", "OTHER_OPERATING_EXPENSE", "IT_EQUIPMENT", "FURNITURE", "MACHINERY", "VEHICLES", "OTHER_ASSET", "ASSET_REFUND" ]
             }
           }
         },
@@ -13229,7 +13253,8 @@
         "type" : "object",
         "properties" : {
           "category" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [ "OWNER_CONTRIBUTION", "LOAN_RECEIVED", "BANK_INTEREST", "OTHER_INCOME", "OWNER_WITHDRAWAL", "LOAN_REPAYMENT", "BANK_FEES", "TAX_PAYMENT", "OTHER_EXPENSE", "CUSTOMER_PAYMENT", "CASH_SALE", "CUSTOMER_REFUND", "GOODS_PURCHASE", "SUPPLIER_REFUND", "ELECTRICITY", "RENT", "TELECOM", "TRANSPORT", "MAINTENANCE", "ADVERTISING", "PROFESSIONAL_SERVICES", "OTHER_OPERATING_EXPENSE", "IT_EQUIPMENT", "FURNITURE", "MACHINERY", "VEHICLES", "OTHER_ASSET", "ASSET_REFUND" ]
           },
           "total" : {
             "type" : "string"
@@ -15295,7 +15320,14 @@
             "type" : "string"
           },
           "concept" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
+          },
+          "conceptCode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "COLLECTION", "CASH_SALE", "REFUND", "DEBIT_NOTE", "PAYMENT", null ]
+          },
+          "sourceNumber" : {
+            "type" : [ "string", "null" ]
           },
           "party" : {
             "type" : [ "string", "null" ]
@@ -15311,7 +15343,7 @@
             "enum" : [ "COLLECTION", "SUPPLIER_PAYMENT", "MANUAL", "CASH_SALE", "CASH_PURCHASE", "CREDIT_NOTE_REFUND", "SUPPLIER_NOTE" ]
           }
         },
-        "required" : [ "id", "number", "date", "concept", "party", "reference", "amount", "origin" ]
+        "required" : [ "id", "number", "date", "concept", "conceptCode", "sourceNumber", "party", "reference", "amount", "origin" ]
       },
       "ReconciliationBody.MovementPage" : {
         "type" : "object",
@@ -16051,13 +16083,13 @@
           "income" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/ReportBodies.CategoryTotal"
+              "$ref" : "#/components/schemas/ReportBodies.MovementTotal"
             }
           },
           "expense" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/ReportBodies.CategoryTotal"
+              "$ref" : "#/components/schemas/ReportBodies.MovementTotal"
             }
           },
           "totalIncome" : {
@@ -16147,7 +16179,7 @@
           "otherIncome" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/ReportBodies.CategoryTotal"
+              "$ref" : "#/components/schemas/ReportBodies.MovementTotal"
             }
           },
           "totalOtherIncome" : {
@@ -16156,7 +16188,7 @@
           "otherExpenses" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/ReportBodies.CategoryTotal"
+              "$ref" : "#/components/schemas/ReportBodies.MovementTotal"
             }
           },
           "totalOtherExpenses" : {
@@ -16170,6 +16202,19 @@
           }
         },
         "required" : [ "range", "sales", "discounts", "netSales", "costOfSales", "grossProfit", "expenses", "totalExpenses", "operatingProfit", "otherIncome", "totalOtherIncome", "otherExpenses", "totalOtherExpenses", "profitBeforeTax", "uncosted" ]
+      },
+      "ReportBodies.MovementTotal" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string",
+            "enum" : [ "OWNER_CONTRIBUTION", "LOAN_RECEIVED", "BANK_INTEREST", "OTHER_INCOME", "OWNER_WITHDRAWAL", "LOAN_REPAYMENT", "BANK_FEES", "TAX_PAYMENT", "OTHER_EXPENSE", "CUSTOMER_PAYMENT", "CASH_SALE", "CUSTOMER_REFUND", "GOODS_PURCHASE", "SUPPLIER_REFUND", "ELECTRICITY", "RENT", "TELECOM", "TRANSPORT", "MAINTENANCE", "ADVERTISING", "PROFESSIONAL_SERVICES", "OTHER_OPERATING_EXPENSE", "IT_EQUIPMENT", "FURNITURE", "MACHINERY", "VEHICLES", "OTHER_ASSET", "ASSET_REFUND" ]
+          },
+          "total" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "category", "total" ]
       },
       "ReportBodies.Range" : {
         "type" : "object",

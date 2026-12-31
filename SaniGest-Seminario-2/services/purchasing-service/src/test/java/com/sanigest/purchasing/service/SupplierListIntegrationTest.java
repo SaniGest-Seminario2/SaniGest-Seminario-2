@@ -61,6 +61,7 @@ class SupplierListIntegrationTest {
         assertEquals(List.of("OfiCentro Dominicana"), names(query("555-0118", null)));
         assertEquals(List.of("comercial La Duarte"), names(query("001-1391820", null)));
         assertEquals(List.of("comercial La Duarte"), names(query("mantenimiento", null)));
+        assertEquals(List.of("comercial La Duarte"), names(query("maintenance", null)));
         assertEquals(List.of("Servicios Técnicos del Este"), names(query("tecnologicos", null)));
     }
 

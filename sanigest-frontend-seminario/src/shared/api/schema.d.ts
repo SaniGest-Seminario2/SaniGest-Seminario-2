@@ -3116,8 +3116,12 @@ export interface components {
             id: string;
             number: string;
             date: string;
-            concept: string;
-            category: string | null;
+            concept: string | null;
+            /** @enum {string|null} */
+            conceptCode: "COLLECTION" | "CASH_SALE" | "REFUND" | "DEBIT_NOTE" | "PAYMENT" | null;
+            sourceNumber: string | null;
+            /** @enum {string|null} */
+            category: "OWNER_CONTRIBUTION" | "LOAN_RECEIVED" | "BANK_INTEREST" | "OTHER_INCOME" | "OWNER_WITHDRAWAL" | "LOAN_REPAYMENT" | "BANK_FEES" | "TAX_PAYMENT" | "OTHER_EXPENSE" | "CUSTOMER_PAYMENT" | "CASH_SALE" | "CUSTOMER_REFUND" | "GOODS_PURCHASE" | "SUPPLIER_REFUND" | "ELECTRICITY" | "RENT" | "TELECOM" | "TRANSPORT" | "MAINTENANCE" | "ADVERTISING" | "PROFESSIONAL_SERVICES" | "OTHER_OPERATING_EXPENSE" | "IT_EQUIPMENT" | "FURNITURE" | "MACHINERY" | "VEHICLES" | "OTHER_ASSET" | "ASSET_REFUND" | null;
             /** @enum {string} */
             type: "INCOME" | "EXPENSE" | "INTERNAL_TRANSFER";
             /** @enum {string} */
@@ -3131,8 +3135,12 @@ export interface components {
             id: string;
             number: string;
             date: string;
-            concept: string;
-            category: string | null;
+            concept: string | null;
+            /** @enum {string|null} */
+            conceptCode: "COLLECTION" | "CASH_SALE" | "REFUND" | "DEBIT_NOTE" | "PAYMENT" | null;
+            sourceNumber: string | null;
+            /** @enum {string|null} */
+            category: "OWNER_CONTRIBUTION" | "LOAN_RECEIVED" | "BANK_INTEREST" | "OTHER_INCOME" | "OWNER_WITHDRAWAL" | "LOAN_REPAYMENT" | "BANK_FEES" | "TAX_PAYMENT" | "OTHER_EXPENSE" | "CUSTOMER_PAYMENT" | "CASH_SALE" | "CUSTOMER_REFUND" | "GOODS_PURCHASE" | "SUPPLIER_REFUND" | "ELECTRICITY" | "RENT" | "TELECOM" | "TRANSPORT" | "MAINTENANCE" | "ADVERTISING" | "PROFESSIONAL_SERVICES" | "OTHER_OPERATING_EXPENSE" | "IT_EQUIPMENT" | "FURNITURE" | "MACHINERY" | "VEHICLES" | "OTHER_ASSET" | "ASSET_REFUND" | null;
             /** @enum {string} */
             type: "INCOME" | "EXPENSE" | "INTERNAL_TRANSFER";
             /** @enum {string} */
@@ -3185,10 +3193,11 @@ export interface components {
             closingBalance: string | null;
             byDay: components["schemas"]["MovementSummaryBody.DayFlow"][];
             expensesByCategory: components["schemas"]["MovementSummaryBody.CategoryTotal"][];
-            categories: string[];
+            categories: ("OWNER_CONTRIBUTION" | "LOAN_RECEIVED" | "BANK_INTEREST" | "OTHER_INCOME" | "OWNER_WITHDRAWAL" | "LOAN_REPAYMENT" | "BANK_FEES" | "TAX_PAYMENT" | "OTHER_EXPENSE" | "CUSTOMER_PAYMENT" | "CASH_SALE" | "CUSTOMER_REFUND" | "GOODS_PURCHASE" | "SUPPLIER_REFUND" | "ELECTRICITY" | "RENT" | "TELECOM" | "TRANSPORT" | "MAINTENANCE" | "ADVERTISING" | "PROFESSIONAL_SERVICES" | "OTHER_OPERATING_EXPENSE" | "IT_EQUIPMENT" | "FURNITURE" | "MACHINERY" | "VEHICLES" | "OTHER_ASSET" | "ASSET_REFUND")[];
         };
         "MovementSummaryBody.CategoryTotal": {
-            category: string;
+            /** @enum {string} */
+            category: "OWNER_CONTRIBUTION" | "LOAN_RECEIVED" | "BANK_INTEREST" | "OTHER_INCOME" | "OWNER_WITHDRAWAL" | "LOAN_REPAYMENT" | "BANK_FEES" | "TAX_PAYMENT" | "OTHER_EXPENSE" | "CUSTOMER_PAYMENT" | "CASH_SALE" | "CUSTOMER_REFUND" | "GOODS_PURCHASE" | "SUPPLIER_REFUND" | "ELECTRICITY" | "RENT" | "TELECOM" | "TRANSPORT" | "MAINTENANCE" | "ADVERTISING" | "PROFESSIONAL_SERVICES" | "OTHER_OPERATING_EXPENSE" | "IT_EQUIPMENT" | "FURNITURE" | "MACHINERY" | "VEHICLES" | "OTHER_ASSET" | "ASSET_REFUND";
             total: string;
         };
         "MovementSummaryBody.DayFlow": {
@@ -3951,7 +3960,10 @@ export interface components {
             id: string;
             number: string;
             date: string;
-            concept: string;
+            concept: string | null;
+            /** @enum {string|null} */
+            conceptCode: "COLLECTION" | "CASH_SALE" | "REFUND" | "DEBIT_NOTE" | "PAYMENT" | null;
+            sourceNumber: string | null;
             party: string | null;
             reference: string | null;
             amount: string;
@@ -4219,8 +4231,8 @@ export interface components {
             reason: string;
         };
         "ReportBodies.Activity": {
-            income: components["schemas"]["ReportBodies.CategoryTotal"][];
-            expense: components["schemas"]["ReportBodies.CategoryTotal"][];
+            income: components["schemas"]["ReportBodies.MovementTotal"][];
+            expense: components["schemas"]["ReportBodies.MovementTotal"][];
             totalIncome: string;
             totalExpense: string;
             net: string;
@@ -4248,12 +4260,17 @@ export interface components {
             expenses: components["schemas"]["ReportBodies.CategoryTotal"][];
             totalExpenses: string;
             operatingProfit: string;
-            otherIncome: components["schemas"]["ReportBodies.CategoryTotal"][];
+            otherIncome: components["schemas"]["ReportBodies.MovementTotal"][];
             totalOtherIncome: string;
-            otherExpenses: components["schemas"]["ReportBodies.CategoryTotal"][];
+            otherExpenses: components["schemas"]["ReportBodies.MovementTotal"][];
             totalOtherExpenses: string;
             profitBeforeTax: string;
             uncosted: components["schemas"]["ReportBodies.Uncosted"];
+        };
+        "ReportBodies.MovementTotal": {
+            /** @enum {string} */
+            category: "OWNER_CONTRIBUTION" | "LOAN_RECEIVED" | "BANK_INTEREST" | "OTHER_INCOME" | "OWNER_WITHDRAWAL" | "LOAN_REPAYMENT" | "BANK_FEES" | "TAX_PAYMENT" | "OTHER_EXPENSE" | "CUSTOMER_PAYMENT" | "CASH_SALE" | "CUSTOMER_REFUND" | "GOODS_PURCHASE" | "SUPPLIER_REFUND" | "ELECTRICITY" | "RENT" | "TELECOM" | "TRANSPORT" | "MAINTENANCE" | "ADVERTISING" | "PROFESSIONAL_SERVICES" | "OTHER_OPERATING_EXPENSE" | "IT_EQUIPMENT" | "FURNITURE" | "MACHINERY" | "VEHICLES" | "OTHER_ASSET" | "ASSET_REFUND";
+            total: string;
         };
         "ReportBodies.Range": {
             from: string;
@@ -7361,6 +7378,7 @@ export interface operations {
                 origin?: string;
                 method?: string;
                 category?: string;
+                language?: string;
             };
             header?: never;
             path: {

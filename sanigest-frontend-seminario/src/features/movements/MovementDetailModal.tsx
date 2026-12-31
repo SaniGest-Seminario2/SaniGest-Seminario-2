@@ -22,7 +22,7 @@ import {
 import { useMovementsAccess } from './model/movementsAccess'
 import { fileSize, methodLabel, signedAmount } from './model/format'
 import { supportProblem, VOID_REASON_MAX, voidSchema } from './model/schemas'
-import { categoryLabel, conceptLabel } from './model/serverTexts'
+import { categoryLabel, conceptLabel } from './model/labels'
 import { SUPPORT_TYPES, type MovementDetail, type MovementOrigin, type MovementType } from './model/types'
 import styles from './Movements.module.css'
 import { OPEN_ORIGIN, MOCK_ORIGIN_HINT, ATTACH, REPLACE, FILE_LABEL, NO_SUPPORT, VOID_LABEL, VOID_NOTE, ALREADY_VOIDED, VOID_UNCERTAIN } from './model/texts'

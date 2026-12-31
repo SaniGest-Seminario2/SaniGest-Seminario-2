@@ -49,8 +49,7 @@ class ErrorSourcesTest {
      * Texts that are not errors: names stored as data (task LNG-02 of the plan turns them into codes), invented data of the
      * simulations and texts of the tax authority. Nothing else may be written in a language in the code.
      */
-    private static final Pattern DATA = Pattern.compile("(?:MovementCsv|CashFlowPolicy|MovementPolicy|SupplierPaymentMovementService"
-        + "|ProductCategory|SupplierCategory|CompanySettingsValues|CreateCustomerCommand|SubscriptionNotices|ReportRestMapper"
+    private static final Pattern DATA = Pattern.compile("(?:CompanySettingsValues|CreateCustomerCommand|SubscriptionNotices"
         + "|ElectronicInvoiceService|ProductSpecifications|ReceivableFacade|PayableFacade|Simulated\\w+Provider)$");
     private static final Pattern SPANISH_WORD = Pattern.compile("[áéíóúñÁÉÍÓÚÑ¿¡]|\\b(?:el|la|los|las|una|del|para|sin|con|debe|empresa"
         + "|factura|cuenta|obligatorio|correctamente|valor|inicia|usuario|cliente|venta|compra|tiene|deben|obtenid[oa]s?|registrad[oa]|actualizad[oa]|desconocid[oa])\\b(?! *=)");
