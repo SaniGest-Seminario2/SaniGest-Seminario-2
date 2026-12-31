@@ -535,7 +535,7 @@ describe('detail page', () => {
   it('tabs in the URL; "Volver al listado" keeps the filters', async () => {
     const { router } = setup({ pathname: PAPER, search: '?tab=inventory', state: { from: '/products?q=papel' } })
     await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
-    expect(tabs()).toEqual(['Información', 'Proveedores', 'Inventario', 'Historial'])
+    expect(tabs()).toEqual(['Información', 'Proveedores', 'Inventario', 'Historial', 'Kardex'])
     expect([valueOf('Existencias'), valueOf('Stock mínimo'), valueOf('Stock máximo'), valueOf('Estado de stock'), valueOf('Valor del inventario')])
       .toEqual(['120', '20', '—', 'Disponible', 'RD$ 30,000.00'])
     await userEvent.click(button('Historial'))
@@ -578,7 +578,7 @@ describe('detail page', () => {
     expect(within(table).getByText('CMP-000003')).toBeTruthy()
   })
 
-  it('without INVENTORY_READ there is no "Historial", not through the URL either', async () => {
+  it('without INVENTORY_READ there is no "Historial" or "Kardex", not through the URL either', async () => {
     setup(`${PAPER}?tab=history`, { permissions: ALL.filter((p) => p !== 'INVENTORY_READ') })
     await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
     expect(tabs()).toEqual(['Información', 'Proveedores', 'Inventario'])
@@ -614,7 +614,7 @@ describe('detail page', () => {
     cleanup()
     setup(`${PAPER}?tab=suppliers`, { permissions: ['PRODUCTS_READ', 'INVENTORY_READ'] })
     await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
-    expect(tabs()).toEqual(['Información', 'Inventario', 'Historial'])
+    expect(tabs()).toEqual(['Información', 'Inventario', 'Historial', 'Kardex'])
     expect(button('Información').getAttribute('aria-pressed')).toBe('true')
   })
 

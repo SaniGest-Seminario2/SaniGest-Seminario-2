@@ -1,35 +1,14 @@
-import { baseApi, companyPath, isApiError, isUncertainWrite, type ApiError } from '@/shared/api'
+import { baseApi, companyPath, isApiError, isUncertainWrite } from '@/shared/api'
+import { FILE_TIMEOUT_MS, fileRequest, saved, withValue } from '@/shared/api/files'
 import { locale, translator } from '@/shared/i18n'
-import { downloadFile } from '@/shared/lib/download'
 import type {
   AccountBalance, CreateMovementRequest, MoneyAccount, MovementDetail, MovementListParams, MovementsPageData, StartingBalance,
 } from '../model/types'
 
 export const CSV_FILE = `${translator('movements')('csvFile')}.csv`
 
-/** Uploading or downloading 5 MB with a slow connection takes longer than a normal request. */
-const FILE_TIMEOUT_MS = 60_000
-
-/** Only the parameters with a value: the server decides the default values. */
-const withValue = (params: object) =>
-  Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0))
-
-/** A file arrives as is; it is wrapped as an `ApiResponse` so as to share the handling of errors, which are. */
-const fileRequest = (url: string, params: Record<string, unknown> = {}) => ({
-  url, params, timeout: FILE_TIMEOUT_MS,
-  responseHandler: async (response: Response): Promise<unknown> =>
-    (response.ok ? { success: true, message: '', data: await response.blob() } : response.json().catch(() => undefined)),
-})
-
 const isConflict = (error: unknown) => isApiError(error) && error.status === 409
 const changed = (error: unknown) => !error || isUncertainWrite(error) || isConflict(error)
-
-/** Downloads the file and does not return it: a `Blob` must not stay in the store. */
-function saved(result: { data?: unknown; error?: ApiError }, name: string): { data: null } | { error: ApiError } {
-  if (result.error) return { error: result.error }
-  downloadFile(name, result.data as Blob)
-  return { data: null }
-}
 
 /**
  * billing-service's income and expenses (the backend's docs/movement-api.md; notes in ./contract.md). The

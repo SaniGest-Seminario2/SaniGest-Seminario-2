@@ -150,6 +150,8 @@ ITEMS = {
 BRANCH = {"code": "ALM-02", "name": "Sucursal Naco", "address": "Av. Tiradentes 25, Santo Domingo"}
 """Second warehouse, with units of its own: the daily sales and purchases use the main one, and their plan counts on its stock."""
 BRANCH_STOCK = {"resma": 25, "folder": 8, "toner": 4, "silla": 1, "cafe": 10}
+REVALUATION = ("desinfectante", "372.50", "El suplidor bajó el precio de lista")
+"""Product, what each unit is worth from then on, and the reason: the Kardex shows it as a row that moves no units."""
 
 
 # --- What happens each day -------------------------------------------------------------------------------------------
