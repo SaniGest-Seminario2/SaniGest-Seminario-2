@@ -6,17 +6,20 @@ const t = translator('inventory')
 
 type Props = {
   companyId: number
-  /** Empty: the default one. */
+  /** Empty: the default one, or none with `emptyLabel`. */
   value: string
   onChange: (id: string) => void
   label?: string
+  /** One must be chosen: none is proposed. */
+  emptyLabel?: string
   hint?: string
   error?: string
   disabled?: boolean
+  required?: boolean
 }
 
 /** Warehouse of a document. With a single one there is nothing to choose, so it is not shown. */
-export function WarehouseField({ companyId, value, onChange, label = t('warehouse'), ...rest }: Props) {
+export function WarehouseField({ companyId, value, onChange, label = t('warehouse'), emptyLabel, ...rest }: Props) {
   const { warehouses, active, several, defaultId } = useWarehouses(companyId)
   // That of a draft whose warehouse was deactivated later: it has to be seen to be changed.
   const inactive = warehouses.find((w) => w.id === value && !w.active)
@@ -24,5 +27,8 @@ export function WarehouseField({ companyId, value, onChange, label = t('warehous
   const options = [...active, ...(inactive ? [inactive] : [])].map((w) => ({
     value: w.id, label: w.active ? warehouseName(w) : t('inactiveOption', { name: warehouseName(w) }), disabled: !w.active,
   }))
-  return <SelectField label={label} options={options} value={value || defaultId} onChange={(event) => onChange(event.target.value)} {...rest} />
+  return (
+    <SelectField label={label} options={emptyLabel === undefined ? options : [{ value: '', label: emptyLabel }, ...options]}
+      value={value || (emptyLabel === undefined ? defaultId : '')} onChange={(event) => onChange(event.target.value)} {...rest} />
+  )
 }

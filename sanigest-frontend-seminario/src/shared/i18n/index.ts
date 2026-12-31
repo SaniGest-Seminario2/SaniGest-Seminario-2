@@ -32,6 +32,7 @@ import enServer from './en/server'
 import enSubscription from './en/subscription'
 import enSuppliers from './en/suppliers'
 import enTeam from './en/team'
+import enTransfers from './en/transfers'
 import esAssistant from './es/assistant'
 import esCash from './es/cash'
 import esClients from './es/clients'
@@ -65,6 +66,7 @@ import esServer from './es/server'
 import esSubscription from './es/subscription'
 import esSuppliers from './es/suppliers'
 import esTeam from './es/team'
+import esTransfers from './es/transfers'
 import { language, type Language } from './language'
 
 /** Spanish is the reference: `en/*` declares `Translation<typeof es>`, so a missing key does not compile. */
@@ -75,7 +77,7 @@ export const resources = {
     movements: esMovements, onboarding: esOnboarding, payables: esPayables, pickers: esPickers, platform: esPlatform, pos: esPos,
     products: esProducts, profile: esProfile, purchases: esPurchases, quotes: esQuotes, receivables: esReceivables, reconciliation: esReconciliation,
     recurring: esRecurring, reports: esReports, sales: esSales, sequences: esSequences, server: esServer, subscription: esSubscription, suppliers: esSuppliers,
-    team: esTeam,
+    team: esTeam, transfers: esTransfers,
   },
   en: {
     common: enCommon, assistant: enAssistant, cash: enCash, clients: enClients, company: enCompany, customers: enCustomers,
@@ -83,7 +85,7 @@ export const resources = {
     movements: enMovements, onboarding: enOnboarding, payables: enPayables, pickers: enPickers, platform: enPlatform, pos: enPos,
     products: enProducts, profile: enProfile, purchases: enPurchases, quotes: enQuotes, receivables: enReceivables, reconciliation: enReconciliation,
     recurring: enRecurring, reports: enReports, sales: enSales, sequences: enSequences, server: enServer, subscription: enSubscription, suppliers: enSuppliers,
-    team: enTeam,
+    team: enTeam, transfers: enTransfers,
   },
 }
 

@@ -12,6 +12,8 @@ export default {
   products: 'Productos y servicios',
   stock: 'Existencias',
   warehouses: 'Almacenes',
+  transfers: 'Transferencias',
+  newTransfer: 'Nueva transferencia',
   movements: 'Ingresos y egresos',
   reconciliation: 'Conciliación bancaria',
   sales: 'Ventas',
