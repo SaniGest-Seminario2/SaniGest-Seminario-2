@@ -83,6 +83,7 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
     lines: lines(z.object({ productId: z.string().min(1, PRODUCT_REQUIRED), ...lineAmounts(quantityDecimals) })),
     receptionStatus: z.enum(REGISTRABLE_RECEPTIONS, { error: RECEPTION_INVALID }),
     warehouse: optionalText(WAREHOUSE_MAX),
+    warehouseId: z.string(),
   }),
   z.object({
     ...common,
@@ -185,7 +186,10 @@ export type PurchaseFormValues = CashPaymentValues & WithholdingValues & {
   notes: string
   lines: LineFormValues[]
   receptionStatus: RegistrableReception
+  /** Free text from before there were warehouses: it is kept as a note. */
   warehouse: string
+  /** Empty: the default one. */
+  warehouseId: string
   assetCategory: AssetCategory
   expense: { category: ExpenseCategory; concept: string; amount: string; itbisRate: string }
   costType: CostType
@@ -199,7 +203,7 @@ export const emptyLine = (itbisRate: string): LineFormValues => ({
   productId: '', description: '', quantity: '1', unitCost: '0.00', discountPercent: '0', itbisRate,
 })
 
-export const TYPE_FIELDS = ['lines', 'receptionStatus', 'warehouse', 'assetCategory', 'expense', 'costType', 'nature', 'servicesAmount'] as const
+export const TYPE_FIELDS = ['lines', 'receptionStatus', 'warehouse', 'warehouseId', 'assetCategory', 'expense', 'costType', 'nature', 'servicesAmount'] as const
 
 /** What is specific to each type, empty: what is left when another type is chosen. */
 export function typeDefaults(itbisRate: string, type: PurchaseType): Pick<PurchaseFormValues, (typeof TYPE_FIELDS)[number]> {
@@ -207,6 +211,7 @@ export function typeDefaults(itbisRate: string, type: PurchaseType): Pick<Purcha
     lines: [emptyLine(itbisRate)],
     receptionStatus: 'PENDING',
     warehouse: '',
+    warehouseId: '',
     assetCategory: 'IT_EQUIPMENT',
     expense: { category: 'ELECTRICITY', concept: '', amount: '0.00', itbisRate },
     costType: defaultCostType(type, 'ELECTRICITY'),
@@ -237,7 +242,7 @@ const LINE_KEYS = ['productId', 'description', 'quantity', 'unitCost', 'discount
 /** Fields that can receive a server error; the rest goes to the general notice. */
 export const PURCHASE_FORM_FIELDS = [
   'type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition', 'dueDate', ...CASH_PAYMENT_FIELDS, ...WITHHOLDING_FIELDS, 'notes',
-  'lines', 'receptionStatus', 'warehouse', 'assetCategory', 'costType', 'servicesAmount',
+  'lines', 'receptionStatus', 'warehouse', 'warehouseId', 'assetCategory', 'costType', 'servicesAmount',
   'taxes.selectiveTax', 'taxes.otherTaxes', 'taxes.legalTip', 'taxes.itbisToCost', 'taxes.itbisProportional',
   'expense.category', 'expense.concept', 'expense.amount', 'expense.itbisRate',
   ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),

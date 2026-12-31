@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } fr
 import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
-import { useGetProductQuery, useGetProductsQuery, useLazyGetProductQuery } from '@/features/products/api/productsApi'
+import { StockReader } from '@/features/inventory/StockReader'
+import { useGetProductsQuery, useLazyGetProductQuery } from '@/features/products/api/productsApi'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductPicker } from '@/features/products/ProductPicker'
 import { translator } from '@/shared/i18n'
@@ -26,18 +27,6 @@ const doc = translator('documents')
 const NO_ITBIS = '0.00'
 const CATALOG_PRICE_HINT = t('catalogPrice')
 
-/** Reads the stock and the price of a product in the lines (record cached by RTK Query) and communicates them. */
-function StockReader({ companyId, id, onStock }: {
-  companyId: number; id: string; onStock: (id: string, stock: string | null, price: string) => void
-}) {
-  const { canRead } = useProductsAccess()
-  const { data } = useGetProductQuery(canRead ? { companyId, id } : skipToken)
-  useEffect(() => {
-    if (data) onStock(id, data.type === 'PRODUCT' ? data.currentStock : null, data.price)
-  }, [data, id, onStock])
-  return null
-}
-
 type Props = {
   companyId: number
   /** ITBIS rate from the settings, for the new lines. */
@@ -48,6 +37,8 @@ type Props = {
   savedLines?: readonly InvoiceLine[]
   /** Amounts of each line. */
   amounts: readonly (Amounts | undefined)[]
+  /** The one the goods leave from, if there are several and the document says it: its stock is the one that counts. */
+  warehouseId?: string
   stocks: StockByProduct
   onStocks: Dispatch<SetStateAction<StockByProduct>>
   /** Price of the products that do not use the catalog's, and why. */
@@ -56,7 +47,7 @@ type Props = {
 }
 
 /** Items of an invoice or quote. It goes inside a `FormProvider` whose form has `lines`. */
-export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, savedLines, amounts, stocks, onStocks, fixedPrices, fixedPriceHint }: Props) {
+export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, savedLines, amounts, warehouseId, stocks, onStocks, fixedPrices, fixedPriceHint }: Props) {
   const { control, register, setValue, getValues, formState: { errors } } = useFormContext<{ lines: InvoiceLineFormValues[] }>()
   const lines = useFieldArray({ control, name: 'lines' })
   const watchedLines = useWatch({ control, name: 'lines' })
@@ -138,7 +129,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
           {products.canCreate && <Link to="/products/new">{t('createItem')}</Link>}
         </p>
       )}
-      {productIds.map((id) => <StockReader key={id} companyId={companyId} id={id} onStock={onStock} />)}
+      {productIds.map((id) => <StockReader warehouseId={warehouseId} key={id} companyId={companyId} id={id} onStock={onStock} />)}
       {lines.fields.map((item, index) => {
         const lineErrors = errors.lines?.[index]
         const lineAmounts = amounts[index]

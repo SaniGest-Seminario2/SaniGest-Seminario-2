@@ -1,4 +1,5 @@
 import { useLocation, useParams, useSearchParams } from 'react-router'
+import { useWarehouses } from '@/features/inventory/model/useWarehouses'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
@@ -132,7 +133,9 @@ const lineColumns = (doc: DocumentTranslator, t: Translator<'purchases'>): reado
 function Detail({ purchase: p }: { purchase: PurchaseDetail }) {
   const doc = usePrintTranslator('documents')
   const t = usePrintTranslator('purchases')
+  const inventory = usePrintTranslator('inventory')
   const paymentItems = useCashPaymentItems(p, doc)
+  const { several, nameOf } = useWarehouses(p.companyId)
   return (
     <>
       <DetailList empty={doc('noData')} items={[
@@ -150,7 +153,8 @@ function Detail({ purchase: p }: { purchase: PurchaseDetail }) {
         ...(p.dueDate ? [{ label: doc('due'), value: formatBusinessDate(p.dueDate) }] : []),
         ...(p.type === 'PURCHASE' ? [
           { label: t('reception'), value: p.receptionStatus && t(`reception_${p.receptionStatus}`) },
-          { label: t('warehouse'), value: p.warehouse },
+          ...(several && p.warehouseId ? [{ label: inventory('goodsTo'), value: nameOf(p.warehouseId) }] : []),
+          ...(p.warehouse ? [{ label: t('warehouse'), value: p.warehouse }] : []),
         ] : []),
         ...(p.type === 'ASSET' ? [{ label: t('assetCategory'), value: p.assetCategory && t(`asset_${p.assetCategory}`) }] : []),
         ...(p.expense ? [

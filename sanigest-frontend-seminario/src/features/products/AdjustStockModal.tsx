@@ -1,5 +1,9 @@
+import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
+import { useGetStockLevelsQuery } from '@/features/inventory/api/inventoryApi'
+import { useWarehouses } from '@/features/inventory/model/useWarehouses'
+import { WarehouseField } from '@/features/inventory/WarehouseField'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
@@ -19,6 +23,7 @@ import styles from './StockAdjustments.module.css'
 const t = translator('products')
 const common = translator('common')
 const doc = translator('documents')
+const inventory = translator('inventory')
 
 const TITLE = t('adjustStock')
 const UNCERTAIN = t('adjustUncertain')
@@ -51,7 +56,15 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
   const decimals = useQuantityDecimals(companyId)
   // The ones whoever is counting sees: they do not change on their own while typing; the server gives notice if they are already
   // different.
-  const [expected, setExpected] = useState(product.currentStock ?? '0')
+  const [total, setTotal] = useState(product.currentStock ?? '0')
+  const { several, defaultId } = useWarehouses(companyId)
+  const [chosen, setChosen] = useState('')
+  const warehouseId = several ? chosen || defaultId : ''
+  // After an adjustment, even a rejected one, it is read again.
+  const level = useGetStockLevelsQuery(
+    warehouseId ? { companyId, warehouseId, productId: id, allProducts: true } : skipToken, { refetchOnMountOrArgChange: true })
+  const inWarehouse = level.isFetching ? undefined : level.currentData?.items[0]?.onHand
+  const expected = warehouseId ? inWarehouse : total
   const { register, handleSubmit, setError, control, formState: { errors } } = useForm<FormValues>({
     defaultValues: { reason: '', counted: '', notes: '' },
   })
@@ -84,7 +97,7 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
       }
       if (fields.length === 0) setNotice(getErrorMessage(error))
       const fresh = await readProduct({ companyId, id })
-      if (fresh.data?.currentStock) setExpected(fresh.data.currentStock)
+      if (fresh.data?.currentStock) setTotal(fresh.data.currentStock)
     } finally {
       onBusy(false)
     }
@@ -94,15 +107,21 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
   return (
     <form noValidate className={styles.form} onSubmit={(event) => void handleSubmit((values) => submit({
       reason: values.reason as AdjustmentReason, notes: values.notes.trim() || null,
-      lines: [{ productId: id, expectedStock: expected, countedStock: normalizeQuantity(values.counted) as string }],
+      ...(warehouseId && { warehouseId }),
+      lines: [{ productId: id, expectedStock: expected as string, countedStock: normalizeQuantity(values.counted) as string }],
     }))(event)}>
-      <p><StrongText>{t('stockNow', { quantity: formatQuantity(expected), name: product.name })}</StrongText></p>
+      <WarehouseField companyId={companyId} value={warehouseId} onChange={setChosen} disabled={saving} />
+      {expected === undefined
+        ? level.error && !level.isFetching
+          ? <Alert variant="error"><p>{getErrorMessage(level.error)}</p><Button variant="link" onClick={() => void level.refetch()}>{common('retry')}</Button></Alert>
+          : <p role="status">{inventory('loadingStock')}</p>
+        : <p><StrongText>{t('stockNow', { quantity: formatQuantity(expected), name: product.name })}</StrongText></p>}
       {notice && <Alert variant="error">{notice}</Alert>}
       <SelectField label={doc('reason')} required options={REASON_OPTIONS} {...register('reason', { required: t('selectReason') })}
         error={errors.reason?.message} />
       <TextField label={t('realStock')} required inputMode="decimal" autoComplete="off"
         {...register('counted', {
-          validate: (text, values) => countedProblem(text, expected, values.reason || 'COUNT', decimals) ?? true,
+          validate: (text, values) => countedProblem(text, expected ?? '0', values.reason || 'COUNT', decimals) ?? true,
         })} error={errors.counted?.message} />
       <TextAreaField label={t('explanation')} rows={3} maxLength={ADJUSTMENT_NOTES_MAX} required={reason !== '' && needsDifference(reason)}
         placeholder={t('explanationExample')}
@@ -111,7 +130,7 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
         })} error={errors.notes?.message} />
       <Actions>
         <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
-        <Button type="submit" loading={saving} loadingText={common('saving')}>{t('saveAdjustment')}</Button>
+        <Button type="submit" disabled={expected === undefined} loading={saving} loadingText={common('saving')}>{t('saveAdjustment')}</Button>
       </Actions>
     </form>
   )

@@ -1,6 +1,10 @@
+import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useGetStockLevelsQuery, type StockLevel } from '@/features/inventory/api/inventoryApi'
+import { useWarehouses } from '@/features/inventory/model/useWarehouses'
+import { WarehouseField } from '@/features/inventory/WarehouseField'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { ListPanel } from '@/shared/components/ListPanel'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
@@ -10,11 +14,11 @@ import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { translator } from '@/shared/i18n'
 import { formatQuantity, formatSignedQuantity, normalizeQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, BackLink, Button, DataTable, PageHeader, Panel, TextAreaField, type Column } from '@/shared/ui'
-import { useAdjustStockMutation, useGetProductsQuery } from './api/productsApi'
+import { useAdjustStockMutation } from './api/productsApi'
 import {
   ADJUSTMENT_MAX_LINES, ADJUSTMENT_NOTES_MAX, countedProblem, stockDifference, type AdjustStockRequest,
 } from './model/adjustments'
-import { STOCK_STATUS_LABELS, STOCK_STATUSES, type ProductListItem, type StockStatus } from './model/types'
+import { STOCK_STATUS_LABELS, STOCK_STATUSES, type StockStatus } from './model/types'
 import { useQuantityDecimals } from './model/useQuantityDecimals'
 import { ProductsGuard } from './ProductsGuard'
 import styles from './StockAdjustments.module.css'
@@ -22,6 +26,7 @@ import styles from './StockAdjustments.module.css'
 const t = translator('products')
 const common = translator('common')
 const doc = translator('documents')
+const inventory = translator('inventory')
 
 const PAGE_SIZE = 50
 const UNCERTAIN = t('countUncertain')
@@ -44,8 +49,11 @@ function StockCountPage() {
   const companyId = useAppSelector(selectActiveCompanyId) as number
   const decimals = useQuantityDecimals(companyId)
   const list = useListQueryParams<never, { stockStatus: StockStatus }>({ filters: FILTERS })
-  const { data, error, isFetching, refetch } = useGetProductsQuery(
-    { companyId, page: list.page, size: PAGE_SIZE, q: list.q || undefined, type: 'PRODUCT', ...list.filters },
+  const warehouses = useWarehouses(companyId)
+  const [chosen, setChosen] = useState('')
+  const warehouseId = chosen || warehouses.defaultId
+  const { currentData: data, error, isFetching, refetch } = useGetStockLevelsQuery(
+    warehouseId ? { companyId, warehouseId, page: list.page, size: PAGE_SIZE, query: list.q, allProducts: true, ...list.filters } : skipToken,
     { refetchOnMountOrArgChange: true })
   const [entries, setEntries] = useState<readonly Entry[]>([])
   const [notes, setNotes] = useState('')
@@ -56,14 +64,14 @@ function StockCountPage() {
   const problemOf = (entry: Entry) => entry.serverError ?? countedProblem(entry.text, entry.expected, 'COUNT', decimals)
   const remove = (id: string) => setEntries((all) => all.filter((e) => e.id !== id))
 
-  function write(product: ProductListItem, text: string) {
+  function write(product: StockLevel, text: string) {
     setNotice(null)
-    if (text.trim() === '') return remove(product.id)
+    if (text.trim() === '') return remove(product.productId)
     setEntries((all) => {
-      const current = all.find((e) => e.id === product.id)
+      const current = all.find((e) => e.id === product.productId)
       // After a rejection it is counted again, against the stock that is visible now.
-      const expected = current && !current.serverError ? current.expected : product.currentStock as string
-      const entry: Entry = { id: product.id, sku: product.sku, name: product.name, expected, text }
+      const expected = current && !current.serverError ? current.expected : product.onHand
+      const entry: Entry = { id: product.productId, sku: product.sku, name: product.productName, expected, text }
       return current ? all.map((e) => (e === current ? entry : e)) : [...all, entry]
     })
   }
@@ -93,17 +101,16 @@ function StockCountPage() {
   }
   const [submit, saving] = useSingleSubmit(send)
 
-  const columns: readonly Column<ProductListItem>[] = [
+  const columns: readonly Column<StockLevel>[] = [
     { key: 'sku', header: 'SKU', render: (p) => p.sku },
-    { key: 'name', header: t('product'), render: (p) => p.name },
-    { key: 'stock', header: t('inSaniGest'), align: 'end', render: (p) => (p.currentStock === null ? '—' : formatQuantity(p.currentStock)) },
+    { key: 'name', header: t('product'), render: (p) => p.productName },
+    { key: 'stock', header: t('inSaniGest'), align: 'end', render: (p) => formatQuantity(p.onHand) },
     {
       key: 'counted', header: t('counted'), align: 'end',
       render: (p) => {
-        if (p.currentStock === null) return t('untracked')
-        const entry = entries.find((e) => e.id === p.id)
+        const entry = entries.find((e) => e.id === p.productId)
         return (
-          <input className={styles.counted} inputMode="decimal" autoComplete="off" aria-label={t('countedOf', { name: p.name })} disabled={saving}
+          <input className={styles.counted} inputMode="decimal" autoComplete="off" aria-label={t('countedOf', { name: p.productName })} disabled={saving}
             aria-invalid={entry && problemOf(entry) ? true : undefined} value={entry?.text ?? ''} onChange={(e) => write(p, e.target.value)} />
         )
       },
@@ -127,6 +134,7 @@ function StockCountPage() {
       },
     },
   ]
+  const loadError = warehouses.error ?? error
   const tooMany = entries.length > ADJUSTMENT_MAX_LINES
 
   return (
@@ -135,6 +143,9 @@ function StockCountPage() {
       <PageHeader title={t('stockCount')}
         description={t('countDescription')} />
       {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
+      <WarehouseField companyId={companyId} value={warehouseId} disabled={saving || entries.length > 0}
+        hint={entries.length > 0 ? inventory('countLocked') : undefined}
+        onChange={(id) => { setNotice(null); setChosen(id); list.setPage(0) }} />
       <ListPanel
         caption={t('productsToCount')}
         search={{ value: list.searchText, onChange: list.setSearchText, placeholder: t('searchPlaceholder'), label: t('searchProduct') }}
@@ -142,8 +153,9 @@ function StockCountPage() {
           label: t('stock'), value: list.filters.stockStatus ?? '', options: STOCK_OPTIONS,
           onChange: (value) => list.setFilter('stockStatus', value === '' ? undefined : (value as StockStatus)),
         }}
-        showTotal noun={t('nounProducts')} columns={columns} rowKey={(p) => p.id} data={data} loading={isFetching}
-        errorMessage={error ? getErrorMessage(error) : null} onRetry={() => void refetch()} onPageChange={list.setPage}
+        showTotal noun={t('nounProducts')} columns={columns} rowKey={(p) => p.productId} data={data} loading={isFetching || warehouses.isLoading}
+        errorMessage={loadError ? getErrorMessage(loadError) : null}
+        onRetry={() => void (warehouses.error ? warehouses.refetch() : refetch())} onPageChange={list.setPage}
         emptyText={t('noProducts')} noResultsText={common('nothingFound')} filtered={list.hasFilters} />
       {entries.length > 0 && (
         <Panel as="section" className={styles.review}>
@@ -156,7 +168,7 @@ function StockCountPage() {
           <Actions>
             <Button loading={saving} loadingText={t('recording')} disabled={tooMany || entries.some((e) => problemOf(e) !== null)}
               onClick={() => void submit({
-                reason: 'COUNT', notes: notes.trim() || null,
+                reason: 'COUNT', notes: notes.trim() || null, ...(warehouses.several && { warehouseId }),
                 lines: entries.map((e) => ({ productId: e.id, expectedStock: e.expected, countedStock: normalizeQuantity(e.text) as string })),
               })}>{t('recordCount')}</Button>
           </Actions>

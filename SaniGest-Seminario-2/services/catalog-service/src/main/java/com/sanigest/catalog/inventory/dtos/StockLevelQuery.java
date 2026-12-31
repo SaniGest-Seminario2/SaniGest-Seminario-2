@@ -11,18 +11,25 @@ import jakarta.validation.constraints.Size;
 
 import java.util.UUID;
 
-/** Page of the stock by warehouse. {@code warehouseId} and {@code status} are {@code null} for all of them. */
+/**
+ * Page of the stock by warehouse. {@code warehouseId}, {@code productId} and {@code status} are {@code null} for all of them.
+ * {@code allProducts} adds, with 0 units, the products that have never been in an active warehouse.
+ */
 public record StockLevelQuery(
     @Positive(message = "Debe ser un identificador positivo")
     long companyId,
 
     UUID warehouseId,
 
+    UUID productId,
+
     @NotNull
     @Size(max = 100, message = "No debe superar 100 caracteres")
     String text,
 
     StockStatus status,
+
+    boolean allProducts,
 
     @Min(value = 0, message = "Debe ser mayor o igual que 0")
     int page,

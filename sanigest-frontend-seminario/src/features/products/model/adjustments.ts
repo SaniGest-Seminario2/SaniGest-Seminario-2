@@ -16,6 +16,8 @@ export const ADJUSTMENT_REASON_LABELS: Readonly<Record<AdjustmentReason, string>
 export type AdjustStockRequest = {
   reason: AdjustmentReason
   notes: string | null
+  /** Without it, the default one. */
+  warehouseId?: string
   /** `expectedStock`: the stock whoever counted saw. If it is already different, the server rejects the line. */
   lines: { productId: string; expectedStock: string; countedStock: string }[]
 }

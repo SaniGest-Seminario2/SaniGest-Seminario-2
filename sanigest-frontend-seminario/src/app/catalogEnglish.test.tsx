@@ -80,6 +80,8 @@ it.each([
   ['/products', 'Products and services', 'Low or out of stock'],
   ['/products/new', 'Products and services', 'Inventory control'],
   ['/products/count', 'Stock count', 'Counted'],
+  ['/inventory', 'Stock', 'Left to sell'],
+  ['/inventory/warehouses', 'Warehouses', 'Main warehouse'],
   ['/products/import', 'Import products and services', 'Prepare your file'],
 ])('%s is in English', async (path, title, text) => {
   open(path)

@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import {
   Controller, useFieldArray, useForm, useWatch, type Control, type Resolver, type UseFormSetError, type UseFormSetValue,
 } from 'react-hook-form'
+import { WarehouseField } from '@/features/inventory/WarehouseField'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { ProductPicker } from '@/features/products/ProductPicker'
@@ -24,7 +25,7 @@ import { defaultCostType, NATURE_LABELS, NATURES } from './model/costType'
 import { addDays, todayIso, toPurchaseFormValues, trimPercent } from './model/mappers'
 import {
   CONCEPT_MAX, emptyLine, INVOICE_MAX, lineHasData, MAX_LINES, NOTES_MAX, purchaseFormDefaults, purchaseSchema, registrationIssues, typeDefaults, TYPE_FIELDS,
-  WAREHOUSE_MAX, withholdableOf, type PurchaseFormOutput, type PurchaseFormValues,
+  withholdableOf, type PurchaseFormOutput, type PurchaseFormValues,
 } from './model/schemas'
 import { ADDED_TAXES, withTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import { translator } from '@/shared/i18n'
@@ -44,6 +45,7 @@ import { CREDIT_NOTICE, CASH_NOTICE, NCF_HINT, COST_TYPE_HINT, RECEPTION_HINT, W
 const t = translator('purchases')
 const common = translator('common')
 const doc = translator('documents')
+const inventory = translator('inventory')
 
 const options = <T extends string>(values: readonly T[], labels: Readonly<Record<T, string>>) =>
   values.map((value) => ({ value, label: labels[value] }))
@@ -288,8 +290,9 @@ export function PurchaseForm({ companyId, draft, received, onSubmit, onCancel, n
               <div className={styles.grid}>
                 <SelectField label={t('reception')} required options={options(REGISTRABLE_RECEPTIONS, RECEPTION_STATUS_LABELS)}
                   hint={RECEPTION_HINT} {...register('receptionStatus')} error={errors.receptionStatus?.message} />
-                <TextField label={t('warehouse')} placeholder={t('mainWarehouse')} autoComplete="off" maxLength={WAREHOUSE_MAX}
-                  {...register('warehouse')} error={errors.warehouse?.message} />
+                <Controller control={control} name="warehouseId" render={({ field }) => (
+                  <WarehouseField companyId={companyId} label={inventory('goodsTo')} value={field.value} onChange={field.onChange} error={errors.warehouseId?.message} />
+                )} />
               </div>
             )}
           </section>

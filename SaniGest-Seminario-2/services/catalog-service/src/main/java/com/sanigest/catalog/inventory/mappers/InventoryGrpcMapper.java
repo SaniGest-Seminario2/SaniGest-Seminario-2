@@ -266,9 +266,10 @@ public class InventoryGrpcMapper {
     public StockLevelQuery toQuery(ListStockLevelsRequest request) {
         var errors = new ValidationErrors();
         var query = new StockLevelQuery(request.getCompanyId(),
-            optionalUuid(request.getWarehouseId(), "warehouseId", errors), request.getQuery().strip(),
+            optionalUuid(request.getWarehouseId(), "warehouseId", errors),
+            optionalUuid(request.getProductId(), "productId", errors), request.getQuery().strip(),
             toDomain(StockStatus.class, request.getStockStatus(), "STOCK_STATUS_", null, "stockStatus", errors),
-            request.getPage(), request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
+            request.getAllProducts(), request.getPage(), request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
         errors.validate(validator, query);
         throwIfAny(errors);
         return query;

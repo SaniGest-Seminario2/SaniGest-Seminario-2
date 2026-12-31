@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { useWarehouses } from '@/features/inventory/model/useWarehouses'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
 import { translator } from '@/shared/i18n'
@@ -12,6 +13,7 @@ import { STOCK_MOVEMENT_LABELS, type StockMovement } from './model/types'
 
 const t = translator('products')
 const doc = translator('documents')
+const inventory = translator('inventory')
 
 const PAGE_SIZE = 20
 const NO_MOVEMENTS = t('noMovements')
@@ -31,12 +33,14 @@ function movementLabel({ kind, quantity, reason, notes }: StockMovement): string
 /** Stock movements of a product, from most recent to oldest. */
 export function StockHistory({ companyId, id }: { companyId: number; id: string }) {
   const [page, setPage] = useState(0)
+  const { several, nameOf } = useWarehouses(companyId)
   const { data, error, isFetching, refetch } = useGetStockMovementsQuery(
     { companyId, id, page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const columns: readonly Column<StockMovement>[] = [
     { key: 'date', header: doc('date'), render: (m) => formatDateTime(m.occurredAt) },
     { key: 'kind', header: t('movement'), render: movementLabel },
     { key: 'document', header: t('document'), render: (m) => <DocumentLink movement={m} /> },
+    ...(several ? [{ key: 'warehouse', header: inventory('warehouse'), render: (m: StockMovement) => nameOf(m.warehouseId) ?? '—' }] : []),
     { key: 'quantity', header: doc('quantity'), render: (m) => formatSignedQuantity(m.quantity) },
     { key: 'stockAfter', header: t('stock'), align: 'end', render: (m) => formatQuantity(m.stockAfter) },
   ]

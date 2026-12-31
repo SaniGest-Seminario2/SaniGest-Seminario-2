@@ -52,7 +52,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const COMMON_FIELDS = ['type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition',
   'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'costType', 'servicesAmount']
 const FIELDS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
-  PURCHASE: ['lines', 'receptionStatus', 'warehouse'],
+  PURCHASE: ['lines', 'receptionStatus', 'warehouse', 'warehouseId'],
   ASSET: ['lines', 'assetCategory'],
   EXPENSE: ['expense'],
 }
@@ -60,7 +60,7 @@ const LINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   PURCHASE: ['productId', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'],
   ASSET: ['description', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'],
 }
-const NOTE_FIELDS = ['kind', 'ncf', 'noteDate', 'reason', 'goodsAmount', 'servicesAmount', 'itbis', 'taxes', 'returned', 'purchaseVersion', ...CASH_PAYMENT_FIELDS]
+const NOTE_FIELDS = ['kind', 'ncf', 'noteDate', 'reason', 'goodsAmount', 'servicesAmount', 'itbis', 'taxes', 'returned', 'purchaseVersion', 'warehouseId', ...CASH_PAYMENT_FIELDS]
 const EXPENSE_FIELDS = ['category', 'concept', 'amount', 'itbisRate']
 
 type Stored = {
@@ -194,7 +194,7 @@ function toDetail(companyId: number, s: Stored): PurchaseDetail {
     paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
     lines,
     receptionStatus: r.type === 'PURCHASE' ? s.receptionStatus ?? r.receptionStatus : null,
-    warehouse: r.type === 'PURCHASE' ? r.warehouse ?? null : null, warehouseId: null,
+    warehouse: r.type === 'PURCHASE' ? r.warehouse ?? null : null, warehouseId: r.type === 'PURCHASE' ? r.warehouseId ?? null : null,
     assetCategory: r.type === 'ASSET' ? r.assetCategory : null,
     expense: r.type === 'EXPENSE' && expenseAmounts ? { ...r.expense, itbis: expenseAmounts.itbis, total: amounts.total } : null,
     costType: r.costType ?? defaultCostType(r.type, r.type === 'EXPENSE' ? r.expense.category : 'OTHER'),
@@ -279,7 +279,7 @@ function toReceptions(companyId: number, s: Stored): PurchaseReceptions {
 function validateReception(raw: unknown, current: PurchaseReceptions): string[] {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return ['body: Debe ser un objeto JSON']
   const body = raw as Record<string, unknown>
-  const errors = Object.keys(body).filter((k) => !['receptionDate', 'notes', 'lines', 'purchaseVersion'].includes(k)).map((k) => `${k}: ${NOT_ALLOWED}`)
+  const errors = Object.keys(body).filter((k) => !['receptionDate', 'notes', 'lines', 'purchaseVersion', 'warehouseId'].includes(k)).map((k) => `${k}: ${NOT_ALLOWED}`)
   if (typeof body.purchaseVersion !== 'number') errors.push('purchaseVersion: Es obligatorio')
   const lines = (Array.isArray(body.lines) ? body.lines : []) as { productId?: string; quantity?: string }[]
   if (lines.length === 0) return [...errors, 'lines: Debe tener entre 1 y 200 líneas']
@@ -378,7 +378,7 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
         unitCost: text(l.unitCost), discountPercent: l.discountPercent === undefined ? '0' : text(l.discountPercent), itbisRate: text(l.itbisRate),
       }
     }),
-    receptionStatus: text(body.receptionStatus), warehouse: text(body.warehouse), assetCategory: text(body.assetCategory),
+    receptionStatus: text(body.receptionStatus), warehouse: text(body.warehouse), warehouseId: text(body.warehouseId), assetCategory: text(body.assetCategory),
     expense: { category: text(expense.category), concept: text(expense.concept), amount: text(expense.amount), itbisRate: text(expense.itbisRate) },
     costType: body.costType === undefined && PURCHASE_TYPES.includes(type as PurchaseType)
       ? defaultCostType(type as PurchaseType, expense.category as ExpenseCategory) : text(body.costType),
@@ -513,7 +513,7 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       if (errors.length > 0 || !body) return invalid(errors)
       const reception: Reception = {
         id: crypto.randomUUID(), number: `RCP-${String(all.length + 1).padStart(6, '0')}`, receptionDate: body.receptionDate,
-        notes: body.notes, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(), warehouseId: null,
+        notes: body.notes, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(), warehouseId: body.warehouseId ?? null,
         lines: body.lines.map((l) => ({ ...l, productName: before.products.find((p) => p.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
       }
       const updated: Stored = {
@@ -554,7 +554,7 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       const note: SupplierNote = {
         id: crypto.randomUUID(), number: `NPR-${String(all.length + 1).padStart(6, '0')}`, ...amounts, ncf: body.ncf, noteDate: body.noteDate,
         reason: body.reason, total, settled, paymentMethod: body.paymentMethod ?? null, paymentAccount: body.paymentAccount ?? null,
-        paymentReference: body.paymentReference ?? null, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(), warehouseId: null,
+        paymentReference: body.paymentReference ?? null, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(), warehouseId: body.warehouseId ?? null,
         returned: (body.returned ?? []).map((l) => ({ ...l, productName: data.returnable.find((r) => r.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
       }
       const updated: Stored = {

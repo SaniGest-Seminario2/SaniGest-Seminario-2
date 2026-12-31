@@ -1686,6 +1686,13 @@
             "type" : "string"
           }
         }, {
+          "name" : "productId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "query",
           "in" : "query",
           "required" : false,
@@ -1694,6 +1701,13 @@
           }
         }, {
           "name" : "stockStatus",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "allProducts",
           "in" : "query",
           "required" : false,
           "schema" : {

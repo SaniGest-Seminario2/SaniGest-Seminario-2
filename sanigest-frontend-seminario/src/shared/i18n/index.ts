@@ -8,6 +8,7 @@ import enCustomers from './en/customers'
 import enDashboard from './en/dashboard'
 import enDocuments from './en/documents'
 import enImports from './en/imports'
+import enInventory from './en/inventory'
 import enInvoices from './en/invoices'
 import enLayout from './en/layout'
 import enLedger from './en/ledger'
@@ -40,6 +41,7 @@ import esCustomers from './es/customers'
 import esDashboard from './es/dashboard'
 import esDocuments from './es/documents'
 import esImports from './es/imports'
+import esInventory from './es/inventory'
 import esInvoices from './es/invoices'
 import esLayout from './es/layout'
 import esLedger from './es/ledger'
@@ -69,7 +71,7 @@ import { language } from './language'
 export const resources = {
   es: {
     common: esCommon, assistant: esAssistant, cash: esCash, clients: esClients, company: esCompany, customers: esCustomers,
-    dashboard: esDashboard, documents: esDocuments, imports: esImports, invoices: esInvoices, layout: esLayout, ledger: esLedger,
+    dashboard: esDashboard, documents: esDocuments, imports: esImports, inventory: esInventory, invoices: esInvoices, layout: esLayout, ledger: esLedger,
     movements: esMovements, onboarding: esOnboarding, payables: esPayables, pickers: esPickers, platform: esPlatform, pos: esPos,
     products: esProducts, profile: esProfile, purchases: esPurchases, quotes: esQuotes, receivables: esReceivables, reconciliation: esReconciliation,
     recurring: esRecurring, reports: esReports, sales: esSales, sequences: esSequences, server: esServer, subscription: esSubscription, suppliers: esSuppliers,
@@ -77,7 +79,7 @@ export const resources = {
   },
   en: {
     common: enCommon, assistant: enAssistant, cash: enCash, clients: enClients, company: enCompany, customers: enCustomers,
-    dashboard: enDashboard, documents: enDocuments, imports: enImports, invoices: enInvoices, layout: enLayout, ledger: enLedger,
+    dashboard: enDashboard, documents: enDocuments, imports: enImports, inventory: enInventory, invoices: enInvoices, layout: enLayout, ledger: enLedger,
     movements: enMovements, onboarding: enOnboarding, payables: enPayables, pickers: enPickers, platform: enPlatform, pos: enPos,
     products: enProducts, profile: enProfile, purchases: enPurchases, quotes: enQuotes, receivables: enReceivables, reconciliation: enReconciliation,
     recurring: enRecurring, reports: enReports, sales: enSales, sequences: enSequences, server: enServer, subscription: enSubscription, suppliers: enSuppliers,

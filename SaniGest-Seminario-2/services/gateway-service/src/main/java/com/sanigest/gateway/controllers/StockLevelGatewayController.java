@@ -10,6 +10,7 @@ import com.sanigest.gateway.dtos.StockLevelBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InventoryRestMapper;
 import com.sanigest.gateway.mappers.ProductRestMapper;
+import com.sanigest.gateway.mappers.ReceivableRestMapper;
 import com.sanigest.gateway.openapi.Returns;
 import com.sanigest.gateway.utils.RequestShape;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
@@ -54,15 +55,18 @@ public class StockLevelGatewayController {
 
     /**
      * Page by product name, only of products that track stock; it requires {@code INVENTORY_READ}. {@code query} searches
-     * name, SKU and barcode; {@code stockStatus} compares with the minimum of each warehouse. Safe to retry.
+     * name, SKU and barcode; {@code productId} leaves one row per warehouse; {@code allProducts} adds, with 0,
+     * those that have never been in an active warehouse; {@code stockStatus} compares with the minimum of each warehouse. Safe to retry.
      */
     @GetMapping
     @Returns(value = StockLevelBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "warehouseId", required = false) String warehouseId,
+            @RequestParam(value = "productId", required = false) String productId,
             @RequestParam(value = "query", required = false) String query,
             @RequestParam(value = "stockStatus", required = false) String stockStatus,
+            @RequestParam(value = "allProducts", required = false) String allProducts,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size) {
         if (RequestShape.missing(authorization)) {
@@ -76,9 +80,12 @@ public class StockLevelGatewayController {
         var request = ListStockLevelsRequest.newBuilder()
             .setCompanyId(shape.companyId(companyId))
             .setWarehouseId(warehouseId == null || warehouseId.isBlank() ? "" : shape.uuid("warehouseId", warehouseId.strip()))
+            .setProductId(productId == null || productId.isBlank() ? "" : shape.uuid("productId", productId.strip()))
             .setQuery(text)
             .setStockStatus(shape.enumParam("stockStatus", stockStatus, ProductRestMapper::parseStockStatus,
                 StockStatus.STOCK_STATUS_UNSPECIFIED, ProductRestMapper.STOCK_STATUSES))
+            .setAllProducts(shape.enumParam("allProducts", allProducts, ReceivableRestMapper::parseBoolean,
+                Boolean.FALSE, ReceivableRestMapper.BOOLEANS))
             .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
             .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
             .build();

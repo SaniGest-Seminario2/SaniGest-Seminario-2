@@ -44,6 +44,8 @@ export type CreateSupplierNoteRequest = CashPaymentInput & {
   itbis: string
   taxes?: AddedTaxes
   returned?: { productId: string; quantity: string }[]
+  /** The one the returned goods leave from. Without it, that of the purchase. */
+  warehouseId?: string
   purchaseVersion: number
 }
 

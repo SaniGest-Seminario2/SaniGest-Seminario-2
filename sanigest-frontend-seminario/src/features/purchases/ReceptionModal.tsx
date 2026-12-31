@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { WarehouseField } from '@/features/inventory/WarehouseField'
 import { useQuantityDecimals } from '@/features/products/model/useQuantityDecimals'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
@@ -20,10 +21,13 @@ import { RECEPTION_TITLE, RECEPTION_CHANGED, RECEPTION_UNCERTAIN } from './model
 const t = translator('purchases')
 const common = translator('common')
 const doc = translator('documents')
+const inventory = translator('inventory')
 
 type Props = {
   open: boolean
   companyId: number
+  /** That of the purchase. */
+  warehouseId: string | null
   data: PurchaseReceptions
   /** Reads again what is pending after a 409. */
   refetch: () => PromiseLike<{ data?: PurchaseReceptions }>
@@ -51,13 +55,14 @@ export function ReceptionModal({ open, data, onClose, ...rest }: Props) {
 
 type FormProps = Omit<Props, 'open'> & { onBusy: (busy: boolean) => void; onChanged: () => void }
 
-function ReceptionForm({ companyId, data, refetch, onClose, onRegistered, onBusy, onChanged }: FormProps) {
+function ReceptionForm({ companyId, warehouseId, data, refetch, onClose, onRegistered, onBusy, onChanged }: FormProps) {
   const [today] = useState(() => todayIso())
   const decimals = useQuantityDecimals(companyId)
   const pending = pendingProducts(data)
   const { register, handleSubmit, setError, formState: { errors } } = useForm<ReceptionFormValues>({
     resolver: zodResolver(receptionSchema(pending, decimals, today)), defaultValues: receptionDefaults(pending, today),
   })
+  const [warehouse, setWarehouse] = useState(warehouseId ?? '')
   const [create] = useCreateReceptionMutation()
   const idempotency = useIdempotencyKey()
   const [notice, setNotice] = useState<{ text: string; retry?: CreateReceptionRequest } | null>(null)
@@ -104,7 +109,9 @@ function ReceptionForm({ companyId, data, refetch, onClose, onRegistered, onBusy
 
   return (
     <form noValidate className={styles.form}
-      onSubmit={(event) => void handleSubmit((values) => submit(toReceptionRequest(values, pending, data.purchaseVersion)))(event)}>
+      onSubmit={(event) => void handleSubmit((values) => submit({
+        ...toReceptionRequest(values, pending, data.purchaseVersion), ...(warehouse && { warehouseId: warehouse }),
+      }))(event)}>
       <p>{t('receptionIntro')}</p>
       {notice && (
         <Alert variant="error">
@@ -113,6 +120,7 @@ function ReceptionForm({ companyId, data, refetch, onClose, onRegistered, onBusy
         </Alert>
       )}
       <TextField label={t('receptionDate')} type="date" required max={today} {...register('receptionDate')} error={errors.receptionDate?.message} />
+      <WarehouseField companyId={companyId} label={inventory('goodsTo')} value={warehouse} onChange={setWarehouse} disabled={saving} />
       {pending.map((product, i) => (
         <TextField key={product.productId} label={t('quantityReceivedOf', { product: product.productName })} inputMode="decimal" autoComplete="off" placeholder="0"
           hint={t('pendingOf', { pending: formatQuantity(product.pending), ordered: formatQuantity(product.ordered) })}

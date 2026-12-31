@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { faBox, faBriefcase } from '@fortawesome/free-solid-svg-icons'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { Link, useLocation, useParams } from 'react-router'
+import { StockByWarehouse } from '@/features/inventory/StockByWarehouse'
 import { useAppSelector } from '@/app/hooks'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useGetSupplierQuery } from '@/features/suppliers/api/suppliersApi'
@@ -117,6 +118,7 @@ function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: Pro
           <Field label={t('stockStatus')} value={p.stockStatus && STOCK_STATUS_LABELS[p.stockStatus]} />
           <Field label={t('location')} value={p.location} />
           {canSeeCosts && <Field label={t('estimatedValue')} value={p.stockValue && formatMoney(p.stockValue)} />}
+          <div className={record.wide}><StockByWarehouse companyId={p.companyId} productId={p.id} /></div>
         </>
       )
     case 'history':

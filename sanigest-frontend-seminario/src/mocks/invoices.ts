@@ -49,7 +49,7 @@ export const EXEMPT_RATE = 'Una línea exenta debe tener tasa 0'
 export const NCF_EXHAUSTED = 'La secuencia de NCF autorizada para este comprobante está agotada'
 const NOT_ALLOWED = 'campo no permitido'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'lines', 'incomeType', 'taxes']
+const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'lines', 'incomeType', 'taxes', 'warehouseId']
 const TEXT_FIELDS = FIELDS.filter((f) => f !== 'lines' && f !== 'taxes')
 const LINE_FIELDS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbisRate', 'itbisExempt']
 
@@ -238,7 +238,7 @@ function toDetail(companyId: number, s: Stored): InvoiceDetail {
     paymentMethod: r.paymentMethod ?? null, paymentAccount: r.paymentAccount ?? null, paymentReference: r.paymentReference ?? null,
     lines, incomeType: r.incomeType ?? 'OPERATIONS', taxes, totals, balance, paymentStatus, version: s.version, createdAt: s.createdAt, updatedAt: s.updatedAt,
     credited, isrWithheld: '0.00', itbisWithheld: '0.00', electronic: null,
-    quote: s.quote ? { id: s.quote.id, number: s.quote.number } : null, recurringInvoiceId: s.recurring?.id ?? null, warehouseId: null,
+    quote: s.quote ? { id: s.quote.id, number: s.quote.number } : null, recurringInvoiceId: s.recurring?.id ?? null, warehouseId: r.warehouseId ?? null,
   }
 }
 
@@ -311,6 +311,7 @@ export function validateInvoice(companyId: number, raw: unknown):
     paymentAccount: text(body.paymentAccount), paymentReference: text(body.paymentReference),
     incomeType: (body.incomeType ?? 'OPERATIONS') as InvoiceFormValues['incomeType'],
     taxes: { ...addedTaxesFormValues({ ...NO_ADDED_TAXES, ...taxes }), added: true },
+    warehouseId: text(body.warehouseId),
     lines: rawLines.map((l) => ({
       productId: text(l.productId), quantity: text(l.quantity), unitPrice: text(l.unitPrice),
       discountPercent: l.discountPercent === undefined ? '0' : text(l.discountPercent),

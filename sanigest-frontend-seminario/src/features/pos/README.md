@@ -17,4 +17,5 @@ BILLER and SELLER (counter salesperson, who also takes payments in their shift).
 - **Selling on credit** (`CreditSaleDialog.tsx`): a `CREDIT` invoice. It requires a customer other than "Consumidor final"; quick creation uses the
   import, which does not repeat names. The debt is collected per invoice in `/cash`.
 - **Account**: the last one used with each payment method is suggested (`model/lastAccounts.ts`, in the browser and per company).
+- **Warehouse**: only asked with two or more. The last one used is suggested (`model/lastWarehouse.ts`), and only its stock can be sold.
 - **Out of scope**: discounts, paying several invoices at once, several payment methods in one sale, and B14 and B15 receipts.

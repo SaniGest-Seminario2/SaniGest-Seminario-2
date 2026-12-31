@@ -1,5 +1,5 @@
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { useAppSelector } from '@/app/hooks'
@@ -7,6 +7,10 @@ import { useGetCurrentSessionQuery } from '@/features/cash/api/cashApi'
 import { useCashAccess } from '@/features/cash/model/cashAccess'
 import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
+import { useWarehouses } from '@/features/inventory/model/useWarehouses'
+import { StockReader } from '@/features/inventory/StockReader'
+import { WarehouseField } from '@/features/inventory/WarehouseField'
+import type { StockByProduct } from '@/features/invoices/model/stock'
 import { useLazyGetCustomerQuery } from '@/features/customers/api/customersApi'
 import { usePermission } from '@/features/company/usePermission'
 import { CustomerPicker, type PickedCustomer } from '@/features/customers/CustomerPicker'
@@ -35,6 +39,7 @@ import { Actions, Alert, Button, DataTable, MoneyInput, PageHeader, Panel, Selec
 import { CreditSaleDialog } from './CreditSaleDialog'
 import { addToCart, cartTotals, changeOf, lineAmounts, lineProblems, toLines, type CartLine } from './model/cart'
 import { readLastAccounts, saveLastAccount } from './model/lastAccounts'
+import { readLastWarehouse, saveLastWarehouse } from './model/lastWarehouse'
 import { notFound } from './model/texts'
 import { useWalkInCustomer, WALK_IN_INACTIVE, WALK_IN_NAME } from './model/useWalkInCustomer'
 import styles from './PointOfSale.module.css'
@@ -43,6 +48,7 @@ import { POS_TITLE, SCAN_LABEL, EMPTY_CART, NOT_ENOUGH, NO_SESSION, EXPIRED_SESS
 const t = translator('pos')
 const common = translator('common')
 const doc = translator('documents')
+const inventory = translator('inventory')
 const notForSale = (name: string) => t('notForSale', { name })
 
 const SCAN_MAX = 50
@@ -116,6 +122,14 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   /** Sale sent without a response: until it is clarified nothing is changed, because it may have been recorded. */
   const [unconfirmed, setUnconfirmed] = useState<CreateInvoiceRequest | null>(null)
   const scanInput = useRef<HTMLInputElement>(null)
+  const { several, active, defaultId } = useWarehouses(companyId)
+  const [chosen, setChosen] = useState(() => readLastWarehouse(companyId))
+  // The remembered one may have been deactivated. With a single one, the document does not say it.
+  const warehouseId = several ? active.find((w) => w.id === chosen)?.id ?? defaultId : ''
+  const [stocks, setStocks] = useState<{ warehouseId: string; byProduct: StockByProduct }>({ warehouseId: '', byProduct: {} })
+  const onStock = useCallback((id: string, stock: string | null) => setStocks((current) => ({
+    warehouseId, byProduct: { ...(current.warehouseId === warehouseId ? current.byProduct : {}), [id]: stock },
+  })), [warehouseId])
   const [lastAccounts] = useState(() => readLastAccounts(companyId))
   const payment = useForm<CashPaymentValues>({ defaultValues: cashPaymentValues() })
   const canReadDebt = usePermission('RECEIVABLES_READ')
@@ -182,7 +196,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     if (next) setReceiptType(await usualReceipt(next))
   }
 
-  const problems = lineProblems(cart, quantityDecimals, allowNegativeStock)
+  const problems = lineProblems(cart, quantityDecimals, allowNegativeStock, stocks.warehouseId === warehouseId ? stocks.byProduct : {})
   const totals = cartTotals(cart)
   const isCash = method === 'CASH'
   const change = isCash ? changeOf(received, totals.total) : '0.00'
@@ -220,6 +234,8 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     setNotice({ variant: 'error', content: general })
   }
 
+  const from = warehouseId ? { warehouseId } : {}
+
   async function charge() {
     const values = payment.getValues()
     const issues = cashPaymentIssues({ ...values, paymentCondition: 'CASH' })
@@ -235,14 +251,14 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     if (customerId === null) return setNotice({ variant: 'error', content: WALK_IN_INACTIVE })
     await send({
       customerId, receiptType, paymentCondition: 'CASH', issueDate: todayIso(), status: 'ISSUED',
-      ...toCashPayment({ ...values, paymentReference: values.paymentReference.trim(), paymentCondition: 'CASH' }), lines: toLines(cart),
+      ...toCashPayment({ ...values, paymentReference: values.paymentReference.trim(), paymentCondition: 'CASH' }), ...from, lines: toLines(cart),
     })
   }
   /** On credit: the debt stays in Cuentas por cobrar and the money comes in with the collections. */
   async function giveCredit(debtor: PickedCustomer, dueDate: string) {
     await send({
       customerId: debtor.id, receiptType: debtor.id === customer?.id ? receiptType : await usualReceipt(debtor),
-      paymentCondition: 'CREDIT', issueDate: todayIso(), dueDate, status: 'ISSUED', lines: toLines(cart),
+      paymentCondition: 'CREDIT', issueDate: todayIso(), dueDate, status: 'ISSUED', ...from, lines: toLines(cart),
     })
   }
   const [submit, saving] = useSingleSubmit((action: () => Promise<void>) => action())
@@ -306,6 +322,8 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
           <Alert>{session ? EXPIRED_SESSION : NO_SESSION} <Link to="/cash">{session ? t('countCash') : t('openShift')}</Link></Alert>
         )}
         <fieldset disabled={locked} className={styles.fields}>
+          <WarehouseField companyId={companyId} label={inventory('sellFrom')} value={warehouseId}
+            onChange={(id) => { setChosen(id); saveLastWarehouse(companyId, id) }} />
           <CustomerPicker companyId={companyId} currentName={null} required={false} emptyLabel={WALK_IN_NAME} value={customer?.id ?? ''}
             onChange={(_id, picked) => void changeCustomer(picked ?? null)} />
           {customer && toCents(owed) > 0n && (
@@ -345,6 +363,9 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
             onConfirm={(debtor, dueDate) => { setCrediting(false); void submit(() => giveCredit(debtor, dueDate)) }} />
         )}
       </Panel>
+      {warehouseId && cart.map(({ product }) => (
+        <StockReader key={product.id} companyId={companyId} id={product.id} warehouseId={warehouseId} onStock={onStock} />
+      ))}
       <UnsavedChangesDialog when={cart.length > 0} />
     </div>
   )

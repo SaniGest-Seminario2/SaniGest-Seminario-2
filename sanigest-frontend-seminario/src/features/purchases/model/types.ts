@@ -65,7 +65,7 @@ type CommonInput = CashPaymentInput & {
 }
 
 export type PurchaseVariantInput =
-  | { type: 'PURCHASE'; lines: PurchaseLineInput[]; receptionStatus: ReceptionStatus; warehouse?: string }
+  | { type: 'PURCHASE'; lines: PurchaseLineInput[]; receptionStatus: ReceptionStatus; warehouse?: string; warehouseId?: string }
   | { type: 'ASSET'; lines: AssetLineInput[]; assetCategory: AssetCategory; servicesAmount?: string }
   /** `servicesAmount`: part of the amount without ITBIS that is services. Without it, everything in an expense and nothing in an asset. */
   | { type: 'EXPENSE'; expense: ExpenseInput; servicesAmount?: string }
@@ -92,6 +92,8 @@ export type ReceptionProduct = Schemas['PurchaseReceptionsBody.Product']
 export type PurchaseReceptions = Schemas['PurchaseReceptionsBody']
 
 export type CreateReceptionRequest = {
+  /** Where the goods arrive. Without it, the purchase's warehouse. */
+  warehouseId?: string
   receptionDate: string
   notes: string | null
   lines: { productId: string; quantity: string }[]

@@ -10,8 +10,9 @@ import {
   type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockMovement,
   type StockStatus,
 } from '@/features/products/model/types'
+import type { StockLevel, Warehouse } from '@/features/inventory/api/inventoryApi'
 import { apiBaseUrl } from '@/shared/config/env'
-import { compareQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
+import { addQuantities, compareQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
 import {
   companyOf, fold, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respond, splitVersion,
 } from './support'
@@ -63,6 +64,40 @@ function adjustmentsOf(companyId: number): Adjustments {
 /** The default warehouse of every simulated company. */
 const WAREHOUSE_ID = '0b7f3a52-8c1d-4c55-9e0a-7d5f1c2b3a49'
 
+type StoredLevel = { onHand: string; minStock: string | null; maxStock: string | null; location: string | null; version: number }
+const warehouses = new Map<number, Warehouse[]>()
+/** Of the warehouses other than the first one: that one has the rest of the total and the limits of the product's record. */
+const levels = new Map<string, StoredLevel>()
+
+export function warehousesOf(companyId: number): Warehouse[] {
+  let current = warehouses.get(companyId)
+  if (!current) {
+    warehouses.set(companyId, current = [
+      { id: WAREHOUSE_ID, companyId, code: 'ALM-01', name: null, address: null, active: true, isDefault: true, version: 0 }])
+  }
+  return current
+}
+
+const levelKey = (companyId: number, warehouseId: string, productId: string) => `${companyId}:${warehouseId}:${productId}`
+const othersOf = (companyId: number, productId: string) => warehousesOf(companyId).slice(1)
+  .flatMap((w) => levels.get(levelKey(companyId, w.id, productId)) ?? [])
+
+function levelOf(companyId: number, warehouseId: string, p: StoredProduct): StoredLevel | undefined {
+  if (warehouseId !== WAREHOUSE_ID) return levels.get(levelKey(companyId, warehouseId, p.id))
+  return {
+    onHand: subtractQuantities(p.currentStock ?? '0', addQuantities('0', ...othersOf(companyId, p.id).map((l) => l.onHand))),
+    minStock: p.minStock ?? '0', maxStock: p.maxStock ?? null, location: p.location ?? null, version: p.version,
+  }
+}
+const NEVER_THERE: StoredLevel = { onHand: '0', minStock: null, maxStock: null, location: null, version: 0 }
+
+function toLevel(p: StoredProduct, warehouseId: string, l: StoredLevel): StockLevel {
+  return {
+    productId: p.id, productName: p.name, sku: p.sku, unit: p.unit, warehouseId, reserved: '0', available: l.onHand, ...l,
+    stockStatus: stockStatusOf(l.onHand, l.minStock),
+  }
+}
+
 /** Applies an adjustment with the server's rules; the errors use the contract's paths. */
 function adjustStock(companyId: number, key: string, body: AdjustStockRequest): { errors: string[] } | { result: StockAdjustment } {
   const current = adjustmentsOf(companyId)
@@ -71,8 +106,10 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
   if (!ADJUSTMENT_REASONS.includes(body.reason)) return { errors: ['reason: Es obligatorio'] }
   const errors = needsDifference(body.reason) && !body.notes ? [`notes: ${NOTES_REQUIRED}`] : []
   const products = productsOf(companyId)
+  const warehouseId = body.warehouseId ?? WAREHOUSE_ID
   body.lines.forEach((line, i) => {
-    const stock = products.find((p) => p.id === line.productId)?.currentStock ?? null
+    const product = products.find((p) => p.id === line.productId)
+    const stock = !product || product.currentStock === null ? null : (levelOf(companyId, warehouseId, product) ?? NEVER_THERE).onHand
     const problem = stock === null ? 'El producto no existe o no controla existencias'
       : compareQuantities(stock, line.expectedStock) !== 0 ? `Las existencias cambiaron a ${stock} mientras contabas; vuelve a contar`
         : countedProblem(line.countedStock, stock, body.reason, QUANTITY_MAX_DECIMALS)
@@ -88,11 +125,17 @@ function adjustStock(companyId: number, key: string, body: AdjustStockRequest): 
   }
   current.byKey.set(key, result)
   for (const { productId, expectedStock, countedStock } of changed) {
-    const stockAfter = normalizeQuantity(countedStock) as string
+    const counted = normalizeQuantity(countedStock) as string
+    const product = productsOf(companyId).find((p) => p.id === productId) as StoredProduct
+    // The total: what there is in the other warehouses plus what was counted.
+    const stockAfter = addQuantities(subtractQuantities(product.currentStock as string, expectedStock), counted)
+    if (warehouseId !== WAREHOUSE_ID) {
+      levels.set(levelKey(companyId, warehouseId, productId), { ...levelOf(companyId, warehouseId, product) ?? NEVER_THERE, onHand: counted })
+    }
     current.movements.push({
-      id: crypto.randomUUID(), productId, before: expectedStock, kind: 'ADJUSTMENT', quantity: stockDifference(stockAfter, expectedStock),
+      id: crypto.randomUUID(), productId, before: product.currentStock as string, kind: 'ADJUSTMENT', quantity: stockDifference(counted, expectedStock),
       stockAfter, documentId: result.id, documentNumber: result.number, occurredAt: createdAt, reason: body.reason, notes: body.notes,
-      warehouseId: WAREHOUSE_ID,
+      warehouseId,
     })
     store.set(companyId, productsOf(companyId).map((p) => (p.id === productId
       ? { ...p, currentStock: stockAfter, version: p.version + 1, updatedAt: createdAt } : p)))
@@ -194,6 +237,8 @@ export function findMockProduct(companyId: number, id: string): Pick<StoredProdu
 export function resetProductsMock(): void {
   store.clear()
   adjustments.clear()
+  warehouses.clear()
+  levels.clear()
 }
 
 // === Derived responses ===
@@ -296,7 +341,90 @@ function enumParam<T extends string>(url: URL, name: string, values: readonly T[
 export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
   const collection = `${apiBaseUrl}/companies/:companyId/products`
   const detailsOf = (companyId: number) => productsOf(companyId).map((p) => toDetail(companyId, p))
+  const warehousePath = `${apiBaseUrl}/companies/:companyId/warehouses`
+  const levelsPath = `${apiBaseUrl}/companies/:companyId/inventory/levels`
+  const repeated = (companyId: number, body: Partial<Warehouse>, id?: string) => {
+    const others = warehousesOf(companyId).filter((w) => w.id !== id)
+    return [
+      ...(others.some((w) => w.code === body.code) ? ['code: Ya existe un almacén con ese código en la empresa'] : []),
+      ...(others.some((w) => w.name !== null && w.name === body.name) ? ['name: Ya existe un almacén con ese nombre en la empresa'] : []),
+    ]
+  }
   return [
+    http.get(warehousePath, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      return respond(200, true, 'Almacenes obtenidos', [...warehousesOf(companyId)].sort((a, b) => Number(b.isDefault) - Number(a.isDefault)))
+    }),
+    http.post(warehousePath, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const body = await request.json() as { code: string; name: string; address?: string }
+      const errors = repeated(companyId, body)
+      if (errors.length > 0) return invalid(errors)
+      const created: Warehouse = {
+        id: crypto.randomUUID(), companyId, code: body.code, name: body.name, address: body.address ?? null, active: true, isDefault: false, version: 0,
+      }
+      warehouses.set(companyId, [...warehousesOf(companyId), created])
+      return respond(201, true, 'Almacén registrado correctamente', created)
+    }),
+    http.put(`${warehousePath}/:id`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const body = await request.json() as Pick<Warehouse, 'code' | 'active' | 'isDefault' | 'version'> & { name?: string; address?: string }
+      const current = warehousesOf(companyId).find((w) => w.id === params.id)
+      if (!current) return respond(404, false, NOT_FOUND, null)
+      if (body.version !== current.version) return maskedConflict()
+      const errors = repeated(companyId, body, current.id)
+      const inUse = productsOf(companyId).some((p) => compareQuantities(levelOf(companyId, current.id, p)?.onHand ?? '0', '0') !== 0)
+      if (!body.active && inUse) errors.push('active: No se puede desactivar mientras tenga existencias o facturas en proceso')
+      if (errors.length > 0) return invalid(errors)
+      const updated: Warehouse = {
+        ...current, code: body.code, name: body.name ?? null, address: body.address ?? null, active: body.active, isDefault: body.isDefault, version: current.version + 1,
+      }
+      warehouses.set(companyId, warehousesOf(companyId).map((w) => (w === current ? updated : body.isDefault ? { ...w, isDefault: false } : w)))
+      return respond(200, true, 'Almacén actualizado correctamente', updated)
+    }),
+    http.get(levelsPath, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const url = new URL(request.url)
+      const [warehouseId, productId, q = '', status] = ['warehouseId', 'productId', 'query', 'stockStatus'].map((name) => url.searchParams.get(name) ?? undefined)
+      const all = url.searchParams.get('allProducts') === 'true'
+      const [page, size] = [Number(url.searchParams.get('page') ?? 0), Number(url.searchParams.get('size') ?? 20)]
+      const rows = productsOf(companyId).filter((p) => p.currentStock !== null && (!productId || p.id === productId)
+        && [p.name, p.sku, p.barcode ?? ''].some((text) => fold(text).includes(fold(q))))
+        .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+        .flatMap((p) => warehousesOf(companyId).filter((w) => !warehouseId || w.id === warehouseId).flatMap((w) => {
+          const level = levelOf(companyId, w.id, p) ?? (all && w.active ? NEVER_THERE : undefined)
+          return level ? [toLevel(p, w.id, level)] : []
+        }))
+        .filter((l) => !status || l.stockStatus === status)
+      return respond(200, true, 'Existencias obtenidas', {
+        items: rows.slice(page * size, (page + 1) * size), page, size, totalElements: rows.length, totalPages: Math.ceil(rows.length / size),
+      })
+    }),
+    http.put(`${levelsPath}/:productId/:warehouseId`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const body = await request.json() as { minStock: string; maxStock?: string; location?: string; version: number }
+      const product = productsOf(companyId).find((p) => p.id === params.productId)
+      if (!product) return respond(404, false, NOT_FOUND, null)
+      const warehouseId = String(params.warehouseId)
+      const level = levelOf(companyId, warehouseId, product) ?? NEVER_THERE
+      if (body.version !== level.version) return maskedConflict()
+      const saved = { ...level, minStock: body.minStock, maxStock: body.maxStock ?? null, location: body.location ?? null, version: level.version + 1 }
+      if (warehouseId === WAREHOUSE_ID) {
+        store.set(companyId, productsOf(companyId).map((p) => (p === product
+          ? { ...p, minStock: body.minStock, maxStock: body.maxStock, location: body.location, version: saved.version } : p)))
+      } else levels.set(levelKey(companyId, warehouseId, product.id), saved)
+      return respond(200, true, 'Límites actualizados correctamente', toLevel(product, warehouseId, saved))
+    }),
     http.get(collection, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)

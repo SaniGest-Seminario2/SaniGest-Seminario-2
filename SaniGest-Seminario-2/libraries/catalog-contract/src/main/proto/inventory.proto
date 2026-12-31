@@ -201,6 +201,8 @@ message ListStockLevelsRequest {
   StockStatus stock_status = 4;
   int32 page = 5;                             // 0-based
   int32 size = 6;                             // 0 = 20; maximum 100
+  string product_id = 7;                      // Empty = all of them
+  bool all_products = 8;                      // Also those that have never been in an active warehouse, with 0 units
 }
 
 message ListStockLevelsResponse {

@@ -21,6 +21,7 @@ export function toInvoiceRequest(values: InvoiceFormOutput, status: InvoiceStatu
     ...(values.notes ? { notes: values.notes } : {}),
     incomeType: values.incomeType,
     ...(hasAddedTaxes(taxes) ? { taxes } : {}),
+    ...(values.warehouseId ? { warehouseId: values.warehouseId } : {}),
     lines: values.lines.map(toLineInput),
   }
 }
@@ -54,6 +55,7 @@ export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): I
     notes: detail.notes ?? '',
     incomeType: detail.incomeType,
     taxes: addedTaxesFormValues(detail.taxes),
+    warehouseId: detail.warehouseId ?? '',
     lines: detail.lines.length === 0 ? [emptyInvoiceLine(itbisRate)] : detail.lines.map(toLineFormValues),
   }
 }

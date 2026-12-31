@@ -1,6 +1,6 @@
 import { rateOf, saleLinesField } from '@/features/invoices/model/schemas'
 import { itbisOfProduct, toLineInput } from '@/features/invoices/model/mappers'
-import { insufficientStock, linesOverStock } from '@/features/invoices/model/stock'
+import { insufficientStock, linesOverStock, type StockByProduct } from '@/features/invoices/model/stock'
 import type { InvoiceLineInput } from '@/features/invoices/model/types'
 import type { ProductDetail } from '@/features/products/model/types'
 import { calculateLineAmounts, fromCents, sumAmounts, toCents, type Amounts } from '@/shared/lib/decimal'
@@ -27,10 +27,14 @@ export const lineAmounts = (line: CartLine): Amounts => {
 export const cartTotals = (cart: readonly CartLine[]) => sumAmounts(cart.map(lineAmounts))
 export const toLines = (cart: readonly CartLine[]): InvoiceLineInput[] => cart.map((l) => toLineInput(toFormLine(l)))
 
-/** Problem of each line, in order; `null` if it can be sold. The same rules as the invoice. */
-export function lineProblems(cart: readonly CartLine[], quantityDecimals: number, allowNegativeStock = false): (string | null)[] {
+/**
+ * Problem of each line, in order; `null` if it can be sold. The same rules as the invoice.
+ *
+ * @param stocks those of the warehouse it is sold from, once known; without them, the total
+ */
+export function lineProblems(cart: readonly CartLine[], quantityDecimals: number, allowNegativeStock = false, inWarehouse: StockByProduct = {}): (string | null)[] {
   const schema = saleLinesField(quantityDecimals)
-  const stocks = Object.fromEntries(cart.map(({ product }) => [product.id, product.type === 'PRODUCT' ? product.currentStock : null]))
+  const stocks = Object.fromEntries(cart.map(({ product }) => [product.id, product.type === 'PRODUCT' ? inWarehouse[product.id] ?? product.currentStock : null]))
   const over = new Map(linesOverStock(cart.map(toFormLine), stocks, allowNegativeStock).map((o) => [o.index, o.available]))
   return cart.map((line, index) => {
     const invalid = schema.safeParse([toFormLine(line)]).error?.issues[0]?.message
