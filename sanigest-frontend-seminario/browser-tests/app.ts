@@ -48,7 +48,17 @@ export const test = base.extend<AppOptions & { texts: Texts }>({
   language: ['es', { option: true }],
   texts: async ({ language }, provide) => provide(TEXTS[language]),
   page: async ({ page, language, texts }, provide) => {
-    await page.addInitScript((locale) => localStorage.setItem('sanigest.language', locale), language === 'en' ? 'en-US' : 'es-DO')
+    const locale = language === 'en' ? 'en-US' : 'es-DO'
+    await page.addInitScript((value) => localStorage.setItem('sanigest.language', value), locale)
+    // As a user who chose this language: with none chosen, the app would go back to the company's. It is not saved, because
+    // the user is the same in every project.
+    await page.route(/\/users\/me(\/bootstrap)?$/, async (route) => {
+      if (route.request().method() === 'OPTIONS') return route.continue()
+      const response = await route.fetch()
+      if (!response.ok()) return route.fulfill({ response })
+      const body = (await response.json()) as { data: { locale: string } }
+      return route.fulfill({ response, json: { ...body, data: { ...body.data, locale } } })
+    })
     await page.goto('/')
     await page.getByRole('article', { name: COMPANY }).getByRole('button', { name: texts.onboarding.enterCompany }).click()
     await expect(page.getByRole('navigation', { name: texts.layout.path })).toBeVisible()
