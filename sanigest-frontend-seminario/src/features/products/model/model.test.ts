@@ -165,7 +165,7 @@ describe('mappers', () => {
     }
     expect(toProductInput(productSchema(2).parse(toProductFormValues(detail)))).toEqual({
       type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: 'OTHER', unit: 'BOX', cost: '1.00', price: '2.00', taxRate: '0.00', taxExempt: true,
-      trackInventory: true, tracking: 'NONE', warrantyMonths: null, minStock: '5', mainSupplierId: 's-1', status: 'INACTIVE', availableForSale: false, availableForPurchase: true,
+      trackInventory: true, tracking: 'NONE', minStock: '5', mainSupplierId: 's-1', status: 'INACTIVE', availableForSale: false, availableForPurchase: true,
     })
     const zeroRated = toProductInput(productSchema(2).parse(toProductFormValues({ ...detail, taxExempt: false })))
     expect(zeroRated.taxRate).toBe('0.00')
