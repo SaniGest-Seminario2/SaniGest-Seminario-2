@@ -157,7 +157,8 @@ class FakeBackends:
                                           summary={"total": total, "count": 3, "average_ticket": "400.00"})
 
     def list_movements(self, _):
-        m = movement_pb2.Movement(number="MOV-1", date="2026-12-02", concept=SECRETS[6], category=movement_pb2.MOVEMENT_CATEGORY_RENT,
+        m = movement_pb2.Movement(number="MOV-1", date="2026-12-02", concept=SECRETS[6],
+                                  category=movement_pb2.MOVEMENT_CATEGORY_RENT,
                                   type="MOVEMENT_TYPE_EXPENSE", amount="50.00")
         return movement_pb2.ListMovementsResponse(movements=[m], page={"total_elements": 1},
                                                   summary={"income": "300.00", "expense": "50.00", "net": "250.00"})

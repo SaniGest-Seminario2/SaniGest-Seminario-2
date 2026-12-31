@@ -288,7 +288,8 @@ async def movements(ctx: Context, a: MovementArgs) -> Result:
     r = await fetch(a.desde, a.hasta, ROWS)
     data = {
         "moneda": "RD$", "periodo": view(r.summary, a.desde, a.hasta),
-        "egresos_por_categoria": [{"categoria": _category(c.category), "total": c.total} for c in r.summary.expenses_by_category],
+        "egresos_por_categoria": [{"categoria": _category(c.category), "total": c.total}
+                                  for c in r.summary.expenses_by_category],
         "movimientos_encontrados": r.page.total_elements,
         "mas_recientes": [_clean(numero=m.number, fecha=m.date, categoria=_category(m.category),
                                  tipo=_MOVEMENT.get(m.type), importe=m.amount,
