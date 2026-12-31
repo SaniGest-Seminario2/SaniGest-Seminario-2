@@ -1,5 +1,6 @@
 export default {
   pageDescription: 'Resumen de ventas y compras de la empresa.',
+  cardFailed: 'Esta tarjeta no se pudo mostrar.',
   goods: 'Mercancía',
   expenses: 'Gastos',
   assets: 'Activos',

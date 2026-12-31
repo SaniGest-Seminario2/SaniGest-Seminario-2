@@ -141,6 +141,26 @@ class RateLimitWebFilterTest {
     }
 
     @Test
+    void afterSeveralFailuresRedisIsNotAskedForAWhile() {
+        var now = new java.util.concurrent.atomic.AtomicLong(CLOCK.millis());
+        var clock = org.mockito.Mockito.mock(Clock.class);
+        org.mockito.Mockito.when(clock.millis()).thenAnswer(call -> now.get());
+        var filter = new RateLimitWebFilter(limiter, new RateLimitProperties(true, 1, 1, Duration.ofMinutes(1), Duration.ofMillis(200)),
+            JsonMapper.builder().build(), clock, meters);
+        limiter.failure = new IllegalStateException("redis down");
+        for (int i = 0; i < 10; i++) filter.filter(get("ana"), chain).block();
+        assertThat(passed).hasValue(10);
+        assertThat(meters.counter("gateway.rate_limit.errors").count()).isEqualTo(RateLimitWebFilter.FAILURES);
+
+        limiter.failure = null;
+        filter.filter(get("ana"), chain).block();
+        assertThat(limiter.counts).isEmpty();
+        now.addAndGet(RateLimitWebFilter.PAUSE.toMillis());
+        for (int i = 0; i < 2; i++) filter.filter(get("ana"), chain).block();
+        assertThat(passed).hasValue(12);
+    }
+
+    @Test
     void ifRedisTakesLongerThanTheTimeoutTheRequestGoesOn() {
         limiter.delay = Duration.ofSeconds(2);
         filter(1, 1).filter(get("ana"), chain).block(Duration.ofSeconds(5));

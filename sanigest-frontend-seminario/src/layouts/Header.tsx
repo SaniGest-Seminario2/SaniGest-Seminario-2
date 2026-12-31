@@ -14,6 +14,7 @@ import { useRole } from '@/features/company/usePermission'
 import { usePlatformAccess } from '@/features/platform/platformAccess'
 import { useGetMeQuery, useGetMyCompaniesQuery } from '@/features/session/sessionApi'
 import { ROLE_LABELS } from '@/shared/types/session'
+import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
 import { recordListPath } from '@/shared/lib/recordNavigation'
 import { LEAVE_CONFIRMED, runAfterUnsavedCheck } from '@/shared/lib/unsavedChanges'
 import { Icon } from '@/shared/ui'
@@ -50,7 +51,7 @@ export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonR
         <Breadcrumbs module={current} pathname={pathname} />
       </div>
       <div className={styles.topActions}>
-        {area === 'company' && <><Assistant /><CompanySelector /></>}
+        {area === 'company' && <><ErrorBoundary fallback={null}><Assistant /></ErrorBoundary><CompanySelector /></>}
         <UserMenu area={area} />
       </div>
     </header>

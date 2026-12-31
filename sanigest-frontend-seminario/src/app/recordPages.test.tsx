@@ -14,7 +14,7 @@ import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { routes } from './router'
+import { routes } from '@/test/routes'
 import { makeStore } from './store'
 
 /**

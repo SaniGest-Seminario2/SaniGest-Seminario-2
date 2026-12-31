@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +17,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Implementation on Redis (Lettuce). The command timeout ({@code spring.data.redis.timeout}) bounds each
  * operation: it is what keeps a slow or down Redis from holding up the request.
+ * After a failure, reads and writes skip Redis for {@link #PAUSE}: a Redis that hangs would otherwise add that timeout to every
+ * operation of every request. {@link #evict} always tries.
  * <p>
  * Values are stored as JSON. An unreadable value (the record's schema changed) is treated as a cache miss and
  * deleted, so that the next write replaces it.
@@ -24,12 +27,16 @@ public class RedisCacheService implements CacheService {
 
     private static final Logger log = LoggerFactory.getLogger(RedisCacheService.class);
 
+    static final Duration PAUSE = Duration.ofSeconds(5);
+
     private final StringRedisTemplate redis;
     private final JsonMapper json;
     private final String prefix;
     private final Counter hits;
     private final Counter misses;
     private final MeterRegistry meters;
+    /** {@link System#nanoTime} until which Redis is not used; empty if it answers. */
+    private volatile OptionalLong pausedUntil = OptionalLong.empty();
 
     public RedisCacheService(StringRedisTemplate redis, JsonMapper json, CacheProperties properties,
             MeterRegistry meters) {
@@ -43,11 +50,12 @@ public class RedisCacheService implements CacheService {
 
     @Override
     public <T> Optional<T> get(String key, Class<T> type) {
+        if (paused()) return Optional.empty();
         String raw;
         try {
             raw = redis.opsForValue().get(prefix + key);
         } catch (RuntimeException e) {
-            failure("get", e);
+            unavailable("get", e);
             return Optional.empty();
         }
         if (raw == null) {
@@ -70,10 +78,18 @@ public class RedisCacheService implements CacheService {
         if (ttl == null || ttl.isNegative() || ttl.isZero()) {
             throw new IllegalArgumentException("ttl must be positive");
         }
+        if (paused()) return;
+        String raw;
         try {
-            redis.opsForValue().set(prefix + key, json.writeValueAsString(value), ttl);
+            raw = json.writeValueAsString(value);
         } catch (RuntimeException e) {
-            failure("put", e);
+            failure("serialize", e);
+            return;
+        }
+        try {
+            redis.opsForValue().set(prefix + key, raw, ttl);
+        } catch (RuntimeException e) {
+            unavailable("put", e);
         }
     }
 
@@ -83,19 +99,30 @@ public class RedisCacheService implements CacheService {
             redis.delete(prefix + key);
             return true;
         } catch (RuntimeException e) {
-            failure("evict", e);
+            unavailable("evict", e);
             return false;
         }
     }
 
     @Override
     public boolean exists(String key) {
+        if (paused()) return false;
         try {
             return Boolean.TRUE.equals(redis.hasKey(prefix + key));
         } catch (RuntimeException e) {
-            failure("exists", e);
+            unavailable("exists", e);
             return false;
         }
+    }
+
+    private boolean paused() {
+        var until = pausedUntil;
+        return until.isPresent() && System.nanoTime() - until.getAsLong() < 0;
+    }
+
+    private void unavailable(String operation, RuntimeException e) {
+        pausedUntil = OptionalLong.of(System.nanoTime() + PAUSE.toNanos());
+        failure(operation, e);
     }
 
     /** Only the exception type: the message may include the key or the value. */

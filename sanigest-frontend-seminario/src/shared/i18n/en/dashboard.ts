@@ -3,6 +3,7 @@ import type { Translation } from '../translation'
 
 export default {
   pageDescription: 'Summary of the company’s sales and purchases.',
+  cardFailed: 'This card could not be shown.',
   goods: 'Goods',
   expenses: 'Expenses',
   assets: 'Assets',

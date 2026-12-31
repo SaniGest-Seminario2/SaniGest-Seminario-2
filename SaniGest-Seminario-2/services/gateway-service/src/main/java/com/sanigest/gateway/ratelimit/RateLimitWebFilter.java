@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +39,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>
  * <b>Fail-open</b>: if Redis fails or takes longer than {@code timeout}, the request goes on. It is a protection
  * against abuse, not a business rule, and Redis being down must not take down the gateway. Each failure adds to
- * {@code gateway.rate_limit.errors}.
+ * {@code gateway.rate_limit.errors}. After {@link #FAILURES} in a row Redis is not asked for {@link #PAUSE}, so that a hung one
+ * does not add the timeout to every request.
  * <p>
  * The key stores the SHA-256 of the {@code sub}, not the identifier in clear text.
  */
@@ -46,6 +48,9 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
 
     /** After Spring Security's {@code WebFilterChainProxy} (order -100). */
     public static final int ORDER = 0;
+
+    static final int FAILURES = 3;
+    static final Duration PAUSE = Duration.ofSeconds(5);
 
     static final String MESSAGE = "rateLimited";
 
@@ -59,6 +64,8 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
     private final Clock clock;
     private final Counter errors;
     private final Counter rejected;
+    private final AtomicInteger failures = new AtomicInteger();
+    private volatile long pausedUntil;
 
     public RateLimitWebFilter(RequestCounter limiter, RateLimitProperties properties, JsonMapper json, Clock clock,
             MeterRegistry meters) {
@@ -89,6 +96,7 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
     private Mono<Long> check(ServerWebExchange exchange, String subject) {
         long windowMillis = properties.window().toMillis();
         long now = clock.millis();
+        if (now < pausedUntil) return Mono.empty();
         long window = now / windowMillis;
         long retryAfter = Math.max(1, Duration.ofMillis((window + 1) * windowMillis - now).toSeconds());
         // TTL somewhat longer than the window: the key includes the window's number, so there is no overlap.
@@ -103,8 +111,13 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
 
         return over
             .timeout(properties.timeout())
+            .doOnNext(answered -> failures.set(0))
             .onErrorResume(e -> {
                 errors.increment();
+                if (failures.incrementAndGet() >= FAILURES) {
+                    failures.set(0);
+                    pausedUntil = clock.millis() + PAUSE.toMillis();
+                }
                 log.debug("Rate limit without Redis, the request goes on: {}", e.toString());
                 return Mono.just(false);
             })
