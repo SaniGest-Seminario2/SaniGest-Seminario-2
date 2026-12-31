@@ -67,7 +67,7 @@ class WarehouseServiceIntegrationTest {
     @BeforeEach
     void setUp() {
         jdbc.update("TRUNCATE warehouses, stock_levels, products, product_sku_counters, processed_stock_movements, stock_movements,"
-            + " stock_reservations, stock_adjustments, stock_adjustment_lines, stock_adjustment_sequences");
+            + " stock_reservations, stock_adjustments, stock_adjustment_lines, stock_adjustment_sequences CASCADE");
         laptop = products.create(tracked(10, "Laptop", "LAP-1", "30", "5"), ACTOR).getId();
         a = warehouses.list(10).getFirst();
     }

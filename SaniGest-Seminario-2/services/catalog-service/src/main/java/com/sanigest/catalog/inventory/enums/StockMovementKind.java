@@ -22,9 +22,4 @@ public enum StockMovementKind {
     TRANSFER_OUT,
     /** Arrived from another warehouse, or came back because it was closed with something missing. */
     TRANSFER_IN;
-
-    /** The units change place, not owner: the total and its value do not change. */
-    public boolean isTransfer() {
-        return this == TRANSFER_OUT || this == TRANSFER_IN;
-    }
 }

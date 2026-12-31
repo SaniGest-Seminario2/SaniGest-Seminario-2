@@ -60,7 +60,7 @@ class StockMovementConsumerIntegrationTest {
     @BeforeEach
     void setUp() {
         jdbc.update("TRUNCATE warehouses, stock_levels, stock_reservations, stock_adjustments, stock_adjustment_lines, products, product_sku_counters, processed_stock_movements, rejected_stock_messages,"
-            + " stock_movements");
+            + " stock_movements CASCADE");
         consumer = new StockMovementConsumer(mock(MessagingService.class), service, StockMovementEvent.DEFAULT_TOPIC,
             ConsumerOptions.defaults());
     }

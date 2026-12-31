@@ -154,7 +154,7 @@ describe('mappers', () => {
       unit: 'BOX', description: null, cost: '1.00', price: '2.00', taxRate: '0.00', taxExempt: true, trackInventory: true, minStock: '5.00',
       maxStock: null, location: null, mainSupplierId: 's-1', mainSupplierName: null, status: 'INACTIVE',
       availableForSale: false, availableForPurchase: true, finalPrice: '2.00', grossProfit: '1.00', grossMargin: '50.00',
-      currentStock: '7', stockStatus: 'AVAILABLE', stockValue: '7.00', createdBy: 'u', createdAt: '2026-01-10T14:00:00Z', updatedAt: '2026-01-10T14:00:00Z',
+      currentStock: '7', inTransit: '0', stockStatus: 'AVAILABLE', stockValue: '7.00', createdBy: 'u', createdAt: '2026-01-10T14:00:00Z', updatedAt: '2026-01-10T14:00:00Z',
     }
     expect(toProductInput(productSchema(2).parse(toProductFormValues(detail)))).toEqual({
       type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: 'OTHER', unit: 'BOX', cost: '1.00', price: '2.00', taxRate: '0.00', taxExempt: true,

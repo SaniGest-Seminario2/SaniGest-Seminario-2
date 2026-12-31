@@ -1902,6 +1902,546 @@
         }
       }
     },
+    "/companies/{companyId}/inventory/transfers" : {
+      "get" : {
+        "operationId" : "StockTransfer.list",
+        "tags" : [ "StockTransfer" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/PageBody.StockTransferBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "operationId" : "StockTransfer.create",
+        "tags" : [ "StockTransfer" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/StockTransferBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/inventory/transfers/{transferId}" : {
+      "get" : {
+        "operationId" : "StockTransfer.get",
+        "tags" : [ "StockTransfer" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "transferId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/StockTransferBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "operationId" : "StockTransfer.update",
+        "tags" : [ "StockTransfer" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "transferId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/StockTransferBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/inventory/transfers/{transferId}/cancel" : {
+      "post" : {
+        "operationId" : "StockTransfer.cancel",
+        "tags" : [ "StockTransfer" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "transferId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/StockTransferBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/inventory/transfers/{transferId}/close" : {
+      "post" : {
+        "operationId" : "StockTransfer.close",
+        "tags" : [ "StockTransfer" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "transferId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/StockTransferBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/inventory/transfers/{transferId}/receive" : {
+      "post" : {
+        "operationId" : "StockTransfer.receive",
+        "tags" : [ "StockTransfer" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "transferId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/StockTransferBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/inventory/transfers/{transferId}/send" : {
+      "post" : {
+        "operationId" : "StockTransfer.send",
+        "tags" : [ "StockTransfer" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "transferId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/StockTransferBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/companies/{companyId}/invitations" : {
       "get" : {
         "operationId" : "CompanyInvitationManagement.list",
@@ -13167,7 +13707,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "INITIAL", "OPENING", "PURCHASE", "SALE", "ADJUSTMENT", "CUSTOMER_RETURN", "SUPPLIER_RETURN", "REVALUATION" ]
+            "enum" : [ "INITIAL", "OPENING", "PURCHASE", "SALE", "ADJUSTMENT", "CUSTOMER_RETURN", "SUPPLIER_RETURN", "REVALUATION", "TRANSFER_OUT", "TRANSFER_IN" ]
           },
           "documentId" : {
             "type" : [ "string", "null" ]
@@ -13983,6 +14523,34 @@
         },
         "required" : [ "items", "page", "size", "totalElements", "totalPages" ]
       },
+      "PageBody.StockTransferBody" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StockTransferBody"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "totalElements", "totalPages" ]
+      },
       "PageBody.SupplierListItemBody" : {
         "type" : "object",
         "properties" : {
@@ -14581,6 +15149,9 @@
           "currentStock" : {
             "type" : [ "string", "null" ]
           },
+          "inTransit" : {
+            "type" : [ "string", "null" ]
+          },
           "stockStatus" : {
             "type" : [ "string", "null" ],
             "enum" : [ "AVAILABLE", "AT_MINIMUM", "LOW", "OUT_OF_STOCK", null ]
@@ -14604,7 +15175,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "id", "companyId", "type", "name", "sku", "category", "barcode", "unit", "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "minStock", "maxStock", "location", "mainSupplierId", "mainSupplierName", "status", "availableForSale", "availableForPurchase", "finalPrice", "grossProfit", "grossMargin", "currentStock", "stockStatus", "stockValue", "createdBy", "createdAt", "updatedAt", "version" ]
+        "required" : [ "id", "companyId", "type", "name", "sku", "category", "barcode", "unit", "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "minStock", "maxStock", "location", "mainSupplierId", "mainSupplierName", "status", "availableForSale", "availableForPurchase", "finalPrice", "grossProfit", "grossMargin", "currentStock", "inTransit", "stockStatus", "stockValue", "createdBy", "createdAt", "updatedAt", "version" ]
       },
       "ProductListItemBody" : {
         "type" : "object",
@@ -16806,7 +17377,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "INITIAL", "OPENING", "PURCHASE", "SALE", "ADJUSTMENT", "CUSTOMER_RETURN", "SUPPLIER_RETURN", "REVALUATION" ]
+            "enum" : [ "INITIAL", "OPENING", "PURCHASE", "SALE", "ADJUSTMENT", "CUSTOMER_RETURN", "SUPPLIER_RETURN", "REVALUATION", "TRANSFER_OUT", "TRANSFER_IN" ]
           },
           "quantity" : {
             "type" : "string"
@@ -16870,6 +17441,88 @@
           }
         },
         "required" : [ "id", "number", "productId", "previousUnitCost", "unitCost", "previousValue", "value", "createdAt" ]
+      },
+      "StockTransferBody" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "fromWarehouseId" : {
+            "type" : "string"
+          },
+          "toWarehouseId" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "IN_TRANSIT", "RECEIVED", "CANCELLED" ]
+          },
+          "notes" : {
+            "type" : [ "string", "null" ]
+          },
+          "closeReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "adjustmentNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "sentAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "receivedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lineCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StockTransferLineBody"
+            }
+          }
+        },
+        "required" : [ "id", "number", "fromWarehouseId", "toWarehouseId", "status", "notes", "closeReason", "adjustmentNumber", "createdAt", "sentAt", "receivedAt", "version", "lineCount", "lines" ]
+      },
+      "StockTransferLineBody" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string",
+            "enum" : [ "UNIT", "BOX", "PACKAGE", "POUND", "KILOGRAM", "LITER", "METER", "SERVICE", "HOUR", "DAY", "MONTH", "PROJECT" ]
+          },
+          "quantity" : {
+            "type" : "string"
+          },
+          "received" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "productId", "productName", "sku", "unit", "quantity", "received" ]
       },
       "SubscriptionBodies.Card" : {
         "type" : "object",

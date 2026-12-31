@@ -54,7 +54,7 @@ class ProductServiceIntegrationTest {
     @BeforeEach
     void clean() {
         jdbc.update("TRUNCATE warehouses, stock_levels, stock_reservations, stock_adjustments, stock_adjustment_lines,"
-            + " products, product_sku_counters, stock_movements, outbox_events");
+            + " products, product_sku_counters, stock_movements, outbox_events CASCADE");
     }
 
     // === Cost to Analytics ===
