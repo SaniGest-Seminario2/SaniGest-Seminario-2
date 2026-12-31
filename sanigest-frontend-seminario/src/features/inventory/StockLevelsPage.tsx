@@ -49,7 +49,7 @@ function StockLevelsPage() {
     { key: 'sku', header: 'SKU', render: (l) => l.sku },
     { key: 'name', header: products('product'), render: (l) => <RecordLink to={`/products/${l.productId}`}>{l.productName}</RecordLink> },
     ...(several ? [warehouseColumn(nameOf)] : []),
-    ...quantityColumns,
+    ...quantityColumns(data?.items),
   ]
   const stockFilter = {
     label: products('stock'), value: list.filters.stockStatus ?? '', options: STOCK_OPTIONS,
@@ -67,6 +67,7 @@ function StockLevelsPage() {
         actions={(
           <>
             {several && <LinkButton to="/inventory/transfers">{t('transfers')}</LinkButton>}
+            <LinkButton to="/inventory/lots">{t('lots')}</LinkButton>
             <LinkButton to="/inventory/warehouses">{t('warehouses')}</LinkButton>
             {canAdjustStock && <LinkButton to="/products/count">{products('stockCount')}</LinkButton>}
           </>

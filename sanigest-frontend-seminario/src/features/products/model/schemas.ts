@@ -5,7 +5,7 @@ import { translator } from '@/shared/i18n'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import { compareQuantities, normalizeQuantity, quantityScale } from '@/shared/lib/quantity'
 import {
-  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUSES, PRODUCT_TYPES, PRODUCT_UNIT_LABELS, TAX_OPTIONS, unitsOf,
+  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUSES, PRODUCT_TYPES, PRODUCT_UNIT_LABELS, TAX_OPTIONS, TRACKINGS, unitsOf,
   type ProductCategory, type ProductUnit,
 } from './types'
 
@@ -46,6 +46,7 @@ const fieldsSchema = z.object({
   price: money.refine((v) => !/^0+\.00$/.test(v), PRICE_POSITIVE),
   taxRate: z.enum(TAX_OPTIONS, { error: t('invalidTax') }),
   trackInventory: z.boolean(),
+  tracking: z.enum(TRACKINGS),
   initialStock: z.string().trim(),
   minStock: z.string().trim(),
   maxStock: z.string().trim(),
@@ -92,7 +93,8 @@ export type ProductFormInput = z.input<typeof fieldsSchema>
 export type ProductFormOutput = z.output<typeof fieldsSchema>
 
 /** Inventory tracking of a new product, or of one that starts being tracked. */
-export const INVENTORY_DEFAULTS = { trackInventory: true, initialStock: '0', minStock: '5', maxStock: '', location: '' }
+export const INVENTORY_DEFAULTS: Pick<ProductFormInput, 'trackInventory' | 'tracking' | 'initialStock' | 'minStock' | 'maxStock' | 'location'> =
+  { trackInventory: true, tracking: 'NONE', initialStock: '0', minStock: '5', maxStock: '', location: '' }
 
 export const PRODUCT_FORM_DEFAULTS: ProductFormInput = {
   type: 'PRODUCT', name: '', sku: '', category: '', barcode: '', unit: 'UNIT', description: '',

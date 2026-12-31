@@ -27,6 +27,7 @@ export default {
   available: 'Disponible',
   toSend: 'A enviar',
   toSendOf: 'Cantidad a enviar de {{name}}',
+  lotOf: 'Lote de {{name}}',
   onlyAvailable: 'Ahora solo hay {{quantity}} disponibles',
   quantityInvalid: 'Escribe una cantidad mayor que cero',
   summary: 'Resumen de la transferencia',

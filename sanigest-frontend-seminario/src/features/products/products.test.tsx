@@ -452,7 +452,7 @@ describe('editing', () => {
     expect(router.state.location.pathname).toBe(PAPER)
     expect(writes).toEqual([{
       type: 'PRODUCT', name: 'Papel bond A4', sku: 'PRO-004', category: 'OFFICE_SUPPLIES', unit: 'PACKAGE', cost: '250.00',
-      price: '400.00', taxRate: '18.00', trackInventory: true, minStock: '20', status: 'ACTIVE', availableForSale: true,
+      price: '400.00', taxRate: '18.00', trackInventory: true, tracking: 'NONE', minStock: '20', status: 'ACTIVE', availableForSale: true,
       availableForPurchase: true, version: 0,
     }])
     expect(valueOf('Precio final')).toBe('RD$ 472.00')
@@ -552,10 +552,10 @@ describe('detail page', () => {
     vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
     vi.stubEnv('VITE_FEATURE_INVOICES', 'true')
     const movements = [
-      { id: 'd', kind: 'CUSTOMER_RETURN', quantity: '1', stockAfter: '1008.5', missing: null, documentId: 'f1', documentNumber: 'FAC-000007', occurredAt: '2026-12-23T14:00:00Z' },
-      { id: 'c', kind: 'SALE', quantity: '-2.5', stockAfter: '1007.5', missing: '1.5', documentId: 'f1', documentNumber: 'FAC-000007', occurredAt: '2026-12-22T14:00:00Z' },
-      { id: 'b', kind: 'PURCHASE', quantity: '1000', stockAfter: '1010', missing: null, documentId: 'p1', documentNumber: 'CMP-000003', occurredAt: '2026-12-21T14:00:00Z' },
-      { id: 'a', kind: 'OPENING', quantity: '10', stockAfter: '10', missing: null, documentId: null, documentNumber: null, occurredAt: '2026-12-20T14:00:00Z' },
+      { id: 'd', kind: 'CUSTOMER_RETURN', quantity: '1', stockAfter: '1008.5', missing: null, documentId: 'f1', documentNumber: 'FAC-000007', occurredAt: '2026-12-23T14:00:00Z', lots: [] },
+      { id: 'c', kind: 'SALE', quantity: '-2.5', stockAfter: '1007.5', missing: '1.5', documentId: 'f1', documentNumber: 'FAC-000007', occurredAt: '2026-12-22T14:00:00Z', lots: [] },
+      { id: 'b', kind: 'PURCHASE', quantity: '1000', stockAfter: '1010', missing: null, documentId: 'p1', documentNumber: 'CMP-000003', occurredAt: '2026-12-21T14:00:00Z', lots: [] },
+      { id: 'a', kind: 'OPENING', quantity: '10', stockAfter: '10', missing: null, documentId: null, documentNumber: null, occurredAt: '2026-12-20T14:00:00Z', lots: [] },
     ]
     const show = async (permissions: string[]) => {
       setup(`${PAPER}?tab=history`, { permissions })

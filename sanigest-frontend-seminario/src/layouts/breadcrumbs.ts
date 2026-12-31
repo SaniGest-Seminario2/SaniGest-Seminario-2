@@ -9,6 +9,7 @@ export type Crumb = { label: string; to?: string }
 const SCREENS: Readonly<Record<string, string>> = {
   '/cash/sessions': t('cashSessions'),
   '/customers/new': t('newCustomer'),
+  '/inventory/lots': t('lots'),
   '/inventory/transfers': t('transfers'),
   '/inventory/transfers/new': t('newTransfer'),
   '/inventory/warehouses': t('warehouses'),

@@ -276,25 +276,27 @@ function toReceptions(companyId: number, s: Stored): PurchaseReceptions {
 }
 
 /** Errors `field: message` of the body of a receipt of goods. */
-function validateReception(raw: unknown, current: PurchaseReceptions): string[] {
+function validateReception(companyId: number, raw: unknown, current: PurchaseReceptions): string[] {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return ['body: Debe ser un objeto JSON']
   const body = raw as Record<string, unknown>
   const errors = Object.keys(body).filter((k) => !['receptionDate', 'notes', 'lines', 'purchaseVersion', 'warehouseId'].includes(k)).map((k) => `${k}: ${NOT_ALLOWED}`)
   if (typeof body.purchaseVersion !== 'number') errors.push('purchaseVersion: Es obligatorio')
-  const lines = (Array.isArray(body.lines) ? body.lines : []) as { productId?: string; quantity?: string }[]
+  const lines = (Array.isArray(body.lines) ? body.lines : []) as { productId?: string; quantity?: string; lot?: string; expiresOn?: string }[]
   if (lines.length === 0) return [...errors, 'lines: Debe tener entre 1 y 200 líneas']
   const products = lines.map((l) => current.products.find((p) => p.productId === l.productId))
   products.forEach((product, i) => {
     if (!product) errors.push(`lines[${i}].productId: El producto no está en la compra`)
-    else if (products.indexOf(product) !== i) errors.push(`lines[${i}].productId: El producto está repetido`)
+    else if (lines.findIndex((l) => l.productId === lines[i].productId && l.lot === lines[i].lot) !== i) errors.push(`lines[${i}].productId: El producto está repetido`)
     else if (!/[1-9]/.test(lines[i].quantity ?? '')) errors.push(`lines[${i}].quantity: Debe ser mayor que 0`)
   })
+  const byLot = new Set(products.flatMap((p) => (p && findMockProduct(companyId, p.productId)?.tracking === 'LOT' ? [p.productId] : [])))
+  lines.forEach((l, i) => { if (l.lot && !byLot.has(l.productId ?? '')) errors.push(`lines[${i}].lot: Este producto no se controla por lote`) })
   if (errors.length > 0) return errors
-  const parsed = receptionSchema(products.flatMap((p) => p ?? []), QUANTITY_MAX_DECIMALS, todayIso()).safeParse({
-    receptionDate: String(body.receptionDate ?? ''), notes: body.notes ?? '', quantities: lines.map((l) => ({ value: l.quantity })),
+  const parsed = receptionSchema(products.flatMap((p) => p ?? []), QUANTITY_MAX_DECIMALS, todayIso(), byLot).safeParse({
+    receptionDate: String(body.receptionDate ?? ''), notes: body.notes ?? '', lines: lines.map((l) => ({ lot: '', expiresOn: '', ...l })),
   })
   return (parsed.error?.issues ?? []).map(({ path, message }) =>
-    `${path[0] === 'quantities' ? `lines[${String(path[1])}].quantity` : String(path[0])}: ${message}`)
+    `${toApiPath(path)}: ${message}`)
 }
 
 function toSummary(d: PurchaseDetail): PurchaseSummary {
@@ -509,12 +511,12 @@ export function createPurchasesHandlers({ latencyMs = MOCK_LATENCY_MS }: { laten
       if (!found) return respond(404, false, NOT_FOUND, null)
       const before = toReceptions(companyId, found)
       if (before.receptionStatus === 'COMPLETE' || (body && typeof body.purchaseVersion === 'number' && body.purchaseVersion !== found.version)) return maskedConflict()
-      const errors = validateReception(body, before)
+      const errors = validateReception(companyId, body, before)
       if (errors.length > 0 || !body) return invalid(errors)
       const reception: Reception = {
         id: crypto.randomUUID(), number: `RCP-${String(all.length + 1).padStart(6, '0')}`, receptionDate: body.receptionDate,
         notes: body.notes, createdBy: 'Usuario de prueba', createdAt: new Date().toISOString(), warehouseId: body.warehouseId ?? null,
-        lines: body.lines.map((l) => ({ ...l, lot: null, expiresOn: null, productName: before.products.find((p) => p.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
+        lines: body.lines.map((l) => ({ ...l, lot: l.lot ?? null, expiresOn: l.expiresOn ?? null, productName: before.products.find((p) => p.productId === l.productId)?.productName ?? UNKNOWN_PRODUCT })),
       }
       const updated: Stored = {
         ...found, receptionStatus: 'PARTIAL', receptions: [...found.receptions ?? [], { key, reception }],

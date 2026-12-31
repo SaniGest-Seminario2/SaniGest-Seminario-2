@@ -38,7 +38,7 @@ type Printed = { taxDocument?: boolean }
 type DocumentLine = Omit<InvoiceLine, 'productId'>
 
 const lineColumns = (doc: DocumentTranslator): readonly Column<DocumentLine>[] => [
-  { key: 'item', header: doc('item'), render: (l) => l.productName },
+  { key: 'item', header: doc('item'), render: (l) => (l.lot ? <>{l.productName}<br /><small>{doc('lotNumber', { lot: l.lot })}</small></> : l.productName) },
   { key: 'quantity', header: doc('quantity'), align: 'end', render: (l) => formatQuantity(l.quantity) },
   { key: 'unit', header: doc('unit'), render: (l) => (l.unit ? doc(`unit_${l.unit}`) : '—') },
   { key: 'unitPrice', header: doc('unitPrice'), align: 'end', render: (l) => formatMoney(l.unitPrice) },

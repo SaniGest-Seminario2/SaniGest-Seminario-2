@@ -273,4 +273,13 @@ export default {
   test_SUPPLIES: 'Office supplies',
   test_RESTAURANT: 'Restaurant, with legal tip',
   test_TELECOM: 'Internet and phone, with excise and CDT',
+  lotsOf: 'Lots of {{product}}',
+  quantityOfLot: 'Quantity of lot {{number}}',
+  lotOfNumber: 'Lot {{number}}',
+  expiryOfLot: 'Expiry of lot {{number}}',
+  anotherLot: '+ Another lot',
+  removeLot: 'Remove lot {{number}}',
+  lotRequired: 'Enter the lot',
+  lotRepeated: 'This lot is already above',
+  pendingLots: 'Pending: {{pending}} of {{ordered}}. If it arrived in several lots, add a row for each one.',
 } satisfies Translation<typeof es>

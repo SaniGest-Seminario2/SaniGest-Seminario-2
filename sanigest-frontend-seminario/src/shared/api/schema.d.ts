@@ -4577,6 +4577,8 @@ export interface components {
             sku: string;
             /** @enum {string} */
             unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT";
+            /** @enum {string} */
+            tracking: "NONE" | "LOT";
             warehouseId: string;
             onHand: string;
             reserved: string;

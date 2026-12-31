@@ -17487,6 +17487,10 @@
             "type" : "string",
             "enum" : [ "UNIT", "BOX", "PACKAGE", "POUND", "KILOGRAM", "LITER", "METER", "SERVICE", "HOUR", "DAY", "MONTH", "PROJECT" ]
           },
+          "tracking" : {
+            "type" : "string",
+            "enum" : [ "NONE", "LOT" ]
+          },
           "warehouseId" : {
             "type" : "string"
           },
@@ -17520,7 +17524,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "productId", "productName", "sku", "unit", "warehouseId", "onHand", "reserved", "expired", "available", "minStock", "maxStock", "location", "stockStatus", "version" ]
+        "required" : [ "productId", "productName", "sku", "unit", "tracking", "warehouseId", "onHand", "reserved", "expired", "available", "minStock", "maxStock", "location", "stockStatus", "version" ]
       },
       "StockLotBody" : {
         "type" : "object",

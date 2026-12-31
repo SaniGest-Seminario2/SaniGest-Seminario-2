@@ -40,6 +40,7 @@ export default {
   newRecurring: 'New recurring invoice',
   agingBySupplier: 'Aging by supplier',
   agingByCustomer: 'Aging by customer',
+  lots: 'Lots',
   stockCount: 'Stock count',
   newProduct: 'New item',
   newPurchase: 'New purchase or expense',

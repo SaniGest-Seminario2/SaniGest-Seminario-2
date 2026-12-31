@@ -251,6 +251,7 @@ message StockLevel {
   StockStatus stock_status = 12;              // on_hand compared with the minimum of the warehouse
   int64 version = 13;                         // Of the minimum, the maximum and the location; stock does not change it
   string expired = 14;                        // Of the lots whose date has passed, what is not set aside: it cannot be sold
+  ProductTracking tracking = 15;              // LOT: it is counted lot by lot
 }
 
 message StockLot {

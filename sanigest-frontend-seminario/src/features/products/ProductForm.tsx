@@ -52,7 +52,7 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
   })
   const [submit, saving] = useSingleSubmit((values: ProductFormOutput) => onSubmit(values, setError))
 
-  const [type, category, unit, trackInventory] = useWatch({ control, name: ['type', 'category', 'unit', 'trackInventory'] })
+  const [type, category, unit, trackInventory, tracking] = useWatch({ control, name: ['type', 'category', 'unit', 'trackInventory', 'tracking'] })
   const [cost, price, taxRate] = useWatch({ control, name: ['cost', 'price', 'taxRate'] })
   const pricing = calculatePricing({ cost, price, taxRate: taxRateOf(taxRate) })
   const isProduct = type === 'PRODUCT'
@@ -137,10 +137,20 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
                 : <CheckboxField label={t('trackStock')} {...register('trackInventory')} error={errors.trackInventory?.message} />}
             </div>
             {trackInventory && (
+              <div className={styles.check}>
+                <Controller control={control} name="tracking" render={({ field }) => (
+                  <CheckboxField label={t('trackByLot')} checked={field.value === 'LOT'} disabled={hasStock} ref={field.ref} onBlur={field.onBlur}
+                    onChange={(event) => field.onChange(event.target.checked ? 'LOT' : 'NONE')} error={errors.tracking?.message}
+                    hint={hasStock ? t('trackByLotLocked') : t('trackByLotHint')} />
+                )} />
+              </div>
+            )}
+            {trackInventory && (
               <div className={form.grid}>
                 {product
                   ? <TextField label={t('stockOnHand')} value={currentStock} readOnly
                       hint={t('stockOnHandHint')} />
+                  : tracking === 'LOT' ? <TextField label={t('openingStock')} value="0" readOnly hint={t('lotOpening')} />
                   : <TextField label={t('openingStock')} placeholder={t('stockExample', { quantity: 100 })} inputMode="decimal" autoComplete="off" {...register('initialStock')}
                       error={errors.initialStock?.message} />}
                 <TextField label={t('minStock')} required placeholder={t('stockExample', { quantity: 5 })} inputMode="decimal" autoComplete="off" {...register('minStock')}

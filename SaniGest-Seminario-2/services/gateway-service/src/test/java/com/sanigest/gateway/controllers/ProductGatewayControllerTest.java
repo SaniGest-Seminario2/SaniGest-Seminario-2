@@ -3,6 +3,7 @@ package com.sanigest.gateway.controllers;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.*;
 import com.sanigest.gateway.config.CorrelationIdWebFilter;
 import com.sanigest.gateway.openapi.ContractCheck;
@@ -351,6 +352,7 @@ class ProductGatewayControllerTest {
             .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data.items[0].available").isEqualTo("2")
             .jsonPath("$.data.items[0].unit").isEqualTo("BOX")
+            .jsonPath("$.data.items[0].tracking").isEqualTo("LOT")
             .jsonPath("$.data.items[0].stockStatus").isEqualTo("LOW")
             .jsonPath("$.data.items[0].location").isEqualTo(null)
             .jsonPath("$.data.totalElements").isEqualTo(6);
@@ -584,8 +586,8 @@ class ProductGatewayControllerTest {
 
         private static StockLevel level(String min, long version) {
             return StockLevel.newBuilder().setProductId(PRODUCT_ID).setProductName("Tinta").setSku("TIN-1")
-                .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setWarehouseId(WAREHOUSE_ID).setOnHand("3").setReserved("1")
-                .setExpired("0").setAvailable("2").setMinStock(min).setStockStatus(StockStatus.STOCK_STATUS_LOW).setVersion(version).build();
+                .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setTracking(ProductTracking.PRODUCT_TRACKING_LOT).setWarehouseId(WAREHOUSE_ID)
+                .setOnHand("3").setReserved("1").setExpired("0").setAvailable("2").setMinStock(min).setStockStatus(StockStatus.STOCK_STATUS_LOW).setVersion(version).build();
         }
     }
 

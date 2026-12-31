@@ -1,7 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Fragment, useCallback, useEffect, useState } from 'react'
+import { useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { LOT_MAX } from '@/features/inventory/model/lots'
 import { WarehouseField } from '@/features/inventory/WarehouseField'
+import { useGetProductQuery } from '@/features/products/api/productsApi'
 import { useQuantityDecimals } from '@/features/products/model/useQuantityDecimals'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
@@ -12,7 +14,7 @@ import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, Modal, TextAreaField, TextField } from '@/shared/ui'
 import { useCreateReceptionMutation } from './api/purchasesApi'
 import {
-  pendingProducts, RECEPTION_NOTES_MAX, receptionDefaults, receptionSchema, toReceptionRequest, type ReceptionFormValues,
+  arrivedLines, pendingProducts, receivedLine, RECEPTION_NOTES_MAX, receptionDefaults, receptionSchema, toReceptionRequest, type ReceptionFormValues,
 } from './model/receptionSchema'
 import type { CreateReceptionRequest, PurchaseReceptions } from './model/types'
 import styles from './PurchaseReceptions.module.css'
@@ -59,9 +61,13 @@ function ReceptionForm({ companyId, warehouseId, data, refetch, onClose, onRegis
   const [today] = useState(() => todayIso())
   const decimals = useQuantityDecimals(companyId)
   const pending = pendingProducts(data)
-  const { register, handleSubmit, setError, formState: { errors } } = useForm<ReceptionFormValues>({
-    resolver: zodResolver(receptionSchema(pending, decimals, today)), defaultValues: receptionDefaults(pending, today),
+  const [byLot, setByLot] = useState<ReadonlySet<string>>(new Set())
+  const onByLot = useCallback((productId: string) => setByLot((all) => (all.has(productId) ? all : new Set([...all, productId]))), [])
+  const { control, register, handleSubmit, setError, getValues, formState: { errors } } = useForm<ReceptionFormValues>({
+    resolver: zodResolver(receptionSchema(pending, decimals, today, byLot)), defaultValues: receptionDefaults(pending, today),
   })
+  const { fields, insert, remove } = useFieldArray({ control, name: 'lines' })
+  const lines = useWatch({ control, name: 'lines' })
   const [warehouse, setWarehouse] = useState(warehouseId ?? '')
   const [create] = useCreateReceptionMutation()
   const idempotency = useIdempotencyKey()
@@ -94,13 +100,19 @@ function ReceptionForm({ companyId, warehouseId, data, refetch, onClose, onRegis
   }
   const [submit, saving] = useSingleSubmit(send)
 
-  /** `lines.N` only counts the products sent: their field is found by the product. `false` if something is left without a field. */
+  /** `lines.N` only counts the lines sent: the form also has those that did not arrive. `false` if something is left without a field. */
   function showServerErrors(failure: unknown, body: CreateReceptionRequest): boolean {
-    const fields = Object.entries(isApiError(failure) ? failure.fieldErrors : {})
-    return fields.length > 0 && fields.map(([field, message]) => {
-      const line = /^lines\.(\d+)\./.exec(field)
-      const index = line ? pending.findIndex((p) => p.productId === body.lines[Number(line[1])]?.productId) : -1
-      if (index >= 0) setError(`quantities.${index}.value`, { message })
+    const messages = Object.entries(isApiError(failure) ? failure.fieldErrors : {})
+    const sent = arrivedLines(getValues('lines'))
+    return messages.length > 0 && messages.map(([field, message]) => {
+      const [, position, name] = /^lines\.(\d+)\.(\w+)$/.exec(field) ?? []
+      const index = sent[Number(position)]?.index
+      if (index !== undefined) {
+        const lotField = name === 'lot' || name === 'expiresOn'
+        // If the product could not be read, this is how it is known that the product is controlled by lot.
+        if (lotField) onByLot(body.lines[Number(position)].productId)
+        setError(`lines.${index}.${lotField ? name : 'quantity'}`, { message })
+      }
       else if (field === 'receptionDate' || field === 'notes') setError(field, { message })
       else return false
       return true
@@ -110,7 +122,7 @@ function ReceptionForm({ companyId, warehouseId, data, refetch, onClose, onRegis
   return (
     <form noValidate className={styles.form}
       onSubmit={(event) => void handleSubmit((values) => submit({
-        ...toReceptionRequest(values, pending, data.purchaseVersion), ...(warehouse && { warehouseId: warehouse }),
+        ...toReceptionRequest(values, data.purchaseVersion, byLot), ...(warehouse && { warehouseId: warehouse }),
       }))(event)}>
       <p>{t('receptionIntro')}</p>
       {notice && (
@@ -121,11 +133,46 @@ function ReceptionForm({ companyId, warehouseId, data, refetch, onClose, onRegis
       )}
       <TextField label={t('receptionDate')} type="date" required max={today} {...register('receptionDate')} error={errors.receptionDate?.message} />
       <WarehouseField companyId={companyId} label={inventory('goodsTo')} value={warehouse} onChange={setWarehouse} disabled={saving} />
-      {pending.map((product, i) => (
-        <TextField key={product.productId} label={t('quantityReceivedOf', { product: product.productName })} inputMode="decimal" autoComplete="off" placeholder="0"
-          hint={t('pendingOf', { pending: formatQuantity(product.pending), ordered: formatQuantity(product.ordered) })}
-          {...register(`quantities.${i}.value`)} error={errors.quantities?.[i]?.value?.message} />
-      ))}
+      {pending.map(({ productId, productName, ...product }) => {
+        const amounts = { pending: formatQuantity(product.pending), ordered: formatQuantity(product.ordered) }
+        const own = fields.flatMap((field, index) => (lines[index]?.productId === productId ? [{ id: field.id, index }] : []))
+        if (!byLot.has(productId)) {
+          const { id, index } = own[0]
+          return (
+            <Fragment key={productId}>
+              <LotReader companyId={companyId} productId={productId} onByLot={onByLot} />
+              <TextField key={id} label={t('quantityReceivedOf', { product: productName })} inputMode="decimal" autoComplete="off" placeholder="0"
+                hint={t('pendingOf', amounts)} {...register(`lines.${index}.quantity`)} error={errors.lines?.[index]?.quantity?.message} />
+            </Fragment>
+          )
+        }
+        return (
+          <fieldset key={productId} className={styles.lots}>
+            <legend>{t('lotsOf', { product: productName })}</legend>
+            <p>{t('pendingLots', amounts)}</p>
+            {own.map(({ id, index }, i) => {
+              const problems = errors.lines?.[index]
+              const number = i + 1
+              return (
+                <div key={id} className={styles.lot}>
+                  <TextField label={t('lotOfNumber', { number })} required maxLength={LOT_MAX} autoComplete="off" placeholder={inventory('lotExample')}
+                    {...register(`lines.${index}.lot`)} error={problems?.lot?.message} />
+                  <TextField label={t('expiryOfLot', { number })} type="date" {...register(`lines.${index}.expiresOn`)} error={problems?.expiresOn?.message} />
+                  <TextField label={t('quantityOfLot', { number })} inputMode="decimal" autoComplete="off" placeholder="0"
+                    {...register(`lines.${index}.quantity`)} error={problems?.quantity?.message} />
+                  {own.length > 1 && (
+                    <Button variant="link" disabled={saving} onClick={() => remove(index)} aria-label={t('removeLot', { number })}>{common('delete')}</Button>
+                  )}
+                </div>
+              )
+            })}
+            <div>
+              <Button variant="link" disabled={saving} aria-label={`${t('anotherLot')} (${productName})`}
+                onClick={() => insert((own.at(-1)?.index ?? -1) + 1, receivedLine(productId), { shouldFocus: false })}>{t('anotherLot')}</Button>
+            </div>
+          </fieldset>
+        )
+      })}
       <TextAreaField label={doc('remarks')} rows={3} maxLength={RECEPTION_NOTES_MAX} placeholder={t('receptionPlaceholder')}
         {...register('notes')} error={errors.notes?.message} />
       <Actions>
@@ -134,4 +181,14 @@ function ReceptionForm({ companyId, warehouseId, data, refetch, onClose, onRegis
       </Actions>
     </form>
   )
+}
+
+/** Finds out if a product is controlled by lot; whoever receives can read it. Until it is known it is received without one, and the server says so if it is missing. */
+function LotReader({ companyId, productId, onByLot }: { companyId: number; productId: string; onByLot: (productId: string) => void }) {
+  const { data } = useGetProductQuery({ companyId, id: productId })
+  const byLot = data?.tracking === 'LOT'
+  useEffect(() => {
+    if (byLot) onByLot(productId)
+  }, [byLot, productId, onByLot])
+  return null
 }

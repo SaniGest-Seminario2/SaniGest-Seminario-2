@@ -24,6 +24,7 @@ export function toProductInput(values: ProductFormOutput): ProductInput {
   if (values.mainSupplierId) input.mainSupplierId = values.mainSupplierId
   if (isProduct && values.barcode) input.barcode = values.barcode
   if (input.trackInventory) {
+    input.tracking = values.tracking
     const minStock = normalizeQuantity(values.minStock)
     const maxStock = normalizeQuantity(values.maxStock)
     if (minStock !== null) input.minStock = minStock
@@ -33,10 +34,10 @@ export function toProductInput(values: ProductFormOutput): ProductInput {
   return input
 }
 
-/** Body of the `POST`: the only one that carries the initial stock. */
+/** Body of the `POST`: the only one that carries the initial stock. By lot it enters with a purchase or a count, which say the lot. */
 export function toCreateProductRequest(values: ProductFormOutput): CreateProductRequest {
   const input = toProductInput(values)
-  const initialStock = input.trackInventory ? normalizeQuantity(values.initialStock) : null
+  const initialStock = input.trackInventory && values.tracking === 'NONE' ? normalizeQuantity(values.initialStock) : null
   return initialStock === null ? input : { ...input, initialStock }
 }
 
@@ -57,6 +58,7 @@ export function toProductFormValues(product: ProductDetail): ProductFormInput {
     price: product.price,
     taxRate: taxOptionOf(product),
     trackInventory: product.trackInventory,
+    tracking: product.tracking,
     // It is neither edited nor sent: see `toCreateProductRequest`.
     initialStock: '',
     minStock: product.trackInventory ? quantityText(product.minStock) : INVENTORY_DEFAULTS.minStock,

@@ -1,7 +1,8 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { useGetStockLevelsQuery } from '@/features/inventory/api/inventoryApi'
+import { LOTS_TO_CHOOSE, useGetStockLevelsQuery, useGetStockLotsQuery, type StockLot } from '@/features/inventory/api/inventoryApi'
+import { LOT_MAX, lotWithDate } from '@/features/inventory/model/lots'
 import { useWarehouses } from '@/features/inventory/model/useWarehouses'
 import { WarehouseField } from '@/features/inventory/WarehouseField'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
@@ -49,7 +50,10 @@ export function AdjustStockModal({ open, onClose, ...rest }: Props) {
   )
 }
 
-type FormValues = { reason: AdjustmentReason | ''; counted: string; notes: string }
+/** `choice`: {@link keyOf} one of the lots, or {@link OTHER_LOT}. */
+type FormValues = { reason: AdjustmentReason | ''; counted: string; notes: string; choice: string; lot: string; expiresOn: string }
+const OTHER_LOT = 'other'
+const keyOf = ({ lot }: StockLot) => (lot === null ? 'none' : `=${lot}`)
 
 function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, 'open'> & { onBusy: (busy: boolean) => void }) {
   const { companyId, id } = product
@@ -64,11 +68,18 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
   const level = useGetStockLevelsQuery(
     warehouseId ? { companyId, warehouseId, productId: id, allProducts: true } : skipToken, { refetchOnMountOrArgChange: true })
   const inWarehouse = level.isFetching ? undefined : level.currentData?.items[0]?.onHand
-  const expected = warehouseId ? inWarehouse : total
-  const { register, handleSubmit, setError, control, formState: { errors } } = useForm<FormValues>({
-    defaultValues: { reason: '', counted: '', notes: '' },
+  const byLot = product.tracking === 'LOT'
+  const lotsQuery = useGetStockLotsQuery(
+    byLot ? { companyId, warehouseId, productId: id, size: LOTS_TO_CHOOSE } : skipToken, { refetchOnMountOrArgChange: true })
+  const lots = lotsQuery.isFetching ? undefined : lotsQuery.currentData?.items
+  const { register, handleSubmit, setError, setValue, control, formState: { errors } } = useForm<FormValues>({
+    defaultValues: { reason: '', counted: '', notes: '', choice: '', lot: '', expiresOn: '' },
   })
-  const reason = useWatch({ control, name: 'reason' })
+  const [reason, choice] = useWatch({ control, name: ['reason', 'choice'] })
+  const chosenLot = lots?.find((l) => keyOf(l) === choice)
+  // The one to compare with: of the lot, of the warehouse or of the company.
+  const expected = byLot ? (choice === OTHER_LOT ? '0' : chosenLot?.onHand) : warehouseId ? inWarehouse : total
+  const query = byLot ? lotsQuery : level
   const [adjust] = useAdjustStockMutation()
   const [readProduct] = useLazyGetProductQuery()
   const idempotency = useIdempotencyKey()
@@ -92,6 +103,8 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
       const fields = Object.entries(isApiError(error) ? error.fieldErrors : {})
       for (const [field, message] of fields) {
         if (field === 'lines.0.countedStock') setError('counted', { message })
+        else if (byLot && field === 'lines.0.lot') setError(choice === OTHER_LOT ? 'lot' : 'choice', { message })
+        else if (byLot && field === 'lines.0.expiresOn') setError('expiresOn', { message })
         else if (field === 'notes' || field === 'reason') setError(field, { message })
         else setNotice(message)
       }
@@ -104,18 +117,47 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
   }
   const [submit, saving] = useSingleSubmit(send)
 
+  function chooseLot(value: string) {
+    setValue('choice', value)
+    setValue('expiresOn', lots?.find((l) => keyOf(l) === value)?.expiresOn ?? '')
+  }
+  /** The lot of the line, with its date only if it changes. */
+  function lotOf({ lot, expiresOn }: FormValues) {
+    if (!byLot) return {}
+    const name = chosenLot ? chosenLot.lot : lot.trim()
+    return { ...(name && { lot: name }), ...(name && expiresOn && expiresOn !== chosenLot?.expiresOn && { expiresOn }) }
+  }
+
   return (
     <form noValidate className={styles.form} onSubmit={(event) => void handleSubmit((values) => submit({
       reason: values.reason as AdjustmentReason, notes: values.notes.trim() || null,
       ...(warehouseId && { warehouseId }),
-      lines: [{ productId: id, expectedStock: expected as string, countedStock: normalizeQuantity(values.counted) as string }],
+      lines: [{ productId: id, ...lotOf(values), expectedStock: expected as string, countedStock: normalizeQuantity(values.counted) as string }],
     }))(event)}>
-      <WarehouseField companyId={companyId} value={warehouseId} onChange={setChosen} disabled={saving} />
-      {expected === undefined
-        ? level.error && !level.isFetching
-          ? <Alert variant="error"><p>{getErrorMessage(level.error)}</p><Button variant="link" onClick={() => void level.refetch()}>{common('retry')}</Button></Alert>
-          : <p role="status">{inventory('loadingStock')}</p>
-        : <p><StrongText>{t('stockNow', { quantity: formatQuantity(expected), name: product.name })}</StrongText></p>}
+      <WarehouseField companyId={companyId} value={warehouseId} disabled={saving}
+        onChange={(warehouse) => { setChosen(warehouse); chooseLot('') }} />
+      {(byLot ? lots === undefined : expected === undefined) && (query.error && !query.isFetching
+        ? <Alert variant="error"><p>{getErrorMessage(query.error)}</p><Button variant="link" onClick={() => void query.refetch()}>{common('retry')}</Button></Alert>
+        : <p role="status">{inventory('loadingStock')}</p>)}
+      {byLot && lots && (
+        <SelectField label={doc('lot')} required disabled={saving} error={errors.choice?.message}
+          options={[{ value: '', label: t('chooseLot') }, ...lots.map((l) => ({ value: keyOf(l), label: lotWithDate(l) })), { value: OTHER_LOT, label: t('otherLot') }]}
+          {...register('choice', { validate: (value) => value === OTHER_LOT || lots.some((l) => keyOf(l) === value) || t('chooseLot'), onChange: (event: { target: { value: string } }) => chooseLot(event.target.value) })} />
+      )}
+      {byLot && choice === OTHER_LOT && (
+        <TextField label={t('newLot')} required maxLength={LOT_MAX} autoComplete="off" placeholder={inventory('lotExample')} error={errors.lot?.message}
+          {...register('lot', {
+            shouldUnregister: true,
+            validate: (text) => (text.trim() === '' ? t('lotRequired') : lots?.some((l) => l.lot === text.trim()) ? t('lotRepeated') : true),
+          })} />
+      )}
+      {byLot && (choice === OTHER_LOT || chosenLot?.lot) && (
+        <TextField label={inventory('expiryDate')} type="date" required={Boolean(chosenLot?.expiresOn)} hint={chosenLot ? t('lotDateHint') : inventory('expiryHint')}
+          {...register('expiresOn', { required: chosenLot?.expiresOn ? common('required') : false })} error={errors.expiresOn?.message} />
+      )}
+      {expected !== undefined && (
+        <p><StrongText>{t(byLot ? 'stockNowLot' : 'stockNow', { quantity: formatQuantity(expected), name: product.name })}</StrongText></p>
+      )}
       {notice && <Alert variant="error">{notice}</Alert>}
       <SelectField label={doc('reason')} required options={REASON_OPTIONS} {...register('reason', { required: t('selectReason') })}
         error={errors.reason?.message} />
@@ -130,7 +172,7 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
         })} error={errors.notes?.message} />
       <Actions>
         <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
-        <Button type="submit" disabled={expected === undefined} loading={saving} loadingText={common('saving')}>{t('saveAdjustment')}</Button>
+        <Button type="submit" disabled={byLot ? lots === undefined : expected === undefined} loading={saving} loadingText={common('saving')}>{t('saveAdjustment')}</Button>
       </Actions>
     </form>
   )

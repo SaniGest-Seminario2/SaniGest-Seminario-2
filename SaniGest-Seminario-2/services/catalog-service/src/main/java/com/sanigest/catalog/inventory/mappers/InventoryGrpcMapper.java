@@ -441,6 +441,7 @@ public class InventoryGrpcMapper {
         return com.sanigest.contract.catalog.v1.StockLevel.newBuilder()
             .setProductId(level.productId().toString()).setProductName(level.productName()).setSku(level.sku())
             .setUnit(ProductUnit.valueOf("PRODUCT_UNIT_" + level.unit().name()))
+            .setTracking(com.sanigest.contract.catalog.v1.ProductTracking.valueOf("PRODUCT_TRACKING_" + level.tracking().name()))
             .setWarehouseId(level.warehouseId().toString())
             .setOnHand(quantity(level.onHand())).setReserved(quantity(level.reserved()))
             .setExpired(quantity(level.expired()))

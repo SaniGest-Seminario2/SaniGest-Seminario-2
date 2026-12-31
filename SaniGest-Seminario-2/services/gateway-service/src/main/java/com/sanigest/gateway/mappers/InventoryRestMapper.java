@@ -43,7 +43,7 @@ public final class InventoryRestMapper {
 
     public static StockLevelBody level(StockLevel l) {
         return new StockLevelBody(l.getProductId(), l.getProductName(), l.getSku(), ProductRestMapper.unit(l.getUnit()),
-            l.getWarehouseId(), l.getOnHand(), l.getReserved(), l.getExpired(), l.getAvailable(), emptyToNull(l.getMinStock()),
+            ProductRestMapper.tracking(l.getTracking()), l.getWarehouseId(), l.getOnHand(), l.getReserved(), l.getExpired(), l.getAvailable(), emptyToNull(l.getMinStock()),
             emptyToNull(l.getMaxStock()), emptyToNull(l.getLocation()), ProductRestMapper.stockStatus(l.getStockStatus()),
             l.getVersion());
     }

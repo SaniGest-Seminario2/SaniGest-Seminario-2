@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { lotWithDate } from '@/features/inventory/model/lots'
 import { useWarehouses } from '@/features/inventory/model/useWarehouses'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
@@ -10,6 +11,7 @@ import { Badge, DataTable, Pagination, type Column } from '@/shared/ui'
 import { useGetStockMovementsQuery } from './api/productsApi'
 import { ADJUSTMENT_REASON_LABELS } from './model/adjustments'
 import { STOCK_MOVEMENT_LABELS, type StockMovement } from './model/types'
+import styles from './StockAdjustments.module.css'
 
 const t = translator('products')
 const doc = translator('documents')
@@ -51,10 +53,16 @@ export function StockHistory({ companyId, id }: { companyId: number; id: string 
   )
 }
 
-/** With a warning if the document takes out more than there was. */
+/** With its lots, if it has any, and a warning if the document takes out more than there was. */
 function MovementCell({ movement: m }: { movement: StockMovement }) {
-  if (m.missing === null) return <>{movementLabel(m)}</>
-  return <>{movementLabel(m)} <Badge tone="warning">{t('missingStock', { quantity: formatQuantity(m.missing) })}</Badge></>
+  const lots = m.lots.map((l) => `${lotWithDate(l)} ${formatSignedQuantity(l.quantity)}`).join(', ')
+  return (
+    <>
+      {movementLabel(m)}
+      {m.missing !== null && <> <Badge tone="warning">{t('missingStock', { quantity: formatQuantity(m.missing) })}</Badge></>}
+      {lots && <p className={styles.lots}>{t('movedLots', { lots })}</p>}
+    </>
+  )
 }
 
 /** Link to the purchase or the invoice, also from its returns, or to the transfer, if the user can open it; if not, only the number. */

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { lotWithDate } from '@/features/inventory/model/lots'
 import { getErrorMessage } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 import { formatQuantity } from '@/shared/lib/quantity'
@@ -25,7 +26,7 @@ const PRODUCT_COLUMNS: readonly Column<ReceptionProduct>[] = [
 const RECEPTION_COLUMNS: readonly Column<Reception>[] = [
   { key: 'number', header: t('reception'), render: (r) => r.number },
   { key: 'date', header: doc('date'), render: (r) => formatBusinessDate(r.receptionDate) },
-  { key: 'lines', header: t('receivedQuantity'), render: (r) => r.lines.map((l) => `${formatQuantity(l.quantity)} × ${l.productName}`).join(', ') },
+  { key: 'lines', header: t('receivedQuantity'), render: (r) => r.lines.map((l) => `${formatQuantity(l.quantity)} × ${l.productName}${l.lot ? ` · ${lotWithDate(l)}` : ''}`).join(', ') },
   { key: 'notes', header: doc('remarks'), render: (r) => r.notes ?? '—' },
   { key: 'createdBy', header: doc('recordedBy'), render: (r) => r.createdBy },
 ]

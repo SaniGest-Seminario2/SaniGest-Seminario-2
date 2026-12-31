@@ -72,7 +72,7 @@ function TransferCard({ companyId, transfer: r, listPath, saved }: CardProps) {
     { key: 'sku', header: 'SKU', render: (l) => l.sku },
     {
       key: 'name', header: products('product'),
-      render: (l) => <><RecordLink to={`/products/${l.productId}`}>{l.productName}</RecordLink>{notes(l) && <p className={counting.error}>{notes(l)}</p>}</>,
+      render: (l) => <><RecordLink to={`/products/${l.productId}`}>{l.productName}</RecordLink>{l.lot && <p className={counting.lots}>{doc('lotNumber', { lot: l.lot })}</p>}{notes(l) && <p className={counting.error}>{notes(l)}</p>}</>,
     },
     ...(r.sentAt ? ARRIVED : [{ ...quantityColumn, header: doc('quantity') }]),
   ]
