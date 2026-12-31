@@ -1,4 +1,6 @@
-package com.sanigest.catalog.dtos;
+package com.sanigest.catalog.inventory.dtos;
+
+import com.sanigest.catalog.dtos.ProductQuery;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

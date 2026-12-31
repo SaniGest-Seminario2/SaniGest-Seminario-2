@@ -1,7 +1,7 @@
-package com.sanigest.catalog.dtos;
+package com.sanigest.catalog.inventory.dtos;
 
-import com.sanigest.catalog.enums.StockAdjustmentReason;
-import com.sanigest.catalog.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.enums.StockMovementKind;
 
 import java.math.BigDecimal;
 import java.time.Instant;

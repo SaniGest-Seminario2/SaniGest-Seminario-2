@@ -1,4 +1,4 @@
-package com.sanigest.catalog.dtos;
+package com.sanigest.catalog.inventory.dtos;
 
 import java.math.BigDecimal;
 import java.util.Map;

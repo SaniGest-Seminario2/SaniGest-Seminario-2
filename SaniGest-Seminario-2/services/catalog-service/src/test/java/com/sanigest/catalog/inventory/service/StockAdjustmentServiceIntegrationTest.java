@@ -1,16 +1,17 @@
-package com.sanigest.catalog.service;
+package com.sanigest.catalog.inventory.service;
 
 import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
-import com.sanigest.catalog.dtos.AdjustStockCommand;
-import com.sanigest.catalog.dtos.AdjustStockCommand.Line;
-import com.sanigest.catalog.dtos.StockAdjustment;
-import com.sanigest.catalog.dtos.StockMovementQuery;
-import com.sanigest.catalog.dtos.StockReservation;
-import com.sanigest.catalog.enums.StockAdjustmentReason;
-import com.sanigest.catalog.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.AdjustStockCommand.Line;
+import com.sanigest.catalog.inventory.dtos.StockAdjustment;
+import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
+import com.sanigest.catalog.inventory.dtos.StockReservation;
+import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.service.ProductService;
 import com.sanigest.errors.ServiceException;
 
 import java.util.HashSet;
@@ -39,6 +40,7 @@ class StockAdjustmentServiceIntegrationTest {
     @Autowired private ProductService products;
     @Autowired private StockAdjustmentService adjustments;
     @Autowired private StockReservationService reservations;
+    @Autowired private StockMovementService movements;
     @Autowired private JdbcTemplate jdbc;
 
     private UUID ink;
@@ -65,14 +67,14 @@ class StockAdjustmentServiceIntegrationTest {
         assertEquals(2, rows("stock_adjustment_lines"));
         assertEquals(ACTOR, jdbc.queryForObject("SELECT created_by FROM stock_adjustments", UUID.class));
 
-        var movement = products.movements(new StockMovementQuery(10, ink, 0, 20)).items().getFirst();
+        var movement = movements.history(new StockMovementQuery(10, ink, 0, 20)).items().getFirst();
         assertEquals(StockMovementKind.ADJUSTMENT, movement.kind());
         assertEquals(0, movement.quantity().compareTo(dec("-0.5")));
         assertEquals(0, movement.stockAfter().compareTo(dec("2.5")));
         assertEquals("AJU-000001", movement.documentNumber());
         assertEquals(StockAdjustmentReason.COUNT, movement.reason());
         assertEquals("Pasillo 1", movement.notes());
-        assertEquals(1, products.movements(new StockMovementQuery(10, paper, 0, 20)).totalElements());
+        assertEquals(1, movements.history(new StockMovementQuery(10, paper, 0, 20)).totalElements());
     }
 
     @Test

@@ -1,10 +1,11 @@
-package com.sanigest.catalog.service;
+package com.sanigest.catalog.inventory.service;
 
 import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
-import com.sanigest.catalog.dtos.StockReservation;
+import com.sanigest.catalog.inventory.dtos.StockReservation;
+import com.sanigest.catalog.service.ProductService;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Line;

@@ -27,7 +27,7 @@ sanigest:
       required-scope: sanigest.catalog.delegated
       callers:
         - client-id: sanigest-gateway-service
-          methods: [sanigest.catalog.v1.ProductService/*]
+          methods: [sanigest.catalog.v1.ProductService/*, sanigest.catalog.v1.InventoryService/*]
     service-client:
       client-id: sanigest-catalog-service
       client-secret: test-only-not-a-secret

@@ -1,6 +1,6 @@
-package com.sanigest.catalog.service;
+package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.dtos.StockReservation;
+import com.sanigest.catalog.inventory.dtos.StockReservation;
 
 import java.math.BigDecimal;
 import java.time.Duration;

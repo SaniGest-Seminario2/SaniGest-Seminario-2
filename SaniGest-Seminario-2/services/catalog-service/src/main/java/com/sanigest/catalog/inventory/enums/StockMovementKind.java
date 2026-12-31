@@ -1,4 +1,4 @@
-package com.sanigest.catalog.enums;
+package com.sanigest.catalog.inventory.enums;
 
 /** Cause of a movement in the stock history. */
 public enum StockMovementKind {

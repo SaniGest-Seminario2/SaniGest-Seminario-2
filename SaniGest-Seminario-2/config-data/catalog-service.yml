@@ -108,6 +108,7 @@ sanigest:
         - client-id: sanigest-gateway-service
           methods:
             - sanigest.catalog.v1.ProductService/*
+            - sanigest.catalog.v1.InventoryService/*
         # Products on the purchase lines: only the record, with the delegated user's PRODUCTS_READ permission.
         - client-id: sanigest-purchasing-service
           methods:
@@ -118,6 +119,8 @@ sanigest:
             - sanigest.catalog.v1.ProductService/GetProduct
             - sanigest.catalog.v1.ProductService/ReserveStock
             - sanigest.catalog.v1.ProductService/ReleaseStock
+            - sanigest.catalog.v1.InventoryService/ReserveStock
+            - sanigest.catalog.v1.InventoryService/ReleaseStock
         # Assistant Service (Python): reads only, with the permissions of the user asking.
         - client-id: sanigest-assistant-service
           methods:

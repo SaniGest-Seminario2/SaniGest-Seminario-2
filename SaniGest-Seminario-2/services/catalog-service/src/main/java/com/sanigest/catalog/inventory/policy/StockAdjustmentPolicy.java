@@ -1,7 +1,7 @@
-package com.sanigest.catalog.policy;
+package com.sanigest.catalog.inventory.policy;
 
-import com.sanigest.catalog.dtos.AdjustStockCommand;
-import com.sanigest.catalog.enums.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
+import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;

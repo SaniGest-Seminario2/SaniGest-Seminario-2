@@ -9,9 +9,12 @@ import com.sanigest.security.service.ServiceAuthenticationInterceptor;
 import com.sanigest.security.service.ServiceAuthenticationProperties;
 import com.sanigest.security.service.ServiceJwtDecoders;
 
+import io.grpc.BindableService;
 import io.grpc.ServerInterceptors;
+import io.grpc.ServerServiceDefinition;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -49,7 +52,7 @@ public class GrpcServerConfig {
     @Bean(destroyMethod = "close")
     GrpcServer grpcServer(
         @Value("${catalog.grpc.port:50055}") int port,
-        ProductGrpcService service,
+        List<BindableService> services,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
         GrpcTlsProperties tls,
@@ -61,7 +64,9 @@ public class GrpcServerConfig {
             port,
             GrpcTransportCredentials.server(tls),
             // The last interceptor runs first: correlation, then calling service, then user.
-            ServerInterceptors.intercept(service, auth, serviceAuth, CorrelationId.serverInterceptor())
+            services.stream()
+                .map(service -> ServerInterceptors.intercept(service, auth, serviceAuth, CorrelationId.serverInterceptor()))
+                .toArray(ServerServiceDefinition[]::new)
         );
 
         try {
