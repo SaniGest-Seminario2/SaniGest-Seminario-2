@@ -13,8 +13,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Record of a product or service. Money and quantities are decimal strings (never {@code number}). Optional ones without a
- * value are {@code null}; so are {@code grossMargin} with a price of 0, {@code currentStock}, {@code stockStatus} and
- * {@code stockValue} without stock tracking, and {@code mainSupplierName} if it could not be queried.
+ * value are {@code null}; so are {@code grossMargin} with a price of 0, {@code currentStock}, {@code inTransit},
+ * {@code stockStatus} and {@code stockValue} without stock tracking, and {@code mainSupplierName} if it could not be queried.
+ * {@code inTransit} is the part of {@code currentStock} that is between two warehouses.
  * Without {@code PRODUCTS_COST_READ} so are {@code cost}, {@code grossProfit}, {@code grossMargin} and {@code stockValue}.
  */
 public record ProductDetailBody(
@@ -44,6 +45,7 @@ public record ProductDetailBody(
     @Nullable String grossProfit,
     @Nullable String grossMargin,
     @Nullable String currentStock,
+    @Nullable String inTransit,
     @Values(of = StockStatus.class) @Nullable String stockStatus,
     @Nullable String stockValue,
     String createdBy,

@@ -17,5 +17,14 @@ public enum StockMovementKind {
     /** Manual adjustment or physical count. */
     ADJUSTMENT,
     /** Only the value changes, not the units. */
-    REVALUATION
+    REVALUATION,
+    /** Sent to another warehouse. The company still has the units: they are in transit. */
+    TRANSFER_OUT,
+    /** Arrived from another warehouse, or came back because it was closed with something missing. */
+    TRANSFER_IN;
+
+    /** The units change place, not owner: the total and its value do not change. */
+    public boolean isTransfer() {
+        return this == TRANSFER_OUT || this == TRANSFER_IN;
+    }
 }

@@ -33,6 +33,7 @@ from plan import (
     OWNER,
     REVALUATION,
     SUPPLIERS,
+    TRANSFERS,
     Business,
     Line,
     Movement,
@@ -727,6 +728,27 @@ def ensure_branch(rec: Recorder) -> None:
     log(f"{BRANCH['name']}: {len(lines)} products")
 
 
+def ensure_transfers(rec: Recorder) -> None:
+    """One received and one on the way. Each step is only done if it is missing."""
+    base, buyer = f"{rec.base}/inventory/transfers", rec.buyer
+    warehouses = buyer.call("GET", f"{rec.base}/warehouses")
+    branch = next(w["id"] for w in warehouses if w["code"] == BRANCH["code"])
+    main = next(w["id"] for w in warehouses if w["isDefault"])
+    if branch == main:
+        return
+    for name, units, arrived in TRANSFERS:
+        lines = [{"productId": rec.products[name], "quantity": str(units)}]
+        draft = {"fromWarehouseId": branch, "toWarehouseId": main, "notes": "Reposición del almacén principal", "lines": lines}
+        transfer = buyer.call("POST", base, draft, rec.business.key("transfer", name))
+        if transfer["status"] == "DRAFT":
+            transfer = buyer.call("POST", f"{base}/{transfer['id']}/send", {"version": transfer["version"]},
+                                  rec.business.key("transfer-send", name))  # fmt: skip
+        if arrived and transfer["status"] == "IN_TRANSIT":
+            transfer = buyer.call("POST", f"{base}/{transfer['id']}/receive", {"version": transfer["version"], "lines": lines},
+                                  rec.business.key("transfer-receive", name))  # fmt: skip
+        log(f"Transfer {transfer['number']}: {transfer['status']}")
+
+
 def ensure_revaluation(rec: Recorder) -> None:
     """One change of the unit cost. The key makes a second run return the one already recorded."""
     name, cost, reason = REVALUATION
@@ -910,6 +932,7 @@ def main() -> None:
     shift = cash_shift(rec, [s for p in plans if p.date > today for s in p.collections], today)
     log(f"Cash register: {'shift ' + shift if shift else 'already opened today'}")
     ensure_branch(rec)
+    ensure_transfers(rec)
     ensure_revaluation(rec)
     extras(rec, [p for p in plans if p.date <= today], today)
     log(

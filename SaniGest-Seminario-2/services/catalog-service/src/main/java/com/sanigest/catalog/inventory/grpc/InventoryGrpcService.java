@@ -1,13 +1,18 @@
 package com.sanigest.catalog.inventory.grpc;
 
 import com.sanigest.catalog.inventory.mappers.InventoryGrpcMapper;
+import com.sanigest.catalog.inventory.mappers.StockTransferGrpcMapper;
 import com.sanigest.catalog.inventory.service.InventoryFacade;
+import com.sanigest.catalog.inventory.service.StockTransferFacade;
 import com.sanigest.catalog.metrics.CatalogOperationMetrics;
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
+import com.sanigest.contract.catalog.v1.CloseStockTransferRequest;
+import com.sanigest.contract.catalog.v1.CreateStockTransferRequest;
 import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ExportKardexRequest;
 import com.sanigest.contract.catalog.v1.GetKardexRequest;
 import com.sanigest.contract.catalog.v1.GetKardexResponse;
+import com.sanigest.contract.catalog.v1.GetStockTransferRequest;
 import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.InventoryServiceGrpc;
 import com.sanigest.contract.catalog.v1.KardexExport;
@@ -15,8 +20,11 @@ import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
+import com.sanigest.contract.catalog.v1.ListStockTransfersRequest;
+import com.sanigest.contract.catalog.v1.ListStockTransfersResponse;
 import com.sanigest.contract.catalog.v1.ListWarehousesRequest;
 import com.sanigest.contract.catalog.v1.ListWarehousesResponse;
+import com.sanigest.contract.catalog.v1.ReceiveStockTransferRequest;
 import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReleaseStockResponse;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
@@ -25,7 +33,10 @@ import com.sanigest.contract.catalog.v1.RevalueStockRequest;
 import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockLevel;
 import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
+import com.sanigest.contract.catalog.v1.StockTransfer;
+import com.sanigest.contract.catalog.v1.StockTransferActionRequest;
 import com.sanigest.contract.catalog.v1.UpdateStockLevelRequest;
+import com.sanigest.contract.catalog.v1.UpdateStockTransferRequest;
 import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
 import com.sanigest.contract.catalog.v1.Warehouse;
 import com.sanigest.errors.GrpcUnaryHandler;
@@ -62,11 +73,16 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
 
     private final InventoryGrpcMapper mapper;
     private final InventoryFacade inventory;
+    private final StockTransferGrpcMapper transferMapper;
+    private final StockTransferFacade transfers;
     private final CatalogOperationMetrics metrics;
 
-    public InventoryGrpcService(InventoryGrpcMapper mapper, InventoryFacade inventory, CatalogOperationMetrics metrics) {
+    public InventoryGrpcService(InventoryGrpcMapper mapper, InventoryFacade inventory, StockTransferGrpcMapper transferMapper,
+            StockTransferFacade transfers, CatalogOperationMetrics metrics) {
         this.mapper = mapper;
         this.inventory = inventory;
+        this.transferMapper = transferMapper;
+        this.transfers = transfers;
         this.metrics = metrics;
     }
 
@@ -173,6 +189,71 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
             () -> mapper.toResponse(inventory.revalue(mapper.toCommand(request), authorization())),
             metrics.listener(REVALUE, response -> log.info("RevalueStock: companyId={}, number={}", request.getCompanyId(),
                 response.getNumber())));
+    }
+
+    @Override
+    public void listStockTransfers(ListStockTransfersRequest request, StreamObserver<ListStockTransfersResponse> observer) {
+        GrpcUnaryHandler.unary(log, "ListStockTransfers", observer,
+            () -> transferMapper.toResponse(transfers.page(transferMapper.toQuery(request), authorization())),
+            metrics.listener("ListStockTransfers", response -> {}));
+    }
+
+    @Override
+    public void getStockTransfer(GetStockTransferRequest request, StreamObserver<StockTransfer> observer) {
+        GrpcUnaryHandler.unary(log, "GetStockTransfer", observer,
+            () -> transferMapper.toResponse(transfers.get(InventoryGrpcMapper.companyId(request.getCompanyId()),
+                transferMapper.toId(request.getTransferId()), authorization())),
+            metrics.listener("GetStockTransfer", response -> {}));
+    }
+
+    @Override
+    public void createStockTransfer(CreateStockTransferRequest request, StreamObserver<StockTransfer> observer) {
+        GrpcUnaryHandler.unary(log, "CreateStockTransfer", observer,
+            () -> transferMapper.toResponse(transfers.create(transferMapper.toCommand(request.getCompanyId(), request.getDraft()),
+                transferMapper.toKey(request.getIdempotencyKey()), authorization())),
+            transferListener("CreateStockTransfer"));
+    }
+
+    @Override
+    public void updateStockTransfer(UpdateStockTransferRequest request, StreamObserver<StockTransfer> observer) {
+        GrpcUnaryHandler.unary(log, "UpdateStockTransfer", observer,
+            () -> transferMapper.toResponse(transfers.update(transferMapper.toId(request.getTransferId()),
+                transferMapper.toCommand(request.getCompanyId(), request.getDraft()), request.getVersion(), authorization())),
+            transferListener("UpdateStockTransfer"));
+    }
+
+    @Override
+    public void sendStockTransfer(StockTransferActionRequest request, StreamObserver<StockTransfer> observer) {
+        GrpcUnaryHandler.unary(log, "SendStockTransfer", observer,
+            () -> transferMapper.toResponse(transfers.send(transferMapper.toAction(request), authorization())),
+            transferListener("SendStockTransfer"));
+    }
+
+    @Override
+    public void receiveStockTransfer(ReceiveStockTransferRequest request, StreamObserver<StockTransfer> observer) {
+        GrpcUnaryHandler.unary(log, "ReceiveStockTransfer", observer,
+            () -> transferMapper.toResponse(transfers.receive(transferMapper.toAction(request.getAction()),
+                transferMapper.toArrived(request.getLinesList()), authorization())),
+            transferListener("ReceiveStockTransfer"));
+    }
+
+    @Override
+    public void closeStockTransfer(CloseStockTransferRequest request, StreamObserver<StockTransfer> observer) {
+        GrpcUnaryHandler.unary(log, "CloseStockTransfer", observer,
+            () -> transferMapper.toResponse(transfers.close(transferMapper.toAction(request.getAction()),
+                transferMapper.toReason(request.getReason()), authorization())),
+            transferListener("CloseStockTransfer"));
+    }
+
+    @Override
+    public void cancelStockTransfer(StockTransferActionRequest request, StreamObserver<StockTransfer> observer) {
+        GrpcUnaryHandler.unary(log, "CancelStockTransfer", observer,
+            () -> transferMapper.toResponse(transfers.cancel(transferMapper.toAction(request), authorization())),
+            transferListener("CancelStockTransfer"));
+    }
+
+    private GrpcUnaryHandler.Listener<StockTransfer> transferListener(String operation) {
+        return metrics.listener(operation, response -> log.info("{}: number={}, status={}", operation, response.getNumber(), response.getStatus()));
     }
 
     private static String authorization() {

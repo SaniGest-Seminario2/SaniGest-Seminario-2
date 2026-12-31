@@ -1,10 +1,13 @@
 package com.sanigest.grpc.catalog;
 
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
+import com.sanigest.contract.catalog.v1.CloseStockTransferRequest;
+import com.sanigest.contract.catalog.v1.CreateStockTransferRequest;
 import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ExportKardexRequest;
 import com.sanigest.contract.catalog.v1.GetKardexRequest;
 import com.sanigest.contract.catalog.v1.GetKardexResponse;
+import com.sanigest.contract.catalog.v1.GetStockTransferRequest;
 import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.InventoryServiceGrpc;
 import com.sanigest.contract.catalog.v1.KardexExport;
@@ -12,8 +15,11 @@ import com.sanigest.contract.catalog.v1.ListStockLevelsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLevelsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
+import com.sanigest.contract.catalog.v1.ListStockTransfersRequest;
+import com.sanigest.contract.catalog.v1.ListStockTransfersResponse;
 import com.sanigest.contract.catalog.v1.ListWarehousesRequest;
 import com.sanigest.contract.catalog.v1.ListWarehousesResponse;
+import com.sanigest.contract.catalog.v1.ReceiveStockTransferRequest;
 import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockResponse;
@@ -21,7 +27,10 @@ import com.sanigest.contract.catalog.v1.RevalueStockRequest;
 import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockLevel;
 import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
+import com.sanigest.contract.catalog.v1.StockTransfer;
+import com.sanigest.contract.catalog.v1.StockTransferActionRequest;
 import com.sanigest.contract.catalog.v1.UpdateStockLevelRequest;
+import com.sanigest.contract.catalog.v1.UpdateStockTransferRequest;
 import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
 import com.sanigest.contract.catalog.v1.Warehouse;
 import com.sanigest.grpc.CorrelationId;
@@ -123,6 +132,54 @@ public class InventoryServiceClient {
     public void updateStockLevel(UpdateStockLevelRequest request, String authorization,
             StreamObserver<StockLevel> observer) {
         stub(authorization).updateStockLevel(request, observer);
+    }
+
+    /** Read. */
+    public void listStockTransfers(ListStockTransfersRequest request, String authorization,
+            StreamObserver<ListStockTransfersResponse> observer) {
+        stub(authorization).listStockTransfers(request, observer);
+    }
+
+    /** Read. */
+    public void getStockTransfer(GetStockTransferRequest request, String authorization,
+            StreamObserver<StockTransfer> observer) {
+        stub(authorization).getStockTransfer(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void createStockTransfer(CreateStockTransferRequest request, String authorization,
+            StreamObserver<StockTransfer> observer) {
+        stub(authorization).createStockTransfer(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void updateStockTransfer(UpdateStockTransferRequest request, String authorization,
+            StreamObserver<StockTransfer> observer) {
+        stub(authorization).updateStockTransfer(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void sendStockTransfer(StockTransferActionRequest request, String authorization,
+            StreamObserver<StockTransfer> observer) {
+        stub(authorization).sendStockTransfer(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void receiveStockTransfer(ReceiveStockTransferRequest request, String authorization,
+            StreamObserver<StockTransfer> observer) {
+        stub(authorization).receiveStockTransfer(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void closeStockTransfer(CloseStockTransferRequest request, String authorization,
+            StreamObserver<StockTransfer> observer) {
+        stub(authorization).closeStockTransfer(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void cancelStockTransfer(StockTransferActionRequest request, String authorization,
+            StreamObserver<StockTransfer> observer) {
+        stub(authorization).cancelStockTransfer(request, observer);
     }
 
     private InventoryServiceGrpc.InventoryServiceBlockingStub blockingStub(String authorization) {

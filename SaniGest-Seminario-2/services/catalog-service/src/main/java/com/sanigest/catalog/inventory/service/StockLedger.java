@@ -55,12 +55,24 @@ public class StockLedger {
     }
 
     /**
+     * Units that leave a warehouse for another one, or that arrive. The company's total and its value do not change. With the
+     * product locked, as in {@link #post}.
+     */
+    public PostedMovement transfer(StockEntry entry, BigDecimal onHand, OffsetDateTime now) {
+        levels.move(entry.companyId(), entry.productId(), entry.warehouseId(), onHand, entry.quantity(), now);
+        return history.append(entry, levels.value(entry.productId()).unchanged());
+    }
+
+    /**
      * Leaves every unit of the product worth {@code unitCost}, with a movement without units in each warehouse that has some.
      * With the product locked and with units.
+     *
+     * @param defaultWarehouseId that of the movement if all the units are in transit
      */
-    public List<PostedMovement> revalue(RevalueStockCommand command, StockEntry.Document document, Instant occurredAt,
-            OffsetDateTime now) {
+    public List<PostedMovement> revalue(RevalueStockCommand command, StockEntry.Document document, UUID defaultWarehouseId,
+            Instant occurredAt, OffsetDateTime now) {
         var units = levels.units(command.productId());
+        if (units.isEmpty()) units.put(defaultWarehouseId, BigDecimal.ZERO);
         var changes = levels.value(command.productId()).revalued(command.unitCost(), List.copyOf(units.values())).iterator();
         var posted = new ArrayList<PostedMovement>();
         for (UUID warehouseId : units.keySet()) {

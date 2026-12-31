@@ -178,6 +178,7 @@ message ProductResponse {
   google.protobuf.Timestamp updated_at = 30;
   int64 version = 31;                         // Optimistic lock; 0 on creation
   bool tax_exempt = 32;
+  string in_transit = 33;                     // Part of current_stock that is between two warehouses; empty like it
 }
 
 message ListProductsRequest {

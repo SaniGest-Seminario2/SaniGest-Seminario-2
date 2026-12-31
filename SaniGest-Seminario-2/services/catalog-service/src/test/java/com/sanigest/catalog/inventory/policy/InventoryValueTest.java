@@ -72,6 +72,11 @@ class InventoryValueTest {
         var down = stock("3", "100.00", "33.333333").revalued(dec("0.00"), List.of(dec("5"), dec("-2")));
         assertEquals(List.of("-166.67", "66.67"), down.stream().map(c -> c.value().toString()).toList());
         assertStock("3 0.00 0.00", down.getLast().after());
+
+        // One in transit: its share goes with the warehouses', or with the only one if none has units.
+        var transit = stock("3", "30.00", "10").revalued(dec("20.00"), List.of(dec("1"), dec("1")));
+        assertEquals(List.of("15.00", "15.00"), transit.stream().map(c -> c.value().toString()).toList());
+        assertStock("3 60.00 20.00", stock("3", "30.00", "10").revalued(dec("20.00"), List.of(dec("0"))).getLast().after());
     }
 
     @Test

@@ -218,6 +218,7 @@ public class ProductGrpcMapper {
             .setAvailableForPurchase(product.isAvailableForPurchase())
             .setFinalPrice(ProductPricing.finalPrice(product.getPrice(), product.getTaxRate()).toPlainString())
             .setCurrentStock(quantity(stock))
+            .setInTransit(stock == null ? "" : quantity(product.getInTransit()))
             .setStockStatus(stockStatus(product))
             .setCreatedBy(product.getCreatedBy().toString())
             .setVersion(product.getVersion());

@@ -69,11 +69,7 @@ public class StockReservationService {
         stocks.forEach((productId, stock) -> {
             jdbc.sql("DELETE FROM stock_reservations WHERE product_id = :id AND expires_at <= :now")
                 .param("id", productId).param("now", now).update();
-            BigDecimal reserved = jdbc.sql("""
-                    SELECT COALESCE(SUM(quantity), 0) FROM stock_reservations
-                    WHERE product_id = :id AND warehouse_id = :warehouseId
-                    """)
-                .param("id", productId).param("warehouseId", warehouseId).query(BigDecimal.class).single();
+            BigDecimal reserved = reserved(productId, warehouseId, now);
             BigDecimal available = stock.subtract(reserved).max(BigDecimal.ZERO);
             if (!allowNegative && reservation.quantities().get(productId).compareTo(available) > 0) {
                 shortages.put(productId, available);
@@ -94,6 +90,15 @@ public class StockReservationService {
                 .update());
         }
         return shortages;
+    }
+
+    /** Units of a warehouse that invoices in progress set aside. With the product locked, nobody sets more aside. */
+    BigDecimal reserved(UUID productId, UUID warehouseId, OffsetDateTime now) {
+        return jdbc.sql("""
+                SELECT COALESCE(SUM(quantity), 0) FROM stock_reservations
+                WHERE product_id = :id AND warehouse_id = :warehouseId AND expires_at > :now
+                """)
+            .param("id", productId).param("warehouseId", warehouseId).param("now", now).query(BigDecimal.class).single();
     }
 
     /** Idempotent: releasing a reservation that does not exist does nothing. */

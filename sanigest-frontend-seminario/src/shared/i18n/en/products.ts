@@ -118,6 +118,8 @@ export default {
   movement_SUPPLIER_RETURN: 'Return to supplier',
   movement_REVALUATION: 'Stock valuation',
   movement_ADJUSTMENT: 'Adjustment',
+  movement_TRANSFER_OUT: 'Transfer sent',
+  movement_TRANSFER_IN: 'Transfer received',
   reason_COUNT: 'Stock count',
   reason_DAMAGE: 'Damaged or expired',
   reason_LOSS: 'Loss or theft',

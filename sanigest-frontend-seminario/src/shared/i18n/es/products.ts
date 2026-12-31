@@ -115,6 +115,8 @@ export default {
   movement_SUPPLIER_RETURN: 'Devolución a proveedor',
   movement_REVALUATION: 'Valoración de las existencias',
   movement_ADJUSTMENT: 'Ajuste',
+  movement_TRANSFER_OUT: 'Transferencia enviada',
+  movement_TRANSFER_IN: 'Transferencia recibida',
   reason_COUNT: 'Conteo físico',
   reason_DAMAGE: 'Daño o vencimiento',
   reason_LOSS: 'Pérdida o robo',

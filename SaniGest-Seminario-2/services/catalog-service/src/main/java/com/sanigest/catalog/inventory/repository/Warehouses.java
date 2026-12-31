@@ -71,11 +71,12 @@ public class Warehouses {
             .param("companyId", companyId).query(Warehouses::map).list();
     }
 
-    /** With units, or with reservations that have not expired. */
+    /** With units, with reservations that have not expired, or with a transfer on the way. */
     public boolean inUse(UUID id, OffsetDateTime now) {
         return jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM stock_levels WHERE warehouse_id = :id AND on_hand <> 0)
                     OR EXISTS (SELECT 1 FROM stock_reservations WHERE warehouse_id = :id AND expires_at > :now)
+                    OR EXISTS (SELECT 1 FROM stock_transfers WHERE status = 'IN_TRANSIT' AND :id IN (from_warehouse_id, to_warehouse_id))
                 """)
             .param("id", id).param("now", now).query(Boolean.class).single();
     }

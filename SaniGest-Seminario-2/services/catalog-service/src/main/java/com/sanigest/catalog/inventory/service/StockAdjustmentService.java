@@ -4,6 +4,8 @@ import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
 import com.sanigest.catalog.inventory.dtos.PostedMovement;
 import com.sanigest.catalog.inventory.dtos.StockAdjustment;
 import com.sanigest.catalog.inventory.dtos.StockEntry;
+import com.sanigest.catalog.inventory.dtos.StockTransfer;
+import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
 import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
@@ -20,12 +22,14 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -77,6 +81,27 @@ public class StockAdjustmentService {
         UUID warehouseId = warehouses.resolve(companyId, command.warehouseId());
         checkStock(command, warehouseId, now);
 
+        return record(command, warehouseId, actorId, now);
+    }
+
+    /**
+     * Takes out of a warehouse what was lost on the way to another one, already back in it.
+     *
+     * @return the id of the adjustment
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID lose(long companyId, UUID warehouseId, List<StockTransfer.Line> missing, String reason, UUID actorId, Instant now) {
+        var lines = missing.stream().map(line -> {
+            BigDecimal onHand = levels.lock(companyId, line.productId(), warehouseId).orElseThrow();
+            return new AdjustStockCommand.Line(line.productId(), onHand, onHand.subtract(line.pending()));
+        }).toList();
+        return record(new AdjustStockCommand(companyId, warehouseId, UUID.randomUUID(), StockAdjustmentReason.LOSS, reason, lines),
+            warehouseId, actorId, now).id();
+    }
+
+    /** With the products locked. */
+    private StockAdjustment record(AdjustStockCommand command, UUID warehouseId, UUID actorId, Instant now) {
+        long companyId = command.companyId();
         UUID id = UUID.randomUUID();
         String number = nextNumber(companyId);
         jdbc.sql("""

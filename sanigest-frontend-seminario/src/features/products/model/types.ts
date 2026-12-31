@@ -76,6 +76,7 @@ export const STOCK_MOVEMENT_LABELS: Readonly<Record<StockMovementKind, string>> 
   INITIAL: t('movement_INITIAL'), OPENING: t('movement_OPENING'), PURCHASE: t('movement_PURCHASE'),
   SALE: t('movement_SALE'), CUSTOMER_RETURN: t('movement_CUSTOMER_RETURN'), SUPPLIER_RETURN: t('movement_SUPPLIER_RETURN'),
   ADJUSTMENT: t('movement_ADJUSTMENT'), REVALUATION: t('movement_REVALUATION'),
+  TRANSFER_OUT: t('movement_TRANSFER_OUT'), TRANSFER_IN: t('movement_TRANSFER_IN'),
 }
 
 export const STOCK_MOVEMENT_KINDS = Object.keys(STOCK_MOVEMENT_LABELS) as readonly StockMovementKind[]

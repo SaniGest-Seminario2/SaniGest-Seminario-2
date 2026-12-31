@@ -62,20 +62,26 @@ public record InventoryValue(BigDecimal quantity, BigDecimal value, BigDecimal a
      * Every unit becomes worth {@code unitCost}. The change is split among the warehouses that have units, and the parts add
      * up to it.
      *
-     * @param onHand units of each warehouse; they add up to {@code quantity}, which is not zero
+     * @param onHand units of each warehouse, one at least. What is in transit is in none of them: its share goes with theirs
      */
     public List<Change> revalued(BigDecimal unitCost, List<BigDecimal> onHand) {
         BigDecimal gained = money(quantity.multiply(unitCost)).subtract(value);
         var changes = new ArrayList<Change>();
+        BigDecimal placed = onHand.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal units = BigDecimal.ZERO;
         BigDecimal given = NOTHING;
         for (BigDecimal warehouse : onHand) {
             units = units.add(warehouse);
-            BigDecimal upTo = share(gained, units, quantity);
+            BigDecimal upTo = placed.signum() == 0 ? gained : share(gained, units, placed);
             changes.add(new Change(new InventoryValue(quantity, value.add(upTo), unitCost), upTo.subtract(given), unitCost, NOTHING));
             given = upTo;
         }
         return changes;
+    }
+
+    /** Units that change place inside the company. */
+    public Change unchanged() {
+        return new Change(this, NOTHING, average, NOTHING);
     }
 
     /** What some units cost if nobody says it: the average. */

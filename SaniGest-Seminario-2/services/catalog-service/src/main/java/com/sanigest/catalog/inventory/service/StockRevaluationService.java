@@ -59,7 +59,8 @@ public class StockRevaluationService {
         if (existing.isPresent()) {
             return existing.get();
         }
-        if (levels.lock(companyId, command.productId(), warehouses.defaultOf(companyId)).isEmpty()) {
+        UUID defaultWarehouseId = warehouses.defaultOf(companyId);
+        if (levels.lock(companyId, command.productId(), defaultWarehouseId).isEmpty()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "productId: " + StockAdjustmentService.NOT_TRACKED);
         }
         InventoryValue before = levels.value(command.productId());
@@ -70,7 +71,7 @@ public class StockRevaluationService {
         OffsetDateTime utc = now.atOffset(ZoneOffset.UTC);
         UUID id = UUID.randomUUID();
         String number = nextNumber(companyId);
-        var posted = ledger.revalue(command, new StockEntry.Document(id, number, null, null), now, utc);
+        var posted = ledger.revalue(command, new StockEntry.Document(id, number, null, null), defaultWarehouseId, now, utc);
         InventoryValue after = posted.getLast().change().after();
         if (after.value().compareTo(before.value()) == 0) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NO_CHANGE);
