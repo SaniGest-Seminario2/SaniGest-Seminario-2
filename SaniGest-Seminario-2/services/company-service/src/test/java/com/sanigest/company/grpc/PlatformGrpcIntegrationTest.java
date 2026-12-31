@@ -44,9 +44,11 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.sanigest.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -68,11 +70,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @DataJpaTest(properties = "company.subscription.gateway=simulated")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({PlatformPanel.class, PlatformRepository.class, CompanyActivity.class,
     com.sanigest.company.repository.CompanyActivityRepository.class, SubscriptionConfig.class,
     SubscriptionService.class, SubscriptionBilling.class, SubscriptionAccess.class, SimulatedPaymentGateway.class,
     CompanyService.class, CompanyAuthorizationService.class, AuditTrail.class, SubscriptionNotices.class,
-    OutboxEventService.class, com.sanigest.company.mappers.OutboxPayloadSerializer.class,
     PlatformGrpcIntegrationTest.Beans.class})
 @DirtiesContext
 class PlatformGrpcIntegrationTest {

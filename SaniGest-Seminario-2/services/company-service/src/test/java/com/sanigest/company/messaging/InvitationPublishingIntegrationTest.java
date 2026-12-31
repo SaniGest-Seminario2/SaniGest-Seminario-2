@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
@@ -22,7 +21,6 @@ import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.service.CompanyAuthorizationService;
 import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.config.InvitationConfig;
-import com.sanigest.company.config.KafkaConfiguration;
 import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
 import com.sanigest.company.dtos.CreatedCompanyInvitation;
 import com.sanigest.company.entity.Company;
@@ -39,7 +37,6 @@ import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.InvitationOutboxTestSupport;
 import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.messaging.kafka.contract.MessagingService;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.apache.kafka.clients.admin.AdminClient;
 import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -50,16 +47,18 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.sanigest.outbox.OutboxAutoConfiguration;
+import com.sanigest.outbox.OutboxRelay;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -70,49 +69,43 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import com.sanigest.company.config.OutboxPublisherProperties;
-import com.sanigest.company.repository.OutboxEventRepository;
-import com.sanigest.company.service.OutboxClaimService;
-import com.sanigest.company.service.OutboxEventService;
-import com.sanigest.company.utils.OutboxLogThrottle;
-import com.sanigest.company.metrics.OutboxMetrics;
-import com.sanigest.company.mappers.OutboxPayloadSerializer;
-import com.sanigest.company.policy.OutboxRetryPolicy;
-import com.sanigest.company.service.OutboxStateService;
 import com.sanigest.company.support.MutableClock;
 
 /**
- * Outbox Publisher against a real PostgreSQL and Kafka (Testcontainers). The publisher's rounds are
- * launched manually (without a scheduler) to control each step. The consumer only exists in this test.
+ * An invitation's event from the use case to a real Kafka (Testcontainers), published by libraries/outbox. The rounds are
+ * launched manually to control each step. The consumer only exists in this test.
  */
 @Testcontainers
 @DataJpaTest(properties = {
     InvitationOutboxTestSupport.TEST_KEY_PROPERTY,
     InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY,
-    "company.outbox.publisher.max-attempts=5",
-    "company.outbox.publisher.lease-duration=30s",
-    "company.outbox.publisher.publish-timeout=8s",
-    "company.outbox.publisher.initial-backoff=1s",
-    "company.outbox.publisher.max-backoff=5s",
-    "company.kafka.producer.request-timeout=2s",
-    "company.kafka.producer.delivery-timeout=4s",
-    "company.kafka.producer.max-block=2s"
+    // Turned on, but its own first round never arrives: the test launches them.
+    "sanigest.outbox.enabled=true",
+    "sanigest.outbox.poll-interval=1h",
+    "sanigest.outbox.max-attempts=5",
+    "sanigest.outbox.lease-duration=30s",
+    "sanigest.outbox.publish-timeout=8s",
+    "sanigest.outbox.initial-backoff=1s",
+    "sanigest.outbox.max-backoff=5s",
+    "sanigest.outbox.kafka.request-timeout=2s",
+    "sanigest.outbox.kafka.delivery-timeout=4s",
+    "sanigest.outbox.kafka.max-block=2s"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     CompanyInvitationService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
-    OutboxClaimService.class, OutboxStateService.class, OutboxMetrics.class,
-    OutboxPublisher.class, KafkaConfiguration.class, OutboxPublisherIntegrationTest.Beans.class
+    InvitationTokenEncryptionService.class, InvitationPublishingIntegrationTest.Beans.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
-class OutboxPublisherIntegrationTest {
+class InvitationPublishingIntegrationTest {
 
     static final String TOPIC = "company.invitation.delivery.v1";
     static final String TEST_KEY_BASE64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     static final Duration WAIT = Duration.ofSeconds(30);
+    static final Duration MAX_BACKOFF = Duration.ofSeconds(5);
     static final ObjectMapper JSON = new ObjectMapper();
 
     @Container
@@ -124,7 +117,7 @@ class OutboxPublisherIntegrationTest {
 
     @DynamicPropertySource
     static void kafka(DynamicPropertyRegistry registry) {
-        registry.add("company.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
+        registry.add("sanigest.outbox.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
     }
 
     @BeforeAll
@@ -145,11 +138,6 @@ class OutboxPublisherIntegrationTest {
         MutableClock clock() {
             return new MutableClock(Instant.now().truncatedTo(ChronoUnit.MICROS));
         }
-
-        @Bean
-        SimpleMeterRegistry meterRegistry() {
-            return new SimpleMeterRegistry();
-        }
     }
 
     @Autowired private CompanyInvitationService invitations;
@@ -157,12 +145,7 @@ class OutboxPublisherIntegrationTest {
     @Autowired private CompanyMembershipRepository memberships;
     @Autowired private InvitationTokenGenerator tokens;
     @Autowired private ConfiguredInvitationEncryptionKeyProvider keys;
-    @Autowired private OutboxPublisher publisher;
-    @Autowired private OutboxClaimService claims;
-    @Autowired private OutboxEventRepository repository;
-    @Autowired private OutboxPublisherProperties properties;
-    @Autowired private OutboxMetrics metrics;
-    @Autowired private MessagingService messaging;
+    @Autowired private OutboxRelay publisher;
     @Autowired private MutableClock clock;
     @Autowired private JdbcTemplate jdbc;
 
@@ -222,7 +205,7 @@ class OutboxPublisherIntegrationTest {
             assertEquals(1, row.get("attempts"));
             assertNull(row.get("claim_id"), "lease released");
             String error = (String) row.get("last_error");
-            assertTrue(error.startsWith("KAFKA_RETRIABLE:") || error.equals("PUBLISH_TIMEOUT"), error);
+            assertTrue(error.startsWith("KAFKA:") || error.equals("PUBLISH_TIMEOUT"), error);
             assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM company_invitations WHERE id = ?", Integer.class,
                 invitation.invitationId()), "the invitation stays recorded");
         } finally {
@@ -231,11 +214,11 @@ class OutboxPublisherIntegrationTest {
 
         // TC-03: Kafka comes back; the backoff ends and the next attempt publishes.
         awaitTrue(() -> {
-            if (publisher.inFlight() == 0 && "PENDING".equals(status(eventId))) {
-                clock.advance(properties.maxBackoff()); // the backoff ends without waiting in real time
+            if ("PENDING".equals(status(eventId))) {
+                clock.advance(MAX_BACKOFF); // the backoff ends without waiting in real time
                 publishRound();
             }
-            return "PUBLISHED".equals(status(eventId)) && publisher.inFlight() == 0;
+            return "PUBLISHED".equals(status(eventId));
         }, "the event is published after Kafka recovers");
 
         assertTrue(jdbc.queryForObject("SELECT attempts FROM outbox_events WHERE id = ?", Integer.class, eventId) >= 2,
@@ -250,22 +233,12 @@ class OutboxPublisherIntegrationTest {
     void tc04_crashAfterKafkaAckRepublishesWithSameEventId() throws Exception {
         CreatedCompanyInvitation invitation = invite("duplicado@example.com");
         UUID eventId = eventIdOf(invitation);
-        // Publisher whose PUBLISHED record fails after Kafka's confirmation.
-        var crashing = new OutboxPublisher(() -> messaging, claims, new OutboxStateService(repository, clock) {
-            @Override
-            public boolean markPublished(UUID id, UUID claimId) {
-                throw new DataAccessResourceFailureException("caída tras el ack (inyectada)");
-            }
-        }, new OutboxRetryPolicy(properties), properties, metrics, clock, Executors.newSingleThreadExecutor(),
-            new OutboxLogThrottle(Duration.ofMinutes(1), clock));
-
-        crashing.publishAvailableEvents();
-        crashing.stop();
-        assertEquals("PROCESSING", status(eventId));
+        publishRound();
         assertEquals(1, consume(eventId, 1).size(), "Kafka already received the event");
+        // As if the process had died before recording it: still claimed, with an expired lease.
+        jdbc.update("UPDATE outbox_events SET status = 'PROCESSING', published_at = NULL, claim_id = gen_random_uuid(), "
+            + "locked_by = 'dead-worker', locked_until = now() - interval '1 minute' WHERE id = ?", eventId);
 
-        // The lease expires and the normal publisher recovers it: duplicate publication with the same eventId.
-        clock.advance(properties.leaseDuration());
         publishRound();
         awaitStatus(eventId, "PUBLISHED");
 
@@ -316,7 +289,7 @@ class OutboxPublisherIntegrationTest {
 
     @Test
     void tc06_invitationCreationWorksWithPublisherIdleAndPublishesLater() throws Exception {
-        // Without a scheduler in this context: equivalent to company.outbox.publisher.enabled=false.
+        // No round has run yet: equivalent to sanigest.outbox.enabled=false.
         CreatedCompanyInvitation invitation = invite("regresion@example.com");
         UUID eventId = eventIdOf(invitation);
         assertEquals("PENDING", status(eventId));
@@ -340,9 +313,10 @@ class OutboxPublisherIntegrationTest {
         return invitations.createInvitation(new CreateCompanyInvitationCommand(company.getId(), email, CompanyRole.VIEWER), actor);
     }
 
-    private void warmUpProducer() throws Exception {
-        messaging.publishSerialized(TOPIC, "warm-up", UUID.randomUUID().toString(), "{\"warmUp\":true}")
-            .toCompletableFuture().get(30, TimeUnit.SECONDS);
+    private void warmUpProducer() {
+        UUID eventId = eventIdOf(invite("warm-up@example.com"));
+        publishRound();
+        awaitStatus(eventId, "PUBLISHED");
     }
 
     private void publishRound() {
@@ -369,7 +343,7 @@ class OutboxPublisherIntegrationTest {
     private void awaitStatus(UUID eventId, String expected, java.util.function.Predicate<Map<String, Object>> extra) {
         awaitTrue(() -> {
             var row = jdbc.queryForMap("SELECT status, last_error FROM outbox_events WHERE id = ?", eventId);
-            return expected.equals(row.get("status")) && extra.test(row) && publisher.inFlight() == 0;
+            return expected.equals(row.get("status")) && extra.test(row);
         }, "status " + expected + " for " + eventId);
     }
 

@@ -132,8 +132,13 @@ public class OutboxRelay implements SmartLifecycle {
     private boolean recordFailure(ClaimedMessage message, Throwable failure) {
         return switch (retryPolicy.decide(message.attempts(), failure, now())) {
             case OutboxRetryPolicy.Retry retry -> {
-                log.warn("Outbox: publication failed ({}); eventId={} attempt {}; retry scheduled",
-                    retry.code(), message.eventId(), message.attempts());
+                if (retry.operational()) {
+                    log.error("Outbox: Kafka rejects the publication ({}); eventId={} attempt {}; its configuration or "
+                        + "permissions need review", retry.code(), message.eventId(), message.attempts());
+                } else {
+                    log.warn("Outbox: publication failed ({}); eventId={} attempt {}; retry scheduled",
+                        retry.code(), message.eventId(), message.attempts());
+                }
                 yield repository.scheduleRetry(message.eventId(), message.claimId(), retry.nextAttemptAt(),
                     retry.code(), now());
             }

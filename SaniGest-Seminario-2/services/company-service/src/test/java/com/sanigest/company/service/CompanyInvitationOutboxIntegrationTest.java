@@ -22,10 +22,12 @@ import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.messaging.kafka.contract.MessagingService;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -33,11 +35,18 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import com.sanigest.outbox.OutboxAutoConfiguration;
+import com.sanigest.outbox.OutboxMessage;
+import com.sanigest.outbox.OutboxRepository;
+import com.sanigest.outbox.OutboxWriter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -47,6 +56,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
@@ -55,7 +65,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import com.sanigest.company.mappers.OutboxPayloadSerializer;
+import tools.jackson.databind.json.JsonMapper;
 import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
 import com.sanigest.company.security.InvitationEncryptionKeyProvider;
@@ -73,10 +83,11 @@ import com.sanigest.company.security.InvitationTokenGenerator;
     InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     CompanyInvitationService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class,
-    ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class, OutboxEventService.class,
+    ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class,
     CompanyInvitationOutboxIntegrationTest.FailureInjection.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -91,7 +102,7 @@ class CompanyInvitationOutboxIntegrationTest {
     @AutoConfigurationPackage(basePackageClasses = CompanyServiceApplication.class)
     static class JpaTestConfiguration {}
 
-    /** Key provider and serializer that can be forced to fail. */
+    /** Key provider and outbox that can be forced to fail. */
     @TestConfiguration
     static class FailureInjection {
         static final AtomicBoolean FAIL_ENCRYPTION = new AtomicBoolean();
@@ -117,14 +128,15 @@ class CompanyInvitationOutboxIntegrationTest {
         }
 
         @Bean
-        OutboxPayloadSerializer switchableSerializer() {
-            return new OutboxPayloadSerializer() {
+        OutboxWriter switchableWriter(DataSource dataSource, Clock clock) {
+            var mapper = JsonMapper.builder().build();
+            return new OutboxWriter(new OutboxRepository(JdbcClient.create(dataSource)), mapper, clock) {
                 @Override
-                public String toJson(Object payload) {
+                public void append(OutboxMessage message) {
                     if (FAIL_SERIALIZATION.get()) {
-                        throw new OutboxSerializationException("fallo inyectado");
+                        throw new IllegalStateException("Could not serialize the event (injected failure)");
                     }
-                    return super.toJson(payload);
+                    super.append(message);
                 }
             };
         }
@@ -181,6 +193,13 @@ class CompanyInvitationOutboxIntegrationTest {
         assertEquals("CASHIER", event.data().role());
         assertEquals(actor.userId(), event.data().invitedBy());
         assertEquals(result.expiresAt(), event.data().expiresAt());
+
+        // Shape of the contract: an object, dates in ISO-8601 and nothing beyond the documented properties.
+        var json = JsonMapper.builder().build().readTree(payload);
+        assertEquals(Set.of("eventId", "eventType", "eventVersion", "occurredAt", "aggregateType", "aggregateId", "data",
+            "protectedToken"), Set.copyOf(json.propertyNames()));
+        assertEquals(Set.of("algorithm", "keyId", "nonce", "ciphertext"), Set.copyOf(json.get("protectedToken").propertyNames()));
+        assertEquals(event.data().expiresAt().toString(), json.get("data").get("expiresAt").asString());
 
         String raw = InvitationOutboxTestSupport.decryptAsConsumer(keys, event);
         String storedHash = jdbc.queryForObject("SELECT token_hash FROM company_invitations WHERE id = ?", String.class,
@@ -244,10 +263,9 @@ class CompanyInvitationOutboxIntegrationTest {
         var company = companyWith(actor);
         FailureInjection.FAIL_SERIALIZATION.set(true);
 
-        var e = assertThrows(ServiceException.class,
+        assertThrows(IllegalStateException.class,
             () -> service.createInvitation(command(company, "x@example.com", CompanyRole.VIEWER), actor));
 
-        assertEquals(ErrorCode.INTERNAL, e.getCode());
         assertEquals(0, invitationCount(company));
         assertEquals(0, eventCount(company));
     }

@@ -1,9 +1,10 @@
-package com.sanigest.company.repository;
+package com.sanigest.company.migration;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.config.ClockConfig;
+import com.sanigest.messaging.kafka.contract.DomainEvent;
 
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -13,37 +14,36 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import com.sanigest.outbox.OutboxAutoConfiguration;
+import com.sanigest.outbox.OutboxMessage;
+import com.sanigest.outbox.OutboxWriter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import com.sanigest.company.dtos.OutboxMessage;
-import com.sanigest.company.entity.OutboxEvent;
-import com.sanigest.company.enums.OutboxStatus;
-import com.sanigest.company.service.OutboxEventService;
-import com.sanigest.company.mappers.OutboxPayloadSerializer;
 
-/** outbox_events against a real PostgreSQL, with the constraints of the migrations (TC-10). */
+/** This service's outbox_events, as its migrations leave it: what libraries/outbox needs plus its own constraints. */
 @Testcontainers
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({OutboxEventService.class, OutboxPayloadSerializer.class, ClockConfig.class})
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
+@Import(ClockConfig.class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
-class OutboxEventRepositoryTest {
+class OutboxTableTest {
 
     @Container
     @ServiceConnection
@@ -55,63 +55,38 @@ class OutboxEventRepositoryTest {
 
     private final Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
-    @Autowired private OutboxEventRepository repository;
-    @Autowired private OutboxEventService service;
+    @Autowired private OutboxWriter writer;
+    @Autowired private TransactionTemplate tx;
     @Autowired private JdbcTemplate jdbc;
 
     @Test
-    void persistsPendingEventWithJsonbObjectPayload() {
+    void theLibraryRecordsAPendingEvent() {
         var id = UUID.randomUUID();
-        repository.saveAndFlush(event(id, "COMPANY_INVITATION", UUID.randomUUID().toString(), "company.invitation.created", now));
+        tx.executeWithoutResult(status -> writer.append(message(id)));
 
-        var stored = repository.findById(id).orElseThrow();
-        assertEquals(OutboxStatus.PENDING, stored.getStatus());
-        assertEquals(0, stored.getAttempts());
-        assertEquals(now, stored.getNextAttemptAt());
-        assertEquals(0L, stored.getVersion());
-        assertEquals("object", jdbc.queryForObject("SELECT jsonb_typeof(payload) FROM outbox_events WHERE id = ?", String.class, id));
-        assertEquals("data", jdbc.queryForObject("SELECT payload->>'kind' FROM outbox_events WHERE id = ?", String.class, id));
-    }
-
-    @Test
-    void findsDueEventsInBoundedBatchesAndEventsByAggregate() {
-        String aggregate = UUID.randomUUID().toString();
-        var due = repository.saveAndFlush(event(UUID.randomUUID(), "TEST_AGGREGATE", aggregate, "test.first", now.minusSeconds(60)));
-        var later = repository.saveAndFlush(event(UUID.randomUUID(), "TEST_AGGREGATE", aggregate, "test.second", now.plusSeconds(3600)));
-
-        var dueIds = repository.findByStatusAndNextAttemptAtLessThanEqual(OutboxStatus.PENDING, now, PageRequest.of(0, 500))
-            .stream().map(OutboxEvent::getId).toList();
-        assertTrue(dueIds.contains(due.getId()));
-        assertFalse(dueIds.contains(later.getId()));
-        assertEquals(1, repository.findByStatusAndNextAttemptAtLessThanEqual(OutboxStatus.PENDING, now.plusSeconds(7200),
-            PageRequest.of(0, 1)).size());
-
-        assertEquals(List.of(due.getId(), later.getId()),
-            repository.findByAggregateTypeAndAggregateIdOrderByCreatedAtAsc("TEST_AGGREGATE", aggregate).stream()
-                .map(OutboxEvent::getId).toList());
+        var stored = jdbc.queryForMap("SELECT status, attempts, payload->>'id' AS id FROM outbox_events WHERE id = ?", id);
+        assertEquals("PENDING", stored.get("status"));
+        assertEquals(0, stored.get("attempts"));
+        assertEquals(id.toString(), stored.get("id"));
     }
 
     @Test
     void onlyOneDeliveryEventPerInvitationAndValidityWindowButOtherEventsAreAllowed() {
         String invitationId = UUID.randomUUID().toString();
-        repository.saveAndFlush(event(UUID.randomUUID(), "COMPANY_INVITATION", invitationId, "company.invitation.created", now));
+        insertInvitationEvent(invitationId, "company.invitation.created", "{}");
 
         // A payload without data.expiresAt does not bypass the constraint (NULLS NOT DISTINCT).
-        var e = assertThrows(DataIntegrityViolationException.class, () -> repository.saveAndFlush(
-            event(UUID.randomUUID(), "COMPANY_INVITATION", invitationId, "company.invitation.created", now)));
-        assertViolates(e, "uk_outbox_invitation_delivery");
+        assertViolates(assertThrows(DataIntegrityViolationException.class,
+            () -> insertInvitationEvent(invitationId, "company.invitation.created", "{}")), "uk_outbox_invitation_delivery");
 
         // Resend: same invitation, new validity ⇒ allowed; repeating that same validity is not.
         String renewed = "{\"data\":{\"expiresAt\":\"2026-03-03T10:00:00Z\"}}";
-        repository.saveAndFlush(new OutboxEvent(UUID.randomUUID(), "COMPANY_INVITATION", invitationId,
-            "company.invitation.created", 1, "test.topic", invitationId, renewed, now));
-        var again = assertThrows(DataIntegrityViolationException.class, () -> repository.saveAndFlush(
-            new OutboxEvent(UUID.randomUUID(), "COMPANY_INVITATION", invitationId, "company.invitation.created", 1,
-                "test.topic", invitationId, renewed, now)));
-        assertViolates(again, "uk_outbox_invitation_delivery");
+        insertInvitationEvent(invitationId, "company.invitation.created", renewed);
+        assertViolates(assertThrows(DataIntegrityViolationException.class,
+            () -> insertInvitationEvent(invitationId, "company.invitation.created", renewed)), "uk_outbox_invitation_delivery");
 
         // Another event type of the same aggregate is allowed.
-        repository.saveAndFlush(event(UUID.randomUUID(), "COMPANY_INVITATION", invitationId, "company.invitation.revoked", now));
+        insertInvitationEvent(invitationId, "company.invitation.revoked", "{}");
     }
 
     @Test
@@ -176,13 +151,27 @@ class OutboxEventRepositoryTest {
 
     @Test
     void appendRequiresAnActiveTransaction() {
-        var message = new OutboxMessage(UUID.randomUUID(), "test.event", 1, "TEST", "1", "topic", "1", () -> "irrelevante");
-        assertThrows(IllegalTransactionStateException.class, () -> service.append(message));
-        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE event_type = 'test.event'", Integer.class));
+        int before = count();
+        assertThrows(IllegalStateException.class, () -> writer.append(message(UUID.randomUUID())));
+        assertEquals(before, count());
     }
 
-    private static OutboxEvent event(UUID id, String aggregateType, String aggregateId, String eventType, Instant at) {
-        return new OutboxEvent(id, aggregateType, aggregateId, eventType, 1, "test.topic", aggregateId, "{\"kind\":\"data\"}", at);
+    private int count() {
+        return jdbc.queryForObject("SELECT count(*) FROM outbox_events", Integer.class);
+    }
+
+    private record SampleEvent(String id) implements DomainEvent {}
+
+    private static OutboxMessage message(UUID id) {
+        return new OutboxMessage(id, "test.event", 1, "TEST", "1", "test.topic", "1", new SampleEvent(id.toString()));
+    }
+
+    private void insertInvitationEvent(String invitationId, String eventType, String payload) {
+        jdbc.update("""
+            INSERT INTO outbox_events (id, aggregate_type, aggregate_id, event_type, event_version, topic, partition_key,
+                payload, status, attempts, next_attempt_at, created_at, updated_at)
+            VALUES (?, 'COMPANY_INVITATION', ?, ?, 1, 'test.topic', ?, ?::jsonb, 'PENDING', 0, ?, ?, ?)""",
+            UUID.randomUUID(), invitationId, eventType, invitationId, payload, ts(now), ts(now), ts(now));
     }
 
     private void insertRaw(UUID id, String status, int attempts, int version, String payload, Instant publishedAt,
@@ -190,8 +179,8 @@ class OutboxEventRepositoryTest {
         jdbc.update("""
             INSERT INTO outbox_events (id, aggregate_type, aggregate_id, event_type, event_version, topic, partition_key,
                 payload, status, attempts, next_attempt_at, created_at, updated_at, published_at, locked_by, locked_until,
-                claim_id, version)
-            VALUES (?, 'TEST', ?, 'test.raw', ?, 'test.topic', ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)""",
+                claim_id)
+            VALUES (?, 'TEST', ?, 'test.raw', ?, 'test.topic', ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             id, id.toString(), version, id.toString(), payload, status, attempts, ts(now), ts(now), ts(now),
             publishedAt == null ? null : ts(publishedAt), lockedBy, lockedUntil == null ? null : ts(lockedUntil),
             // Every PROCESSING claim carries a claim_id (ck_outbox_events_claim).

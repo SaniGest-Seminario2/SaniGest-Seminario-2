@@ -15,7 +15,6 @@ import com.sanigest.company.dtos.PageQuery;
 import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.exceptions.InvitationErrors;
-import com.sanigest.company.mappers.OutboxPayloadSerializer;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.CompanyRole;
@@ -53,9 +52,11 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import com.sanigest.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -84,12 +85,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     "company.invitation.max-resends=2"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     MembershipManagementService.class, InvitationManagementService.class, CompanyQueryService.class, CompanySettingsService.class,
     CompanyInvitationService.class, AcceptInvitationService.class, AuditTrail.class, InvitationDeliveryOutbox.class,
     CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
+    InvitationTokenEncryptionService.class,
     MonthClosingService.class, com.sanigest.company.repository.MonthClosingRepository.class,
     TaxFilingService.class, com.sanigest.company.repository.TaxFilingRepository.class,
     CompanyManagementIntegrationTest.Beans.class

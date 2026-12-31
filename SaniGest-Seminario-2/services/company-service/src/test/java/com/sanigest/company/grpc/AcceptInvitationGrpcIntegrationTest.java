@@ -68,9 +68,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.sanigest.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -103,12 +105,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 // The acceptance records in the outbox (same transaction) the invitation's closing: company.invitation.closed.
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({AcceptInvitationService.class, com.sanigest.company.service.AuditTrail.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class,
     InvitationTokenGenerator.class, ClockConfig.class, com.sanigest.company.config.InvitationConfig.class,
     com.sanigest.company.service.InvitationDeliveryOutbox.class,
     com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider.class,
-    com.sanigest.company.security.InvitationTokenEncryptionService.class,
-    com.sanigest.company.service.OutboxEventService.class, com.sanigest.company.mappers.OutboxPayloadSerializer.class})
+    com.sanigest.company.security.InvitationTokenEncryptionService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
 class AcceptInvitationGrpcIntegrationTest {

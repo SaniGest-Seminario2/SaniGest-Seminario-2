@@ -11,7 +11,6 @@ import org.slf4j.Logger;
 /**
  * Limits the worker's repetitive logs (PostgreSQL down for many rounds): each key is logged at most once per interval,
  * stating how many repetitions were omitted. The metrics still count every occurrence.
- * Same behavior as Company Service's {@code OutboxLogThrottle} (no library is shared for ~40 lines).
  */
 public final class DeliveryLogThrottle {
 

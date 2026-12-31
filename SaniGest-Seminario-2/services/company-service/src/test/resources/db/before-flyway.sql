@@ -465,3 +465,10 @@ INSERT INTO public.outbox_events (id, aggregate_type, aggregate_id, event_type, 
 VALUES ('77777777-7777-7777-7777-777777777777', 'COMPANY_INVITATION', '22222222-2222-2222-2222-222222222222',
         'company.invitation.created', 1, 'company.invitation.delivery.v1', '10', '{"data": {}}', 'PUBLISHED', 1, now(),
         now(), now(), now(), 1);
+
+-- Still pending when the service moves to libraries/outbox: it must be published later.
+INSERT INTO public.outbox_events (id, aggregate_type, aggregate_id, event_type, event_version, topic, partition_key,
+                                  payload, status, attempts, last_error, next_attempt_at, created_at, updated_at, version)
+VALUES ('88888888-8888-8888-8888-888888888888', 'COMPANY_INVITATION', '22222222-2222-2222-2222-222222222222',
+        'company.invitation.closed', 1, 'company.invitation.delivery.v1', '10', '{"data": {}}', 'PENDING', 2,
+        'KAFKA_RETRIABLE:NetworkException', now(), now(), now(), 2);

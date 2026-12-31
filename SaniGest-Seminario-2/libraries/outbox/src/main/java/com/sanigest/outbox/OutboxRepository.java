@@ -44,7 +44,8 @@ public class OutboxRepository {
                   e.next_attempt_at, e.created_at
         """;
 
-    // No event stays locked: those that used up their attempts (also with an expired lease) move to FAILED.
+    // No event stays locked: those that used up their attempts move to FAILED. LEASE_EXPIRED means that nobody recorded
+    // the last attempt's result, so Kafka may have received the event.
     private static final String FAIL_EXHAUSTED = """
         WITH exhausted AS (
             SELECT id FROM outbox_events
@@ -55,7 +56,9 @@ public class OutboxRepository {
             FOR UPDATE SKIP LOCKED
         )
         UPDATE outbox_events e
-        SET status = 'FAILED', last_error = left('MAX_ATTEMPTS_EXCEEDED' || COALESCE(' last=' || e.last_error, ''), 1000),
+        SET status = 'FAILED',
+            last_error = CASE WHEN e.status = 'PROCESSING' THEN 'LEASE_EXPIRED_MAX_ATTEMPTS'
+                ELSE left('MAX_ATTEMPTS_EXCEEDED' || COALESCE(' last=' || e.last_error, ''), 1000) END,
             locked_by = NULL, locked_until = NULL, claim_id = NULL, updated_at = :now
         FROM exhausted x
         WHERE e.id = x.id

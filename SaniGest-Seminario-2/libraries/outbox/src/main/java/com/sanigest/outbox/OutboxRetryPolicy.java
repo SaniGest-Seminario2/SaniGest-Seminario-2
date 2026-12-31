@@ -8,20 +8,27 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.DoubleSupplier;
 
+import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.errors.InvalidTopicException;
 import org.apache.kafka.common.errors.RecordBatchTooLargeException;
 import org.apache.kafka.common.errors.RecordTooLargeException;
+import org.apache.kafka.common.errors.RetriableException;
 import org.apache.kafka.common.errors.SerializationException;
 
 /**
  * Decides between retrying and moving to FAILED after a publishing failure. Bounded exponential wait
  * ({@code min(maxBackoff, initialBackoff · 2^(attempts-1))}) with equal jitter: uniform in {@code [base/2, base]}.
- * Permanent errors (invalid payload or topic, record too large) move to FAILED immediately.
+ * <ul>
+ *   <li>Permanent errors (invalid payload or topic, record too large) move to FAILED immediately.</li>
+ *   <li>Operational errors (credentials, permissions or another non-transient Kafka error) need someone to fix the
+ *       configuration: they always wait around {@code maxBackoff}, so as not to use up the attempts in minutes.</li>
+ *   <li>The rest are transient and follow the exponential wait.</li>
+ * </ul>
  */
 public class OutboxRetryPolicy {
 
     public sealed interface Decision permits Retry, Fail {}
-    public record Retry(Instant nextAttemptAt, String code) implements Decision {}
+    public record Retry(Instant nextAttemptAt, String code, boolean operational) implements Decision {}
     public record Fail(String code) implements Decision {}
 
     private final Duration initialBackoff;
@@ -49,7 +56,8 @@ public class OutboxRetryPolicy {
         if (attempts >= maxAttempts) {
             return new Fail("MAX_ATTEMPTS_EXCEEDED last=" + code);
         }
-        return new Retry(now.plus(jitter(backoff(attempts))), code);
+        boolean operational = isOperational(cause);
+        return new Retry(now.plus(jitter(operational ? maxBackoff : backoff(attempts))), code, operational);
     }
 
     Duration backoff(int attempts) {
@@ -72,6 +80,10 @@ public class OutboxRetryPolicy {
         return cause instanceof IllegalArgumentException || cause instanceof InvalidTopicException
             || cause instanceof RecordTooLargeException || cause instanceof RecordBatchTooLargeException
             || cause instanceof SerializationException;
+    }
+
+    private static boolean isOperational(Throwable cause) {
+        return cause instanceof KafkaException && !(cause instanceof RetriableException);
     }
 
     /** Only the class name: the message may include record or configuration data. */

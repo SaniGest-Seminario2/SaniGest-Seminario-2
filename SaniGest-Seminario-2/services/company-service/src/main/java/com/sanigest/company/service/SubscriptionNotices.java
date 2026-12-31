@@ -1,13 +1,14 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.config.OutboxProperties;
-import com.sanigest.company.dtos.OutboxMessage;
+import com.sanigest.company.config.CompanyEventProperties;
 import com.sanigest.company.entity.CompanySubscription;
 import com.sanigest.company.enums.SubscriptionPlan;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.contract.company.event.SubscriptionNoticeEvent;
 import com.sanigest.contract.company.event.SubscriptionNoticeEvent.Kind;
+import com.sanigest.outbox.OutboxMessage;
+import com.sanigest.outbox.OutboxWriter;
 import com.sanigest.validation.LanguageTexts;
 
 import java.math.BigDecimal;
@@ -32,15 +33,15 @@ public class SubscriptionNotices {
 
     private final CompanyRepository companies;
     private final CompanySettingsRepository settings;
-    private final OutboxEventService outbox;
+    private final OutboxWriter outbox;
     private final String topic;
 
-    public SubscriptionNotices(CompanyRepository companies, CompanySettingsRepository settings, OutboxEventService outbox,
-            OutboxProperties properties) {
+    public SubscriptionNotices(CompanyRepository companies, CompanySettingsRepository settings, OutboxWriter outbox,
+            CompanyEventProperties events) {
         this.companies = companies;
         this.settings = settings;
         this.outbox = outbox;
-        this.topic = properties.topics().subscriptionNotifications();
+        this.topic = events.subscriptionNotificationsTopic();
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

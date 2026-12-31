@@ -14,7 +14,6 @@ import com.sanigest.company.enums.CompanyType;
 import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.mappers.CompanyManagementGrpcMapper;
-import com.sanigest.company.mappers.OutboxPayloadSerializer;
 import com.sanigest.company.metrics.CompanyOperationMetrics;
 import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.policy.MembershipManagementPolicy;
@@ -35,7 +34,6 @@ import com.sanigest.company.service.InvitationDeliveryOutbox;
 import com.sanigest.company.service.InvitationManagementService;
 import com.sanigest.company.service.InvitationOutboxTestSupport;
 import com.sanigest.company.service.MembershipManagementService;
-import com.sanigest.company.service.OutboxEventService;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
 import com.sanigest.company.client.MemberProfileClient;
@@ -73,9 +71,11 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.sanigest.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -102,12 +102,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     CompanyQueryService.class, InvitationManagementService.class, MembershipManagementService.class,
     CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.config.SubscriptionConfig.class, AuditTrail.class, InvitationDeliveryOutbox.class,
     CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
+    InvitationTokenEncryptionService.class,
     CompanySettingsService.class, com.sanigest.company.service.MonthClosingService.class,
     com.sanigest.company.repository.MonthClosingRepository.class, com.sanigest.company.service.TaxFilingService.class,
     com.sanigest.company.repository.TaxFilingRepository.class

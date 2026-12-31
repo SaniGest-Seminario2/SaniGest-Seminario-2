@@ -1,7 +1,6 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.config.OutboxProperties;
-import com.sanigest.company.dtos.OutboxMessage;
+import com.sanigest.company.config.CompanyEventProperties;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyInvitation;
 import com.sanigest.company.repository.CompanySettingsRepository;
@@ -9,6 +8,8 @@ import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.contract.company.event.CompanyInvitationClosedEvent;
 import com.sanigest.contract.company.event.CompanyInvitationCreatedEvent;
 import com.sanigest.contract.company.event.InvitationEncryptionContext;
+import com.sanigest.outbox.OutboxMessage;
+import com.sanigest.outbox.OutboxWriter;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -32,15 +33,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class InvitationDeliveryOutbox {
 
     private final InvitationTokenEncryptionService encryption;
-    private final OutboxEventService outbox;
-    private final OutboxProperties outboxProperties;
+    private final OutboxWriter outbox;
+    private final CompanyEventProperties events;
     private final CompanySettingsRepository settings;
 
-    public InvitationDeliveryOutbox(InvitationTokenEncryptionService encryption, OutboxEventService outbox,
-            OutboxProperties outboxProperties, CompanySettingsRepository settings) {
+    public InvitationDeliveryOutbox(InvitationTokenEncryptionService encryption, OutboxWriter outbox,
+            CompanyEventProperties events, CompanySettingsRepository settings) {
         this.encryption = encryption;
         this.outbox = outbox;
-        this.outboxProperties = outboxProperties;
+        this.events = events;
         this.settings = settings;
     }
 
@@ -55,7 +56,7 @@ public class InvitationDeliveryOutbox {
         var event = CompanyInvitationCreatedEvent.of(eventId, now, data, protectedToken);
         String invitationId = invitation.getId().toString();
         outbox.append(new OutboxMessage(eventId, event.eventType(), event.eventVersion(), event.aggregateType(),
-            invitationId, outboxProperties.topics().invitationDelivery(), invitationId, event));
+            invitationId, events.invitationDeliveryTopic(), invitationId, event));
         return eventId;
     }
 
@@ -71,7 +72,7 @@ public class InvitationDeliveryOutbox {
             new CompanyInvitationClosedEvent.Data(invitation.getId(), invitation.getCompany().getId(), reason));
         String invitationId = invitation.getId().toString();
         outbox.append(new OutboxMessage(eventId, event.eventType(), event.eventVersion(), event.aggregateType(),
-            invitationId, outboxProperties.topics().invitationDelivery(), invitationId, event));
+            invitationId, events.invitationDeliveryTopic(), invitationId, event));
         return eventId;
     }
 }
