@@ -7,7 +7,7 @@ import { createMemoryRouter, RouterProvider, type InitialEntry } from 'react-rou
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { routes } from '@/test/routes'
 import { makeStore } from '@/app/store'
-import { tokenReceived } from '@/features/auth/authSlice'
+import { tokenReceived } from '@/shared/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'

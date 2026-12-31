@@ -99,6 +99,7 @@ export const cashApi = baseApi.injectEndpoints({
           if (paid) draft.daysOverdue = 0
         }))
         const state = getState() as Parameters<typeof receivablesApi.util.selectCachedArgsForQuery>[0]
+          & Parameters<typeof invoicesApi.util.selectCachedArgsForQuery>[0]
         for (const args of receivablesApi.util.selectCachedArgsForQuery(state, 'getReceivables')) {
           if (args.companyId !== companyId) continue
           dispatch(receivablesApi.util.updateQueryData('getReceivables', args, (page) => {

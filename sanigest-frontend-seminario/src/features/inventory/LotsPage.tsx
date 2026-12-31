@@ -1,6 +1,5 @@
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
 import { getErrorMessage } from '@/shared/api'
 import { ListPanel } from '@/shared/components/ListPanel'
@@ -31,7 +30,7 @@ export function LotsRoute() {
 
 /** The lots with stock, the ones that expire first at the top. */
 function LotsPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { warehouses, several, isLoading, nameOf } = useWarehouses(companyId)
   const { expiryAlertDays } = useDocumentDefaults(companyId)
   const list = useListQueryParams<never, { warehouse: string; expiry: ExpiryFilter }>({

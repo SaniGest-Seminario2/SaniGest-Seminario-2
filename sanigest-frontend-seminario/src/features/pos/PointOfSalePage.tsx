@@ -2,10 +2,9 @@ import { skipToken } from '@reduxjs/toolkit/query'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
 import { useGetCurrentSessionQuery } from '@/features/cash/api/cashApi'
 import { useCashAccess } from '@/features/cash/model/cashAccess'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { useLazyGetStockSerialsQuery } from '@/features/inventory/api/inventoryApi'
 import { isSerial } from '@/features/inventory/model/serials'
@@ -67,7 +66,7 @@ export function PointOfSaleRoute() {
 
 /** Quick sale: it issues an invoice, in cash or on credit, with what goes through the scanner. */
 function PointOfSalePage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const [sale, setSale] = useState<Sale | null>(null)
   return (
     <>

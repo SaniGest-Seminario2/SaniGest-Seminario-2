@@ -1,5 +1,4 @@
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { ImportPage } from '@/features/data-import/ImportPage'
 import { translator } from '@/shared/i18n'
 import { useImportSuppliersMutation } from './api/suppliersApi'
@@ -16,7 +15,7 @@ export function ImportSuppliersRoute() {
 }
 
 function ImportSuppliersPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canRead } = useSuppliersAccess()
   const [send] = useImportSuppliersMutation()
   return (

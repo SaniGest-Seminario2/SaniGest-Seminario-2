@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { usePermission } from '@/features/company/usePermission'
 import { ELECTRONIC_STATUS_LABELS, POLL_MS } from '@/features/invoices/model/types'
 import { electronicMessage } from '@/features/invoices/model/electronicMessage'
@@ -51,7 +50,7 @@ const isWaiting = (v: VoidedRange) => v.status === 'PENDING' || v.status === 'IN
 
 /** Receipt ranges authorized by the DGII and, in development, what the simulated DGII answers. */
 export function FiscalSequencesTab() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const canUpdate = usePermission('COMPANY_SETTINGS_UPDATE')
   const { currentData, error, isFetching, refetch } = useGetFiscalSequencesQuery(companyId, { refetchOnMountOrArgChange: true })
   // The DGII answers in the background.

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useAppDispatch } from '@/shared/hooks/useAppDispatch'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { usePermission } from '@/features/company/usePermission'
 import { CustomerPicker } from '@/features/customers/CustomerPicker'
 import { isAnnulled } from '@/features/invoices/model/creditNotes'
@@ -51,7 +51,7 @@ export function SalesListRoute() {
  * calculation.
  */
 function SalesListPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const dispatch = useAppDispatch()
   const { canOpenInvoice, canExport } = useSalesAccess()
   const canPickCustomer = usePermission('CUSTOMERS_READ')

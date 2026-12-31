@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { ImportPage } from '@/features/data-import/ImportPage'
 import { useGetMoneyAccountsQuery } from '@/features/movements/api/movementsApi'
 import { useMovementsAccess } from '@/features/movements/model/movementsAccess'
 import { MovementsGuard } from '@/features/movements/MovementsGuard'
-import { NoAccessPage, NotFoundPage } from '@/pages/pages'
+import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { translator } from '@/shared/i18n'
 import { Spinner } from '@/shared/ui'
 import { useImportStatementMutation } from './api/reconciliationApi'
@@ -23,7 +22,7 @@ export function ImportStatementRoute() {
 
 /** The account goes in the URL (`?account=`): each bank statement belongs to one. */
 function ImportStatementPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canCreate } = useMovementsAccess()
   const [params] = useSearchParams()
   const { data: accounts, isLoading } = useGetMoneyAccountsQuery({ companyId })

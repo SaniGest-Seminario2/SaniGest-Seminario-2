@@ -1,7 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { Link } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useActivePermissions, usePermission } from '@/features/company/usePermission'
 import { formatDate, formatDateTime } from '@/shared/lib/formatDate'
 import { useNow } from '@/shared/hooks/useNow'
@@ -21,7 +20,7 @@ const TRIAL_NOTICE_DAYS = 7
  * trial days and the expiry notices, only by whoever can see the subscription.
  */
 export function SubscriptionBanner() {
-  const companyId = useAppSelector(selectActiveCompanyId)
+  const companyId = useActiveCompanyId()
   const { permissions } = useActivePermissions()
   const canRead = usePermission('SUBSCRIPTION_READ')
   const { currentData } = useGetSubscriptionQuery(canRead && companyId !== null ? companyId : skipToken)

@@ -1,6 +1,5 @@
 import { useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetMoneyAccountsQuery } from '@/features/movements/api/movementsApi'
 import { Indicators } from '@/shared/components/Indicators'
 import { RecordStatus } from '@/shared/components/RecordStatus'
@@ -34,7 +33,7 @@ export function CreditNoteRoute() {
 
 /** Printable record of a credit note. */
 function CreditNotePage({ invoiceId, noteId }: { invoiceId: string; noteId: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const key = { companyId, id: invoiceId }
   const saved = useSavedNotice()
   const { data, error, isFetching, refetch } = useGetCreditNotesQuery(key, { refetchOnMountOrArgChange: true })

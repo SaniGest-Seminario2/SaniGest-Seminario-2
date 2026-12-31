@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
-import { useAppSelector } from '@/app/hooks'
 import { peekAccountAction } from '@/features/auth/accountAction'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { featureFlags } from '@/shared/config/env'
 import { languageOf, setPaperLanguage, switchLanguage } from '@/shared/i18n'
 import { useGetMeQuery, useGetMyCompaniesQuery } from './sessionApi'
@@ -12,7 +11,7 @@ import { useGetMeQuery, useGetMyCompaniesQuery } from './sessionApi'
  */
 export function useApplyLanguage(ready: boolean): void {
   const skip = !ready || !featureFlags.english
-  const companyId = useAppSelector(selectActiveCompanyId)
+  const companyId = useActiveCompanyId()
   const { data: me } = useGetMeQuery(undefined, { skip })
   const { data: companies } = useGetMyCompaniesQuery(undefined, { skip })
   const company = companies?.find((c) => c.companyId === companyId)

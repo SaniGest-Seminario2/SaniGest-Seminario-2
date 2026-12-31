@@ -1,7 +1,6 @@
 import { useLocation, useParams, useSearchParams } from 'react-router'
 import { useWarehouses } from '@/features/inventory/model/useWarehouses'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { withheldIndicators } from '@/features/shared-ledger/model/withholding'
 import { useCashPaymentItems } from '@/features/shared-ledger/useCashPaymentItems'
 import { Indicators } from '@/shared/components/Indicators'
@@ -48,7 +47,7 @@ export function PurchaseDetailRoute() {
 
 /** `#ficha-compra` of the mockup. The amounts are the ones the server returns. */
 function PurchaseDetailPage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, '/purchases')
   const saved = useSavedNotice()

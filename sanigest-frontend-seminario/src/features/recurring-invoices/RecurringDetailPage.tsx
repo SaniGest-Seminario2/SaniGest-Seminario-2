@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { DocumentLines, DocumentTotals } from '@/features/invoices/DocumentParts'
 import styles from '@/features/invoices/InvoiceDetailPage.module.css'
 import { INCOME_TYPE_LABELS } from '@/features/invoices/model/types'
@@ -30,7 +29,7 @@ export function RecurringDetailRoute() {
 }
 
 function RecurringDetailPage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, RECURRING_PATH)
   const saved = useSavedNotice()

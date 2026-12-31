@@ -4,6 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import { moduleBoundaries } from './eslint-rules/moduleBoundaries.js'
 
 const USE_T = 'Untranslated visible text: it belongs in src/shared/i18n (docs/i18n.md).'
 const TEXT_PROPS = 'label|title|description|placeholder|hint|caption|aria-label|aria-valuetext|loadingText|confirmLabel|cancelLabel|emptyText|noResultsText|actionsHeader|subtitle|message|noun'
@@ -24,7 +25,7 @@ const TRANSLATED = [
   'src/features/fiscal-sequences/**', 'src/features/team/**', 'src/features/subscription/**', 'src/features/platform/**',
   'src/features/clients/**', 'src/features/assistant/**', 'src/shared/types/**',
   'src/shared/api/**', 'src/shared/components/**', 'src/shared/forms/**', 'src/shared/hooks/**', 'src/shared/ui/**',
-  'src/layouts/**', 'src/pages/**',
+  'src/layouts/**',
 ]
 
 export default defineConfig([
@@ -40,6 +41,13 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+  },
+  {
+    // The tests may mount the whole application.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', 'src/features/*/support/**'],
+    plugins: { sanigest: { rules: { 'module-boundaries': moduleBoundaries } } },
+    rules: { 'sanigest/module-boundaries': 'error' },
   },
   {
     files: TRANSLATED,

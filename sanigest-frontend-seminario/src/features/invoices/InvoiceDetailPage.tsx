@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useWarehouses } from '@/features/inventory/model/useWarehouses'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { quotePath } from '@/features/quotes/model/types'
 import { recurringPath } from '@/features/recurring-invoices/model/types'
 import { useCashPaymentItems } from '@/features/shared-ledger/useCashPaymentItems'
@@ -46,7 +45,7 @@ export function InvoiceDetailRoute() {
 
 /** An invoice's record. The amounts are the ones the server returns. */
 function InvoiceDetailPage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   // From Ventas it returns to that list, with its filters.
   const salesPath = listPathFrom(state, '/sales')

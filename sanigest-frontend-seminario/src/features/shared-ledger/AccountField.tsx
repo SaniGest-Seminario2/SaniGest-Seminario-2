@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent, useRef, type Ref } from 'react'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetMoneyAccountsQuery } from '@/features/movements/api/movementsApi'
 import type { MoneyAccountType } from '@/features/movements/model/types'
 import { getErrorMessage } from '@/shared/api'
@@ -39,7 +38,7 @@ type Props = {
  * type can be chosen.
  */
 export function AccountField({ method, value, onChange, onSuggest, preferred, ref, error, ...rest }: Props) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { data, error: loadError, isLoading, isFetching, refetch } = useGetMoneyAccountsQuery({ companyId })
   const lastMethod = useRef(method)
   const suggest = useEffectEvent((methodChanged: boolean) => {

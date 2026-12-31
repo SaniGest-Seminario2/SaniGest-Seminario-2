@@ -1,6 +1,5 @@
 import { useLocation, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { RECEIPT_TYPE_LABELS } from '@/features/invoices/model/types'
 import { isAnnulled } from '@/features/invoices/model/creditNotes'
@@ -33,7 +32,7 @@ export function SaleDetailRoute() {
  * the mock (its invoices do not exist in billing-service). Only header and amounts, without lines.
  */
 function SaleDetailPage({ invoiceId }: { invoiceId: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, '/sales')
   const { data, error, isFetching, refetch } = useGetSaleQuery({ companyId, invoiceId }, { refetchOnMountOrArgChange: true })

@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { RangeToolbar } from '@/features/dashboard/RangeToolbar'
 import { useRangeParams } from '@/features/dashboard/model/useRangeParams'
-import { NoAccessPage, NotFoundPage } from '@/pages/pages'
+import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { featureFlags } from '@/shared/config/env'
@@ -144,7 +143,7 @@ function CashFlowReport(params: ReportParams) {
 }
 
 function ReportsPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) ?? 0
+  const companyId = useActiveCompanyId() ?? 0
   const { pathname, search } = useLocation()
   const params = useRangeParams('month')
   const { fiscalYearStartMonth } = useDocumentDefaults(companyId)

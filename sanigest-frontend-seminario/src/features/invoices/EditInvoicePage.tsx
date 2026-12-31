@@ -1,8 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useMemo } from 'react'
 import { useLocation, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetQuoteQuery } from '@/features/quotes/api/quotesApi'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
@@ -30,7 +29,7 @@ export function EditInvoiceRoute() {
 
 /** Drafts only: an issued invoice is immutable (the server answers 409). */
 function EditInvoicePage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, '/invoices')
   const detailPath = `/invoices/${id}`

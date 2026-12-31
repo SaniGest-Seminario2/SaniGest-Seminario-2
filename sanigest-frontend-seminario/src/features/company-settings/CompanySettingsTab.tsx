@@ -2,9 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useForm, type FieldErrors, type UseFormSetError } from 'react-hook-form'
 import { Link, useBlocker, useSearchParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
-import { NoAccessPage, NotFoundPage } from '@/pages/pages'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
+import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { featureFlags } from '@/shared/config/env'
 import { StrongText } from '@/shared/components/StrongText'
@@ -44,7 +43,7 @@ export function CompanySettingsRoute() {
 
 /** `section.panel.sg-panel` of the mockup (pages/empresas.html, data-panel="configuracion"). */
 export function CompanySettingsTab() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canUpdate } = useCompanySettingsAccess()
   const { data, error, isLoading, refetch } = useGetCompanySettingsQuery(companyId)
 

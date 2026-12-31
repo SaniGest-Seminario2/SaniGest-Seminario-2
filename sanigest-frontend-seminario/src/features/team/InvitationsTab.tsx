@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
 import { Can } from '@/features/company/Can'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { usePermission } from '@/features/company/usePermission'
 import { useNow } from '@/shared/hooks/useNow'
 import { formatDateTime } from '@/shared/lib/formatDate'
@@ -92,7 +91,7 @@ function outcomeText(invitation: InvitationDetailBody): string {
 }
 
 export function InvitationsTab() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const filters = useInvitationFilters()
   const { status, role, sort, email, page, update } = filters
   const { data, error, isFetching, refetch } = useGetInvitationsQuery({

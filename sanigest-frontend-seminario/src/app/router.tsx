@@ -1,7 +1,7 @@
 import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router'
 import { SessionGate } from '@/features/session/SessionGate'
 import { AppLayout } from '@/layouts/AppLayout'
-import { NotFoundPage } from '@/pages/pages'
+import { NotFoundPage } from '@/shared/components/StatusPages'
 import { NavigationProgress } from '@/layouts/NavigationProgress'
 import { LoadingScreen } from '@/shared/ui'
 import { CompanyAccountOnly, RequireAnyPermission, RequireCompany, RootRedirect } from './guards'
@@ -28,7 +28,7 @@ export const routes: RouteObject[] = [
       // SaniGest owners: it does not depend on any company. Without the role it answers "Página no encontrada".
       {
         path: 'platform',
-        lazy: page(() => import('@/features/platform/PlatformArea'), 'PlatformArea'),
+        lazy: page(() => import('@/layouts/PlatformArea'), 'PlatformArea'),
         children: [{
           errorElement: <PageError />,
           children: [
@@ -45,7 +45,7 @@ export const routes: RouteObject[] = [
       // welcome page.
       {
         path: 'clients',
-        lazy: page(() => import('@/features/clients/ClientsArea'), 'ClientsArea'),
+        lazy: page(() => import('@/layouts/ClientsArea'), 'ClientsArea'),
         children: [{ index: true, errorElement: <PageError />, lazy: page(() => import('@/features/clients/ClientsPage'), 'ClientsPage') }],
       },
       // With an active company: AppLayout. (AuthLayout: only what comes before the session, in SessionGate.)

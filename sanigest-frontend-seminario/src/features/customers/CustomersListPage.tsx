@@ -1,6 +1,5 @@
 import { useLocation } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetCustomerBalancesQuery } from '@/features/receivables/api/receivablesApi'
 import { useReceivablesAccess } from '@/features/receivables/model/receivablesAccess'
 import { getErrorMessage } from '@/shared/api'
@@ -54,7 +53,7 @@ export function CustomersListRoute() {
 
 /** `#listado-clientes` of the mockup (pages/clientes.html): indicators and list with the server's search and filter. */
 function CustomersListPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canCreate, canUpdate, showSummary } = useCustomersAccess()
   const location = useLocation()
   const list = useListQueryParams<CustomerStatus>({ statuses: STATUSES })

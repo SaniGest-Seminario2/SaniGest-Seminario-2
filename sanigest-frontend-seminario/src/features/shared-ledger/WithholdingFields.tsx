@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent } from 'react'
 import { Controller, useWatch, type Control, type UseFormSetValue } from 'react-hook-form'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { getErrorMessage } from '@/shared/api'
 import { StrongText } from '@/shared/components/StrongText'
 import { translator } from '@/shared/i18n'
@@ -55,7 +54,7 @@ export function WithholdingFields({ hint, disabled, ...props }: Props) {
 }
 
 function Fields(props: Omit<Props, 'hint' | 'disabled'>) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { data, error, refetch, isFetching } = useGetWithholdingRatesQuery({ companyId })
   if (data) return <Taxes {...props} rates={data} />
   if (!error || isFetching) return <Spinner label={t('loadingRates')} />

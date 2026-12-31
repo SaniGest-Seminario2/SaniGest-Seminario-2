@@ -1,6 +1,5 @@
 import { useLocation } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { getErrorMessage } from '@/shared/api'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
 import { RecordLink } from '@/shared/components/RecordLink'
@@ -41,7 +40,7 @@ export function SuppliersListRoute() {
 
 /** `pages/proveedores.html` of the mockup: list without indicators, with the server's search and filter. */
 export function SuppliersListPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canCreate, canUpdate } = useSuppliersAccess()
   const location = useLocation()
   const list = useListQueryParams<SupplierStatus>({ statuses: SUPPLIER_STATUSES })

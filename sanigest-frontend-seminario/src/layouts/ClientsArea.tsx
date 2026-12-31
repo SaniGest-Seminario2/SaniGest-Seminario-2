@@ -1,11 +1,11 @@
 import { faBriefcase } from '@fortawesome/free-solid-svg-icons'
 import { Navigate } from 'react-router'
 import { useGetMyCompaniesQuery } from '@/features/session/sessionApi'
-import { AppLayout } from '@/layouts/AppLayout'
-import type { AppModule } from '@/layouts/modules'
+import { AppLayout } from './AppLayout'
+import type { AppModule } from './modules'
 import { translator } from '@/shared/i18n'
 import { LoadingScreen } from '@/shared/ui'
-import { CLIENTS_PATH, clientsOf } from './model/useClients'
+import { CLIENTS_PATH, clientsOf } from '@/features/clients/model/useClients'
 
 const layout = translator('layout')
 

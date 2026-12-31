@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router'
-import { NoAccessPage, NotFoundPage } from '@/pages/pages'
+import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { featureFlags } from '@/shared/config/env'
 import { Spinner } from '@/shared/ui'
 import { useCashAccess } from './model/cashAccess'

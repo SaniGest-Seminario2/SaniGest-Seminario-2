@@ -1,6 +1,5 @@
 import { useLocation, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
 import { translator } from '@/shared/i18n'
@@ -23,7 +22,7 @@ export function EditProductRoute() {
 }
 
 function EditProductPage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, '/products')
   const query = useGetProductQuery({ companyId, id }, { refetchOnMountOrArgChange: true })

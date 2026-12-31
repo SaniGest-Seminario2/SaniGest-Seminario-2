@@ -4,7 +4,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('layout')
 
-/** Minimal pages inside AppLayout; they are replaced as each module is migrated. */
+/** Pages without content of their own: no permission for this one, or an address that does not exist. */
 
 export function NoAccessPage() {
   return (

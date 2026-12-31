@@ -1,7 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useLocation } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { QUOTES_PATH } from '@/features/quotes/model/types'
 import { RECURRING_PATH } from '@/features/recurring-invoices/model/types'
 import { getErrorMessage } from '@/shared/api'
@@ -62,7 +61,7 @@ export function InvoicesListRoute() {
 
 /** `#facturacion` of the mockup (pages/facturacion.html): list paginated and filtered on the server. */
 function InvoicesListPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canCreate, canSeeTotals, createBlockedReason } = useInvoicesAccess()
   const location = useLocation()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })

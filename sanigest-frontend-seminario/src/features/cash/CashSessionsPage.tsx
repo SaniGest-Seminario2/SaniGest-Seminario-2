@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { getErrorMessage } from '@/shared/api'
 import { ListPanel } from '@/shared/components/ListPanel'
 import { featureFlags } from '@/shared/config/env'
@@ -41,7 +40,7 @@ const money = (v: string | null) => (v === null ? '—' : formatMoney(v))
  * shown.
  */
 function CashSessionsPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canOperate, canReadAll } = useCashAccess()
   const list = useListQueryParams<SessionStatus, Record<never, string>, (typeof DATES)[number]>({ statuses: SESSION_STATUSES, dates: DATES })
   const { from, to } = list.dates

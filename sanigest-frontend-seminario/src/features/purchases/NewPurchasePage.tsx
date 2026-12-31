@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { UseFormSetError } from 'react-hook-form'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
@@ -40,7 +39,7 @@ export function NewPurchaseRoute() {
 
 /** Creation from a received invoice (`?received=`): it waits to have it so as to fill in the form. */
 function FromReceived({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { data, error, isFetching, refetch } = useGetReceivedInvoiceQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
   // It is set on opening: when the purchase is registered it is read again and would no longer be "sin registrar".
   const [invoice, setInvoice] = useState<ReceivedInvoice | null>(null)
@@ -64,7 +63,7 @@ function FromReceived({ id }: { id: string }) {
 }
 
 function NewPurchasePage({ received, arrivingAt }: { received?: ReceivedInvoice; arrivingAt?: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const navigate = useNavigate()
   const { state } = useLocation()
   const listPath = listPathFrom(state, '/purchases')

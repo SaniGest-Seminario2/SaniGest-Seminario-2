@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { getErrorMessage, isApiError, isUncertainWrite, parseFieldErrors } from '@/shared/api'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
@@ -45,7 +44,7 @@ export function SessionDialog({ mode, onClose, onOpened, onAlreadyOpen, onClosed
 }
 
 function OpenForm({ onClose, onOpened, onAlreadyOpen, onBusy }: Pick<Props, 'onClose' | 'onOpened' | 'onAlreadyOpen'> & { onBusy: (b: boolean) => void }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const [openSession] = useOpenSessionMutation()
   const { refetch } = useGetCurrentSessionQuery({ companyId })
   const idempotency = useIdempotencyKey()
@@ -117,7 +116,7 @@ function Notice({ text, onRetry, saving }: { text: string; onRetry?: () => void;
 type CloseProps = { session: CashSession; onClose: () => void; onClosed: (s: CashSession) => void; onBusy: (b: boolean) => void }
 
 function CloseForm({ session, onClose, onClosed, onBusy }: CloseProps) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const [closeSession] = useCloseSessionMutation()
   // By its id and not the current shift: it may be another cashier's.
   const { currentData: fresh, refetch } = useGetSessionQuery({ companyId, sessionId: session.id })

@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import { Provider } from 'react-redux'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { makeStore } from '@/app/store'
-import { tokenReceived } from '@/features/auth/authSlice'
+import { tokenReceived } from '@/shared/auth/authSlice'
 
 /**
  * Mounts a page with a logged-in session and a memory router. `/` and the other routes are markers, to be able

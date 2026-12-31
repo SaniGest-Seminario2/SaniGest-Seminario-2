@@ -1,6 +1,5 @@
 import { useLocation } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
 import { getErrorMessage } from '@/shared/api'
@@ -40,7 +39,7 @@ export function RecurringListRoute() {
 }
 
 function RecurringListPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canCreate, createBlockedReason } = useInvoicesAccess()
   const location = useLocation()
   const list = useListQueryParams<never, { status: RecurringStatus }>({ filters: FILTERS })

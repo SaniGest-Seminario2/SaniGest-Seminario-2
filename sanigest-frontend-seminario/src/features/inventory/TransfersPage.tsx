@@ -1,5 +1,4 @@
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
 import { getErrorMessage } from '@/shared/api'
@@ -29,7 +28,7 @@ export function TransfersRoute() {
 
 /** Goods sent from one warehouse to another, from the most recent. */
 function TransfersPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canAdjustStock } = useProductsAccess()
   const { several, isLoading, nameOf } = useWarehouses(companyId)
   const list = useListQueryParams<StockTransferStatus>({ statuses: TRANSFER_STATUSES })

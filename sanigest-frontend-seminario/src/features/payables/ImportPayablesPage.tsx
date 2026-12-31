@@ -1,9 +1,8 @@
 import { Link } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { StrongText } from '@/shared/components/StrongText'
 import { ImportPage } from '@/features/data-import/ImportPage'
-import { NoAccessPage } from '@/pages/pages'
+import { NoAccessPage } from '@/shared/components/StatusPages'
 import { translator } from '@/shared/i18n'
 import { useImportOpeningPayablesMutation } from './api/payablesApi'
 import { payableImport } from './model/importSpec'
@@ -19,7 +18,7 @@ export function ImportPayablesRoute() {
 }
 
 function ImportPayablesPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canPay } = usePayablesAccess()
   const [send] = useImportOpeningPayablesMutation()
   if (!canPay) return <NoAccessPage />

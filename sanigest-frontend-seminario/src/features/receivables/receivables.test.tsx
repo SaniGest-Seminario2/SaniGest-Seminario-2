@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { routes } from '@/test/routes'
 import { invoicesApi } from '@/features/invoices/api/invoicesApi'
 import { makeStore } from '@/app/store'
-import { tokenReceived } from '@/features/auth/authSlice'
+import { tokenReceived } from '@/shared/auth/authSlice'
 import { companySelected } from '@/features/company/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'

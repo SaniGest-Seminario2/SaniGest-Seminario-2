@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
 import counting from '@/features/products/StockAdjustments.module.css'
@@ -33,7 +32,7 @@ export function TransferDetailRoute() {
 }
 
 function TransferDetailPage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, LIST)
   const saved = useSavedNotice()

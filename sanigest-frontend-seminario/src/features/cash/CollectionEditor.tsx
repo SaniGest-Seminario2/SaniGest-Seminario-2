@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetReceivableQuery } from '@/features/receivables/api/receivablesApi'
 import { AccountField } from '@/features/shared-ledger/AccountField'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
@@ -67,7 +66,7 @@ type BodyProps = Omit<Props, 'invoiceId' | 'session'> & {
 }
 
 function EditorBody(props: BodyProps) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { data, error, refetch, isFetching } = useGetReceivableQuery({ companyId, invoiceId: props.invoiceId }, { refetchOnMountOrArgChange: true })
   if (data) return <EditorForm {...props} invoice={data} refreshing={isFetching} refetchInvoice={refetch} />
   if (error) {
@@ -80,7 +79,7 @@ type Invoice = NonNullable<ReturnType<typeof useGetReceivableQuery>['data']>
 type FormProps = BodyProps & { invoice: Invoice; refreshing: boolean; refetchInvoice: () => PromiseLike<{ data?: Invoice }> }
 
 function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, onCollected, onAlreadyPaid, onSessionClosed, onSessionExpired, onBusy, firstField }: FormProps) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { refetch: refetchSession } = useGetCurrentSessionQuery({ companyId })
   const [createCollection] = useCreateCollectionMutation()
   const nextKey = useRef(1)

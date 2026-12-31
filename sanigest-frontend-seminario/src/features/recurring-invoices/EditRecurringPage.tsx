@@ -1,6 +1,5 @@
 import { useLocation, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { useRecordEditor } from '@/shared/hooks/useRecordEditor'
@@ -18,7 +17,7 @@ export function EditRecurringRoute() {
 }
 
 function EditRecurringPage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, RECURRING_PATH)
   const detailPath = recurringPath(id)

@@ -1,8 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { getErrorMessage, isApiError } from '@/shared/api'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
@@ -34,7 +33,7 @@ export function AccountsModal({ open, onClose }: { open: boolean; onClose: () =>
 }
 
 function Accounts({ onBusy }: { onBusy: (busy: boolean) => void }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { data, error, isFetching, refetch } = useGetAccountBalancesQuery({ companyId }, { refetchOnMountOrArgChange: true })
   /** `'new'`, the account being edited or `null` (the list). */
   const [editing, setEditing] = useState<MoneyAccount | 'new' | null>(null)

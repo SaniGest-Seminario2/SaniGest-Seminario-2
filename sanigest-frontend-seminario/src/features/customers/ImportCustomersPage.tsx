@@ -1,5 +1,4 @@
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { ImportPage } from '@/features/data-import/ImportPage'
 import { translator } from '@/shared/i18n'
 import { useImportCustomersMutation } from './api/customersApi'
@@ -11,7 +10,7 @@ const t = translator('customers')
 const NOUN = { singular: t('nounOne'), plural: t('nounMany') }
 
 export function ImportCustomersPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canRead } = useCustomersAccess()
   const [send] = useImportCustomersMutation()
   return (

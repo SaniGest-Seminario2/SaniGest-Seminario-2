@@ -1,7 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useLocation } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel } from '@/shared/components/ListPanel'
@@ -62,7 +61,7 @@ export function PurchasesListRoute() {
 
 /** `#listado-compras` of the mockup (pages/compras.html): indicators of the filter and list paginated on the server. */
 function PurchasesListPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canCreate, canReadReceived, readableTypes } = usePurchasesAccess()
   const location = useLocation()
   const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })

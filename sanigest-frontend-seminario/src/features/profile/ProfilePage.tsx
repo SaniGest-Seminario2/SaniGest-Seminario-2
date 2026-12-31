@@ -2,12 +2,11 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { useAppSelector } from '@/app/hooks'
 import {
   clearAccountAction, peekAccountAction, type AccountAction, type AccountActionResult,
 } from '@/features/auth/accountAction'
 import { startAccountAction } from '@/features/auth/keycloak'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useRole } from '@/features/company/usePermission'
 import { useGetMeQuery, useGetMyCompaniesQuery } from '@/features/session/sessionApi'
 import { getErrorMessage } from '@/shared/api'
@@ -69,7 +68,7 @@ function ActionNotice() {
 }
 
 function Profile({ me }: { me: UserBody }) {
-  const companyId = useAppSelector(selectActiveCompanyId)
+  const companyId = useActiveCompanyId()
   const { data: companies } = useGetMyCompaniesQuery()
   const role = useRole()
   const [leaving, setLeaving] = useState(false)

@@ -2,8 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { faArrowDown, faArrowUp, faRightLeft } from '@fortawesome/free-solid-svg-icons'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { useForm } from 'react-hook-form'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { featureFlags } from '@/shared/config/env'
@@ -50,7 +49,7 @@ export function MovementDetailModal({ id, onClose }: { /** `null` = closed. */ i
 type OnBusy = (busy: boolean) => void
 
 function DetailBody({ id, onBusy }: { id: string; onBusy: OnBusy }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { data, error, isFetching, refetch } = useGetMovementQuery({ companyId, id })
   const { canCreate: canManage } = useMovementsAccess()
   const [voiding, setVoiding] = useState(false)

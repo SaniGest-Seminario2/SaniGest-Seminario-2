@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
 import { RecordLink } from '@/shared/components/RecordLink'
@@ -32,7 +31,7 @@ export function WarehousesRoute() {
 
 /** Where the company keeps its goods. There is always one, and one of them is the main one: that of whatever does not say which. */
 function WarehousesPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canAdjustStock } = useProductsAccess()
   const { warehouses, isLoading, error, refetch } = useWarehouses(companyId)
   /** As it was on opening: if someone else changes it, the server gives notice. */

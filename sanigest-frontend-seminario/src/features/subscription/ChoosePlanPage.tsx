@@ -1,8 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useActivePermissions, usePermission } from '@/features/company/usePermission'
 import { getErrorMessage } from '@/shared/api'
 import { useNow } from '@/shared/hooks/useNow'
@@ -22,7 +21,7 @@ const common = translator('common')
  * (or reloading) is the same as choosing it. If there is nothing to choose, it moves on.
  */
 export function ChoosePlanPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const canManage = usePermission('SUBSCRIPTION_MANAGE')
   const { isLoading } = useActivePermissions()
   const navigate = useNavigate()

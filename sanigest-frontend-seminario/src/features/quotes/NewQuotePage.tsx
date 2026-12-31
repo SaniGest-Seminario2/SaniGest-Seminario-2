@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { UseFormSetError } from 'react-hook-form'
 import { useLocation, useNavigate } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
@@ -29,7 +28,7 @@ export function NewQuoteRoute() {
 }
 
 function NewQuotePage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const navigate = useNavigate()
   const { state } = useLocation()
   const listPath = listPathFrom(state, QUOTES_PATH)

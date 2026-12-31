@@ -1,6 +1,5 @@
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetCustomerQuery } from '@/features/customers/api/customersApi'
 import { useCustomersAccess } from '@/features/customers/model/customersAccess'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
@@ -30,7 +29,7 @@ export function SerialsRoute() {
 
 /** Where each serial number is and where it came from, also those that were sold. */
 function SerialsPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { warehouses, several, isLoading, nameOf } = useWarehouses(companyId)
   const { canRead: canReadCustomers } = useCustomersAccess()
   const list = useListQueryParams<never, { warehouse: string; status: StockSerial['status'] }>({

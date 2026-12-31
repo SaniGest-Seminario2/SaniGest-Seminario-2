@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { Indicators } from '@/shared/components/Indicators'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import { useToast } from '@/shared/components/Toast'
@@ -41,7 +40,7 @@ export function ReceivableDetailRoute() {
 }
 
 function ReceivableDetailPage({ invoiceId }: { invoiceId: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, '/receivables')
   const { data, error, isFetching, refetch } = useGetReceivableQuery({ companyId, invoiceId }, { refetchOnMountOrArgChange: true })
@@ -60,7 +59,7 @@ function ReceivableDetailPage({ invoiceId }: { invoiceId: string }) {
 
 /** The id may be a cash invoice or a draft: if it exists in invoicing, its record is offered. */
 function NotAReceivable({ invoiceId, listPath }: { invoiceId: string; listPath: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canRead: canReadInvoices } = useInvoicesAccess()
   const { data: invoice } = useGetInvoiceQuery({ companyId, id: invoiceId }, { skip: !canReadInvoices || featureFlags.mockReceivables })
   return (
@@ -76,7 +75,7 @@ function NotAReceivable({ invoiceId, listPath }: { invoiceId: string; listPath: 
 }
 
 function ReceivableCard({ receivable: r, listPath }: { receivable: ReceivableDetail; listPath: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canCollect, canManage, canReadPayments, canRemind } = useReceivablesAccess()
   const { canRead: canReadInvoices } = useInvoicesAccess()
   const [paying, setPaying] = useState(false)

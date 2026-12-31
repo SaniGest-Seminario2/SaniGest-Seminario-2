@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { usePermission } from '@/features/company/usePermission'
 import { useToast } from '@/shared/components/Toast'
 import { getErrorMessage } from '@/shared/api'
@@ -36,7 +35,7 @@ function summary(s: SubscriptionBody): string {
 }
 
 export function SubscriptionTab() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const canManage = usePermission('SUBSCRIPTION_MANAGE')
   const { currentData: subscription, error, refetch } = useGetSubscriptionQuery(companyId, { refetchOnMountOrArgChange: true })
   const [startCheckout, starting] = useStartCheckoutMutation()

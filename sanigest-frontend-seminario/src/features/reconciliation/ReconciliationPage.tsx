@@ -1,8 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetMoneyAccountsQuery } from '@/features/movements/api/movementsApi'
 import { registeredToast } from '@/features/movements/model/format'
 import { useMovementsAccess } from '@/features/movements/model/movementsAccess'
@@ -48,7 +47,7 @@ export function ReconciliationRoute() {
 
 /** Chooses the account; without any in the URL, the first active bank. */
 function ReconciliationPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const [params, setParams] = useSearchParams()
   const { data, error, refetch } = useGetMoneyAccountsQuery({ companyId })
   const accounts = (data ?? []).filter((a) => a.type !== 'CASH')

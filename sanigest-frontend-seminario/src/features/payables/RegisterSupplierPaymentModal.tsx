@@ -1,5 +1,4 @@
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { PaymentModal, type PaymentModalConfig } from '@/features/shared-ledger/PaymentModal'
 import { translator } from '@/shared/i18n'
 import { useCreateSupplierPaymentMutation, useGetPayableQuery } from './api/payablesApi'
@@ -15,7 +14,7 @@ const CONFIG: PaymentModalConfig<PayableDetail, CreateSupplierPaymentRequest> = 
     dateHint: (documentDate) => t('dateRange', { date: documentDate }), messages: PAYABLE_PAYMENT_MESSAGES,
   },
   useAccount: function useAccount(purchaseId) {
-    const companyId = useAppSelector(selectActiveCompanyId) as number
+    const companyId = useActiveCompanyId() as number
     return useGetPayableQuery({ companyId, purchaseId })
   },
   describe: (p) => ({
@@ -28,7 +27,7 @@ const CONFIG: PaymentModalConfig<PayableDetail, CreateSupplierPaymentRequest> = 
   }),
   toRequest: (fields, purchaseVersion) => ({ ...fields, purchaseVersion }),
   useCreate: function useCreate() {
-    const companyId = useAppSelector(selectActiveCompanyId) as number
+    const companyId = useActiveCompanyId() as number
     const [create] = useCreateSupplierPaymentMutation()
     return (purchaseId, body, idempotencyKey) => create({ companyId, purchaseId, body, idempotencyKey })
   },

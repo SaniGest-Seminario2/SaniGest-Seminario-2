@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import type { UseFormSetError } from 'react-hook-form'
 import { useLocation, useNavigate } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
@@ -85,7 +84,7 @@ function CreatedSupplier({ supplier, onAnother }: { supplier: SupplierBody; onAn
 }
 
 function NewSupplierForm({ onCreated }: { onCreated: (supplier: SupplierBody) => void }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { supplier, returnTo } = useFromInvoice()
   const leave = useLeaveForm(returnTo ?? '/suppliers')
   const [createSupplier] = useCreateSupplierMutation()

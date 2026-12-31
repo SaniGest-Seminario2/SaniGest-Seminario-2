@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { usePermission } from '@/features/company/usePermission'
 import styles from '@/features/shared-ledger/Ledger.module.css'
 import { getErrorMessage } from '@/shared/api'
@@ -35,7 +34,7 @@ export function ReceivedInvoicesRoute() {
 
 /** Electronic invoices the suppliers sent to the company. */
 function ReceivedInvoicesListPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const canRespond = usePermission('PURCHASES_CREATE')
   const location = useLocation()
   const list = useListQueryParams<ReceivedStatus>({ statuses: RECEIVED_STATUSES })

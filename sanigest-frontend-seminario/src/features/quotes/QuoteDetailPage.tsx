@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { DocumentHeader, DocumentLines, DocumentTotals } from '@/features/invoices/DocumentParts'
 import styles from '@/features/invoices/InvoiceDetailPage.module.css'
 import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
@@ -31,7 +30,7 @@ export function QuoteDetailRoute() {
 }
 
 function QuoteDetailPage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, QUOTES_PATH)
   const saved = useSavedNotice()

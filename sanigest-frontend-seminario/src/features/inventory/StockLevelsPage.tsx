@@ -1,7 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { STOCK_STATUS_LABELS, STOCK_STATUSES, type StockStatus } from '@/features/products/model/types'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
@@ -31,7 +30,7 @@ export function StockLevelsRoute() {
 }
 
 function StockLevelsPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canAdjustStock } = useProductsAccess()
   const { several } = useWarehouses(companyId)
   return (
@@ -56,7 +55,7 @@ function StockLevelsPage() {
  * one, without its filter or its column.
  */
 export function StockLevelsList({ warehouse }: { warehouse?: Warehouse }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canAdjustStock } = useProductsAccess()
   const { warehouses, several, isLoading, nameOf } = useWarehouses(companyId)
   const choosing = several && !warehouse

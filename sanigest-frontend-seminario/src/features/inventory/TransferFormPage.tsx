@@ -1,8 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useQuantityDecimals } from '@/features/products/model/useQuantityDecimals'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
 import counting from '@/features/products/StockAdjustments.module.css'
@@ -52,7 +51,7 @@ export function EditTransferRoute() {
 }
 
 function EditTransferPage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { data, error, isFetching, refetch } = useGetTransferQuery({ companyId, id }, { refetchOnMountOrArgChange: true })
   // As it was on opening: if someone else changes it, the server gives notice.
   const [opened, setOpened] = useState<StockTransfer | null>(null)
@@ -66,7 +65,7 @@ function EditTransferPage({ id }: { id: string }) {
 
 /** A draft: what is typed next to what there is in the source. Nothing moves until it is sent, from its page. */
 function TransferForm({ transfer }: { transfer?: StockTransfer }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const navigate = useNavigate()
   const decimals = useQuantityDecimals(companyId)
   const warehouses = useWarehouses(companyId)

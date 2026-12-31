@@ -1,8 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useLocation } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { SupplierPicker } from '@/features/products/SupplierPicker'
 import { PURCHASE_TYPE_LABELS, PURCHASE_TYPES, type PurchaseType } from '@/features/purchases/model/types'
 import { AgingIndicators } from '@/features/shared-ledger/AgingIndicators'
@@ -54,7 +53,7 @@ export function PayablesListRoute() {
 
 /** `#pagar` of the mockup (pages/pagar.html): list paginated and filtered on the server, like Cuentas por cobrar. */
 function PayablesListPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canPay, readableTypes } = usePayablesAccess()
   const { canRead: canPickSupplier } = useSuppliersAccess()
   const location = useLocation()

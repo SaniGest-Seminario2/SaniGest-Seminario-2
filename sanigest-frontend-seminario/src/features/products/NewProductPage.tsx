@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import type { UseFormSetError } from 'react-hook-form'
 import { useNavigate } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { isApiError, isUncertainWrite } from '@/shared/api'
 import { applyServerErrors } from '@/shared/forms/applyServerErrors'
 import { useLeaveForm } from '@/shared/hooks/useLeaveForm'
@@ -79,7 +78,7 @@ function CreatedProduct({ product, onAnother }: { product: ProductDetail; onAnot
 }
 
 function NewProductForm({ onCreated }: { onCreated: (product: ProductDetail) => void }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const leave = useLeaveForm('/products')
   const [createProduct] = useCreateProductMutation()
   const [formError, setFormError] = useState<string | null>(null)

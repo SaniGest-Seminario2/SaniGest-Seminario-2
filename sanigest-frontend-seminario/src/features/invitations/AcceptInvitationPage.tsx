@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { useAppDispatch } from '@/app/hooks'
+import { useAppDispatch } from '@/shared/hooks/useAppDispatch'
 import { selectCompany } from '@/features/company/lastCompany'
 import { useGetMyInvitationsQuery } from '@/features/session/sessionApi'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'

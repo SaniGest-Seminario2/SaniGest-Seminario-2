@@ -1,5 +1,5 @@
-import { useAppSelector } from '@/app/hooks'
-import { selectAccessToken, type AuthState } from '@/features/auth/authSlice'
+import { useSelector } from 'react-redux'
+import { selectAccessToken, type AuthState } from '@/shared/auth/authSlice'
 
 /**
  * Access to the platform panel, only for SaniGest's owners. It is read from the token to decide what is shown; the
@@ -26,7 +26,7 @@ function readClaims(token: string | null): Record<string, unknown> {
 }
 
 export const selectPlatformAccess = (state: { auth: AuthState }) => platformAccessOf(selectAccessToken(state))
-export const usePlatformAccess = () => useAppSelector(selectPlatformAccess)
+export const usePlatformAccess = () => useSelector(selectPlatformAccess)
 
 /**
  * The tab is in the panel. Keycloak always returns to `/`: with this, reloading or logging in again goes back to the

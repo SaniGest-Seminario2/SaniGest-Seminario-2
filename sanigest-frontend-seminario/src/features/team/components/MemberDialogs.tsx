@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useAppDispatch } from '@/app/hooks'
+import { useAppDispatch } from '@/shared/hooks/useAppDispatch'
 import { MembershipStatusBadge, RoleBadge } from '@/shared/components/badges'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { ROLE_LABELS, type Role } from '@/shared/types/session'

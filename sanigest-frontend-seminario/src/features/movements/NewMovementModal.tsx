@@ -1,8 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { METHODS_WITH_REFERENCE, takesReference } from '@/features/shared-ledger/model/types'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { FormNotice } from '@/shared/components/FormNotice'
@@ -72,7 +71,7 @@ type FormProps = Pick<Props, 'initial'> & {
 }
 
 function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const [today] = useState(() => todayIso())
   const { control, register, handleSubmit, setError, setValue, clearErrors, formState: { errors, isDirty } } =
     useForm<MovementFormValues, unknown, MovementFormOutput>({

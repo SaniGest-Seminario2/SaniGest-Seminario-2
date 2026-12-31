@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { ImportPage } from '@/features/data-import/ImportPage'
 import { translator } from '@/shared/i18n'
 import { useImportProductsMutation } from './api/productsApi'
@@ -18,7 +17,7 @@ export function ImportProductsRoute() {
 }
 
 function ImportProductsPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canRead } = useProductsAccess()
   const quantityDecimals = useQuantityDecimals(companyId)
   const spec = useMemo(() => productImport(quantityDecimals), [quantityDecimals])

@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { Alert, Button, Modal } from '@/shared/ui'
@@ -38,7 +37,7 @@ export function ExtendDialog({ session, onClose, onExtended }: Props) {
 type FormProps = Omit<Props, 'session'> & { session: ExpiringSession; onBusy: (busy: boolean) => void }
 
 function ExtendForm({ session, onClose, onExtended, onBusy }: FormProps) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const [extendSession] = useExtendSessionMutation()
   const { refetch } = useGetCurrentSessionQuery({ companyId })
   const now = useNow()

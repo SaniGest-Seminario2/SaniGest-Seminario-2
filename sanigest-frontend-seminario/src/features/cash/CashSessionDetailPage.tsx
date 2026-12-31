@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { getErrorMessage, isApiError } from '@/shared/api'
 import { useToast } from '@/shared/components/Toast'
 import { formatDateTime } from '@/shared/lib/formatDate'
@@ -34,7 +33,7 @@ export function CashSessionDetailRoute() {
  * expired or has no expiry.
  */
 function CashSessionDetailPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { sessionId = '' } = useParams()
   const { canOperate, canCloseOthers } = useCashAccess()
   const [counting, setCounting] = useState(false)

@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { usePermission } from '@/features/company/usePermission'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { useReceivablesAccess } from '@/features/receivables/model/receivablesAccess'
@@ -104,7 +103,7 @@ const kpisOf = (s: AnalyticsSummary | undefined, prev: AnalyticsSummary | undefi
 ]
 
 function Dashboard() {
-  const companyId = useAppSelector(selectActiveCompanyId) ?? 0
+  const companyId = useActiveCompanyId() ?? 0
   const { canRead: canReadReceivables } = useReceivablesAccess()
   const { canRead: canReadProducts, canSeeHistory: canReadLots } = useProductsAccess()
   const { lowStockAlert, expiryAlertDays } = useDocumentDefaults(companyId)

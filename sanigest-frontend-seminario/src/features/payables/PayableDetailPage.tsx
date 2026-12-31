@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetPurchaseQuery } from '@/features/purchases/api/purchasesApi'
 import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
 import { noteIndicators } from '@/features/purchases/model/supplierNotes'
@@ -41,7 +40,7 @@ export function PayableDetailRoute() {
 }
 
 function PayableDetailPage({ purchaseId }: { purchaseId: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, '/payables')
   const { data, error, isFetching, refetch } = useGetPayableQuery({ companyId, purchaseId }, { refetchOnMountOrArgChange: true })
@@ -64,7 +63,7 @@ function PayableDetailPage({ purchaseId }: { purchaseId: string }) {
 
 /** The id may be a cash purchase or a draft: if it exists in purchases, its record is offered. */
 function NotAPayable({ purchaseId, listPath }: { purchaseId: string; listPath: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canRead: canReadPurchases } = usePurchasesAccess()
   const { data: purchase } = useGetPurchaseQuery({ companyId, id: purchaseId }, { skip: !canReadPurchases || featureFlags.mockPayables })
   return (
@@ -80,7 +79,7 @@ function NotAPayable({ purchaseId, listPath }: { purchaseId: string; listPath: s
 }
 
 function PayableCard({ payable: p, listPath }: { payable: PayableDetail; listPath: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canPay } = usePayablesAccess()
   const [paying, setPaying] = useState(false)
   const [toast, showToast] = useToast()

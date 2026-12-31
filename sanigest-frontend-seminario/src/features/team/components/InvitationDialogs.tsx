@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useAppDispatch } from '@/app/hooks'
+import { useAppDispatch } from '@/shared/hooks/useAppDispatch'
 import { useGetMeQuery } from '@/features/session/sessionApi'
 import { baseApi, getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { RoleBadge } from '@/shared/components/badges'

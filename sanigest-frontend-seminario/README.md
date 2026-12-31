@@ -39,14 +39,18 @@ Requiere el backend en marcha (gateway en `:8082`, Keycloak en `:8080`). Ver el 
 
 ```
 src/
-  app/        store, router y configuración global
-  features/   auth, session, onboarding, companies, company, team, invitations
-  layouts/    layouts de página
-  pages/      páginas
-  shared/     componentes, hooks y utilidades comunes
+  app/        store, router y guardas de las rutas
+  layouts/    menú, cabecera y áreas de la aplicación
+  features/   una carpeta por funcionalidad: pantallas, api y model
+  shared/     API, sesión, componentes, hooks y utilidades comunes
+  mocks/      backend simulado para desarrollo y tests
   styles/     estilos
   test/       configuración de tests
 ```
+
+Cada carpeta solo importa de las que están debajo: `app` → `layouts` → `features` → `shared`. `features/company`,
+`features/auth` y `features/data-import` son la base de las demás y no dependen de ellas. Lo comprueba `npm run lint`
+([eslint-rules/moduleBoundaries.js](eslint-rules/moduleBoundaries.js)).
 
 ## Convenciones
 

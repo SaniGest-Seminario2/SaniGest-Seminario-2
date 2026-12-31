@@ -9,7 +9,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { Provider } from 'react-redux'
 import { render } from '@testing-library/react'
 import { makeStore } from '@/app/store'
-import { tokenReceived } from '@/features/auth/authSlice'
+import { tokenReceived } from '@/shared/auth/authSlice'
 import { AcceptInvitationPage } from './AcceptInvitationPage'
 
 vi.mock('@/features/auth/keycloak', () => ({ initAuth: vi.fn(), login: vi.fn(), logout: vi.fn() }))

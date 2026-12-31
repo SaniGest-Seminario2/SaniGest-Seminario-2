@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetReceivableQuery, useGetReceivablesQuery } from '@/features/receivables/api/receivablesApi'
 import type { ReceivableSummary } from '@/features/receivables/model/types'
 import { getErrorMessage } from '@/shared/api'
@@ -46,7 +45,7 @@ export function CashRoute() {
 
 /** `#caja` of the mockup (pages/caja.html): shift, pending invoices, collection with several payment methods, receipt and count. */
 function CashPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canReadReceivables } = useCashAccess()
   const { data: session, error: sessionError, isLoading, refetch } = useGetCurrentSessionQuery({ companyId })
   const open = session && session.status === 'OPEN' ? session : null
@@ -167,7 +166,7 @@ function Receipt({ result: { collection: c, invoice } }: { result: CreateCollect
   const t = usePrintTranslator('cash')
   const doc = usePrintTranslator('documents')
   const ref = useRef<HTMLDivElement>(null)
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canReadReceivables } = useCashAccess()
   const { data: receivable } = useGetReceivableQuery({ companyId, invoiceId: c.invoiceId }, { skip: !canReadReceivables })
   const numberOf = (paymentId: string) => receivable?.payments.find((p) => p.id === paymentId)?.number ?? null
@@ -217,7 +216,7 @@ function ClosingResult({ session: s, onDismiss }: { session: CashSession; onDism
 
 /** "Historial del turno": the collections and cash sales of the open shift, from most recent to oldest. */
 function SessionHistory({ session }: { session: CashSession }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { data, error, refetch } = useGetSessionQuery({ companyId, sessionId: session.id })
   return (
     <Panel as="article" className={styles.panel} aria-labelledby="cash-history-title">

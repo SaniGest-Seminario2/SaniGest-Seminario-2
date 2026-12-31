@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { useAppDispatch } from '@/app/hooks'
+import { useAppDispatch } from '@/shared/hooks/useAppDispatch'
 import { selectCompany } from '@/features/company/lastCompany'
 import { translator } from '@/shared/i18n'
 import { formatDate } from '@/shared/lib/formatDate'

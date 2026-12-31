@@ -4,14 +4,14 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { useAppDispatch } from '@/shared/hooks/useAppDispatch'
 import { Assistant } from '@/features/assistant/Assistant'
 import { logout } from '@/features/auth/keycloak'
 import { CLIENTS_PATH, useHasClients } from '@/features/clients/model/useClients'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { selectCompany } from '@/features/company/lastCompany'
 import { useRole } from '@/features/company/usePermission'
-import { usePlatformAccess } from '@/features/platform/platformAccess'
+import { usePlatformAccess } from '@/features/auth/platformAccess'
 import { useGetMeQuery, useGetMyCompaniesQuery } from '@/features/session/sessionApi'
 import { ROLE_LABELS } from '@/shared/types/session'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
@@ -95,7 +95,7 @@ function ModuleCrumb({ module }: { module: AppModule }) {
 
 function CompanySelector() {
   const { data } = useGetMyCompaniesQuery()
-  const companyId = useAppSelector(selectActiveCompanyId)
+  const companyId = useActiveCompanyId()
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const { pathname } = useLocation()

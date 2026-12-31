@@ -7,11 +7,11 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/test/routes'
 import { makeStore } from '@/app/store'
-import { tokenReceived } from '@/features/auth/authSlice'
+import { tokenReceived } from '@/shared/auth/authSlice'
 import { initAuth, loginWithCode } from '@/features/auth/keycloak'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, server } from '@/test/server'
-import { platformAccessOf } from './platformAccess'
+import { platformAccessOf } from '@/features/auth/platformAccess'
 import type { PlatformCompany } from './types'
 
 vi.mock('@/features/auth/keycloak', () => ({

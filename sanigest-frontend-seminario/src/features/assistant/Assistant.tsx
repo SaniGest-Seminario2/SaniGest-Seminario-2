@@ -1,8 +1,7 @@
 import { faWandMagicSparkles } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useId, useRef, useState } from 'react'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { getErrorMessage } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 import { useAskAssistantMutation } from './api/assistantApi'
@@ -20,7 +19,7 @@ const ERRORS = {
 
 /** The assistant's button and panel. Changing company starts a new conversation: the data belongs to another company. */
 export function Assistant() {
-  const companyId = useAppSelector(selectActiveCompanyId)
+  const companyId = useActiveCompanyId()
   const visible = useAssistantAccess()
   if (!visible || companyId === null) return null
   return <Conversation key={companyId} companyId={companyId} />

@@ -1,5 +1,4 @@
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { usePermission, useRole } from '@/features/company/usePermission'
 import { getErrorMessage } from '@/shared/api'
 import { translator } from '@/shared/i18n'
@@ -20,7 +19,7 @@ const CURRENCY_LABELS: Record<string, string> = { DOP: t('currencyDop') }
 
 /** Read-only: the backend does not have an endpoint to edit the company yet. */
 export function CompanyTab() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { data: company, error, isLoading, refetch } = useGetCompanyQuery(companyId)
   const isOwner = useRole() === 'OWNER'
   const canTransfer = usePermission('COMPANY_OWNERSHIP_TRANSFER')

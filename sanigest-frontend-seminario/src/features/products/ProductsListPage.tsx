@@ -1,6 +1,5 @@
 import { useLocation } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel, ListRowActions } from '@/shared/components/ListPanel'
@@ -82,7 +81,7 @@ export function ProductsListRoute() {
 
 /** `#listado-articulos` of the mockup (pages/productos.html): indicators and list with the server's filters. */
 function ProductsListPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canCreate, canUpdate, canSeeCosts, canAdjustStock } = useProductsAccess()
   const location = useLocation()
   const list = useListQueryParams<never, ProductFilters>({ filters: FILTERS })

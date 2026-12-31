@@ -1,8 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetStockLevelsQuery, type StockLevel } from '@/features/inventory/api/inventoryApi'
 import { lotName } from '@/features/inventory/model/lots'
 import { useWarehouses } from '@/features/inventory/model/useWarehouses'
@@ -49,7 +48,7 @@ export function StockCountRoute() {
 
 /** Physical count: what was counted of each product is typed and everything is recorded together. What is not counted does not change. */
 function StockCountPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const decimals = useQuantityDecimals(companyId)
   const list = useListQueryParams<never, { stockStatus: StockStatus }>({ filters: FILTERS })
   const warehouses = useWarehouses(companyId)

@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { routes } from '@/test/routes'
 import { makeStore } from '@/app/store'
 import { clearAccountAction, recordAccountAction } from '@/features/auth/accountAction'
-import { tokenReceived } from '@/features/auth/authSlice'
+import { tokenReceived } from '@/shared/auth/authSlice'
 import { initAuth, logout, signIn } from '@/features/auth/keycloak'
 import type { MembershipStatus, MyCompanyBody } from '@/shared/types/session'
 import { switchLanguage } from '@/shared/i18n'
@@ -267,7 +267,7 @@ describe('expired session', () => {
     useBackend([company(1)], { 1: ['MEMBERS_READ'] })
     const { store, router } = renderApp('/team')
     await screen.findByRole('heading', { name: 'Empresa y equipo' })
-    const { sessionExpired } = await import('@/features/auth/authSlice')
+    const { sessionExpired } = await import('@/shared/auth/authSlice')
     store.dispatch(sessionExpired())
     expect(await screen.findByRole('heading', { name: 'Tu sesión expiró' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeTruthy()

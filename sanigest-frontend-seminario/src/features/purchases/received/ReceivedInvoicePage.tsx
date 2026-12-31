@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { usePermission } from '@/features/company/usePermission'
 import { POLL_MS } from '@/features/invoices/model/types'
 import { usedTaxes } from '@/features/shared-ledger/model/addedTaxes'
@@ -39,7 +38,7 @@ export function ReceivedInvoiceRoute() {
 }
 
 function ReceivedInvoicePage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const listPath = listPathFrom(useLocation().state, LIST)
   const { currentData } = useGetReceivedInvoiceQuery({ companyId, id })
   // The response is sent in the background.

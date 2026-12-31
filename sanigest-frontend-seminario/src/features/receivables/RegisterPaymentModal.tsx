@@ -1,5 +1,4 @@
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { PaymentModal, type PaymentModalConfig } from '@/features/shared-ledger/PaymentModal'
 import { translator } from '@/shared/i18n'
 import { CashShiftNote } from './CashShiftNote'
@@ -16,7 +15,7 @@ const CONFIG: PaymentModalConfig<ReceivableDetail, CreatePaymentRequest> = {
     dateHint: (issueDate) => t('dateRange', { date: issueDate }), messages: RECEIVABLE_PAYMENT_MESSAGES,
   },
   useAccount: function useAccount(invoiceId) {
-    const companyId = useAppSelector(selectActiveCompanyId) as number
+    const companyId = useActiveCompanyId() as number
     return useGetReceivableQuery({ companyId, invoiceId })
   },
   describe: (r) => ({
@@ -26,7 +25,7 @@ const CONFIG: PaymentModalConfig<ReceivableDetail, CreatePaymentRequest> = {
   }),
   toRequest: (fields, invoiceVersion) => ({ ...fields, invoiceVersion }),
   useCreate: function useCreate() {
-    const companyId = useAppSelector(selectActiveCompanyId) as number
+    const companyId = useActiveCompanyId() as number
     const [createPayment] = useCreatePaymentMutation()
     return (invoiceId, body, idempotencyKey) => createPayment({ companyId, invoiceId, body, idempotencyKey })
   },

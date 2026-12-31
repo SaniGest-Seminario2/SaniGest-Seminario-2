@@ -1,6 +1,5 @@
 import { useLocation, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import { RecordField as Field, RecordTabs } from '@/shared/components/RecordTabs'
 import record from '@/shared/components/record.module.css'
@@ -41,7 +40,7 @@ export function CustomerDetailRoute() {
 
 /** `#ficha-cliente` of the mockup. */
 function CustomerDetailPage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, '/customers')
   const saved = useSavedNotice()

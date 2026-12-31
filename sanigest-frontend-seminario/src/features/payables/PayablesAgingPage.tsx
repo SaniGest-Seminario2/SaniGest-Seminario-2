@@ -1,5 +1,5 @@
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useAppDispatch } from '@/shared/hooks/useAppDispatch'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { AgingReportView } from '@/features/shared-ledger/AgingReportView'
 import { featureFlags } from '@/shared/config/env'
 import { useListQueryParams } from '@/shared/hooks/useListQueryParams'
@@ -20,7 +20,7 @@ export function PayablesAgingRoute() {
 
 /** Aging of balances per supplier. */
 function PayablesAgingPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const dispatch = useAppDispatch()
   const { page, setPage } = useListQueryParams({})
   const query = useGetPayablesBySupplierQuery({ companyId, page, size: PAGE_SIZE })

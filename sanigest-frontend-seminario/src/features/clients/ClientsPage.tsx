@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useAppDispatch } from '@/app/hooks'
+import { useAppDispatch } from '@/shared/hooks/useAppDispatch'
 import { selectCompany } from '@/features/company/lastCompany'
 import { useGetPurchasesIt1Query, useGetSalesIt1Query } from '@/features/reports/api/it1Api'
 import { useGetMonthClosingQuery } from '@/features/reports/api/monthClosingApi'

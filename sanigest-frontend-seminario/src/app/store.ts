@@ -1,5 +1,5 @@
 import { configureStore, createListenerMiddleware, isAnyOf, isRejectedWithValue } from '@reduxjs/toolkit'
-import { authReducer, loggedOut, sessionExpired } from '@/features/auth/authSlice'
+import { authReducer, loggedOut, sessionExpired } from '@/shared/auth/authSlice'
 import { activeCompanyReducer, companyCleared, companySelected } from '@/features/company/activeCompanySlice'
 import { isApiError } from '@/shared/api/apiResponse'
 import { baseApi } from '@/shared/api/baseApi'

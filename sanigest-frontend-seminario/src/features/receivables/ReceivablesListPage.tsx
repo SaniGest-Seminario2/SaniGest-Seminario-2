@@ -1,8 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useLocation } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { usePermission } from '@/features/company/usePermission'
 import { CustomerPicker } from '@/features/customers/CustomerPicker'
 import { getErrorMessage } from '@/shared/api'
@@ -54,7 +53,7 @@ export function ReceivablesListRoute() {
 
 /** `#cobrar` of the mockup (pages/cobrar.html): list paginated and filtered on the server. */
 function ReceivablesListPage() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canCollect, canImport, canManage } = useReceivablesAccess()
   const canPickCustomer = usePermission('CUSTOMERS_READ')
   const location = useLocation()

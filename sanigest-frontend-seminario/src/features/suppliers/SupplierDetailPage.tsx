@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { useLocation, useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import record from '@/shared/components/record.module.css'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
@@ -34,7 +33,7 @@ export function SupplierDetailRoute() {
 
 /** Same data as `#ficha-proveedor` of the mockup, grouped in sections. */
 function SupplierDetailPage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, '/suppliers')
   const saved = useSavedNotice()

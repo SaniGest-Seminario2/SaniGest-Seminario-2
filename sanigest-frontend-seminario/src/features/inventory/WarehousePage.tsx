@@ -1,6 +1,5 @@
 import { useParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useProductsAccess } from '@/features/products/model/productsAccess'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
 import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
@@ -20,7 +19,7 @@ export function WarehouseRoute() {
 /** What a warehouse has, and the ways of putting goods in it: a purchase, a transfer or a count. */
 function WarehousePage() {
   const id = useParams().warehouseId
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { canAdjustStock } = useProductsAccess()
   const canBuy = usePurchasesAccess().creatableTypes.includes('PURCHASE')
   const { warehouses, several, isLoading, error, refetch } = useWarehouses(companyId)

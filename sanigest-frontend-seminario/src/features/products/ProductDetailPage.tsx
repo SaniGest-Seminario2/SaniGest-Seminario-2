@@ -5,8 +5,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import { ProductLots } from '@/features/inventory/ProductLots'
 import { ProductSerials } from '@/features/inventory/ProductSerials'
 import { StockByWarehouse } from '@/features/inventory/StockByWarehouse'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetSupplierQuery } from '@/features/suppliers/api/suppliersApi'
 import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
 import { RecordStatus } from '@/shared/components/RecordStatus'
@@ -52,7 +51,7 @@ export function ProductDetailRoute() {
 
 /** `#ficha-articulo` of the mockup. The calculated amounts are the ones the server returns. */
 function ProductDetailPage({ id }: { id: string }) {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { state } = useLocation()
   const listPath = listPathFrom(state, '/products')
   const saved = useSavedNotice()

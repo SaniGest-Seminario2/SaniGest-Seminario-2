@@ -1,17 +1,18 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useSelector, useStore } from 'react-redux'
 import { Navigate, useLocation } from 'react-router'
-import { useAppDispatch, useAppSelector, useAppStore } from '@/app/hooks'
+import { useAppDispatch } from '@/shared/hooks/useAppDispatch'
 import { peekAccountAction } from '@/features/auth/accountAction'
-import { selectAuthStatus } from '@/features/auth/authSlice'
+import { selectAuthStatus } from '@/shared/auth/authSlice'
 import { initAuth, login, logout } from '@/features/auth/keycloak'
 import { CLIENTS_PATH, startsInClients } from '@/features/clients/model/useClients'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { readLastCompanyId, selectCompany } from '@/features/company/lastCompany'
 import { useGetMyPermissionsQuery } from '@/features/company/permissionsApi'
 import { InvitationLanding } from '@/features/invitations/InvitationLanding'
 import { ACCEPT_PATH, hasPendingInvitation } from '@/features/invitations/pendingInvitation'
-import { isInPlatform, usePlatformAccess } from '@/features/platform/platformAccess'
+import { isInPlatform, usePlatformAccess } from '@/features/auth/platformAccess'
 import { getErrorMessage } from '@/shared/api'
 import { AuthLayout, Button, LoadingScreen } from '@/shared/ui'
 import { useBootstrapMeMutation, useGetMyCompaniesQuery } from './sessionApi'
@@ -36,11 +37,11 @@ type BootState = { status: 'idle' | 'pending' | 'done' } | { status: 'error'; er
  * message and an action (retry or log out); there are no endless waits.
  */
 export function SessionGate({ children }: { children: ReactNode }) {
-  const store = useAppStore()
+  const store = useStore()
   const dispatch = useAppDispatch()
   const location = useLocation()
-  const authStatus = useAppSelector(selectAuthStatus)
-  const companyId = useAppSelector(selectActiveCompanyId)
+  const authStatus = useSelector(selectAuthStatus)
+  const companyId = useActiveCompanyId()
 
   // 0. An invitation's link was just opened: first they choose between creating an account and logging in. Keycloak
   //    always returns to `/`, so after the login it does not repeat.

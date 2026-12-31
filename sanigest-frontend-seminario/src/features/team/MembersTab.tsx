@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetMeQuery } from '@/features/session/sessionApi'
 import { MembershipStatusBadge, RoleBadge } from '@/shared/components/badges'
 import { formatDateTime } from '@/shared/lib/formatDate'
@@ -64,7 +63,7 @@ function useMemberFilters() {
 }
 
 export function MembersTab() {
-  const companyId = useAppSelector(selectActiveCompanyId) as number
+  const companyId = useActiveCompanyId() as number
   const { status, role, q, page, update } = useMemberFilters()
   const { data, error, isFetching, refetch } = useGetMembersQuery({
     companyId, page, size: PAGE_SIZE, status, role, ...(q ? { q } : {}),

@@ -1,22 +1,21 @@
 import type { ReactNode } from 'react'
 import type { Permission } from '@/shared/types/permissions'
 import { Navigate, Outlet } from 'react-router'
-import { useAppSelector } from '@/app/hooks'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
+import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useAnyPermission, usePermission, useActivePermissions } from '@/features/company/usePermission'
 import { useCashAccess } from '@/features/cash/model/cashAccess'
 import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
 import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
-import { usePlatformAccess } from '@/features/platform/platformAccess'
+import { usePlatformAccess } from '@/features/auth/platformAccess'
 import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
-import { NoAccessPage } from '@/pages/pages'
+import { NoAccessPage } from '@/shared/components/StatusPages'
 import { Spinner } from '@/shared/ui'
 
 /** Without an active company it goes to the welcome page, which lists the user's companies or offers to register one. */
 const NO_COMPANY_PATH = '/welcome'
 
 export function RootRedirect() {
-  const companyId = useAppSelector(selectActiveCompanyId)
+  const companyId = useActiveCompanyId()
   return companyId !== null ? <HomeRedirect /> : <Navigate to={NO_COMPANY_PATH} replace />
 }
 
@@ -37,7 +36,7 @@ function HomeRedirect() {
 }
 
 export function RequireCompany() {
-  const companyId = useAppSelector(selectActiveCompanyId)
+  const companyId = useActiveCompanyId()
   return companyId !== null ? <Outlet /> : <Navigate to={NO_COMPANY_PATH} replace />
 }
 

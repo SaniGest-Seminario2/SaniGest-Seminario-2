@@ -1,9 +1,8 @@
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useAppSelector } from '@/app/hooks'
 import type { Permission } from '@/shared/types/permissions'
 import { isApiError } from '@/shared/api'
 import type { EffectivePermissionsBody, Role } from '@/shared/types/session'
-import { selectActiveCompanyId } from './activeCompanySlice'
+import { useActiveCompanyId } from './useActiveCompanyId'
 import { useGetMyPermissionsQuery } from './permissionsApi'
 
 /**
@@ -15,7 +14,7 @@ import { useGetMyPermissionsQuery } from './permissionsApi'
  * discarded; with a network failure it is kept: it is not a revocation, and the server authorizes anyway.
  */
 export function useActivePermissions(): { permissions: EffectivePermissionsBody | null; isLoading: boolean; isError: boolean } {
-  const companyId = useAppSelector(selectActiveCompanyId)
+  const companyId = useActiveCompanyId()
   const { data, error, isError } = useGetMyPermissionsQuery(companyId ?? skipToken)
   const revoked = isApiError(error) && error.status === 403
   const permissions = !revoked && data !== undefined && companyId !== null && data.companyId === companyId ? data : null

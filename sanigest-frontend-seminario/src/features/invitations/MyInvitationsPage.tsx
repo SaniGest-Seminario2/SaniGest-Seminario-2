@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { usePlatformAccess } from '@/features/platform/platformAccess'
+import { usePlatformAccess } from '@/features/auth/platformAccess'
 import { useGetMeQuery, useGetMyInvitationsQuery } from '@/features/session/sessionApi'
 import { getErrorMessage } from '@/shared/api'
 import { translator } from '@/shared/i18n'

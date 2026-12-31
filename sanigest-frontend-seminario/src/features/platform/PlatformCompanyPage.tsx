@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { PLAN_LABELS, type SubscriptionPaymentBody } from '@/features/subscription/model/types'
-import { NotFoundPage } from '@/pages/pages'
+import { NotFoundPage } from '@/shared/components/StatusPages'
 import { getErrorMessage } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
