@@ -14,9 +14,10 @@ import {
 } from '@/shared/forms/decimalFields'
 import { translator } from '@/shared/i18n'
 import {
-  ASSET_CATEGORIES, COST_TYPES, EXPENSE_CATEGORIES, PAYMENT_CONDITIONS, RECEIPT_TYPES, REGISTRABLE_RECEPTIONS,
-  type AssetCategory, type CostType, type ExpenseCategory, type PaymentCondition, type PurchaseType, type ReceiptType, type RegistrableReception,
+  ASSET_CATEGORIES, COST_TYPES, EXPENSE_CATEGORIES, PAYMENT_CONDITIONS, RECEIPT_TYPES, REGISTRABLE_RECEPTIONS, type AssetCategory,
+  type CostType, type ExpenseCategory, type PaymentCondition, type ReceiptType, type RegistrableReception,
 } from './types'
+import type { PurchaseType } from '@/shared/types/documents'
 import { defaultCostType, defaultNature, NATURES, type Nature } from './costType'
 import { itbisExceeded, OVER_ITBIS, taxesFormValues, taxesOf, taxesShape, type TaxesFormValues } from './taxes'
 import { calculateExpense, calculateLine, netAmount, sumAmounts, type LineValues } from './totals'

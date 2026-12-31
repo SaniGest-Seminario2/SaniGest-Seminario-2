@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { featureFlags } from '@/shared/config/env'
 import { Spinner } from '@/shared/ui'
-import { useMovementsAccess } from './model/movementsAccess'
+import { useMovementsAccess } from '@/features/access/movementsAccess'
 
 /**
  * Income and expenses route: behind VITE_FEATURE_MOVEMENTS (off, it answers "Página no encontrada") and

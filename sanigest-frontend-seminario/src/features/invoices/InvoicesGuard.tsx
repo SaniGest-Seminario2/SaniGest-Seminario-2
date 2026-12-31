@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { featureFlags } from '@/shared/config/env'
 import { Spinner } from '@/shared/ui'
-import { useInvoicesAccess } from './model/invoicesAccess'
+import { useInvoicesAccess } from '@/features/access/invoicesAccess'
 
 /**
  * Invoicing routes: behind VITE_FEATURE_INVOICES (off, it answers "Página no encontrada") and the permission the

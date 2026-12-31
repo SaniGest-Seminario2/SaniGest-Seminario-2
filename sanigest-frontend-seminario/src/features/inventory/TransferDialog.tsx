@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { useQuantityDecimals } from '@/features/products/model/useQuantityDecimals'
-import counting from '@/features/products/StockAdjustments.module.css'
+import { useQuantityDecimals } from '@/features/company-settings/model/useQuantityDecimals'
+import counting from './StockAdjustments.module.css'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/shared/api'
 import { StrongText } from '@/shared/components/StrongText'
 import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'

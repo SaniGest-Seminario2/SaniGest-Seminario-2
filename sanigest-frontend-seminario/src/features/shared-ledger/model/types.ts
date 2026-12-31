@@ -1,4 +1,4 @@
-import type { PaymentStatus } from '@/features/invoices/model/types'
+import type { PaymentStatus } from '@/shared/types/documents'
 import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 import type { WithholdingInput } from './withholding'

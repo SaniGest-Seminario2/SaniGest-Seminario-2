@@ -1,5 +1,5 @@
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useGetMoneyAccountsQuery } from '@/features/movements/api/movementsApi'
+import { useGetMoneyAccountsQuery } from '@/features/money-accounts/api/moneyAccountsApi'
 import { translator, type DocumentTranslator } from '@/shared/i18n'
 import type { DetailItem } from '@/shared/ui'
 import type { CashPaymentDetail } from './model/cashPayment'

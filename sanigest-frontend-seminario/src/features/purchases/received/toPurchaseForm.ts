@@ -2,7 +2,7 @@ import { subtractMoney } from '@/shared/lib/decimal'
 import { trimPercent } from '@/shared/lib/businessDate'
 import { CONCEPT_MAX, DESCRIPTION_MAX, MAX_LINES, purchaseFormDefaults, type PurchaseFormValues } from '../model/schemas'
 import { NO_TAXES, taxesFormValues } from '../model/taxes'
-import type { PurchaseType } from '../model/types'
+import type { PurchaseType } from '@/shared/types/documents'
 import type { ReceivedInvoice } from './types'
 
 /**

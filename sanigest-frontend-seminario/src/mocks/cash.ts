@@ -3,9 +3,10 @@ import {
   appliedByTender, cashDifference, closingNotesRequired, collectionTotals, NOTES_MAX, NOTES_REQUIRED, toTenders, validateCollection,
 } from '@/features/cash/model/cashMath'
 import {
-  SESSION_STATUSES, TENDER_METHODS, type CashSession, type CashSessionDetail, type Collection, type CreateCollectionResponse,
-  type SessionTotals, type TenderMethod,
+  SESSION_STATUSES, TENDER_METHODS, type CashSessionDetail, type Collection, type CreateCollectionResponse, type SessionTotals,
+  type TenderMethod,
 } from '@/features/cash/model/types'
+import type { CashSession } from '@/features/cash-session/api/currentSessionApi'
 import { extensionLimit, hoursRange, MAX_HOURS, plusHours } from '@/features/cash/model/sessionTime'
 import type { ReceivableDetail } from '@/features/receivables/model/types'
 import { apiBaseUrl } from '@/shared/config/env'

@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router'
-import { useCompanySettingsAccess } from '@/features/company-settings/model/settingsAccess'
+import { useCompanySettingsAccess } from '@/features/access/settingsAccess'
 import { usePermission } from '@/features/company/usePermission'
 import { NoAccessPage } from '@/shared/components/StatusPages'
 import { translator } from '@/shared/i18n'

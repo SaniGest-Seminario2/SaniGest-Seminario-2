@@ -2,7 +2,7 @@ import { skipToken } from '@reduxjs/toolkit/query'
 import { usePermission } from '@/features/company/usePermission'
 import { DEFAULT_QUANTITY_DECIMALS } from '@/shared/lib/quantity'
 import { useGetCompanySettingsQuery } from '../api/companySettingsApi'
-import { RECEIPT_TYPES, NCF_SERIES, type ReceiptType } from '@/features/invoices/model/types'
+import { RECEIPT_TYPES, NCF_SERIES, type ReceiptType } from '@/shared/types/documents'
 import { ITBIS_RATES } from './types'
 
 export const DEFAULT_ITBIS_RATE = '18.00'

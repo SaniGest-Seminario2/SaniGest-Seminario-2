@@ -1,3 +1,4 @@
+import type { CashSession } from '@/features/cash-session/api/currentSessionApi'
 import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 
@@ -27,9 +28,6 @@ export type SessionTotals = Schemas['CashSessionTotalsBody']
 
 /** Cash invoice (`FAC-…`) or credit note (`NC-…`) that moved the shift's cash. */
 export type CashDocument = Schemas['CashSessionDetailBody.Document']
-
-/** Cash register shift: `CAJ-000001`, the company's sequence. A single open shift per user and company. */
-export type CashSession = Schemas['CashSessionBody']
 
 /** A payment method in the body of the `POST`. */
 export type TenderInput = {

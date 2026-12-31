@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SupplierPicker } from '@/features/products/SupplierPicker'
+import { SupplierPicker } from '@/features/suppliers/SupplierPicker'
 import { getErrorMessage } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 import { Actions, Alert, Button, Modal, SelectField } from '@/shared/ui'

@@ -10,9 +10,13 @@ import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Actions, Alert, Button, CheckboxField, Modal, MoneyInput, SelectField, Spinner, TextField } from '@/shared/ui'
-import { useGetAccountBalancesQuery, useSaveMoneyAccountMutation, useSetStartingBalanceMutation } from './api/movementsApi'
+import {
+  useGetAccountBalancesQuery, useSaveMoneyAccountMutation, useSetStartingBalanceMutation,
+} from '@/features/money-accounts/api/moneyAccountsApi'
 import { ACCOUNT_NAME_MAX, accountSchema, startingBalanceSchema, type AccountFormValues } from './model/schemas'
-import { ACCOUNT_TYPE_LABELS, MONEY_ACCOUNT_TYPES, type AccountBalance, type MoneyAccount, type StartingBalance } from './model/types'
+import {
+  ACCOUNT_TYPE_LABELS, MONEY_ACCOUNT_TYPES, type AccountBalance, type MoneyAccount, type StartingBalance,
+} from '@/features/money-accounts/model/types'
 import styles from './Movements.module.css'
 import { ACCOUNTS_TITLE, ACCOUNTS_NOTE, ADD_ACCOUNT, DUPLICATE_ACCOUNT, STARTING_LABEL, STARTING_NOTE, NO_ACCOUNT_BALANCE } from './model/texts'
 

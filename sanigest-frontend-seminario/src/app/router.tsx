@@ -1,5 +1,5 @@
 import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router'
-import { SessionGate } from '@/features/session/SessionGate'
+import { SessionGate } from './SessionGate'
 import { AppLayout } from '@/layouts/AppLayout'
 import { NotFoundPage } from '@/shared/components/StatusPages'
 import { NavigationProgress } from '@/layouts/NavigationProgress'
@@ -84,7 +84,7 @@ export const routes: RouteObject[] = [
                 { path: 'customers', lazy: page(() => import('@/features/customers/CustomersListPage'), 'CustomersListRoute') },
                 { path: 'customers/new', lazy: page(() => import('@/features/customers/NewCustomerPage'), 'NewCustomerPage', 'CUSTOMERS_CREATE') },
                 { path: 'customers/import', lazy: page(() => import('@/features/customers/ImportCustomersPage'), 'ImportCustomersPage', 'CUSTOMERS_CREATE') },
-                { path: 'customers/:customerId', lazy: page(() => import('@/features/customers/CustomerDetailPage'), 'CustomerDetailRoute') },
+                { path: 'customers/:customerId', lazy: page(() => import('@/pages/CustomerDetailPage'), 'CustomerDetailRoute') },
                 { path: 'customers/:customerId/edit', lazy: page(() => import('@/features/customers/EditCustomerPage'), 'EditCustomerRoute') },
                 // Behind VITE_FEATURE_SUPPLIERS: with the flag off it answers "Página no encontrada".
                 { path: 'suppliers', lazy: page(() => import('@/features/suppliers/SuppliersListPage'), 'SuppliersListRoute') },
@@ -104,16 +104,16 @@ export const routes: RouteObject[] = [
                 { path: 'inventory/transfers/:transferId/edit', lazy: page(() => import('@/features/inventory/TransferFormPage'), 'EditTransferRoute') },
                 { path: 'products', lazy: page(() => import('@/features/products/ProductsListPage'), 'ProductsListRoute') },
                 { path: 'products/new', lazy: page(() => import('@/features/products/NewProductPage'), 'NewProductRoute') },
-                { path: 'products/count', lazy: page(() => import('@/features/products/StockCountPage'), 'StockCountRoute') },
+                { path: 'products/count', lazy: page(() => import('@/features/inventory/StockCountPage'), 'StockCountRoute') },
                 { path: 'products/import', lazy: page(() => import('@/features/products/ImportProductsPage'), 'ImportProductsRoute') },
-                { path: 'products/:productId', lazy: page(() => import('@/features/products/ProductDetailPage'), 'ProductDetailRoute') },
+                { path: 'products/:productId', lazy: page(() => import('@/pages/ProductDetailPage'), 'ProductDetailRoute') },
                 { path: 'products/:productId/edit', lazy: page(() => import('@/features/products/EditProductPage'), 'EditProductRoute') },
                 // Behind VITE_FEATURE_PURCHASES: with the flag off it answers "Página no encontrada".
                 { path: 'purchases', lazy: page(() => import('@/features/purchases/PurchasesListPage'), 'PurchasesListRoute') },
                 { path: 'purchases/new', lazy: page(() => import('@/features/purchases/NewPurchasePage'), 'NewPurchaseRoute') },
                 { path: 'purchases/received', lazy: page(() => import('@/features/purchases/received/ReceivedInvoicesListPage'), 'ReceivedInvoicesRoute') },
                 { path: 'purchases/received/:receivedId', lazy: page(() => import('@/features/purchases/received/ReceivedInvoicePage'), 'ReceivedInvoiceRoute') },
-                { path: 'purchases/:purchaseId', lazy: page(() => import('@/features/purchases/PurchaseDetailPage'), 'PurchaseDetailRoute') },
+                { path: 'purchases/:purchaseId', lazy: page(() => import('@/pages/PurchaseDetailPage'), 'PurchaseDetailRoute') },
                 { path: 'purchases/:purchaseId/edit', lazy: page(() => import('@/features/purchases/EditPurchasePage'), 'EditPurchaseRoute') },
                 // Behind VITE_FEATURE_DASHBOARD and REPORTS_READ: with the flag off it answers "Página no encontrada".
                 { path: 'dashboard', lazy: page(() => import('@/features/dashboard/DashboardPage'), 'DashboardRoute') },
@@ -133,7 +133,7 @@ export const routes: RouteObject[] = [
                 { path: 'invoices/recurring/:recurringId', lazy: page(() => import('@/features/recurring-invoices/RecurringDetailPage'), 'RecurringDetailRoute') },
                 { path: 'invoices/recurring/:recurringId/edit', lazy: page(() => import('@/features/recurring-invoices/EditRecurringPage'), 'EditRecurringRoute') },
                 { path: 'invoices/:invoiceId', lazy: page(() => import('@/features/invoices/InvoiceDetailPage'), 'InvoiceDetailRoute') },
-                { path: 'invoices/:invoiceId/edit', lazy: page(() => import('@/features/invoices/EditInvoicePage'), 'EditInvoiceRoute') },
+                { path: 'invoices/:invoiceId/edit', lazy: page(() => import('@/pages/EditInvoicePage'), 'EditInvoiceRoute') },
                 { path: 'invoices/:invoiceId/credit-notes/:noteId', lazy: page(() => import('@/features/invoices/CreditNotePage'), 'CreditNoteRoute') },
                 // Behind VITE_FEATURE_RECEIVABLES: with the flag off it answers "Página no encontrada".
                 { path: 'receivables', lazy: page(() => import('@/features/receivables/ReceivablesListPage'), 'ReceivablesListRoute') },

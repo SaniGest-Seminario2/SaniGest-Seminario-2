@@ -39,8 +39,9 @@ Requiere el backend en marcha (gateway en `:8082`, Keycloak en `:8080`). Ver el 
 
 ```
 src/
-  app/        store, router y guardas de las rutas
+  app/        arranque de la sesión, store, router y guardas de las rutas
   layouts/    menú, cabecera y áreas de la aplicación
+  pages/      pantallas que juntan varias funcionalidades
   features/   una carpeta por funcionalidad: pantallas, api y model
   shared/     API, sesión, componentes, hooks y utilidades comunes
   mocks/      backend simulado para desarrollo y tests
@@ -48,8 +49,9 @@ src/
   test/       configuración de tests
 ```
 
-Cada carpeta solo importa de las que están debajo: `app` → `layouts` → `features` → `shared`. `features/company`,
-`features/auth` y `features/data-import` son la base de las demás y no dependen de ellas. Lo comprueba `npm run lint`
+Cada carpeta solo importa de las que están debajo: `app` → `layouts` → `pages` → `features` → `shared`. Las
+funcionalidades también tienen un orden, y cada una solo usa las anteriores: así no hay dos que dependan la una de la otra. Una
+carpeta nueva en `features/` se añade a ese orden. Lo comprueba `npm run lint`
 ([eslint-rules/moduleBoundaries.js](eslint-rules/moduleBoundaries.js)).
 
 ## Convenciones

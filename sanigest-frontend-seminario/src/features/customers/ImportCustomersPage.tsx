@@ -2,7 +2,7 @@ import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { ImportPage } from '@/features/data-import/ImportPage'
 import { translator } from '@/shared/i18n'
 import { useImportCustomersMutation } from './api/customersApi'
-import { useCustomersAccess } from './model/customersAccess'
+import { useCustomersAccess } from '@/features/access/customersAccess'
 import { customerImport } from './model/importSpec'
 
 const t = translator('customers')

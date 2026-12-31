@@ -1,5 +1,5 @@
 import { baseApi, companyPath } from '@/shared/api'
-import type { CheckoutBody, ConfirmationBody, PlanCode, SubscriptionBody } from '../model/types'
+import type { CheckoutBody, ConfirmationBody, InvoiceUsage, PlanCode, SubscriptionBody } from '../model/types'
 
 /** Contract: the backend's docs/subscriptions.md. Paying changes the permissions: the company stops being read-only. */
 export const subscriptionApi = baseApi.injectEndpoints({
@@ -7,6 +7,11 @@ export const subscriptionApi = baseApi.injectEndpoints({
     getSubscription: build.query<SubscriptionBody, number>({
       query: (companyId) => companyPath(companyId, '/subscription'),
       providesTags: ['Subscription'],
+    }),
+    /** Invoices issued this month and the ones the plan includes (`max: null` = without a limit). It requires `SALES_READ`. */
+    getInvoiceUsage: build.query<InvoiceUsage, number>({
+      query: (companyId) => companyPath(companyId, '/invoices/usage'),
+      providesTags: ['Invoice', 'Subscription'],
     }),
     startCheckout: build.mutation<CheckoutBody, { companyId: number; plan: PlanCode }>({
       query: ({ companyId, plan }) => ({
@@ -35,5 +40,5 @@ export const subscriptionApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useGetSubscriptionQuery, useStartCheckoutMutation, useConfirmCheckoutMutation, useUpdateRenewalMutation, useContactSupportMutation,
+  useGetInvoiceUsageQuery, useGetSubscriptionQuery, useStartCheckoutMutation, useConfirmCheckoutMutation, useUpdateRenewalMutation, useContactSupportMutation,
 } = subscriptionApi

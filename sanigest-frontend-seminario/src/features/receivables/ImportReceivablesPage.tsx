@@ -6,7 +6,7 @@ import { NoAccessPage } from '@/shared/components/StatusPages'
 import { translator } from '@/shared/i18n'
 import { useImportOpeningReceivablesMutation } from './api/receivablesApi'
 import { receivableImport } from './model/importSpec'
-import { useReceivablesAccess } from './model/receivablesAccess'
+import { useReceivablesAccess } from '@/features/access/receivablesAccess'
 import { ReceivablesGuard } from './ReceivablesGuard'
 
 const t = translator('receivables')

@@ -28,8 +28,5 @@ export type QuoteSummary = Schemas['QuotePageBody.Item']
 export type QuotesPage = Schemas['QuotePageBody']
 export type QuoteListParams = { companyId: number; page?: number; size?: number; search?: string; status?: QuoteStatus }
 
-export const QUOTES_PATH = '/invoices/quotes'
-export const quotePath = (id: string) => `${QUOTES_PATH}/${id}`
-
 /** An expired one is edited to extend its validity. */
 export const isEditable = (q: Pick<QuoteDetail, 'status'>) => q.status === 'OPEN' || q.status === 'EXPIRED'

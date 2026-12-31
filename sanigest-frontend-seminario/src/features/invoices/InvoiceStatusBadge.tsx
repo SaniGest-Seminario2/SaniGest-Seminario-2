@@ -1,6 +1,7 @@
 import { translator, type DocumentTranslator } from '@/shared/i18n'
 import { Badge } from '@/shared/ui'
-import type { InvoiceStatus, PaymentStatus } from './model/types'
+import type { InvoiceStatus } from './model/types'
+import type { PaymentStatus } from '@/shared/types/documents'
 
 
 const onScreen = translator('documents')

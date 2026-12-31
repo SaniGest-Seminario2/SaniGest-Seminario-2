@@ -4,9 +4,10 @@ import {
 } from '@/features/invoices/model/creditNotes'
 import { toInvoiceRequest } from '@/features/invoices/model/mappers'
 import { EXEMPT, invoiceSchema, type InvoiceFormValues } from '@/features/invoices/model/schemas'
+import { NCF_SERIES, PAYMENT_CONDITIONS, type PaymentStatus, type ReceiptType } from '@/shared/types/documents'
 import {
-  NCF_SERIES, PAYMENT_CONDITIONS, STATUS_FILTERS, type CreateInvoiceRequest, type InvoiceDetail, type InvoiceLine,
-  type InvoiceStatus, type InvoiceSummary, type InvoicesTotals, type IssuerDetails, type PaymentStatus, type ReceiptType,
+  STATUS_FILTERS, type CreateInvoiceRequest, type InvoiceDetail, type InvoiceLine, type InvoiceStatus, type InvoiceSummary,
+  type InvoicesTotals, type IssuerDetails,
 } from '@/features/invoices/model/types'
 import {
   CASH_PAYMENT_FIELDS, cashPaymentIssues, ONLY_CASH, type CashPaymentValues,

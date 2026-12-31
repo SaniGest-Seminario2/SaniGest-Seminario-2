@@ -9,7 +9,7 @@ import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetSuppliersQuery } from './api/suppliersApi'
-import { useSuppliersAccess } from './model/suppliersAccess'
+import { useSuppliersAccess } from '@/features/access/suppliersAccess'
 import { SUPPLIER_STATUSES, type SupplierListItem, type SupplierStatus } from './model/types'
 import { SuppliersGuard } from './SuppliersGuard'
 

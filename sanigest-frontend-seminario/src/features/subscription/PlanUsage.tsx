@@ -1,6 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { usePermission } from '@/features/company/usePermission'
-import { useGetInvoiceUsageQuery } from '@/features/invoices/api/invoicesApi'
+import { useGetInvoiceUsageQuery } from './api/subscriptionApi'
 import { translator } from '@/shared/i18n'
 import type { SubscriptionBody } from './model/types'
 import styles from './subscription.module.css'

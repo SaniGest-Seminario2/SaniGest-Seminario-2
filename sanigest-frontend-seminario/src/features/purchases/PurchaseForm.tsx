@@ -3,18 +3,18 @@ import { useMemo, useState, type ReactNode } from 'react'
 import {
   Controller, useFieldArray, useForm, useWatch, type Control, type Resolver, type UseFormSetError, type UseFormSetValue,
 } from 'react-hook-form'
-import { WarehouseField } from '@/features/inventory/WarehouseField'
+import { WarehouseField } from '@/features/warehouses/WarehouseField'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { FormNotice } from '@/shared/components/FormNotice'
 import { ProductPicker } from '@/features/products/ProductPicker'
-import { SupplierPicker } from '@/features/products/SupplierPicker'
+import { SupplierPicker } from '@/features/suppliers/SupplierPicker'
 import { CashPaymentFields } from '@/features/shared-ledger/CashPaymentFields'
 import type { CashPaymentValues } from '@/features/shared-ledger/model/cashPayment'
 import type { WithholdingValues } from '@/features/shared-ledger/model/withholding'
 import { WithholdingFields } from '@/features/shared-ledger/WithholdingFields'
-import { usePayablesAccess } from '@/features/payables/model/payablesAccess'
+import { usePayablesAccess } from '@/features/access/payablesAccess'
 import { useGetSupplierQuery } from '@/features/suppliers/api/suppliersApi'
-import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
+import { useSuppliersAccess } from '@/features/access/suppliersAccess'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatMoney } from '@/shared/lib/money'
@@ -32,10 +32,11 @@ import { translator } from '@/shared/i18n'
 import { taxesOf } from './model/taxes'
 import { calculateExpense, calculateLine, subtractMoney, sumAmounts } from './model/totals'
 import {
-  ASSET_CATEGORIES, ASSET_CATEGORY_LABELS, COST_TYPE_LABELS, COST_TYPES, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, PAYMENT_CONDITION_LABELS,
-  PAYMENT_CONDITIONS, PURCHASE_TYPE_OPTION_LABELS, PURCHASE_TYPES, RECEIPT_TYPE_LABELS, RECEIPT_TYPES, RECEPTION_STATUS_LABELS,
-  REGISTRABLE_RECEPTIONS, type ExpenseCategory, type PurchaseDetail, type PurchaseStatus, type PurchaseType,
+  ASSET_CATEGORIES, ASSET_CATEGORY_LABELS, COST_TYPE_LABELS, COST_TYPES, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS,
+  PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, PURCHASE_TYPE_OPTION_LABELS, RECEIPT_TYPE_LABELS, RECEIPT_TYPES, RECEPTION_STATUS_LABELS,
+  REGISTRABLE_RECEPTIONS, type ExpenseCategory, type PurchaseDetail, type PurchaseStatus,
 } from './model/types'
+import { PURCHASE_TYPES, type PurchaseType } from '@/shared/types/documents'
 import styles from './PurchaseForm.module.css'
 import { receivedToForm } from './received/toPurchaseForm'
 import type { ReceivedInvoice } from './received/types'

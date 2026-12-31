@@ -1,10 +1,10 @@
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import { translator } from '@/shared/i18n'
 import { DataTable } from '@/shared/ui'
 import { useGetStockLevelsQuery } from './api/inventoryApi'
 import { quantityColumns, warehouseColumn } from './model/columns'
-import { useWarehouses } from './model/useWarehouses'
+import { useWarehouses } from '@/features/warehouses/model/useWarehouses'
 
 const t = translator('inventory')
 

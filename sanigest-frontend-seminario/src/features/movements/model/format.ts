@@ -1,7 +1,8 @@
 import { translator, type Translator } from '@/shared/i18n'
 import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
-import type { AccountBalance, MovementRow } from './types'
+import type { AccountBalance } from '@/features/money-accounts/model/types'
+import type { MovementRow } from './types'
 
 const t = translator('movements')
 

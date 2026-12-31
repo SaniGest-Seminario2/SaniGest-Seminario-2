@@ -12,7 +12,7 @@ import { formatMoney } from '@/shared/lib/money'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { BackLink, Alert, DetailList, LinkButton, PageHeader, Panel, StatusBadge, type DetailItem } from '@/shared/ui'
 import { useGetSupplierQuery } from './api/suppliersApi'
-import { useSuppliersAccess } from './model/suppliersAccess'
+import { useSuppliersAccess } from '@/features/access/suppliersAccess'
 import {
   creditTermLabel, SUPPLIER_CATEGORY_LABELS, SUPPLIER_PAYMENT_TERM_LABELS, SUPPLIER_STATUS_LABELS, SUPPLY_TYPE_LABELS,
   type SupplierDetail,

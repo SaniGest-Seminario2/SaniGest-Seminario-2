@@ -23,7 +23,7 @@ import { useUuidParam } from '@/features/shared-ledger/useUuidParam'
 import { AutomaticReminders } from './AutomaticReminders'
 import { InvoiceLink } from './InvoiceLink'
 import { hasBalance } from './model/aging'
-import { useReceivablesAccess } from './model/receivablesAccess'
+import { useReceivablesAccess } from '@/features/access/receivablesAccess'
 import {
   AGING_BUCKETS, AGING_LABELS, STATUS_FILTER_LABELS, STATUS_FILTERS,
   type AgingBucket, type ReceivableStatusFilter, type ReceivableSummary,

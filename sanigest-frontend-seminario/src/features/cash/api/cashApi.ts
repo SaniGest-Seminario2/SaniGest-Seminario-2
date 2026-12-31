@@ -1,10 +1,12 @@
+import { currentSessionApi } from '@/features/cash-session/api/currentSessionApi'
 import { invoicesApi } from '@/features/invoices/api/invoicesApi'
 import { receivablesApi } from '@/features/receivables/api/receivablesApi'
-import { baseApi, companyPath, isApiError, isUncertainWrite } from '@/shared/api'
+import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { fromCents, toCents } from '@/shared/lib/decimal'
+import type { CashSession } from '@/features/cash-session/api/currentSessionApi'
 import type {
-  CashSession, CashSessionDetail, CashSessionsPage, CashSessionsParams, CloseSessionRequest, CreateCollectionRequest,
-  CreateCollectionResponse, ExtendSessionRequest, OpenSessionRequest,
+  CashSessionDetail, CashSessionsPage, CashSessionsParams, CloseSessionRequest, CreateCollectionRequest, CreateCollectionResponse,
+  ExtendSessionRequest, OpenSessionRequest,
 } from '../model/types'
 
 type CompanyKey = { companyId: number }
@@ -16,9 +18,6 @@ const sessions = (companyId: number, path = '') => companyPath(companyId, `/cash
 /** After a rejection nothing changed; after a 504 it may have been recorded. */
 const changed = (error: unknown) => !error || isUncertainWrite(error)
 
-/** The 404 of `GET /current`: the user has no open shift. It is the register being closed, not an error. */
-export const isNoOpenSession = (error: unknown) => isApiError(error) && error.status === 404
-
 /**
  * billing-service's shifts and register collections (the backend's docs/cash-api.md; notes in ./contract.md). The
  * writes carry an `Idempotency-Key`: repeating them after a 504 does not duplicate them. They are not retried on
@@ -26,15 +25,6 @@ export const isNoOpenSession = (error: unknown) => isApiError(error) && error.st
  */
 export const cashApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /** The user's open shift; `null` if they have none (404). */
-    getCurrentSession: build.query<CashSession | null, CompanyKey>({
-      async queryFn({ companyId }, _api, _extra, baseQuery) {
-        const result = await baseQuery(sessions(companyId, '/current'))
-        if (result.error && isNoOpenSession(result.error)) return { data: null }
-        return result.error ? { error: result.error } : { data: result.data as CashSession }
-      },
-      providesTags: ['CashSession'],
-    }),
     getSession: build.query<CashSessionDetail, SessionKey>({
       query: ({ companyId, sessionId }) => sessions(companyId, `/${encodeURIComponent(sessionId)}`),
       providesTags: ['CashSession'],
@@ -87,7 +77,7 @@ export const cashApi = baseApi.injectEndpoints({
         const toSession = (draft: CashSession | null) => {
           if (draft && draft.id === sessionId) Object.assign(draft, { totals: session.totals, version: session.version })
         }
-        dispatch(cashApi.util.updateQueryData('getCurrentSession', { companyId }, toSession))
+        dispatch(currentSessionApi.util.updateQueryData('getCurrentSession', { companyId }, toSession))
         dispatch(cashApi.util.updateQueryData('getSession', { companyId, sessionId }, (draft) => {
           toSession(draft)
           if (!draft.collections.some((c) => c.id === data.collection.id)) draft.collections.unshift(data.collection)
@@ -125,6 +115,6 @@ export const cashApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCloseSessionMutation, useCreateCollectionMutation, useExtendSessionMutation, useGetCurrentSessionQuery, useGetSessionQuery,
+  useCloseSessionMutation, useCreateCollectionMutation, useExtendSessionMutation, useGetSessionQuery,
   useGetSessionsQuery, useOpenSessionMutation,
 } = cashApi

@@ -1,4 +1,4 @@
-import { ANNULLED_LABEL, PAYMENT_STATUS_LABELS } from '@/features/invoices/model/types'
+import { ANNULLED_LABEL, PAYMENT_STATUS_LABELS } from '@/shared/types/documents'
 import { translator } from '@/shared/i18n'
 import { Badge } from '@/shared/ui'
 import type { PaymentStatus } from './model/types'

@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import { translator } from '@/shared/i18n'
 import { Alert } from '@/shared/ui'
 

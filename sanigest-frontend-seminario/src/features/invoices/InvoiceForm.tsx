@@ -5,8 +5,8 @@ import {
 } from 'react-hook-form'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
 import { serialsProblem } from '@/features/inventory/model/serials'
-import { useWarehouses } from '@/features/inventory/model/useWarehouses'
-import { WarehouseField } from '@/features/inventory/WarehouseField'
+import { useWarehouses } from '@/features/warehouses/model/useWarehouses'
+import { WarehouseField } from '@/features/warehouses/WarehouseField'
 import { useLazyGetCustomerQuery } from '@/features/customers/api/customersApi'
 import { CustomerPicker, type PickedCustomer } from '@/features/customers/CustomerPicker'
 import { useLazyGetProductQuery } from '@/features/products/api/productsApi'
@@ -32,11 +32,10 @@ import {
   invoiceFormDefaults, invoiceSchema, NOTES_MAX,
   type InvoiceFormOutput, type InvoiceFormValues,
 } from './model/schemas'
+import { INCOME_TYPE_HINT, INCOME_TYPE_OPTIONS, RECEIPT_TYPE_OF_CUSTOMER, type InvoiceDetail, type InvoiceStatus } from './model/types'
 import {
-  INCOME_TYPE_HINT, INCOME_TYPE_OPTIONS, PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, RECEIPT_TYPE_LABELS, RECEIPT_TYPE_OF_CUSTOMER,
-  RECEIPT_TYPES,
-  type InvoiceDetail, type InvoiceStatus, type PaymentCondition,
-} from './model/types'
+  PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, RECEIPT_TYPE_LABELS, RECEIPT_TYPES, type PaymentCondition,
+} from '@/shared/types/documents'
 import { insufficientStock, linesOverStock, type StockByProduct } from './model/stock'
 import { InactiveCustomerNote } from './InactiveNotes'
 import { InvoiceQuotaNotice } from './InvoiceQuotaNotice'

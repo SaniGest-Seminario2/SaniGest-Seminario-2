@@ -18,7 +18,7 @@ import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { NOT_EDITABLE, CHANGED, EXPIRED_NOTE } from './model/texts'
 import { DEFAULT_VALIDITY_DAYS, PAST_DATE } from './model/form'
-import { quotePath } from './model/types'
+import { quotePath } from '@/features/invoices/model/paths'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {

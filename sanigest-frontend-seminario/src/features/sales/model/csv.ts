@@ -1,5 +1,5 @@
 import { isAnnulled } from '@/features/invoices/model/creditNotes'
-import { ANNULLED_LABEL } from '@/features/invoices/model/types'
+import { ANNULLED_LABEL } from '@/shared/types/documents'
 import { translator } from '@/shared/i18n'
 import { collectPages, csvAmount, csvContent, escapeCsv, tooManyRowsMessage, type CollectResult } from '@/shared/lib/csv'
 import type { Sale, SalesPage } from './types'

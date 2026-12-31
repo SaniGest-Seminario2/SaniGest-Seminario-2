@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
-import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
 import { RecordLink } from '@/shared/components/RecordLink'
 import { translator } from '@/shared/i18n'
 import { Alert, BackLink, Badge, Button, DataTable, PageHeader, type Column } from '@/shared/ui'
-import type { Warehouse } from './api/inventoryApi'
-import { useWarehouses, warehouseName } from './model/useWarehouses'
+import type { Warehouse } from '@/features/warehouses/api/warehousesApi'
+import { useWarehouses, warehouseName } from '@/features/warehouses/model/useWarehouses'
 import { WarehouseModal } from './WarehouseModal'
 
 const t = translator('inventory')

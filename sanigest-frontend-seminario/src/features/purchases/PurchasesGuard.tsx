@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { featureFlags } from '@/shared/config/env'
 import { Spinner } from '@/shared/ui'
-import { usePurchasesAccess } from './model/purchasesAccess'
+import { usePurchasesAccess } from '@/features/access/purchasesAccess'
 
 /**
  * Purchases and expenses routes: behind VITE_FEATURE_PURCHASES (off, it answers "Página no encontrada") and

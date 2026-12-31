@@ -5,7 +5,7 @@ import { LIST_SEARCH_DEBOUNCE_MS, LIST_SEARCH_MAX } from '@/shared/hooks/useList
 import { compareQuantities, normalizeQuantity } from '@/shared/lib/quantity'
 import { Button, SelectField } from '@/shared/ui'
 import { useGetProductsQuery } from './api/productsApi'
-import { useProductsAccess } from './model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import type { ProductType } from './model/types'
 import styles from '@/shared/components/Picker.module.css'
 

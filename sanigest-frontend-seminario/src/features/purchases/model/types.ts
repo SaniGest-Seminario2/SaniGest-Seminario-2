@@ -4,6 +4,7 @@ import type { Amounts } from '@/shared/lib/decimal'
 
 import type { WithholdingInput } from '@/features/shared-ledger/model/withholding'
 import { translator } from '@/shared/i18n'
+import type { PurchaseType } from '@/shared/types/documents'
 import type { PurchaseTaxes } from './taxes'
 
 const t = translator('purchases')
@@ -14,7 +15,6 @@ const doc = translator('documents')
  * changes, this file and that document are updated in the same PR.
  */
 
-export type PurchaseType = PurchaseDetail['type']
 export type PurchaseStatus = PurchaseDetail['status']
 /** Accounts payable moves it; `null` in drafts, which create no obligation. */
 export type PaymentStatus = NonNullable<PurchaseDetail['paymentStatus']>
@@ -122,7 +122,6 @@ export type PurchaseListParams = {
   sort?: '-documentDate' | 'documentDate'
 }
 
-export const PURCHASE_TYPES = ['PURCHASE', 'EXPENSE', 'ASSET'] as const satisfies readonly PurchaseType[]
 export const PAYMENT_STATUSES = ['PAID', 'PENDING', 'PARTIAL'] as const satisfies readonly PaymentStatus[]
 export const STATUS_FILTERS = [...PAYMENT_STATUSES, 'DRAFT'] as const satisfies readonly PurchaseStatusFilter[]
 export const RECEIPT_TYPES = ['CREDITO_FISCAL', 'CONSUMO', 'COMPRAS', 'GASTOS_MENORES', 'OTRO'] as const satisfies readonly ReceiptType[]

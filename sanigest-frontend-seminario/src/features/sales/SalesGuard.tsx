@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { featureFlags } from '@/shared/config/env'
 import { Spinner } from '@/shared/ui'
-import { useSalesAccess } from './model/salesAccess'
+import { useSalesAccess } from '@/features/access/salesAccess'
 
 /**
  * Sales route: behind VITE_FEATURE_SALES (off, it answers "Página no encontrada") and `SALES_READ` (without it,

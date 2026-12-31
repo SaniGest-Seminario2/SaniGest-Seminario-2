@@ -50,6 +50,9 @@ export type CustomerDetail = CustomerBody
 /** Row of `GET /companies/{companyId}/customers`. `outstandingBalance` is always `null`: see `getCustomerBalances`. */
 export type CustomerListItem = Schemas['CustomerListItemBody']
 
+/** A customer's balance on credit; `"0.00"` if they owe nothing. */
+export type CustomerBalance = Schemas['CustomerBalanceBody']
+
 /** Indicators of the list (proposed, only in the mock). The balance ones are `null` until Cuentas por cobrar exists. */
 export type CustomersSummary = {
   totalCustomers: number

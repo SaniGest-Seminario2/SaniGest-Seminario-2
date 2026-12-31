@@ -3,7 +3,7 @@ import { Navigate } from 'react-router'
 import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { featureFlags } from '@/shared/config/env'
 import { Spinner } from '@/shared/ui'
-import { useCashAccess } from './model/cashAccess'
+import { useCashAccess } from '@/features/access/cashAccess'
 
 /**
  * Cash register routes: behind VITE_FEATURE_CASH (off, it answers "Página no encontrada"). `/cash` requires

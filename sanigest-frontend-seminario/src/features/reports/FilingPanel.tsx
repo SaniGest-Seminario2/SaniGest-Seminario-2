@@ -9,7 +9,7 @@ import { useGetTaxFilingsQuery, useUndoTaxFilingMutation } from './api/taxFiling
 import { UNDO_FILED, FILING_CHANGED, MARK_FILED } from './model/texts'
 import { MarkFiledDialog } from './MarkFiledDialog'
 import { monthLabel } from './model/monthClosing'
-import { useReportsAccess } from './model/reportsAccess'
+import { useReportsAccess } from '@/features/access/reportsAccess'
 import { filingState, FORM_LABELS, formDueDate, type TaxFilingEvent, type TaxForm } from './model/taxFilings'
 import type { TaxReportParams } from './model/taxReport'
 import styles from './Reports.module.css'

@@ -12,10 +12,11 @@ import {
 } from '@/features/purchases/model/totals'
 import { NO_TAXES, taxesFormValues, type PurchaseTaxes } from '@/features/purchases/model/taxes'
 import { addedTaxesFormValues, NO_ADDED_TAXES, withTaxes, type AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
+import { PURCHASE_TYPES, type PurchaseType } from '@/shared/types/documents'
 import {
-  PURCHASE_TYPES, STATUS_FILTERS, type CreatePurchaseRequest, type ExpenseCategory, type PaymentStatus, type PurchaseDetail, type PurchaseLine,
-  type PurchaseReceptions, type Reception, type ReceptionStatus,
-  type CreateReceptionRequest, type PurchaseStatus, type PurchaseSummary, type PurchaseType, type PurchasesTotals,
+  STATUS_FILTERS, type CreatePurchaseRequest, type ExpenseCategory, type PaymentStatus, type PurchaseDetail, type PurchaseLine,
+  type PurchaseReceptions, type Reception, type ReceptionStatus, type CreateReceptionRequest, type PurchaseStatus, type PurchaseSummary,
+  type PurchasesTotals,
 } from '@/features/purchases/model/types'
 import {
   CASH_PAYMENT_FIELDS, ONLY_CASH, type CashPaymentValues,

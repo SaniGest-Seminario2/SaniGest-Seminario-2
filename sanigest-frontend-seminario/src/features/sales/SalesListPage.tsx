@@ -19,7 +19,7 @@ import { Alert, Badge, Button, LinkButton, PageHeader, type Column } from '@/sha
 import { salesApi, useGetSalesQuery } from './api/salesApi'
 import { collectSales, CSV_PAGE_SIZE, downloadCsv, salesCsv, tooManyRows } from './model/csv'
 import { DEFAULT_PERIOD, PERIOD_LABELS, PERIODS, periodOf, periodRange, type Period } from './model/period'
-import { useSalesAccess } from './model/salesAccess'
+import { useSalesAccess } from '@/features/access/salesAccess'
 import {
   PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, PAYMENT_STATUS_LABELS, PAYMENT_STATUSES,
   type PaymentCondition, type PaymentStatus, type Sale, type SalesListParams,

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { featureFlags } from '@/shared/config/env'
 import { Spinner } from '@/shared/ui'
-import { usePurchasesAccess } from '../model/purchasesAccess'
+import { usePurchasesAccess } from '@/features/access/purchasesAccess'
 
 /** Like the backend: it requires `PURCHASES_READ` (reading expenses is not enough) and `DGII_MODULES`. */
 export function ReceivedGuard({ children }: { children: ReactNode }) {

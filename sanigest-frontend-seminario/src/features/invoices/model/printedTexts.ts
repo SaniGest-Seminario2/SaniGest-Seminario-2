@@ -1,4 +1,5 @@
-import type { InvoiceDetail, ReceiptType } from './types'
+import type { InvoiceDetail } from './types'
+import type { ReceiptType } from '@/shared/types/documents'
 
 /** Texts that only come out on paper. They are not translated: they are those of the tax documents. */
 

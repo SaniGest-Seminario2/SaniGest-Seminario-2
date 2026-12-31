@@ -1,9 +1,7 @@
 import { baseApi, companyPath, isUncertainWrite } from '@/shared/api'
 import { toFormFieldErrors } from '@/shared/forms/fieldPaths'
 import type { CreateCreditNoteRequest, CreditNote } from '../model/creditNotes'
-import type {
-  CreateInvoiceRequest, InvoiceDetail, InvoiceListParams, InvoicesPage, InvoiceUsage, UpdateInvoiceRequest,
-} from '../model/types'
+import type { CreateInvoiceRequest, InvoiceDetail, InvoiceListParams, InvoicesPage, UpdateInvoiceRequest } from '../model/types'
 
 type InvoiceKey = { companyId: number; id: string }
 
@@ -27,11 +25,6 @@ export const invoicesApi = baseApi.injectEndpoints({
     getInvoice: build.query<InvoiceDetail, InvoiceKey>({
       query: invoicePath,
       providesTags: ['Invoice'],
-    }),
-    /** Invoices issued this month and the ones the plan includes (`max: null` = without a limit). It requires `SALES_READ`. */
-    getInvoiceUsage: build.query<InvoiceUsage, number>({
-      query: (companyId) => companyPath(companyId, '/invoices/usage'),
-      providesTags: ['Invoice', 'Subscription'],
     }),
     createInvoice: build.mutation<InvoiceDetail, { companyId: number; body: CreateInvoiceRequest; idempotencyKey: string }>({
       query: ({ companyId, body, idempotencyKey }) => ({
@@ -85,6 +78,6 @@ export const invoicesApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateCreditNoteMutation, useCreateInvoiceMutation, useGetCreditNotesQuery, useGetInvoiceQuery, useGetInvoicesQuery, useGetInvoiceUsageQuery, useLazyGetInvoiceQuery,
+  useCreateCreditNoteMutation, useCreateInvoiceMutation, useGetCreditNotesQuery, useGetInvoiceQuery, useGetInvoicesQuery, useLazyGetInvoiceQuery,
   useResendCreditNoteMutation, useResendElectronicInvoiceMutation, useUpdateInvoiceMutation,
 } = invoicesApi

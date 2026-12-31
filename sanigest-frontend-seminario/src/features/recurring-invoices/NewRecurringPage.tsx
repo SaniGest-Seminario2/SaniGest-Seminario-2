@@ -13,7 +13,7 @@ import { LEAVE_CONFIRMED } from '@/shared/lib/unsavedChanges'
 import { Alert, Button, LinkButton, PageHeader } from '@/shared/ui'
 import { useCreateRecurringInvoiceMutation } from './api/recurringInvoicesApi'
 import { RECURRING_FORM_FIELDS, toRecurringRequest, type RecurringFormOutput, type RecurringFormValues } from './model/form'
-import { recurringPath, RECURRING_PATH } from './model/types'
+import { recurringPath, RECURRING_PATH } from '@/features/invoices/model/paths'
 import { RecurringForm } from './RecurringForm'
 import { RECURRING_TITLE } from './model/texts'
 

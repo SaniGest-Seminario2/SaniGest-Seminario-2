@@ -16,7 +16,7 @@ import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createPurchasesHandlers, resetPurchasesMock } from '@/mocks/purchases'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
-import type { Warehouse } from './api/inventoryApi'
+import type { Warehouse } from '@/features/warehouses/api/warehousesApi'
 
 /** Stock by warehouse and warehouses, and the documents that use them, on the real routes. */
 

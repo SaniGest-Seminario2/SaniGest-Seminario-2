@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
-import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
-import counting from '@/features/products/StockAdjustments.module.css'
+import counting from './StockAdjustments.module.css'
 import { RecordLink } from '@/shared/components/RecordLink'
 import record from '@/shared/components/record.module.css'
 import { RecordStatus } from '@/shared/components/RecordStatus'
@@ -16,7 +16,7 @@ import { Alert, BackLink, Badge, Button, DataTable, DetailList, LinkButton, Page
 import styles from './Inventory.module.css'
 import { useGetTransferQuery, type StockTransfer, type StockTransferLine, type TransferAction } from './api/transfersApi'
 import { pendingOf, TRANSFER_STATUS_LABELS, TRANSFER_STATUS_TONES } from './model/transfers'
-import { useWarehouses } from './model/useWarehouses'
+import { useWarehouses } from '@/features/warehouses/model/useWarehouses'
 import { TransferDialog, type Rejection } from './TransferDialog'
 
 const t = translator('transfers')

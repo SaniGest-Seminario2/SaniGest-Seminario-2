@@ -1,7 +1,7 @@
 import { useLocation } from 'react-router'
 import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
-import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
+import { useInvoicesAccess } from '@/features/access/invoicesAccess'
 import { getErrorMessage } from '@/shared/api'
 import { ListPanel } from '@/shared/components/ListPanel'
 import { RecordLink } from '@/shared/components/RecordLink'
@@ -13,9 +13,8 @@ import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Badge, LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetRecurringInvoicesQuery } from './api/recurringInvoicesApi'
-import {
-  FREQUENCY_LABELS, RECURRING_PATH, RECURRING_STATUS_LABELS, RECURRING_STATUSES, recurringPath, type RecurringStatus, type RecurringSummary,
-} from './model/types'
+import { FREQUENCY_LABELS, RECURRING_STATUS_LABELS, RECURRING_STATUSES, type RecurringStatus, type RecurringSummary } from './model/types'
+import { RECURRING_PATH, recurringPath } from '@/features/invoices/model/paths'
 import { RecurringStatusBadge } from './RecurringStatusBadge'
 import { RECURRING_TITLE, RECURRING_DESCRIPTION, EMPTY } from './model/texts'
 

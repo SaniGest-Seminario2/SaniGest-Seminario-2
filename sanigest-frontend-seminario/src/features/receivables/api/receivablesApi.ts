@@ -3,8 +3,8 @@ import type { ImportResult } from '@/features/data-import/model/importer'
 import { baseApi, companyPath, isUncertainWrite, type Schemas } from '@/shared/api'
 import { fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import type {
-  CreatePaymentRequest, CreatePaymentResponse, CustomerBalance, OpeningReceivable, ReceivableDetail, ReceivableListParams, ReceivablesPage,
-  ReminderDay, ReminderSchedule, SentReminder,
+  CreatePaymentRequest, CreatePaymentResponse, OpeningReceivable, ReceivableDetail, ReceivableListParams, ReceivablesPage, ReminderDay,
+  ReminderSchedule, SentReminder,
 } from '../model/types'
 
 /** The receivable after the collection: the server's balance, status and version; the collection is added to the history if it is shown. */
@@ -44,13 +44,6 @@ export const receivablesApi = baseApi.injectEndpoints({
     }),
     getReceivable: build.query<ReceivableDetail, ReceivableKey>({
       query: ({ companyId, invoiceId }) => companyPath(companyId, `/receivables/${encodeURIComponent(invoiceId)}`),
-      providesTags: ['Receivable'],
-    }),
-    /** Balance of up to 100 customers: customer-service does not know the invoices, so it is requested separately. */
-    getCustomerBalances: build.query<CustomerBalance[], { companyId: number; customerIds: readonly string[] }>({
-      query: ({ companyId, customerIds }) => ({
-        url: companyPath(companyId, '/receivables/customer-balances'), params: { customerIds: customerIds.join(',') },
-      }),
       providesTags: ['Receivable'],
     }),
     /** Repeating it does not duplicate: the server skips the ones that already exist (same customer and number). */
@@ -103,7 +96,7 @@ export const receivablesApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreatePaymentMutation, useDeleteOpeningReceivableMutation, useGetCustomerBalancesQuery, useGetReceivableQuery,
+  useCreatePaymentMutation, useDeleteOpeningReceivableMutation, useGetReceivableQuery,
   useGetReceivablesByCustomerQuery, useGetReceivablesQuery, useImportOpeningReceivablesMutation, useSendCollectionReminderMutation,
   useGetReminderScheduleQuery, useUpdateReminderScheduleMutation,
 } = receivablesApi

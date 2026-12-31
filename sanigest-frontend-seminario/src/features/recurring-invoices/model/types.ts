@@ -46,6 +46,3 @@ export type RecurringDetail = Schemas['RecurringInvoiceBody']
 export type RecurringSummary = Schemas['RecurringInvoicePageBody.Item']
 export type RecurringPage = Schemas['RecurringInvoicePageBody']
 export type RecurringListParams = { companyId: number; page?: number; size?: number; search?: string; status?: RecurringStatus }
-
-export const RECURRING_PATH = '/invoices/recurring'
-export const recurringPath = (id: string) => `${RECURRING_PATH}/${id}`

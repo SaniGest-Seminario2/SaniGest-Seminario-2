@@ -13,11 +13,9 @@ import type { FromList } from '@/shared/lib/recordNavigation'
 import { LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetPurchasesQuery } from './api/purchasesApi'
 import { formatBusinessDate } from './model/mappers'
-import { usePurchasesAccess } from './model/purchasesAccess'
-import {
-  PURCHASE_TYPE_LABELS, PURCHASE_TYPES, STATUS_FILTER_LABELS, STATUS_FILTERS,
-  type PurchaseStatusFilter, type PurchaseSummary, type PurchaseType,
-} from './model/types'
+import { usePurchasesAccess } from '@/features/access/purchasesAccess'
+import { PURCHASE_TYPE_LABELS, STATUS_FILTER_LABELS, STATUS_FILTERS, type PurchaseStatusFilter, type PurchaseSummary } from './model/types'
+import { PURCHASE_TYPES, type PurchaseType } from '@/shared/types/documents'
 import { PurchasesGuard } from './PurchasesGuard'
 import { PurchaseStatusBadge } from './PurchaseStatusBadge'
 import { PURCHASES_TITLE, PURCHASES_DESCRIPTION, RANGE_ERROR } from './model/texts'

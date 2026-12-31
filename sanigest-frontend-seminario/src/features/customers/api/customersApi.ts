@@ -1,7 +1,7 @@
 import { baseApi, companyPath, isUncertainWrite, type Page } from '@/shared/api'
 import type { ImportResult } from '@/features/data-import/model/importer'
 import type {
-  CreateCustomerRequest, CustomerBody, CustomerDetail, CustomerListItem, CustomerListParams, CustomersSummary,
+  CreateCustomerRequest, CustomerBalance, CustomerBody, CustomerDetail, CustomerListItem, CustomerListParams, CustomersSummary,
   UpdateCustomerRequest,
 } from '../model/types'
 
@@ -23,6 +23,13 @@ export const customersApi = baseApi.injectEndpoints({
     getCustomersSummary: build.query<CustomersSummary, number>({
       query: (companyId) => companyPath(companyId, '/customers/summary'),
       providesTags: ['Customer'],
+    }),
+    /** Balance of up to 100 customers: customer-service does not know the invoices, so it is requested separately. */
+    getCustomerBalances: build.query<CustomerBalance[], { companyId: number; customerIds: readonly string[] }>({
+      query: ({ companyId, customerIds }) => ({
+        url: companyPath(companyId, '/receivables/customer-balances'), params: { customerIds: customerIds.join(',') },
+      }),
+      providesTags: ['Receivable'],
     }),
     createCustomer: build.mutation<CustomerBody, { companyId: number; body: CreateCustomerRequest }>({
       query: ({ companyId, body }) => ({ url: companyPath(companyId, '/customers'), method: 'POST', body }),
@@ -56,6 +63,6 @@ export const customersApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateCustomerMutation, useGetCustomerQuery, useGetCustomersQuery, useGetCustomersSummaryQuery,
+  useCreateCustomerMutation, useGetCustomerBalancesQuery, useGetCustomerQuery, useGetCustomersQuery, useGetCustomersSummaryQuery,
   useImportCustomersMutation, useLazyGetCustomerQuery, useLazyGetCustomersQuery, useUpdateCustomerMutation,
 } = customersApi

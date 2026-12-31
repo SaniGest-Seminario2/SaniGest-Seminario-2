@@ -11,7 +11,7 @@ import { formatQuantity } from '@/shared/lib/quantity'
 import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useCreateProductMutation } from './api/productsApi'
 import { toCreateProductRequest } from './model/mappers'
-import { useProductsAccess } from './model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import { DUPLICATE_SKU, PRODUCT_FORM_FIELDS, type ProductFormInput, type ProductFormOutput } from './model/schemas'
 import {
   PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, taxOptionOf, type ProductDetail,

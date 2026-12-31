@@ -1,7 +1,7 @@
 import { translator } from '@/shared/i18n'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
 import { Badge, type Column } from '@/shared/ui'
-import { DocumentLink } from '@/features/products/StockHistory'
+import { DocumentLink } from '../StockHistory'
 import type { StockSerial } from '../api/inventoryApi'
 import { SERIAL_STATUS_LABELS, SERIAL_STATUS_TONES } from './serials'
 

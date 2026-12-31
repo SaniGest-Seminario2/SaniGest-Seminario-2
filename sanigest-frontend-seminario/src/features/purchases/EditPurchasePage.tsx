@@ -12,7 +12,7 @@ import type { PurchaseDetail } from './model/types'
 import { PurchaseForm, type PurchaseSubmit } from './PurchaseForm'
 import { PurchasesGuard } from './PurchasesGuard'
 import { ALREADY_REGISTERED, PURCHASES_TITLE, UNCERTAIN } from './model/texts'
-import { usePurchasesAccess } from './model/purchasesAccess'
+import { usePurchasesAccess } from '@/features/access/purchasesAccess'
 
 const t = translator('purchases')
 const common = translator('common')

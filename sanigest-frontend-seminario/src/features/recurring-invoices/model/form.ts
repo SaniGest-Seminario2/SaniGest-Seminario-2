@@ -4,7 +4,8 @@ import { toLineFormValues, toLineInput } from '@/features/invoices/model/mappers
 import {
   CUSTOMER_REQUIRED, emptyInvoiceLine, LINE_FORM_FIELDS, NOTES_MAX, saleLinesField, type InvoiceLineFormValues,
 } from '@/features/invoices/model/schemas'
-import { INCOME_TYPES, PAYMENT_CONDITIONS, type IncomeType, type PaymentCondition } from '@/features/invoices/model/types'
+import { INCOME_TYPES, type IncomeType } from '@/features/invoices/model/types'
+import { PAYMENT_CONDITIONS, type PaymentCondition } from '@/shared/types/documents'
 import { PAST_DATE } from '@/features/quotes/model/form'
 import { DATE_MESSAGE } from '@/shared/forms/decimalFields'
 import { optionalText } from '@/shared/forms/fieldSchemas'

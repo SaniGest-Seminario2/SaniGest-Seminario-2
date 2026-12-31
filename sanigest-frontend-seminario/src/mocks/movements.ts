@@ -5,10 +5,10 @@ import {
   accountSchema, movementSchema, startingBalanceSchema, supportProblem, toMovementRequest, voidSchema,
 } from '@/features/movements/model/schemas'
 import {
-  MOVEMENT_CATEGORIES, MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, PAYMENT_METHODS, TYPE_LABELS,
-  type AccountBalance, type CreateMovementRequest, type MoneyAccount, type MovementDetail, type MovementRow, type MovementsSummary,
-  type StartingBalance,
+  MOVEMENT_CATEGORIES, MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, PAYMENT_METHODS, TYPE_LABELS, type CreateMovementRequest,
+  type MovementDetail, type MovementRow, type MovementsSummary,
 } from '@/features/movements/model/types'
+import type { AccountBalance, MoneyAccount, StartingBalance } from '@/features/money-accounts/model/types'
 import { apiBaseUrl } from '@/shared/config/env'
 import { translator } from '@/shared/i18n'
 import { addDays, todayIso } from '@/shared/lib/businessDate'

@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { usePermission } from '@/features/company/usePermission'
 import { translator } from '@/shared/i18n'
 import { Alert } from '@/shared/ui'
-import { useGetInvoiceUsageQuery } from './api/invoicesApi'
+import { useGetInvoiceUsageQuery } from '@/features/subscription/api/subscriptionApi'
 
 const t = translator('invoices')
 

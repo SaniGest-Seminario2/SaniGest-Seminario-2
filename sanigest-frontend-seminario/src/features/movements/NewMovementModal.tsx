@@ -14,7 +14,8 @@ import { todayIso } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { runAfterUnsavedCheck } from '@/shared/lib/unsavedChanges'
 import { Actions, Alert, Button, Modal, MoneyInput, SelectField, TextAreaField, TextField } from '@/shared/ui'
-import { useCreateMovementMutation, useGetMoneyAccountsQuery } from './api/movementsApi'
+import { useCreateMovementMutation } from './api/movementsApi'
+import { useGetMoneyAccountsQuery } from '@/features/money-accounts/api/moneyAccountsApi'
 import { categoryLabel } from './model/labels'
 import {
   CONCEPT_MAX, movementFormDefaults, movementSchema, NOTES_MAX, PARTY_MAX, REFERENCE_MAX, toMovementRequest, visibleFields,

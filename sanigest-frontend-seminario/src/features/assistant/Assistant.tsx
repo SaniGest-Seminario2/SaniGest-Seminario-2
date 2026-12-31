@@ -6,7 +6,7 @@ import { getErrorMessage } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 import { useAskAssistantMutation } from './api/assistantApi'
 import { AssistantPanel } from './AssistantPanel'
-import { useAssistantAccess } from './model/assistantAccess'
+import { useAssistantAccess } from '@/features/access/assistantAccess'
 import { historyOf, type Exchange } from './model/types'
 import styles from './Assistant.module.css'
 

@@ -23,7 +23,7 @@ import {
   companySettingsSchema, parseAlertDays, sectionOf, SETTINGS_FIELDS, toFormValues, type CompanySettingsForm,
   type CompanySettingsFormOutput, type SettingsField,
 } from './model/schema'
-import { useCompanySettingsAccess } from './model/settingsAccess'
+import { useCompanySettingsAccess } from '@/features/access/settingsAccess'
 import { RECEIPT_TYPES, SECTION_LABELS, SETTINGS_SECTIONS, type CompanySettingsBody, type SettingsSection } from './model/types'
 import styles from './CompanySettingsTab.module.css'
 

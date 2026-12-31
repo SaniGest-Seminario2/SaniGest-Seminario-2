@@ -17,7 +17,7 @@ import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { ONLY_CASH } from '@/features/shared-ledger/model/cashPayment'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { ALREADY_ISSUED, ADDED_TAXES_LABEL, ISSUE_WARNING, NO_TAX_ID_HINT, PRELIMINARY_NOTE, SERVER_TOTALS_NOTE, SPECIAL_REGIME_HINT, EMPTY_CATALOG, DRAFTS_DONT_COUNT, EMPTY, MOCK_BADGE, RANGE_ERROR, UNCERTAIN } from './model/texts'
-import { NEEDS_CUSTOMERS_AND_PRODUCTS } from './model/invoicesAccess'
+import { NEEDS_CUSTOMERS_AND_PRODUCTS } from '@/features/access/invoicesAccess'
 import { availableHint, insufficientStock } from './model/stock'
 import { inactiveCustomerNote, inactiveProductNote, TAX_ID_REQUIRED } from './model/schemas'
 

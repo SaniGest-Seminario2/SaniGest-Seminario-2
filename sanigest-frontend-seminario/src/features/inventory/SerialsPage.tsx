@@ -1,7 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
 import { useGetCustomerQuery } from '@/features/customers/api/customersApi'
-import { useCustomersAccess } from '@/features/customers/model/customersAccess'
+import { useCustomersAccess } from '@/features/access/customersAccess'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
 import { getErrorMessage } from '@/shared/api'
 import { ListPanel } from '@/shared/components/ListPanel'
@@ -12,7 +12,7 @@ import { BackLink, PageHeader, type Column } from '@/shared/ui'
 import { useGetStockSerialsQuery, type StockSerial } from './api/inventoryApi'
 import { purchaseColumn, saleColumn, serialColumn, serialStatusColumn, warrantyColumn } from './model/serialColumns'
 import { SERIAL_STATUS_LABELS, SERIAL_STATUSES } from './model/serials'
-import { useWarehouses, warehouseName } from './model/useWarehouses'
+import { useWarehouses, warehouseName } from '@/features/warehouses/model/useWarehouses'
 
 const t = translator('inventory')
 const common = translator('common')

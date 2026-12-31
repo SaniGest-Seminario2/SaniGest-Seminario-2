@@ -5,7 +5,7 @@ import { DocumentLines, DocumentTotals } from '@/features/invoices/DocumentParts
 import styles from '@/features/invoices/InvoiceDetailPage.module.css'
 import { INCOME_TYPE_LABELS } from '@/features/invoices/model/types'
 import { InvoicesGuard } from '@/features/invoices/InvoicesGuard'
-import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
+import { useInvoicesAccess } from '@/features/access/invoicesAccess'
 import { getErrorMessage } from '@/shared/api'
 import { RecordStatus } from '@/shared/components/RecordStatus'
 import { useSavedNotice } from '@/shared/hooks/useSavedNotice'
@@ -16,7 +16,8 @@ import { listPathFrom } from '@/shared/lib/recordNavigation'
 import { Alert, BackLink, Button, DetailList, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useChangeRecurringInvoiceStatusMutation, useGetRecurringInvoiceQuery } from './api/recurringInvoicesApi'
 import { CHANGED, RECURRING_NOT_FOUND, RECURRING_TITLE } from './model/texts'
-import { FREQUENCY_LABELS, RECURRING_PATH, recurringPath, STATUS_NOTES, type RecurringDetail } from './model/types'
+import { FREQUENCY_LABELS, STATUS_NOTES, type RecurringDetail } from './model/types'
+import { RECURRING_PATH, recurringPath } from '@/features/invoices/model/paths'
 import { RecurringStatusBadge } from './RecurringStatusBadge'
 
 const t = translator('recurring')

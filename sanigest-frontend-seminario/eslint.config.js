@@ -23,7 +23,8 @@ const TRANSLATED = [
   'src/features/movements/**', 'src/features/reconciliation/**', 'src/features/dashboard/**', 'src/features/reports/**',
   'src/features/company-settings/**', 'src/features/companies/**', 'src/features/onboarding/**', 'src/features/invitations/**',
   'src/features/fiscal-sequences/**', 'src/features/team/**', 'src/features/subscription/**', 'src/features/platform/**',
-  'src/features/clients/**', 'src/features/assistant/**', 'src/shared/types/**',
+  'src/features/clients/**', 'src/features/assistant/**', 'src/features/access/**', 'src/features/warehouses/**',
+  'src/features/money-accounts/**', 'src/features/cash-session/**', 'src/pages/**', 'src/app/SessionGate.tsx', 'src/app/useApplyLanguage.ts', 'src/shared/types/**',
   'src/shared/api/**', 'src/shared/components/**', 'src/shared/forms/**', 'src/shared/hooks/**', 'src/shared/ui/**',
   'src/layouts/**',
 ]

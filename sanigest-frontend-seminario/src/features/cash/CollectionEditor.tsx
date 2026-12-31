@@ -8,12 +8,13 @@ import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Button, Modal, MoneyInput, SelectField, Spinner, TextAreaField, TextField } from '@/shared/ui'
-import { useCreateCollectionMutation, useGetCurrentSessionQuery } from './api/cashApi'
+import { useCreateCollectionMutation } from './api/cashApi'
+import { useGetCurrentSessionQuery, type CashSession } from '@/features/cash-session/api/currentSessionApi'
 import { MAX_TENDERS, NOTES_MAX, REFERENCE_MAX, toTenders, validateCollection, type TenderDraft } from './model/cashMath'
 import { ADD_TENDER, CONFIRM_COLLECTION, EDITOR_TITLE, INVOICE_CHANGED, UNCERTAIN } from './model/texts'
 import {
-  TENDER_METHOD_LABELS, TENDER_METHODS, TENDERS_WITH_REFERENCE, type CashSession, type CreateCollectionRequest,
-  type CreateCollectionResponse, type TenderMethod,
+  TENDER_METHOD_LABELS, TENDER_METHODS, TENDERS_WITH_REFERENCE, type CreateCollectionRequest, type CreateCollectionResponse,
+  type TenderMethod,
 } from './model/types'
 import styles from './Cash.module.css'
 import { translator } from '@/shared/i18n'

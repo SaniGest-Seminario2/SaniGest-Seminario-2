@@ -1,7 +1,7 @@
 import { faChevronDown } from '@fortawesome/free-solid-svg-icons'
 import { useId, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
+import { useDashboardAccess } from '@/features/access/dashboardAccess'
 import { Icon } from '@/shared/ui'
 import { GROUP_ICONS, type AppModule } from './modules'
 import { useCanSee } from './useCanSee'

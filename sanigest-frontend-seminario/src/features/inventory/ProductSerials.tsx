@@ -1,13 +1,13 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import { translator } from '@/shared/i18n'
 import { DataTable, Pagination } from '@/shared/ui'
 import { useGetStockSerialsQuery } from './api/inventoryApi'
 import { warehouseColumn } from './model/columns'
 import { purchaseColumn, serialColumn } from './model/serialColumns'
-import { useWarehouses } from './model/useWarehouses'
+import { useWarehouses } from '@/features/warehouses/model/useWarehouses'
 
 const t = translator('inventory')
 

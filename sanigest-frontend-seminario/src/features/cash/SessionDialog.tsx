@@ -5,7 +5,8 @@ import { useIdempotencyKey } from '@/shared/hooks/useIdempotencyKey'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Button, Modal, MoneyInput, TextAreaField } from '@/shared/ui'
-import { useCloseSessionMutation, useGetCurrentSessionQuery, useGetSessionQuery, useOpenSessionMutation } from './api/cashApi'
+import { useCloseSessionMutation, useGetSessionQuery, useOpenSessionMutation } from './api/cashApi'
+import { useGetCurrentSessionQuery, type CashSession } from '@/features/cash-session/api/currentSessionApi'
 import { DurationField } from './DurationField'
 import {
   cashDifference, closingNotesRequired, COUNTED_REQUIRED, differenceTone, FLOAT_REQUIRED, NOTES_MAX, NOTES_REQUIRED,
@@ -14,7 +15,7 @@ import {
   ALREADY_OPEN, CLOSE_TITLE, closingPrompt, CONFIRM_CLOSE, OPEN_TITLE, OPENING_PROMPT, SESSION_CHANGED, UNCERTAIN,
 } from './model/texts'
 import { DEFAULT_HOURS, hoursRange, MAX_HOURS, parseHours } from './model/sessionTime'
-import type { CashSession, CloseSessionRequest, OpenSessionRequest } from './model/types'
+import type { CloseSessionRequest, OpenSessionRequest } from './model/types'
 import { useNow } from './model/useNow'
 import styles from './Cash.module.css'
 import { translator } from '@/shared/i18n'

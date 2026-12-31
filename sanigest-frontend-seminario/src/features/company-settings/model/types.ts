@@ -1,4 +1,4 @@
-import { TAX_RATES } from '@/features/products/model/types'
+import { TAX_RATES } from '@/shared/types/documents'
 import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 

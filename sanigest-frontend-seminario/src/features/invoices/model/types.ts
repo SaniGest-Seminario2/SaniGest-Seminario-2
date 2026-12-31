@@ -3,6 +3,7 @@ import type { AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
 import type { CashPaymentInput } from '@/features/shared-ledger/model/cashPayment'
 import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
+import { PAYMENT_STATUS_LABELS, PAYMENT_STATUSES, type PaymentCondition, type PaymentStatus, type ReceiptType } from '@/shared/types/documents'
 
 const t = translator('invoices')
 const doc = translator('documents')
@@ -13,10 +14,6 @@ const doc = translator('documents')
  */
 
 export type InvoiceStatus = InvoiceDetail['status']
-/** Accounts receivable moves it; `null` in drafts, which create no receivable. */
-export type PaymentStatus = NonNullable<InvoiceDetail['paymentStatus']>
-export type ReceiptType = InvoiceDetail['receiptType']
-export type PaymentCondition = InvoiceDetail['paymentCondition']
 /** Income type declared in the 607, in the order of the DGII's codes. */
 export const INCOME_TYPES = ['OPERATIONS', 'FINANCIAL', 'EXTRAORDINARY', 'RENTAL', 'ASSET_SALE', 'OTHER'] as const
 export type IncomeType = (typeof INCOME_TYPES)[number]
@@ -103,28 +100,13 @@ export type InvoiceListParams = {
   sort?: '-issueDate' | 'issueDate'
 }
 
-export const PAYMENT_STATUSES = ['PAID', 'PENDING', 'PARTIAL'] as const satisfies readonly PaymentStatus[]
 /** In the order of the "Estado" filter. */
 export const STATUS_FILTERS = ['DRAFT', ...PAYMENT_STATUSES] as const satisfies readonly InvoiceStatusFilter[]
-export const RECEIPT_TYPES = ['CONSUMIDOR_FINAL', 'CREDITO_FISCAL', 'REGIMEN_ESPECIAL', 'GUBERNAMENTAL'] as const satisfies readonly ReceiptType[]
-export const PAYMENT_CONDITIONS = ['CASH', 'CREDIT'] as const satisfies readonly PaymentCondition[]
 
-export const PAYMENT_STATUS_LABELS: Readonly<Record<PaymentStatus, string>> = {
-  PAID: doc('paymentStatus_PAID'), PENDING: doc('paymentStatus_PENDING'), PARTIAL: doc('paymentStatus_PARTIAL'),
-}
-/** A fully credited invoice. */
-export const ANNULLED_LABEL = doc('annulled')
 export const STATUS_FILTER_LABELS: Readonly<Record<InvoiceStatusFilter, string>> = { DRAFT: doc('draft'), ...PAYMENT_STATUS_LABELS }
-export const RECEIPT_TYPE_LABELS: Readonly<Record<ReceiptType, string>> = {
-  CONSUMIDOR_FINAL: doc('receiptType_CONSUMIDOR_FINAL'), CREDITO_FISCAL: doc('receiptType_CREDITO_FISCAL'),
-  REGIMEN_ESPECIAL: doc('receiptType_REGIMEN_ESPECIAL'), GUBERNAMENTAL: doc('receiptType_GUBERNAMENTAL'),
-}
 export const ELECTRONIC_STATUS_LABELS: Readonly<Record<ElectronicStatus, string>> = {
   PENDING: doc('electronic_PENDING'), IN_PROCESS: doc('electronic_IN_PROCESS'), ACCEPTED: doc('electronic_ACCEPTED'),
   ACCEPTED_CONDITIONAL: doc('electronic_ACCEPTED_CONDITIONAL'), REJECTED: doc('electronic_REJECTED'),
-}
-export const PAYMENT_CONDITION_LABELS: Readonly<Record<PaymentCondition, string>> = {
-  CASH: doc('condition_CASH'), CREDIT: doc('condition_CREDIT'),
 }
 export const INCOME_TYPE_LABELS: Readonly<Record<IncomeType, string>> = {
   OPERATIONS: doc('income_OPERATIONS'), FINANCIAL: doc('income_FINANCIAL'), EXTRAORDINARY: doc('income_EXTRAORDINARY'),
@@ -132,13 +114,7 @@ export const INCOME_TYPE_LABELS: Readonly<Record<IncomeType, string>> = {
 }
 export const INCOME_TYPE_OPTIONS = INCOME_TYPES.map((value) => ({ value, label: INCOME_TYPE_LABELS[value] }))
 export const INCOME_TYPE_HINT = t('incomeTypeHint')
-/** NCF series of each receipt (the DGII's Norma General 06-2018). */
-export const NCF_SERIES: Readonly<Record<ReceiptType, string>> = {
-  CREDITO_FISCAL: 'B01', CONSUMIDOR_FINAL: 'B02', REGIMEN_ESPECIAL: 'B14', GUBERNAMENTAL: 'B15',
-}
 /** The usual receipt of the customer's record. */
 export const RECEIPT_TYPE_OF_CUSTOMER: Readonly<Record<FiscalReceiptType, ReceiptType>> = {
   FINAL_CONSUMER: 'CONSUMIDOR_FINAL', TAX_CREDIT: 'CREDITO_FISCAL', SPECIAL_REGIME: 'REGIMEN_ESPECIAL', GOVERNMENTAL: 'GUBERNAMENTAL',
 }
-
-export type InvoiceUsage = Schemas['InvoiceUsageBody']

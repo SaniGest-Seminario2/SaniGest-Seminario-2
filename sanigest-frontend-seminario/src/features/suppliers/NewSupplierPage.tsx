@@ -11,7 +11,7 @@ import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader
 import { useCreateSupplierMutation } from './api/suppliersApi'
 import { toCreateSupplierRequest } from './model/mappers'
 import { SUPPLIER_FORM_DEFAULTS, SUPPLIER_FORM_FIELDS, type SupplierFormInput, type SupplierFormOutput } from './model/schemas'
-import { useSuppliersAccess } from './model/suppliersAccess'
+import { useSuppliersAccess } from '@/features/access/suppliersAccess'
 import {
   creditTermLabel, SUPPLIER_CATEGORY_LABELS, SUPPLIER_PAYMENT_TERM_LABELS, SUPPLIER_STATUS_LABELS, SUPPLY_TYPE_LABELS,
   type SupplierBody,

@@ -3,8 +3,8 @@ import { getErrorMessage, isApiError } from '@/shared/api'
 import { REQUIRED } from '@/shared/forms/fieldSchemas'
 import { translator } from '@/shared/i18n'
 import { Actions, Alert, Button, CheckboxField, Modal, TextField } from '@/shared/ui'
-import { useCreateWarehouseMutation, useUpdateWarehouseMutation, type Warehouse } from './api/inventoryApi'
-import { warehouseName } from './model/useWarehouses'
+import { useCreateWarehouseMutation, useUpdateWarehouseMutation, type Warehouse } from '@/features/warehouses/api/warehousesApi'
+import { warehouseName } from '@/features/warehouses/model/useWarehouses'
 import styles from './Inventory.module.css'
 
 const t = translator('inventory')

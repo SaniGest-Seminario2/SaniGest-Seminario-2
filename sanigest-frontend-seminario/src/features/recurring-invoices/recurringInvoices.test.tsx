@@ -17,7 +17,8 @@ import { createRecurringInvoicesHandlers, mockRecurringId, resetRecurringInvoice
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { END_BEFORE_NEXT } from './model/form'
-import { recurringPath, STATUS_NOTES } from './model/types'
+import { recurringPath } from '@/features/invoices/model/paths'
+import { STATUS_NOTES } from './model/types'
 import { CHANGED } from './model/texts'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))

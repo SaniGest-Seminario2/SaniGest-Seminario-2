@@ -1,5 +1,5 @@
 import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
-import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
 import { getErrorMessage } from '@/shared/api'
 import { ListPanel } from '@/shared/components/ListPanel'
@@ -10,7 +10,7 @@ import { formatDateTime } from '@/shared/lib/formatDate'
 import { Badge, LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetTransfersQuery, type StockTransfer, type StockTransferStatus } from './api/transfersApi'
 import { TRANSFER_STATUS_LABELS, TRANSFER_STATUS_TONES, TRANSFER_STATUSES } from './model/transfers'
-import { useWarehouses } from './model/useWarehouses'
+import { useWarehouses } from '@/features/warehouses/model/useWarehouses'
 import { SingleWarehouseNotice } from './SingleWarehouseNotice'
 
 const t = translator('transfers')

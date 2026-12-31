@@ -1,4 +1,4 @@
-import type { PaymentStatus } from '@/features/invoices/model/types'
+import type { PaymentStatus } from '@/shared/types/documents'
 
 /**
  * Proposed contract of accounts receivable and collections (../api/contract.md): there is no backend yet. If
@@ -67,9 +67,6 @@ export type ReminderDay = (typeof REMINDER_DAYS)[number]
 
 /** Automatic reminders: without days they are off; `included`, if the plan includes them. */
 export type ReminderSchedule = Schemas['ReminderScheduleBody']
-
-/** A customer's balance on credit; `"0.00"` if they owe nothing. */
-export type CustomerBalance = Schemas['CustomerBalanceBody']
 
 export type CreatePaymentRequest = LedgerPaymentFields & { invoiceVersion: number }
 

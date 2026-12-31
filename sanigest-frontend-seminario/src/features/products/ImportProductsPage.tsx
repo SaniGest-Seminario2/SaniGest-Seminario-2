@@ -4,8 +4,8 @@ import { ImportPage } from '@/features/data-import/ImportPage'
 import { translator } from '@/shared/i18n'
 import { useImportProductsMutation } from './api/productsApi'
 import { productImport } from './model/importSpec'
-import { useProductsAccess } from './model/productsAccess'
-import { useQuantityDecimals } from './model/useQuantityDecimals'
+import { useProductsAccess } from '@/features/access/productsAccess'
+import { useQuantityDecimals } from '@/features/company-settings/model/useQuantityDecimals'
 import { ProductsGuard } from './ProductsGuard'
 
 const t = translator('products')

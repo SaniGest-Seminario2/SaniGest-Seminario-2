@@ -2,7 +2,7 @@ import { skipToken } from '@reduxjs/toolkit/query'
 import { usePermission } from '@/features/company/usePermission'
 import { useGetCustomerQuery } from '@/features/customers/api/customersApi'
 import { useGetProductQuery } from '@/features/products/api/productsApi'
-import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import { inactiveCustomerNote, inactiveProductNote } from './model/schemas'
 import styles from './InvoiceForm.module.css'
 

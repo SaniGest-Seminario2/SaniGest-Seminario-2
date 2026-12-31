@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { featureFlags } from '@/shared/config/env'
 import { Spinner } from '@/shared/ui'
-import { useSuppliersAccess } from './model/suppliersAccess'
+import { useSuppliersAccess } from '@/features/access/suppliersAccess'
 
 /**
  * Supplier routes: behind VITE_FEATURE_SUPPLIERS (off, it answers "Página no encontrada") and the permission the

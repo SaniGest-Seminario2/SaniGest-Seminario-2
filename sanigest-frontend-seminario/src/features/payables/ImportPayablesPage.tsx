@@ -6,7 +6,7 @@ import { NoAccessPage } from '@/shared/components/StatusPages'
 import { translator } from '@/shared/i18n'
 import { useImportOpeningPayablesMutation } from './api/payablesApi'
 import { payableImport } from './model/importSpec'
-import { usePayablesAccess } from './model/payablesAccess'
+import { usePayablesAccess } from '@/features/access/payablesAccess'
 import { PayablesGuard } from './PayablesGuard'
 
 const t = translator('payables')

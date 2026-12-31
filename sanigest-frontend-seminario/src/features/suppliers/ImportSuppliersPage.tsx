@@ -3,7 +3,7 @@ import { ImportPage } from '@/features/data-import/ImportPage'
 import { translator } from '@/shared/i18n'
 import { useImportSuppliersMutation } from './api/suppliersApi'
 import { supplierImport } from './model/importSpec'
-import { useSuppliersAccess } from './model/suppliersAccess'
+import { useSuppliersAccess } from '@/features/access/suppliersAccess'
 import { SuppliersGuard } from './SuppliersGuard'
 
 const t = translator('suppliers')

@@ -18,7 +18,7 @@ import { Actions, Alert, Badge, Button, DetailList, Icon, LinkButton, Modal, Spi
 import {
   useAttachSupportMutation, useDownloadSupportMutation, useGetMovementQuery, useVoidMovementMutation,
 } from './api/movementsApi'
-import { useMovementsAccess } from './model/movementsAccess'
+import { useMovementsAccess } from '@/features/access/movementsAccess'
 import { fileSize, methodLabel, signedAmount } from './model/format'
 import { supportProblem, VOID_REASON_MAX, voidSchema } from './model/schemas'
 import { categoryLabel, conceptLabel } from './model/labels'

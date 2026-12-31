@@ -1,6 +1,7 @@
 import { translator } from '@/shared/i18n'
 import { toCents } from '@/shared/lib/decimal'
-import type { CostType, ExpenseCategory, PurchaseType } from './types'
+import type { CostType, ExpenseCategory } from './types'
+import type { PurchaseType } from '@/shared/types/documents'
 
 const t = translator('purchases')
 

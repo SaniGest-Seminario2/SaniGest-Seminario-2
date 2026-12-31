@@ -1,6 +1,6 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { useState, type ReactNode } from 'react'
-import { useCustomersAccess } from '@/features/customers/model/customersAccess'
+import { useCustomersAccess } from '@/features/access/customersAccess'
 import { getErrorMessage } from '@/shared/api'
 import { translator } from '@/shared/i18n'
 import { usePrintTranslator } from '@/shared/i18n/usePrintTranslator'

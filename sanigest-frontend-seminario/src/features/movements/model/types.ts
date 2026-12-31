@@ -18,8 +18,6 @@ export type MovementType = (typeof MOVEMENT_TYPES)[number]
 export const MOVEMENT_ORIGINS = ['COLLECTION', 'CASH_SALE', 'SUPPLIER_PAYMENT', 'CASH_PURCHASE', 'CREDIT_NOTE_REFUND', 'SUPPLIER_NOTE',
   'MANUAL'] as const
 export type MovementOrigin = (typeof MOVEMENT_ORIGINS)[number]
-export const MONEY_ACCOUNT_TYPES = ['CASH', 'BANK', 'CARD'] as const
-export type MoneyAccountType = (typeof MONEY_ACCOUNT_TYPES)[number]
 
 export const TYPE_LABELS: Readonly<Record<MovementType, string>> = {
   INCOME: t('type_INCOME'), EXPENSE: t('type_EXPENSE'), INTERNAL_TRANSFER: t('type_INTERNAL_TRANSFER'),
@@ -33,18 +31,6 @@ export const ORIGIN_LABELS: Readonly<Record<MovementOrigin, string>> = {
 export const METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
   CASH: t('method_CASH'), TRANSFER: t('method_TRANSFER'), CARD: t('method_CARD'), CHECK: t('method_CHECK'),
 }
-export const ACCOUNT_TYPE_LABELS: Readonly<Record<MoneyAccountType, string>> = {
-  CASH: t('account_CASH'), BANK: t('account_BANK'), CARD: t('account_CARD'),
-}
-
-/** The company's money account. It is not deleted: an inactive one accepts no new movements. */
-export type MoneyAccount = Schemas['MoneyAccountBody']
-/** What the account had at the start of that day. */
-export type StartingBalance = { amount: string; date: string }
-/** Account with its balances in the queried period. They can be negative. */
-export type AccountBalance = Schemas['AccountBalanceBody']
-/** Account cited by a movement, with its current name. */
-export type MoneyAccountRef = Schemas['MoneyAccountBody.Ref']
 
 /** Money that actually came in or went out. It is not edited; a manual one can be voided. Money: string with 2 decimals, always positive. */
 export type MovementRow = Schemas['MovementBody']

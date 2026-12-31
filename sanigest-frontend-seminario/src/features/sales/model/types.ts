@@ -1,4 +1,4 @@
-import type { PaymentCondition, PaymentStatus, ReceiptType } from '@/features/invoices/model/types'
+import type { PaymentCondition, PaymentStatus, ReceiptType } from '@/shared/types/documents'
 import type { Schemas } from '@/shared/api'
 
 /**
@@ -7,7 +7,7 @@ import type { Schemas } from '@/shared/api'
  */
 
 export type { PaymentCondition, PaymentStatus, ReceiptType }
-export { PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, PAYMENT_STATUS_LABELS, PAYMENT_STATUSES } from '@/features/invoices/model/types'
+export { PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, PAYMENT_STATUS_LABELS, PAYMENT_STATUSES } from '@/shared/types/documents'
 
 export const SALES_SORTS = ['-issueDate', 'issueDate', '-total'] as const
 export type SalesSort = (typeof SALES_SORTS)[number]

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { LOCATION_MAX } from '@/features/products/model/schemas'
-import { useQuantityDecimals } from '@/features/products/model/useQuantityDecimals'
+import { useQuantityDecimals } from '@/features/company-settings/model/useQuantityDecimals'
 import { getErrorMessage, isApiError } from '@/shared/api'
 import { decimalsMessage } from '@/shared/forms/decimalFields'
 import { translator } from '@/shared/i18n'

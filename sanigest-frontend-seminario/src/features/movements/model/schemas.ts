@@ -9,9 +9,10 @@ import { translator } from '@/shared/i18n'
 import { toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import {
-  MANUAL_CATEGORIES, MONEY_ACCOUNT_TYPES, MOVEMENT_CATEGORIES, MOVEMENT_TYPES, PAYMENT_METHODS, SUPPORT_MAX_BYTES, SUPPORT_TYPES,
-  type CreateMovementRequest, type MovementCategory, type MovementType, type PaymentMethod,
+  MANUAL_CATEGORIES, MOVEMENT_CATEGORIES, MOVEMENT_TYPES, PAYMENT_METHODS, SUPPORT_MAX_BYTES, SUPPORT_TYPES, type CreateMovementRequest,
+  type MovementCategory, type MovementType, type PaymentMethod,
 } from './types'
+import { MONEY_ACCOUNT_TYPES } from '@/features/money-accounts/model/types'
 
 const t = translator('movements')
 

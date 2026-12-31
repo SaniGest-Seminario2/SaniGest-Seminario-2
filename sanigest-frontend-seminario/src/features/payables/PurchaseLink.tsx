@@ -1,12 +1,12 @@
 import { Link } from 'react-router'
 import { usePermission } from '@/features/company/usePermission'
-import type { PurchaseType } from '@/features/purchases/model/types'
+import type { PurchaseType } from '@/shared/types/documents'
 import styles from '@/features/shared-ledger/Ledger.module.css'
 import { featureFlags } from '@/shared/config/env'
 import { translator } from '@/shared/i18n'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Button, LinkButton } from '@/shared/ui'
-import { readPermissionOf } from './model/payablesAccess'
+import { readPermissionOf } from '@/features/access/payablesAccess'
 import { MOCK_LINK_HINT, NO_PURCHASES_ACCESS } from './model/texts'
 
 const t = translator('payables')

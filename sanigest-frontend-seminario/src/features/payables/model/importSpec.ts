@@ -1,6 +1,7 @@
 import { columnTexts, optionNames, optionsOf, type ImportColumn } from '@/features/data-import/model/columns'
 import type { ImportSpec } from '@/features/data-import/model/importer'
-import { PURCHASE_TYPE_LABELS, type PurchaseType } from '@/features/purchases/model/types'
+import { PURCHASE_TYPE_LABELS } from '@/features/purchases/model/types'
+import type { PurchaseType } from '@/shared/types/documents'
 import { OPENING_COLUMNS, openingKey, partyOf, readOpening } from '@/features/shared-ledger/model/openingBalance'
 import { translator } from '@/shared/i18n'
 import type { OpeningPayable } from './types'

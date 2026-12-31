@@ -1,6 +1,7 @@
 /** catalog-service's contract, in docs/api/products.md: if something changes, update both in the same PR. */
 import type { Schemas } from '@/shared/api'
 import { translator } from '@/shared/i18n'
+import { TAX_RATES, type TaxRate } from '@/shared/types/documents'
 
 const t = translator('products')
 const common = translator('common')
@@ -9,8 +10,6 @@ const doc = translator('documents')
 export type ProductType = ProductDetail['type']
 export type StockStatus = NonNullable<ProductDetail['stockStatus']>
 export type ProductStatus = ProductDetail['status']
-/** ITBIS in %: the rates the DGII accepts. */
-export type TaxRate = ProductDetail['taxRate']
 /** "Exento" option of the ITBIS dropdowns: it travels as rate `0.00` plus the exempt mark. */
 export const EXEMPT = 'EXEMPT'
 export type TaxOption = TaxRate | typeof EXEMPT
@@ -70,30 +69,6 @@ export type ProductDetail = Schemas['ProductDetailBody']
 /** Row of `GET /companies/{companyId}/products`. */
 export type ProductListItem = Schemas['ProductListItemBody']
 
-/** `OPENING`: stock the product already had when the history was activated. */
-export type StockMovementKind = StockMovement['kind']
-
-/** Row of `GET /products/{id}/stock-movements`, from most recent to oldest. */
-export type StockMovement = Schemas['StockMovementBody']
-
-export const STOCK_MOVEMENT_LABELS: Readonly<Record<StockMovementKind, string>> = {
-  INITIAL: t('movement_INITIAL'), OPENING: t('movement_OPENING'), PURCHASE: t('movement_PURCHASE'),
-  SALE: t('movement_SALE'), CUSTOMER_RETURN: t('movement_CUSTOMER_RETURN'), SUPPLIER_RETURN: t('movement_SUPPLIER_RETURN'),
-  ADJUSTMENT: t('movement_ADJUSTMENT'), REVALUATION: t('movement_REVALUATION'),
-  TRANSFER_OUT: t('movement_TRANSFER_OUT'), TRANSFER_IN: t('movement_TRANSFER_IN'),
-}
-
-export const STOCK_MOVEMENT_KINDS = Object.keys(STOCK_MOVEMENT_LABELS) as readonly StockMovementKind[]
-
-export type KardexEntry = Schemas['KardexEntryBody']
-/** Page of `GET /products/{id}/kardex`, from oldest to most recent. */
-export type KardexPage = Schemas['KardexPageBody']
-export type KardexParams = { companyId: number; id: string; from?: string; to?: string; warehouseId?: string; kind?: StockMovementKind }
-
-export type RevalueStockRequest = { productId: string; unitCost: string; reason: string }
-export type StockRevaluation = Schemas['StockRevaluationBody']
-export const REVALUATION_REASON_MAX = 500
-
 export type ProductSummary = Schemas['ProductSummaryBody']
 
 export type ProductListParams = {
@@ -115,7 +90,6 @@ export const TRACKINGS = ['NONE', 'LOT', 'SERIAL'] as const satisfies readonly P
 export const PRODUCT_TYPES = ['PRODUCT', 'SERVICE'] as const satisfies readonly ProductType[]
 export const STOCK_STATUSES = ['AVAILABLE', 'AT_MINIMUM', 'LOW', 'OUT_OF_STOCK'] as const satisfies readonly StockStatus[]
 export const PRODUCT_STATUSES = ['ACTIVE', 'INACTIVE'] as const satisfies readonly ProductStatus[]
-export const TAX_RATES = ['18.00', '16.00', '0.00'] as const satisfies readonly TaxRate[]
 export const TAX_OPTIONS = [...TAX_RATES, EXEMPT] as const satisfies readonly TaxOption[]
 
 export const TRACKING_LABELS: Readonly<Record<ProductDetail['tracking'], string>> = { NONE: t('tracking_NONE'), LOT: t('tracking_LOT'), SERIAL: t('tracking_SERIAL') }

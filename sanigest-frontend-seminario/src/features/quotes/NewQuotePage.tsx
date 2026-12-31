@@ -13,7 +13,7 @@ import { LEAVE_CONFIRMED } from '@/shared/lib/unsavedChanges'
 import { Alert, Button, LinkButton, PageHeader } from '@/shared/ui'
 import { useCreateQuoteMutation } from './api/quotesApi'
 import { QUOTE_FORM_FIELDS, toQuoteRequest, type QuoteFormOutput, type QuoteFormValues } from './model/form'
-import { quotePath, QUOTES_PATH } from './model/types'
+import { quotePath, QUOTES_PATH } from '@/features/invoices/model/paths'
 import { QuoteForm } from './QuoteForm'
 import { QUOTES_TITLE } from './model/texts'
 

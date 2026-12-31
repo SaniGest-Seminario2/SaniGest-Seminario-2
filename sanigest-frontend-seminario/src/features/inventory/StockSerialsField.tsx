@@ -1,6 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useGetProductQuery } from '@/features/products/api/productsApi'
-import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import { translator } from '@/shared/i18n'
 import { LOTS_TO_CHOOSE, useGetStockSerialsQuery } from './api/inventoryApi'
 import { SerialsField, type SerialsFieldProps } from './SerialsField'

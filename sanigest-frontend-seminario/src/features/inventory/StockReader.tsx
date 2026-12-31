@@ -1,7 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useEffect } from 'react'
 import { useGetProductQuery } from '@/features/products/api/productsApi'
-import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import { addQuantities } from '@/shared/lib/quantity'
 import { useGetStockLevelsQuery } from './api/inventoryApi'
 

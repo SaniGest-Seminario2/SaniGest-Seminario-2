@@ -5,7 +5,7 @@ import { FormNotice } from '@/shared/components/FormNotice'
 import { Indicators } from '@/shared/components/Indicators'
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog'
 import { useSingleSubmit } from '@/shared/hooks/useSingleSubmit'
-import { WarehouseField } from '@/features/inventory/WarehouseField'
+import { WarehouseField } from '@/features/warehouses/WarehouseField'
 import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
@@ -19,8 +19,8 @@ import {
   categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_STATUSES, PRODUCT_TYPE_LABELS, PRODUCT_TYPES,
   PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, TAX_OPTIONS, taxRateOf, TRACKING_LABELS, TRACKINGS, unitsOf, type ProductDetail, type ProductType,
 } from './model/types'
-import { useQuantityDecimals } from './model/useQuantityDecimals'
-import { SupplierPicker } from './SupplierPicker'
+import { useQuantityDecimals } from '@/features/company-settings/model/useQuantityDecimals'
+import { SupplierPicker } from '@/features/suppliers/SupplierPicker'
 import styles from './ProductForm.module.css'
 
 const t = translator('products')

@@ -1,12 +1,12 @@
 import { useParams } from 'react-router'
 import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
-import { useProductsAccess } from '@/features/products/model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import { ProductsGuard } from '@/features/products/ProductsGuard'
-import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
+import { usePurchasesAccess } from '@/features/access/purchasesAccess'
 import { RecordNotFound, RecordStatus } from '@/shared/components/RecordStatus'
 import { translator } from '@/shared/i18n'
 import { Alert, BackLink, LinkButton, PageHeader } from '@/shared/ui'
-import { useWarehouses, warehouseName } from './model/useWarehouses'
+import { useWarehouses, warehouseName } from '@/features/warehouses/model/useWarehouses'
 import { StockLevelsList } from './StockLevelsPage'
 
 const t = translator('inventory')

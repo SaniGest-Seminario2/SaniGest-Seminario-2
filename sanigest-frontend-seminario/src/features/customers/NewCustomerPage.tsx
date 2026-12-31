@@ -10,7 +10,7 @@ import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/shared/ui'
 import { useCreateCustomerMutation } from './api/customersApi'
 import { CustomerForm } from './CustomerForm'
-import { useCustomersAccess } from './model/customersAccess'
+import { useCustomersAccess } from '@/features/access/customersAccess'
 import { toCreateCustomerRequest } from './model/mappers'
 import { CUSTOMER_FORM_DEFAULTS, CUSTOMER_FORM_FIELDS, type CustomerFormInput, type CustomerFormOutput } from './model/schemas'
 import {

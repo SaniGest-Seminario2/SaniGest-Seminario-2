@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { featureFlags } from '@/shared/config/env'
 import { Spinner } from '@/shared/ui'
-import { useProductsAccess } from './model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 
 /**
  * Products and services routes: behind VITE_FEATURE_PRODUCTS (off, it answers "Página no encontrada") and the

@@ -51,3 +51,6 @@ export const STATUS_LABELS: Readonly<Record<SubscriptionStatus, string>> = {
 /** It is not fixed by paying: SaniGest reactivates it. */
 export const suspendedText = ({ suspensionReason }: Pick<SubscriptionBody, 'suspensionReason'>) =>
   `${suspensionReason ? `${t('suspendedReason', { reason: suspensionReason.replace(/\.$/, '') })} ` : ''}${t('suspendedText')}`
+
+/** Invoices issued this month and the ones the plan includes. */
+export type InvoiceUsage = Schemas['InvoiceUsageBody']

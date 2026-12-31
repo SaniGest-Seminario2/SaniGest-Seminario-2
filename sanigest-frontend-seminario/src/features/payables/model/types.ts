@@ -1,4 +1,4 @@
-import type { PurchaseType } from '@/features/purchases/model/types'
+import type { PurchaseType } from '@/shared/types/documents'
 import type { AgingBucket, LedgerPayment, LedgerPaymentFields, LedgerSort, LedgerStatusFilter, PaymentStatus } from '@/features/shared-ledger/model/types'
 
 import type { Schemas } from '@/shared/api'

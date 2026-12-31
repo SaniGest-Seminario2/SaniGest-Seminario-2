@@ -1,7 +1,7 @@
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatMoney } from '@/shared/lib/money'
 import { relativeTime } from './sessionTime'
-import type { CashSession } from './types'
+import type { CashSession } from '@/features/cash-session/api/currentSessionApi'
 import { locale, translator } from '@/shared/i18n'
 
 const t = translator('cash')

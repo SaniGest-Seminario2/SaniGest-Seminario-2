@@ -21,7 +21,7 @@ import {
   type SalesIt1, type Section,
 } from './model/it1'
 import { addMonths, monthLabel } from './model/monthClosing'
-import { useReportsAccess } from './model/reportsAccess'
+import { useReportsAccess } from '@/features/access/reportsAccess'
 import { useReportMonth } from './model/useReportMonth'
 import styles from './Reports.module.css'
 import { MonthPicker, TaxReportResult } from './TaxReport'

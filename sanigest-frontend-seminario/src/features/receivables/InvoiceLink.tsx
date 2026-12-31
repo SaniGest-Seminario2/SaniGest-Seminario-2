@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
+import { useInvoicesAccess } from '@/features/access/invoicesAccess'
 import { featureFlags } from '@/shared/config/env'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import styles from '@/features/shared-ledger/Ledger.module.css'

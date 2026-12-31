@@ -1,0 +1,12 @@
+.supplier {
+  display: grid;
+  align-content: start;
+}
+.supplierStatus {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+.supplierStatus:empty {
+  display: none;
+}

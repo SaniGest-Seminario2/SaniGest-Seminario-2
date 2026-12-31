@@ -1,8 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useLocation } from 'react-router'
 import { useActiveCompanyId } from '@/features/company/useActiveCompanyId'
-import { QUOTES_PATH } from '@/features/quotes/model/types'
-import { RECURRING_PATH } from '@/features/recurring-invoices/model/types'
+import { QUOTES_PATH, RECURRING_PATH } from './model/paths'
 import { getErrorMessage } from '@/shared/api'
 import { Indicators } from '@/shared/components/Indicators'
 import { ListPanel } from '@/shared/components/ListPanel'
@@ -19,11 +18,9 @@ import { ElectronicStatusBadge } from './ElectronicStatusBadge'
 import { InvoicesGuard } from './InvoicesGuard'
 import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import { isAnnulled } from './model/creditNotes'
-import { useInvoicesAccess } from './model/invoicesAccess'
-import {
-  PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, STATUS_FILTER_LABELS, STATUS_FILTERS,
-  type InvoicesTotals, type InvoiceStatusFilter, type InvoiceSummary, type PaymentCondition,
-} from './model/types'
+import { useInvoicesAccess } from '@/features/access/invoicesAccess'
+import { PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, type PaymentCondition } from '@/shared/types/documents'
+import { STATUS_FILTER_LABELS, STATUS_FILTERS, type InvoicesTotals, type InvoiceStatusFilter, type InvoiceSummary } from './model/types'
 import styles from './InvoicesListPage.module.css'
 import { INVOICES_TITLE, INVOICES_DESCRIPTION, MOCK_BADGE, EMPTY, RANGE_ERROR, SEARCH_PLACEHOLDER, DRAFTS_DONT_COUNT } from './model/texts'
 

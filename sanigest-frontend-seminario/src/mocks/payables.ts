@@ -5,7 +5,7 @@ import type {
   CreateSupplierPaymentRequest, CreateSupplierPaymentResponse, OpeningPayable, PayableDetail, PayableSummary, PayablesTotals, PaymentStatus,
   PurchaseType, SupplierPayment, Withholdable,
 } from '@/features/payables/model/types'
-import { PURCHASE_TYPES } from '@/features/purchases/model/types'
+import { PURCHASE_TYPES } from '@/shared/types/documents'
 import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/features/shared-ledger/model/aging'
 import { OPENING_BALANCE } from '@/features/shared-ledger/model/openingBalance'
 import { AGING_BUCKETS, PAYMENT_METHODS, SORTS, STATUS_FILTERS, type PaymentMethod } from '@/features/shared-ledger/model/types'

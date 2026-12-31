@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NoAccessPage, NotFoundPage } from '@/shared/components/StatusPages'
 import { featureFlags } from '@/shared/config/env'
 import { Spinner } from '@/shared/ui'
-import { usePayablesAccess } from './model/payablesAccess'
+import { usePayablesAccess } from '@/features/access/payablesAccess'
 
 /**
  * Accounts payable routes: behind VITE_FEATURE_PAYABLES (off, it answers "Página no encontrada") and

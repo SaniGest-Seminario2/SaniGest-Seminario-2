@@ -10,7 +10,8 @@ import { optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/hooks/useListQueryParams'
 import { translator } from '@/shared/i18n'
 import { calculateLineAmounts, taxableOf, toCents } from '@/shared/lib/decimal'
-import { INCOME_TYPES, PAYMENT_CONDITIONS, RECEIPT_TYPES, type IncomeType, type PaymentCondition, type ReceiptType } from './types'
+import { INCOME_TYPES, type IncomeType } from './types'
+import { PAYMENT_CONDITIONS, RECEIPT_TYPES, type PaymentCondition, type ReceiptType } from '@/shared/types/documents'
 
 const t = translator('invoices')
 const doc = translator('documents')

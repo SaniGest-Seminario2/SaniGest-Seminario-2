@@ -19,7 +19,7 @@ import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import type { PurchaseDetail } from '@/features/purchases/model/types'
 import type { ProductDetail } from '@/features/products/model/types'
-import type { Warehouse } from './api/inventoryApi'
+import type { Warehouse } from '@/features/warehouses/api/warehousesApi'
 import type { StockTransfer } from './api/transfersApi'
 import { expiresUntil, expiryStatus, lotWithDate } from './model/lots'
 

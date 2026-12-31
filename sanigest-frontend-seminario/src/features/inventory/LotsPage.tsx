@@ -12,7 +12,7 @@ import { useGetStockLotsQuery, type StockLot } from './api/inventoryApi'
 import { warehouseColumn } from './model/columns'
 import { lotColumn, lotStockColumns } from './model/lotColumns'
 import { EXPIRY_FILTERS, expiresUntil, expiryFilterLabel, type ExpiryFilter } from './model/lots'
-import { useWarehouses, warehouseName } from './model/useWarehouses'
+import { useWarehouses, warehouseName } from '@/features/warehouses/model/useWarehouses'
 
 const t = translator('inventory')
 const common = translator('common')

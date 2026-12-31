@@ -12,7 +12,7 @@ import { formatQuantity } from '@/shared/lib/quantity'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Badge, LinkButton, PageHeader, type Column } from '@/shared/ui'
 import { useGetProductsQuery, useGetProductsSummaryQuery } from './api/productsApi'
-import { useProductsAccess } from './model/productsAccess'
+import { useProductsAccess } from '@/features/access/productsAccess'
 import {
   PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_TYPES, STOCK_STATUS_LABELS, STOCK_STATUSES,
   type ProductListItem, type ProductType, type StockStatus,

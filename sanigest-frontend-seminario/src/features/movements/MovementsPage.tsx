@@ -15,14 +15,15 @@ import { formatBusinessDate } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Badge, Button, PageHeader, type Column } from '@/shared/ui'
 import { AccountsModal } from './AccountsModal'
-import { useExportMovementsMutation, useGetAccountBalancesQuery, useGetMovementsQuery } from './api/movementsApi'
+import { useExportMovementsMutation, useGetMovementsQuery } from './api/movementsApi'
+import { useGetAccountBalancesQuery } from '@/features/money-accounts/api/moneyAccountsApi'
 import { MovementDetailModal } from './MovementDetailModal'
 import { MOVEMENTS_TITLE, MOVEMENTS_DESCRIPTION, NEW_LABEL, ACCOUNTS_LABEL, SEARCH_PLACEHOLDER, EMPTY, NO_BALANCE, MOCK_BADGE, EXPORT_LABEL, RANGE_ERROR, FLOW_TITLE } from './model/texts'
 import { MovementsCharts } from './MovementsCharts'
 import { MovementsGuard } from './MovementsGuard'
 import { categoryLabel, conceptLabel } from './model/labels'
 import { balanceNotes, methodLabel, registeredToast, signedAmount, VOIDED } from './model/format'
-import { useMovementsAccess } from './model/movementsAccess'
+import { useMovementsAccess } from '@/features/access/movementsAccess'
 import {
   METHOD_LABELS, MOVEMENT_CATEGORIES, MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, TYPE_LABELS,
   type MovementCategory, type MovementListParams, type MovementOrigin, type MovementRow, type MovementType, type PaymentMethod,

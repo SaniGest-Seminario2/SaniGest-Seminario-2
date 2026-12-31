@@ -8,6 +8,9 @@ export const FILE_TIMEOUT_MS = 60_000
 export const withValue = (params: object) =>
   Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0))
 
+/** Without the empty ones. Unlike `withValue`, a 0 is sent: it may be a version or a limit. */
+export const filled = (values: object) => Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined && v !== ''))
+
 /** A file arrives as is; it is wrapped as an `ApiResponse` so as to share the handling of errors, which are. */
 export const fileRequest = (url: string, params: Record<string, unknown> = {}) => ({
   url, params, timeout: FILE_TIMEOUT_MS,

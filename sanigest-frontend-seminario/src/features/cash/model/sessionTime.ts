@@ -1,6 +1,7 @@
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { formatDate, formatDateTime } from '@/shared/lib/formatDate'
-import { SESSION_STATUS_LABELS, type CashSession } from './types'
+import { SESSION_STATUS_LABELS } from './types'
+import type { CashSession } from '@/features/cash-session/api/currentSessionApi'
 import { translator } from '@/shared/i18n'
 
 const t = translator('cash')

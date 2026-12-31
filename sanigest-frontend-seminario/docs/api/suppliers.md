@@ -16,7 +16,7 @@ company-service por gRPC, documento normalizado (solo dígitos) y correos compar
 | `POST` | `/companies/{companyId}/suppliers/import` | 200 → `{newCount, existingRows}`; ver `docs/supplier-api.md` del backend | `SUPPLIERS_CREATE` |
 
 - **Permiso**: `SUPPLIERS_CREATE` (OWNER, ADMIN y PURCHASING_MANAGER en `CompanyRolePermissions`). El frontend lo
-  consulta en `src/features/suppliers/model/suppliersAccess.ts` para mostrar la ruta y el menú.
+  consulta en `src/features/access/suppliersAccess.ts` para mostrar la ruta y el menú.
 - El alta **no es idempotente** y el frontend no la reintenta: tras un 504, repetirla puede devolver 409.
 - El actor (`createdBy`) sale del JWT, nunca del cuerpo.
 
