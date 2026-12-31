@@ -50,7 +50,7 @@ class StockReservationServiceIntegrationTest {
     @BeforeEach
     void setUp() {
         jdbc.update("TRUNCATE warehouses, stock_levels, stock_adjustments, stock_adjustment_lines, products, product_sku_counters, processed_stock_movements, stock_movements,"
-            + " stock_reservations");
+            + " stock_reservations CASCADE");
         ink = products.create(tracked(10, "Tinta", "TIN-1", "3", "1"), ACTOR).getId();
     }
 

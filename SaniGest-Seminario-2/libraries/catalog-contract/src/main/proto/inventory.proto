@@ -50,6 +50,26 @@ service InventoryService {
   // PRODUCTS_COST_READ. Idempotent by idempotency_key. INVALID_ARGUMENT in unitCost if there are no units or it changes
   // nothing.
   rpc RevalueStock(RevalueStockRequest) returns (StockRevaluationResponse);
+  // Transfers between warehouses, from most recent to oldest and without their lines. Requires INVENTORY_READ.
+  rpc ListStockTransfers(ListStockTransfersRequest) returns (ListStockTransfersResponse);
+  // Requires INVENTORY_READ. NOT_FOUND if it is not the company's.
+  rpc GetStockTransfer(GetStockTransferRequest) returns (StockTransfer);
+  // The writes require INVENTORY_MANAGE. Those with idempotency_key can be repeated: they return the transfer as it is now.
+  // Those with version return ALREADY_EXISTS if it is not the current one, and INVALID_ARGUMENT in status if the transfer is
+  // no longer in a state that allows it.
+  //
+  // A draft. It does not touch the stock.
+  rpc CreateStockTransfer(CreateStockTransferRequest) returns (StockTransfer);
+  // Replaces all the fields of a draft.
+  rpc UpdateStockTransfer(UpdateStockTransferRequest) returns (StockTransfer);
+  // Takes the goods out of the source: they are in transit. INVALID_ARGUMENT in lines[i].quantity if they are not available.
+  rpc SendStockTransfer(StockTransferActionRequest) returns (StockTransfer);
+  // Puts what arrived in the destination. When everything has arrived, the transfer is finished.
+  rpc ReceiveStockTransfer(ReceiveStockTransferRequest) returns (StockTransfer);
+  // Finishes it with something missing, which is taken out of the stock with an adjustment for LOSS in the source.
+  rpc CloseStockTransfer(CloseStockTransferRequest) returns (StockTransfer);
+  // Only a draft.
+  rpc CancelStockTransfer(StockTransferActionRequest) returns (StockTransfer);
 }
 
 message ListStockMovementsRequest {
@@ -69,6 +89,8 @@ enum StockMovementKind {
   STOCK_MOVEMENT_KIND_CUSTOMER_RETURN = 6;    // Returned to stock by a credit note; the document is its invoice
   STOCK_MOVEMENT_KIND_SUPPLIER_RETURN = 7;    // Returned with a supplier's note; the document is its purchase
   STOCK_MOVEMENT_KIND_REVALUATION = 8;        // Only the value changes, not the units
+  STOCK_MOVEMENT_KIND_TRANSFER_OUT = 9;       // Sent to another warehouse; the company still has the units, in transit
+  STOCK_MOVEMENT_KIND_TRANSFER_IN = 10;       // Arrived from another warehouse
 }
 
 enum StockAdjustmentReason {
@@ -302,4 +324,97 @@ message StockRevaluationResponse {
   string previous_value = 6;
   string value = 7;
   google.protobuf.Timestamp created_at = 8;
+}
+
+enum StockTransferStatus {
+  STOCK_TRANSFER_STATUS_UNSPECIFIED = 0;      // In a filter, all of them
+  STOCK_TRANSFER_STATUS_DRAFT = 1;
+  STOCK_TRANSFER_STATUS_IN_TRANSIT = 2;       // Sent, and not everything has arrived
+  STOCK_TRANSFER_STATUS_RECEIVED = 3;         // Everything arrived, or it was closed with something missing
+  STOCK_TRANSFER_STATUS_CANCELLED = 4;        // Never sent
+}
+
+message StockTransfer {
+  string id = 1;                              // UUID
+  string number = 2;                          // TRA-000001
+  string from_warehouse_id = 3;
+  string to_warehouse_id = 4;
+  StockTransferStatus status = 5;
+  string notes = 6;
+  string close_reason = 7;                    // Why something is missing; empty if everything arrived
+  string adjustment_number = 8;               // AJU-000001: what took out what is missing; empty as close_reason
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp sent_at = 10;     // Absent until it is sent
+  google.protobuf.Timestamp received_at = 11; // Absent until it is finished
+  int64 version = 12;
+  int32 line_count = 13;
+  repeated StockTransferLine lines = 14;      // Empty in the list
+}
+
+message StockTransferLine {
+  string product_id = 1;
+  string product_name = 2;
+  string sku = 3;
+  ProductUnit unit = 4;
+  string quantity = 5;                        // Sent, or to be sent
+  string received = 6;                        // What has arrived so far
+}
+
+message ListStockTransfersRequest {
+  int64 company_id = 1;
+  StockTransferStatus status = 2;
+  int32 page = 3;                             // 0-based
+  int32 size = 4;                             // 0 = 20; maximum 100
+}
+
+message ListStockTransfersResponse {
+  repeated StockTransfer transfers = 1;
+  PageInfo page = 2;
+}
+
+message GetStockTransferRequest {
+  int64 company_id = 1;
+  string transfer_id = 2;
+}
+
+message StockTransferDraft {
+  string from_warehouse_id = 1;               // Active, like the destination
+  string to_warehouse_id = 2;                 // Another one
+  string notes = 3;                           // Max. 500
+  repeated StockTransferQuantity lines = 4;   // 1 to 200, without repeated products
+}
+
+message StockTransferQuantity {
+  string product_id = 1;                      // UUID of a product that tracks stock
+  string quantity = 2;                        // > 0, up to 4 decimals
+}
+
+message CreateStockTransferRequest {
+  int64 company_id = 1;
+  string idempotency_key = 2;                 // UUID
+  StockTransferDraft draft = 3;
+}
+
+message UpdateStockTransferRequest {
+  int64 company_id = 1;
+  string transfer_id = 2;
+  int64 version = 3;
+  StockTransferDraft draft = 4;
+}
+
+message StockTransferActionRequest {
+  int64 company_id = 1;
+  string transfer_id = 2;
+  string idempotency_key = 3;                 // UUID
+  int64 version = 4;
+}
+
+message ReceiveStockTransferRequest {
+  StockTransferActionRequest action = 1;
+  repeated StockTransferQuantity lines = 2;   // What arrived now, at most what was pending
+}
+
+message CloseStockTransferRequest {
+  StockTransferActionRequest action = 1;
+  string reason = 2;                          // Required, max. 500
 }

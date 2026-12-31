@@ -30,6 +30,9 @@ public class KardexReader {
         WHERE m.company_id = :companyId AND m.product_id = :productId
             AND (CAST(:warehouseId AS uuid) IS NULL OR m.warehouse_id = :warehouseId)
         """;
+    /** Between warehouses the company neither gains nor loses units. */
+    private static final String UNITS = "CASE WHEN CAST(:warehouseId AS uuid) IS NULL AND kind IN ('TRANSFER_OUT', 'TRANSFER_IN')"
+        + " THEN 0 ELSE quantity END";
     private static final String LISTED = "document_date BETWEEN :from AND :to AND (CAST(:kind AS varchar) IS NULL OR kind = :kind)";
 
     /** @param listed rows of the filter */
@@ -43,9 +46,9 @@ public class KardexReader {
 
     public Totals totals(KardexQuery query) {
         return filter(jdbc.sql("SELECT count(*) FILTER (WHERE " + LISTED + ") AS listed,"
-                + " COALESCE(sum(quantity) FILTER (WHERE document_date < :from), 0) AS opening,"
+                + " COALESCE(sum(" + UNITS + ") FILTER (WHERE document_date < :from), 0) AS opening,"
                 + " COALESCE(sum(value) FILTER (WHERE document_date < :from), 0.00) AS opening_value,"
-                + " COALESCE(sum(quantity) FILTER (WHERE document_date <= :to), 0) AS closing,"
+                + " COALESCE(sum(" + UNITS + ") FILTER (WHERE document_date <= :to), 0) AS closing,"
                 + " COALESCE(sum(value) FILTER (WHERE document_date <= :to), 0.00) AS closing_value " + MOVEMENTS), query)
             .query((rs, row) -> new Totals(rs.getLong("listed"), balance(query, rs, "opening", "opening_value"),
                 balance(query, rs, "closing", "closing_value")))
@@ -53,7 +56,7 @@ public class KardexReader {
     }
 
     public List<Kardex.Entry> entries(KardexQuery query, int limit, long offset) {
-        return filter(jdbc.sql("WITH movements AS (SELECT m.*, sum(quantity) OVER earlier AS balance,"
+        return filter(jdbc.sql("WITH movements AS (SELECT m.*, sum(" + UNITS + ") OVER earlier AS balance,"
                 + " COALESCE(sum(value) OVER earlier, 0.00) AS balance_value " + MOVEMENTS
                 + " WINDOW earlier AS (ORDER BY document_date, id)),"
                 + " listed AS (SELECT * FROM movements WHERE " + LISTED + " ORDER BY document_date, id LIMIT :limit OFFSET :offset)"

@@ -13,22 +13,22 @@ public final class StockChecks {
 
     private StockChecks() {}
 
-    /** Every product that tracks stock has a level and its total is the sum; the others have none. */
+    /** Every product that tracks stock has a level and its total is the sum plus what is in transit; the others have none. */
     public static void assertTotalsMatchLevels(JdbcTemplate jdbc) {
         assertEquals(List.of(), jdbc.queryForList("""
             SELECT p.sku || ': ' || coalesce(p.current_stock::text, 'none') || ' <> ' || coalesce(sum(l.on_hand)::text, 'none')
             FROM products p LEFT JOIN stock_levels l ON l.product_id = p.id AND l.company_id = p.company_id
-            GROUP BY p.id HAVING p.current_stock IS DISTINCT FROM sum(l.on_hand)""", String.class));
+            GROUP BY p.id HAVING p.current_stock IS DISTINCT FROM sum(l.on_hand) + p.in_transit""", String.class));
     }
 
-    /** The movements of each product add up to its units and its value, with no value left if there are no units. */
+    /** The movements of each product add up to the units of its warehouses and its value, with no value left if there are no units. */
     public static void assertHistoryAddsUp(JdbcTemplate jdbc) {
         assertEquals(List.of(), jdbc.queryForList("""
             SELECT concat_ws(' ', p.sku, p.current_stock, p.inventory_value, 'history:', sum(m.quantity), sum(m.value))
             FROM products p LEFT JOIN stock_movements m ON m.product_id = p.id AND m.company_id = p.company_id
             WHERE p.track_inventory
             GROUP BY p.id
-            HAVING p.current_stock <> coalesce(sum(m.quantity), 0) OR p.inventory_value <> coalesce(sum(m.value), 0)
+            HAVING p.current_stock <> coalesce(sum(m.quantity), 0) + p.in_transit OR p.inventory_value <> coalesce(sum(m.value), 0)
                 OR (p.current_stock = 0 AND p.inventory_value <> 0)""", String.class));
     }
 

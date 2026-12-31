@@ -44,7 +44,7 @@ public final class ProductRestMapper {
     public static final String STOCK_STATUSES = "AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK";
     public static final String ADJUSTMENT_REASONS = "COUNT, DAMAGE, LOSS, CORRECTION";
     public static final String MOVEMENT_KINDS = "INITIAL, OPENING, PURCHASE, SALE, CUSTOMER_RETURN, SUPPLIER_RETURN, ADJUSTMENT, "
-        + "REVALUATION";
+        + "REVALUATION, TRANSFER_OUT, TRANSFER_IN";
     public static final String SORTS = "name,asc, createdAt,desc";
 
     private static final String TYPE = "PRODUCT_TYPE_";
@@ -178,6 +178,7 @@ public final class ProductRestMapper {
             emptyToNull(r.getGrossProfit()),
             emptyToNull(r.getGrossMargin()),
             emptyToNull(r.getCurrentStock()),
+            emptyToNull(r.getInTransit()),
             optionalName(r.getStockStatus(), STOCK_STATUS),
             emptyToNull(r.getStockValue()),
             r.getCreatedBy(),
@@ -186,7 +187,7 @@ public final class ProductRestMapper {
             r.getVersion());
     }
 
-    private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type) {
+    static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type) {
         if (value == null || value.isBlank() || value.equals(UNSPECIFIED)
                 || !value.equals(value.toUpperCase(Locale.ROOT))) {
             return null;

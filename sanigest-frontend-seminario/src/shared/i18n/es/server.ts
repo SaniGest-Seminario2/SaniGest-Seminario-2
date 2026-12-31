@@ -239,7 +239,13 @@ export default {
   warehouseNameTaken: 'Ya existe un almacén con ese nombre en la empresa',
   warehouseDefaultRequired: 'Marca otro almacén como principal',
   warehouseDefaultInactive: 'El almacén principal no se puede desactivar',
-  warehouseInUse: 'No se puede desactivar mientras tenga existencias o facturas en proceso',
+  warehouseInUse: 'No se puede desactivar mientras tenga existencias, o facturas o transferencias en proceso',
+  transferSameWarehouse: 'Elige un almacén distinto del de origen',
+  transferNotAvailable: 'Solo hay {{available}} disponibles en el almacén de origen',
+  transferNotDraft: 'La transferencia ya se envió o se canceló',
+  transferNotInTransit: 'La transferencia no está en tránsito',
+  transferNotPending: 'Solo faltan {{pending}} por llegar',
+  transferWithoutProduct: 'El producto no está en la transferencia',
 
   // Purchases and suppliers
   supplierNotFound: 'El proveedor no existe en la empresa',

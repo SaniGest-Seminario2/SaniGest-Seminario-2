@@ -83,6 +83,10 @@ public class Product {
     @Column(name = "current_stock", precision = 16, scale = 4)
     private BigDecimal currentStock;
 
+    /** Part of {@code currentStock} that is between two warehouses. */
+    @Column(name = "in_transit", nullable = false, insertable = false, updatable = false, precision = 16, scale = 4)
+    private BigDecimal inTransit;
+
     /** What the stock is worth. Like the units, it is set on creation and later it changes with the movements. */
     @Column(name = "inventory_value", nullable = false, updatable = false, precision = 30, scale = 2)
     private BigDecimal inventoryValue;
@@ -214,6 +218,8 @@ public class Product {
     public boolean isTaxExempt() { return Boolean.TRUE.equals(taxExempt); }
     public boolean isTrackInventory() { return trackInventory; }
     public BigDecimal getCurrentStock() { return currentStock; }
+    /** Zero in one just created. */
+    public BigDecimal getInTransit() { return inTransit == null ? BigDecimal.ZERO : inTransit; }
     public BigDecimal getInventoryValue() { return inventoryValue; }
     public BigDecimal getMinStock() { return minStock; }
     public BigDecimal getMaxStock() { return maxStock; }

@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Units of each product by warehouse ({@code stock_levels}). It is the only place that changes them, so that
- * {@code products.current_stock} is always their sum.
+ * {@code products.current_stock} is always their sum plus what is in transit between them ({@code products.in_transit}).
  * <p>
  * The product's row is the lock of all its warehouses. Whoever changes several products locks them in id order.
  */
@@ -87,6 +87,31 @@ public class StockLevels {
      */
     public void set(long companyId, UUID productId, UUID warehouseId, BigDecimal onHand, InventoryValue total,
             OffsetDateTime now) {
+        place(companyId, productId, warehouseId, onHand);
+        jdbc.sql("""
+                UPDATE products
+                SET current_stock = (SELECT sum(on_hand) FROM stock_levels WHERE product_id = :productId) + in_transit,
+                    inventory_value = :value, average_cost = :average, updated_at = :now, version = version + 1
+                WHERE id = :productId AND company_id = :companyId
+                """)
+            .param("companyId", companyId).param("productId", productId).param("now", now)
+            .param("value", total.value()).param("average", total.average()).update();
+    }
+
+    /**
+     * Puts in the warehouse, or takes out of it, units that are still the company's: what leaves is in transit until it
+     * arrives. As {@link #set}, after the lock and raising the version.
+     */
+    public void move(long companyId, UUID productId, UUID warehouseId, BigDecimal onHand, BigDecimal units, OffsetDateTime now) {
+        place(companyId, productId, warehouseId, onHand.add(units));
+        jdbc.sql("""
+                UPDATE products SET in_transit = in_transit - :units, updated_at = :now, version = version + 1
+                WHERE id = :productId AND company_id = :companyId
+                """)
+            .param("companyId", companyId).param("productId", productId).param("units", units).param("now", now).update();
+    }
+
+    private void place(long companyId, UUID productId, UUID warehouseId, BigDecimal onHand) {
         jdbc.sql("""
                 INSERT INTO stock_levels (company_id, product_id, warehouse_id, on_hand)
                 VALUES (:companyId, :productId, :warehouseId, :onHand)
@@ -95,14 +120,11 @@ public class StockLevels {
                 """)
             .param("companyId", companyId).param("productId", productId).param("warehouseId", warehouseId)
             .param("onHand", onHand).update();
-        jdbc.sql("""
-                UPDATE products
-                SET current_stock = (SELECT sum(on_hand) FROM stock_levels WHERE product_id = :productId),
-                    inventory_value = :value, average_cost = :average, updated_at = :now, version = version + 1
-                WHERE id = :productId AND company_id = :companyId
-                """)
-            .param("companyId", companyId).param("productId", productId).param("now", now)
-            .param("value", total.value()).param("average", total.average()).update();
+    }
+
+    public boolean tracks(long companyId, UUID productId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM products WHERE id = :productId AND company_id = :companyId AND track_inventory)")
+            .param("productId", productId).param("companyId", companyId).query(Boolean.class).single();
     }
 
     /** Units of the product in each warehouse that has or owes some, always in the same order. */
@@ -241,9 +263,12 @@ public class StockLevels {
             rs.getBigDecimal("max_stock"), rs.getString("location"), rs.getLong("version"));
     }
 
-    /** Also if the warehouses add up to zero: one can owe what another has. */
+    /** Also if the warehouses add up to zero, because one can owe what another has, and if everything is in transit. */
     public boolean hasUnits(UUID productId) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM stock_levels WHERE product_id = :productId AND on_hand <> 0)")
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM stock_levels WHERE product_id = :productId AND on_hand <> 0)
+                    OR EXISTS (SELECT 1 FROM products WHERE id = :productId AND in_transit <> 0)
+                """)
             .param("productId", productId).query(Boolean.class).single();
     }
 

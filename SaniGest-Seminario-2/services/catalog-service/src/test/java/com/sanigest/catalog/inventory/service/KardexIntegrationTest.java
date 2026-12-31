@@ -62,7 +62,7 @@ class KardexIntegrationTest {
     void setUp() {
         jdbc.update("TRUNCATE warehouses, stock_levels, products, product_sku_counters, processed_stock_movements, stock_movements,"
             + " stock_reservations, stock_adjustments, stock_adjustment_lines, stock_adjustment_sequences, stock_revaluations,"
-            + " stock_revaluation_sequences, outbox_events");
+            + " stock_revaluation_sequences, outbox_events CASCADE");
         ink = products.create(withCost(tracked(10, "Tinta", "TIN-1", "0", "1"), "10.00"), ACTOR).getId();
     }
 

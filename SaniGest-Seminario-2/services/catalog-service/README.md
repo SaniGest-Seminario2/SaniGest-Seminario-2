@@ -17,7 +17,7 @@ Packages: `client` (User/Company/Purchasing Service), `policy` (cross-field rule
 of `inventory.stock-movements.v1`. The rest of the service only uses the interface `Inventory`; `ArchitectureTest` fails
 otherwise.
 
-Stock is kept by warehouse (`stock_levels`) and `products.current_stock` is the sum. Only `StockLevels` changes units. Every
+Stock is kept by warehouse (`stock_levels`) and `products.current_stock` is their sum plus what is in transit between them (`in_transit`). Only `StockLevels` changes units. Every
 company has one default warehouse, created as `ALM-01` with its first product: it is that of whatever does not say which one.
 Stock does not go below zero: a sale that exceeds it is rejected when reserving. If the company sets
 `inventory.allowNegativeStock` (Company Service), nothing is rejected and the movement, which carries that setting in
@@ -29,6 +29,10 @@ the movements of a product add up to its stock and its value. Editing the cost o
 
 Each document that changes the value publishes one `inventory.stock.valued` on `inventory.valued-movements.v1`, for the accounting.
 The Kardex reads the history by business date, so it adds up its own balances: the stored ones are in order of arrival.
+
+A transfer (`StockTransferService`) goes `DRAFT` → `IN_TRANSIT` → `RECEIVED`, or `CANCELLED` before sending. What is in transit is in
+no warehouse and cannot be sold, but it still counts in the company's units and value: its movements are worth 0.00 and are not
+published. What is missing when it is closed goes back to the source and leaves with an adjustment for `LOSS`, at the average cost.
 
 A movement event with a warehouse of another company is rejected (`rejected_stock_messages`).
 

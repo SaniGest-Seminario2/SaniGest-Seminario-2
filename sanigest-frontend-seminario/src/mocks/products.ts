@@ -287,7 +287,7 @@ function toDetail(companyId: number, p: StoredProduct): ProductDetail {
     mainSupplierId: p.mainSupplierId ?? null, mainSupplierName: null, status: p.status,
     availableForSale: p.availableForSale, availableForPurchase: p.availableForPurchase,
     ...calculatePricing(p),
-    currentStock: p.currentStock,
+    currentStock: p.currentStock, inTransit: p.currentStock === null ? null : '0',
     stockStatus: p.currentStock === null ? null : stockStatusOf(p.currentStock, p.minStock),
     stockValue: p.currentStock === null ? null : calculateStockValue(p.currentStock, p.cost),
     version: p.version, createdBy: MOCK_CREATED_BY, createdAt: p.createdAt, updatedAt: p.updatedAt,
