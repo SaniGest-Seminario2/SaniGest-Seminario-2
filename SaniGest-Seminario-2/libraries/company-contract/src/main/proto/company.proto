@@ -418,6 +418,7 @@ message InventorySettings {
   reserved 1, 2, 4;
   bool low_stock_alert = 3;
   bool allow_negative_stock = 5;              // sell more than there is: stock goes below zero (false by default)
+  repeated int32 expiry_alert_days = 6;       // up to 5, each 1..365; answered from most to fewest; empty = no warning
 }
 
 message DocumentSettings {

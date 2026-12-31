@@ -64,7 +64,8 @@ public final class CompanySettingsGrpcMapper {
         var values = new CompanySettingsValues(general(request.getGeneral()), fiscal(request.getFiscal(), errors),
             new CompanySettingsValues.Finance(request.getFinance().getDefaultCreditTermDays()),
             new CompanySettingsValues.Inventory(request.getInventory().getLowStockAlert(),
-                request.getInventory().getAllowNegativeStock()), documents(request.getDocuments()));
+                request.getInventory().getAllowNegativeStock(), request.getInventory().getExpiryAlertDaysList()),
+            documents(request.getDocuments()));
         CompanySettingsValidator.validate(values, errors);
         if (!errors.isEmpty()) throw invalid(errors);
         return new Update(request.getCompanyId(), new UpdateCompanySettingsCommand(request.getVersion(), values));
@@ -85,7 +86,8 @@ public final class CompanySettingsGrpcMapper {
                 .addAllEnabledReceiptTypes(f.enabledReceiptTypes().stream().map(Enum::name).toList()))
             .setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(v.finance().defaultCreditTermDays()))
             .setInventory(InventorySettings.newBuilder().setLowStockAlert(v.inventory().lowStockAlert())
-                .setAllowNegativeStock(v.inventory().allowNegativeStock()))
+                .setAllowNegativeStock(v.inventory().allowNegativeStock())
+                .addAllExpiryAlertDays(v.inventory().expiryAlertDays()))
             .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName(d.invoiceDisplayName())
                 .setInvoiceFooter(d.invoiceFooter()).setQuotePrefix(d.quotePrefix()).setReceiptPrefix(d.receiptPrefix())
                 .setShowContact(d.showContact()).setEmailInvoiceOnIssue(d.emailInvoiceOnIssue()))

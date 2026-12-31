@@ -79,7 +79,7 @@ class CompanySettingsGatewayControllerTest {
             "quantityDecimals", 2));
         body.put("fiscal", Map.of("itbisRate", "18.00", "invoicingMode", "UNSET", "enabledReceiptTypes", List.of("B01", "B02")));
         body.put("finance", Map.of("defaultCreditTermDays", 30));
-        body.put("inventory", Map.of("lowStockAlert", true, "allowNegativeStock", true));
+        body.put("inventory", Map.of("lowStockAlert", true, "allowNegativeStock", true, "expiryAlertDays", List.of(60, 10)));
         body.put("documents", Map.of("invoiceDisplayName", "", "invoiceFooter", "Gracias por su compra.",
             "quotePrefix", "COT-", "receiptPrefix", "REC-", "showContact", true,
             "emailInvoiceOnIssue", true));
@@ -102,6 +102,7 @@ class CompanySettingsGatewayControllerTest {
             .jsonPath("$.data.fiscal.itbisRate").isEqualTo("18.00")
             .jsonPath("$.data.fiscal.enabledReceiptTypes[1]").isEqualTo("B02")
             .jsonPath("$.data.finance.defaultCreditTermDays").isEqualTo(30)
+            .jsonPath("$.data.inventory.expiryAlertDays").isEqualTo(List.of(30, 15, 7))
             .jsonPath("$.data.documents.quotePrefix").isEqualTo("COT-")
             .jsonPath("$.data.updatedBy").isEqualTo(USER)
             .jsonPath("$.data.updatedAt").isEqualTo("2026-12-16T12:00:00Z");
@@ -120,6 +121,7 @@ class CompanySettingsGatewayControllerTest {
         assertEquals(30, request.getFinance().getDefaultCreditTermDays());
         assertTrue(request.getInventory().getLowStockAlert());
         assertTrue(request.getInventory().getAllowNegativeStock());
+        assertEquals(List.of(60, 10), request.getInventory().getExpiryAlertDaysList());
         assertTrue(request.getDocuments().getShowContact());
         assertEquals("REC-", request.getDocuments().getReceiptPrefix());
     }
@@ -159,6 +161,17 @@ class CompanySettingsGatewayControllerTest {
         assertTrue(received.isEmpty());
     }
 
+    @Test
+    void theAlertDaysAreAListOfWholeNumbers() {
+        for (Object days : new Object[] {"30", List.of("30"), List.of(7.5)}) {
+            var body = validBody();
+            body.put("inventory", Map.of("lowStockAlert", true, "expiryAlertDays", days));
+            put(body).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
+                .value(detail -> assertTrue(((String) detail).startsWith("inventory.expiryAlertDays: "), detail::toString));
+        }
+        assertTrue(received.isEmpty());
+    }
+
     @ParameterizedTest
     @CsvSource({"ALREADY_EXISTS, 409", "PERMISSION_DENIED, 403", "INVALID_ARGUMENT, 400", "DEADLINE_EXCEEDED, 504"})
     void serviceErrorsAreMappedToHttp(Status.Code code, int http) {
@@ -181,7 +194,8 @@ class CompanySettingsGatewayControllerTest {
                 .setFiscal(FiscalSettings.newBuilder().setItbisRate("18.00").setInvoicingMode("UNSET")
                     .addEnabledReceiptTypes("B01").addEnabledReceiptTypes("B02"))
                 .setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(30))
-                .setInventory(InventorySettings.newBuilder().setLowStockAlert(true))
+                .setInventory(InventorySettings.newBuilder().setLowStockAlert(true)
+                    .addAllExpiryAlertDays(List.of(30, 15, 7)))
                 .setDocuments(DocumentSettings.newBuilder().setQuotePrefix("COT-").setReceiptPrefix("REC-"))
                 .setUpdatedAt(Timestamp.newBuilder().setSeconds(1_797_422_400L))
                 .setUpdatedBy(USER)

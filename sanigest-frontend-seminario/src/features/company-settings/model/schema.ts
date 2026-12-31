@@ -43,7 +43,17 @@ const finance = z.object({
     .min(1, CREDIT_TERM_MESSAGE).max(365, CREDIT_TERM_MESSAGE),
 })
 
-const inventory = z.object({ lowStockAlert: z.boolean(), allowNegativeStock: z.boolean() })
+/** What is typed (`"30, 15, 7"`) → the list that travels. A text that is not a number stays as NaN and is rejected. */
+export const parseAlertDays = (value: unknown): number[] =>
+  (Array.isArray(value) ? value : String(value ?? '').split(',')).map((day) => String(day).trim()).filter(Boolean).map(Number)
+
+const inventory = z.object({
+  lowStockAlert: z.boolean(),
+  allowNegativeStock: z.boolean(),
+  // The list has a single field, so its error is that of the list and not that of an item.
+  expiryAlertDays: z.custom<number[]>(
+    (days) => Array.isArray(days) && days.length <= 5 && days.every((n) => Number.isInteger(n) && n >= 1 && n <= 365), t('expiryAlertInvalid')),
+})
 
 const documents = z.object({
   invoiceDisplayName: z.string().trim().max(150, max(150)),
@@ -91,7 +101,7 @@ export const SETTINGS_FIELDS = [
   'general.language', 'general.timezone', 'general.fiscalYearStartMonth', 'general.quantityDecimals',
   'fiscal.itbisRate', 'fiscal.invoicingMode', 'fiscal.enabledReceiptTypes',
   'finance.defaultCreditTermDays',
-  'inventory.lowStockAlert', 'inventory.allowNegativeStock',
+  'inventory.lowStockAlert', 'inventory.allowNegativeStock', 'inventory.expiryAlertDays',
   'documents.invoiceDisplayName', 'documents.invoiceFooter', 'documents.quotePrefix', 'documents.receiptPrefix',
   'documents.showContact', 'documents.emailInvoiceOnIssue',
 ] as const satisfies readonly Path<CompanySettingsForm>[]

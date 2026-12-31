@@ -12,6 +12,7 @@ import { AlertsCard } from './AlertsCard'
 import { Card } from './Card'
 import { DashboardGuard } from './DashboardGuard'
 import { bucketize, changeOf, granularityOf } from './model/days'
+import { ExpiringLotsCard } from './ExpiringLotsCard'
 import { DEFAULT_DASHBOARD_PERIOD, previousRange } from './model/period'
 import type { AnalyticsSummary, PurchaseTotals } from './model/types'
 import { useDocumentDefaults } from '@/features/company-settings/model/useDocumentDefaults'
@@ -105,8 +106,10 @@ const kpisOf = (s: AnalyticsSummary | undefined, prev: AnalyticsSummary | undefi
 function Dashboard() {
   const companyId = useAppSelector(selectActiveCompanyId) ?? 0
   const { canRead: canReadReceivables } = useReceivablesAccess()
-  const { canRead: canReadProducts } = useProductsAccess()
-  const showLowStock = useDocumentDefaults(companyId).lowStockAlert && canReadProducts
+  const { canRead: canReadProducts, canSeeHistory: canReadLots } = useProductsAccess()
+  const { lowStockAlert, expiryAlertDays } = useDocumentDefaults(companyId)
+  const showLowStock = lowStockAlert && canReadProducts
+  const showExpiring = expiryAlertDays.length > 0 && canReadLots
   const canReadInsights = usePermission('INSIGHTS_READ')
   const params = useRangeParams(DEFAULT_DASHBOARD_PERIOD)
   const { from, to, error, range } = params
@@ -135,10 +138,11 @@ function Dashboard() {
     <div className={styles.dashboard}>
       <PageHeader title={DASHBOARD_TITLE} description={t('pageDescription')} />
 
-      {(canReadReceivables || showLowStock) && (
+      {(canReadReceivables || showLowStock || showExpiring) && (
         <div className={styles.columns}>
           {canReadReceivables && <ReceivablesCard companyId={companyId} />}
           {showLowStock && <LowStockCard companyId={companyId} />}
+          {showExpiring && <ExpiringLotsCard companyId={companyId} alertDays={expiryAlertDays} />}
         </div>
       )}
       {canReadInsights

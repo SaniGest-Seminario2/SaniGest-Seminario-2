@@ -116,7 +116,7 @@ const click = async (scope: ReturnType<typeof main>, name: string) => userEvent.
 
 describe('expiry', () => {
   it('on its last day it can still be sold, and it is marked from 30 days before', () => {
-    const labels = (date: string | null) => expiryStatus(date, '2026-12-31').label
+    const labels = (date: string | null) => expiryStatus(date, 30, '2026-12-31').label
     expect([null, '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-30', '2027-01-31'].map(labels))
       .toEqual(['No vence', 'Vencido', 'Vence hoy', 'Vence en 1 día', 'Vence en 30 días', 'Vigente'])
     expect([expiresUntil('expired', '2026-12-31'), expiresUntil('15', '2026-12-31')]).toEqual(['2026-12-30', '2027-01-15'])

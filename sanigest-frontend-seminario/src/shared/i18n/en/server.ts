@@ -290,6 +290,7 @@ export default {
   timezoneNotSupported: 'Time zone not supported. Values: {{values}}',
   fiscalYearStart: 'Must be 1, 4, 7 or 10',
   invalidPrefix: 'Only capital letters, numbers and hyphens',
+  alertDays: 'Must be up to {{count}} whole numbers between 1 and {{max}}',
   receiptTypesRepeated: 'Don’t repeat tax receipts',
   roleRequired: 'Select a role',
   ownerByInvitation: 'The Owner role can’t be assigned by invitation',

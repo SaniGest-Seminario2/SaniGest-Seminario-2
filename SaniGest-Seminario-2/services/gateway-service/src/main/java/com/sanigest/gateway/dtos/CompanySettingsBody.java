@@ -38,7 +38,8 @@ public record CompanySettingsBody(
 
     public record Finance(int defaultCreditTermDays) {}
 
-    public record Inventory(boolean lowStockAlert, boolean allowNegativeStock) {}
+    /** {@code expiryAlertDays}: days before its expiry date at which a lot is warned about, from most to fewest. */
+    public record Inventory(boolean lowStockAlert, boolean allowNegativeStock, List<Integer> expiryAlertDays) {}
 
     public record Documents(String invoiceDisplayName, String invoiceFooter, String quotePrefix, String receiptPrefix,
         boolean showContact, boolean emailInvoiceOnIssue) {}

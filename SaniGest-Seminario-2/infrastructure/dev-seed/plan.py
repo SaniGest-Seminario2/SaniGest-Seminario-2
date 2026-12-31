@@ -100,6 +100,7 @@ SUPPLIERS = {
     "limpieza": _supplier("Servicios Generales del Este SRL", rnc(311), "SERVICES", "MAINTENANCE", "Carmen Báez", "849-555-0203", "contacto@generales", "Calle Bonaire 120, Santo Domingo Este"),
     "combustible": _supplier("Estación Los Mina SRL", rnc(312), "PRODUCTS", "OTHER", "Pedro Almonte", "809-555-0212", "caja@losmina", "Av. San Vicente de Paúl 40, Santo Domingo Este"),
     "imprenta": _supplier("Imprenta Bella Vista SRL", rnc(313), "SERVICES", "PROFESSIONAL_SERVICES", "Julio Cabrera", "809-555-0213", "trabajos@bellavista", "Av. Sarasota 18, Santo Domingo", "CREDIT"),
+    "lacteos": _supplier("Lácteos Valle Verde SRL", rnc(314), "PRODUCTS", "FOOD_AND_BEVERAGES", "Miguel Santana", "809-555-0214", "pedidos@valleverde", "Km 12 Autopista Duarte, Santo Domingo Oeste"),
 }  # fmt: skip
 # The others invoice with traditional receipts.
 ELECTRONIC_SUPPLIERS = {"sol", "tecno", "muebles", "quimicos", "cafe", "luz", "telefono", "imprenta"}
@@ -152,6 +153,16 @@ BRANCH = {"code": "ALM-02", "name": "Sucursal Naco", "address": "Av. Tiradentes 
 BRANCH_STOCK = {"resma": 25, "folder": 8, "toner": 4, "silla": 1, "cafe": 10}
 TRANSFERS = [("resma", 5, True), ("cafe", 4, False)]
 """From the branch to the main warehouse, which only gains units: product, units, and whether they have arrived."""
+LOT_ITEMS = {
+    "yogur": _goods("Yogur de fresa 1 L", "FOOD_AND_BEVERAGES", "UNIT", 95, 150, 18, "lacteos", 0, (0, 0), (0, 0), 0, 20, "Nevera"),
+    "leche": _goods("Leche entera 1 L", "FOOD_AND_BEVERAGES", "UNIT", 62, 85, 0, "lacteos", 0, (0, 0), (0, 0), 0, 20, "Nevera"),
+}
+"""Products controlled by lot. The daily plan does not know them: theirs is only what was counted of each lot."""
+LOTS = {
+    "yogur": [("YF-101", -2, 4), ("YF-108", 5, 18), ("YF-115", 12, 24), ("YF-130", 27, 30)],
+    "leche": [("LE-0440", 21, 24), ("LE-0452", 75, 48)],
+}
+"""Lot, days until it expires, and units: one expired, and one for each of the warnings of 7, 15 and 30 days."""
 REVALUATION = ("desinfectante", "372.50", "El suplidor bajó el precio de lista")
 """Product, what each unit is worth from then on, and the reason: the Kardex shows it as a row that moves no units."""
 

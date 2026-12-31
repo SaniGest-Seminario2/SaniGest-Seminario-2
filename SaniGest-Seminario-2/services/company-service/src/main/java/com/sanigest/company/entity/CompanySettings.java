@@ -52,6 +52,8 @@ public class CompanySettings {
     // Inventory
     @Column(name = "low_stock_alert", nullable = false) private boolean lowStockAlert;
     @Column(name = "allow_negative_stock", nullable = false) private boolean allowNegativeStock;
+    /** Separated by commas ({@code "30,15,7"}); empty = no warning. */
+    @Column(name = "expiry_alert_days", nullable = false, length = 30) private String expiryAlertDays;
 
     // Documents
     @Column(name = "invoice_display_name", nullable = false, length = 150) private String invoiceDisplayName;
@@ -117,6 +119,7 @@ public class CompanySettings {
 
         lowStockAlert = values.inventory().lowStockAlert();
         allowNegativeStock = values.inventory().allowNegativeStock();
+        expiryAlertDays = values.inventory().expiryAlertDays().stream().map(String::valueOf).collect(Collectors.joining(","));
 
         var d = values.documents();
         invoiceDisplayName = d.invoiceDisplayName();
@@ -132,11 +135,13 @@ public class CompanySettings {
     public CompanySettingsValues toValues() {
         List<FiscalReceiptType> receipts = enabledReceiptTypes == null || enabledReceiptTypes.isBlank() ? List.of()
             : Arrays.stream(enabledReceiptTypes.split(",")).map(FiscalReceiptType::valueOf).toList();
+        List<Integer> alertDays = expiryAlertDays.isEmpty() ? List.of()
+            : Arrays.stream(expiryAlertDays.split(",")).map(Integer::valueOf).toList();
         return new CompanySettingsValues(
             new CompanySettingsValues.General(language, timezone, fiscalYearStartMonth, quantityDecimals),
             new CompanySettingsValues.Fiscal(itbisRate, invoicingMode, receipts),
             new CompanySettingsValues.Finance(defaultCreditTermDays),
-            new CompanySettingsValues.Inventory(lowStockAlert, allowNegativeStock),
+            new CompanySettingsValues.Inventory(lowStockAlert, allowNegativeStock, alertDays),
             new CompanySettingsValues.Documents(invoiceDisplayName, invoiceFooter, quotePrefix, receiptPrefix, showContact,
                 emailInvoiceOnIssue));
     }

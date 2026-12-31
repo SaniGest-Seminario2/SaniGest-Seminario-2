@@ -16,6 +16,7 @@ import type { Role } from '@/shared/types/session'
 import { apiUrl, fail, server } from '@/test/server'
 import { CompanySettingsRoute } from './CompanySettingsTab'
 import { MESSAGES } from './model/messages'
+import { parseAlertDays } from './model/schema'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
@@ -361,7 +362,32 @@ describe('CompanySettingsTab', () => {
     await save()
     expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
     server.events.removeAllListeners()
-    expect(puts[0].inventory).toEqual({ lowStockAlert: true, allowNegativeStock: true })
+    expect(puts[0].inventory).toEqual({ lowStockAlert: true, allowNegativeStock: true, expiryAlertDays: [30, 15, 7] })
+  })
+
+  it('the days before expiry are typed with commas and sent as a list', async () => {
+    setup()
+    const puts: { inventory: { expiryAlertDays: number[] } }[] = []
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'PUT') void request.clone().json().then((b) => puts.push(b))
+    })
+    renderSettings('/team/settings?section=inventory')
+    await loaded()
+    const days = field(/^Avisar en el inicio antes de que venza un lote/)
+    expect(parseAlertDays(days.value)).toEqual([30, 15, 7])
+    for (const wrong of ['30, pronto', '0', '366', '7.5', '1,2,3,4,5,6']) {
+      await userEvent.clear(days)
+      await userEvent.type(days, wrong)
+      await save()
+      expect(await screen.findByText('Escribe hasta 5 números enteros entre 1 y 365, separados por comas')).toBeTruthy()
+    }
+    expect(puts).toEqual([])
+    await userEvent.clear(days)
+    await userEvent.type(days, '60, 10,')
+    await save()
+    expect(await screen.findByText(MESSAGES.saved)).toBeTruthy()
+    server.events.removeAllListeners()
+    expect(puts[0].inventory.expiryAlertDays).toEqual([60, 10])
   })
 
   it('decimals and term are chosen from a list and sent as numbers', async () => {

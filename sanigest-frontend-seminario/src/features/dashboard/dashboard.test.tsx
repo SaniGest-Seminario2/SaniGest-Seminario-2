@@ -173,6 +173,82 @@ describe('dashboard', () => {
     expect(screen.queryByRole('heading', { name: 'Cuentas por cobrar' })).toBeNull()
   })
 
+  describe('expiring lots', () => {
+    const CARD = 'Lotes por vencer'
+    const permissions = ['REPORTS_READ', 'PRODUCTS_READ', 'INVENTORY_READ', 'COMPANY_READ']
+    const lot = (name: string, expiresOn: string) => ({
+      productId: 'p1', productName: 'Yogur', sku: 's', unit: 'UNIT', warehouseId: 'w1', lot: name, expiresOn,
+      onHand: '12', reserved: '0', available: '12', expired: expiresOn < '2026-12-23',
+    })
+    /** Answers the lots and keeps which date each request asked for. */
+    function lotsAnswer(items: unknown[], total = items.length) {
+      const asked: (string | null)[] = []
+      server.use(http.get(apiUrl('/companies/1/inventory/lots'), ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get('expiresUntil'))
+        return ok({ items, page: 0, size: 5, totalElements: total, totalPages: 1 })
+      }))
+      return asked
+    }
+    const withAlertDays = (expiryAlertDays: number[]) => {
+      const settings = initialCompanySettings(1)
+      server.use(http.get(apiUrl('/companies/1/settings'), () => ok({ ...settings, inventory: { ...settings.inventory, expiryAlertDays } })))
+    }
+
+    it('warns 30, 15 and 7 days before, and of the expired ones', async () => {
+      setup('/dashboard', permissions)
+      const asked = lotsAnswer([
+        lot('A', '2026-12-20'), lot('B', '2026-12-30'), lot('C', '2027-01-07'), lot('D', '2027-01-22'),
+      ], 9)
+      const rows = within(await screen.findByRole('list', { name: CARD })).getAllByRole('listitem')
+      expect(rows.map((r) => r.textContent)).toEqual([
+        'YogurA · 12 en existenciaVencido', 'YogurB · 12 en existenciaVence en 7 días',
+        'YogurC · 12 en existenciaVence en 15 días', 'YogurD · 12 en existenciaVence en 30 días',
+      ])
+      const tones = rows.map((r) => r.lastElementChild!.className)
+      expect(tones[0]).toBe(tones[1])
+      expect(new Set(tones).size).toBe(3)
+      expect(screen.getByText('9 lotes vencidos o que vencen en 30 días o menos')).toBeTruthy()
+      expect(screen.getByRole('link', { name: 'Ver lotes' }).getAttribute('href')).toBe('/inventory/lots')
+      expect(asked).toEqual(['2027-01-22'])
+    })
+
+    it('uses the days of the company', async () => {
+      setup('/dashboard', permissions)
+      withAlertDays([60])
+      const asked = lotsAnswer([lot('A', '2027-02-10')])
+      expect(await screen.findByText('Vence en 49 días')).toBeTruthy()
+      expect(await screen.findByText('1 lote vencido o que vence en 60 días o menos')).toBeTruthy()
+      expect(asked.at(-1)).toBe('2027-02-21')
+    })
+
+    it('there is no card with nothing to warn about, without days or without the permission', async () => {
+      setup('/dashboard', permissions)
+      const none = lotsAnswer([])
+      await waitFor(() => expect(none).toHaveLength(1))
+      expect(await screen.findByRole('heading', { name: 'Stock bajo' })).toBeTruthy()
+      expect(screen.queryByText(CARD)).toBeNull()
+      cleanup()
+
+      setup('/dashboard', permissions)
+      withAlertDays([])
+      lotsAnswer([lot('A', '2026-12-20')])
+      expect(await screen.findByRole('heading', { name: 'Stock bajo' })).toBeTruthy()
+      await waitFor(() => expect(screen.queryByText(CARD)).toBeNull())
+      cleanup()
+
+      setup('/dashboard', permissions.filter((p) => p !== 'INVENTORY_READ'))
+      const denied = lotsAnswer([lot('A', '2026-12-20')])
+      expect(await screen.findByRole('heading', { name: 'Stock bajo' })).toBeTruthy()
+      expect(denied).toHaveLength(0)
+    })
+
+    it('says so if it fails', async () => {
+      setup('/dashboard', permissions)
+      server.use(http.get(apiUrl('/companies/1/inventory/lots'), () => respond(503, false, 'Servicio no disponible', null)))
+      expect(await screen.findByText(/No se pudieron cargar los lotes por vencer/)).toBeTruthy()
+    })
+  })
+
   it('sales and expenses by month: chart with legend and table with the breakdown', async () => {
     const { user } = setup()
     expect(await screen.findByRole('img', { name: 'Ventas contra compras y gastos, por mes' })).toBeTruthy()

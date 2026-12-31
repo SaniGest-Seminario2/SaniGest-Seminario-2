@@ -95,7 +95,7 @@ class SchemaMigrationTest {
         return dump.getStdout().lines().filter(line -> !line.startsWith("\\")).collect(Collectors.joining("\n"));
     }
 
-    /** Without the columns V2 and V3 add, but only with their expected value: another one would show up as a difference. */
+    /** Without the columns V2, V3 and V4 add, but only with their expected value: another one would show up as a difference. */
     private static List<String> rows(String database) {
         var source = new DriverManagerDataSource(url(database), POSTGRES.getUsername(), POSTGRES.getPassword());
         var jdbc = new JdbcTemplate(source);
@@ -106,7 +106,7 @@ class SchemaMigrationTest {
                 String.class));
         }
         return rows.stream().map(row -> row.replace("\"allow_negative_stock\": false, ", "")
-            .replace("\"country\": \"DO\", ", "")).toList();
+            .replace("\"country\": \"DO\", ", "").replace("\"expiry_alert_days\": \"30,15,7\", ", "")).toList();
     }
 
     private static void execute(String database, String sql) throws Exception {

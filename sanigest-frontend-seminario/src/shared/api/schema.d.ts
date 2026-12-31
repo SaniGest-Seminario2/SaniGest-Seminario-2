@@ -2811,6 +2811,7 @@ export interface components {
         "CompanySettingsBody.Inventory": {
             lowStockAlert: boolean;
             allowNegativeStock: boolean;
+            expiryAlertDays: number[];
         };
         CreditNoteBody: {
             id: string;
