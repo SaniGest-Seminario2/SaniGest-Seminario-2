@@ -19,8 +19,12 @@ public record StockTransfer(UUID id, long companyId, String number, UUID fromWar
         StockTransferStatus status, String notes, String closeReason, String adjustmentNumber, Instant createdAt, Instant sentAt,
         Instant receivedAt, long version, int lineCount, List<Line> lines) {
 
-    /** @param received what has arrived so far */
-    public record Line(UUID productId, String productName, String sku, ProductUnit unit, BigDecimal quantity, BigDecimal received) {
+    /**
+     * @param received what has arrived so far
+     * @param lot      the one it takes; {@code null}: what expires first
+     */
+    public record Line(UUID productId, String productName, String sku, ProductUnit unit, BigDecimal quantity, BigDecimal received,
+            String lot) {
 
         /** What has not arrived. */
         public BigDecimal pending() {

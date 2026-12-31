@@ -59,7 +59,7 @@ public class InvoiceStockOutbox {
         }
         List<Line> lines = invoice.getLines().stream()
             .filter(line -> line.getProductType() == ProductType.PRODUCT)
-            .map(line -> new Line(line.getProductId(), line.getQuantity(), invoice.getWarehouseId()))
+            .map(line -> new Line(line.getProductId(), line.getQuantity(), invoice.getWarehouseId()).ofLot(line.getLot(), null))
             .toList();
         if (lines.isEmpty()) {
             return;
@@ -79,7 +79,7 @@ public class InvoiceStockOutbox {
     public void returned(CreditNote note, UUID warehouseId) {
         List<Line> lines = note.getLines().stream().map(CreditNoteLine::getCredited)
             .filter(line -> line.getProductType() == ProductType.PRODUCT)
-            .map(line -> new Line(line.getProductId(), line.getQuantity(), warehouseId))
+            .map(line -> new Line(line.getProductId(), line.getQuantity(), warehouseId).ofLot(line.getLot(), null))
             .toList();
         if (!note.isRestocked() || lines.isEmpty()) {
             return;

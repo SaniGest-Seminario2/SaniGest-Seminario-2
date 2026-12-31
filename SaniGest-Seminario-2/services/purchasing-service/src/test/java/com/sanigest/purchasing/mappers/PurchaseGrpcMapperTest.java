@@ -235,6 +235,23 @@ class PurchaseGrpcMapperTest {
     }
 
     @Test
+    void aProductRepeatsOnlyWithAnotherLot() {
+        var request = RegisterReceptionRequest.newBuilder().setCompanyId(10).setPurchaseId(SUPPLIER)
+            .setReceptionDate("2026-03-11").setIdempotencyKey(KEY).setPurchaseVersion(1)
+            .addLines(ReceptionLineInput.newBuilder().setProductId(PRODUCT).setQuantity("1").setLot(" may-1 ").setExpiresOn("2027-05-31"))
+            .addLines(ReceptionLineInput.newBuilder().setProductId(PRODUCT).setQuantity("1").setLot("JUN-1"));
+        var lines = mapper.toCommand(request.build()).lines();
+        assertEquals("MAY-1 2027-05-31 JUN-1 null",
+            lines.get(0).lot() + " " + lines.get(0).expiresOn() + " " + lines.get(1).lot() + " " + lines.get(1).expiresOn());
+
+        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(request
+            .addLines(ReceptionLineInput.newBuilder().setProductId(PRODUCT).setQuantity("1").setLot("MAY-1"))
+            .addLines(ReceptionLineInput.newBuilder().setProductId(SUPPLIER).setQuantity("1").setExpiresOn("2027-05-31"))
+            .addLines(ReceptionLineInput.newBuilder().setProductId(SUPPLIER).setQuantity("1").setLot("L".repeat(61))).build()));
+        assertEquals("lines[2].lot: repeated; lines[3].lot: lotRequired; lines[4].lot: maxCharacters(max=60)", e.getMessage());
+    }
+
+    @Test
     void receptionShapeIsValidated() {
         var request = RegisterReceptionRequest.newBuilder().setCompanyId(10).setPurchaseId(SUPPLIER)
             .setReceptionDate("2026-03-11").setIdempotencyKey(KEY).setPurchaseVersion(1)

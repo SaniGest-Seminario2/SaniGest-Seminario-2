@@ -93,6 +93,9 @@ class QuoteGatewayControllerTest {
         var body = body();
         body.put("status", "OPEN");
         send(HttpMethod.POST, "", body).expectStatus().isBadRequest();
+        body = body();
+        body.put("lines", List.of(Map.of("productId", "x", "quantity", "1", "lot", "MAY"))); // only an invoice takes goods out
+        send(HttpMethod.POST, "", body).expectStatus().isBadRequest();
         web.post().uri("/companies/10/quotes").header("Authorization", "Bearer t").bodyValue(body()).exchange()
             .expectStatus().isBadRequest();
         assertTrue(received.isEmpty());

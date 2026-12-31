@@ -197,7 +197,7 @@ class SchemaMigrationTest {
         return new JdbcTemplate(new DriverManagerDataSource(url(database), POSTGRES.getUsername(), POSTGRES.getPassword()));
     }
 
-    /** Without the column V2 adds, but only while it is empty: a value in it would show up as a difference. */
+    /** Without the columns V2 and V5 add, but only while they are empty: a value in them would show up as a difference. */
     private static List<String> rows(String database) {
         var jdbc = jdbc(database);
         var rows = new ArrayList<String>();
@@ -206,7 +206,7 @@ class SchemaMigrationTest {
             rows.addAll(jdbc.queryForList("SELECT '" + table + " ' || to_jsonb(t)::text FROM " + table + " t ORDER BY 1",
                 String.class));
         }
-        return rows.stream().map(row -> row.replace("\"warehouse_id\": null, ", "")).toList();
+        return rows.stream().map(row -> row.replace("\"warehouse_id\": null, ", "").replace("\"lot\": null, ", "")).toList();
     }
 
     private static void execute(String database, String sql) throws Exception {

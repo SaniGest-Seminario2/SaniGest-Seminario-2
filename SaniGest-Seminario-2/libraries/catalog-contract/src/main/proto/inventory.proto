@@ -168,6 +168,12 @@ message ReserveStockRequest {
 message StockReservationLine {
   string product_id = 1;                      // UUID
   string quantity = 2;                        // > 0, up to 4 decimals
+  repeated StockReservationLot lots = 3;      // Those the invoice chose; what they do not cover, by expiry date
+}
+
+message StockReservationLot {
+  string lot = 1;                             // Without repeats in the line
+  string quantity = 2;                        // > 0; among all of them, not more than the line
 }
 
 message ReserveStockResponse {
@@ -177,6 +183,8 @@ message ReserveStockResponse {
 message StockShortage {
   string product_id = 1;
   string available = 2;                       // Stock of the warehouse minus what other invoices set aside and what expired; never negative
+  string lot = 3;                             // The chosen one that falls short; empty = the product
+  bool expired = 4;                           // The lot can no longer be sold
 }
 
 message ReleaseStockRequest {
@@ -403,6 +411,7 @@ message StockTransferLine {
   ProductUnit unit = 4;
   string quantity = 5;                        // Sent, or to be sent
   string received = 6;                        // What has arrived so far
+  string lot = 7;                             // The one it takes; empty = what expires first
 }
 
 message ListStockTransfersRequest {
@@ -432,6 +441,7 @@ message StockTransferDraft {
 message StockTransferQuantity {
   string product_id = 1;                      // UUID of a product that tracks stock
   string quantity = 2;                        // > 0, up to 4 decimals
+  string lot = 3;                             // Only in a draft: all the quantity from that lot; empty = what expires first
 }
 
 message CreateStockTransferRequest {

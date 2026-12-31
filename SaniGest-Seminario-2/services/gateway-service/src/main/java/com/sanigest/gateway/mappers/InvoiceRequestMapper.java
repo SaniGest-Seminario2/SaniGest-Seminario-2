@@ -18,6 +18,9 @@ public final class InvoiceRequestMapper {
     private static final Set<String> LINE_PROPERTIES = Set.of("productId", "quantity", "unitPrice", "discountPercent",
         "itbisRate", "itbisExempt");
 
+    private static final Set<String> INVOICE_LINE_PROPERTIES = Set.of("productId", "quantity", "unitPrice", "discountPercent",
+        "itbisRate", "itbisExempt", "lot");
+
     private InvoiceRequestMapper() {}
 
     /** Absent, from operations. */
@@ -26,21 +29,31 @@ public final class InvoiceRequestMapper {
             IncomeType.INCOME_TYPE_UNSPECIFIED, InvoiceRestMapper.INCOME_TYPES);
     }
 
+    /** Those of a quote or a recurring invoice: they do not say the lot. */
     public static List<InvoiceLineInput> lineInputs(Map<String, Object> json, RequestShape shape) {
+        return lineInputs(json, shape, LINE_PROPERTIES);
+    }
+
+    public static List<InvoiceLineInput> invoiceLineInputs(Map<String, Object> json, RequestShape shape) {
+        return lineInputs(json, shape, INVOICE_LINE_PROPERTIES);
+    }
+
+    private static List<InvoiceLineInput> lineInputs(Map<String, Object> json, RequestShape shape, Set<String> properties) {
         var inputs = new ArrayList<InvoiceLineInput>();
         var lines = shape.objectList(json, "lines", MAX_LINES);
         for (int i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
             if (line == null) continue;
             var lineShape = shape.nested("lines[" + i + "]");
-            lineShape.onlyAllowed(line, LINE_PROPERTIES);
+            lineShape.onlyAllowed(line, properties);
             inputs.add(InvoiceLineInput.newBuilder()
                 .setProductId(lineShape.optionalText(line, "productId"))
                 .setQuantity(lineShape.optionalText(line, "quantity"))
                 .setUnitPrice(lineShape.optionalText(line, "unitPrice"))
                 .setDiscountPercent(lineShape.optionalText(line, "discountPercent"))
                 .setItbisRate(lineShape.optionalText(line, "itbisRate"))
-                .setItbisExempt(lineShape.optionalBoolean(line, "itbisExempt")).build());
+                .setItbisExempt(lineShape.optionalBoolean(line, "itbisExempt"))
+                .setLot(lineShape.optionalText(line, "lot")).build());
         }
         return inputs;
     }

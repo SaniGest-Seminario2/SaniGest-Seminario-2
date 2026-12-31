@@ -67,7 +67,8 @@ class StockTransferGatewayControllerTest {
         assertEquals(ListStockTransfersRequest.newBuilder().setCompanyId(10).setPage(1).setSize(5)
             .setStatus(StockTransferStatus.STOCK_TRANSFER_STATUS_IN_TRANSIT).build(), received.getLast());
         send("GET", "/t1", null).expectStatus().isOk().expectBody().jsonPath("$.data.status").isEqualTo("IN_TRANSIT")
-            .jsonPath("$.data.sentAt").isEqualTo("2026-12-19T14:00:00Z").jsonPath("$.data.lines[0].received").isEqualTo("1");
+            .jsonPath("$.data.sentAt").isEqualTo("2026-12-19T14:00:00Z").jsonPath("$.data.lines[0].received").isEqualTo("1")
+            .jsonPath("$.data.lines[0].lot").isEqualTo("MAY");
         received.clear();
         send("GET", "?status=LOST", null).expectStatus().isBadRequest();
         assertTrue(received.isEmpty());
@@ -75,8 +76,10 @@ class StockTransferGatewayControllerTest {
 
     @Test
     void savesADraft() {
-        var draft = StockTransferDraft.newBuilder().setFromWarehouseId(FROM).setToWarehouseId(TO).setNotes("N").addLines(LINE).build();
-        var body = Map.of("fromWarehouseId", FROM, "toWarehouseId", TO, "notes", "N", "lines", lines());
+        var draft = StockTransferDraft.newBuilder().setFromWarehouseId(FROM).setToWarehouseId(TO).setNotes("N")
+            .addLines(LINE.toBuilder().setLot("MAY")).build();
+        var chosen = List.of(Map.of("productId", PRODUCT, "quantity", "2.5", "lot", "MAY"));
+        var body = Map.of("fromWarehouseId", FROM, "toWarehouseId", TO, "notes", "N", "lines", chosen);
         send("POST", "", body).expectStatus().isCreated();
         assertEquals(CreateStockTransferRequest.newBuilder().setCompanyId(10).setIdempotencyKey(KEY).setDraft(draft).build(), received.getLast());
 
@@ -109,6 +112,8 @@ class StockTransferGatewayControllerTest {
         }
         send("POST", "/t1/close", Map.of("version", 3)).expectStatus().isBadRequest();
         send("POST", "", Map.of("fromWarehouseId", FROM, "toWarehouseId", "x", "lines", lines())).expectStatus().isBadRequest();
+        send("POST", "/t1/receive", Map.of("version", 3, "lines", List.of(Map.of("productId", PRODUCT, "quantity", "1", "lot", "MAY"))))
+            .expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("lines[0].lot: Field not allowed");
         send("POST", "/t1/receive", Map.of("version", 3, "lines", List.of(Map.of("productId", PRODUCT)))).expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("lines[0].quantity: Required");
         assertTrue(received.isEmpty());
@@ -131,7 +136,7 @@ class StockTransferGatewayControllerTest {
             .setCreatedAt(Timestamp.newBuilder().setSeconds(1_797_256_800L)).setSentAt(Timestamp.newBuilder().setSeconds(1_797_688_800L))
             .setVersion(4).setLineCount(1)
             .addLines(StockTransferLine.newBuilder().setProductId(PRODUCT).setProductName("Tinta").setSku("TIN-1")
-                .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setQuantity("2.5").setReceived("1"))
+                .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setQuantity("2.5").setReceived("1").setLot("MAY"))
             .build();
 
         @Override

@@ -63,6 +63,7 @@ import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockMovementKind;
 import com.sanigest.contract.catalog.v1.StockMovementLot;
 import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
+import com.sanigest.contract.catalog.v1.StockReservationLine;
 import com.sanigest.contract.catalog.v1.StockShortage;
 import com.sanigest.contract.catalog.v1.UpdateStockLevelRequest;
 import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
@@ -81,8 +82,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -138,6 +139,7 @@ public class InventoryGrpcMapper {
             errors.reject("lines", "itemsBetween(min=1|max=" + StockReservation.MAX_LINES + ")");
         }
         var quantities = new LinkedHashMap<UUID, BigDecimal>();
+        var lots = new LinkedHashMap<UUID, List<LotQuantity>>();
         for (int i = 0; i < request.getLinesCount(); i++) {
             var line = request.getLines(i);
             UUID productId = parseUuid(line.getProductId());
@@ -148,12 +150,29 @@ public class InventoryGrpcMapper {
                 errors.reject("lines[" + i + "].quantity", "greaterThan(min=0)");
             } else if (quantities.putIfAbsent(productId, quantity) != null) {
                 errors.reject("lines[" + i + "].productId", "repeated");
+            } else {
+                lots.put(productId, chosen(line, quantity, "lines[" + i + "].lots", errors));
             }
         }
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
-        return new StockReservation(companyId, warehouseId, id, quantities);
+        return new StockReservation(companyId, warehouseId, id, quantities, lots);
+    }
+
+    private static List<LotQuantity> chosen(StockReservationLine line, BigDecimal most, String field, ValidationErrors errors) {
+        var chosen = new LinkedHashMap<String, BigDecimal>();
+        for (var input : line.getLotsList()) {
+            String lot = lot(input.getLot());
+            BigDecimal quantity = quantity(input.getQuantity(), field, errors);
+            if (lot.isEmpty()) errors.reject(field, REQUIRED);
+            else if (quantity == null || quantity.signum() == 0) errors.reject(field, "greaterThan(min=0)");
+            else if (chosen.putIfAbsent(lot, quantity) != null) errors.reject(field, "repeated");
+        }
+        if (chosen.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(most) > 0) {
+            errors.reject(field, "between(min=0|max=" + most.stripTrailingZeros().toPlainString() + ")");
+        }
+        return chosen.entrySet().stream().map(e -> new LotQuantity(e.getKey(), e.getValue())).toList();
     }
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
@@ -198,7 +217,7 @@ public class InventoryGrpcMapper {
     private record LotOf(UUID productId, String lot) {}
 
     /** The same lot is written in uppercase or lowercase, depending on who reads the label. */
-    private static String lot(String value) {
+    static String lot(String value) {
         return value.strip().toUpperCase(Locale.ROOT);
     }
 
@@ -216,10 +235,11 @@ public class InventoryGrpcMapper {
         return id;
     }
 
-    public ReserveStockResponse toResponse(Map<UUID, BigDecimal> shortages) {
+    public ReserveStockResponse toResponse(List<com.sanigest.catalog.inventory.dtos.StockShortage> shortages) {
         var response = ReserveStockResponse.newBuilder();
-        shortages.forEach((productId, available) -> response.addShortages(StockShortage.newBuilder()
-            .setProductId(productId.toString()).setAvailable(available.stripTrailingZeros().toPlainString())));
+        shortages.forEach(s -> response.addShortages(StockShortage.newBuilder().setProductId(s.productId().toString())
+            .setAvailable(s.available().stripTrailingZeros().toPlainString()).setLot(s.lot() == null ? "" : s.lot())
+            .setExpired(s.expired())));
         return response.build();
     }
 

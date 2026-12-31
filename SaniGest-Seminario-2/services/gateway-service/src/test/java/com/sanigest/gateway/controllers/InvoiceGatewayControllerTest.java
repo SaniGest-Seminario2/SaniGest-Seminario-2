@@ -139,6 +139,16 @@ class InvoiceGatewayControllerTest {
     }
 
     @Test
+    void aLineCanSayItsLot() {
+        var body = invoiceBody();
+        var line = line();
+        line.put("lot", "MAY");
+        body.put("lines", List.of(line, line()));
+        post(body, KEY).expectStatus().isCreated().expectBody().jsonPath("$.data.lines[0].lot").doesNotExist();
+        assertEquals(List.of("MAY", ""), created.getFirst().getInvoice().getLinesList().stream().map(l -> l.getLot()).toList());
+    }
+
+    @Test
     void forwardsTheIncomeTypeAndOtherTaxes() {
         var body = invoiceBody();
         post(body, KEY).expectStatus().isCreated().expectBody()

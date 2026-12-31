@@ -1,14 +1,18 @@
 package com.sanigest.billing.client;
 
 import com.sanigest.billing.dtos.CatalogItem;
+import com.sanigest.billing.dtos.StockDemand;
+import com.sanigest.billing.dtos.StockShortage;
 import com.sanigest.billing.enums.ProductType;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ProductStatus;
+import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.StockReservationLine;
+import com.sanigest.contract.catalog.v1.StockReservationLot;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 
@@ -19,7 +23,7 @@ import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
 import java.math.BigDecimal;
-import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -60,7 +64,7 @@ public class CatalogProductClient {
             return Optional.of(new CatalogItem(product.getName(), type,
                 product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE, stock(product.getCurrentStock()),
                 price(product.getPrice()),
-                unit(product.getUnit())));
+                unit(product.getUnit()), product.getTracking() == ProductTracking.PRODUCT_TRACKING_LOT));
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
@@ -106,24 +110,31 @@ public class CatalogProductClient {
      * Sets stock aside for an invoice about to be issued (all or nothing, idempotent by {@code reservationId}).
      *
      * @param warehouseId {@code null}: the company's default one
-     * @return what is available of each product that falls short; empty if it was reserved
+     * @return the lots chosen and the products that fall short; empty if it was reserved
      * @throws ServiceException if Catalog Service denies, does not answer or fails: the invoice is not issued
      */
-    public Map<UUID, BigDecimal> reserve(long companyId, UUID reservationId, UUID warehouseId,
-            Map<UUID, BigDecimal> quantities, String authorization) {
+    public List<StockShortage> reserve(long companyId, UUID reservationId, UUID warehouseId,
+            Map<UUID, StockDemand> demand, String authorization) {
         var request = ReserveStockRequest.newBuilder().setCompanyId(companyId)
             .setReservationId(reservationId.toString())
             .setWarehouseId(warehouseId == null ? "" : warehouseId.toString());
-        quantities.forEach((productId, quantity) -> request.addLines(StockReservationLine.newBuilder()
-            .setProductId(productId.toString()).setQuantity(quantity.stripTrailingZeros().toPlainString())));
+        demand.forEach((productId, wanted) -> {
+            var line = StockReservationLine.newBuilder().setProductId(productId.toString()).setQuantity(plain(wanted.quantity()));
+            wanted.lots().forEach((lot, quantity) ->
+                line.addLots(StockReservationLot.newBuilder().setLot(lot).setQuantity(plain(quantity))));
+            request.addLines(line);
+        });
         try {
-            var shortages = new LinkedHashMap<UUID, BigDecimal>();
-            inventory.reserveStock(request.build(), authorization).getShortagesList()
-                .forEach(s -> shortages.put(UUID.fromString(s.getProductId()), new BigDecimal(s.getAvailable())));
-            return shortages;
+            return inventory.reserveStock(request.build(), authorization).getShortagesList().stream()
+                .map(s -> new StockShortage(UUID.fromString(s.getProductId()), s.getLot().isEmpty() ? null : s.getLot(),
+                    new BigDecimal(s.getAvailable()), s.getExpired())).toList();
         } catch (StatusRuntimeException e) {
             throw warehouseError(e.getStatus());
         }
+    }
+
+    private static String plain(BigDecimal quantity) {
+        return quantity.stripTrailingZeros().toPlainString();
     }
 
     /** Returns what was set aside for an invoice that was not issued. */

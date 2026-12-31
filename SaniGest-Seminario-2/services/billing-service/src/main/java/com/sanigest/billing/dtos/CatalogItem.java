@@ -10,10 +10,14 @@ import java.math.BigDecimal;
  * {@code null} if the item does not track stock (services and products without inventory): then it is not limited.
  * {@code price} is the price without ITBIS that the invoice uses; {@code null} only outside
  * {@code CatalogProductClient} (which always provides it or fails). {@code unit} is the catalog's unit of measure
- * ({@code UNIT}, {@code HOUR}...).
+ * ({@code UNIT}, {@code HOUR}...). {@code byLot}: a line can say its lot, and it cannot be sold without having it.
  */
 public record CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price,
-        String unit) {
+        String unit, boolean byLot) {
+
+    public CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price, String unit) {
+        this(name, type, active, stock, price, unit, false);
+    }
 
     public CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price) {
         this(name, type, active, stock, price, null);

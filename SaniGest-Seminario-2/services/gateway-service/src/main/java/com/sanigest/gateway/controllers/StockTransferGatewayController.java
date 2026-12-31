@@ -65,7 +65,8 @@ public class StockTransferGatewayController {
     private static final int MAX_LINES = 200;
     private static final Set<String> CREATE_PROPERTIES = Set.of("fromWarehouseId", "toWarehouseId", "notes", "lines");
     private static final Set<String> UPDATE_PROPERTIES = Set.of("fromWarehouseId", "toWarehouseId", "notes", "lines", "version");
-    private static final Set<String> LINE_PROPERTIES = Set.of("productId", "quantity");
+    private static final Set<String> DRAFT_LINE_PROPERTIES = Set.of("productId", "quantity", "lot");
+    private static final Set<String> ARRIVED_LINE_PROPERTIES = Set.of("productId", "quantity");
 
     private final InventoryServiceClient client;
 
@@ -137,7 +138,8 @@ public class StockTransferGatewayController {
         });
     }
 
-    /** Takes the goods out of the source. 400 in {@code lines[i].quantity} if they are not available there. */
+    /** Takes the goods out of the source. 400 in {@code lines[i].quantity} if they are not available there; in
+     * {@code lines[i].lot} if the chosen lot expired. */
     @PostMapping("/{transferId}/send")
     @Returns(StockTransferBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> send(@PathVariable("companyId") String companyId,
@@ -162,7 +164,7 @@ public class StockTransferGatewayController {
             @RequestBody Mono<Map<String, Object>> body) {
         return write(authorization, body, Set.of("version", "lines"), (json, shape) -> {
             var request = ReceiveStockTransferRequest.newBuilder()
-                .setAction(action(companyId, transferId, idempotencyKey, json, shape)).addAllLines(lines(json, shape)).build();
+                .setAction(action(companyId, transferId, idempotencyKey, json, shape)).addAllLines(lines(json, shape, ARRIVED_LINE_PROPERTIES)).build();
             return () -> unary("ReceiveStockTransfer", observer -> client.receiveStockTransfer(request, authorization, observer),
                 HttpStatus.OK, RECEIVED_MESSAGE, StockTransferRestMapper::transfer);
         });
@@ -233,19 +235,19 @@ public class StockTransferGatewayController {
     private static StockTransferDraft draft(Map<String, Object> json, RequestShape shape) {
         return StockTransferDraft.newBuilder().setFromWarehouseId(shape.requiredUuid(json, "fromWarehouseId"))
             .setToWarehouseId(shape.requiredUuid(json, "toWarehouseId")).setNotes(shape.optionalText(json, "notes"))
-            .addAllLines(lines(json, shape)).build();
+            .addAllLines(lines(json, shape, DRAFT_LINE_PROPERTIES)).build();
     }
 
-    private static List<StockTransferQuantity> lines(Map<String, Object> json, RequestShape shape) {
+    private static List<StockTransferQuantity> lines(Map<String, Object> json, RequestShape shape, Set<String> properties) {
         var result = new ArrayList<StockTransferQuantity>();
         var lines = shape.objectList(json, "lines", MAX_LINES);
         for (int i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
             if (line == null) continue;
             var lineShape = shape.nested("lines[" + i + "]");
-            lineShape.onlyAllowed(line, LINE_PROPERTIES);
+            lineShape.onlyAllowed(line, properties);
             result.add(StockTransferQuantity.newBuilder().setProductId(lineShape.requiredUuid(line, "productId"))
-                .setQuantity(orEmpty(lineShape.requiredText(line, "quantity"))).build());
+                .setQuantity(orEmpty(lineShape.requiredText(line, "quantity"))).setLot(lineShape.optionalText(line, "lot")).build());
         }
         return result;
     }

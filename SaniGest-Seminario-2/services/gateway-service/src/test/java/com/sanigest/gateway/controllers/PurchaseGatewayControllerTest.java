@@ -163,6 +163,8 @@ class PurchaseGatewayControllerTest {
             .expectBody()
             .jsonPath("$.message").isEqualTo("Reception recorded")
             .jsonPath("$.data.reception.lines[0].quantity").isEqualTo("0.5")
+            .jsonPath("$.data.reception.lines[0].lot").isEqualTo("MAY")
+            .jsonPath("$.data.reception.lines[0].expiresOn").isEqualTo("2027-05-31")
             .jsonPath("$.data.purchase.receptionStatus").isEqualTo("PARTIAL");
         var request = received.getFirst();
         assertEquals(KEY, request.getIdempotencyKey());
@@ -172,7 +174,9 @@ class PurchaseGatewayControllerTest {
         assertEquals("", request.getWarehouseId());
 
         body.put("warehouseId", PRODUCT);
+        body.put("lines", List.of(Map.of("productId", PRODUCT, "quantity", "0.5", "lot", "MAY", "expiresOn", "2027-05-31")));
         reception(body, KEY).expectStatus().isCreated();
+        assertEquals("MAY 2027-05-31", received.getLast().getLines(0).getLot() + " " + received.getLast().getLines(0).getExpiresOn());
         assertEquals(PRODUCT, received.getLast().getWarehouseId());
         body.put("warehouseId", "main");
         reception(body, KEY).expectStatus().isBadRequest();
@@ -475,7 +479,7 @@ class PurchaseGatewayControllerTest {
                     .setOrdered("2").setReceived("0.5").setPending("1.5"))
                 .addReceptions(Reception.newBuilder().setCreatedAt(AT).setId(KEY).setNumber("RCP-000001").setReceptionDate("2026-03-12")
                     .setCreatedBy("Luis Gómez").addLines(ReceptionLine.newBuilder().setProductId(PRODUCT)
-                        .setProductName("Papel bond").setQuantity("0.5")))
+                        .setProductName("Papel bond").setQuantity("0.5").setLot("MAY").setExpiresOn("2027-05-31")))
                 .build();
         }
 

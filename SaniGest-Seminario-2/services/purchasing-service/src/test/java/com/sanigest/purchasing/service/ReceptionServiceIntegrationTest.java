@@ -21,6 +21,7 @@ import com.sanigest.purchasing.repository.SupplierRepository;
 import com.sanigest.purchasing.support.SupplierCommands;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -143,6 +144,34 @@ class ReceptionServiceIntegrationTest {
         assertEquals(List.of("RCP-000001", "RCP-000002", "RCP-000003"),
             events.stream().map(StockMovementEvent::partNumber).toList());
         assertTrue(events.stream().allMatch(e -> e.documentDate().equals(DATE.plusDays(1)) && e.partId() != null));
+    }
+
+    /** A line per lot: among all of them they do not exceed what is pending, and they cost what the product does. */
+    @Test
+    void aProductArrivesInSeveralLots() {
+        var purchase = registered(ReceptionStatus.PENDING);
+        var may = LocalDate.of(2027, 5, 31);
+        assertEquals("lines[1].quantity: receptionOverPending(quantity=2)", rejected(receive(purchase,
+            new ReceptionLineCommand(PRODUCT, new BigDecimal("1.5"), "MAY", may),
+            new ReceptionLineCommand(PRODUCT, BigDecimal.ONE, "JUN", null))).getMessage());
+
+        service.register(receive(purchase, new ReceptionLineCommand(PRODUCT, new BigDecimal("0.5"), "MAY", may),
+            new ReceptionLineCommand(PRODUCT, BigDecimal.ONE, "JUN", null)), ACTOR, "Luis Almacén", DATE.plusDays(1));
+
+        var read = service.list(10, purchase.getId());
+        assertEquals(List.of("MAY " + may, "JUN null"), read.receptions().getFirst().getLines().stream()
+            .map(l -> l.getLot() + " " + l.getExpiresOn()).toList());
+        assertEquals(0, read.products().getFirst().pending().compareTo(new BigDecimal("0.5")));
+        var line = movements().getFirst().lines().getFirst();
+        assertEquals(0, line.quantity().compareTo(new BigDecimal("1.5")));
+        assertEquals(new BigDecimal("135.00"), line.cost());
+        assertEquals(List.of("MAY " + may + " 0.5", "JUN null 1"),
+            line.lots().stream().map(l -> l.lot() + " " + l.expiresOn() + " " + l.quantity().stripTrailingZeros().toPlainString()).toList());
+    }
+
+    private static RegisterReceptionCommand receive(Purchase p, ReceptionLineCommand... lines) {
+        return new RegisterReceptionCommand(p.getCompanyId(), p.getId(), DATE.plusDays(1), null, List.of(lines), p.getVersion(),
+            UUID.randomUUID(), null);
     }
 
     @Test

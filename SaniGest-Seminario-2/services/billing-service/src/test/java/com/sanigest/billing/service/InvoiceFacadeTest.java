@@ -17,6 +17,7 @@ import com.sanigest.billing.dtos.CatalogItem;
 import com.sanigest.billing.dtos.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.CurrentUserIdentity;
 import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.StockShortage;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.InvoiceReceiptType;
@@ -26,6 +27,7 @@ import com.sanigest.billing.enums.ProductType;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -370,7 +372,7 @@ class InvoiceFacadeTest {
 
         var order = inOrder(products, service);
         order.verify(products).reserve(eq(10L), eq(RESERVATION), eq(WAREHOUSE),
-            argThat(q -> q.size() == 1 && q.get(PRODUCT).compareTo(new java.math.BigDecimal("2")) == 0), eq(TOKEN));
+            argThat(q -> q.size() == 1 && q.get(PRODUCT).quantity().compareTo(new java.math.BigDecimal("2")) == 0), eq(TOKEN));
         // The default warehouse is stored too: it may change before a credit note.
         order.verify(service).create(argThat(c -> WAREHOUSE.equals(c.values().warehouseId())), any(), any(), any(), any());
         verify(products, never()).release(anyLong(), any(), any());
@@ -380,10 +382,53 @@ class InvoiceFacadeTest {
     void stockTakenByAnotherSaleRejectsTheInvoice() {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("5")));
         when(products.reserve(anyLong(), any(), any(), any(), any()))
-            .thenReturn(java.util.Map.of(PRODUCT, new java.math.BigDecimal("1.0000")));
+            .thenReturn(List.of(new StockShortage(PRODUCT, null, new java.math.BigDecimal("1.0000"), false)));
 
         var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
         assertEquals("lines[0].quantity: " + InvoiceFacade.INSUFFICIENT_STOCK.formatted("1"), e.getMessage());
+    }
+
+    /** Two lines of a lot, one of another, and one that leaves it to the catalog. */
+    @Test
+    void theChosenLotsAreReservedAndItsProblemsGoOnTheirLines() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(byLot("20")));
+        var command = withLots(InvoiceStatus.ISSUED, "MAY", "JUN", "MAY", null);
+        when(products.reserve(anyLong(), any(), any(), any(), any())).thenReturn(List.of(
+            new StockShortage(PRODUCT, "MAY", new java.math.BigDecimal("3.0000"), false),
+            new StockShortage(PRODUCT, "JUN", java.math.BigDecimal.ZERO, true)));
+
+        var e = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
+        assertEquals("lines[0].quantity: insufficientStock(available=3); lines[1].lot: lotExpired;"
+            + " lines[2].quantity: insufficientStock(available=3)", e.getMessage());
+        verify(products).reserve(anyLong(), any(), any(), argThat(q -> q.get(PRODUCT).quantity().intValueExact() == 8
+            && q.get(PRODUCT).lots().get("MAY").intValueExact() == 4 && q.get(PRODUCT).lots().get("JUN").intValueExact() == 2), any());
+        verify(service, never()).create(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void onlyAProductByLotCanChooseOneAndItIsNeverSoldWithoutHavingIt() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("20")));
+        var e = assertThrows(ServiceException.class, () -> facade.create(withLots(InvoiceStatus.DRAFT, null, "MAY"), TOKEN));
+        assertEquals("lines[1].lot: lotNotTracked", e.getMessage());
+
+        when(permissions.requirePermissionAndInvoiceLimit(anyLong(), any(), any()))
+            .thenReturn(new CompanyPermissionClient.InvoicingTerms(0, new com.sanigest.grpc.company.ClosedMonths(null), true));
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(byLot("1")));
+        e = assertThrows(ServiceException.class, () -> facade.create(withLots(InvoiceStatus.ISSUED, "MAY"), TOKEN));
+        assertEquals("lines[0].quantity: insufficientStock(available=1)", e.getMessage());
+    }
+
+    /** A line of 2 units for each lot. */
+    private static CreateInvoiceCommand withLots(InvoiceStatus status, String... lots) {
+        var lines = java.util.Arrays.stream(lots).map(lot -> lines().getFirst().withLot(lot)).toList();
+        return new CreateInvoiceCommand(new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER, InvoiceReceiptType.CONSUMIDOR_FINAL,
+            PaymentCondition.CASH, ISSUE_DATE, null, null, status, lines,
+            status == InvoiceStatus.ISSUED ? com.sanigest.billing.support.Invoices.paid(10) : null, null, null, null), KEY);
+    }
+
+    private static CatalogItem byLot(String stock) {
+        return new CatalogItem("Leche", ProductType.PRODUCT, true, new java.math.BigDecimal(stock),
+            new java.math.BigDecimal("1000.00"), "UNIT", true);
     }
 
     @Test

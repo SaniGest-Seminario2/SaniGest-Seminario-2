@@ -344,8 +344,10 @@ message ListReceptionsRequest {
 }
 
 message ReceptionLineInput {
-  string product_id = 1;                      // UUID of a product of the purchase; no repeats
+  string product_id = 1;                      // UUID of a product of the purchase; it repeats only with another lot
   string quantity = 2;                        // > 0, up to 4 decimals, without exceeding what is pending
+  string lot = 3;                             // Max. 60. Required in receptions if the product is controlled by lot, and only then. Ignored in supplier notes: what is returned leaves from the lots the purchase brought
+  string expires_on = 4;                      // YYYY-MM-DD, the last day it can be sold; only with a lot. Empty: it does not expire, or the lot keeps its date
 }
 
 message RegisterReceptionRequest {
@@ -363,6 +365,8 @@ message ReceptionLine {
   string product_id = 1;
   string product_name = 2;
   string quantity = 3;
+  string lot = 4;                             // Empty in a supplier note
+  string expires_on = 5;                      // What the reception said
 }
 
 message Reception {

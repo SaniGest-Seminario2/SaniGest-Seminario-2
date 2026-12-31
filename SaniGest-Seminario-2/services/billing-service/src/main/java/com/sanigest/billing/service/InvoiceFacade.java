@@ -18,6 +18,8 @@ import com.sanigest.billing.dtos.InvoiceSender;
 import com.sanigest.billing.dtos.InvoicePage;
 import com.sanigest.billing.dtos.InvoiceQuery;
 import com.sanigest.billing.dtos.InvoiceUsage;
+import com.sanigest.billing.dtos.StockDemand;
+import com.sanigest.billing.dtos.StockShortage;
 import com.sanigest.billing.dtos.UpdateInvoiceCommand;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.InvoiceLine;
@@ -31,7 +33,9 @@ import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.Optional;
@@ -61,6 +65,8 @@ public class InvoiceFacade {
     static final String TAX_ID_REQUIRED = "customerTaxIdRequired";
     static final String RECEIPT_NOT_ENABLED = "receiptNotEnabled";
     static final String INSUFFICIENT_STOCK = "insufficientStock(available=%s)";
+    static final String LOT_EXPIRED = "lotExpired";
+    static final String LOT_NOT_TRACKED = "lotNotTracked";
     static final String FUTURE_DATE = "dateInFuture";
     static final String DUPLICATE_SUBMISSION = "The invoice is already being recorded";
 
@@ -210,13 +216,13 @@ public class InvoiceFacade {
     }
 
     /** Quantity sold of each product that tracks stock, adding up its lines. Empty in a draft. */
-    private static Map<UUID, BigDecimal> stockDemand(InvoiceCommand values, Map<UUID, CatalogItem> items) {
-        var demand = new LinkedHashMap<UUID, BigDecimal>();
+    private static Map<UUID, StockDemand> stockDemand(InvoiceCommand values, Map<UUID, CatalogItem> items) {
+        var demand = new LinkedHashMap<UUID, StockDemand>();
         if (values.status() == InvoiceStatus.ISSUED) {
             values.lines().forEach(line -> {
                 var item = items.get(line.productId());
                 if (item != null && item.type() == ProductType.PRODUCT && item.stock() != null) {
-                    demand.merge(line.productId(), line.quantity(), BigDecimal::add);
+                    demand.merge(line.productId(), StockDemand.of(line), StockDemand::plus);
                 }
             });
         }
@@ -287,6 +293,12 @@ public class InvoiceFacade {
             errors.reject("receiptType", TAX_ID_REQUIRED);
         }
         var items = lookups.items(values.companyId(), values.lines(), authorization, errors);
+        for (int i = 0; i < values.lines().size(); i++) {
+            var item = items.get(values.lines().get(i).productId());
+            if (values.lines().get(i).lot() != null && item != null && !item.byLot()) {
+                errors.reject("lines[" + i + "].lot", LOT_NOT_TRACKED);
+            }
+        }
         if (values.status() == InvoiceStatus.ISSUED) {
             // The NCF is assigned when issuing: it cannot have a future date or one in a closed month. A draft can be saved
             // with any date.
@@ -294,11 +306,11 @@ public class InvoiceFacade {
             var closedMonths = terms.closedMonths();
             if (closedMonths.includes(values.issueDate())) errors.reject("issueDate", closedMonths.message());
             // Early notice, together with the other errors. The reservation (withReservedStock) is what decides.
-            var shortages = new LinkedHashMap<UUID, BigDecimal>();
+            var shortages = new ArrayList<StockShortage>();
             stockDemand(values, items).forEach((productId, requested) -> {
-                var stock = items.get(productId).stock();
-                if (!terms.allowNegativeStock() && requested.compareTo(stock) > 0) {
-                    shortages.put(productId, stock.max(BigDecimal.ZERO));
+                var item = items.get(productId);
+                if ((!terms.allowNegativeStock() || item.byLot()) && requested.quantity().compareTo(item.stock()) > 0) {
+                    shortages.add(new StockShortage(productId, null, item.stock().max(BigDecimal.ZERO), false));
                 }
             });
             rejectInsufficientStock(values, shortages, errors);
@@ -331,14 +343,18 @@ public class InvoiceFacade {
         return priced;
     }
 
-    /** @param shortages what is available of each product that falls short; the error goes on all its lines */
-    private static void rejectInsufficientStock(InvoiceCommand values, Map<UUID, BigDecimal> shortages,
+    /** The error goes on all the lines of the product, or of the lot, that falls short. */
+    private static void rejectInsufficientStock(InvoiceCommand values, List<StockShortage> shortages,
             ValidationErrors errors) {
         for (int i = 0; i < values.lines().size(); i++) {
-            var available = shortages.get(values.lines().get(i).productId());
-            if (available != null) {
+            var line = values.lines().get(i);
+            var shortage = shortages.stream().filter(s -> s.concerns(line)).findFirst();
+            if (shortage.isEmpty()) continue;
+            if (shortage.get().expired()) {
+                errors.reject("lines[" + i + "].lot", LOT_EXPIRED);
+            } else {
                 errors.reject("lines[" + i + "].quantity",
-                    INSUFFICIENT_STOCK.formatted(available.stripTrailingZeros().toPlainString()));
+                    INSUFFICIENT_STOCK.formatted(shortage.get().available().stripTrailingZeros().toPlainString()));
             }
         }
     }

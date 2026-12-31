@@ -94,14 +94,18 @@ public class StockLedger {
             return posted;
         }
         var wanted = new ArrayList<>(entry.lots());
-        if (wanted.isEmpty() && entry.document().id() != null) {
+        if (entry.document().id() != null) {
             lots.net(entry.productId(), entry.document().id()).stream().filter(lot -> lot.quantity().signum() == -sign)
-                .forEach(lot -> wanted.add(new LotQuantity(lot.lot(), lot.quantity().abs())));
+                .forEach(lot -> wanted.add(new LotQuantity(lot.lot(), lot.quantity().abs().subtract(in(entry.lots(), lot.lot())))));
         }
         var moved = sign > 0 ? LotAllocation.in(entry.quantity(), wanted)
             : LotAllocation.out(entry.quantity().negate(), wanted, lots.in(entry.productId(), entry.warehouseId(), now),
                 BusinessDay.of(now.toInstant()));
         lots.move(posted.id(), entry.productId(), entry.warehouseId(), moved, sign);
         return new PostedMovement(posted.id(), entry.withLots(moved), posted.change());
+    }
+
+    private static BigDecimal in(List<LotQuantity> lots, String lot) {
+        return lots.stream().filter(l -> l.lot().equals(lot)).map(LotQuantity::quantity).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

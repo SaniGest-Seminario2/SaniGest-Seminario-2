@@ -162,7 +162,7 @@ public class InvoiceGrpcMapper {
             date(input.getDueDate(), "dueDate", errors),
             blankToNull(input.getNotes()),
             toDomain(InvoiceStatus.class, input.getStatus(), STATUS, null, "status", errors),
-            lines(input.getLinesList(), errors),
+            linesWithLots(input.getLinesList(), errors),
             new CashPayment(
                 toDomain(PaymentMethod.class, input.getPaymentMethod(), METHOD, null, "paymentMethod", errors),
                 uuid(input.getPaymentAccountId(), "paymentAccount", errors),
@@ -192,6 +192,21 @@ public class InvoiceGrpcMapper {
     static com.sanigest.contract.billing.v1.SaleTaxes taxes(SaleTaxes t) {
         return com.sanigest.contract.billing.v1.SaleTaxes.newBuilder().setSelectiveTax(money(t.selectiveTax()))
             .setOtherTaxes(money(t.otherTaxes())).setLegalTip(money(t.legalTip())).build();
+    }
+
+    /** Those of an invoice: only it takes goods out. */
+    private static List<InvoiceLineCommand> linesWithLots(List<InvoiceLineInput> input, ValidationErrors errors) {
+        var lines = lines(input, errors);
+        for (int i = 0; i < lines.size(); i++) {
+            // The same lot is written in uppercase or lowercase, depending on who reads the label.
+            String lot = input.get(i).getLot().strip().toUpperCase(Locale.ROOT);
+            if (lot.isEmpty()) continue;
+            if (lot.length() > InvoiceLineCommand.MAX_LOT) {
+                errors.reject("lines[" + i + "].lot", "maxCharacters(max=" + InvoiceLineCommand.MAX_LOT + ")");
+            }
+            lines.set(i, lines.get(i).withLot(lot));
+        }
+        return lines;
     }
 
     static List<InvoiceLineCommand> lines(List<InvoiceLineInput> input, ValidationErrors errors) {
@@ -369,7 +384,8 @@ public class InvoiceGrpcMapper {
             .setDiscount(money(line.getDiscount()))
             .setItbis(money(line.getItbis()))
             .setTotal(money(line.getTotal()))
-            .setUnit(orEmpty(line.getUnit())).build();
+            .setUnit(orEmpty(line.getUnit()))
+            .setLot(orEmpty(line.getLot())).build();
     }
 
     public InvoiceSummary toSummary(Invoice i) {

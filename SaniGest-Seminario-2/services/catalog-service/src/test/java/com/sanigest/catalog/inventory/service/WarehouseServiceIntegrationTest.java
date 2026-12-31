@@ -329,7 +329,7 @@ class WarehouseServiceIntegrationTest {
     }
 
     private Map<UUID, BigDecimal> reserve(UUID id, UUID warehouse, String quantity) {
-        return reservations.reserve(new StockReservation(10, warehouse, id, Map.of(laptop, dec(quantity))), false);
+        return StockChecks.byProduct(reservations.reserve(new StockReservation(10, warehouse, id, Map.of(laptop, dec(quantity))), false));
     }
 
     private StockMovementEvent move(SourceType type, Direction direction, String quantity, UUID warehouse) {

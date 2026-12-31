@@ -61,7 +61,7 @@ export function createStockTransferHandlers(stock: StockOfTransfers, latencyMs: 
     return errors
   }
   const linesOf = (companyId: number, body: Body): StockTransferLine[] => (body.lines ?? []).map((l) => ({
-    ...l, received: '0', ...stock.product(companyId, l.productId) as Pick<StockTransferLine, 'productName' | 'sku' | 'unit'>,
+    ...l, received: '0', lot: null, ...stock.product(companyId, l.productId) as Pick<StockTransferLine, 'productName' | 'sku' | 'unit'>,
   }))
   const finished = (r: StockTransfer, now: string): StockTransfer =>
     (r.lines.every((l) => compareQuantities(pendingOf(l), '0') === 0) ? { ...r, status: 'RECEIVED', receivedAt: now } : r)

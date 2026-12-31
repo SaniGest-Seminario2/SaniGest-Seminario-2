@@ -17,9 +17,13 @@ public final class ReceptionPolicy {
 
     static final String REQUIRED = "required";
     static final String REPEATED = "productRepeated";
+    static final String LOT_REPEATED = "repeated";
+    public static final String LOT_REQUIRED = "lotRequired";
     public static final String DATE_IN_FUTURE = "dateInFuture";
     public static final String NOT_IN_PURCHASE = "productNotInPurchase";
     public static final String OVER_PENDING = "receptionOverPending(quantity=%s)";
+
+    private record LotOf(UUID productId, String lot) {}
 
     private ReceptionPolicy() {}
 
@@ -34,12 +38,19 @@ public final class ReceptionPolicy {
             errors.reject("lines", "linesBetween(min=1|max=" + PurchasePolicy.MAX_LINES + ")");
             return;
         }
-        var seen = new HashSet<UUID>();
+        var seen = new HashSet<LotOf>();
         for (int i = 0; i < c.lines().size(); i++) {
             ReceptionLineCommand line = c.lines().get(i);
             String path = "lines[" + i + "].";
             if (line.productId() == null) errors.reject(path + "productId", REQUIRED);
-            else if (!seen.add(line.productId())) errors.reject(path + "productId", REPEATED);
+            else if (!seen.add(new LotOf(line.productId(), line.lot()))) {
+                if (line.lot() == null) errors.reject(path + "productId", REPEATED);
+                else errors.reject(path + "lot", LOT_REPEATED);
+            }
+            if (line.lot() == null && line.expiresOn() != null) errors.reject(path + "lot", LOT_REQUIRED);
+            if (line.lot() != null && line.lot().length() > ReceptionLineCommand.MAX_LOT) {
+                errors.reject(path + "lot", "maxCharacters(max=" + ReceptionLineCommand.MAX_LOT + ")");
+            }
             PurchasePolicy.positive(line.quantity(), PurchasePolicy.MAX_QUANTITY_DECIMALS, path + "quantity", errors);
         }
     }

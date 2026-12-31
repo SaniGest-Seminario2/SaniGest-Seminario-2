@@ -3,6 +3,7 @@ package com.sanigest.purchasing.client;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ProductStatus;
+import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -47,7 +48,8 @@ public class CatalogProductClient {
                 .setCompanyId(companyId).setProductId(productId.toString()).build(), authorization);
             return Optional.of(new CatalogProduct(product.getName(),
                 product.getType() == ProductType.PRODUCT_TYPE_PRODUCT,
-                product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE));
+                product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE,
+                product.getTracking() == ProductTracking.PRODUCT_TRACKING_LOT));
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();

@@ -400,7 +400,7 @@ public class InvoiceGatewayController {
                 .setOtherTaxes(taxesShape.optionalText(taxes, "otherTaxes"))
                 .setLegalTip(taxesShape.optionalText(taxes, "legalTip")));
         }
-        return builder.addAllLines(InvoiceRequestMapper.lineInputs(json, shape)).build();
+        return builder.addAllLines(InvoiceRequestMapper.invoiceLineInputs(json, shape)).build();
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)

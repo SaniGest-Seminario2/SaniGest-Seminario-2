@@ -63,14 +63,14 @@ public class StockTransfers {
 
     private List<StockTransfer.Line> lines(UUID id) {
         return jdbc.sql("""
-                SELECT l.product_id, p.name, p.sku, p.unit, l.quantity, l.received
+                SELECT l.product_id, p.name, p.sku, p.unit, l.quantity, l.received, l.lot
                 FROM stock_transfer_lines l JOIN products p ON p.id = l.product_id
                 WHERE l.transfer_id = :id ORDER BY l.position
                 """)
             .param("id", id)
             .query((rs, row) -> new StockTransfer.Line(rs.getObject("product_id", UUID.class), rs.getString("name"),
                 rs.getString("sku"), ProductUnit.valueOf(rs.getString("unit")), rs.getBigDecimal("quantity"),
-                rs.getBigDecimal("received")))
+                rs.getBigDecimal("received"), rs.getString("lot")))
             .list();
     }
 
@@ -113,9 +113,12 @@ public class StockTransfers {
 
     private void insertLines(UUID id, List<SaveStockTransferCommand.Line> lines) {
         for (int i = 0; i < lines.size(); i++) {
-            jdbc.sql("INSERT INTO stock_transfer_lines (transfer_id, product_id, position, quantity) VALUES (:id, :productId, :position, :quantity)")
+            jdbc.sql("""
+                    INSERT INTO stock_transfer_lines (transfer_id, product_id, position, quantity, lot)
+                    VALUES (:id, :productId, :position, :quantity, :lot)
+                    """)
                 .param("id", id).param("productId", lines.get(i).productId()).param("position", i)
-                .param("quantity", lines.get(i).quantity()).update();
+                .param("quantity", lines.get(i).quantity()).param("lot", lines.get(i).lot(), Types.VARCHAR).update();
         }
     }
 

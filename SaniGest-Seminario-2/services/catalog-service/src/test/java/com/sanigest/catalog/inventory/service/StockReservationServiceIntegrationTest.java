@@ -115,8 +115,8 @@ class StockReservationServiceIntegrationTest {
         UUID paper = products.create(tracked(10, "Papel", "PAP-1", "50", "1"), ACTOR).getId();
         reserve(UUID.randomUUID(), "2");
 
-        var shortages = reservations.reserve(new StockReservation(10, null, UUID.randomUUID(),
-            Map.of(ink, new BigDecimal("2"), paper, BigDecimal.ONE)), false);
+        var shortages = StockChecks.byProduct(reservations.reserve(new StockReservation(10, null, UUID.randomUUID(),
+            Map.of(ink, new BigDecimal("2"), paper, BigDecimal.ONE)), false));
 
         assertEquals(java.util.Set.of(ink), shortages.keySet());
         assertEquals(0, shortages.get(ink).compareTo(BigDecimal.ONE));
@@ -161,7 +161,7 @@ class StockReservationServiceIntegrationTest {
     }
 
     private Map<UUID, BigDecimal> reserve(UUID id, String quantity) {
-        return reservations.reserve(new StockReservation(10, null, id, Map.of(ink, new BigDecimal(quantity))), false);
+        return StockChecks.byProduct(reservations.reserve(new StockReservation(10, null, id, Map.of(ink, new BigDecimal(quantity))), false));
     }
 
     private StockMovementEvent sale(String quantity) {

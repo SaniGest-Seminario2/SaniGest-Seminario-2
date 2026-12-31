@@ -1,7 +1,9 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.inventory.dtos.LotQuantity;
+import com.sanigest.catalog.inventory.dtos.LotStock;
 import com.sanigest.catalog.inventory.dtos.StockReservation;
+import com.sanigest.catalog.inventory.dtos.StockShortage;
 import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.policy.LotAllocation;
 import com.sanigest.catalog.inventory.repository.StockLevels;
@@ -11,9 +13,9 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 
@@ -30,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Available = units in the invoice's warehouse − reservations there that have not expired. The units do not change
  *       until the movement arrives, which deletes the reservation in its same transaction.</li>
  *   <li>Of a product controlled by lot, only what has not expired is available, and what expires first is set aside. It cannot be
- *       sold without having it, even if the company allows it for the rest.</li>
+ *       sold without having it, even if the company allows it for the rest. The lots the invoice chose go first.</li>
  *   <li>The {@code ttl} only matters if Billing could neither issue nor release (a crash halfway). It must exceed
  *   Kafka's tolerable
  *       delay: a reservation that expires before its movement allows overselling again.</li>
@@ -59,10 +61,10 @@ public class StockReservationService {
      * movement.
      *
      * @param allowNegative the company sells what it does not have: nothing falls short, except by lot
-     * @return what is available of each product that falls short; empty if it was reserved
+     * @return the lots chosen and the products that fall short; empty if it was reserved
      */
     @Transactional
-    public Map<UUID, BigDecimal> reserve(StockReservation reservation, boolean allowNegative) {
+    public List<StockShortage> reserve(StockReservation reservation, boolean allowNegative) {
         UUID warehouseId = warehouses.resolve(reservation.companyId(), reservation.warehouseId());
         var stocks = new LinkedHashMap<UUID, BigDecimal>();
         new TreeMap<>(reservation.quantities()).keySet().forEach(productId ->
@@ -70,17 +72,20 @@ public class StockReservationService {
 
         // With the products locked: a late retry does not set aside again what its movement already deducted.
         if (alreadyApplied(reservation.id())) {
-            return Map.of();
+            return List.of();
         }
         release(reservation.companyId(), reservation.id());
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        var shortages = new LinkedHashMap<UUID, BigDecimal>();
+        var shortages = new ArrayList<StockShortage>();
         stocks.forEach((productId, stock) -> {
             jdbc.sql("DELETE FROM stock_reservations WHERE product_id = :id AND expires_at <= :now")
                 .param("id", productId).param("now", now).update();
+            boolean byLot = lots.tracks(productId);
+            var chosen = byLot ? shortLots(reservation, productId, warehouseId, now) : List.<StockShortage>of();
+            shortages.addAll(chosen);
             BigDecimal available = available(productId, warehouseId, stock, now);
-            if ((!allowNegative || lots.tracks(productId)) && reservation.quantities().get(productId).compareTo(available) > 0) {
-                shortages.put(productId, available);
+            if (chosen.isEmpty() && (byLot || !allowNegative) && reservation.quantities().get(productId).compareTo(available) > 0) {
+                shortages.add(new StockShortage(productId, null, available, false));
             }
         });
         if (shortages.isEmpty()) {
@@ -89,10 +94,30 @@ public class StockReservationService {
         return shortages;
     }
 
+    /** Of the lots the invoice chose, those that expired or do not have as much. */
+    private List<StockShortage> shortLots(StockReservation reservation, UUID productId, UUID warehouseId, OffsetDateTime now) {
+        var shortages = new ArrayList<StockShortage>();
+        for (var chosen : reservation.lotsOf(productId)) {
+            var stock = lot(productId, warehouseId, chosen.lot(), now);
+            boolean expired = stock.expired(BusinessDay.of(now.toInstant()));
+            if (expired || chosen.quantity().compareTo(stock.free()) > 0) {
+                shortages.add(new StockShortage(productId, chosen.lot(), expired ? BigDecimal.ZERO : stock.free(), expired));
+            }
+        }
+        return shortages;
+    }
+
+    /** A lot in a warehouse, without units if it is not there. */
+    LotStock lot(UUID productId, UUID warehouseId, String lot, OffsetDateTime now) {
+        return lots.in(productId, warehouseId, now).stream().filter(s -> s.lot().equals(lot)).findFirst()
+            .orElseGet(() -> new LotStock(lot, null, BigDecimal.ZERO, BigDecimal.ZERO));
+    }
+
     private void setAside(StockReservation reservation, UUID productId, UUID warehouseId, OffsetDateTime now) {
         BigDecimal quantity = reservation.quantities().get(productId);
         var chosen = lots.tracks(productId)
-            ? LotAllocation.sellable(quantity, lots.in(productId, warehouseId, now), BusinessDay.of(now.toInstant())) : List.<LotQuantity>of();
+            ? LotAllocation.sellable(quantity, reservation.lotsOf(productId), lots.in(productId, warehouseId, now),
+                BusinessDay.of(now.toInstant())) : List.<LotQuantity>of();
         jdbc.sql("""
                 INSERT INTO stock_reservations (reservation_id, company_id, product_id, warehouse_id, quantity,
                                                 expires_at)

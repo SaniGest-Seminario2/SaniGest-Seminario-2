@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Line;
+import com.sanigest.contract.inventory.event.StockMovementEvent.Lot;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Source;
 import com.sanigest.contract.inventory.event.StockMovementEvent.SourceType;
 
@@ -115,5 +116,26 @@ class StockMovementEventTest {
         assertEquals(List.of(new Line(product, new BigDecimal("11"), warehouse)), event.lines());
         assertThrows(IllegalArgumentException.class, () -> StockMovementEvent.of(Instant.now(), 10, source, Direction.OUT,
             List.of(new Line(product, BigDecimal.ONE, warehouse), new Line(product, BigDecimal.ONE))));
+    }
+
+    @Test
+    void theLotsOfARepeatedProductAreJoined() {
+        var may = LocalDate.of(2027, 5, 31);
+        var source = new Source(SourceType.PURCHASE, DOC, "CMP-1");
+        var line = StockMovementEvent.of(NOW, 7, source, Direction.IN, List.of(new Line(P1, BigDecimal.TWO).ofLot("MAY", null),
+            new Line(P1, BigDecimal.ONE).ofLot("MAY", may), new Line(P1, BigDecimal.ONE).ofLot("JUN", null),
+            new Line(P1, BigDecimal.ONE).ofLot(null, null))).lines().getFirst();
+        assertEquals(new BigDecimal("5"), line.quantity());
+        assertEquals(List.of(new Lot("MAY", may, new BigDecimal("3")), new Lot("JUN", null, BigDecimal.ONE)), line.lots());
+    }
+
+    @Test
+    void aLotHasANameAndUnitsAndTheyDoNotExceedTheLine() {
+        assertThrows(IllegalArgumentException.class, () -> new Lot(" ", null, BigDecimal.ONE));
+        assertThrows(IllegalArgumentException.class, () -> new Lot("L".repeat(61), null, BigDecimal.ONE));
+        assertThrows(IllegalArgumentException.class, () -> new Lot("L", null, BigDecimal.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> new Line(P1, BigDecimal.ONE, null, null, List.of(new Lot("L", null, BigDecimal.TWO))));
+        // An event from before lots does not carry them.
+        assertEquals(List.of(), new Line(P1, BigDecimal.ONE, null, null, null).lots());
     }
 }

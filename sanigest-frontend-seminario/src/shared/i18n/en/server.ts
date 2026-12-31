@@ -234,6 +234,8 @@ export default {
   lotRequired: 'Enter the lot',
   lotNotTracked: 'This product isn’t controlled by lot',
   lotNotExpired: 'This lot hasn’t expired',
+  lotExpired: 'This lot has expired and can’t be sold',
+  receptionNeedsLots: 'Some products are controlled by lot: save the goods as pending and receive them with their lots',
   stockPendingSale: 'An invoice with this product is being processed. Wait a few seconds and try again',
   revaluationNoStock: 'There is no stock to value. Change the cost in the product record instead',
   revaluationNoChange: 'The stock is already worth that',
