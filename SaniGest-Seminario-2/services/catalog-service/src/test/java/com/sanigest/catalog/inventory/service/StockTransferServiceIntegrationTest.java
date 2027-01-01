@@ -185,11 +185,11 @@ class StockTransferServiceIntegrationTest {
     @Test
     void onlyADraftCanBeChangedOrCancelled() {
         var draft = draft("10");
-        var changed = transfers.update(draft.id(), values(branchWarehouse, mainWarehouse, "3"), draft.version());
+        var changed = transfers.update(draft.id(), values(branchWarehouse, mainWarehouse, "3"), draft.version(), ACTOR);
         assertEquals(branchWarehouse, changed.fromWarehouseId());
         assertEquals(0, changed.lines().getFirst().quantity().compareTo(dec("3")));
         assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class,
-            () -> transfers.update(draft.id(), values(mainWarehouse, branchWarehouse, "4"), draft.version()))
+            () -> transfers.update(draft.id(), values(mainWarehouse, branchWarehouse, "4"), draft.version(), ACTOR))
             .getCode());
 
         var other = draft("1");
@@ -200,7 +200,7 @@ class StockTransferServiceIntegrationTest {
         var sent = transfers.send(action(changed), ACTOR);
         rejected("status: transferNotDraft", () -> transfers.cancel(action(sent), ACTOR));
         rejected("status: transferNotDraft",
-            () -> transfers.update(sent.id(), values(mainWarehouse, branchWarehouse, "4"), sent.version()));
+            () -> transfers.update(sent.id(), values(mainWarehouse, branchWarehouse, "4"), sent.version(), ACTOR));
         assertEquals(List.of("TRA-000002", "TRA-000001"), page(10, null));
         assertEquals(List.of("TRA-000001"), page(10, StockTransferStatus.IN_TRANSIT));
     }
@@ -233,7 +233,7 @@ class StockTransferServiceIntegrationTest {
         var draft = draft("10");
         for (Executable attempt : List.<Executable>of(() -> transfers.get(20, draft.id()),
                 () -> transfers.update(draft.id(),
-                    new SaveStockTransferCommand(20, mainWarehouse, branchWarehouse, null, lines("1")), 0),
+                    new SaveStockTransferCommand(20, mainWarehouse, branchWarehouse, null, lines("1")), 0, ACTOR),
                 () -> transfers.send(new StockTransferAction(20, draft.id(), UUID.randomUUID(), 0), ACTOR),
                 () -> transfers.cancel(new StockTransferAction(20, draft.id(), UUID.randomUUID(), 0), ACTOR))) {
             assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, attempt).getCode());
@@ -255,7 +255,7 @@ class StockTransferServiceIntegrationTest {
             () -> transaction.executeWithoutResult(transaction -> inventory.trackingStopped(10, laptop)));
         rejected("active: warehouseInUse",
             () -> warehouses.update(branchWarehouse,
-                new SaveWarehouseCommand(10, "ALM-02", "Sucursal", null, false, false), 0));
+                new SaveWarehouseCommand(10, "ALM-02", "Sucursal", null, false, false), 0, ACTOR));
         assertEquals(0, products.get(10, laptop).getInTransit().compareTo(dec("45")));
     }
 

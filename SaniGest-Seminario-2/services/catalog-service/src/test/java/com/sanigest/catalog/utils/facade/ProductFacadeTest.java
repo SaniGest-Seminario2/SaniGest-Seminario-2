@@ -158,7 +158,8 @@ class ProductFacadeTest {
     @Test
     void updateOnlyChecksTheSupplierWhenItChanges() {
         var command = new UpdateProductCommand(ID, 3, withSupplier(service(10, "X", "A"), SUPPLIER));
-        when(service.update(command)).thenReturn(stored(SUPPLIER));
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
+        when(service.update(command, ACTOR)).thenReturn(stored(SUPPLIER));
 
         when(service.get(10, ID)).thenReturn(stored(SUPPLIER));
         facade.update(command, TOKEN);
@@ -168,7 +169,6 @@ class ProductFacadeTest {
         when(service.get(10, ID)).thenReturn(stored(null));
         when(suppliers.requireName(10, SUPPLIER, TOKEN)).thenReturn("Sol");
         assertEquals("Sol", facade.update(command, TOKEN).mainSupplierName());
-        verifyNoInteractions(users);
     }
 
     @Test

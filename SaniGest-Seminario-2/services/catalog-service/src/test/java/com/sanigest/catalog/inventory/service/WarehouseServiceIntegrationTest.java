@@ -156,7 +156,7 @@ class WarehouseServiceIntegrationTest {
         assertStock("30", branchWarehouse, "-30", "0");
         var current = products.get(10, laptop);
         var exception = assertThrows(ServiceException.class, () -> products.update(new UpdateProductCommand(
-            laptop, current.getVersion(), untracked(10, "Laptop", "LAP-1"))));
+            laptop, current.getVersion(), untracked(10, "Laptop", "LAP-1")), ACTOR));
         assertTrue(exception.getMessage().startsWith("trackInventory: "), exception.getMessage());
     }
 
@@ -182,9 +182,9 @@ class WarehouseServiceIntegrationTest {
         assertRejected(WarehouseErrors.FOREIGN, () -> reserve(UUID.randomUUID(), foreign, "1"));
         assertRejected(WarehouseErrors.FOREIGN, () -> count(foreign, "0", "1"));
         assertRejected(WarehouseErrors.FOREIGN, () -> levels.listStockLevels(query(foreign, "", null)));
-        assertRejected(WarehouseErrors.FOREIGN, () -> levels.update(settings("1", null, null), foreign, 0));
+        assertRejected(WarehouseErrors.FOREIGN, () -> levels.update(settings("1", null, null), foreign, 0, ACTOR));
         var exception = assertThrows(ServiceException.class,
-            () -> warehouses.update(foreign, values("X", "X", true, false), 0));
+            () -> warehouses.update(foreign, values("X", "X", true, false), 0, ACTOR));
         assertEquals(ErrorCode.NOT_FOUND, exception.getCode());
         assertThrows(DataIntegrityViolationException.class,
             () -> movements.apply(move(SourceType.PURCHASE, Direction.IN, "1", foreign)));
@@ -230,7 +230,7 @@ class WarehouseServiceIntegrationTest {
         create("ALM-02", "Sucursal");
         assertRejected(WarehouseErrors.DUPLICATE_CODE, () -> create("alm-01", "Otro"));
         assertRejected(WarehouseErrors.DUPLICATE_NAME, () -> create("ALM-03", "SUCURSAL"));
-        warehouses.create(new SaveWarehouseCommand(20, "ALM-02", "Sucursal", null, true, false));
+        warehouses.create(new SaveWarehouseCommand(20, "ALM-02", "Sucursal", null, true, false), ACTOR);
         assertEquals(2, warehouses.list(20).size());
         var renamed = save(mainWarehouse, "ALM-01", "Central", true, true);
         assertRejected("name: required", () -> save(renamed, "ALM-01", null, true, true));
@@ -287,7 +287,7 @@ class WarehouseServiceIntegrationTest {
         assertEquals(0, levels.listStockLevels(new StockLevelQuery(10, branchWarehouse.id(), null, "Servicio", null,
             true, 0, 20)).totalElements());
         warehouses.update(branchWarehouse.id(), new SaveWarehouseCommand(10, "ALM-02", "Sucursal", null, false, false),
-            branchWarehouse.version());
+            branchWarehouse.version(), ACTOR);
         assertEquals(0, levels.listStockLevels(new StockLevelQuery(10, branchWarehouse.id(), null, "", null, true, 0,
             20)).totalElements());
     }
@@ -295,24 +295,24 @@ class WarehouseServiceIntegrationTest {
     /** With one warehouse, its limits are those of the product's record. With two, each one has its own. */
     @Test
     void limitsAreSharedWithTheRecordOnlyWhileThereIsOneWarehouse() {
-        var updated = levels.update(settings("8", "90", "Pasillo 9"), mainWarehouse.id(), 0);
+        var updated = levels.update(settings("8", "90", "Pasillo 9"), mainWarehouse.id(), 0, ACTOR);
         assertEquals(1, updated.version());
         var record = products.get(10, laptop);
         assertEquals("8.0000 90.0000 Pasillo 9", record.getMinStock() + " " + record.getMaxStock() + " " + record.getLocation());
         assertEquals(ErrorCode.ALREADY_EXISTS,
-            assertThrows(ServiceException.class, () -> levels.update(settings("9", null, null), mainWarehouse.id(), 0))
+            assertThrows(ServiceException.class, () -> levels.update(settings("9", null, null), mainWarehouse.id(), 0, ACTOR))
             .getCode());
 
         products.update(new UpdateProductCommand(laptop, record.getVersion(),
-            tracked(10, "Laptop", "LAP-1", null, "6")));
+            tracked(10, "Laptop", "LAP-1", null, "6")), ACTOR);
         assertEquals("6.0000", level(mainWarehouse.id()).minStock().toString());
 
         var branchWarehouse = create("ALM-02", "Sucursal");
-        assertEquals(1, levels.update(settings("2", null, null), branchWarehouse.id(), 0).version());
+        assertEquals(1, levels.update(settings("2", null, null), branchWarehouse.id(), 0, ACTOR).version());
         assertEquals("6.0000", products.get(10, laptop).getMinStock().toString());
         long version = products.get(10, laptop).getVersion();
         products.update(new UpdateProductCommand(laptop, version,
-            tracked(10, "Laptop", "LAP-1", null, "20")));
+            tracked(10, "Laptop", "LAP-1", null, "20")), ACTOR);
         assertEquals("6.0000", level(mainWarehouse.id()).minStock().toString());
     }
 
@@ -325,11 +325,11 @@ class WarehouseServiceIntegrationTest {
     }
 
     private Warehouse create(String code, String name) {
-        return warehouses.create(values(code, name, true, false));
+        return warehouses.create(values(code, name, true, false), ACTOR);
     }
 
     private Warehouse save(Warehouse current, String code, String name, boolean active, boolean isDefault) {
-        return warehouses.update(current.id(), values(code, name, active, isDefault), current.version());
+        return warehouses.update(current.id(), values(code, name, active, isDefault), current.version(), ACTOR);
     }
 
     private static SaveWarehouseCommand values(String code, String name, boolean active, boolean isDefault) {

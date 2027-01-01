@@ -183,7 +183,8 @@ class DocumentAuditConsumerIntegrationTest {
         consumer.onRecord(record(json.replace("audit.document.recorded", "audit.other"), null));
         consumer.onRecord(record(json.replace("\"eventVersion\":1", "\"eventVersion\":2"), null));
         consumer.onRecord(record(json, UUID.randomUUID().toString()));
-        consumer.onRecord(record(json.replace("\"FAC-1\"", "\"" + "9".repeat(61) + "\""), valid.id()));
+        // The database does not take this character.
+        consumer.onRecord(record(json.replace("\"FAC-1\"", "\"FAC\\u0000\""), valid.id()));
         assertEquals(before + 7, count());
         // A field added later does not get in the way.
         consumer.onRecord(record(json.replaceFirst("\\{", "{\"added\":1,"), valid.id()));

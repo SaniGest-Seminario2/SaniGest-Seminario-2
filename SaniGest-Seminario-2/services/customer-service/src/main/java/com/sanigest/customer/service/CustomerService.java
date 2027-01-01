@@ -8,6 +8,8 @@ import com.sanigest.customer.dtos.result.ImportResult;
 import com.sanigest.customer.entity.Customer;
 import com.sanigest.customer.enums.sort.CustomerSort;
 import com.sanigest.customer.exceptions.CustomerErrors;
+import com.sanigest.customer.mappers.AuditSnapshotMapper;
+import com.sanigest.customer.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.customer.repository.CustomerRepository;
 import com.sanigest.customer.utils.facade.CustomerFacade;
 import com.sanigest.customer.utils.specification.CustomerSpecifications;
@@ -37,9 +39,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class CustomerService {
 
     private final CustomerRepository repository;
+    private final DocumentAuditOutbox auditOutbox;
 
-    public CustomerService(CustomerRepository repository) {
+    public CustomerService(CustomerRepository repository, DocumentAuditOutbox auditOutbox) {
         this.repository = repository;
+        this.auditOutbox = auditOutbox;
     }
 
     /**
@@ -52,11 +56,9 @@ public class CustomerService {
         if (command.taxId() != null && repository.existsByCompanyIdAndTaxId(command.companyId(), command.taxId())) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, CustomerErrors.DUPLICATE_TAX_ID);
         }
-        try {
-            return repository.saveAndFlush(Customer.create(command, actorId));
-        } catch (DataIntegrityViolationException exception) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CustomerErrors.DUPLICATE_TAX_ID);
-        }
+        var customer = save(Customer.create(command, actorId));
+        auditOutbox.appendCreated(customer, actorId);
+        return customer;
     }
 
     /**
@@ -102,7 +104,7 @@ public class CustomerService {
 
     /** Already issued invoices keep the data they were issued with. */
     @Transactional
-    public Customer update(UpdateCustomerCommand command) {
+    public Customer update(UpdateCustomerCommand command, UUID actorId) {
         var values = command.values();
         var customer = repository.findByCompanyIdAndIdForUpdate(values.companyId(), command.customerId())
             .orElseThrow(CustomerErrors::notFound);
@@ -113,7 +115,14 @@ public class CustomerService {
                 command.customerId())) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, CustomerErrors.DUPLICATE_TAX_ID);
         }
+        var before = AuditSnapshotMapper.of(customer);
         customer.update(values);
+        var saved = save(customer);
+        auditOutbox.appendUpdated(before, saved, actorId);
+        return saved;
+    }
+
+    private Customer save(Customer customer) {
         try {
             return repository.saveAndFlush(customer);
         } catch (DataIntegrityViolationException exception) {

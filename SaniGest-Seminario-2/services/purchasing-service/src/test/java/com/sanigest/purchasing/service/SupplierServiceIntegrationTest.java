@@ -136,7 +136,7 @@ class SupplierServiceIntegrationTest {
 
         var updated = service.update(new UpdateSupplierCommand(created.getId(), 0, new CreateSupplierCommand(10,
             "Sol Nuevo", CEDULA, null, null, null, null, SupplyType.SERVICES, null, SupplierPaymentTerm.CASH, null,
-            SupplierStatus.INACTIVE, "Nota")));
+            SupplierStatus.INACTIVE, "Nota")), ACTOR);
 
         var stored = service.get(10, created.getId());
         assertEquals("Sol Nuevo", stored.getName());
@@ -163,7 +163,7 @@ class SupplierServiceIntegrationTest {
     @Test
     void savingWithoutChangesKeepsTheVersionAndTheOwnTaxId() {
         var created = service.create(cash(10, RNC), ACTOR);
-        var same = service.update(new UpdateSupplierCommand(created.getId(), 0, cash(10, RNC)));
+        var same = service.update(new UpdateSupplierCommand(created.getId(), 0, cash(10, RNC)), ACTOR);
         assertEquals(0, same.getVersion());
         assertEquals(created.getUpdatedAt(), same.getUpdatedAt());
     }
@@ -171,10 +171,10 @@ class SupplierServiceIntegrationTest {
     @Test
     void staleVersionIsAConflictAndChangesNothing() {
         var id = service.create(cash(10, RNC), ACTOR).getId();
-        service.update(new UpdateSupplierCommand(id, 0, cash(10, CEDULA)));
+        service.update(new UpdateSupplierCommand(id, 0, cash(10, CEDULA)), ACTOR);
 
         var exception = assertThrows(ServiceException.class,
-            () -> service.update(new UpdateSupplierCommand(id, 0, cash(10, null))));
+            () -> service.update(new UpdateSupplierCommand(id, 0, cash(10, null)), ACTOR));
         assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
         assertEquals(SupplierErrors.VERSION_CONFLICT, exception.getMessage());
         assertEquals(CEDULA, service.get(10, id).getTaxId());
@@ -187,18 +187,18 @@ class SupplierServiceIntegrationTest {
         var id = service.create(cash(10, null), ACTOR).getId();
 
         var exception = assertThrows(ServiceException.class,
-            () -> service.update(new UpdateSupplierCommand(id, 0, cash(10, RNC))));
+            () -> service.update(new UpdateSupplierCommand(id, 0, cash(10, RNC)), ACTOR));
         assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
         assertEquals(SupplierErrors.DUPLICATE_TAX_ID, exception.getMessage());
         // The document of another company's supplier does not compete.
-        assertEquals(1, service.update(new UpdateSupplierCommand(id, 0, cash(10, CEDULA))).getVersion());
+        assertEquals(1, service.update(new UpdateSupplierCommand(id, 0, cash(10, CEDULA)), ACTOR).getVersion());
     }
 
     @Test
     void cannotUpdateASupplierOfAnotherCompany() {
         var id = service.create(cash(10, RNC), ACTOR).getId();
         var exception = assertThrows(ServiceException.class,
-            () -> service.update(new UpdateSupplierCommand(id, 0, cash(20, null))));
+            () -> service.update(new UpdateSupplierCommand(id, 0, cash(20, null)), ACTOR));
         assertEquals(ErrorCode.NOT_FOUND, exception.getCode());
         assertEquals(RNC, service.get(10, id).getTaxId());
     }
@@ -219,7 +219,7 @@ class SupplierServiceIntegrationTest {
         return () -> {
             start.await();
             try {
-                service.update(new UpdateSupplierCommand(id, 0, cash(10, taxId)));
+                service.update(new UpdateSupplierCommand(id, 0, cash(10, taxId)), ACTOR);
                 return true;
             } catch (ServiceException exception) {
                 assertEquals(SupplierErrors.VERSION_CONFLICT, exception.getMessage());

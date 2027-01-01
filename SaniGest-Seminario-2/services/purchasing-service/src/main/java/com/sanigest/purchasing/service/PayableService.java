@@ -14,6 +14,8 @@ import com.sanigest.purchasing.entity.SupplierPayment;
 import com.sanigest.purchasing.enums.type.PurchaseType;
 import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.purchasing.exceptions.PayableErrors;
+import com.sanigest.purchasing.mappers.AuditSnapshotMapper;
+import com.sanigest.purchasing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.purchasing.messaging.outbox.SupplierPaymentOutbox;
 import com.sanigest.purchasing.policy.SupplierPaymentPolicy;
 import com.sanigest.purchasing.repository.PurchaseRepository;
@@ -52,16 +54,18 @@ public class PayableService {
     private final PayableTotalsQuery totals;
     private final SupplierPaymentOutbox outbox;
     private final WithholdingService withholdings;
+    private final DocumentAuditOutbox auditOutbox;
 
     public PayableService(PurchaseRepository purchases, SupplierPaymentRepository payments,
             SupplierPaymentNumberSequence numbers, PayableTotalsQuery totals, SupplierPaymentOutbox outbox,
-            WithholdingService withholdings) {
+            WithholdingService withholdings, DocumentAuditOutbox auditOutbox) {
         this.purchases = purchases;
         this.payments = payments;
         this.numbers = numbers;
         this.totals = totals;
         this.outbox = outbox;
         this.withholdings = withholdings;
+        this.auditOutbox = auditOutbox;
     }
 
     /** Page already converted within the transaction, plus the totals of the full filter. Stable order. */
@@ -144,6 +148,7 @@ public class PayableService {
         var payment = SupplierPayment.create(purchase, numbers.next(command.companyId()), command.amount(),
             command.paymentDate(), command.method(), command.accountId(), command.reference(), command.notes(),
             command.idempotencyKey(), actorId, actorName, withholding);
+        var before = AuditSnapshotMapper.ofBalance(purchase);
         purchase.applyPayment(command.amount(), withholding);
         SupplierPaymentResult result;
         try {
@@ -153,6 +158,7 @@ public class PayableService {
             throw new DuplicateIdempotencyKeyException(exception);
         }
         outbox.appendPayment(result.payment(), purchase);
+        auditOutbox.appendPaid(before, purchase, result.payment(), actorId);
         return result;
     }
 

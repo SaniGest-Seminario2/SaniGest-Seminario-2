@@ -10,6 +10,7 @@ import com.sanigest.catalog.inventory.dtos.view.StockLot;
 import com.sanigest.catalog.inventory.dtos.view.StockSerial;
 import com.sanigest.catalog.inventory.exceptions.StockLevelErrors;
 import com.sanigest.catalog.inventory.exceptions.WarehouseErrors;
+import com.sanigest.catalog.inventory.messaging.outbox.StockAuditOutbox;
 import com.sanigest.catalog.inventory.repository.StockLevelRepository;
 import com.sanigest.catalog.inventory.repository.StockLotRepository;
 import com.sanigest.catalog.inventory.repository.StockSerialRepository;
@@ -36,13 +37,15 @@ public class StockLevelService {
     private final StockLotRepository lots;
     private final StockSerialRepository serials;
     private final WarehouseRepository warehouses;
+    private final StockAuditOutbox auditOutbox;
 
     public StockLevelService(StockLevelRepository levels, StockLotRepository lots, StockSerialRepository serials,
-        WarehouseRepository warehouses) {
+        WarehouseRepository warehouses, StockAuditOutbox auditOutbox) {
         this.levels = levels;
         this.lots = lots;
         this.serials = serials;
         this.warehouses = warehouses;
+        this.auditOutbox = auditOutbox;
     }
 
     @Transactional(readOnly = true)
@@ -80,7 +83,7 @@ public class StockLevelService {
      * @param expectedVersion 0 if the product has never been in that warehouse
      */
     @Transactional
-    public StockLevel update(StockSettings settings, UUID warehouseId, long expectedVersion) {
+    public StockLevel update(StockSettings settings, UUID warehouseId, long expectedVersion, UUID actorId) {
         long companyId = settings.companyId();
         if (!warehouses.exists(companyId, warehouseId)) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseErrors.FOREIGN);
@@ -91,11 +94,15 @@ public class StockLevelService {
         if (levels.findVersion(settings.productId(), warehouseId) != expectedVersion) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, StockLevelErrors.VERSION_CONFLICT);
         }
+        // It is not there yet if the product has never been in that warehouse.
+        var before = levels.find(companyId, settings.productId(), warehouseId, now());
         levels.save(settings, warehouseId);
         if (warehouses.list(companyId).size() == 1) {
             levels.copyToRecord(settings, now());
         }
-        return levels.find(companyId, settings.productId(), warehouseId, now()).orElseThrow();
+        var after = levels.find(companyId, settings.productId(), warehouseId, now()).orElseThrow();
+        auditOutbox.appendUpdated(before, after, companyId, actorId);
+        return after;
     }
 
     private static OffsetDateTime now() {

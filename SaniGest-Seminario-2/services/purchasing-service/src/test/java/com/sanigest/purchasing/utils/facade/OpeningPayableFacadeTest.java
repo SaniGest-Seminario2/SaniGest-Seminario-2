@@ -73,7 +73,7 @@ class OpeningPayableFacadeTest {
             row(PurchaseType.EXPENSE, "F-2", "2026-11-10", "1")).getMessage());
 
         facade.delete(10, ID, TOKEN);
-        verify(service).delete(10, ID, EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET));
+        verify(service).delete(10, ID, EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET), ACTOR);
     }
 
     @Test

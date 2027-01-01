@@ -102,23 +102,23 @@ public class ProductFacade {
 
     /**
      * Edit with the same rules as creation. As in creation, the response carries the cost: whoever edits has just sent it, and every role that writes
-     * items has {@code PRODUCTS_COST_READ}. It does not resolve the actor: {@code CheckPermissions} already evaluates their membership and the item
-     * only stores who recorded it. The supplier is only checked if it changes: keeping the one it already had does not depend on Purchasing Service
-     * being available.
+     * items has {@code PRODUCTS_COST_READ}. The supplier is only checked if it changes: keeping the one it already had does not
+     * depend on Purchasing Service being available.
      */
     public ProductDetail update(UpdateProductCommand command, String authorization) {
         ProductPolicy.check(command.values());
         long companyId = command.companyId();
+        var actor = currentUser.resolve(authorization);
         require(companyId, CatalogPermission.PRODUCTS_UPDATE, authorization);
         UUID supplierId = command.values().mainSupplierId();
         if (supplierId == null) {
-            return new ProductDetail(service.update(command), null, true);
+            return new ProductDetail(service.update(command, actor.userId()), null, true);
         }
         if (!supplierId.equals(service.get(companyId, command.productId()).getMainSupplierId())) {
             String name = suppliers.requireName(companyId, supplierId, authorization);
-            return new ProductDetail(service.update(command), name, true);
+            return new ProductDetail(service.update(command, actor.userId()), name, true);
         }
-        var product = service.update(command);
+        var product = service.update(command, actor.userId());
         return new ProductDetail(product, displayName(product, authorization), true);
     }
 

@@ -106,7 +106,7 @@ class PurchaseStockOutboxIntegrationTest {
             UUID.randomUUID()), NAMES, ACTOR);
 
         service.update(new UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
-            received(PurchaseStatus.REGISTERED, ReceptionStatus.COMPLETE)), NAMES);
+            received(PurchaseStatus.REGISTERED, ReceptionStatus.COMPLETE)), NAMES, ACTOR);
 
         assertEquals(1, outbox().size());
     }

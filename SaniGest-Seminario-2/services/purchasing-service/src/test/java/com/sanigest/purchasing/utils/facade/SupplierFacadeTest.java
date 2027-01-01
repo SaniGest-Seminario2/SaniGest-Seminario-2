@@ -122,9 +122,10 @@ class SupplierFacadeTest {
     void updateAuthorizesSuppliersUpdateAndPersistsNormalizedValues() {
         UUID id = UUID.randomUUID();
         grant("SUPPLIERS_UPDATE");
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         facade.update(new UpdateSupplierCommand(id, 3, cash(10, "4-01-00755-1")), TOKEN);
 
-        verify(service).update(new UpdateSupplierCommand(id, 3, cash(10, RNC)));
+        verify(service).update(new UpdateSupplierCommand(id, 3, cash(10, RNC)), ACTOR);
     }
 
     @Test

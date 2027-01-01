@@ -1,5 +1,6 @@
 package com.sanigest.catalog.inventory.service;
 
+import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.inventory.dtos.command.AdjustStockCommand;
 import com.sanigest.catalog.inventory.dtos.view.LotQuantity;
 import com.sanigest.catalog.inventory.dtos.view.PostedMovement;
@@ -8,6 +9,7 @@ import com.sanigest.catalog.inventory.dtos.view.StockEntry;
 import com.sanigest.catalog.inventory.enums.category.StockAdjustmentReason;
 import com.sanigest.catalog.inventory.enums.type.StockMovementKind;
 import com.sanigest.catalog.inventory.exceptions.StockAdjustmentErrors;
+import com.sanigest.catalog.inventory.messaging.outbox.StockAuditOutbox;
 import com.sanigest.catalog.inventory.messaging.outbox.StockValueOutbox;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
 import com.sanigest.catalog.inventory.repository.StockAdjustmentRepository;
@@ -31,7 +33,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -67,11 +71,12 @@ public class StockAdjustmentService {
     private final StockSerialRepository serials;
     private final WarehouseService warehouses;
     private final StockValueOutbox valued;
+    private final StockAuditOutbox auditOutbox;
 
     public StockAdjustmentService(StockAdjustmentRepository adjustments, StockReservationRepository reservations,
         ProductRepository products,
             StockLedger ledger, StockLevelRepository levels, StockLotRepository lots, StockSerialRepository serials,
-            WarehouseService warehouses, StockValueOutbox valued) {
+            WarehouseService warehouses, StockValueOutbox valued, StockAuditOutbox auditOutbox) {
         this.adjustments = adjustments;
         this.reservations = reservations;
         this.products = products;
@@ -81,6 +86,7 @@ public class StockAdjustmentService {
         this.serials = serials;
         this.warehouses = warehouses;
         this.valued = valued;
+        this.auditOutbox = auditOutbox;
     }
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code lines[i].countedStock: mensaje; ...} */
@@ -143,8 +149,15 @@ public class StockAdjustmentService {
                 .withLots(List.of(new LotQuantity(line.lot(), difference.abs()))), onHand, toUtc(now)));
         }
         valued.appendValuation(posted);
-        return new StockAdjustment(id, number, (int) command.lines().stream().map(AdjustStockCommand.Line::productId).distinct().count(),
+        var adjustment = new StockAdjustment(id, number, (int) command.lines().stream().map(AdjustStockCommand.Line::productId).distinct().count(),
             (int) posted.stream().map(movement -> movement.entry().productId()).distinct().count(), now);
+        auditOutbox.appendCreated(adjustment, command, warehouseId, productNames(command), actorId);
+        return adjustment;
+    }
+
+    private Map<UUID, String> productNames(AdjustStockCommand command) {
+        var ids = command.lines().stream().map(AdjustStockCommand.Line::productId).distinct().toList();
+        return products.findAllById(ids).stream().collect(Collectors.toMap(Product::getId, Product::getName));
     }
 
     /** Locks the products and checks that what was counted is still comparable. It reports all the lines at once. */

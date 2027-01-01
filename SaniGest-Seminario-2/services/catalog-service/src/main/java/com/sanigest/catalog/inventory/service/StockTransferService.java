@@ -12,6 +12,7 @@ import com.sanigest.catalog.inventory.enums.type.StockMovementKind;
 import com.sanigest.catalog.inventory.exceptions.StockAdjustmentErrors;
 import com.sanigest.catalog.inventory.exceptions.StockTransferErrors;
 import com.sanigest.catalog.inventory.exceptions.WarehouseErrors;
+import com.sanigest.catalog.inventory.messaging.outbox.StockAuditOutbox;
 import com.sanigest.catalog.inventory.repository.StockLevelRepository;
 import com.sanigest.catalog.inventory.repository.StockLotRepository;
 import com.sanigest.catalog.inventory.repository.StockSerialRepository;
@@ -64,11 +65,12 @@ public class StockTransferService {
     private final StockSerialRepository serials;
     private final StockReservationService reservations;
     private final StockAdjustmentService adjustments;
+    private final StockAuditOutbox auditOutbox;
 
     public StockTransferService(StockTransferRepository transfers, ProductRepository products,
         WarehouseRepository warehouses, StockLevelRepository levels,
             StockLedger ledger, StockLotRepository lots, StockSerialRepository serials,
-            StockReservationService reservations, StockAdjustmentService adjustments) {
+            StockReservationService reservations, StockAdjustmentService adjustments, StockAuditOutbox auditOutbox) {
         this.transfers = transfers;
         this.products = products;
         this.warehouses = warehouses;
@@ -78,6 +80,7 @@ public class StockTransferService {
         this.serials = serials;
         this.reservations = reservations;
         this.adjustments = adjustments;
+        this.auditOutbox = auditOutbox;
     }
 
     @Transactional(readOnly = true)
@@ -104,17 +107,21 @@ public class StockTransferService {
         var now = toUtc(now());
         transfers.insert(id, values, actorId, now);
         transfers.recordAction(new StockTransferAction(companyId, id, idempotencyKey, 0), "CREATE", actorId, now);
-        return get(companyId, id);
+        var created = get(companyId, id);
+        auditOutbox.appendCreated(created, actorId);
+        return created;
     }
 
     @Transactional
-    public StockTransfer update(UUID id, SaveStockTransferCommand values, long expectedVersion) {
+    public StockTransfer update(UUID id, SaveStockTransferCommand values, long expectedVersion, UUID actorId) {
         lock(values.companyId());
-        require(requireCurrentVersion(values.companyId(), id, expectedVersion), StockTransferStatus.DRAFT,
-            StockTransferErrors.NOT_DRAFT);
+        var before = requireCurrentVersion(values.companyId(), id, expectedVersion);
+        require(before, StockTransferStatus.DRAFT, StockTransferErrors.NOT_DRAFT);
         check(values);
         transfers.update(id, values);
-        return get(values.companyId(), id);
+        var updated = get(values.companyId(), id);
+        auditOutbox.appendUpdated(before, updated, actorId);
+        return updated;
     }
 
     /**
@@ -246,7 +253,9 @@ public class StockTransferService {
         Instant now = now();
         step.run(transfer, now);
         transfers.recordAction(action, what, actorId, toUtc(now));
-        return get(action.companyId(), action.transferId());
+        var after = get(action.companyId(), action.transferId());
+        auditOutbox.appendUpdated(transfer, after, actorId);
+        return after;
     }
 
     /** A company's transfers go one at a time: two submissions with the same key, or of the same one, do not cross. */

@@ -323,7 +323,7 @@ class StockLotIntegrationTest {
     private ProductTracking edit(ProductTracking tracking) {
         var current = products.get(10, milk);
         return products.update(new UpdateProductCommand(milk, current.getVersion(),
-            withTracking(tracked(10, "Leche", "LEC-1", null, "1"), tracking))).getTracking();
+            withTracking(tracked(10, "Leche", "LEC-1", null, "1"), tracking)), ACTOR).getTracking();
     }
 
     /** Sells as Billing does: it sets the units aside and then takes them out. */

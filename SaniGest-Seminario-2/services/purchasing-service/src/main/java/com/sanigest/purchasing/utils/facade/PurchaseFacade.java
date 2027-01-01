@@ -120,6 +120,7 @@ public class PurchaseFacade {
      */
     public Purchase update(UpdatePurchaseCommand command, String authorization) {
         var values = command.values();
+        var actor = currentUser.resolve(authorization);
         var grant = permissions.requestGrant(values.companyId(), UPDATE_PERMISSIONS, authorization);
         var granted = grant.permissions();
         if (granted.isEmpty()) {
@@ -136,7 +137,7 @@ public class PurchaseFacade {
         validateDate(values, grant.closedMonths());
         var names = productNames(values, authorization);
         return service.update(new UpdatePurchaseCommand(command.purchaseId(), command.expectedVersion(),
-            withWarehouse(values, authorization)), names);
+            withWarehouse(values, authorization)), names, actor.userId());
     }
 
     /** A registered purchase stores its warehouse also when it is the default one, which can change. */

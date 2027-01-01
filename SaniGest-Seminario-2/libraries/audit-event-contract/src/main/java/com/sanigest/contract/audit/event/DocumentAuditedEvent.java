@@ -35,6 +35,7 @@ public record DocumentAuditedEvent(
     public static final int MAX_CHANGES = 50;
     public static final int MAX_TEXT = 500;
     public static final int MAX_DOCUMENT_ID = 64;
+    public static final int MAX_DOCUMENT_NUMBER = 60;
 
     public enum Action {
         CREATED, UPDATED, DELETED, ISSUED, CREDITED, PAID, VOIDED, APPROVED, REJECTED, AUTHORIZED, EXPORTED
@@ -67,7 +68,8 @@ public record DocumentAuditedEvent(
 
     /**
      * @param actorUserId    {@code null} when the system did it
-     * @param documentNumber what people call the document ({@code FAC-000012}); {@code null} if it has none
+     * @param documentNumber what people call the document ({@code FAC-000012}, or the name of a customer), at most
+     *                       {@value #MAX_DOCUMENT_NUMBER} characters; {@code null} if it has none
      * @param reason         what the person wrote, when the operation asks for it
      * @param changes        at most {@value #MAX_CHANGES}; empty if the action says it all
      * @param omittedChanges how many more there were
@@ -92,6 +94,7 @@ public record DocumentAuditedEvent(
                 throw new IllegalArgumentException("documentId is not valid");
             }
             if (omittedChanges < 0) throw new IllegalArgumentException("omittedChanges cannot be negative");
+            documentNumber = truncate(documentNumber, MAX_DOCUMENT_NUMBER);
             reason = truncate(reason);
             changes = changes == null ? List.of() : List.copyOf(changes);
             if (changes.size() > MAX_CHANGES) {
@@ -143,6 +146,10 @@ public record DocumentAuditedEvent(
     }
 
     private static String truncate(String text) {
-        return text == null || text.length() <= MAX_TEXT ? text : text.substring(0, MAX_TEXT - 1) + "…";
+        return truncate(text, MAX_TEXT);
+    }
+
+    private static String truncate(String text, int maxLength) {
+        return text == null || text.length() <= maxLength ? text : text.substring(0, maxLength - 1) + "…";
     }
 }

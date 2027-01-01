@@ -14,6 +14,8 @@ import com.sanigest.purchasing.enums.status.PurchaseStatus;
 import com.sanigest.purchasing.enums.status.SupplierStatus;
 import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.purchasing.exceptions.PurchaseErrors;
+import com.sanigest.purchasing.mappers.AuditSnapshotMapper;
+import com.sanigest.purchasing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.purchasing.messaging.outbox.PurchaseRecordedOutbox;
 import com.sanigest.purchasing.messaging.outbox.PurchaseStockOutbox;
 import com.sanigest.purchasing.messaging.outbox.SupplierPaymentOutbox;
@@ -56,11 +58,12 @@ public class PurchaseService {
     private final PurchaseRecordedOutbox recordedOutbox;
     private final SupplierPaymentOutbox paymentOutbox;
     private final WithholdingService withholdings;
+    private final DocumentAuditOutbox auditOutbox;
 
     public PurchaseService(PurchaseRepository repository, SupplierRepository suppliers,
             PurchaseNumberSequence numbers, PurchaseStockOutbox stockOutbox,
             PurchaseRecordedOutbox recordedOutbox, SupplierPaymentOutbox paymentOutbox,
-            WithholdingService withholdings) {
+            WithholdingService withholdings, DocumentAuditOutbox auditOutbox) {
         this.repository = repository;
         this.suppliers = suppliers;
         this.numbers = numbers;
@@ -68,6 +71,7 @@ public class PurchaseService {
         this.recordedOutbox = recordedOutbox;
         this.paymentOutbox = paymentOutbox;
         this.withholdings = withholdings;
+        this.auditOutbox = auditOutbox;
     }
 
     /**
@@ -96,6 +100,7 @@ public class PurchaseService {
             throw new DuplicateIdempotencyKeyException(exception);
         }
         publishRegistered(saved);
+        auditOutbox.appendCreated(saved, actorId);
         return withLinesLoaded(saved);
     }
 
@@ -117,7 +122,7 @@ public class PurchaseService {
      * registered document is immutable. The immediate flush leaves the new version and date in the returned entity.
      */
     @Transactional
-    public Purchase update(UpdatePurchaseCommand command, Map<UUID, String> productNames) {
+    public Purchase update(UpdatePurchaseCommand command, Map<UUID, String> productNames, UUID actorId) {
         var purchase = repository.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId())
             .orElseThrow(PurchaseErrors::notFound);
         if (purchase.getVersion() != command.expectedVersion()) {
@@ -128,10 +133,12 @@ public class PurchaseService {
         }
         var values = command.values();
         requireNewNcf(values, null);
+        var before = AuditSnapshotMapper.of(purchase);
         purchase.update(values, activeSupplierName(values.companyId(), values.supplierId()), productNames);
         applyWithholding(values, purchase);
         var saved = repository.saveAndFlush(purchase);
         publishRegistered(saved);
+        auditOutbox.appendUpdated(before, saved, actorId);
         return withLinesLoaded(saved);
     }
 

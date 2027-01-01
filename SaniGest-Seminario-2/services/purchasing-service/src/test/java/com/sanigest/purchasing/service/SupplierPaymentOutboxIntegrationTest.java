@@ -144,7 +144,7 @@ class SupplierPaymentOutboxIntegrationTest {
         assertTrue(events().isEmpty());
         purchases.update(new com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
             purchase(10, purchase.getSupplierId(), PurchaseStatus.REGISTERED, PaymentCondition.CASH)),
-            Map.of(PRODUCT, "Papel bond carta"));
+            Map.of(PRODUCT, "Papel bond carta"), ACTOR);
 
         assertEquals(1, events().size());
         var data = events().getFirst().data();

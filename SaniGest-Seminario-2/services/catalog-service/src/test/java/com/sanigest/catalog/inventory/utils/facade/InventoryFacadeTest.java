@@ -7,8 +7,10 @@ import static org.mockito.Mockito.*;
 import com.sanigest.authorization.client.CompanyPermissionClient;
 import com.sanigest.authorization.client.CurrentUserResolver;
 import com.sanigest.authorization.dtos.CurrentUserIdentity;
+import com.sanigest.catalog.inventory.StockSettings;
 import com.sanigest.catalog.inventory.dtos.command.AdjustStockCommand;
 import com.sanigest.catalog.inventory.dtos.command.RevalueStockCommand;
+import com.sanigest.catalog.inventory.dtos.command.SaveWarehouseCommand;
 import com.sanigest.catalog.inventory.dtos.query.KardexQuery;
 import com.sanigest.catalog.inventory.dtos.query.StockMovementQuery;
 import com.sanigest.catalog.inventory.dtos.view.Kardex;
@@ -48,14 +50,30 @@ class InventoryFacadeTest {
     private final StockMovementService movements = mock(StockMovementService.class);
     private final StockReservationService reservations = mock(StockReservationService.class);
     private final StockAdjustmentService adjustments = mock(StockAdjustmentService.class);
+    private final WarehouseService warehouses = mock(WarehouseService.class);
+    private final StockLevelService levels = mock(StockLevelService.class);
     private final KardexService kardex = mock(KardexService.class);
     private final StockRevaluationService revaluations = mock(StockRevaluationService.class);
     private final InventoryFacade facade = new InventoryFacade(users, permissions, movements, reservations, adjustments,
-        mock(WarehouseService.class), mock(StockLevelService.class), kardex, revaluations);
+        warehouses, levels, kardex, revaluations);
 
     @BeforeEach
     void actor() {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
+    }
+
+    @Test
+    void theAuditLogKnowsWhoChangedAWarehouseOrItsLimits() {
+        var values = new SaveWarehouseCommand(10, "ALM-02", "Sucursal", null, true, false);
+        var settings = new StockSettings(10, ID, BigDecimal.ONE, null, null);
+        facade.createWarehouse(values, TOKEN);
+        facade.updateWarehouse(ID, values, 1, TOKEN);
+        facade.updateLevel(settings, ID, 2, TOKEN);
+
+        verify(permissions, times(3)).requirePermission(10, "INVENTORY_MANAGE", TOKEN);
+        verify(warehouses).create(values, ACTOR);
+        verify(warehouses).update(ID, values, 1, ACTOR);
+        verify(levels).update(settings, ID, 2, ACTOR);
     }
 
     @Test

@@ -114,7 +114,7 @@ class PurchaseFacadeTest {
         grant("EXPENSES_UPDATE");
         assertThrows(ServiceException.class, () -> facade.update(
             new UpdatePurchaseCommand(ID, 0, expense(10, SUPPLIER, PurchaseStatus.REGISTERED)), TOKEN));
-        verify(service, never()).update(any(), any());
+        verify(service, never()).update(any(), any(), any());
 
         facade.create(new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.DRAFT), KEY), TOKEN);
         verify(service).create(any(), any(), any());
@@ -216,7 +216,7 @@ class PurchaseFacadeTest {
 
         grant("PURCHASES_UPDATE", "EXPENSES_UPDATE");
         facade.update(toExpense, TOKEN);
-        verify(service).update(toExpense, Map.of());
+        verify(service).update(toExpense, Map.of(), ACTOR);
     }
 
     @Test
@@ -228,7 +228,7 @@ class PurchaseFacadeTest {
         var exception = assertThrows(ServiceException.class, () -> facade.update(
             new UpdatePurchaseCommand(ID, 0, asset(10, SUPPLIER, PurchaseStatus.REGISTERED)), TOKEN));
         assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
-        verify(service, never()).update(any(), any());
+        verify(service, never()).update(any(), any(), any());
     }
 
     /** The purchase does not say the lots or the serial numbers: its receptions do. */

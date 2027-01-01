@@ -14,6 +14,8 @@ import com.sanigest.purchasing.enums.status.PurchaseStatus;
 import com.sanigest.purchasing.enums.type.SupplierNoteKind;
 import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.purchasing.exceptions.SupplierNoteErrors;
+import com.sanigest.purchasing.mappers.AuditSnapshotMapper;
+import com.sanigest.purchasing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.purchasing.messaging.outbox.PurchaseRecordedOutbox;
 import com.sanigest.purchasing.messaging.outbox.PurchaseStockOutbox;
 import com.sanigest.purchasing.messaging.outbox.SupplierPaymentOutbox;
@@ -57,10 +59,12 @@ public class SupplierNoteService {
     private final PurchaseStockOutbox stockOutbox;
     private final PurchaseRecordedOutbox recordedOutbox;
     private final SupplierPaymentOutbox paymentOutbox;
+    private final DocumentAuditOutbox auditOutbox;
 
     public SupplierNoteService(SupplierNoteRepository repository, PurchaseRepository purchases,
             PurchaseReceptionRepository receptions, SupplierNoteNumberSequence numbers, PurchaseStockOutbox stockOutbox,
-            PurchaseRecordedOutbox recordedOutbox, SupplierPaymentOutbox paymentOutbox) {
+            PurchaseRecordedOutbox recordedOutbox, SupplierPaymentOutbox paymentOutbox,
+            DocumentAuditOutbox auditOutbox) {
         this.repository = repository;
         this.purchases = purchases;
         this.receptions = receptions;
@@ -68,6 +72,7 @@ public class SupplierNoteService {
         this.stockOutbox = stockOutbox;
         this.recordedOutbox = recordedOutbox;
         this.paymentOutbox = paymentOutbox;
+        this.auditOutbox = auditOutbox;
     }
 
     @Transactional(readOnly = true)
@@ -104,6 +109,7 @@ public class SupplierNoteService {
         var returned = buildReturnedLines(command, findReturnable(purchase, previous), errors);
         if (errors.hasErrors()) throw invalidArgument(errors.details());
 
+        var before = AuditSnapshotMapper.ofBalance(purchase);
         BigDecimal settled = purchase.applyNote(command.kind(), command.total());
         checkSettlement(command, settled, errors);
         if (errors.hasErrors()) throw invalidArgument(errors.details());
@@ -120,6 +126,7 @@ public class SupplierNoteService {
         if (!returned.isEmpty()) stockOutbox.appendReturn(purchase, saved, command.allowNegativeStock());
         if (settled.signum() > 0) paymentOutbox.appendSettlement(saved, purchase);
         recordedOutbox.appendNote(saved, purchase, SupplierNotePolicy.itbisLeft(purchase, previous));
+        auditOutbox.appendNote(before, purchase, saved, actorId);
         return saved;
     }
 

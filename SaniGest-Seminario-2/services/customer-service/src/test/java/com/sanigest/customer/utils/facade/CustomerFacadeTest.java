@@ -98,11 +98,12 @@ class CustomerFacadeTest {
     @Test
     void updatingRequiresCustomersUpdateAndNormalizesTheTaxId() {
         var id = UUID.randomUUID();
+        when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
 
         facade.update(new UpdateCustomerCommand(id, 3, individual(10, "001-1391820-5")), TOKEN);
 
         verify(permissions).requirePermission(10, "CUSTOMERS_UPDATE", TOKEN);
-        verify(service).update(new UpdateCustomerCommand(id, 3, individual(10, CEDULA)));
+        verify(service).update(new UpdateCustomerCommand(id, 3, individual(10, CEDULA)), ACTOR);
     }
 
     @Test
