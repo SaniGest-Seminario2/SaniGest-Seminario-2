@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useLocation, useParams } from 'react-router'
+import { RecordWithHistory } from '@/components/audit/RecordWithHistory'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { RecordStatus } from '@/components/common/RecordStatus'
 import record from '@/components/common/record.module.css'
@@ -97,12 +98,14 @@ function SupplierCard({ supplier, listPath }: { supplier: SupplierDetail; listPa
           {canUpdate && <LinkButton variant="primary" to={`/suppliers/${supplier.id}/edit`} state={from}>{common('edit')}</LinkButton>}
         </div>
       </div>
-      <SupplierSection title={t('contactAndLocation')}><DetailList items={contactItems(supplier)} /></SupplierSection>
-      <SupplierSection title={t('businessTerms')}><DetailList items={commercialItems(supplier)} /></SupplierSection>
-      <SupplierSection title={doc('remarks')}><p className={styles.notes}>{supplier.notes || EMPTY}</p></SupplierSection>
-      <footer className={styles.dates}>
-        {t('recordDates', { created: formatDateTime(supplier.createdAt), updated: formatDateTime(supplier.updatedAt) })}
-      </footer>
+      <RecordWithHistory companyId={supplier.companyId} documentType="SUPPLIER" documentId={supplier.id}>
+        <SupplierSection title={t('contactAndLocation')}><DetailList items={contactItems(supplier)} /></SupplierSection>
+        <SupplierSection title={t('businessTerms')}><DetailList items={commercialItems(supplier)} /></SupplierSection>
+        <SupplierSection title={doc('remarks')}><p className={styles.notes}>{supplier.notes || EMPTY}</p></SupplierSection>
+        <footer className={styles.dates}>
+          {t('recordDates', { created: formatDateTime(supplier.createdAt), updated: formatDateTime(supplier.updatedAt) })}
+        </footer>
+      </RecordWithHistory>
     </Panel>
   )
 }

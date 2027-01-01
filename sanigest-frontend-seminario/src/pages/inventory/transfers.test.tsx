@@ -247,7 +247,7 @@ describe('transfers', () => {
     await act(id, 'send', { version: 0 })
     openScreen(`/products/${PAPER_ID}?tab=inventory`)
     expect((await mainRegion().findByText('En tránsito entre almacenes')).nextElementSibling?.textContent).toBe('10')
-    await clickButton(mainRegion(), 'Historial')
+    await clickButton(mainRegion(), 'Movimientos')
     expect((await mainRegion().findByRole('link', { name: 'TRA-000001' })).getAttribute('href')).toBe(`${LIST}/${id}`)
     cleanup()
     openScreen(`/products/${BINDER_ID}?tab=inventory`)

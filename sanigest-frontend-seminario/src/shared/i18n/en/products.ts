@@ -38,7 +38,7 @@ export default {
   info: 'Information',
   suppliers: 'Suppliers',
   inventory: 'Inventory',
-  history: 'History',
+  stockMovements: 'Movements',
   noCategory: 'No category',
   itemRecord: 'Item details',
   notTracked: 'Stock is not tracked for this item.',

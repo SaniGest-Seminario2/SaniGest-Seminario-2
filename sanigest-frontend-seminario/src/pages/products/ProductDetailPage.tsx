@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { faBox, faBriefcase } from '@fortawesome/free-solid-svg-icons'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { Link, useLocation, useParams } from 'react-router'
+import { RecordHistory } from '@/components/audit/RecordHistory'
 import { ProductLots } from '@/components/inventory/ProductLots'
 import { ProductSerials } from '@/components/inventory/ProductSerials'
 import { StockByWarehouse } from '@/components/inventory/StockByWarehouse'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
+import { usePermission } from '@/hooks/company/usePermission'
 import { useGetSupplierQuery } from '@/apis/suppliers/suppliersApi'
 import { useSuppliersAccess } from '@/hooks/access/suppliersAccess'
 import { RecordStatus } from '@/components/common/RecordStatus'
@@ -33,14 +35,16 @@ const t = translator('products')
 const common = translator('common')
 const doc = translator('documents')
 const transfers = translator('transfers')
+const audit = translator('audit')
 
 /** Values of `?tab=`; the first one is the one opened by default and does not appear in the URL. */
 const TABS = [
   { id: 'info', label: t('info') },
   { id: 'suppliers', label: t('suppliers') },
   { id: 'inventory', label: t('inventory') },
-  { id: 'history', label: t('history') },
+  { id: 'history', label: t('stockMovements') },
   { id: 'kardex', label: t('kardex') },
+  { id: 'audit', label: audit('history') },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -71,9 +75,11 @@ function ProductDetailPage({ id }: { id: string }) {
 function ProductCard({ product, listPath }: { product: ProductDetail; listPath: string }) {
   const { canUpdate, canSeeCosts, canSeeHistory } = useProductsAccess()
   const { canRead: canReadSuppliers } = useSuppliersAccess()
+  const canReadAudit = usePermission('AUDIT_READ')
   const isService = product.type === 'SERVICE'
   const visible: Readonly<Record<TabId, boolean>> = {
     info: true, suppliers: canReadSuppliers, inventory: !isService, history: !isService && canSeeHistory, kardex: !isService && canSeeHistory,
+    audit: canReadAudit,
   }
   const tabs = TABS.filter(({ id }) => visible[id])
   const from: FromList = { from: listPath }
@@ -134,6 +140,8 @@ function TabContent({ tab, product, canSeeCosts }: { tab: TabId; product: Produc
       return <div className={record.wide}><StockHistory companyId={product.companyId} id={product.id} serialized={product.tracking === 'SERIAL'} /></div>
     case 'kardex':
       return <div className={record.wide}><StockKardex product={product} /></div>
+    case 'audit':
+      return <div className={record.wide}><RecordHistory companyId={product.companyId} documentType="PRODUCT" documentId={product.id} /></div>
     case 'info':
       return (
         <>

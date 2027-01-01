@@ -1,5 +1,6 @@
 import { createInstance } from 'i18next'
 import enAssistant from './en/assistant'
+import enAudit from './en/audit'
 import enCash from './en/cash'
 import enClients from './en/clients'
 import enCommon from './en/common'
@@ -34,6 +35,7 @@ import enSuppliers from './en/suppliers'
 import enTeam from './en/team'
 import enTransfers from './en/transfers'
 import esAssistant from './es/assistant'
+import esAudit from './es/audit'
 import esCash from './es/cash'
 import esClients from './es/clients'
 import esCommon from './es/common'
@@ -72,7 +74,7 @@ import { language, type Language } from './language'
 /** Spanish is the reference: `en/*` declares `Translation<typeof es>`, so a missing key does not compile. */
 export const resources = {
   es: {
-    common: esCommon, assistant: esAssistant, cash: esCash, clients: esClients, company: esCompany, customers: esCustomers,
+    common: esCommon, assistant: esAssistant, audit: esAudit, cash: esCash, clients: esClients, company: esCompany, customers: esCustomers,
     dashboard: esDashboard, documents: esDocuments, imports: esImports, inventory: esInventory, invoices: esInvoices, layout: esLayout, ledger: esLedger,
     movements: esMovements, onboarding: esOnboarding, payables: esPayables, pickers: esPickers, platform: esPlatform, pos: esPos,
     products: esProducts, profile: esProfile, purchases: esPurchases, quotes: esQuotes, receivables: esReceivables, reconciliation: esReconciliation,
@@ -80,7 +82,7 @@ export const resources = {
     team: esTeam, transfers: esTransfers,
   },
   en: {
-    common: enCommon, assistant: enAssistant, cash: enCash, clients: enClients, company: enCompany, customers: enCustomers,
+    common: enCommon, assistant: enAssistant, audit: enAudit, cash: enCash, clients: enClients, company: enCompany, customers: enCustomers,
     dashboard: enDashboard, documents: enDocuments, imports: enImports, inventory: enInventory, invoices: enInvoices, layout: enLayout, ledger: enLedger,
     movements: enMovements, onboarding: enOnboarding, payables: enPayables, pickers: enPickers, platform: enPlatform, pos: enPos,
     products: enProducts, profile: enProfile, purchases: enPurchases, quotes: enQuotes, receivables: enReceivables, reconciliation: enReconciliation,

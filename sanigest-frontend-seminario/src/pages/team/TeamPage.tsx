@@ -6,6 +6,7 @@ import { translator } from '@/shared/i18n'
 import { PageHeader, Tabs, type TabItem } from '@/components/ui'
 
 const t = translator('team')
+const audit = translator('audit')
 
 export function TeamPage() {
   const canReadCompany = usePermission('COMPANY_READ')
@@ -16,7 +17,8 @@ export function TeamPage() {
   const canReadModules = usePermission('COMPANY_SETTINGS_READ')
   const canReadReceipts = usePermission(['COMPANY_SETTINGS_READ', 'DGII_MODULES'])
   const canReadSubscription = usePermission('SUBSCRIPTION_READ')
-  // The mockup's order: Mi empresa · Configuración · Usuarios · Invitaciones. Módulos, Comprobantes and Suscripción were added later.
+  const canReadAudit = usePermission('AUDIT_READ')
+  // The mockup's order: Mi empresa · Configuración · Usuarios · Invitaciones. The others were added later.
   const tabs: TabItem[] = [
     ...(canReadCompany ? [{ to: '/team/company', label: t('myCompany') }] : []),
     ...(canReadSettings ? [{ to: '/team/settings', label: t('settings') }] : []),
@@ -25,6 +27,7 @@ export function TeamPage() {
     ...(canReadSubscription ? [{ to: '/team/subscription', label: t('subscription') }] : []),
     ...(canReadMembers ? [{ to: '/team/members', label: t('users') }] : []),
     ...(canReadInvitations ? [{ to: '/team/invitations', label: t('invitations') }] : []),
+    ...(canReadAudit ? [{ to: '/team/audit', label: audit('title') }] : []),
   ]
   return (
     <>

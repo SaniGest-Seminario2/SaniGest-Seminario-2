@@ -78,6 +78,7 @@ export const routes: RouteObject[] = [
                       { path: 'subscription', lazy: lazyPage(() => import('@/components/subscription/SubscriptionTab'), 'SubscriptionTab', 'SUBSCRIPTION_READ') },
                       { path: 'members', lazy: lazyPage(() => import('@/components/team/MembersTab'), 'MembersTab', 'MEMBERS_READ') },
                       { path: 'invitations', lazy: lazyPage(() => import('@/components/team/InvitationsTab'), 'InvitationsTab', 'INVITATIONS_READ') },
+                      { path: 'audit', lazy: lazyPage(() => import('@/components/audit/AuditTab'), 'AuditTab', 'AUDIT_READ') },
                     ],
                   }],
                 },

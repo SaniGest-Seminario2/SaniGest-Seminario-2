@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { RecordWithHistory } from '@/components/audit/RecordWithHistory'
 import { useWarehouses } from '@/hooks/warehouses/useWarehouses'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { quotePath, recurringPath } from '@/services/invoices/paths'
@@ -108,27 +109,29 @@ function InvoiceCard({ invoice: receivedInvoice, listPath, backLabel }: { invoic
         ...withheldIndicators(receivedInvoice, doc),
         { label: doc('outstanding'), value: formatMoney(receivedInvoice.balance) },
       ]} />
-      <div className={styles.content}>
-        <DetailList empty={doc('noData')} items={[
-          { label: doc('receiptType'), value: doc(`receiptType_${receivedInvoice.receiptType}`) },
-          { label: receivedInvoice.electronic ? 'e-NCF' : 'NCF', value: receivedInvoice.ncf ?? doc('ncfPending') },
-          ...(receivedInvoice.ncfExpiresOn ? [{ label: doc('sequenceExpiry'), value: formatBusinessDate(receivedInvoice.ncfExpiresOn) }] : []),
-          { label: doc('customer'), value: receivedInvoice.customerTaxId ? doc('customerWithTaxId', { name: receivedInvoice.customerName, taxId: formatTaxId(receivedInvoice.customerTaxId) }) : receivedInvoice.customerName },
-          { label: doc('paymentCondition'), value: doc(`condition_${receivedInvoice.paymentCondition}`) },
-          ...paymentItems,
-          { label: doc('issueDate'), value: formatBusinessDate(receivedInvoice.issueDate) },
-          { label: doc('dueDate'), value: receivedInvoice.dueDate && formatBusinessDate(receivedInvoice.dueDate) },
-          ...(receivedInvoice.incomeType === 'OPERATIONS' ? [] : [{ label: doc('incomeType'), value: doc(`income_${receivedInvoice.incomeType}`) }]),
-          ...(receivedInvoice.quote ? [{ label: doc('quote'), value: <Link to={quotePath(receivedInvoice.quote.id)}>{receivedInvoice.quote.number}</Link> }] : []),
-          ...(receivedInvoice.recurringInvoiceId ? [{ label: doc('origin'), value: <Link to={recurringPath(receivedInvoice.recurringInvoiceId)}>{doc('recurringInvoice')}</Link> }] : []),
-          { label: doc('remarks'), value: receivedInvoice.notes },
-        ]} />
-        {/* For whoever works with it, not for the customer: it is not printed. */}
-        {several && receivedInvoice.warehouseId && <p className={styles.screenOnly}>{inventory('goodsFrom')}: {nameOf(receivedInvoice.warehouseId)}</p>}
-        <DocumentLines taxDocument lines={receivedInvoice.lines} />
-        <DocumentTotals taxDocument lines={receivedInvoice.lines} totals={receivedInvoice.totals} taxes={receivedInvoice.taxes} totalLabel={doc('invoiceTotal')} />
-        {credited && <div className={styles.screenOnly}><CreditNotesSection invoice={receivedInvoice} /></div>}
-      </div>
+      <RecordWithHistory companyId={receivedInvoice.companyId} documentType="SALES_INVOICE" documentId={receivedInvoice.id}>
+        <div className={styles.content}>
+          <DetailList empty={doc('noData')} items={[
+            { label: doc('receiptType'), value: doc(`receiptType_${receivedInvoice.receiptType}`) },
+            { label: receivedInvoice.electronic ? 'e-NCF' : 'NCF', value: receivedInvoice.ncf ?? doc('ncfPending') },
+            ...(receivedInvoice.ncfExpiresOn ? [{ label: doc('sequenceExpiry'), value: formatBusinessDate(receivedInvoice.ncfExpiresOn) }] : []),
+            { label: doc('customer'), value: receivedInvoice.customerTaxId ? doc('customerWithTaxId', { name: receivedInvoice.customerName, taxId: formatTaxId(receivedInvoice.customerTaxId) }) : receivedInvoice.customerName },
+            { label: doc('paymentCondition'), value: doc(`condition_${receivedInvoice.paymentCondition}`) },
+            ...paymentItems,
+            { label: doc('issueDate'), value: formatBusinessDate(receivedInvoice.issueDate) },
+            { label: doc('dueDate'), value: receivedInvoice.dueDate && formatBusinessDate(receivedInvoice.dueDate) },
+            ...(receivedInvoice.incomeType === 'OPERATIONS' ? [] : [{ label: doc('incomeType'), value: doc(`income_${receivedInvoice.incomeType}`) }]),
+            ...(receivedInvoice.quote ? [{ label: doc('quote'), value: <Link to={quotePath(receivedInvoice.quote.id)}>{receivedInvoice.quote.number}</Link> }] : []),
+            ...(receivedInvoice.recurringInvoiceId ? [{ label: doc('origin'), value: <Link to={recurringPath(receivedInvoice.recurringInvoiceId)}>{doc('recurringInvoice')}</Link> }] : []),
+            { label: doc('remarks'), value: receivedInvoice.notes },
+          ]} />
+          {/* For whoever works with it, not for the customer: it is not printed. */}
+          {several && receivedInvoice.warehouseId && <p className={styles.screenOnly}>{inventory('goodsFrom')}: {nameOf(receivedInvoice.warehouseId)}</p>}
+          <DocumentLines taxDocument lines={receivedInvoice.lines} />
+          <DocumentTotals taxDocument lines={receivedInvoice.lines} totals={receivedInvoice.totals} taxes={receivedInvoice.taxes} totalLabel={doc('invoiceTotal')} />
+          {credited && <div className={styles.screenOnly}><CreditNotesSection invoice={receivedInvoice} /></div>}
+        </div>
+      </RecordWithHistory>
       <div className={`${styles.actions} ${styles.screenOnly}`}>
         <Button variant="secondary" onClick={() => window.print()}>{common('print')}</Button>
         {!isDraft && <Button variant="secondary" onClick={() => setReceipt(true)}>{RECEIPT_TITLE}</Button>}
